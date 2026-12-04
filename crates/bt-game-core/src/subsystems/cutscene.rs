@@ -120,9 +120,14 @@ use bt_core::math::vec3::{self, Vec3};
 use bt_core::time::{BLOCK_SIZE, TimedCall};
 
 /// T25 \[fixed 4b S14\]. The state of `subsystems::cutscene`: the root has no
-/// global of its own; the leaf `director` (4d L2) adds `Cutscenes::director`.
+/// global of its own; the leaves hold theirs as fields (4d L2).
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Cutscenes {}
+pub struct Cutscenes {
+    /// The director's record (`D_801275E8`; leaf `director`).
+    pub director: director::CutsceneDirector,
+    /// The intro's clock (`D_80127194` +0x43C to +0x44B; leaf `intro_sync`).
+    pub intro_clock: intro_sync::IntroClock,
+}
 
 /// The state trait \[fixed 4b F14\].
 pub trait CutsceneState {

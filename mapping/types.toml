@@ -28997,3 +28997,55 @@ origin = []
 source = "porter"
 confidence = "medium"
 summary = "The effect data of the kind twinkle colour (`id/twinklecolour.c`). **Provisional**, as `FlashEffect` (owner: 4d L6 `twinkle`)."
+
+# Wave 4d l2/director: new types of subsystems::cutscene
+
+[[type]]
+name = "CutsceneDirector"
+module = "bt_game::subsystems::cutscene::director"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The cutscene director record (D_801275E8 of `overlays/gl/cutDll.c`: cutscene map, return map, cutscene id, step and flags), held in `Cutscenes::director` (4d l2/director)."
+
+[[type]]
+name = "DirectorStep"
+module = "bt_game::subsystems::cutscene::director"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The director's step byte: cleared, idle, enter the map, play, end here, return to the map, clean up (`overlays/gl/cutDll.c`, 4d l2/director)."
+
+[[type]]
+name = "IntroClock"
+module = "bt_game::subsystems::cutscene::intro_sync"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The intro sync clock (start count, step, scripted time, speed; globals around D_801275D0 of `overlays/gl/introsyncDll.c`), held in `Cutscenes::intro_clock` (4d l2/director)."
+
+[[type]]
+name = "IntroStartRow"
+module = "bt_game::subsystems::cutscene::intro_sync"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One row of the intro start table D_808004A0_glintrosyncDll (map, scripted start time); read through the world."
+
+[[type]]
+name = "IntroSpeedRow"
+module = "bt_game::subsystems::cutscene::intro_sync"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One row of the intro speed table D_808004F8_glintrosyncDll (map, speed factor); read through the world."

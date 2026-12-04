@@ -17897,10 +17897,10 @@ summary = "Cutscene director: holds the global cutscene record D_801275E8 (cutsc
 confidence = "high"
 evidence = "Calls func_800A7990 (core2/1E80A70 warp request), _gcsectionDll_entrypoint_4 + func_800A8230 (section change), func_800D9290/92F4/9330/92EC (core2/1EB2B30 cutscene_player_control), func_800C78CC (1EA0AA0 zone-music suspend), func_800FE734/FE844 (1ED68A0 theme music), FLAG2_641/FLAG3_A52. entrypoint_20 checks cutscene ids 0x8A/0x8C via func_800DB9B0. Called by core2 1E80A70 (2/3 = reset), 1EB2B30 (10/12), gs/worldDll (4/5 on world load/unload) and ~150 ch/su/nc overlays."
 merge_with = ["core2/1EB2B30.c"]
-rust_notes = "Turn the u8 state field into `enum CutsceneState {Idle, Start, Playing, EndInPlace, Return, Cleanup}` and func_80800018 into a `transition(to)` method. The record becomes a `CutsceneDirector` struct owned by the session; the 25 getters/setters become fields/methods. entrypoint_24 (restart with optional -1 'keep' values) maps naturally to Option<…> parameters. glcutDll_entrypoint_19 has a missing return path in the matching C (K&R, see §4.10); read the asm for the false case."
+rust_notes = "Turn the u8 state field into `enum CutsceneState {Idle, Start, Playing, EndInPlace, Return, Cleanup}` and func_80800018 into a `transition(to)` method. The record becomes a `CutsceneDirector` struct owned by the session; the 25 getters/setters become fields/methods. entrypoint_24 (restart with optional -1 'keep' values) maps naturally to Option<…> parameters. glcutDll_entrypoint_19 has a missing return path in the matching C (K&R, see §4.10); read the asm for the false case. Wave 4d, l2/director: ported in bt_game::subsystems::cutscene::director (CutsceneDirector record in Cutscenes::director, DirectorStep, the DirectorServices narrow trait and one free function per original, all 28 functions; spec cutscene_director.toml)."
 asm_only = []
 open_questions = "Exact meaning of unk7/unk9/unkA/unkB/unkE flags (letterbox? player control? skip allowed?) and of FLAG3_A52 (force restart even when cutscene map == return map)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -18167,10 +18167,10 @@ summary = "Intro/attract timing sync: records the CPU counter when a timed seque
 confidence = "medium"
 evidence = "osGetCount converted with 0.02133 (1/46.875 MHz -> microseconds); state at D_80127194+0x43C..0x448. entrypoint_6: _gcsectionDll_entrypoint_4() == 0xD enables it, then looks up the map in 27 (key, factor) pairs. entrypoint_5 = factor * func_800D8FF8/func_800D9004 (core2/1EB2840 frame delta) depending on func_800C954C. Callers: core2/1E80A70 (0 on start, 1 per frame), core2/1EA1270, 1EAF950, anctrl, gc/transitionDll, gc/zoombox, nc/pod/ucam, ch/intro/ticker (2/4), gs/worldDll (6)."
 merge_with = []
-rust_notes = "The busy-wait on osGetCount must become a hook into the frame pacer (§4.8, R-4.6): wait until the wall clock reaches the scripted time instead of spinning. Model the clock as a `IntroClock { start: Instant, step: usize, time: f32, speed: f32 }`. The magic time 364.5 s and the 0.86 factor are tuning data and stay."
+rust_notes = "The busy-wait on osGetCount must become a hook into the frame pacer (§4.8, R-4.6): wait until the wall clock reaches the scripted time instead of spinning. Model the clock as a `IntroClock { start: Instant, step: usize, time: f32, speed: f32 }`. The magic time 364.5 s and the 0.86 factor are tuning data and stay. Wave 4d, l2/director: ported in bt_game::subsystems::cutscene::intro_sync (IntroClock in Cutscenes::intro_clock, IntroSyncServices, the two ROM row tables through the world; spec cutscene_intro_sync.toml)."
 asm_only = []
 open_questions = "What section 0xD covers (intro and probably other pre-rendered sequences); what func_800C954C selects (fixed 1/30 vs variable delta). Which overlay owns the intro proper (ch/intro/*) - this could also merge into cutscene::intro if that leaf exists."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -20390,10 +20390,10 @@ summary = "Data-only overlay: a lookup table that maps a cutscene-script animati
 confidence = "medium"
 evidence = "Single function returns D_80800030_seqdat[index] (second argument must be 0). Only caller gl/spline/cs.c case 14: anctrl_setIndex(…, _seqdat_entrypoint_0(arg & 0xFFFF, 0)) then anctrl_setDuration/anctrl_start."
 merge_with = ["overlays/seq/define.c"]
-rust_notes = "A const table (const CUTSCENE_ANIMS: [AnimId; N]) extracted from ROM data; no code to port."
+rust_notes = "A const table (const CUTSCENE_ANIMS: [AnimId; N]) extracted from ROM data; no code to port. Wave 4d, l2/director: ported in bt_game::subsystems::cutscene::sequence_tables (SequenceTables world trait, sequence_animation; the table stays ROM data read through the world; spec cutscene_sequence_animation.toml)."
 asm_only = []
 open_questions = "The table length and contents need to be dumped from the overlay's data section."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -20413,10 +20413,10 @@ summary = "Data-only overlay: maps a cutscene sequence number to a game flag id 
 confidence = "medium"
 evidence = "Single function returns D_80800020_seqdefine[index]. Callers: core2/1EAF950.c (func_800DA298(_seqdefine_entrypoint_0(sequence-1)) flag test, func_800DA524 flag clear when resetSequence) and gl/spline/cs.c case 27 (func_800DA3B8(flag, set/clear by bit 0x4000))."
 merge_with = ["overlays/seq/dat.c"]
-rust_notes = "Const table SequenceId -> GameFlag; better typed as an enum-indexed array."
+rust_notes = "Const table SequenceId -> GameFlag; better typed as an enum-indexed array. Wave 4d, l2/director: ported in bt_game::subsystems::cutscene::sequence_tables (SequenceTables world trait, sequence_flag; the table stays ROM data read through the world; spec cutscene_sequence_flag.toml)."
 asm_only = []
 open_questions = "Contents not dumped; 1EAF950 is mapped to bt_assets::cache/subsystems::paths in core.toml, so the 'sequence' user there may be a path/camera sequence rather than a cutscene."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
