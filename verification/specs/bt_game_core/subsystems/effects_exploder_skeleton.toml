@@ -1,0 +1,458 @@
+# Harness specification for bt_game_core::subsystems::effects::exploder::skeleton (docs/VERIFICATION.md §4; wave 4d,
+# unit l5/exploders, plan l5/exploders.md): the skeleton explosion of overlays/ch/skeletonexplode.c (actor 0x304):
+# the hooks (first update, removal, update, message), the bounce sound, the copy of the source's fields, the
+# default ranges, the two piece makers (from the source's pose, from the skeleton's rest pose), the deferred start,
+# the pose of the model from the pieces, the tuning setters and the three starts' queueing entry points.
+#
+# The explosion is an actor object the input points to (a marker, the position, the local block of eight words:
+# the spin and speed ranges and the gravity, the scale, the rotation, the timer, the flag words, the ids word with
+# the piece count in its low nine bits, the handles of its two data blocks). Its data block 0 (the pieces, 0x40
+# bytes each) and block 1 (the state of 0xF6 bytes: the cooldown, the sections' count and values, the sound set and
+# the light group) are heap blocks behind the resident handle table (D_8007BF10): func_80100094 and func_8001B798
+# run for real; the test places the blocks and the handles. The frame's time step (func_800D8FF8) runs for real
+# over its state word. The vector, matrix and skeleton functions run for real (`allow`), as do the overlay's own
+# functions that an entry point calls (`chskeletonexplode:*`). The stubs are what the rest of the game answers: the
+# random draws, the ray cast, the sound call, the model instance and the bone matrices, the pose, the messages, the
+# spawn, the deferred queue.
+#
+# The bounce sound scripts (D_80801090_chskeletonexplode and the next five) are named by their symbol's address only.
+#
+# Glitch candidates not drawn (unit tests): a section index outside 0 to 59, a source without an animation where
+# one is asked, a marker without a model instance, a spawn that fails, a bone without a matrix.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::effects::exploder::skeleton"
+tu = "overlays/ch/skeletonexplode.c"
+overlays = ["chskeletonexplode", "dbskeleton"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# ---- layouts ----
+
+# An actor (the exploder, its source, or the actor a stub hands out): the marker (+0x00), the position (+0x04),
+# the collision filter (+0x14), the kind's local block of eight words (+0x18: the exploder's centre, the
+# skeleton explosion's speed and spin ranges and gravity), the scale (+0x38), the rotation (+0x44), the timer
+# (+0x58), the lifecycle word (+0x64: bit 16 visible), the ids word (+0x6C: bits 8..0 the piece count of the
+# skeleton explosion), the territory word (+0x70: bit 0, the kind's state in bits 15..10, bits 24 and 21), the
+# behaviour word (+0x74: bit 25; the low four bits), the presentation word (+0x78), the data blocks' handles
+# (+0x82, +0x84) and the alpha (+0x9B).
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x14, type = "u32", name = "collision_filter", special = [0, 131104, 4294967295, 32] },
+  { offset = 0x18, type = "f32[8]", name = "local", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0, 100.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.1, 4.0], special = [1.0, 0.5, 2.0, 0.1] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0, 90.0, -90.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 8.0], special = [0.0, 4.9999995, 5.0, 5.0000005, 0.25] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 65536, 4294901759, 4294967295, 131072] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 1, 2, 3, 8, 196352, 196360] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 1, 1024, 1025, 2048, 4294967295, 16777216, 2097152, 18874368] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 15, 4294967295, 33554432, 16777216, 4261412863] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 4294967295, 7168, 4096, 1024, 2048] },
+  { offset = 0x82, type = "i16", name = "handle_0", range = [1.0, 11.0] },
+  { offset = 0x84, type = "i16", name = "handle_1", range = [1.0, 11.0] },
+  { offset = 0x9B, type = "u8", name = "alpha", special = [0, 1, 254, 255, 128] },
+]
+
+# A marker (core2/1EC4CC0.c): the handle of the bone matrices (+0x10), the model and the animation asset (+0x14,
+# +0x16), the flags (+0x18: bit 0 the marker belongs to an actor that wants the explosion's message).
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x10, type = "i16", name = "bone_matrices", special = [0, 1, 2, 5, -1, 300] },
+  { offset = 0x14, type = "u16", name = "model", special = [0, 1, 511, 65535, 32768] },
+  { offset = 0x16, type = "u16", name = "animation", special = [0, 1, 42, 65535] },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 32, 33, 65535, 65534] },
+]
+
+# A block behind a handle of the resident handle table: the exploder's head or pieces, the skeleton explosion's
+# pieces or state. The test fills it.
+[[layout]]
+name = "Block"
+size = 0x400
+fields = [
+  { offset = 0x0, type = "u32", name = "word_0" },
+]
+
+# An entry of the resident handle table D_8007BF10 (func_8001B798 gives the block of a handle).
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "Block" },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+# A model's skeleton section (overlays/db/skeleton.c): the scale, the joint count (+4) and the joints from +8
+# (position, bone id, parent: 16 bytes each). The test sets the bone ids and the parents.
+[[layout]]
+name = "Skeleton"
+size = 0x88
+fields = [
+  { offset = 0x0, type = "f32", name = "scale", range = [0.1, 4.0] },
+  { offset = 0x4, type = "i16", name = "joint_count", range = [0.0, 8.0] },
+  { offset = 0x8, type = "f32[3]", name = "j0_position", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x14, type = "i16", name = "j0_bone_id", range = [0.0, 7.0] },
+  { offset = 0x16, type = "i16", name = "j0_parent", range = [-1.0, 8.0] },
+  { offset = 0x18, type = "f32[3]", name = "j1_position", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x24, type = "i16", name = "j1_bone_id", range = [0.0, 7.0] },
+  { offset = 0x26, type = "i16", name = "j1_parent", range = [-1.0, 8.0] },
+  { offset = 0x28, type = "f32[3]", name = "j2_position", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x34, type = "i16", name = "j2_bone_id", range = [0.0, 7.0] },
+  { offset = 0x36, type = "i16", name = "j2_parent", range = [-1.0, 8.0] },
+  { offset = 0x38, type = "f32[3]", name = "j3_position", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x44, type = "i16", name = "j3_bone_id", range = [0.0, 7.0] },
+  { offset = 0x46, type = "i16", name = "j3_parent", range = [-1.0, 8.0] },
+  { offset = 0x48, type = "f32[3]", name = "j4_position", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x54, type = "i16", name = "j4_bone_id", range = [0.0, 7.0] },
+  { offset = 0x56, type = "i16", name = "j4_parent", range = [-1.0, 8.0] },
+  { offset = 0x58, type = "f32[3]", name = "j5_position", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x64, type = "i16", name = "j5_bone_id", range = [0.0, 7.0] },
+  { offset = 0x66, type = "i16", name = "j5_parent", range = [-1.0, 8.0] },
+  { offset = 0x68, type = "f32[3]", name = "j6_position", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x74, type = "i16", name = "j6_bone_id", range = [0.0, 7.0] },
+  { offset = 0x76, type = "i16", name = "j6_parent", range = [-1.0, 8.0] },
+  { offset = 0x78, type = "f32[3]", name = "j7_position", range = [-50.0, 50.0], special = [0.0] },
+  { offset = 0x84, type = "i16", name = "j7_bone_id", range = [0.0, 7.0] },
+  { offset = 0x86, type = "i16", name = "j7_parent", range = [-1.0, 8.0] },
+]
+
+# A bone's matrix.
+[[layout]]
+name = "Matrix"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[16]", name = "m", range = [-1.0, 1.0], special = [0.0, 1.0] },
+]
+
+# A vector.
+[[layout]]
+name = "Vec"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "v", range = [-500.0, 500.0], special = [0.0] },
+]
+
+# A skeleton explosion piece (0x40 bytes): position, pivot, rotation, velocity, spin and the state (+0x3C: 1
+# flying, 2 finished).
+[[layout]]
+name = "SkeletonPiece"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-300.0, 300.0], special = [0.0] },
+  { offset = 0xC, type = "f32[3]", name = "pivot", range = [-300.0, 300.0], special = [0.0] },
+  { offset = 0x18, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0] },
+  { offset = 0x24, type = "f32[3]", name = "velocity", range = [-1500.0, 1500.0], special = [0.0, 250.0, -250.0] },
+  { offset = 0x30, type = "f32[3]", name = "spin", range = [-25.0, 25.0], special = [0.0] },
+  { offset = 0x3C, type = "u8", name = "state", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 12
+
+# core2/1EB2840.c: the time step in seconds.
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+# ---- functions ----
+
+[[function]]
+original = "func_80800000_chskeletonexplode"
+rust = "skeleton_first_update"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The first update: the actor's timer and the cooldown start at 0."
+
+[[function]]
+original = "func_80800034_chskeletonexplode"
+rust = "release_model_instance"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800ADFE0", args = ["i32"] },
+]
+notes = "The marker's model instance, when it has one, is freed and forgotten."
+
+[[function]]
+original = "func_8080007C_chskeletonexplode"
+rust = "bounce_sound"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "pos", type = "Vec*" },
+]
+stubs = [
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "u32"] },
+]
+notes = "The bounce sound of the sound set at a point, at most every quarter of a second."
+
+[[function]]
+original = "func_808001BC_chskeletonexplode"
+rust = "skeleton_update"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "_subaddiefade_entrypoint_3", args = ["ptr"] },
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-300.0, 300.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] }, "u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "u32"] },
+]
+notes = "Per-frame update: the age, each flying piece's step, the ray along two steps, the bounce or the drag, the landing; the fade when all landed or after five seconds."
+
+[[function]]
+original = "func_808004DC_chskeletonexplode"
+rust = "inherit_from_source"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "source", type = "Actor*" },
+  { name = "model", type = "i32", special = [0, 1, 0x304, 0xFFFF, 0x10000, -1] },
+  { name = "animation", type = "i32", special = [0, 1, 0x2A, 0xFFFF, 0x10000, -1] },
+]
+stubs = [
+  { callee = "func_80103140", args = ["ptr", "u16", "u16"] },
+]
+notes = "The explosion takes the source's rotation, scale and three presentation fields and shows the models."
+
+[[function]]
+original = "func_80800594_chskeletonexplode"
+rust = "set_default_ranges"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The default speed range, spin range and gravity."
+
+[[function]]
+original = "chskeletonexplode_entrypoint_0"
+rust = "explode_skeleton_later"
+allow = ["vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "spawn", type = "Marker*" },
+  { name = "x", type = "i32", range = [-500.0, 500.0], special = [0] },
+  { name = "y", type = "i32", range = [-500.0, 500.0], special = [0] },
+  { name = "z", type = "i32", range = [-500.0, 500.0], special = [0] },
+  { name = "model", type = "i32", special = [0, 1, 0x304, 0xFFFF, 0x10000, -1] },
+  { name = "animation", type = "i32", special = [0, 1, 0x2A, 0xFFFF, 0x10000, -1] },
+]
+stubs = [
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = "Actor*" },
+  { callee = "func_801084B0", args = ["i32", "ptr"], returns = "ptr", object = "Actor*" },
+  { callee = "func_80103140", args = ["ptr", "u16", "u16"] },
+  { callee = "func_800AE020", args = [], returns = "i32", value = "random" },
+  { callee = "func_80104248", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_80101074", args = ["ptr"] },
+  { callee = "func_8010114C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_801039E4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800B27E0", args = ["i32"], returns = "ptr", object = "Skeleton*" },
+  { callee = "func_8008AEDC", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8008C200", args = ["i32", "ptr", "i32"] },
+  { callee = "func_8008C27C", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800AE124", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = "Block*" },
+  { callee = "func_80100074", args = ["ptr", "u32", "i32"], returns = "ptr", value = "random" },
+  { callee = "func_800ADE50", args = ["ptr", "ptr", "i32"], returns = "ptr", object = { type = "Matrix*", per_arg = 2, count = 8 } },
+  { callee = "func_800AE630", args = ["ptr", "ptr", "i32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] }], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800DFC20", args = ["i32", "i32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 40 },
+]
+notes = "The deferred start: spawns the explosion at the source, copies the source's fields, makes the pieces, tells the source and throws the pieces."
+
+[[function]]
+original = "func_808005CC_chskeletonexplode"
+rust = "skeleton_pieces_from_pose"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "source", type = "Actor*" },
+  { name = "origin", type = "Vec*" },
+]
+stubs = [
+  { callee = "func_801039E4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800B27E0", args = ["i32"], returns = "ptr", object = "Skeleton*" },
+  { callee = "func_80104248", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_8008AEDC", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8008C200", args = ["i32", "ptr", "i32"] },
+  { callee = "func_8008C27C", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800AE124", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = "Block*" },
+  { callee = "func_80100074", args = ["ptr", "u32", "i32"], returns = "ptr", value = "random" },
+  { callee = "func_800ADE50", args = ["ptr", "ptr", "i32"], returns = "ptr", object = { type = "Matrix*", per_arg = 2, count = 8 } },
+  { callee = "func_800AE630", args = ["ptr", "ptr", "i32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0] }], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800DFC20", args = ["i32", "i32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 40 },
+]
+notes = "One piece per bone from the source's animated pose, thrown away from the origin."
+
+[[function]]
+original = "func_80800894_chskeletonexplode"
+rust = "skeleton_pieces_from_rest"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "source", type = "u32", special = [0] },
+  { name = "origin", type = "Vec*" },
+]
+stubs = [
+  { callee = "func_801039E4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800B27E0", args = ["i32"], returns = "ptr", object = "Skeleton*" },
+  { callee = "func_80100074", args = ["ptr", "u32", "i32"], returns = "ptr", value = "random" },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 40 },
+]
+notes = "One piece per bone from the skeleton's rest pose, thrown away from the origin."
+
+[[function]]
+original = "func_8080100C_chskeletonexplode"
+rust = "skeleton_on_message"
+returns = "i32"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "message", type = "i32", special = [0x1F, 0, 1, 0xAB, 0x95, -1] },
+  { name = "data", type = "i32", special = [0, 1, -1] },
+]
+stubs = [
+  { callee = "func_801039E4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800B27E0", args = ["i32"], returns = "ptr", object = "Skeleton*" },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800ADD80", args = ["i32", "ptr"] },
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = "Block*" },
+  { callee = "func_800ADEC4", args = ["ptr", "ptr", "i32", "f32[16]"] },
+  { callee = "func_800DF72C", args = ["ptr"] },
+  { callee = "func_800DF758", args = ["i32[60]"] },
+  { callee = "func_800DF6BC", args = ["u8", "u8"] },
+]
+notes = "The pre-draw message poses the bones from the pieces and is answered; every other message is not."
+
+[[function]]
+original = "func_80800E88_chskeletonexplode"
+rust = "pose_skeleton"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_801039E4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800B27E0", args = ["i32"], returns = "ptr", object = "Skeleton*" },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800ADD80", args = ["i32", "ptr"] },
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = "Block*" },
+  { callee = "func_800ADEC4", args = ["ptr", "ptr", "i32", "f32[16]"] },
+  { callee = "func_800DF72C", args = ["ptr"] },
+  { callee = "func_800DF758", args = ["i32[60]"] },
+  { callee = "func_800DF6BC", args = ["u8", "u8"] },
+]
+notes = "The bone matrices from the pieces, the section list and the light group."
+
+[[function]]
+original = "chskeletonexplode_entrypoint_1"
+rust = "set_skeleton_speed"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "min", type = "f32", range = [-2000.0, 2000.0], special = [0.0] },
+  { name = "max", type = "f32", range = [-2000.0, 2000.0], special = [0.0] },
+]
+notes = "Sets the speed range."
+
+[[function]]
+original = "chskeletonexplode_entrypoint_2"
+rust = "set_skeleton_spin"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "min", type = "f32", range = [-2000.0, 2000.0], special = [0.0] },
+  { name = "max", type = "f32", range = [-2000.0, 2000.0], special = [0.0] },
+]
+notes = "Sets the spin range."
+
+[[function]]
+original = "chskeletonexplode_entrypoint_3"
+rust = "set_skeleton_section"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "index", type = "i32", range = [0.0, 59.0], special = [0, 1, 2, 58, 59] },
+  { name = "value", type = "i32", special = [0, 1, 255, -1, 0x7FFFFFFF] },
+]
+notes = "Sets the value of a section and raises the section count to the index."
+
+[[function]]
+original = "chskeletonexplode_entrypoint_4"
+rust = "set_skeleton_sound_set"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "sound_set", type = "i32", range = [0.0, 8.0], special = [0, 1, 7, 8, 255, 256] },
+]
+notes = "Selects the bounce sound set."
+
+[[function]]
+original = "chskeletonexplode_entrypoint_5"
+rust = "set_skeleton_light_group"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "light_group", type = "i32", range = [0.0, 4.0], special = [0, 1, 255, 256] },
+]
+notes = "Selects the light group."
+
+[[function]]
+original = "chskeletonexplode_entrypoint_6"
+rust = "explode_skeleton"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "pos", type = "Vec*" },
+  { name = "model", type = "i32", special = [0, 1, 0x304, 0xFFFF, -1] },
+  { name = "animation", type = "i32", special = [0, 1, 0x2A, 0xFFFF, -1] },
+]
+stubs = [
+  { callee = "_chbaddiesetup_entrypoint_6", args = ["u32", "ptr", "u32", "u32", "u32", "u32", "i32"] },
+]
+notes = "Queues the start of an explosion of an actor at a position with two models."
+
+[[function]]
+original = "chskeletonexplode_entrypoint_7"
+rust = "explode_skeleton_at"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "pos", type = "Vec*" },
+]
+stubs = [
+  { callee = "_chbaddiesetup_entrypoint_6", args = ["u32", "ptr", "u32", "u32", "u32", "u32", "i32"] },
+]
+notes = "The same with the actor's own models."
+
+[[function]]
+original = "chskeletonexplode_entrypoint_8"
+rust = "explode_skeleton_at_short"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "chskeletonexplode:*", "dbskeleton:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "position", type = "i16[3]", range = [-500.0, 500.0], special = [0] },
+]
+stubs = [
+  { callee = "_chbaddiesetup_entrypoint_6", args = ["u32", "ptr", "u32", "u32", "u32", "u32", "i32"] },
+]
+notes = "The same at a position of halfwords."

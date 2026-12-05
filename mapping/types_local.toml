@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 674, anonymous = 187, canonical = 400, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2000, shared = 190 }
+counts = { alias = 674, anonymous = 187, canonical = 403, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 1997, shared = 190 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1971,7 +1971,7 @@ local = [
   { file = "src/overlays/ch/evilspirit.c", line = 102, name = "EvilSpiritCubeEntry", kind = "struct", size = 0xC, class = "shared", group = "evilspirit.c:EvilSpiritCubeEntry", module = "bt_game::session::bottles_revenge", basis = "same layout in 2 TUs" },
   { file = "src/overlays/ch/exploder.c", line = 8, name = "ExploderAnimation1246", kind = "struct", size = 0x18, class = "shared", group = "exploder.c:ExploderAnimation1246", module = "bt_game::subsystems::effects::exploder", basis = "same layout in 2 TUs" },
   { file = "src/overlays/ch/exploder.c", line = 13, name = "ExploderMessage1483", kind = "union", size = 0x4, class = "private", module = "bt_game::subsystems::effects::exploder", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/exploder.c", line = 21, name = "ExploderInit", kind = "struct", size = 0x5C, class = "private", module = "bt_game::subsystems::effects::exploder", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/exploder.c", line = 21, name = "ExploderInit", kind = "struct", size = 0x5C, class = "canonical", of = "ExploderHead", module = "bt_game::subsystems::effects::exploder", basis = "types.toml" },
   { file = "src/overlays/ch/exploder.c", line = 33, name = "S16Pair", kind = "struct", size = 0x4, class = "private", module = "bt_game::subsystems::effects::exploder", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/exploder.c", line = 36, name = "ExplS", kind = "struct", size = 0x72, class = "private", module = "bt_game::subsystems::effects::exploder", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/exploder.c", line = 45, name = "ExploderSpawn", kind = "struct", size = 0x14, class = "private", module = "bt_game::subsystems::effects::exploder", basis = "no evidence that it views a shared type" },
@@ -1980,7 +1980,7 @@ local = [
   { file = "src/overlays/ch/exploder.c", line = 80, name = "ExploderPartCount1332", kind = "struct", size = 0x10, class = "private", module = "bt_game::subsystems::effects::exploder", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/exploder.c", line = 84, name = "ExploderSelectablePart1332", kind = "struct", size = 0x3C, class = "private", module = "bt_game::subsystems::effects::exploder", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/exploder.c", line = 93, name = "ExploderCount", kind = "struct", size = 0x10, class = "private", module = "bt_game::subsystems::effects::exploder", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/exploder.c", line = 97, name = "ExploderPiece", kind = "struct", size = 0x3C, class = "private", module = "bt_game::subsystems::effects::exploder", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/exploder.c", line = 97, name = "ExploderPiece", kind = "struct", size = 0x3C, class = "canonical", of = "ExploderPiece", module = "bt_game::subsystems::effects::exploder", basis = "types.toml" },
   { file = "src/overlays/ch/exploder.c", line = 106, name = "ExplPart", kind = "struct", size = 0x3C, class = "private", module = "bt_game::subsystems::effects::exploder", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/exploder.c", line = 123, name = "ExplHead", kind = "struct", class = "private", module = "bt_game::subsystems::effects::exploder", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/exploder.c", line = 139, name = "ExpE", kind = "struct", size = 0xA, class = "shared", group = "exploder.c:ExpE", module = "bt_game::subsystems::effects::exploder", basis = "same layout in 2 TUs" },
@@ -2602,7 +2602,7 @@ local = [
   { file = "src/overlays/ch/silo.c", line = 55, name = "SiloGoto", kind = "struct", size = 0x8, class = "shared", group = "1E8A670.c:MeshB196C", module = "bt_game::interactables::warp_silo", basis = "same layout in 5 TUs" },
   { file = "src/overlays/ch/skeletonexplode.c", line = 6, name = "SkeletonFlags1436", kind = "struct", size = 0x7C, class = "alias", of = "Actor", module = "bt_game::subsystems::effects::exploder::skeleton", basis = "shares a bitfield exactly with Actor" },
   { file = "src/overlays/ch/skeletonexplode.c", line = 13, name = "CodexSkeletonPiece65", kind = "struct", size = 0x40, class = "local_data", module = "bt_game::subsystems::effects::exploder::skeleton", basis = "assigned from func_80100094/func_801000D8" },
-  { file = "src/overlays/ch/skeletonexplode.c", line = 25, name = "Mass47SkeletonPiece", kind = "struct", size = 0x40, class = "private", module = "bt_game::subsystems::effects::exploder::skeleton", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/skeletonexplode.c", line = 25, name = "Mass47SkeletonPiece", kind = "struct", size = 0x40, class = "canonical", of = "SkeletonPiece", module = "bt_game::subsystems::effects::exploder::skeleton", basis = "types.toml" },
   { file = "src/overlays/ch/spotlight.c", line = 9, name = "CodexSpotlightData", kind = "struct", size = 0x1C, class = "private", module = "bt_game::actors::bosses::mr_patch::spotlight", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/spotlight.c", line = 22, name = "SpotlightAim", kind = "struct", size = 0x3C, class = "private", module = "bt_game::actors::bosses::mr_patch::spotlight", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/spotlight.c", line = 35, name = "Mass47Spotlight", kind = "struct", size = 0x3C, class = "private", module = "bt_game::actors::bosses::mr_patch::spotlight", basis = "no evidence that it views a shared type" },

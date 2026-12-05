@@ -7852,11 +7852,11 @@ summary = "The generic 'exploder' (shatter) actor 0x1FF: it takes a model (copie
 confidence = "high"
 evidence = "Called from 56 TUs (fact sheet: LagoonInnBlockedWall, TalTorpWall, crate, statueboss, digger/boss, evilmumbo, tnt/*, ...). chexploder_entrypoint_1 spawns actor 0x1FF via func_801084B0, copies model/anim ids, chooses bone (func_80800AC8) vs mesh (func_80800D7C) splitting by func_80104248, sends message 0x90 to the source. Piece physics func_808002FC: gravity, spin, map ray func_800BF340 (1E97EF0), bounce damping 0.35, max bounces; dust per surface kind func_80800834 (4 particle sets); func_808010E0 option bits 1 rumble (func_80018820), 2 camera shake (func_800E1610), 8 delete source, 0x40 clear flag. Model vertex groups via func_800ADD80/ADEC4/AE080 (1E875C0) and mlMtx (core1)."
 merge_with = []
-rust_notes = "Port as a service: spawn_exploder(source, ExploderOptions) with a builder for the entrypoint_3..16 setters (velocity ranges, gravity, spin, particle type, bounce count). Pieces: Vec of struct Piece {pos, offset, vel, rot, spin, bounces, flags}. The per-frame alternating ray test (only even/odd pieces per frame, func_8001210C(1)) must be kept for equivalent behaviour."
+rust_notes = "Port as a service: spawn_exploder(source, ExploderOptions) with a builder for the entrypoint_3..16 setters (velocity ranges, gravity, spin, particle type, bounce count). Pieces: Vec of struct Piece {pos, offset, vel, rot, spin, bounces, flags}. The per-frame alternating ray test (only even/odd pieces per frame, func_8001210C(1)) must be kept for equivalent behaviour. Ported in wave 4d (l5/exploders) as bt_game_core::subsystems::effects::exploder (kind, pieces, api; ExploderPiece Vec, the setters as free functions); the new services are in the narrow traits ExploderBlocks, ExploderData, ExploderServices and ExploderBounds, not in EffectsWorld."
 asm_only = []
 open_questions = "Q-3 applies: piece physics needs map collision queries, so the module needs a world-query trait if it moves to bt_render. The impact sound table D_80801B28 entries are not named."
 asm_review_note = "The four asm functions are confirmed: func_8080067C is the bounce impact sound (rate-limited, pitch lowered per bounce), func_80800AC8 / func_80800D7C build the pieces per bone from the animated pose vs the rest-pose skeleton (not 'bones vs mesh'), and chexploder_entrypoint_2 spawns an exploder for an explicit model id at a position."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -14322,11 +14322,11 @@ summary = "Generic 'skeleton explode' effect: a spawned actor copies another act
 confidence = "high"
 evidence = "Callers: ch/factory/linkgrill, ch/fantasy/drillfield, ch/fantasy/eyeball, ch/fantasy/lakebits, ch/heggy, ch/lava/gargoyle, ch/linkpipefan, ch/toxicroombits. Uses db/skeleton (bone count/position), bone matrix list 1E875C0 (func_800ADE50/ADEC4/AE080/AE124/AE630), animation pose func_8008C200 (1E64F00), mlMtx stack for per-bone transforms, _chbaddiesetup_entrypoint_6 deferred spawn with chskeletonexplode_entrypoint_0 as the init callback."
 merge_with = ["overlays/ch/exploder.c"]
-rust_notes = "Does the same job as ch/exploder's by-bone mode; one Shatter effect with a Bone/VertexGroup mode is enough. Pieces (0x40 bytes) become a Vec<Piece>; the 8 sound sets become an enum."
+rust_notes = "Does the same job as ch/exploder's by-bone mode; one Shatter effect with a Bone/VertexGroup mode is enough. Pieces (0x40 bytes) become a Vec<Piece>; the 8 sound sets become an enum. Ported in wave 4d (l5/exploders) as bt_game_core::subsystems::effects::exploder::skeleton (SkeletonPiece Vec, PieceState, the setters as free functions), beside the exploder and without the merge into one effect."
 asm_only = []
 open_questions = "func_808001BC_chskeletonexplode (piece physics/bounce update, 0x320 bytes) and chskeletonexplode_entrypoint_0 (the spawn/init callback passed to chbaddiesetup) are asm only."
 asm_review_note = "Both asm-only functions are now explained: entrypoint_0 is the deferred-spawn routine (spawns actor 0x304, builds the pieces per bone or by the other path, random spin and velocity), and func_808001BC is the piece physics with map raycast bounce, damping and fade. Both fit the existing module; the bounce step duplicates ch/exploder's, which supports the merge."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

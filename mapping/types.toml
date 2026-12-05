@@ -29917,3 +29917,310 @@ rust_type = "[u8; 4]"
 meaning = "The colour or normal bytes; not read."
 confidence = "medium"
 evidence = "char.c reads of the row/block."
+
+# Exploder (wave 4d l5/exploders).
+
+[[type]]
+name = "ExploderHead"
+module = "bt_game::subsystems::effects::exploder"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/ch/exploder.c:ExploderInit"]
+source = "decomp"
+confidence = "high"
+summary = "Data block 0 of the exploder actor (0x60 bytes in the port; the C struct names the first 0x5C): ranges, radius, bounce limit, impact sound and dust, models, sections, options, dust scale and sound timer."
+fields_note = "Offsets of the port's block; the sections lie at +0x18 to +0x53."
+
+[[type.field]]
+offset = 0x00
+name = "speed_range"
+c_name = "speed_range"
+c_type = "s16[2]"
+rust_type = "[i16; 2]"
+meaning = "Range of the speed a piece is thrown with."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x04
+name = "spin_range"
+c_name = "spin_range"
+c_type = "s16[2]"
+rust_type = "[i16; 2]"
+meaning = "Range of the spins."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x08
+name = "gravity_range"
+c_name = "gravity_range"
+c_type = "s16[2]"
+rust_type = "[i16; 2]"
+meaning = "Range of the gravity."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x0C
+name = "radius"
+c_name = "radius"
+c_type = "s16"
+rust_type = "i16"
+meaning = "Radius of the collision sphere."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x10
+name = "max_bounces"
+c_name = "max_bounces"
+c_type = "s16"
+rust_type = "i16"
+meaning = "How often a piece may bounce."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x12
+name = "impact_sound"
+c_name = "impact_sound"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Impact sound, 1-based, 0 for none."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x13
+name = "dust_kind"
+c_name = "dust_kind"
+c_type = "u8"
+rust_type = "DustKind"
+meaning = "Dust of an impact."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x14
+name = "models"
+c_name = "models"
+c_type = "u16[2]"
+rust_type = "[u16; 2]"
+meaning = "Model and animation asset."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x54
+name = "options"
+c_name = "options"
+c_type = "u16"
+rust_type = "ExploderOptions"
+meaning = "Option bits."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x56
+name = "muted"
+c_name = "muted"
+c_type = "u8"
+rust_type = "bool"
+meaning = "Whether the impact sound has played already."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x58
+name = "dust_scale"
+c_name = "dust_scale"
+c_type = "f32"
+rust_type = "f32"
+meaning = "Scale of the dust."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x5C
+name = "sound_timer"
+c_name = "sound_timer"
+c_type = "f32"
+rust_type = "f32"
+meaning = "Time since the last impact sound."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+
+[[type]]
+name = "ExploderPiece"
+module = "bt_game::subsystems::effects::exploder"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/ch/exploder.c:ExploderPiece"]
+source = "decomp"
+confidence = "high"
+summary = "One debris piece of the exploder (0x3C bytes), one per bone."
+fields_note = "Fields in offset order."
+
+[[type.field]]
+offset = 0x00
+name = "position"
+c_name = "position"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "Position relative to the rest point."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x0C
+name = "rest"
+c_name = "rest"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The bone's rest point."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x18
+name = "velocity"
+c_name = "velocity"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "Velocity."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x24
+name = "rotation"
+c_name = "rotation"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "Rotation in degrees."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x30
+name = "spin"
+c_name = "spin"
+c_type = "s16[2]"
+rust_type = "[i16; 2]"
+meaning = "Spin about x and z."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x34
+name = "gravity"
+c_name = "gravity"
+c_type = "s16"
+rust_type = "i16"
+meaning = "Gravity."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x36
+name = "flags"
+c_name = "flags"
+c_type = "u16"
+rust_type = "bool x3"
+meaning = "no_collide (bit 15), active (bit 14), can_bounce (bit 13)."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x38
+name = "bounces"
+c_name = "bounces"
+c_type = "u8"
+rust_type = "u8"
+meaning = "How often the piece has bounced."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x39
+name = "bone"
+c_name = "bone"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The piece's bone id."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+
+[[type]]
+name = "SkeletonPiece"
+module = "bt_game::subsystems::effects::exploder::skeleton"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/ch/skeletonexplode.c:Mass47SkeletonPiece"]
+source = "decomp"
+confidence = "high"
+summary = "One piece of a skeleton explosion (0x40 bytes), one per bone."
+fields_note = "Fields in offset order."
+
+[[type.field]]
+offset = 0x00
+name = "pos"
+c_name = "pos"
+c_type = "Vec3f"
+rust_type = "Vec3"
+meaning = "Position relative to the pivot."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x0C
+name = "pivot"
+c_name = "pivot"
+c_type = "Vec3f"
+rust_type = "Vec3"
+meaning = "The bone's pivot."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x18
+name = "rot"
+c_name = "rot"
+c_type = "Vec3f"
+rust_type = "Vec3"
+meaning = "Rotation in degrees."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x24
+name = "vel"
+c_name = "vel"
+c_type = "Vec3f"
+rust_type = "Vec3"
+meaning = "Velocity."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x30
+name = "spin"
+c_name = "spin"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "Spin."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x3C
+name = "state"
+c_name = "state"
+c_type = "u8"
+rust_type = "PieceState"
+meaning = "The piece's state."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
