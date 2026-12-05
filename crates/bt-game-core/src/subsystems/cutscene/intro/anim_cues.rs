@@ -25,7 +25,8 @@
 //!   through the narrow trait [`CueTables`]; the services the callbacks call are [`CueServices`].
 //! - **The result register** of `inantab_entrypoint_0` and `func_808064DC_inantab` (declared without a
 //!   return) is not ported; no caller reads it.
-//! - **Not ported from the plan**: a `Delay` step (T17): no case sets an event's delay.
+//! - **The `Delay` step** (T17) is used by the cue scripts of unit 4 (`l2/character`) only: no case of the two
+//!   switches of this TU sets an event's delay.
 
 use super::cue_drivers::{AudioTarget, FxCue, LightCommand};
 pub mod cue_scripts;
@@ -35,7 +36,9 @@ use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::messages::Message;
 use crate::subsystems::camera::shakes::{ShakeAxis, ShakeRef};
 use crate::subsystems::cutscene::CutsceneState;
-use crate::subsystems::cutscene::anim_seq::{AnimSequence, CueAction, push_anim_event};
+use crate::subsystems::cutscene::anim_seq::{
+    AnimSequence, CueAction, push_anim_event, set_anim_event_delay,
+};
 use cue_scripts::{effect_cue_script, story_cue_script};
 
 /// T11. A cue character: the index into the ROM list of cue lists (`D_80806D5C`); the holder's `None` is 0.
@@ -132,6 +135,9 @@ pub enum CueStep {
     At(f32, CueTemplate),
     /// One push for each of the array's times.
     EachTime(RomTimes, CueTemplate),
+    /// The delay (in frames) of the next push (`anseq_entrypoint_7`): only the character's scripts
+    /// ([`super::character`]) use it.
+    Delay(i32),
 }
 
 /// A cue script: the pushes of one case, in the original's order.
@@ -256,6 +262,7 @@ pub fn run_cue_script<W: CutsceneState + CueTables>(
                     push_anim_event(world, sequence, time, bind_template(template, marker));
                 }
             }
+            CueStep::Delay(frames) => set_anim_event_delay(world, frames),
         }
     }
 }
@@ -608,6 +615,21 @@ mod tests {
                 extra: -1
             }
         );
+    }
+
+    #[test]
+    fn a_delay_step_delays_only_the_next_push() {
+        const SCRIPT: CueScript = &[
+            CueStep::Delay(7),
+            CueStep::At(0.5, CueTemplate::SetSlot { slot: 1, value: 2 }),
+            CueStep::At(0.75, CueTemplate::SetSlot { slot: 3, value: 4 }),
+        ];
+        let mut world = Log::new();
+        let mut list = AnimSequence::new();
+        run_cue_script(&mut world, SCRIPT, MarkerId(3), &mut list);
+        let delays: Vec<u8> = list.events.iter().map(|event| event.delay).collect();
+        assert_eq!(delays, vec![7, 0]);
+        assert_eq!(world.cutscenes.anim_seq.pending_delay, 0);
     }
 
     #[test]

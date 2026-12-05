@@ -29500,3 +29500,420 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The conversation's bytes only the interpreter touches (L3 T9): the two sides' line tables and indices, the output and extra text, the counters, the options and the caller's portrait."
+
+# Wave 4d, unit l2/character (TU overlays/ch/intro/char.c): the character table's row, its options, the block 2 and the tread helpers.
+[[type]]
+name = "CharacterRow"
+module = "bt_game::subsystems::cutscene::intro::character"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One row of the table of the intro characters (D_80804790_chintrochar, 87 rows of 32 bytes), chosen by the actor's instance number 50 to 136: model, animation, cue character, expression set, the kit's, the draw's and the character's option words, the fade colour, the draw value and the shadow size."
+fields_note = "Port-only type: the original reads the row through offsets."
+
+[[type.field]]
+offset = 0x00
+name = "model"
+c_name = "-"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The model."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0x02
+name = "animation"
+c_name = "-"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The animation."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0x04
+name = "cue_character"
+c_name = "-"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The cue character (0 is none)."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0x06
+name = "expression"
+c_name = "-"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The expression set."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0x08
+name = "kit"
+c_name = "-"
+c_type = "u32"
+rust_type = "u32"
+meaning = "The kit's flag word (the top two bits are unread)."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0x0C
+name = "draw"
+c_name = "-"
+c_type = "u32"
+rust_type = "u32"
+meaning = "The draw's flag word (the top two bits are unread)."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0x10
+name = "options"
+c_name = "-"
+c_type = "u32"
+rust_type = "CharacterOptions"
+meaning = "The options."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0x14
+name = "fade"
+c_name = "-"
+c_type = "u8[3]"
+rust_type = "[u8; 3]"
+meaning = "The fade colour."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0x18
+name = "draw_value"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The draw value."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0x1C
+name = "shadow_size"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The shadow's size."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type]]
+name = "CharacterOptions"
+module = "bt_game::subsystems::cutscene::intro::character"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The options word of a row (+0x10): the bits the code tests are constants (blink, special draw, no yaw, light modes, expression, flat, draw value, second blinker, captions, second expression, billboard, wheels 0x10000, tread props 0x20000, look at camera, progress slot)."
+fields_note = "Port-only newtype (O2: the bits are code constants). The plan names the wheels' bit 0x20000; the C tests 0x10000."
+
+[[type]]
+name = "TreadPose"
+module = "bt_game::subsystems::cutscene::intro::character"
+kind = "struct"
+size = 0x10
+origin = ["src/overlays/ch/intro/char.c:IntroPose1257"]
+source = "decomp"
+confidence = "medium"
+summary = "A pose of a tread: a point and a yaw."
+
+[[type.field]]
+offset = 0x00
+name = "position"
+c_name = "-"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The point."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0x0C
+name = "yaw"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The yaw."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type]]
+name = "BlinkRef"
+module = "bt_game::subsystems::cutscene::intro::character"
+kind = "newtype"
+size = 0x2
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A handle of a blinker of the character (the original's s16 handle, 0 is none; the state holds an Option)."
+fields_note = "Port-only newtype."
+
+[[type]]
+name = "ExpressionRef"
+module = "bt_game::subsystems::cutscene::intro::character"
+kind = "newtype"
+size = 0x2
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A handle of the second expression of the character (the original's s16 handle, 0 is none; the state holds an Option)."
+fields_note = "Port-only newtype."
+
+[[type]]
+name = "ExpressionObject"
+module = "bt_game::subsystems::cutscene::intro::character"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The object a handle of the second expression resolves to (an opaque token the services take)."
+fields_note = "Port-only newtype."
+
+[[type]]
+name = "IntroCharacterState"
+module = "bt_game::subsystems::cutscene::intro::character"
+kind = "struct"
+size = 0x10C
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The character's block 2: the three captions, the event list, the two blinkers, the second expression, the last animation, the step probe's surface, the wheels' angles, the treads' scroll and offsets, the two poses and the two tread props."
+fields_note = "Port-only type: the original reads the block through offsets."
+
+[[type.field]]
+offset = 0x00
+name = "captions"
+c_name = "-"
+c_type = "char[3][0x40]"
+rust_type = "[[u8; 0x40]; 3]"
+meaning = "The three captions."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0xC0
+name = "sequence"
+c_name = "-"
+c_type = "s16"
+rust_type = "Option<AnimSequence>"
+meaning = "The character's event list (the handle; None is 0)."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0xC2
+name = "blink_a"
+c_name = "-"
+c_type = "s16"
+rust_type = "Option<BlinkRef>"
+meaning = "The first blinker."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0xC4
+name = "blink_b"
+c_name = "-"
+c_type = "s16"
+rust_type = "Option<BlinkRef>"
+meaning = "The second blinker."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0xC6
+name = "expression"
+c_name = "-"
+c_type = "s16"
+rust_type = "Option<ExpressionRef>"
+meaning = "The second expression."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0xC8
+name = "last_animation"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The animation the cues were last registered for."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0xCC
+name = "step_surface"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The surface the last step probe found."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0xD0
+name = "wheel_angles"
+c_name = "-"
+c_type = "f32[2]"
+rust_type = "[f32; 2]"
+meaning = "The wheels' angles."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0xD8
+name = "tread_scroll"
+c_name = "-"
+c_type = "f32[2]"
+rust_type = "[f32; 2]"
+meaning = "The treads' texture scroll."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0xE0
+name = "tread_offsets"
+c_name = "-"
+c_type = "s16[2]"
+rust_type = "[i16; 2]"
+meaning = "The scroll as integers."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0xE4
+name = "pose"
+c_name = "-"
+c_type = "IntroPose1257"
+rust_type = "TreadPose"
+meaning = "The current pose."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0xF4
+name = "previous_pose"
+c_name = "-"
+c_type = "IntroPose1257"
+rust_type = "TreadPose"
+meaning = "The previous pose."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0x104
+name = "treads"
+c_name = "-"
+c_type = "ptr[2]"
+rust_type = "[Option<MarkerId>; 2]"
+meaning = "The two tread props (marker pointers become ids)."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type]]
+name = "TreadAxis"
+module = "bt_game::subsystems::cutscene::intro::character"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "Which ROM vector the treads' scroll is measured along: the first tread's (D_80805388_chintrochar) or the second's (D_8080537C_chintrochar)."
+
+[[type]]
+name = "ActorBit"
+module = "bt_game::subsystems::cutscene::intro::character"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A bit of the actor's record the character's kind writes: the draw's byte +0x94 bit 6, the kit's byte +0x71 bit 5 and +0x70 bit 0, the fade's byte +0x7B bit 1 and the lifecycle's bit 19."
+
+[[type]]
+name = "DrawPoint"
+module = "bt_game::subsystems::cutscene::intro::character"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A point or rotation the model draw takes: the actor's own field or a local the draw computed (the original passes either address)."
+
+[[type]]
+name = "VertexShiftRecord"
+module = "bt_game::subsystems::cutscene::intro::character"
+kind = "struct"
+size = 0x10
+origin = ["src/overlays/ch/intro/char.c:VertexShiftRecord"]
+source = "decomp"
+confidence = "medium"
+summary = "A record of the vertex groups the tread's shift reads and writes (only the texture coordinate t is written)."
+
+[[type.field]]
+offset = 0x00
+name = "position"
+c_name = "-"
+c_type = "s16[3]"
+rust_type = "[i16; 3]"
+meaning = "The position."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0x06
+name = "flag"
+c_name = "-"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The vertex flag; not read."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0x08
+name = "texture_s"
+c_name = "-"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The texture's s coordinate; not written."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0x0A
+name = "texture_t"
+c_name = "-"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The texture's t coordinate."
+confidence = "medium"
+evidence = "char.c reads of the row/block."
+
+[[type.field]]
+offset = 0x0C
+name = "colour"
+c_name = "-"
+c_type = "u8[4]"
+rust_type = "[u8; 4]"
+meaning = "The colour or normal bytes; not read."
+confidence = "medium"
+evidence = "char.c reads of the row/block."

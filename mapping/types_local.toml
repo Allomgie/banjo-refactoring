@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 674, anonymous = 187, canonical = 398, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2000, shared = 192 }
+counts = { alias = 674, anonymous = 187, canonical = 400, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2000, shared = 190 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1822,7 +1822,7 @@ local = [
   { file = "src/overlays/ch/digger/boss.c", line = 203, name = "DiggerCleanupMarkers", kind = "struct", size = 0xC0, class = "private", module = "bt_game::actors::bosses::hag1", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/digger/boss.c", line = 207, name = "DiggerBossMarkers", kind = "struct", size = 0xC0, class = "private", module = "bt_game::actors::bosses::hag1", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/digger/boss.c", line = 217, name = "DiggerResetPose", kind = "struct", size = 0xE4, class = "private", module = "bt_game::actors::bosses::hag1", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/digger/boss.c", line = 229, name = "VertexShiftRecord", kind = "struct", size = 0x10, class = "shared", group = "boss.c:VertexShiftRecord", module = "bt_game::actors::bosses::hag1", basis = "same layout in 2 TUs" },
+  { file = "src/overlays/ch/digger/boss.c", line = 229, name = "VertexShiftRecord", kind = "struct", size = 0x10, class = "private", module = "bt_game::actors::bosses::hag1", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/digger/boss.c", line = 236, name = "DiggerBlendState", kind = "struct", size = 0xC8, class = "private", module = "bt_game::actors::bosses::hag1", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/digger/boss.c", line = 247, name = "DiggerStageState", kind = "struct", size = 0xE8, class = "local_data", module = "bt_game::actors::bosses::hag1", basis = "assigned from func_80100094/func_801000D8" },
   { file = "src/overlays/ch/digger/boss.c", line = 269, name = "DiggerPhase59", kind = "struct", size = 0xD4, class = "private", module = "bt_game::actors::bosses::hag1", basis = "no evidence that it views a shared type" },
@@ -2283,11 +2283,11 @@ local = [
   { file = "src/overlays/ch/intro/char.c", line = 74, name = "IntroContactState", kind = "struct", size = 0xD0, class = "private", module = "bt_game::subsystems::cutscene::intro::character", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/intro/char.c", line = 78, name = "IntroContact", kind = "struct", size = 0xC, class = "private", module = "bt_game::subsystems::cutscene::intro::character", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/intro/char.c", line = 85, name = "IntroCharacterStep", kind = "struct", size = 0xD0, class = "private", module = "bt_game::subsystems::cutscene::intro::character", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/intro/char.c", line = 108, name = "IntroPose1257", kind = "struct", size = 0x10, class = "private", module = "bt_game::subsystems::cutscene::intro::character", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/intro/char.c", line = 108, name = "IntroPose1257", kind = "struct", size = 0x10, class = "canonical", of = "TreadPose", module = "bt_game::subsystems::cutscene::intro::character", basis = "types.toml" },
   { file = "src/overlays/ch/intro/char.c", line = 112, name = "IntroInterpolation1257", kind = "struct", size = 0x104, class = "private", module = "bt_game::subsystems::cutscene::intro::character", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/intro/char.c", line = 118, name = "IntroS", kind = "struct", size = 0x80, class = "alias", of = "Actor", module = "bt_game::subsystems::cutscene::intro::character", basis = "shares a bitfield exactly with Actor" },
   { file = "src/overlays/ch/intro/char.c", line = 128, name = "IntroPairedPose", kind = "struct", size = 0x104, class = "private", module = "bt_game::subsystems::cutscene::intro::character", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/intro/char.c", line = 141, name = "VertexShiftRecord", kind = "struct", size = 0x10, class = "shared", group = "boss.c:VertexShiftRecord", module = "bt_game::subsystems::cutscene::intro::character", basis = "same layout in 2 TUs" },
+  { file = "src/overlays/ch/intro/char.c", line = 141, name = "VertexShiftRecord", kind = "struct", size = 0x10, class = "canonical", of = "VertexShiftRecord", module = "bt_game::subsystems::cutscene::intro::character", basis = "types.toml" },
   { file = "src/overlays/ch/intro/char.c", line = 151, name = "ICBits94", kind = "struct", size = 0x4, class = "shared", group = "char.c:ICBits94", module = "bt_game::subsystems::cutscene::intro::character", basis = "same layout in 4 TUs" },
   { file = "src/overlays/ch/intro/char.c", line = 159, name = "IntroCharDrawPair", kind = "struct", size = 0x8, class = "private", module = "bt_game::subsystems::cutscene::intro::character", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/intro/char.c", line = 162, name = "IntroTextureScroll1210", kind = "struct", size = 0x104, class = "private", module = "bt_game::subsystems::cutscene::intro::character", basis = "no evidence that it views a shared type" },

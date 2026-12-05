@@ -10503,11 +10503,11 @@ summary = "Data-driven cutscene character actor used in the story cutscenes. A p
 confidence = "high"
 evidence = "It calls an/seq (entrypoints 0,2,3,5,6,7,8,9), ch/anim, ch/blink, su/expression, ch/bad/shad, in/antab, in/drv_audio (shared with ch/intro/cam), gl/dbstring (text bank 0x186C) and gl/id (vertex callback chintrochar_entrypoint_1). func_8080071C switches on about 150 animation ids, attaching sound cues at normalised times. Tables are at D_80804790/func_80804158..8080416C."
 merge_with = ["overlays/in/drv_audio.c", "overlays/in/antab.c"]
-rust_notes = "Treat it as data: the per-subtype table and the anim to cue map in func_8080071C (about 580 lines of calls) become const data, ideally loaded from an asset file. The flag bits of the table become bitflags. The UV scroll of func_80804054 is a small mesh-effect component."
+rust_notes = "Treat it as data: the per-subtype table and the anim to cue map in func_8080071C (about 580 lines of calls) become const data, ideally loaded from an asset file. The flag bits of the table become bitflags. The UV scroll of func_80804054 is a small mesh-effect component. Ported (wave 4d l2/character) as `subsystems::cutscene::intro::character` (the 23 functions; the table's rows are ROM data behind `CharacterTables`) and `character::cue_script` (the animation's cue scripts as static data over `anim_cues::run_cue_script`, with the new step `CueStep::Delay`)."
 asm_only = []
 open_questions = "Which cutscenes use the caption subtypes 0x35 (3 lines) and 0x3E (2 lines) from text bank 0x186C."
 asm_review_note = "func_80803990 is the caption draw for table flag 0x1000. It prints 2 or 3 centred lines (y 0xB6/0xC2/0xCE) through the core text printer with the fade alpha, as the old question suspected. No module change."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
