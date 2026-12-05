@@ -30224,3 +30224,94 @@ rust_type = "PieceState"
 meaning = "The piece's state."
 confidence = "high"
 evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+# Wave 4d, unit t3/trex part 1 (TU overlays/bs/trexsmall.c and the helpers both T-Rex forms share): the sizes, the phases and the tunings.
+[[type]]
+name = "TrexSize"
+module = "bt_game::actors::transformations::trex::states"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Which T-Rex a shared helper serves: the small one (overlays/bs/trexsmall.c) or the large one (overlays/bs/trexlarge.c). The original has two copies of each helper; the port has one with the size as a parameter."
+
+[[type]]
+name = "TrexFallPhase"
+module = "bt_game::actors::transformations::trex::states"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The phase byte (+0x15C) of the T-Rex's fall: ended, falling, landing. A byte beyond the three runs no arm."
+
+[[type]]
+name = "TrexJumpPhase"
+module = "bt_game::actors::transformations::trex::states"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The phase byte (+0x15C) of the T-Rex's jump: ended, rising, landing. A byte beyond the three runs no arm."
+
+[[type]]
+name = "Stride"
+module = "bt_game::actors::transformations::trex::states"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A walk's or run's start: the looped animation, its duration, the physics mode, the yaw's limit and rate and the four numbers of the speed range."
+
+[[type]]
+name = "JumpTuning"
+module = "bt_game::actors::transformations::trex::states"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "What differs in the two T-Rex jumps: the vertical velocity, the gravity, the random pitch's range and the sound's volume."
+
+[[type]]
+name = "IdleCues"
+module = "bt_game::actors::transformations::trex::states"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The four frames of the idle animation at which a sound plays."
+
+[[type]]
+name = "RoarReach"
+module = "bt_game::actors::transformations::trex::states"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The roar's two distances, squared: within the near one it always reaches, beyond the far one never."
+
+[[type]]
+name = "RoarPhase"
+module = "bt_game::actors::transformations::trex::states::small"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The phase byte (+0x15C) of the small T-Rex's roar: ended, start, short roar, long roar. A byte beyond the four runs no arm."
+
+[[type]]
+name = "RoarSound"
+module = "bt_game::actors::transformations::trex::states::small"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The mode byte (+0x15E) of the small T-Rex's roar sound: ended, silent, playing, fading. The source of the sound is the byte at +0x160."
