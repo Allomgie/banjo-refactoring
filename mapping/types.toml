@@ -22384,66 +22384,6 @@ confidence = "medium"
 summary = "The hooks of who starts a dialog: the three functions `func_800C0534` takes after its owner (arguments 5 to 7). `Copy`; `Default` has none (`kit::talk` passes no hooks, the player's dialog passes them)."
 
 [[type]]
-name = "ConversationScript"
-module = "bt_game::subsystems::dialog"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The conversation's script interpreter state (L3 T9). **Provisional declaration of wave 4b's step K0-D** (owner: 4d L3 (`dialog::exec`, `dialog::zoombox`, `dialog::camera`); it completes it)."
-
-[[type]]
-name = "LineCode"
-module = "bt_game::subsystems::dialog"
-kind = "newtype"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The provisional types of 4d L3 (`dialog::exec` T1, T3, T5, T7 to T9, `StartRequest`, `dialog::zoombox`, `dialog::camera`): the fields of the conversation and the arguments of the leaf calls (P4-07). **Provisional declarations of wave 4b's step K0-D**; each is completed by 4d."
-
-[[type]]
-name = "ConversationPhase"
-module = "bt_game::subsystems::dialog"
-kind = "newtype"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "See LineCode."
-
-[[type]]
-name = "SideFlags"
-module = "bt_game::subsystems::dialog"
-kind = "newtype"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "See LineCode."
-
-[[type]]
-name = "QueueCursor"
-module = "bt_game::subsystems::dialog"
-kind = "newtype"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "See LineCode."
-
-[[type]]
-name = "QueuedDialog"
-module = "bt_game::subsystems::dialog"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "See LineCode: one queued dialog (L3 T8)."
-
-[[type]]
 name = "Portrait"
 module = "bt_game::subsystems::dialog"
 kind = "newtype"
@@ -29414,3 +29354,149 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "What a light command does (the low half of the command): fade colour, on, off, fade radii, set radii, set colour, move; any other nothing."
+
+# Wave 4d unit l3/exec: the types of the conversation's interpreter that no earlier wave declared (the provisional
+# types of wave 4b's step K0-D, `ConversationScript` and the others, keep their entries; the interpreter completes them).
+
+[[type]]
+name = "ScriptLine"
+module = "bt_game::subsystems::dialog::exec::script"
+kind = "struct"
+size = 0x8
+origin = ["src/overlays/gc/dialog/exec.c:DialogLine"]
+source = "decomp"
+confidence = "medium"
+summary = "One line of a side's table, cut out of the dialog asset by `parse_script`: the line's code and the pointer to its text, or for a command the bytes it takes (the first is its value)."
+
+[[type.field]]
+offset = 0x0
+name = "code"
+c_name = "-"
+c_type = "s16"
+rust_type = "LineCode"
+meaning = "The code: 0 and up a speaker (the portrait is the code plus 12), -1 to -11 the commands."
+confidence = "medium"
+evidence = "`step_script`, `next_line_frame`."
+
+[[type.field]]
+offset = 0x4
+name = "text"
+c_name = "-"
+c_type = "char *"
+rust_type = "TextRef"
+meaning = "The line's text, or the command's argument bytes."
+confidence = "medium"
+evidence = "`parse_script`."
+
+[[type]]
+name = "BoxCounters"
+module = "bt_game::subsystems::dialog::exec::script"
+kind = "flags"
+size = 0x1
+origin = ["src/overlays/gc/dialog/exec.c:DialogCounterBits"]
+source = "decomp"
+confidence = "medium"
+summary = "The conversation's byte at +0x15F: four counters of two bits (the boxes that slid in, bits 7..6; that closed, 5..4; that were reset, 3..2; the closes still to come while the conversation advances, 1..0). Each store keeps the low two bits (the counter wraps)."
+
+[[type]]
+name = "ScriptCommand"
+module = "bt_game::subsystems::dialog::exec::script"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The commands the interpreter knows, derived from a line's code where it decodes (-1 skip, -2 pause, -4 swap, -5 close side, -6 hand over, -7 change speaker, -8 event, -9 camera, -10 choice, -11 value). Rust-only: the original compares the code."
+
+[[type]]
+name = "BoxRequest"
+module = "bt_game::subsystems::dialog::exec::script"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The requests of a side box or the extra box that take no argument (slide in, slide out, open, close, withdraw close, clear text): the zoombox library's entry points 9, 10, 11, 12, 18 and 32. Rust-only: the original calls the entry points."
+
+[[type]]
+name = "VoiceEffect"
+module = "bt_game::subsystems::dialog::exec::script"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The two effects of a box's voice the start options switch: distance falloff (zoombox entry point 24) and reverb (25). Rust-only."
+
+[[type]]
+name = "BoxSettings"
+module = "bt_game::subsystems::dialog::exec::script"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The arguments of the zoombox library's entry point 20: the seconds a character takes to type, the frames the box waits at a full page, the scrolling speed, the seconds the box takes to open, and the two input flags. Rust-only: a named record for the original's seven arguments."
+
+# Added by the coordinator: the six provisional types of wave 4b's step K0-D, now declared by this unit in
+# `dialog::exec` (re-exported from `dialog`), replace their provisional entries.
+
+[[type]]
+name = "LineCode"
+module = "bt_game::subsystems::dialog::exec::script"
+kind = "newtype"
+size = 2
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A line's code (L3 T1): a speaker (0 and up, the portrait is the code plus 12) or a command (-1 to -11, `LineCode::command`); from the dialog asset, so an open set of numbers."
+
+[[type]]
+name = "ConversationPhase"
+module = "bt_game::subsystems::dialog::exec::phases"
+kind = "newtype"
+size = 1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "Where the conversation is (L3 T3, +0x15C of the dialog block): the phases the interpreter's frame steps through."
+
+[[type]]
+name = "SideFlags"
+module = "bt_game::subsystems::dialog::exec::script"
+kind = "newtype"
+size = 1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A side's flags (L3 T5, +0x11C and +0x11D): bits 7..6 whether the side's box is kept for the next dialog, bits 5..4 whether a swap or close of the side is under way."
+
+[[type]]
+name = "QueueCursor"
+module = "bt_game::subsystems::dialog::exec::start"
+kind = "newtype"
+size = 1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The dialog queue's cursor (L3 T7, +0x161): the dialogs waiting in the high nibble, the next to start in the low nibble; each wraps at 16."
+
+[[type]]
+name = "QueuedDialog"
+module = "bt_game::subsystems::dialog::exec::start"
+kind = "struct"
+size = 0x2C
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A waiting dialog (L3 T8, +0x184 + 0x2C * i of the dialog block): what the start of a dialog was asked for; generic over the world for its hooks."
+
+[[type]]
+name = "ConversationScript"
+module = "bt_game::subsystems::dialog::exec::script"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The conversation's bytes only the interpreter touches (L3 T9): the two sides' line tables and indices, the output and extra text, the counters, the options and the caller's portrait."

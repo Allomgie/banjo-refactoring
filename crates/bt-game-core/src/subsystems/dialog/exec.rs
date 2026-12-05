@@ -5,3 +5,6 @@ pub mod frame;
 pub mod phases;
 pub mod script;
 pub mod start;
+
+#[cfg(test)]
+mod tests;

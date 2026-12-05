@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 674, anonymous = 187, canonical = 396, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2002, shared = 192 }
+counts = { alias = 674, anonymous = 187, canonical = 398, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 2000, shared = 192 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2852,7 +2852,7 @@ local = [
   { file = "src/overlays/gc/dialog/exec.c", line = 50, name = "DialogExecBits", kind = "struct", size = 0x160, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/dialog/exec.c", line = 63, name = "DialogExecTextFlags", kind = "struct", size = 0x1, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/dialog/exec.c", line = 67, name = "DialogExecEvent", kind = "struct", size = 0x160, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gc/dialog/exec.c", line = 76, name = "DialogLine", kind = "struct", size = 0x8, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/gc/dialog/exec.c", line = 76, name = "DialogLine", kind = "struct", size = 0x8, class = "canonical", of = "ScriptLine", module = "bt_game::subsystems::dialog::exec", basis = "types.toml" },
   { file = "src/overlays/gc/dialog/exec.c", line = 81, name = "DialogExec", kind = "struct", size = 0x168, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/dialog/exec.c", line = 92, name = "DlgEntry_80801268_gcdialogexec", kind = "struct", size = 0x8, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/dialog/exec.c", line = 97, name = "DlgFlag_80801268_gcdialogexec", kind = "struct", size = 0x1, class = "shared", group = "Dll.c:DialogInitChannelFlags", module = "bt_game::subsystems::dialog::exec", basis = "same layout in 2 TUs" },
@@ -2864,7 +2864,7 @@ local = [
   { file = "src/overlays/gc/dialog/exec.c", line = 197, name = "DialogExecQueueState", kind = "struct", size = 0x234, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/dialog/exec.c", line = 215, name = "DialogCnt", kind = "struct", size = 0x4, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/dialog/exec.c", line = 219, name = "DialogExecFlags_gcdialogexec_entrypoint_2", kind = "struct", size = 0x1, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gc/dialog/exec.c", line = 223, name = "DialogCounterBits", kind = "struct", size = 0x1, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/gc/dialog/exec.c", line = 223, name = "DialogCounterBits", kind = "struct", size = 0x1, class = "canonical", of = "BoxCounters", module = "bt_game::subsystems::dialog::exec", basis = "types.toml" },
   { file = "src/overlays/gc/dialog/exec.c", line = 227, name = "DialogNibbleFlags", kind = "struct", size = 0x1, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/dialog/exec.c", line = 231, name = "DlgEntry_80801DB4_gcdialogexec", kind = "struct", size = 0x8, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/dialog/exec.c", line = 236, name = "DlgFlag_80801DB4_gcdialogexec", kind = "struct", size = 0x1, class = "shared", group = "Dll.c:DialogInitChannelFlags", module = "bt_game::subsystems::dialog::exec", basis = "same layout in 2 TUs" },

@@ -151,42 +151,12 @@ impl<W> Default for DialogHooks<W> {
 /// A zoombox of the conversation (T17; its record is declared in `dialog::zoombox::record`, its owner L3's file).
 pub use zoombox::record::Zoombox;
 
-/// The conversation's script interpreter state (L3 T9). **Provisional declaration of wave 4b's step K0-D** (owner: 4d L3 (`dialog::exec`, `dialog::zoombox`, `dialog::camera`);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ConversationScript {}
-
-/// The provisional types of 4d L3 (`dialog::exec` T1, T3, T5, T7 to T9,
-/// `StartRequest`, `dialog::zoombox`, `dialog::camera`): the fields of the
-/// conversation and the arguments of the leaf calls (P4-07). **Provisional
-/// declarations of wave 4b's step K0-D**; each is completed by 4d.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct LineCode(pub i16);
-
-/// See [`LineCode`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct ConversationPhase(pub u8);
-
-/// See [`LineCode`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct SideFlags(pub u8);
-
-/// See [`LineCode`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct QueueCursor(pub u8);
-
-/// See [`LineCode`]: one queued dialog (L3 T8).
-pub struct QueuedDialog<W> {
-    marker: std::marker::PhantomData<fn(&mut W)>,
-}
-
-impl<W> Default for QueuedDialog<W> {
-    fn default() -> Self {
-        QueuedDialog {
-            marker: std::marker::PhantomData,
-        }
-    }
-}
+/// The interpreter's types, owned by `dialog::exec` (4d L3): the conversation's script state (T9), a line's code
+/// (T1), the phase (T3), a side's flags (T5) and the queue's cursor and entries (T7, T8). Re-exported here, where the
+/// root's fields name them.
+pub use exec::phases::ConversationPhase;
+pub use exec::script::{ConversationScript, LineCode, SideFlags};
+pub use exec::start::{QueueCursor, QueuedDialog};
 
 /// What the start of a dialog and the queue carry: the eight words of
 /// `_gcdialogexec_entrypoint_0` (4d L3's compiled form; `rest_dialog_b`,
@@ -274,6 +244,10 @@ pub struct Dialog<W> {
     /// +0x184 of the block (4 × 0x2C) \[P4-07: Q-4dL3-5; R-field\]: the queued
     /// dialogs, L3's `QueuedDialog` (generic for its hooks).
     pub queue: [QueuedDialog<W>; 4],
+    /// +0x178 of the block, when the dialog is a scripted one \[4d L3, exec\]: the value hook
+    /// (`ScriptDialogHook`), which shares the original's one slot with the choice hook (`hooks.on_choice`); at
+    /// most one of the two is set.
+    pub script_hook: Option<ScriptDialogHook<W>>,
 }
 
 /// T21 [preferred; the leaf's planner (4d L3) adds the fields only it touches,
@@ -374,6 +348,7 @@ impl<W> Default for Dialog<W> {
             speaker: 0,
             hooks: DialogHooks::default(),
             queue: std::array::from_fn(|_| QueuedDialog::default()),
+            script_hook: None,
         }
     }
 }
@@ -557,6 +532,7 @@ pub trait DialogTableSource {
 /// -1, whatever the marker holds).
 #[doc(alias = "func_800C0090")]
 #[doc(alias = "func_808006B4_gczoombox")]
+#[doc(alias = "func_80800000_gcdialogexec")]
 pub fn owner_matches<W: MarkerQuery>(world: &mut W, marker: MarkerId, id: i32) -> bool {
     id != -1 && id == world.marker_id(marker)
 }

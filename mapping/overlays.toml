@@ -17107,11 +17107,11 @@ summary = "Single entrypoint that resets the global dialog state block D_801288B
 confidence = "high"
 evidence = "Only reference: core2/1E99980.c line 57 `_gcdialogDll_entrypoint_0(&D_801288B0)` (dialog_pause_frontend -> bt_game::subsystems::dialog). The same block is passed to gcdialogexec ep7 and indexed at +0x15C/+0x180 by 1E99980."
 merge_with = ["core2/1E99980.c", "overlays/gc/dialog/exec.c"]
-rust_notes = "Becomes `Default`/`new()` of the DialogState struct."
+rust_notes = "Becomes `Default`/`new()` of the DialogState struct. Ported in wave 4d (unit l3/exec) from the assembly as `subsystems::dialog::state::init_conversation`; specification `dialog_state.toml`."
 asm_only = []
 open_questions = "func_800C00BC (the only wrapper that calls it) has no C caller, so when the reset runs (boot, map load, dialog end) is still unknown. It is probably reached from a data table or an asm function."
 asm_review_note = "The asm confirms a pure reset of the whole dialog state block, including the 4-entry pending-dialog queue at +0x184. Confidence raised from low to high."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -17171,11 +17171,11 @@ summary = "Dialog executor: runs a conversation from a dialog asset (gl/dialog) 
 confidence = "high"
 evidence = "Only caller core2/1E99980.c (eps 0-3, 5-10; dialog front-end -> bt_game::subsystems::dialog). Callees gc/zoombox (eps 0,1,8-12,18,20,26,32,33,35,37,39), gl/dialog eps 1,4,5 (text asset), gl/dbstring, su/baddie/dialog eps 12-14, gc/dialog/camera ep10, gc/audiolist ep0, func_800A9C98 (1E831D0), player API 1ECE0B0 (func_800F54E4/F5B0C/F6438/F82D4/F8300), music ducking func_800FEC60/FECB8 (1ED68A0), func_800E715C/E6DD8 (1EC0300)."
 merge_with = ["core2/1E99980.c", "overlays/gc/dialog/camera.c", "overlays/gc/dialog/Dll.c", "overlays/gc/zoombox.c", "overlays/gl/dialog.c"]
-rust_notes = "Command stream -> `enum DialogCmd` parsed from the asset; state.half.state -> `enum DialogPhase`; per-speaker arrays (idx, commands, index, text) -> `[SpeakerBox; 2]`. Callbacks into the talking actor become a trait `DialogListener`. The function pointer/flag fields at +0x15C/+0x180 accessed by 1E99980 must be named."
+rust_notes = "Command stream -> `enum DialogCmd` parsed from the asset; state.half.state -> `enum DialogPhase`; per-speaker arrays (idx, commands, index, text) -> `[SpeakerBox; 2]`. Callbacks into the talking actor become a trait `DialogListener`. The function pointer/flag fields at +0x15C/+0x180 accessed by 1E99980 must be named. Ported in wave 4d (unit l3/exec): the 31 functions as `subsystems::dialog::exec::{script, phases, start, frame}`, every callee outside the TU a method of the `ExecWorld` trait; specification `dialog_exec.toml`."
 asm_only = []
 open_questions = "Meaning of the negative command codes besides -10/-11 (codes < -5 are skipped at start, -5/-4 close a box). Meaning of the start flag bits (0x2, 0x4, 0x8, 0x20, 0x80, 0x100, 0x400) passed to ep0 and of the special-sequence branch (func_800A9C98, phase 6)."
 asm_review_note = "func_80801268 is the dialog start routine shared by ep0 (start now) and ep1 (start next queued). It sets up both speaker zoomboxes, the actor and callbacks, and the start phase. Correctly placed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
