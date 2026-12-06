@@ -30315,3 +30315,15 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The mode byte (+0x15E) of the small T-Rex's roar sound: ended, silent, playing, fading. The source of the sound is the byte at +0x160."
+
+# Wave 4d s2/attacks (w3)
+
+[[type]]
+name = "BillDrillTables"
+module = "bt_game::actors::player::states::bill_drill"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The initialised ROM data of bs/bbilldrill.c: the light's two colours, the dust's particle script and the three sound scripts (read through the world's BillDrillTablesWorld)."

@@ -1550,10 +1550,10 @@ summary = "Banjo-Kazooie Beak Barge state: charge-up, forward dash with attack f
 confidence = "high"
 evidence = "Named bsbbarge_init/update/end/setSubstate; ASSET_1C_ANIM_BSBBARGE; move-used flag func_800C6DA0(0x41); dust via _badust_entrypoint_12; sfx 0x4400/0x442D; batimer slots via _batimer_*. Two definitions of bsbbarge_update exist (#ifndef NONMATCHING matching version and the readable #else version). Ability FLAG_0ED_ABILITY_BK_BEAK_BARGE."
 merge_with = []
-rust_notes = "Port from the matching update and compare with the NONMATCHING variant (ARCHITECTURE 4.10). Sub-state -> enum."
+rust_notes = "Port from the matching update and compare with the NONMATCHING variant (ARCHITECTURE 4.10). Sub-state -> enum. Ported (wave 4d s2/attacks): Beak Barge: the charge, the dash and the recovery (`states::beak_barge`: `beak_barge_enter/update/exit/hook`, `set_barge_phase`); the shared narrow service trait `AttackServices` and the probe of the unit tests live here."
 asm_only = []
 open_questions = "Do the matching and NONMATCHING bsbbarge_update behave identically?"
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -1573,10 +1573,10 @@ summary = "Banjo-Kazooie Bill Drill state (from beak buster): Kazooie drills int
 confidence = "high"
 evidence = "bsbbilldrill_entrypoint_0/1/2 = end/init/update; point light via func_800C8A98/C8CB8/C8E54/C8F64/C8E84 (core2/1EA1DA0 lights) with random colour D_80800AB0[func_8001210C(1)], faded out by _chlightfader_entrypoint_1; particles func_800B5BE4(9)/func_800BABB8, _fxdlsmoke_entrypoint_0; _bashake_entrypoint_1 (camera shake), _bamotor_entrypoint_3 (rumble), _badust_entrypoint_10; sfx 0x442F/0x40D; spin stored in PlayerState+0x16C/0x170 and applied with func_8009328C. Reached from bs/bbuster.c (BS_STATE_B6_BILL_DRILL). Ability FLAG_106_ABILITY_BILL_DRILL."
 merge_with = []
-rust_notes = "PlayerState impl; the light and particle helpers become calls into bt_render::lighting / particles via the effects facade. Bounce counter at +0x15D -> field."
+rust_notes = "PlayerState impl; the light and particle helpers become calls into bt_render::lighting / particles via the effects facade. Bounce counter at +0x15D -> field. Ported (wave 4d s2/attacks): Bill Drill: light, dust, spin and bounces (`states::bill_drill`; the overlay's ROM tables are `BillDrillTables`, read through `BillDrillTablesWorld`)."
 asm_only = []
 open_questions = "mlAbsF is unresolved (asm maths helper)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -1596,10 +1596,10 @@ summary = "Banjo-Kazooie Beak Buster state: mid-air stop, downward slam with hig
 confidence = "high"
 evidence = "Named bsbbuster_init/update/end/setSubstate; ASSET_1D_ANIM_BSBBUSTER; next states BS_STATE_B6_BILL_DRILL, BS_STATE_72, BS_STATE_20_LANDING, BS_STATE_4C_LANDING_IN_WATER; _badust_entrypoint_10, _bashake_entrypoint_1, _bamotor_entrypoint_1, _bswalk_entrypoint_1; sfx 0x442F/0x40D. core.toml: bbuster sets the 0.9 s damage-immunity timer (func_8009BD88 family). Ability FLAG_0EF_ABILITY_BK_BEAK_BUSTER."
 merge_with = []
-rust_notes = "PlayerState impl with sub-state enum."
+rust_notes = "PlayerState impl with sub-state enum. Ported (wave 4d s2/attacks): Beak Buster: the stop, the slam and the chain into the bill drill (`states::beak_buster`)."
 asm_only = []
 open_questions = "mlAbsF unresolved (asm)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -1849,10 +1849,10 @@ summary = "Rat-a-tat Rap: the mid-air peck attack of Banjo-Kazooie. Plays anim 0
 confidence = "high"
 evidence = "BK twin is bsbpeck (Rat-a-tat Rap). func_80800168 plays sfx 0x442C with pitch 1.13/1.1/1.32 per peck (the same three pitches as the claw swipe), sets baflag 5 and re-applies vertical velocity 120; previous-state check against 5/8/0x2F/0x3D/0x57/0x95 (jump states) adds a horizontal velocity scale; calls _bswalk_entrypoint_1 for steering; exit clears flag 0x2A and func_800C6DA0(0x46) (move-used marker)."
 merge_with = []
-rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. The previous-state condition contains a tautology bug ((x != 0x2F && ... && x == 0x95)) - port the matching behaviour, not the intent."
+rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. The previous-state condition contains a tautology bug ((x != 0x2F && ... && x == 0x95)) - port the matching behaviour, not the intent. Ported (wave 4d s2/attacks): Rat-a-tat Rap: the pecks and the fall (`states::rat_a_tat_rap`; the tautological previous-state test is ported as it behaves)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -1872,10 +1872,10 @@ summary = "Breegull Bash: Banjo pulls Kazooie out of the backpack (babackpack st
 confidence = "high"
 evidence = "_babackpack_set_state(p,7)/(p,1), func_8009E55C(p,2,radius) + func_8009E4E0(p,2,&_babackpack_entrypoint_5) attach hitbox 2 to the backpack bone, baflag 0x3E = attack active, _bashake_entrypoint_0(p,3,2), _badust_entrypoint_2 in 6+6 directions. Entered from bs/claw.c as state 0x189 when B is pressed again inside the 0.24 s window and ability 0x32 is learned (func_800C6E38(0x32))."
 merge_with = []
-rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. Here entrypoint_0 is the exit, _1 enter, _2 update (order differs from other TUs) - map by role, not by index. Hitbox attachment via function pointer (_babackpack_entrypoint_5) -> enum/closure for the bone position source."
+rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. Here entrypoint_0 is the exit, _1 enter, _2 update (order differs from other TUs) - map by role, not by index. Hitbox attachment via function pointer (_babackpack_entrypoint_5) -> enum/closure for the bone position source. Ported (wave 4d s2/attacks): Breegull Bash: backpack, hit sphere, dust rings (`states::breegull_bash`; services `BashServices`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -1987,10 +1987,10 @@ summary = "Claw Swipe: Banjo's basic B-button ground attack. Three swipe windows
 confidence = "high"
 evidence = "BK twin bsclaw. func_800C6E38(0x32) gates the combo window (_batimer 0 = 0.24 s); bakey_pressed(p,9) -> 0x189; hit sphere 2 radius 40 via func_8009E5A4/E55C; bs_getTypeOfJump on A; exit func_800C6DA0(0x47) and clears flag 0x1F. Entry order: _0 exit, _1 enter, _2 update."
 merge_with = []
-rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. Attack-active windows as a const table of (start,end) anim times."
+rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. Attack-active windows as a const table of (start,end) anim times. Ported (wave 4d s2/attacks): Claw Swipe: the three swipe windows and the combo into the bash (`states::claw_swipe`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
