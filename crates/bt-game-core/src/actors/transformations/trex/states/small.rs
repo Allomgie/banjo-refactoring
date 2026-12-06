@@ -74,6 +74,10 @@ pub const IDLE_CUES: IdleCues = IdleCues {
     second: 0.545,
     third: 0.82,
     fourth: 0.92,
+    first_pitch: 1.2,
+    second_pitch: (1.2, 1.4),
+    third_pitch: 1.2,
+    fourth_pitch: 1.3,
 };
 
 /// The run's stride (H9).

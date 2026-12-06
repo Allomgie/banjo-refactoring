@@ -350,7 +350,8 @@ pub struct JumpTuning {
     pub volume: i32,
 }
 
-/// T3. The idle's four sound cues (H9): the frames and, of the second, the random pitch's range.
+/// T3. The idle's four sound cues (H9): the frames, and the pitches of the voices (the second
+/// one's drawn between two).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct IdleCues {
     /// The first cue's frame.
@@ -361,6 +362,14 @@ pub struct IdleCues {
     pub third: f32,
     /// The fourth cue's frame.
     pub fourth: f32,
+    /// The pitch of the first cue's voice.
+    pub first_pitch: f32,
+    /// The range the second cue's pitch is drawn from.
+    pub second_pitch: (f32, f32),
+    /// The pitch of the third cue's voice.
+    pub third_pitch: f32,
+    /// The pitch of the fourth cue's voice.
+    pub fourth_pitch: f32,
 }
 
 /// T3. The roar's reach (H4), distances squared.
@@ -413,14 +422,46 @@ fn speed_range(size: TrexSize) -> (f32, f32) {
     }
 }
 
-/// Stops for the large form's arms of H5 and H6, which come with the large unit.
-///
-/// # Panics
-///
-/// "large T-Rex: not ported yet" for [`TrexSize::Large`].
-fn expect_small(size: TrexSize) {
-    if size == TrexSize::Large {
-        panic!("large T-Rex: not ported yet");
+/// The states the next-state choosers (H5, H6) name, by size.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct SizeStates {
+    idle: PlayerStateId,
+    walk: PlayerStateId,
+    run: PlayerStateId,
+    roar: PlayerStateId,
+    fall: PlayerStateId,
+    jump: PlayerStateId,
+}
+
+/// The states of a size.
+fn size_states(size: TrexSize) -> SizeStates {
+    match size {
+        TrexSize::Small => SizeStates {
+            idle: PlayerStateId::TREX_SMALL_IDLE,
+            walk: PlayerStateId::TREX_SMALL_WALK,
+            run: PlayerStateId::TREX_SMALL_RUN,
+            roar: PlayerStateId::TREX_SMALL_ROAR,
+            fall: PlayerStateId::TREX_SMALL_FALL,
+            jump: PlayerStateId::TREX_SMALL_JUMP,
+        },
+        TrexSize::Large => SizeStates {
+            idle: PlayerStateId::TREX_LARGE_IDLE,
+            walk: PlayerStateId::TREX_LARGE_WALK,
+            run: PlayerStateId::TREX_LARGE_RUN,
+            roar: PlayerStateId::TREX_LARGE_ROAR,
+            fall: PlayerStateId::TREX_LARGE_FALL,
+            jump: PlayerStateId::TREX_LARGE_JUMP,
+        },
+    }
+}
+
+/// Whether a long fall may start (H5, H6): the small form always may; the large one only when
+/// its ground grace is over (the original's third argument, the literal 1 at the three callers
+/// of each helper).
+fn can_fall<W: PlayersState>(world: &W, player: PlayerSlot, size: TrexSize) -> bool {
+    match size {
+        TrexSize::Small => true,
+        TrexSize::Large => large::ground_grace_over(&world.player(player).scratch),
     }
 }
 
@@ -428,6 +469,7 @@ fn expect_small(size: TrexSize) {
 /// `func_808002B8_bstrexsmall`): 0 in the dead zone, in the first zone the zone's position over
 /// a range, in the second one over the next; the other zones leave it.
 #[doc(alias = "func_808002B8_bstrexsmall")]
+#[doc(alias = "func_808004B4_bstrexlarge")]
 pub fn apply_stick_speed<W: TrexBounds>(world: &mut W, player: PlayerSlot, size: TrexSize) {
     let (walk, run) = speed_range(size);
     let block = world.player_mut(player);
@@ -443,6 +485,7 @@ pub fn apply_stick_speed<W: TrexBounds>(world: &mut W, player: PlayerSlot, size:
 /// H2. The fall's phase setter (`func_80800934_bstrexlarge`, `func_80800A24_bstrexsmall`): the
 /// falling phase starts the animation, the landing one runs it out; the byte is stored after.
 #[doc(alias = "func_80800A24_bstrexsmall")]
+#[doc(alias = "func_80800934_bstrexlarge")]
 pub fn set_fall_phase<W: TrexBounds>(world: &mut W, player: PlayerSlot, phase: TrexFallPhase) {
     let settings = *world.animation_settings();
     let block = world.player_mut(player);
@@ -468,6 +511,7 @@ pub fn set_fall_phase<W: TrexBounds>(world: &mut W, player: PlayerSlot, phase: T
 /// launches (one random draw picks the sound), the landing one runs the animation out, the end
 /// puts the gravity back.
 #[doc(alias = "func_80800CA4_bstrexsmall")]
+#[doc(alias = "func_80800BC4_bstrexlarge")]
 pub fn set_jump_phase<W: TrexBounds>(
     world: &mut W,
     player: PlayerSlot,
@@ -548,81 +592,86 @@ pub fn roar_reaches<W: TrexBounds>(
     world.faces_away_from(player, target, 90.0)
 }
 
-/// The small form's state of a stick zone (H5).
+/// The state of a stick zone (H5).
 ///
 /// # Panics
 ///
 /// "T-Rex next state: stick zone {zone} has no state" for a zone outside 0 to 2.
-fn zone_state(zone: StickZone) -> PlayerStateId {
+fn zone_state(states: &SizeStates, zone: StickZone) -> PlayerStateId {
     match zone {
-        StickZone::Dead => PlayerStateId::TREX_SMALL_IDLE,
-        StickZone::First => PlayerStateId::TREX_SMALL_WALK,
-        StickZone::Second => PlayerStateId::TREX_SMALL_RUN,
+        StickZone::Dead => states.idle,
+        StickZone::First => states.walk,
+        StickZone::Second => states.run,
         other => panic!("T-Rex next state: stick zone {} has no state", other as u32),
     }
 }
 
 /// H5. The state a walk or run goes on to (`func_808002E0_bstrexlarge`,
 /// `func_80800154_bstrexsmall`): the stick's zone chooses idle, walk or run, the current state
-/// is kept when it is that one; the roar, a long fall and the jump override in that order.
+/// is kept when it is that one; the roar, a long fall (the large form's only after its ground
+/// grace) and the jump override in that order.
 ///
 /// # Panics
 ///
 /// "T-Rex next state: stick zone {zone} has no state" for a stick zone outside 0 to 2, where the
 /// original reads a stack slot it never wrote (glitch candidate).
 #[doc(alias = "func_80800154_bstrexsmall")]
+#[doc(alias = "func_808002E0_bstrexlarge")]
 pub fn move_next_state<W: PlayersState + TrexServices>(
     world: &mut W,
     player: PlayerSlot,
     size: TrexSize,
     next: PlayerStateId,
 ) -> PlayerStateId {
-    expect_small(size);
-    let target = zone_state(world.player(player).stick.zone());
+    let states = size_states(size);
+    let falls = can_fall(world, player, size);
+    let target = zone_state(&states, world.player(player).stick.zone());
     let mut state = next;
     if world.player(player).state.current() != target {
         state = target;
     }
     if roar_requested(world, player, size) {
-        state = PlayerStateId::TREX_SMALL_ROAR;
+        state = states.roar;
     }
-    if world.player(player).is_falling_far() {
-        state = PlayerStateId::TREX_SMALL_FALL;
+    if falls && world.player(player).is_falling_far() {
+        state = states.fall;
     }
     if jump_requested(world, player) {
-        state = PlayerStateId::TREX_SMALL_JUMP;
+        state = states.jump;
     }
     state
 }
 
 /// H6. The state a stand (landing, idle) goes on to (`func_808003C4_bstrexlarge`,
 /// `func_8080020C_bstrexsmall`): the walk or run zones, the first-person look, the roar, a long
-/// fall and the jump override in that order.
+/// fall (the large form's only after its ground grace) and the jump override in that order.
 #[doc(alias = "func_8080020C_bstrexsmall")]
+#[doc(alias = "func_808003C4_bstrexlarge")]
 pub fn stand_next_state<W: PlayersState + TrexServices>(
     world: &mut W,
     player: PlayerSlot,
     size: TrexSize,
     next: PlayerStateId,
 ) -> PlayerStateId {
-    expect_small(size);
+    let states = size_states(size);
+    let falls = can_fall(world, player, size);
     let mut state = next;
     match world.player(player).stick.zone() {
-        StickZone::First => state = PlayerStateId::TREX_SMALL_WALK,
-        StickZone::Second => state = PlayerStateId::TREX_SMALL_RUN,
+        StickZone::First => state = states.walk,
+        StickZone::Second => state = states.run,
         _ => {}
     }
     if world.first_person_requested(player) {
         state = world.request_drone(player, DroneRequest::Look);
     }
     if roar_requested(world, player, size) {
-        state = PlayerStateId::TREX_SMALL_ROAR;
+        state = states.roar;
     }
-    if world.player(player).is_falling_far() {
-        state = PlayerStateId::TREX_SMALL_FALL;
+    if falls && world.player(player).is_falling_far() {
+        state = states.fall;
     }
     if jump_requested(world, player) {
-        state = PlayerStateId::TREX_SMALL_JUMP;
+        state = states.jump;
     }
     state
 }
@@ -630,6 +679,7 @@ pub fn stand_next_state<W: PlayersState + TrexServices>(
 /// H7. Whether the jump is asked for (`func_80800160_bstrexlarge`, `func_8080003C_bstrexsmall`):
 /// the jump button went down.
 #[doc(alias = "func_8080003C_bstrexsmall")]
+#[doc(alias = "func_80800160_bstrexlarge")]
 pub fn jump_requested<W: PlayersState + TrexServices>(world: &mut W, player: PlayerSlot) -> bool {
     world.button_pressed(player, JUMP_BUTTON)
 }
@@ -637,6 +687,7 @@ pub fn jump_requested<W: PlayersState + TrexServices>(world: &mut W, player: Pla
 /// H8. Whether the roar is asked for (`func_80800140_bstrexlarge`, `func_80800000_bstrexsmall`):
 /// the roar's button went down and, for the small T-Rex, the roar is learned.
 #[doc(alias = "func_80800000_bstrexsmall")]
+#[doc(alias = "func_80800140_bstrexlarge")]
 pub fn roar_requested<W: PlayersState + TrexServices>(
     world: &mut W,
     player: PlayerSlot,
@@ -692,16 +743,17 @@ pub fn start_stride<W: TrexBounds>(world: &mut W, player: PlayerSlot, stride: &S
 /// H9. The idle's four sound cues: a voice, a random voice, a voice and a voice at their frames.
 pub fn play_idle_cues<W: TrexBounds>(world: &mut W, player: PlayerSlot, cues: &IdleCues) {
     if world.player(player).animation.is_at(cues.first) {
-        world.play_voice_with_volume(player, 0x570, 1.2, 0x4650);
+        world.play_voice_with_volume(player, 0x570, cues.first_pitch, 0x4650);
     }
     if world.player(player).animation.is_at(cues.second) {
-        world.play_voice_random(player, 0x56F, 1.2, 1.4, 0x4E20, 0x55F0);
+        let (low, high) = cues.second_pitch;
+        world.play_voice_random(player, 0x56F, low, high, 0x4E20, 0x55F0);
     }
     if world.player(player).animation.is_at(cues.third) {
-        world.play_voice_with_volume(player, 0x570, 1.2, 0x4E20);
+        world.play_voice_with_volume(player, 0x570, cues.third_pitch, 0x4E20);
     }
     if world.player(player).animation.is_at(cues.fourth) {
-        world.play_voice_with_volume(player, 0x570, 1.3, 0x32C8);
+        world.play_voice_with_volume(player, 0x570, cues.fourth_pitch, 0x32C8);
     }
 }
 
@@ -759,32 +811,56 @@ mod tests {
 
     #[test]
     fn the_zones_choose_idle_walk_and_run() {
-        assert_eq!(zone_state(StickZone::Dead), PlayerStateId::TREX_SMALL_IDLE);
-        assert_eq!(zone_state(StickZone::First), PlayerStateId::TREX_SMALL_WALK);
-        assert_eq!(zone_state(StickZone::Second), PlayerStateId::TREX_SMALL_RUN);
+        let small = size_states(TrexSize::Small);
+        assert_eq!(
+            zone_state(&small, StickZone::Dead),
+            PlayerStateId::TREX_SMALL_IDLE
+        );
+        assert_eq!(
+            zone_state(&small, StickZone::First),
+            PlayerStateId::TREX_SMALL_WALK
+        );
+        assert_eq!(
+            zone_state(&small, StickZone::Second),
+            PlayerStateId::TREX_SMALL_RUN
+        );
+        let large = size_states(TrexSize::Large);
+        assert_eq!(
+            zone_state(&large, StickZone::Dead),
+            PlayerStateId::TREX_LARGE_IDLE
+        );
+        assert_eq!(
+            zone_state(&large, StickZone::First),
+            PlayerStateId::TREX_LARGE_WALK
+        );
+        assert_eq!(
+            zone_state(&large, StickZone::Second),
+            PlayerStateId::TREX_LARGE_RUN
+        );
+    }
+
+    #[test]
+    fn the_sizes_name_their_own_states() {
+        let small = size_states(TrexSize::Small);
+        let large = size_states(TrexSize::Large);
+        assert_eq!(small.roar, PlayerStateId::TREX_SMALL_ROAR);
+        assert_eq!(small.fall, PlayerStateId::TREX_SMALL_FALL);
+        assert_eq!(small.jump, PlayerStateId::TREX_SMALL_JUMP);
+        assert_eq!(large.roar, PlayerStateId::TREX_LARGE_ROAR);
+        assert_eq!(large.fall, PlayerStateId::TREX_LARGE_FALL);
+        assert_eq!(large.jump, PlayerStateId::TREX_LARGE_JUMP);
     }
 
     #[test]
     #[should_panic(expected = "T-Rex next state: stick zone 3 has no state")]
     fn the_third_zone_has_no_state() {
-        zone_state(StickZone::Third);
+        zone_state(&size_states(TrexSize::Small), StickZone::Third);
     }
 
     #[test]
     #[should_panic(expected = "T-Rex next state: stick zone 4 has no state")]
     fn the_fourth_zone_has_no_state() {
-        zone_state(StickZone::Fourth);
-    }
-
-    #[test]
-    fn the_small_form_passes_the_large_form_stops() {
-        expect_small(TrexSize::Small);
-    }
-
-    #[test]
-    #[should_panic(expected = "large T-Rex: not ported yet")]
-    fn the_large_form_stops() {
-        expect_small(TrexSize::Large);
+        zone_state(&size_states(TrexSize::Large), StickZone::Fourth);
     }
 
     /// Counts what the bridges to other owners' functions call.
@@ -1056,26 +1132,57 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "large T-Rex: not ported yet")]
-    fn the_move_chooser_stops_for_the_large_form() {
+    fn the_large_form_roars_and_jumps_into_its_own_states() {
         let mut world = decision_world();
-        move_next_state(
-            &mut world,
-            PlayerSlot(0),
-            TrexSize::Large,
-            PlayerStateId::NONE,
+        let slot = PlayerSlot(0);
+        world.roar_down = true;
+        for size_state in [
+            move_next_state(&mut world, slot, TrexSize::Large, PlayerStateId::NONE),
+            stand_next_state(&mut world, slot, TrexSize::Large, PlayerStateId::NONE),
+        ] {
+            assert_eq!(size_state, PlayerStateId::TREX_LARGE_ROAR);
+        }
+        world.jump_down = true;
+        assert_eq!(
+            move_next_state(&mut world, slot, TrexSize::Large, PlayerStateId::NONE),
+            PlayerStateId::TREX_LARGE_JUMP
+        );
+        assert_eq!(
+            stand_next_state(&mut world, slot, TrexSize::Large, PlayerStateId::NONE),
+            PlayerStateId::TREX_LARGE_JUMP
         );
     }
 
     #[test]
-    #[should_panic(expected = "large T-Rex: not ported yet")]
-    fn the_stand_chooser_stops_for_the_large_form() {
+    fn the_large_form_falls_only_after_its_ground_grace() {
         let mut world = decision_world();
-        stand_next_state(
-            &mut world,
-            PlayerSlot(0),
-            TrexSize::Large,
-            PlayerStateId::NONE,
+        let slot = PlayerSlot(0);
+        let block = world.player_mut(slot);
+        block.position.set(&Vec3::new(0.0, 500.0, 0.0));
+        assert!(block.is_falling_far());
+        block.scratch.words[3] = 2;
+        assert_eq!(
+            stand_next_state(&mut world, slot, TrexSize::Large, PlayerStateId::NONE),
+            PlayerStateId::NONE
+        );
+        assert_eq!(
+            move_next_state(&mut world, slot, TrexSize::Large, PlayerStateId::NONE),
+            PlayerStateId::TREX_LARGE_IDLE
+        );
+        world.player_mut(slot).scratch.words[3] = 0;
+        assert_eq!(
+            stand_next_state(&mut world, slot, TrexSize::Large, PlayerStateId::NONE),
+            PlayerStateId::TREX_LARGE_FALL
+        );
+        assert_eq!(
+            move_next_state(&mut world, slot, TrexSize::Large, PlayerStateId::NONE),
+            PlayerStateId::TREX_LARGE_FALL
+        );
+        // The small form has no grace.
+        world.player_mut(slot).scratch.words[3] = 2;
+        assert_eq!(
+            stand_next_state(&mut world, slot, TrexSize::Small, PlayerStateId::NONE),
+            PlayerStateId::TREX_SMALL_FALL
         );
     }
 
@@ -1149,5 +1256,635 @@ mod tests {
                 "{code:#X}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod row_tests {
+    use super::large::TrexLargeServices;
+    use super::*;
+    use super::{large, small};
+    use crate::actors::framework::world::{BoneOverridesRef, EngineWorld};
+    use crate::actors::player::{Players, StateScript};
+    use crate::subsystems::camera::shakes::{ShakeAxis, ShakeRef};
+    use bt_core::math::vec3::Vec3;
+    use bt_render::animation::{
+        AnimationEvaluator, ControllerTiming, PoseBuffers, PoseHandle, PosedModelDrawing,
+    };
+
+    /// A world only the hooks' types are checked against: nothing runs.
+    struct RowWorld {
+        players: Players<RowWorld>,
+        faces: bool,
+    }
+
+    impl PoseBuffers for RowWorld {
+        type Buffer = ();
+        fn allocate_pose(&mut self) -> PoseHandle {
+            unreachable!()
+        }
+        fn release_pose(&mut self, _: PoseHandle) {
+            unreachable!()
+        }
+        fn pose_buffer(&mut self, _: PoseHandle) -> Self::Buffer {
+            unreachable!()
+        }
+        fn reset_pose_to_identity(&mut self, _: Self::Buffer) {
+            unreachable!()
+        }
+        fn blend_poses(&mut self, _: Self::Buffer, _: Self::Buffer, _: Self::Buffer, _: f32) {
+            unreachable!()
+        }
+    }
+
+    impl AnimationEvaluator for RowWorld {
+        type Asset = ();
+        fn animation_asset(&mut self, _: i16) -> Self::Asset {
+            unreachable!()
+        }
+        fn evaluate_animation(&mut self, _: Self::Asset, _: f32, _: bool, _: Self::Buffer) {
+            unreachable!()
+        }
+    }
+
+    impl PosedModelDrawing for RowWorld {
+        type Skeleton = ();
+        fn build_bone_matrices_with_overrides(&mut self, _: i16, _: (), _: ()) {
+            unreachable!()
+        }
+        fn build_bone_matrices(&mut self, _: i16, _: (), _: ()) {
+            unreachable!()
+        }
+    }
+
+    impl ControllerTiming for RowWorld {
+        fn frame_delta(&mut self) -> f32 {
+            unreachable!()
+        }
+        fn intro_sync_delta(&mut self) -> f32 {
+            unreachable!()
+        }
+    }
+
+    impl EngineWorld for RowWorld {
+        fn timed_calls_mut(&mut self) -> &mut bt_core::time::TimedQueue<Self> {
+            unreachable!()
+        }
+        fn actor_lighting(&self) -> &bt_render::model::actor_lighting::ActorLighting {
+            unreachable!()
+        }
+        fn actor_lighting_mut(&mut self) -> &mut bt_render::model::actor_lighting::ActorLighting {
+            unreachable!()
+        }
+        fn rng_mut(&mut self) -> &mut bt_core::math::rng::Rng {
+            unreachable!()
+        }
+        fn frame_time(&self) -> &bt_core::time::FrameTime {
+            unreachable!()
+        }
+        fn frame_counter(&self) -> &bt_core::time::FrameCounter {
+            unreachable!()
+        }
+        fn matrix_stack_mut(&mut self) -> &mut bt_core::math::matrix_stack::MatrixStack {
+            unreachable!()
+        }
+        fn pose_cache_mut(&mut self) -> &mut bt_render::animation::pose_cache::PoseCache {
+            unreachable!()
+        }
+        fn animation_settings(&self) -> &bt_assets::anim::AnimationSettings {
+            unreachable!()
+        }
+        fn model_points(
+            &self,
+            _: bt_render::model::settings::ModelPointsHandle,
+        ) -> &bt_render::model::points::ModelPoints {
+            unreachable!()
+        }
+        fn add_model_points(
+            &mut self,
+            _: bt_render::model::points::ModelPoints,
+        ) -> bt_render::model::settings::ModelPointsHandle {
+            unreachable!()
+        }
+        fn remove_model_points(
+            &mut self,
+            _: bt_render::model::settings::ModelPointsHandle,
+        ) -> bt_render::model::points::ModelPoints {
+            unreachable!()
+        }
+        fn input(&self) -> &bt_input::controller::InputState {
+            unreachable!()
+        }
+        fn rumble_mut(&mut self) -> &mut bt_input::controller::Rumble {
+            unreachable!()
+        }
+        fn frame_throttle_mut(&mut self) -> &mut bt_core::time::FrameThrottle {
+            unreachable!()
+        }
+        fn frame_pacing_mut(&mut self) -> &mut bt_core::time::FramePacing {
+            unreachable!()
+        }
+        fn age_pose_buffers(&mut self) {
+            unreachable!()
+        }
+        fn release_pose_buffers(&mut self) {
+            unreachable!()
+        }
+    }
+
+    impl PlayersState for RowWorld {
+        fn players(&self) -> &Players<Self> {
+            &self.players
+        }
+        fn players_mut(&mut self) -> &mut Players<Self> {
+            &mut self.players
+        }
+    }
+
+    impl InterruptServices for RowWorld {
+        fn answer_death_interrupt(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn drone_interrupt(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+    }
+
+    impl TrexLargeServices for RowWorld {
+        fn set_zoom_scales(&mut self, _: PlayerSlot, _: f32, _: f32) {
+            unreachable!()
+        }
+        fn step_variant_at_frame(&mut self, _: PlayerSlot, _: f32, _: i8) {
+            unreachable!()
+        }
+        fn settle_steps(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn start_shake_at(&mut self, _: ShakeAxis, _: f32, _: f32, _: &Vec3) -> ShakeRef {
+            unreachable!()
+        }
+        fn set_shake_decay(&mut self, _: ShakeRef, _: f32) {
+            unreachable!()
+        }
+        fn bone_overrides(&mut self, _: PlayerSlot) -> Option<BoneOverridesRef> {
+            unreachable!()
+        }
+        fn set_bone_override_weight(&mut self, _: BoneOverridesRef, _: f32) {
+            unreachable!()
+        }
+        fn rotate_bone(&mut self, _: BoneOverridesRef, _: u8, _: f32, _: Vec3) {
+            unreachable!()
+        }
+    }
+
+    impl TrexServices for RowWorld {
+        fn button_pressed(&mut self, _: PlayerSlot, button: ControllerButton) -> bool {
+            match button {
+                ControllerButton::A => unreachable!(),
+                ControllerButton::B => unreachable!(),
+                _ => unreachable!(),
+            }
+        }
+        fn button_released(&mut self, _: PlayerSlot, _: ControllerButton) -> bool {
+            unreachable!()
+        }
+        fn button_just_released(&mut self, _: PlayerSlot, _: ControllerButton) -> bool {
+            unreachable!()
+        }
+        fn ability_learned(&mut self, _: AbilityId) -> bool {
+            unreachable!()
+        }
+        fn set_state(&mut self, _: PlayerSlot, _: PlayerStateId) {
+            unreachable!()
+        }
+        fn set_modes(
+            &mut self,
+            _: PlayerSlot,
+            _: PlayerAnimUpdateMode,
+            _: YawUpdateMode,
+            _: TurnMode,
+            _: PlayerPhysicsMode,
+        ) {
+            unreachable!()
+        }
+        fn align_to_floor(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn about_to_land(&mut self, _: PlayerSlot, _: i32) -> bool {
+            unreachable!()
+        }
+        fn first_person_requested(&mut self, _: PlayerSlot) -> bool {
+            unreachable!()
+        }
+        fn request_drone(&mut self, _: PlayerSlot, _: DroneRequest<'_>) -> PlayerStateId {
+            unreachable!()
+        }
+        fn answer_interrupt(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn drone_enter(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn drone_update(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn drone_exit(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn leave_rest(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn enter_rest(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn update_rest(&mut self, _: PlayerSlot) -> bool {
+            unreachable!()
+        }
+        fn state_after_rest(&mut self, _: PlayerSlot) -> PlayerStateId {
+            unreachable!()
+        }
+        fn start_death_with_camera(&mut self, _: PlayerSlot, _: f32, _: f32, _: f32, _: f32) {
+            unreachable!()
+        }
+        fn update_death(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn leave_death(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn start_knockback(&mut self, _: PlayerSlot, _: i32) {
+            unreachable!()
+        }
+        fn end_knockback(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn knockback_done(&mut self, _: PlayerSlot) -> bool {
+            unreachable!()
+        }
+        fn play_knockback_animation(&mut self, _: PlayerSlot, _: i32, _: f32) {
+            unreachable!()
+        }
+        fn play_voice_with_volume(&mut self, _: PlayerSlot, _: i32, _: f32, _: i32) {
+            unreachable!()
+        }
+        fn play_voice_random(&mut self, _: PlayerSlot, _: i32, _: f32, _: f32, _: i32, _: i32) {
+            unreachable!()
+        }
+        fn play_sound_random_pitch(&mut self, _: PlayerSlot, _: i32, _: f32, _: f32, _: i32) {
+            unreachable!()
+        }
+        fn play_random_cry(&mut self, _: PlayerSlot, _: f32) {
+            unreachable!()
+        }
+        fn play_death_cry_low(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn reset_gravity(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn rumble(&mut self, _: PlayerSlot, _: RumbleRequest) {
+            unreachable!()
+        }
+        fn puff_low(&mut self, _: PlayerSlot, _: f32, _: f32) {
+            unreachable!()
+        }
+        fn puff_cycle(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn start_source(
+            &mut self,
+            _: PlayerSlot,
+            _: Option<SourceId>,
+            _: SoundScriptRef,
+        ) -> SourceId {
+            unreachable!()
+        }
+        fn finish_source(&mut self, _: SourceId) {
+            unreachable!()
+        }
+        fn set_source_volume(&mut self, _: SourceId, _: u32) {
+            unreachable!()
+        }
+        fn source_volume(&mut self, _: SourceId) -> i16 {
+            unreachable!()
+        }
+        fn step_at_frame(&mut self, _: PlayerSlot, _: f32, _: i8) {
+            unreachable!()
+        }
+        fn refresh_footsteps(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn open_eyes(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn start_idle_sequence(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn stop_sequence(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn in_cutscene(&mut self) -> bool {
+            unreachable!()
+        }
+        fn send_message_around(&mut self, _: &Vec3, _: Message, _: i32) -> i32 {
+            unreachable!()
+        }
+        fn faces_away_from(&mut self, _: PlayerSlot, _: &Vec3, _: f32) -> bool {
+            self.faces
+        }
+        fn stick_angle_in_view(&mut self, _: PlayerSlot) -> f32 {
+            unreachable!()
+        }
+    }
+
+    /// A state's getter hands out the four hooks in the order of the scripts.
+    fn is_row(
+        getter: fn(StateScript) -> Option<StateHook<RowWorld>>,
+        hooks: [StateHook<RowWorld>; 4],
+    ) {
+        for (script, hook) in [
+            StateScript::Exit,
+            StateScript::Enter,
+            StateScript::Update,
+            StateScript::Interrupt,
+        ]
+        .into_iter()
+        .zip(hooks)
+        {
+            let got = getter(script).expect("a hook for every script");
+            assert!(got as usize == hook as usize, "{script:?}");
+        }
+    }
+
+    #[test]
+    fn the_small_forms_rows_name_their_own_hooks() {
+        is_row(
+            small::landing_hook::<RowWorld>,
+            [
+                small::landing_exit::<RowWorld>,
+                small::landing_enter::<RowWorld>,
+                small::landing_update::<RowWorld>,
+                small::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            small::death_hook::<RowWorld>,
+            [
+                small::death_exit::<RowWorld>,
+                small::death_enter::<RowWorld>,
+                small::death_update::<RowWorld>,
+                death_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            small::drone_hook::<RowWorld>,
+            [
+                small::drone_exit::<RowWorld>,
+                small::drone_enter::<RowWorld>,
+                small::drone_update::<RowWorld>,
+                drone_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            small::fall_hook::<RowWorld>,
+            [
+                small::fall_exit::<RowWorld>,
+                small::fall_enter::<RowWorld>,
+                small::fall_update::<RowWorld>,
+                small::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            small::jump_hook::<RowWorld>,
+            [
+                small::jump_exit::<RowWorld>,
+                small::jump_enter::<RowWorld>,
+                small::jump_update::<RowWorld>,
+                small::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            small::flinch_hook::<RowWorld>,
+            [
+                small::flinch_exit::<RowWorld>,
+                small::flinch_enter::<RowWorld>,
+                small::flinch_update::<RowWorld>,
+                small::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            small::knockback_hook::<RowWorld>,
+            [
+                small::knockback_exit::<RowWorld>,
+                small::knockback_enter::<RowWorld>,
+                small::knockback_update::<RowWorld>,
+                small::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            small::rest_hook::<RowWorld>,
+            [
+                small::rest_exit::<RowWorld>,
+                small::rest_enter::<RowWorld>,
+                small::rest_update::<RowWorld>,
+                small::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            small::roar_hook::<RowWorld>,
+            [
+                small::roar_exit::<RowWorld>,
+                small::roar_enter::<RowWorld>,
+                small::roar_update::<RowWorld>,
+                small::roar_interrupt::<RowWorld>,
+            ],
+        );
+        is_row(
+            small::run_hook::<RowWorld>,
+            [
+                small::run_exit::<RowWorld>,
+                small::run_enter::<RowWorld>,
+                small::run_update::<RowWorld>,
+                small::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            small::idle_hook::<RowWorld>,
+            [
+                small::idle_exit::<RowWorld>,
+                small::idle_enter::<RowWorld>,
+                small::idle_update::<RowWorld>,
+                small::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            small::walk_hook::<RowWorld>,
+            [
+                small::walk_exit::<RowWorld>,
+                small::walk_enter::<RowWorld>,
+                small::walk_update::<RowWorld>,
+                small::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+    }
+
+    #[test]
+    fn the_large_forms_rows_name_their_own_hooks() {
+        is_row(
+            large::landing_hook::<RowWorld>,
+            [
+                large::landing_exit::<RowWorld>,
+                large::landing_enter::<RowWorld>,
+                large::landing_update::<RowWorld>,
+                large::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            large::death_hook::<RowWorld>,
+            [
+                large::death_exit::<RowWorld>,
+                large::death_enter::<RowWorld>,
+                large::death_update::<RowWorld>,
+                death_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            large::drone_hook::<RowWorld>,
+            [
+                large::drone_exit::<RowWorld>,
+                large::drone_enter::<RowWorld>,
+                large::drone_update::<RowWorld>,
+                large::drone_answer_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            large::fall_hook::<RowWorld>,
+            [
+                large::fall_exit::<RowWorld>,
+                large::fall_enter::<RowWorld>,
+                large::fall_update::<RowWorld>,
+                large::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            large::jump_hook::<RowWorld>,
+            [
+                large::jump_exit::<RowWorld>,
+                large::jump_enter::<RowWorld>,
+                large::jump_update::<RowWorld>,
+                large::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            large::flinch_hook::<RowWorld>,
+            [
+                large::flinch_exit::<RowWorld>,
+                large::flinch_enter::<RowWorld>,
+                large::flinch_update::<RowWorld>,
+                large::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            large::knockback_hook::<RowWorld>,
+            [
+                large::knockback_exit::<RowWorld>,
+                large::knockback_enter::<RowWorld>,
+                large::knockback_update::<RowWorld>,
+                large::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            large::rest_hook::<RowWorld>,
+            [
+                large::rest_exit::<RowWorld>,
+                large::rest_enter::<RowWorld>,
+                large::rest_update::<RowWorld>,
+                large::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            large::roar_hook::<RowWorld>,
+            [
+                large::roar_exit::<RowWorld>,
+                large::roar_enter::<RowWorld>,
+                large::roar_update::<RowWorld>,
+                large::roar_interrupt::<RowWorld>,
+            ],
+        );
+        is_row(
+            large::run_hook::<RowWorld>,
+            [
+                large::run_exit::<RowWorld>,
+                large::run_enter::<RowWorld>,
+                large::run_update::<RowWorld>,
+                large::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            large::idle_hook::<RowWorld>,
+            [
+                large::idle_exit::<RowWorld>,
+                large::idle_enter::<RowWorld>,
+                large::idle_update::<RowWorld>,
+                large::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+        is_row(
+            large::walk_hook::<RowWorld>,
+            [
+                large::walk_exit::<RowWorld>,
+                large::walk_enter::<RowWorld>,
+                large::walk_update::<RowWorld>,
+                large::answer_interrupt_hook::<RowWorld>,
+            ],
+        );
+    }
+
+    fn world_with_player(faces: bool) -> RowWorld {
+        let mut world = RowWorld {
+            players: Players::new(),
+            faces,
+        };
+        world.players.slots[0] = Some(Box::new(crate::actors::player::Player::new(PlayerSlot(0))));
+        world
+    }
+
+    #[test]
+    fn the_roar_reaches_with_the_forms_own_reach() {
+        let slot = PlayerSlot(0);
+        let between_large = Vec3::new(1000.0, 0.0, 0.0);
+        let near_large = Vec3::new(300.0, 0.0, 0.0);
+        // Between the large reaches the cone decides; beyond the small far reach nothing does.
+        assert!(large::roar_reaches(
+            &mut world_with_player(true),
+            slot,
+            &between_large
+        ));
+        assert!(!large::roar_reaches(
+            &mut world_with_player(false),
+            slot,
+            &between_large
+        ));
+        assert!(!small::roar_reaches(
+            &mut world_with_player(true),
+            slot,
+            &between_large
+        ));
+        // Within the large near reach it reaches, between the small ones the cone decides.
+        assert!(large::roar_reaches(
+            &mut world_with_player(false),
+            slot,
+            &near_large
+        ));
+        assert!(!small::roar_reaches(
+            &mut world_with_player(false),
+            slot,
+            &near_large
+        ));
+        assert!(small::roar_reaches(
+            &mut world_with_player(true),
+            slot,
+            &near_large
+        ));
     }
 }
