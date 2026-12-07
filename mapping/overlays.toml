@@ -17635,10 +17635,10 @@ summary = "The in-game pause menu: allocates a PauseState around an embedded new
 confidence = "high"
 evidence = "Only caller is core2/1E99980 (entrypoints 0-3 = create/free/update/draw; mapped as 'pause menu glue' to bt_game::subsystems::ui). The source comments name the pages ('Main Page', 'Totals Pages', 'Draw Gameover', 'Back to File Select', 'Restart Game', 'Handle any Are You Sure Popups'). Totals use collectibles registry 1EA9160 (func_800D035C/func_800D129C), item inventory 1EAAD80 (func_800D1A04), HUD counters 1EABAC0/1ED3900, play time 1EB45C0 (func_800DAD10/func_800DADEC), ability flags 1EA0690 (func_800C6E38), Chuffy location via _chchuffycont_entrypoint_3; music via 1ED4E30 (func_800FC348/func_800FCAE0) and _gcaudiolist; sprites 0xB57/0xB59 (button prompts) via 1EB5E70/1EC2350."
 merge_with = ["core2/1E99980.c"]
-rust_notes = "PauseMenu struct owned by the session/UI, PageIndex -> enum Page {Startup, Main, Totals(level), Options, GameOver}, sub-states -> enum. The TU has a matching (#ifndef NON_MATCHING) and a readable NON_MATCHING version of gcnewpause_entrypoint_2; port from the readable one but verify against the matching code (ARCHITECTURE 4.10). Static tables (D_80802070 options, D_808020A8 totals flags, D_80802130 item counters, D_8080215C abilities) become const arrays. Reuses ui::option_menu."
+rust_notes = "PauseMenu struct owned by the session/UI, PageIndex -> enum Page {Startup, Main, Totals(level), Options, GameOver}, sub-states -> enum. The TU has a matching (#ifndef NON_MATCHING) and a readable NON_MATCHING version of gcnewpause_entrypoint_2; port from the readable one but verify against the matching code (ARCHITECTURE 4.10). Static tables (D_80802070 options, D_808020A8 totals flags, D_80802130 item counters, D_8080215C abilities) become const arrays. Reuses ui::option_menu. Ported (wave 4d l4/pause_menu): the 43 functions of the TU as free functions over the narrow world trait `PauseMenuServices` (`ui::pause_menu`, with `header` and `totals`), the ROM tables as `PauseTables` (shared by `Rc`), the record `PauseMenu` with the option menu as a field; spec ui_pause_menu.toml."
 asm_only = []
 open_questions = "func_80800DE0 (1E9A960 func_800C4AF0/func_800C4B64) probably ducks/pauses positional sfx; the exact contents of each totals sub-page table should be verified against the in-game menu."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

@@ -22914,16 +22914,6 @@ confidence = "medium"
 summary = "T19 preferred. A group of slots a counter may take, in the order tried."
 
 [[type]]
-name = "PauseMenu"
-module = "bt_game::subsystems::ui"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The pause menu `_gcnewpause_entrypoint_0` makes. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L4 (`ui::pause_menu`, `ui::infobar`, `screen_text`); it completes it)."
-
-[[type]]
 name = "Infobar"
 module = "bt_game::subsystems::ui"
 kind = "struct"
@@ -30867,3 +30857,185 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The boost mode (SnowballForm+0x2D, overlays/ba/snowll.c): Off (0, before the form is entered), Cruising (1), Boosting (2); SnowballBoostMode::of is None beyond."
+
+# Wave 4d, unit l4/pause_menu (worker w2): the pause menu's record and its small types.
+
+[[type]]
+name = "PauseMenu"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The pause menu `gcnewpause_entrypoint_0` makes (`PauseState` of `include/gc/newpause.h`, 0x290 bytes with the embedded option menu at +0x30): the page and the exit, the totals page, the header's and the arrows' slides, the confirmation's texts and timer, the game-over fade and the option menu as a field. Completes the provisional entry of wave 4b's step K0-D."
+
+[[type]]
+name = "PausePage"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The page of the pause menu (+0x00): closed (0), opening (1), main options (2), totals (3), leaving (4), game over (5). `PausePage::from_number` is `None` beyond the six."
+
+[[type]]
+name = "PauseExit"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "How the pause menu ends (+0x02): none (0), resume (1), game over done (2), quit to the file select (3), restart (4)."
+
+[[type]]
+name = "PauseVariant"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The option set of the pause menu (+0x0D): plain, with items, with jinjos, with both, replay, multiplayer shared and multiplayer split; the index into the original's variant table `D_80802070`."
+
+[[type]]
+name = "TotalsPage"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The number of a totals page: items (0), jinjos (1), the totals (2) and the level pages after them."
+
+[[type]]
+name = "PauseAction"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The action byte of an option row: resume, show totals, game over, quit, restart; `PauseAction::from_byte` is `None` for any other byte (the original's switch does nothing)."
+
+[[type]]
+name = "Slide"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "A sliding sprite of the pause menu (the header, the arrows): the position and the step per frame; `Slide::step` moves it."
+
+[[type]]
+name = "PauseOptionRow"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "One option of a variant (`Option` of `include/gc/newpause.h`): the portrait, the text, the action, the totals page and whether it asks 'are you sure'."
+
+[[type]]
+name = "PauseVariantRow"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "One row of the variant table `D_80802070`: the strings' asset, the header's motion and the options."
+
+[[type]]
+name = "LevelPageRow"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "A row of the level-to-page table (the totals page of a level), terminated by level 0."
+
+[[type]]
+name = "ItemSlotRow"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "A row of the item table of the totals page (`D_80802130`): the item, its slot and the ability that shows it."
+
+[[type]]
+name = "CountRow"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "A row of the counts table: the item type, the icon and the slot of one count of a totals page."
+
+[[type]]
+name = "MoveRow"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "A row of the moves table (`D_8080215C`): the level a move is learned in and its ability."
+
+[[type]]
+name = "SplitLayout"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "A row of the layout table of the split-screen variant: the boxes' x and y and whether the menu sits at the right."
+
+[[type]]
+name = "PauseSoundScript"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The three words of the sound script the music ducking plays (`D_808021C0`)."
+
+[[type]]
+name = "PauseTables"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The ROM tables of the pause overlay, read once: the variants, the level pages, the items, the slide steps, the counts, the moves, the split layouts, the sprite keys and the sound script. Shared by `Rc`."
+
+[[type]]
+name = "PauseImage"
+module = "bt_game::subsystems::ui::pause_menu"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "A sprite image of the pause menu as the sprite service hands it out: handle, width and height."
+
+[[type]]
+name = "CountMotion"
+module = "bt_game::subsystems::ui::pause_menu::totals"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "What a totals page's count does this frame: slides in (1), slides out (-1) or is asked whether it settled (anything else)."

@@ -365,10 +365,9 @@ impl Default for Hud {
     }
 }
 
-/// The pause menu `_gcnewpause_entrypoint_0` makes. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L4 (`ui::pause_menu`, `ui::infobar`, `screen_text`);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct PauseMenu {}
+/// The pause menu `_gcnewpause_entrypoint_0` makes: wave 4d's L4 `ui::pause_menu` completed the record
+/// (4b's step K0-D had declared it empty) and owns it.
+pub use pause_menu::PauseMenu;
 
 /// One counter's box on the screen, made by `_scinfobar_entrypoint_0`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L4 (`ui::pause_menu`, `ui::infobar`, `screen_text`);
 /// it completes it).
