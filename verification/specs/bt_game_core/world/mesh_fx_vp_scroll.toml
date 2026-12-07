@@ -1,0 +1,64 @@
+# Harness specification for overlays/vp/scroll.c (docs/VERIFICATION.md section 4): the scroll of the vertex effects,
+# bt_game_core::world::mesh_fx::vp::scroll (wave 4d, unit l6/vp).
+#
+# As mesh_fx_vp_glow.toml: buffers the oracle test fills, the frame time the state word D_8012C760.
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::vp::scroll"
+tu = "overlays/vp/scroll.c"
+overlay = "vpscroll"
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+[[function]]
+original = "vpscroll_entrypoint_0"
+rust = "new_scroll"
+returns = "ptr"
+inputs = [
+  { name = "section", type = "buffer", size = 1024 },
+  { name = "record", type = "ptr" },
+]
+notes = "The record is a pointer into the section buffer (the test sets it to one of the records); its id gives the speed."
+
+[[function]]
+original = "vpscroll_entrypoint_1"
+rust = "release_vertex_effect"
+inputs = [
+  { name = "state", type = "buffer", size = 64 },
+]
+notes = "Frees the block heap_alloc made; the buffer stands for it and the free is compared as a reference."
+
+[[function]]
+original = "vpscroll_entrypoint_2"
+rust = "update_scroll"
+traps = "float_to_int"
+allow = ["func_800D8FF8"]
+inputs = [
+  { name = "state", type = "buffer", size = 64 },
+  { name = "section", type = "buffer", size = 1024 },
+]
+notes = "Advances the value, wraps it past 8192, stores the offset and marks the keyed groups dirty."
+
+[[function]]
+original = "vpscroll_entrypoint_3"
+rust = "scroll_in_place"
+inputs = [
+  { name = "state", type = "buffer", size = 64 },
+  { name = "group", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "vertices", type = "buffer", size = 256 },
+  { name = "count", type = "i32", range = [0.0, 16.0], special = [0, 1, 16] },
+]
+notes = "Adds the state's offset (the halfword at +4) to the T coordinate of every vertex."

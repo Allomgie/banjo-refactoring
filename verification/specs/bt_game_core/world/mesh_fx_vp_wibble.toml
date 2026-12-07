@@ -1,0 +1,122 @@
+# Harness specification for overlays/vp/wibble.c (docs/VERIFICATION.md section 4): the wibble of the vertex effects,
+# bt_game_core::world::mesh_fx::vp::wibble (wave 4d, unit l6/vp).
+#
+# The section, the wibble's state block (the wave of 0x38 bytes, the count and the keyed groups) and the vertices are
+# buffers of the case: raw bytes at fixed addresses, which the oracle test (port_tests/tests/world_mesh_fx_vp.rs) fills
+# with a consistent section and a state that fits it. The table of presets D_80800700_vpwibble (six rows of 16 bytes,
+# ROM content of the overlay) is the state block `presets` here, set in every case, so that the lookup and the
+# derivation of the wave see rows of every shape; its values are never written in this repository. The lookup
+# (func_80800000_vpwibble), the derivation (func_808000B0_vpwibble) and the ripple (func_808003F0_vpwibble) are the
+# overlay's own functions and run for real; they are compared through the create and the apply (the lookup and the ripple
+# are the water unit's, `l6/water`, until then the adapter implements the port's trait over the same table). The sine
+# table is ROM content (D-18) that the oracle test installs into the port. The frame time is the word D_8012C760.
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::vp::wibble"
+tu = "overlays/vp/wibble.c"
+overlay = "vpwibble"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[layout]]
+name = "Presets"
+size = 0x60
+fields = [
+  { offset = 0x0, type = "f32", name = "wavelength_0", range = [1.0, 400.0], special = [1.0, 100.0, 0.0] },
+  { offset = 0x4, type = "f32", name = "height_0", range = [-50.0, 50.0], special = [0.0, 0.5, -0.5, 1.0, -1.0] },
+  { offset = 0x8, type = "f32", name = "speed_0", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xc, type = "u8", name = "shade_0", range = [1.0, 255.0], special = [1, 2, 255] },
+  { offset = 0xd, type = "u8", name = "wobble_0", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0xe, type = "i16", name = "id_0", range = [0.0, 2300.0], special = [0, 1200, 1300, 1400, 1500, 1600, 2100] },
+  { offset = 0x10, type = "f32", name = "wavelength_1", range = [1.0, 400.0], special = [1.0, 100.0, 0.0] },
+  { offset = 0x14, type = "f32", name = "height_1", range = [-50.0, 50.0], special = [0.0, 0.5, -0.5, 1.0, -1.0] },
+  { offset = 0x18, type = "f32", name = "speed_1", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x1c, type = "u8", name = "shade_1", range = [1.0, 255.0], special = [1, 2, 255] },
+  { offset = 0x1d, type = "u8", name = "wobble_1", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x1e, type = "i16", name = "id_1", range = [0.0, 2300.0], special = [0, 1200, 1300, 1400, 1500, 1600, 2100] },
+  { offset = 0x20, type = "f32", name = "wavelength_2", range = [1.0, 400.0], special = [1.0, 100.0, 0.0] },
+  { offset = 0x24, type = "f32", name = "height_2", range = [-50.0, 50.0], special = [0.0, 0.5, -0.5, 1.0, -1.0] },
+  { offset = 0x28, type = "f32", name = "speed_2", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x2c, type = "u8", name = "shade_2", range = [1.0, 255.0], special = [1, 2, 255] },
+  { offset = 0x2d, type = "u8", name = "wobble_2", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x2e, type = "i16", name = "id_2", range = [0.0, 2300.0], special = [0, 1200, 1300, 1400, 1500, 1600, 2100] },
+  { offset = 0x30, type = "f32", name = "wavelength_3", range = [1.0, 400.0], special = [1.0, 100.0, 0.0] },
+  { offset = 0x34, type = "f32", name = "height_3", range = [-50.0, 50.0], special = [0.0, 0.5, -0.5, 1.0, -1.0] },
+  { offset = 0x38, type = "f32", name = "speed_3", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x3c, type = "u8", name = "shade_3", range = [1.0, 255.0], special = [1, 2, 255] },
+  { offset = 0x3d, type = "u8", name = "wobble_3", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x3e, type = "i16", name = "id_3", range = [0.0, 2300.0], special = [0, 1200, 1300, 1400, 1500, 1600, 2100] },
+  { offset = 0x40, type = "f32", name = "wavelength_4", range = [1.0, 400.0], special = [1.0, 100.0, 0.0] },
+  { offset = 0x44, type = "f32", name = "height_4", range = [-50.0, 50.0], special = [0.0, 0.5, -0.5, 1.0, -1.0] },
+  { offset = 0x48, type = "f32", name = "speed_4", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x4c, type = "u8", name = "shade_4", range = [1.0, 255.0], special = [1, 2, 255] },
+  { offset = 0x4d, type = "u8", name = "wobble_4", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x4e, type = "i16", name = "id_4", range = [0.0, 2300.0], special = [0, 1200, 1300, 1400, 1500, 1600, 2100] },
+  { offset = 0x50, type = "f32", name = "wavelength_5", range = [1.0, 400.0], special = [1.0, 100.0, 0.0] },
+  { offset = 0x54, type = "f32", name = "height_5", range = [-50.0, 50.0], special = [0.0, 0.5, -0.5, 1.0, -1.0] },
+  { offset = 0x58, type = "f32", name = "speed_5", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x5c, type = "u8", name = "shade_5", range = [1.0, 255.0], special = [1, 2, 255] },
+  { offset = 0x5d, type = "u8", name = "wobble_5", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x5e, type = "i16", name = "id_5", range = [0.0, 2300.0], special = [0, 1200, 1300, 1400, 1500, 1600, 2100] },
+]
+
+[[state]]
+name = "presets"
+global = "D_80800700_vpwibble"
+layout = "Presets"
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+[[function]]
+original = "vpwibble_entrypoint_0"
+rust = "new_wibble"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["func_80800000_vpwibble", "func_808000B0_vpwibble", "func_800EE88C"]
+inputs = [
+  { name = "section", type = "buffer", size = 1024 },
+  { name = "record", type = "ptr" },
+]
+notes = "The record is a pointer into the section buffer (the test sets it to one of the records). A preset with a zero shade over a zero amplitude is the division 0 / 0, which stops both after the original has written part of its block; the shade bytes of the presets start at 1, and the unit tests of the port cover the trap."
+
+[[function]]
+original = "vpwibble_entrypoint_1"
+rust = "release_vertex_effect"
+inputs = [
+  { name = "state", type = "buffer", size = 128 },
+]
+notes = "Frees the block heap_alloc made; the buffer stands for it and the free is compared as a reference."
+
+[[function]]
+original = "vpwibble_entrypoint_2"
+rust = "update_wibble"
+allow = ["func_800D8FF8"]
+inputs = [
+  { name = "state", type = "buffer", size = 128 },
+  { name = "section", type = "buffer", size = 1024 },
+]
+notes = "Advances the phase by the frame time times the speed and marks the keyed groups dirty."
+
+[[function]]
+original = "vpwibble_entrypoint_3"
+rust = "apply_wibble"
+traps = "float_to_int"
+allow = ["func_808003F0_vpwibble", "func_800EEF94", "sqrtf", "func_800136D0", "func_800137D4", "func_80013818", "func_80013788"]
+inputs = [
+  { name = "state", type = "buffer", size = 128 },
+  { name = "group", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "vertices", type = "buffer", size = 256 },
+  { name = "count", type = "i32", range = [0.0, 16.0], special = [0, 1, 16] },
+]
+notes = "Applies the ripple to each vertex: the height, the colour and the texture coordinates."

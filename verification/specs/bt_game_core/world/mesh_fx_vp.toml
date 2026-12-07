@@ -1,0 +1,211 @@
+# Harness specification for overlays/vp/module.c (docs/VERIFICATION.md section 4): the module of the vertex effects,
+# bt_game_core::world::mesh_fx::vp (wave 4d, unit l6/vp).
+#
+# The module block is the original's heap block: a header (offsets of the base and the work copy), one 8-byte entry per
+# record of the section (kind, switch, record index, the kind's state block) and the two vertex copies. The kinds' hooks
+# (the table D_808008C0_vpmodule) run for real: the overlays of the five kinds and of dbvpl (the copy of the layer's
+# vertices) are loaded and allowed, so are the light list's functions (D_8012AB00), the secondary stream (D_8012C7F4), the
+# frame time (D_8012C760) and the wibble's table of presets (D_80800700_vpwibble, a state block of the case: the table is
+# initialised data and is not written here). The test (port_tests/tests/world_mesh_fx_vp.rs) builds the blocks: the
+# create makes the module block and the kinds' blocks on the served heap (raw guest addresses in the entries, the
+# adapter computes them as the heap hands them out); the other functions get a module block and its state blocks as
+# buffers of the case (the entries hold references). The visibility test of the groups (func_800E3DC0) is a stub, drawn
+# per call; its arguments are the group's corners.
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::vp"
+tu = "overlays/vp/module.c"
+overlays = ["vpmodule", "vplight", "vpwibble", "vpflicker", "vpglow", "vpscroll", "dbvpl"]
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[layout]]
+name = "ModuleBlock"
+size = 1024
+fields = [
+  { offset = 0xC, type = "ptr", name = "state_0" },
+  { offset = 0x14, type = "ptr", name = "state_1" },
+  { offset = 0x1C, type = "ptr", name = "state_2" },
+]
+
+[[layout]]
+name = "LightGlobals"
+size = 0x34
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+  { offset = 0x4, type = "i32[3]", name = "map_ambient", range = [0.0, 255.0], special = [0, 255, -1, 256] },
+  { offset = 0x10, type = "i32[3]", name = "map_secondary", range = [0.0, 255.0], special = [0, 255, -1, 256] },
+  { offset = 0x1C, type = "i32[3]", name = "direction_color", range = [0.0, 255.0], special = [0, 255, -1, 256] },
+  { offset = 0x28, type = "f32[3]", name = "direction", range = [-1.0, 1.0] },
+]
+
+[[layout]]
+name = "LightVector"
+size = 0xF0
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [28.0, 28.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+[[layout]]
+name = "PointLight"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "position", range = [-300.0, 300.0] },
+  { offset = 0x6, type = "i16", name = "inner_radius", range = [0.0, 100.0] },
+  { offset = 0x8, type = "i16", name = "outer_radius", range = [1.0, 200.0] },
+  { offset = 0xA, type = "u8[3]", name = "color", range = [0.0, 255.0] },
+  { offset = 0x10, type = "f32", name = "inverse_range", range = [0.001, 1.0] },
+  { offset = 0x14, type = "u8", name = "claimed", range = [0.0, 1.0] },
+  { offset = 0x15, type = "u8", name = "flags", range = [0.0, 255.0], special = [0, 2, 4, 0xB, 0xD] },
+  { offset = 0x16, type = "u8", name = "changed", range = [0.0, 2.0] },
+  { offset = 0x17, type = "u8", name = "lit", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x18, type = "u8", name = "switched_off", range = [0.0, 1.0] },
+  { offset = 0x19, type = "u8", name = "moved", range = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "Presets"
+size = 0x60
+fields = [
+  { offset = 0x0, type = "f32", name = "wavelength_0", range = [1.0, 400.0], special = [1.0, 100.0, 0.0] },
+  { offset = 0x4, type = "f32", name = "height_0", range = [-50.0, 50.0], special = [0.0, 0.5, -0.5, 1.0, -1.0] },
+  { offset = 0x8, type = "f32", name = "speed_0", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xc, type = "u8", name = "shade_0", range = [1.0, 255.0], special = [1, 2, 255] },
+  { offset = 0xd, type = "u8", name = "wobble_0", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0xe, type = "i16", name = "id_0", range = [0.0, 2300.0], special = [0, 1200, 1300, 1400, 1500, 1600, 2100] },
+  { offset = 0x10, type = "f32", name = "wavelength_1", range = [1.0, 400.0], special = [1.0, 100.0, 0.0] },
+  { offset = 0x14, type = "f32", name = "height_1", range = [-50.0, 50.0], special = [0.0, 0.5, -0.5, 1.0, -1.0] },
+  { offset = 0x18, type = "f32", name = "speed_1", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x1c, type = "u8", name = "shade_1", range = [1.0, 255.0], special = [1, 2, 255] },
+  { offset = 0x1d, type = "u8", name = "wobble_1", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x1e, type = "i16", name = "id_1", range = [0.0, 2300.0], special = [0, 1200, 1300, 1400, 1500, 1600, 2100] },
+  { offset = 0x20, type = "f32", name = "wavelength_2", range = [1.0, 400.0], special = [1.0, 100.0, 0.0] },
+  { offset = 0x24, type = "f32", name = "height_2", range = [-50.0, 50.0], special = [0.0, 0.5, -0.5, 1.0, -1.0] },
+  { offset = 0x28, type = "f32", name = "speed_2", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x2c, type = "u8", name = "shade_2", range = [1.0, 255.0], special = [1, 2, 255] },
+  { offset = 0x2d, type = "u8", name = "wobble_2", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x2e, type = "i16", name = "id_2", range = [0.0, 2300.0], special = [0, 1200, 1300, 1400, 1500, 1600, 2100] },
+  { offset = 0x30, type = "f32", name = "wavelength_3", range = [1.0, 400.0], special = [1.0, 100.0, 0.0] },
+  { offset = 0x34, type = "f32", name = "height_3", range = [-50.0, 50.0], special = [0.0, 0.5, -0.5, 1.0, -1.0] },
+  { offset = 0x38, type = "f32", name = "speed_3", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x3c, type = "u8", name = "shade_3", range = [1.0, 255.0], special = [1, 2, 255] },
+  { offset = 0x3d, type = "u8", name = "wobble_3", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x3e, type = "i16", name = "id_3", range = [0.0, 2300.0], special = [0, 1200, 1300, 1400, 1500, 1600, 2100] },
+  { offset = 0x40, type = "f32", name = "wavelength_4", range = [1.0, 400.0], special = [1.0, 100.0, 0.0] },
+  { offset = 0x44, type = "f32", name = "height_4", range = [-50.0, 50.0], special = [0.0, 0.5, -0.5, 1.0, -1.0] },
+  { offset = 0x48, type = "f32", name = "speed_4", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x4c, type = "u8", name = "shade_4", range = [1.0, 255.0], special = [1, 2, 255] },
+  { offset = 0x4d, type = "u8", name = "wobble_4", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x4e, type = "i16", name = "id_4", range = [0.0, 2300.0], special = [0, 1200, 1300, 1400, 1500, 1600, 2100] },
+  { offset = 0x50, type = "f32", name = "wavelength_5", range = [1.0, 400.0], special = [1.0, 100.0, 0.0] },
+  { offset = 0x54, type = "f32", name = "height_5", range = [-50.0, 50.0], special = [0.0, 0.5, -0.5, 1.0, -1.0] },
+  { offset = 0x58, type = "f32", name = "speed_5", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x5c, type = "u8", name = "shade_5", range = [1.0, 255.0], special = [1, 2, 255] },
+  { offset = 0x5d, type = "u8", name = "wobble_5", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x5e, type = "i16", name = "id_5", range = [0.0, 2300.0], special = [0, 1200, 1300, 1400, 1500, 1600, 2100] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "light_globals"
+global = "D_8012AB00"
+layout = "LightGlobals"
+
+[[state]]
+name = "presets"
+global = "vpwibble:D_80800700_vpwibble"
+layout = "Presets"
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+[[state]]
+name = "secondary.seed"
+global = "D_8012C7F4"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+# ---- functions ----
+
+[[function]]
+original = "func_80800000_vpmodule"
+rust = "kind_of_id"
+returns = "i32"
+inputs = [
+  { name = "id", type = "i32", range = "any", special = [-1, 0, 1, 99, 100, 199, 200, 299, 300, 499, 500, 599, 600, 1199, 1200, 1699, 1700, 2099, 2100, 2199, 2200, 2299, 2300, 2147483647, -2147483648] },
+]
+notes = "The kind of a record id: the id's range."
+
+[[function]]
+original = "vpmodule_entrypoint_0"
+rust = "new_vertex_effects"
+returns = "ptr"
+traps = "float_to_int"
+allow = ["vpmodule:*", "vplight:*", "vpwibble:*", "vpflicker:*", "vpglow:*", "vpscroll:*", "dbvpl:*", "func_800C8760", "func_800C878C", "func_800C85A0", "func_800C8678", "func_800C8594", "func_800C8588", "func_800C8560", "func_800C8800", "func_800C883C", "func_800C8898", "func_800C8900", "func_800C89D8", "func_800B2190", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf", "func_800EEF94", "func_800136D0", "func_800137D4", "func_80013818", "func_80013788", "func_800DC264", "func_800DC1AC", "func_800D8FF8", "rare_memset", "aligned8_memcpy", "func_800B2324"]
+inputs = [
+  { name = "section", type = "buffer", size = 1024 },
+  { name = "layer", type = "buffer", size = 792 },
+  { name = "tint", type = "i32[3]", range = [0.0, 255.0], special = [0, 255, 128] },
+]
+notes = "The test makes a section with one to three records of any kind and a layer whose vertices name slots of the base copy; the heap's blocks are compared."
+
+[[function]]
+original = "vpmodule_entrypoint_1"
+rust = "free_vertex_effects"
+allow = ["vpmodule:*", "vplight:*", "vpwibble:*", "vpflicker:*", "vpglow:*", "vpscroll:*"]
+inputs = [
+  { name = "effects", type = "ModuleBlock*" },
+  { name = "section", type = "buffer", size = 1024 },
+]
+notes = "Frees every entry's state block and then the module block."
+
+[[function]]
+original = "vpmodule_entrypoint_2"
+rust = "update_vertex_effects"
+allow = ["vpmodule:*", "vplight:*", "vpwibble:*", "vpflicker:*", "vpglow:*", "vpscroll:*", "dbvpl:*", "func_800C8760", "func_800C878C", "func_800C85A0", "func_800C8678", "func_800C8594", "func_800C8588", "func_800C8560", "func_800C8800", "func_800C883C", "func_800C8898", "func_800C8900", "func_800C89D8", "func_800B2190", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf", "func_800EEF94", "func_800136D0", "func_800137D4", "func_80013818", "func_80013788", "func_800DC264", "func_800DC1AC", "func_800D8FF8", "rare_memset", "aligned8_memcpy", "func_800B2324"]
+inputs = [
+  { name = "effects", type = "ModuleBlock*" },
+  { name = "section", type = "buffer", size = 1024 },
+]
+notes = "Runs the update of every entry that is switched on."
+
+[[function]]
+original = "vpmodule_entrypoint_3"
+rust = "apply_vertex_effects"
+traps = "float_to_int"
+allow = ["vpmodule:*", "vplight:*", "vpwibble:*", "vpflicker:*", "vpglow:*", "vpscroll:*", "dbvpl:*", "func_800C8760", "func_800C878C", "func_800C85A0", "func_800C8678", "func_800C8594", "func_800C8588", "func_800C8560", "func_800C8800", "func_800C883C", "func_800C8898", "func_800C8900", "func_800C89D8", "func_800B2190", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf", "func_800EEF94", "func_800136D0", "func_800137D4", "func_80013818", "func_80013788", "func_800DC264", "func_800DC1AC", "func_800D8FF8", "rare_memset", "aligned8_memcpy", "func_800B2324"]
+stubs = [
+  { callee = "func_800E3DC0", args = ["i16[3]", "i16[3]"], returns = "i32", value = "random_bool", per_call = 16 },
+]
+inputs = [
+  { name = "effects", type = "ModuleBlock*" },
+  { name = "section", type = "buffer", size = 1024 },
+  { name = "layer", type = "buffer", size = 792 },
+]
+notes = "Rebuilds the groups that are dirty and in view and puts them into the layer."
+
+[[function]]
+original = "vpmodule_entrypoint_4"
+rust = "set_vertex_effect_enabled"
+returns = "i32"
+inputs = [
+  { name = "effects", type = "ModuleBlock*" },
+  { name = "section", type = "buffer", size = 1024 },
+  { name = "id", type = "i32", range = "any", special = [0, 1, 100, 200, 500, 1200, 2100] },
+  { name = "enabled", type = "i32", range = "any", special = [0, 1, 2, 255, 256, -1] },
+]
+notes = "Switches the first entry of the record id; the test gives ids of the section's records now and then."

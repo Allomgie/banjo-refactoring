@@ -1,0 +1,142 @@
+# Harness specification for overlays/vp/light.c (docs/VERIFICATION.md section 4): the light grid of the vertex
+# effects, bt_game_core::world::mesh_fx::vp::light (wave 4d, unit l6/vp).
+#
+# The section, the grid's state block (the groups' states, then the cell table), the vertices and the lights are buffers
+# of the case: raw bytes at fixed addresses, which the oracle test (port_tests/tests/world_mesh_fx_vp.rs) fills with a
+# consistent section and a state that fits it. The light list D_8012AB00 is the block of light_list.toml: the searches
+# func_800C8760 and func_800C878C and the getters run for real under allow, with the predicates of the build's table
+# (func_800C8560, func_800C8588, func_800C8594); the vector holds pointers into itself, so the test builds it. The create
+# returns a block of the served heap (the original clears it with rare_memset, which runs for real).
+#
+# The cell-range function, the position and the radii (func_80800134, func_808004B0, func_80800518) are called by the
+# update, the apply and the bake and are compared through them; func_80800134 has its own entry, since its arguments
+# are plain.
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::vp::light"
+tu = "overlays/vp/light.c"
+overlay = "vplight"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[layout]]
+name = "LightGlobals"
+size = 0x34
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+  { offset = 0x4, type = "i32[3]", name = "map_ambient", range = [0.0, 255.0], special = [0, 255, -1, 256] },
+  { offset = 0x10, type = "i32[3]", name = "map_secondary", range = [0.0, 255.0], special = [0, 255, -1, 256] },
+  { offset = 0x1C, type = "i32[3]", name = "direction_color", range = [0.0, 255.0], special = [0, 255, -1, 256] },
+  { offset = 0x28, type = "f32[3]", name = "direction", range = [-1.0, 1.0] },
+]
+
+[[layout]]
+name = "LightVector"
+size = 0xF0
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [28.0, 28.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+]
+
+[[layout]]
+name = "PointLight"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "position", range = [-300.0, 300.0] },
+  { offset = 0x6, type = "i16", name = "inner_radius", range = [0.0, 100.0] },
+  { offset = 0x8, type = "i16", name = "outer_radius", range = [1.0, 200.0] },
+  { offset = 0xA, type = "u8[3]", name = "color", range = [0.0, 255.0] },
+  { offset = 0x10, type = "f32", name = "inverse_range", range = [0.001, 1.0] },
+  { offset = 0x14, type = "u8", name = "claimed", range = [0.0, 1.0] },
+  { offset = 0x15, type = "u8", name = "flags", range = [0.0, 255.0], special = [0, 2, 4, 0xB, 0xD] },
+  { offset = 0x16, type = "u8", name = "changed", range = [0.0, 2.0] },
+  { offset = 0x17, type = "u8", name = "lit", range = [0.0, 1.0], special = [0, 1, 2, 255] },
+  { offset = 0x18, type = "u8", name = "switched_off", range = [0.0, 1.0] },
+  { offset = 0x19, type = "u8", name = "moved", range = [0.0, 1.0] },
+]
+
+# ---- state ----
+
+# D_8012AB00, the block of the light list (see light_list.toml).
+[[state]]
+name = "light_globals"
+global = "D_8012AB00"
+layout = "LightGlobals"
+
+# ---- functions ----
+
+[[function]]
+original = "vplight_entrypoint_0"
+rust = "new_light"
+returns = "ptr"
+allow = ["rare_memset"]
+inputs = [
+  { name = "section", type = "buffer", size = 1024 },
+  { name = "record", type = "ptr" },
+]
+notes = "The record is a pointer into the section buffer (the test sets it to one of the records). The cells of the groups are in range."
+
+[[function]]
+original = "vplight_entrypoint_1"
+rust = "release_vertex_effect"
+inputs = [
+  { name = "state", type = "buffer", size = 512 },
+]
+notes = "Frees the block heap_alloc made; the buffer stands for it and the free is compared as a reference."
+
+[[function]]
+original = "func_80800134_vplight"
+rust = "cell_range"
+traps = "float_to_int"
+b10 = "The centre and the radius are positions of the world in whole units; a subnormal one cannot occur, and the console stops at a subnormal operand where the harness's original flushes it."
+inputs = [
+  { name = "section", type = "buffer", size = 1024 },
+  { name = "center", type = "f32[3]", range = [-300.0, 300.0], special = [0.0, 1.0, -1.0, 64.0] },
+  { name = "radius", type = "f32", range = [0.0, 300.0], special = [0.0, 1.0, 20.0, 100.0] },
+  { name = "cell_low", type = "i32[3]", range = [0.0, 0.0] },
+  { name = "cell_high", type = "i32[3]", range = [0.0, 0.0] },
+]
+notes = "The out-parameters get the corners; the grid's bounds and scale are the section's header."
+
+[[function]]
+original = "vplight_entrypoint_2"
+rust = "update_light"
+traps = "float_to_int"
+allow = ["func_80800134_vplight", "func_808004B0_vplight", "func_80800518_vplight", "func_800C8760", "func_800C878C", "func_800C85A0", "func_800C8678", "func_800C8594", "func_800C8588", "func_800C8560", "func_800C8800", "func_800C883C", "func_800C8898", "func_800C8900", "func_800C89D8", "func_800B2190", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "state", type = "buffer", size = 512 },
+  { name = "section", type = "buffer", size = 1024 },
+]
+notes = "Re-bins the lights that changed this frame. The state's group count and cell count are the section's."
+
+[[function]]
+original = "vplight_entrypoint_3"
+rust = "apply_light"
+traps = "float_to_int"
+allow = ["func_808004B0_vplight", "func_80800518_vplight", "func_800C8760", "func_800C878C", "func_800C85A0", "func_800C8678", "func_800C8594", "func_800C8588", "func_800C8560", "func_800C8800", "func_800C883C", "func_800C8898", "func_800C8900", "func_800C89D8", "func_800B2190", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "state", type = "buffer", size = 512 },
+  { name = "group", type = "i32", range = [0.0, 5.0], special = [0, 1, 5] },
+  { name = "vertices", type = "buffer", size = 256 },
+  { name = "count", type = "i32", range = [0.0, 16.0], special = [0, 1, 16] },
+]
+notes = "Adds the colours of the group's lights to the vertices."
+
+[[function]]
+original = "vplight_entrypoint_4"
+rust = "bake_light"
+traps = "float_to_int"
+allow = ["func_808004B0_vplight", "func_80800518_vplight", "func_800C8760", "func_800C878C", "func_800C85A0", "func_800C8678", "func_800C8594", "func_800C8588", "func_800C8560", "func_800C8800", "func_800C883C", "func_800C8898", "func_800C8900", "func_800C89D8", "func_800B2190", "vector_begin", "vector_end", "vector_at", "vector_size", "vector_index_of", "vector_push_back", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE88C", "func_800EE940", "func_800EF2A0", "func_800EFA88", "func_800F2EE0", "sqrtf"]
+inputs = [
+  { name = "vertices", type = "buffer", size = 256 },
+  { name = "count", type = "i32", range = [0.0, 16.0], special = [0, 1, 16] },
+]
+notes = "Bakes the static lights into the vertices' colours."

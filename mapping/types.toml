@@ -23441,16 +23441,6 @@ confidence = "medium"
 summary = "T1 fixed, 4b. An entry of a draw list (8 bytes)."
 
 [[type]]
-name = "VertexEffects"
-module = "bt_game::world::scene::map_layers"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "A layer's vertex effects (4d L6, `world::scene`'s vertex-effect module). **Provisional declaration of wave 4b's step K0-D** (R-field): the owner is 4d's leaf, which completes it."
-
-[[type]]
 name = "MapLayerRecord"
 module = "bt_game::world::scene::map_layers"
 kind = "struct"
@@ -30459,3 +30449,187 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The phases of the washer's death (PlayerState+0x15C, overlays/bs/washer.c): Done (0), Knocked (1), Bounced (2), Landed (3), Sliding (4). The original stores a plain word; WasherDiePhase::of is None beyond the five."
+
+# Wave 4d l6/vp (w6)
+
+[[type]]
+name = "VertexEffectSection"
+module = "bt_game::world::mesh_fx::vp"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The vertex-effect section of a layer's model (overlays/vp/module.c reads it through the section pointer): the light grid's bounds, scale and cell count, the vertex counts of the base and work copies, the vertex groups and the effect records. No model of the ROM has one. The port holds it parsed (the original reads the bytes in place); the offsets are the plan's."
+fields_note = "Header at +0 (grid low s16[3], high s16[3], width u16 at +0xC, plane u16 at +0xE, cell count u16 at +0x10, group count s32 at +0x14, grid scale f32 at +0x18, offset of the groups at +0x1C, vertex count s16 at +0x20, work vertex count s16 at +0x22, record count s32 at +0x2C, record offsets at +0x30)."
+
+[[type]]
+name = "VertexGroupRecord"
+module = "bt_game::world::mesh_fx::vp"
+kind = "struct"
+size = 0x14
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One vertex group of a section: its first vertex (s16) and vertex count (u8) in the base copy, the dirty byte (set by the effects' updates, cleared by the draw), the corners of its box (s16[3] at +4 and +0xA) and its grid cell (s32 at +0x10). Has no C type."
+
+[[type]]
+name = "VertexGroupKeys"
+module = "bt_game::world::mesh_fx::vp"
+kind = "struct"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A record's entry for one group: the offset (u16) and the byte count (u16) of the group's runs in the record's key area. Has no C type."
+
+[[type]]
+name = "VertexEffectRecord"
+module = "bt_game::world::mesh_fx::vp"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One effect record of a section: the id (s32; its range gives the kind), the two corners of the extent (s16[3] at +8 and +0xE), the table of VertexGroupKeys (one per group, at +0x14) and the key area behind it (pairs of count and first vertex). Has no C type."
+
+[[type]]
+name = "VertexEffectKind"
+module = "bt_game::world::mesh_fx::vp"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The kind of an effect, the index into the table of hooks `D_808008C0_vpmodule`: Light (0), Wibble (1), Flicker (2), Glow (3), Scroll (4). The kind numbers other than the wibble's are inferred from the order of the kinds' syscalls and the ranges of `func_80800000_vpmodule`."
+
+[[type]]
+name = "VertexEffectData"
+module = "bt_game::world::mesh_fx::vp"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The state of one entry, by kind (the payload pointer of the entry in the original, a block the kind's create allocates): the Rust enum stands for the entry's type byte and its payload."
+
+[[type]]
+name = "VertexEffect"
+module = "bt_game::world::mesh_fx::vp"
+kind = "struct"
+size = 0x8
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "One entry of the module block: the type byte, the switch byte (1 after the create), the index of the record (s16) and the pointer to the kind's state. The update tests the switch, the draw does not."
+
+[[type]]
+name = "VertexFlicker"
+module = "bt_game::world::mesh_fx::vp::flicker"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The state of a flicker (overlays/vp/flicker.c): the brightness factor (f32 at +0, from 1.0; a step of the secondary stream within 0.04, kept in 0.8 to 1.0), the number of groups (s32 at +4) and their indices (s16 from +8). Has no C type."
+
+[[type]]
+name = "VertexGlow"
+module = "bt_game::world::mesh_fx::vp::glow"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The state of a glow (overlays/vp/glow.c): the value (f32 at +0, from 0.5, between 0.3 and 1.0), the speed (f32 at +4, the id's remainder of 100 plus 1 times 0.01, negated at the limits), the number of groups (s32 at +8) and their indices (s16 from +0xC). Has no C type."
+
+[[type]]
+name = "VertexScroll"
+module = "bt_game::world::mesh_fx::vp::scroll"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The state of a scroll (overlays/vp/scroll.c): the value (f32 at +0), the offset added to the texture coordinate (s16 at +4, the value wrapped at 8192), the speed (f32 at +8, the id's remainder of 100), the number of groups (s32 at +0xC) and their indices (s16 from +0x10). Has no C type."
+
+[[type]]
+name = "VertexLight"
+module = "bt_game::world::mesh_fx::vp::light"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The state of a light grid (overlays/vp/light.c): one LightGroup per group of the section (16 bytes each), then the table of cells (s16 per cell, -1 for none) that names the group a cell belongs to. Has no C type."
+
+[[type]]
+name = "LightGroup"
+module = "bt_game::world::mesh_fx::vp::light"
+kind = "struct"
+size = 0x10
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The state of one group of a light grid: the used flag (u8), the number of lights (u8) and 14 slots of light ids (u8, 0 for a free slot). Has no C type."
+
+[[type]]
+name = "VertexWibble"
+module = "bt_game::world::mesh_fx::vp::wibble"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The state of a wibble (overlays/vp/wibble.c): the wave (0x34 bytes), the number of groups (s32 at +0x34) and their indices (s16 from +0x38). Has no C type."
+
+[[type]]
+name = "VertexWibbleWave"
+module = "bt_game::world::mesh_fx::vp::wibble"
+kind = "struct"
+size = 0x34
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The wave of a wibble: the record's extent (f32[3] at 0 and 0xC), the centre and the amplitude (s16 at +0x18 and +0x1A), the texture scale, the shade scale, the phase, the wave number and the speed (f32 at +0x1C to +0x2C), the shade base (u8 at +0x30), the displacement mode (u8 at +0x31) and the shade and wobble flags (u8 at +0x32 and +0x33). Has no C type."
+
+[[type]]
+name = "WibblePreset"
+module = "bt_game::world::mesh_fx::vp::wibble"
+kind = "struct"
+size = 0x10
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A row of the wibble's table of presets `D_80800700_vpwibble` (six rows, ROM data; the id rounded down to the hundred picks the row, the first row if none): the wavelength, the height and the speed (f32), the shade byte, the wobble byte and the id (s16 at +0xE). The port reaches the table through the trait `WibbleTables`."
+
+[[type]]
+name = "WibbleDisplacement"
+module = "bt_game::world::mesh_fx::vp::wibble"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "How a wibble moves a vertex's height (the byte at +0x31 of the wave): None (0, the wave adds to the height), Centered (1, around the centre of the record's extent) or Relative (2, added to the vertex's own height)."
+
+[[type]]
+name = "WibbleRipple"
+module = "bt_game::world::mesh_fx::vp::wibble"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "What `func_808003F0_vpwibble` gives for a vertex: the height of the wave and (only where the wave wobbles) the shift of the texture coordinates. The original writes the shift through a pointer; the port returns it."
+
+# Coordinator: completes K0-D's provisional entry (its owner is this unit).
+[[type]]
+name = "VertexEffects"
+module = "bt_game::world::mesh_fx::vp"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A map layer's vertex effects (overlays/vp/module.c's heap block, held by the map model): the entries made from the layer's vertex-effect section, the tinted base copy of the layer's vertices and the work copy a group is rebuilt in."

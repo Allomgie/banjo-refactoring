@@ -1,0 +1,67 @@
+# Harness specification for overlays/vp/flicker.c (docs/VERIFICATION.md section 4): the flicker of the vertex effects,
+# bt_game_core::world::mesh_fx::vp::flicker (wave 4d, unit l6/vp).
+#
+# The section (header, group records, effect records) and the flicker's state block are buffers of the case: raw bytes at
+# fixed addresses, which the oracle test (port_tests/tests/world_mesh_fx_vp.rs) fills with a consistent section and a
+# state that fits it (no case of the generator would). The create returns a block of the served heap, whose bytes at the
+# end of the call are compared; the release reports the free of its buffer. The secondary random stream is the state word
+# D_8012C7F4 (func_800DC264 and func_800DC1AC run for real); the port takes its Rng from the word.
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::vp::flicker"
+tu = "overlays/vp/flicker.c"
+overlay = "vpflicker"
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[state]]
+name = "secondary.seed"
+global = "D_8012C7F4"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[function]]
+original = "vpflicker_entrypoint_0"
+rust = "new_flicker"
+returns = "ptr"
+inputs = [
+  { name = "section", type = "buffer", size = 1024 },
+  { name = "record", type = "ptr" },
+]
+notes = "The record is a pointer into the section buffer (the test sets it to one of the records)."
+
+[[function]]
+original = "vpflicker_entrypoint_1"
+rust = "release_vertex_effect"
+inputs = [
+  { name = "state", type = "buffer", size = 64 },
+]
+notes = "Frees the block heap_alloc made; the buffer stands for it and the free is compared as a reference."
+
+[[function]]
+original = "vpflicker_entrypoint_2"
+rust = "update_flicker"
+allow = ["func_800DC264", "func_800DC1AC"]
+inputs = [
+  { name = "state", type = "buffer", size = 64 },
+  { name = "section", type = "buffer", size = 1024 },
+]
+notes = "Moves the factor by a step of the secondary stream, clamps it and marks the keyed groups dirty."
+
+[[function]]
+original = "vpflicker_entrypoint_3"
+rust = "scale_colors_in_place"
+traps = "float_to_int"
+inputs = [
+  { name = "state", type = "buffer", size = 64 },
+  { name = "group", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "vertices", type = "buffer", size = 256 },
+  { name = "count", type = "i32", range = [0.0, 16.0], special = [0, 1, 16] },
+]
+notes = "The group index is unused. The buffer holds 16 vertices; the factor is drawn by the test (1.0 or less, and now and then outside)."

@@ -128,11 +128,9 @@ use bt_core::math::vec3::{IntVec3, Vec3};
 use bt_render::gfx::display_list::DisplayList;
 use bt_render::model::settings::{GeometryTable, ModelPointsHandle};
 
-/// A layer's vertex effects (4d L6, `world::scene`'s vertex-effect module).
-/// **Provisional declaration of wave 4b's step K0-D** (R-field): the owner is
-/// 4d's leaf, which completes it.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct VertexEffects {}
+/// The layer's vertex effects; declared and completed by `world::mesh_fx::vp` (4d, L6), re-exported here under the name
+/// the scene knows.
+pub use crate::world::mesh_fx::vp::VertexEffects;
 
 /// One section of the map (4d L7 `scene_map_sections`, its `MapSection`).
 /// **Provisional declaration of wave 4b's step K0-world** (R-leaf): the
