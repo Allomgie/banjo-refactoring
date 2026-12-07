@@ -30367,3 +30367,95 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The springy step shoes' jump phase (word 0 of the state's scratch): leave (the gravity back), the crouch and the launch. A word beyond the three runs no arm."
+
+# Wave 4d t1/washing_machine (w2)
+
+[[type]]
+name = "LaundryState"
+module = "bt_game::actors::transformations::washing_machine::laundry"
+kind = "struct"
+size = 0x1C
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The first extra block of the laundry actor (ch/laundry.c): the shooter's slot, the landed flag, the seconds since the shot, the previous position and the sprite frame. Has no C type; the original reads and writes the bytes through the actor's handle."
+
+[[type.field]]
+offset = 0x00
+name = "slot"
+c_name = "slot"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the slot of the player that shot it"
+confidence = "medium"
+evidence = "overlays/ch/laundry.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x01
+name = "landed"
+c_name = "landed"
+c_type = "u8"
+rust_type = "bool"
+meaning = "0 while flying, 1 once it has landed"
+confidence = "medium"
+evidence = "overlays/ch/laundry.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x04
+name = "age"
+c_name = "age"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the seconds since the shot"
+confidence = "medium"
+evidence = "overlays/ch/laundry.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x08
+name = "unread_float"
+c_name = "unread_float"
+c_type = "f32"
+rust_type = "f32"
+meaning = "written by the spawn, read by nothing"
+confidence = "medium"
+evidence = "overlays/ch/laundry.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x0C
+name = "previous"
+c_name = "previous"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "where the laundry was a frame ago"
+confidence = "medium"
+evidence = "overlays/ch/laundry.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "frame"
+c_name = "frame"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the sprite frame, as a float"
+confidence = "medium"
+evidence = "overlays/ch/laundry.c, compared against the original in the runner"
+
+[[type]]
+name = "WashPhase"
+module = "bt_game::actors::transformations::washing_machine::states::wash_worker"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The phases of the wash state (PlayerState+0x15C, overlays/bs/washer.c): Done (0), Turn (1), Pull (2), Wash (3), Release (4), Finish (5). The original stores a plain word; WashPhase::of is None beyond the six."
+
+[[type]]
+name = "WasherDiePhase"
+module = "bt_game::actors::transformations::washing_machine::states::die"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The phases of the washer's death (PlayerState+0x15C, overlays/bs/washer.c): Done (0), Knocked (1), Bounced (2), Landed (3), Sliding (4). The original stores a plain word; WasherDiePhase::of is None beyond the five."

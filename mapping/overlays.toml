@@ -1343,10 +1343,10 @@ summary = "Player-side component of the Washing Machine transformation (Grunty I
 confidence = "high"
 evidence = "All callers are overlays/bs/washer.c. entrypoint_7/8: aim from func_80092CDC(self, .., 4/5) bone positions or _baeggfire_entrypoint_3 + _baeggcursor_entrypoint_8, store launch data and spawn _chlaundry_entrypoint_1 via deferred _chbaddiesetup_entrypoint_1. entrypoint_9 drives bones 0x34-0x37 and 0x4E-0x51 through func_800E0AFC (1EBA250). TRANSFORM_7_WASHINGMACHINE, Humba transformation of Grunty Industries."
 merge_with = ["overlays/bs/washer.c"]
-rust_notes = "Option<WasherComponent>; shot parameters (pos, origin, velocity) become a struct passed to the laundry actor spawn instead of three stored vec3s plus a deferred callback."
+rust_notes = "Option<WasherComponent>; shot parameters (pos, origin, velocity) become a struct passed to the laundry actor spawn instead of three stored vec3s plus a deferred callback. Ported (wave 4d t1/washing_machine): the shot's aim and its deferred spawn, the legs' bone animation and the start of the form (`washing_machine::component`; the dropped `bawasher_entrypoint_0/_1` are G9; services `WasherServices`, `SkivvyWorld`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3910,10 +3910,10 @@ summary = "Player states of the Washing Machine transformation (TRANSFORM_7_WASH
 confidence = "high"
 evidence = "Enter funcs call _bawasher_entrypoint_1/2 and play washer anims 0x354-0x359; state ids 0x32 (idle), 0x33 (walk), 0x35 (jump), 0x36, 0x37 (wash worker, entered on interrupt 0x65 storing the worker actor at +0x160), 0x38 (shoot); wash state calls _chfactoryworkerdirty_entrypoint_1..3 (GI dirty workers). bswasher_entrypoint_0 is called only by core2/1E7BFA0.c (footsteps, terrain type 7 = washer) and spawns a particle preset at the player. Delegations to ba/sudie (die), ba/spin, ba/bounce, bs/rest, bs/drone + ba/drone + ba/fpctrl (first person) mirror the other form state overlays."
 merge_with = ["overlays/ba/washer.c"]
-rust_notes = "One `WasherState` enum (Idle, Walk, Jump, Fall, Shoot, Drone, WashWorker, Spin, Bounce, Rest, Die) implementing the PlayerState trait (enter/update/exit/interrupt); entrypoint_N tables become the trait impls. Sub-steps stored at PlayerState+0x15C become per-state enum fields; +0x160 (worker actor), +0x164/+0x165 (sound slots) and +0x16C (die slide speed) become typed state data. Many functions take raw float bit patterns (0x447A0000 etc.) as ints - K&R/decomp artefacts. If the project prefers all bs leaves under player::states, use player::states::washer::<state> instead."
+rust_notes = "One `WasherState` enum (Idle, Walk, Jump, Fall, Shoot, Drone, WashWorker, Spin, Bounce, Rest, Die) implementing the PlayerState trait (enter/update/exit/interrupt); entrypoint_N tables become the trait impls. Sub-steps stored at PlayerState+0x15C become per-state enum fields; +0x160 (worker actor), +0x164/+0x165 (sound slots) and +0x16C (die slide speed) become typed state data. Many functions take raw float bit patterns (0x447A0000 etc.) as ints - K&R/decomp artefacts. If the project prefers all bs leaves under player::states, use player::states::washer::<state> instead. Ported (wave 4d t1/washing_machine): every state's exit/enter/update and its table row, the shared session set-up and the first-person shot (`washing_machine::states::*`; the rows are `bswasher_entrypoint_1..11`, the step dust `bswasher_entrypoint_0`)."
 asm_only = []
 open_questions = "Exact meaning of state 0x36 (func_8008DD04 transition) and of func_80800EC8 (interrupt handler shared by several washer states, or only idle/walk). func_808000F0/808001A8 test func_8009E74C/E77C(…,0x15) - probably 'previous/next state is also a washer state' to skip re-setup; not verified."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -11495,11 +11495,11 @@ summary = "Laundry projectile of the Washing Machine transformation: _chlaundry_
 confidence = "high"
 evidence = "Only caller overlays/ba/washer.c (_chlaundry_entrypoint_1); spawn func_80108454(0x162,…) (core2/1EE1510 actor_spawn); particles func_800BABB8, sparkle _fxsparkle_entrypoint_1; flight time scaled by func_800C5190(func_800A940C(...))."
 merge_with = ["overlays/ba/washer.c"]
-rust_notes = "Projectile struct with start/target and timer; flight math is in the asm-only function, so port from assembly. Spawn function becomes a constructor called by the washer subsystem."
+rust_notes = "Projectile struct with start/target and timer; flight math is in the asm-only function, so port from assembly. Spawn function becomes a constructor called by the washer subsystem. Ported (wave 4d t1/washing_machine): the projectile's spawn, flight, update and life limit (`washing_machine::laundry`; services `LaundryServices`; the 7 functions plus the record `LaundryState`)."
 asm_only = []
 open_questions = "Where the launch velocity is set (spawn entrypoint_1 or ba/washer), which decides the arc."
 asm_review_note = "func_80800058 is read. The flight is the generic actor locomotion step (movement word 0x100004), not custom maths. The function adds the trail particles, the 24 fps sprite animation, the swept collision with hit-table dispatch, and the end conditions (hit, landing, 4x flight time). The old open question is resolved. No module change."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
