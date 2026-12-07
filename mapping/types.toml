@@ -30327,3 +30327,43 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The initialised ROM data of bs/bbilldrill.c: the light's two colours, the dust's particle script and the three sound scripts (read through the world's BillDrillTablesWorld)."
+
+[[type]]
+name = "KazooieDiePhase"
+module = "bt_game::actors::player::states::kazooie::die"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The death's phase (word 0 of the state's scratch): the knock away, the bounce after the landing (2) and finished (3); 1 is unused and a word beyond runs no arm."
+
+[[type]]
+name = "HatchStage"
+module = "bt_game::actors::player::states::kazooie::hatch"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The hatch's stage (byte 0 of the state's scratch): leave, sit on the egg, hatch it, get up. A byte beyond the four runs no arm."
+
+[[type]]
+name = "LegSpringPhase"
+module = "bt_game::actors::player::states::kazooie::leg_spring"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The leg spring's phase (byte 0 of the state's scratch): leave, wind-up, the strong flap, the hover loop until A is let go. A byte beyond the four runs no arm."
+
+[[type]]
+name = "SpringyPhase"
+module = "bt_game::actors::player::states::kazooie::springy_step_shoes"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The springy step shoes' jump phase (word 0 of the state's scratch): leave (the gravity back), the crouch and the launch. A word beyond the three runs no arm."

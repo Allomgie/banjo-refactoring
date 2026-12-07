@@ -2645,10 +2645,10 @@ summary = "Solo Kazooie death state: knock-back away from the damage source (vel
 confidence = "high"
 evidence = "It uses ASSET_CA_ANIM_BZKAZDIE, _basudie_entrypoint_0/1/12, _ncbadie_entrypoint_3(camera, 30), camera type 10 (func_800A4DFC), func_800A0180 (death music in 1E78BF0) and _bamotor_entrypoint_1 (rumble). The yaw is set to 180 deg from the attacker direction (func_800A32C4/func_800F1E6C). func_80800000 spawns 8 _badust puffs at 45-degree steps."
 merge_with = []
-rust_notes = "One PlayerState impl. The death sequence (_basudie) is a shared player subsystem and should be called as a method. The dust ring helper is the same as func_808013BC_bskazfly and can be shared."
+rust_notes = "One PlayerState impl. The death sequence (_basudie) is a shared player subsystem and should be called as a method. The dust ring helper is the same as func_808013BC_bskazfly and can be shared. Wave 4d s4/kazooie_moves (worker w5): `actors::player::states::kazooie::die` (the dust ring, the enter, update and exit hooks of the death and its state table) over the narrow trait `KazooieMovesServices` (every callee outside the TUs of the unit is one method of it, with the aggregate `KazooieMovesBounds`); spec kazooie_die.toml."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2783,10 +2783,10 @@ summary = "Solo Kazooie Hatch move: when an egg actor sends interrupt 0x53, Kazo
 confidence = "medium"
 evidence = "The interrupt handler func_80800108 reacts to interrupt 0x53 by storing the egg actor (func_80099A4C), plays jingle 0xE via func_800FC660 if func_8010114C(actor, 0xA0, 0) <= 0, and freezes physics (type 7). Interrupts 0x15/0x1C/0x1D/0x1E/0x25 are accepted (result 1). The update state machine queries func_8010114C(actor, 0xA0, 1) and sends func_8010114C(actor, 0x18, player slot) at the end. The exit goes to _badata_entrypoint_32 when func_8008E124 holds, otherwise to 0xBB. Anims ASSET_13F/140_ANIM_KAZHATCH."
 merge_with = []
-rust_notes = "Actor messages 0xA0/0x18 through func_8010114C become typed messages (e.g. `EggMsg::CanHatch`, `EggMsg::Hatch`) on the actor message API. Substates 0-3 become an enum."
+rust_notes = "Actor messages 0xA0/0x18 through func_8010114C become typed messages (e.g. `EggMsg::CanHatch`, `EggMsg::Hatch`) on the actor message API. Substates 0-3 become an enum. Wave 4d s4/kazooie_moves (worker w5): `actors::player::states::kazooie::hatch` (the stage enum `HatchStage`, the egg as a marker index plus one in scratch word 1, the stage setter, the interrupt, the update and the state table); spec kazooie_hatch.toml."
 asm_only = []
 open_questions = "Which egg actor(s) answer messages 0xA0/0x18 has not been traced. In the game, the Hatch move is used on specific eggs (e.g. in Terrydactyland), so the egg side may be world-specific even though this state is generic."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2852,10 +2852,10 @@ summary = "Kazooie-alone hurt knockback states (light and heavy bounce variants)
 confidence = "high"
 evidence = "_babounce_entrypoint_2/3/4/6/9 (overlays/ba/bounce.c) with strength 1 vs 2 and different durations; func_800951B4 (eye blink, core2 1E6E870); exits 0xBB (Kazooie idle) and 0x160 (water)."
 merge_with = []
-rust_notes = "Two thin PlayerState impls parameterised by bounce strength; same pattern as bs/ow.c and bs/rebound.c for Banjo-Kazooie, so a generic BounceState<Params> can serve all three."
+rust_notes = "Two thin PlayerState impls parameterised by bounce strength; same pattern as bs/ow.c and bs/rebound.c for Banjo-Kazooie, so a generic BounceState<Params> can serve all three. Wave 4d s4/kazooie_moves (worker w5): `actors::player::states::kazooie::ow` (the two enters sharing `enter_ow`, the exit, the update, `kazooie_interrupt_later` and the two state tables); spec kazooie_ow.toml."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2892,18 +2892,19 @@ path = "overlays/bs/kaz/shock.c"
 group = "bs"
 lines = 225
 functions = 9
-name = "kazooie_leg_spring"
+name = "kazooie_shock_jump"
 world = "global"
 summary = "Kazooie-alone charged spring jump: a sparkle particle helper (also used by kaz/jump on spring pads), a short jump with a charge window (holding A past the halfway point switches to state 0xC1) and the high launch itself (1820 up, gravity -1200, sets ability-used flag 0x45), with feathery-flap / dive exits."
 confidence = "medium"
 evidence = "bskazshock_entrypoint_0 uses func_800BBCB8 (particle spawn) with D_80800770; called from kaz/jump. entrypoint_1 sets up a light/emitter through func_800C2E04/func_800C3418/func_800C301C(0x41D)/func_800C3730; entrypoint_5 sets vertical velocity 1820 and func_800C6DA0(0x45). Exits 0xBB, 0xBE, 0xC1, 0xDF, 0xE0, 0x15C, 0x160."
 merge_with = []
-rust_notes = "Two PlayerState impls plus a pub sparkle helper. 'func_8001211C() % -2' is an every-other-frame test on the frame counter (keep the odd/even semantics)."
+rust_notes = "Two PlayerState impls plus a pub sparkle helper. 'func_8001211C() % -2' is an every-other-frame test on the frame counter (keep the odd/even semantics). Wave 4d s4/kazooie_moves (worker w5): `actors::player::states::kazooie::shock_jump` (the sparkle helper `shock_sparks`, the bounce and the jump with their enter, update, exit and hooks); spec kazooie_shock_jump.toml."
 asm_only = []
 open_questions = "Whether this is the in-game 'Leg Spring' move (name inferred from the high launch and the ability-used flag 0x45); meaning of the func_800C2E04.. handle (looks like a short-lived effect slot)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
+module = "bt_game::actors::player::states::kazooie::shock_jump"
 
 [[tu.target]]
 module = "bt_game::actors::player::states::kazooie::leg_spring"
@@ -2921,10 +2922,10 @@ summary = "Kazooie-alone Springy Step Shoes jump: crouch anim, then at 47% launc
 confidence = "high"
 evidence = "Anim ASSET_24C_ANIM_BSKAZSHOESSPRINGJUMP; _bashoes_entrypoint_5/6/16/17 (overlays/ba/shoes.c); vertical velocity 3207, gravity -2700; one interrupt table D_80800270."
 merge_with = []
-rust_notes = "Small 3-phase enum state. Compare with the Banjo-Kazooie shoe code in bs/btrot.c, which drives the same ba/shoes entrypoints."
+rust_notes = "Small 3-phase enum state. Compare with the Banjo-Kazooie shoe code in bs/btrot.c, which drives the same ba/shoes entrypoints. Wave 4d s4/kazooie_moves (worker w5): `actors::player::states::kazooie::springy_step_shoes` (the phase enum `SpringyPhase`, `set_springy_phase`, the enter, update, exit and the state table); spec kazooie_springy_step_shoes.toml."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2944,10 +2945,10 @@ summary = "Kazooie-alone Claw Clamber Boots: interrupt handler that catches the 
 confidence = "medium"
 evidence = "_bashoes_entrypoint_1()==4 (shoe type), _bashoessuck_entrypoint_1..5, _bamovespline_entrypoint_1/2/3, interrupt id 0x58 via func_8009E6EC, BA_FLAG_3D, states 0x187/0x188, _badrone_entrypoint_23 at the path end. Uses _bskazmove_entrypoint_0/5/6 for anims and speed."
 merge_with = []
-rust_notes = "Path following belongs to subsystems::paths; the state only steers. func_8009CA70(state,0x800) checks a flag in the state table, i.e. 'stay in shoe mode between these two states' -> a StateFlags bit."
+rust_notes = "Path following belongs to subsystems::paths; the state only steers. func_8009CA70(state,0x800) checks a flag in the state table, i.e. 'stay in shoe mode between these two states' -> a StateFlags bit. Wave 4d s4/kazooie_moves (worker w5): `actors::player::states::kazooie::claw_clamber_boots` (the interrupt, the enter and leave of the wall walk, the walk and idle states with their hooks); spec kazooie_claw_clamber_boots.toml."
 asm_only = []
 open_questions = "Shoe type 4 = Claw Clamber Boots is inferred (wall-walk along a spline)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2961,18 +2962,19 @@ path = "overlays/bs/kaz/spring.c"
 group = "bs"
 lines = 131
 functions = 6
-name = "kazooie_feathery_flap"
+name = "kazooie_leg_spring"
 world = "global"
 summary = "Kazooie-alone flap-jump: wind-up anim, one strong flap (1293 up, sound 0x45A5), then a hovering flap loop with reduced terminal velocity while A is held; Z queues an air attack (0xBE)."
 confidence = "medium"
 evidence = "Anims ASSET_142_ANIM_BSKAZSPRING and ASSET_288_ANIM_BSKAZFLY loop; gravity -1200, terminal -533.3; stick zone push/pop; exits 0xDF on A release or landing, 0xBE (Z + falling). Other Kazooie air states send bainput_should_feathery_flap to state 0x15C."
 merge_with = []
-rust_notes = "4-phase enum. Note 'if (bastick_distance)' tests the function's address (always true) in the matching C, so the yaw is always taken from the stick even at zero deflection; verify against the asm before 'fixing' it (ARCHITECTURE 4.10)."
+rust_notes = "4-phase enum. Note 'if (bastick_distance)' tests the function's address (always true) in the matching C, so the yaw is always taken from the stick even at zero deflection; verify against the asm before 'fixing' it (ARCHITECTURE 4.10). Wave 4d s4/kazooie_moves (worker w5): `actors::player::states::kazooie::leg_spring` (the phase enum `LegSpringPhase`, `leg_spring_speed`, `set_leg_spring_phase`, the enter, update, exit and the state table; the TU is the Leg Spring, not the Feathery Flap); spec kazooie_leg_spring.toml."
 asm_only = []
 open_questions = "Whether this is the state 0x15C that bainput_should_feathery_flap triggers (the game's Feathery Flap); name taken from the overlay ('spring')."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
+module = "bt_game::actors::player::states::kazooie::leg_spring"
 
 [[tu.target]]
 module = "bt_game::actors::player::states::kazooie::feathery_flap"
@@ -3059,10 +3061,10 @@ summary = "Kazooie-alone Wing Whack: an air version (slow fall, forward speed up
 confidence = "high"
 evidence = "Anims 0x138 and ASSET_137_ANIM_BSKAZWINGWHACK; BA_FLAG_36 set/cleared per hit window; func_800F3BD0(self,7/9) bone positions; func_800B5BE4(0xA)+func_800BABB8 (particle emitter, core2 particles); func_8009E4AC/E55C/E5A4 collision spheres; func_800F3780 (curve lookup on D_80800920); exits 0xBB/0xDF/0x15C/0x160."
 merge_with = []
-rust_notes = "Hit windows (anim time ranges) become const tables; attack flag -> an 'attack active' component used by player::abilities."
+rust_notes = "Hit windows (anim time ranges) become const tables; attack flag -> an 'attack active' component used by player::abilities. Wave 4d s4/kazooie_moves (worker w5): `actors::player::states::kazooie::wing_whack` (`wing_trail`, the air and the ground whack with their enter, update, exit and hooks, the swing windows); spec kazooie_wing_whack.toml."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

@@ -38,12 +38,16 @@ pub mod idle;
 pub mod jump;
 pub mod leg_spring;
 pub mod ow;
+pub mod shock_jump;
 pub mod springy_step_shoes;
 pub mod swim;
 pub mod talon_torpedo;
 pub mod wading_boots;
 pub mod walk;
 pub mod wing_whack;
+
+#[cfg(test)]
+mod hook_tests;
 
 use crate::actors::player::appearance::face::BlinkSequence;
 use crate::actors::player::input::{Intent, MoveCheck};
