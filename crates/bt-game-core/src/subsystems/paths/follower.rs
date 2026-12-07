@@ -129,19 +129,19 @@ use bt_core::math::trig::normalize_degrees;
 use bt_core::math::vec3::Vec3;
 
 /// The bits `width` wide of a word with their lowest bit at `low`.
-const fn bit_field(word: u32, low: u32, width: u32) -> u32 {
+pub(crate) const fn bit_field(word: u32, low: u32, width: u32) -> u32 {
     (word >> low) & ((1 << width) - 1)
 }
 
 /// A word with the bits `width` wide at `low` replaced by the low bits of
 /// `value`.
-const fn with_field(word: u32, low: u32, width: u32, value: u32) -> u32 {
+pub(crate) const fn with_field(word: u32, low: u32, width: u32, value: u32) -> u32 {
     let mask = ((1 << width) - 1) << low;
     (word & !mask) | ((value << low) & mask)
 }
 
 /// A word with one bit set or cleared.
-const fn with_flag(word: u32, bit: u32, on: bool) -> u32 {
+pub(crate) const fn with_flag(word: u32, bit: u32, on: bool) -> u32 {
     with_field(word, bit, 1, on as u32)
 }
 

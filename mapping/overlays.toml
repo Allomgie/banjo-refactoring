@@ -18412,10 +18412,10 @@ summary = "Spline 'cutscene script' interpreter: each actor following a spline r
 confidence = "medium"
 evidence = "Only caller core2/1EAF950 (_glsplinecs_entrypoint_1(D_8012BE70, actor)). Uses func_80105494 (core2/1EDED00 per-actor path-follow record), anctrl_* (core2/anctrl), _seqdat/_seqdefine (seq overlays), _subaddiefind/_subaddiefade, _chbaddiesetup_entrypoint_3, _chintrotext_entrypoint_1, _gccubesearch_entrypoint_17, _gspropctrl_entrypoint_10, func_800DA3B8/func_800DA544 (flags). entrypoint_0 is a callback returning the jiggy count (func_800D035C(1)) passed to func_800C04C8."
 merge_with = ["overlays/gl/spline/Dll.c", "overlays/gl/spline/find.c", "overlays/gl/spline/funcs.c", "overlays/gl/spline/node.c", "core2/1EAF950.c"]
-rust_notes = "Opcode switch -> `enum SplineCmd` decoded once from the script asset (see §4.6 'small interpreters'); the per-actor state bitfields become a struct. Timing in two units (frames vs. scaled microseconds) must keep its conversion constants (4000000.0, 0.25)."
+rust_notes = "Opcode switch -> `enum SplineCmd` decoded once from the script asset (see §4.6 'small interpreters'); the per-actor state bitfields become a struct. Timing in two units (frames vs. scaled microseconds) must keep its conversion constants (4000000.0, 0.25). Ported in wave 4d (unit l8/script): the six functions as `ScriptOp`/`PathScriptCommand::decode` (the asset decoded once into `PathScripts`), `run_script`, `set_window_angles`, `set_window`, `set_window_speeds`, `animation_controller` and the hook `jiggy_count_hook` in `subsystems::paths::script`, the callees outside the paths through the narrow trait `PathScriptServices`; specification `paths_script.toml`."
 asm_only = []
 open_questions = "Full opcode semantics (the switch has ~40 cases); 'cs' is read as 'cutscene' but scripts are also used by ordinary spline followers. glsplinecs_entrypoint_0 and glsplinenode_entrypoint_0 are identical callbacks."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -18458,11 +18458,11 @@ summary = "Helpers of the spline script: entrypoint_0 finds the node with a give
 confidence = "high"
 evidence = "Only caller overlays/gl/spline/cs.c (opcode 21 -> entrypoint_0, opcode 36 passes _glsplinefuncs_entrypoint_1 to _chbaddiesetup_entrypoint_3). Uses func_800C7A68 (core2/1EA1270 spline evaluate) and func_800D7520 (path by index)."
 merge_with = ["overlays/gl/spline/Dll.c", "overlays/gl/spline/cs.c", "overlays/gl/spline/find.c", "overlays/gl/spline/node.c", "core2/1EAF950.c"]
-rust_notes = "Fold into the script module as private fns; -9999.0 sentinels become Option<f32>."
+rust_notes = "Fold into the script module as private fns; -9999.0 sentinels become Option<f32>. Ported in wave 4d (unit l8/script): `find_node` (returns `Option<NodeTarget>`; the -9999.0 markers stay in `NodeTarget` because the script commands pass them on) and `spawn_path_follower` (the deferred-spawn hook) in `subsystems::paths::script`; specification `paths_script_funcs.toml`."
 asm_only = []
 open_questions = "What do actor+0x44/+0x50 (set from the node's second extra value) and actor+0x77 bit 0x10 mean? They are probably speed fields and an 'on spline' flag."
 asm_review_note = "entrypoint_1 is confirmed as the deferred-spawn callback: it spawns the actor at an event node, attaches it to the path and optionally registers it in a script actor slot."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -18490,11 +18490,11 @@ summary = "Spline node events. entrypoint_1 is called by the path follower (core
 confidence = "high"
 evidence = "core2/1EAF950 func_800D7E38: local_1 = _glsplinenode_entrypoint_1(D_8012BE70, actor, node, list) inside the node walk, stops when it returns 1. entrypoint_0 = func_800D035C(1) (core2/1EA9160 jiggy count)."
 merge_with = ["overlays/gl/spline/Dll.c", "overlays/gl/spline/cs.c", "overlays/gl/spline/find.c", "overlays/gl/spline/funcs.c", "core2/1EAF950.c"]
-rust_notes = "Likely another small interpreter over node flags; decode into an enum when the asm is read."
+rust_notes = "Likely another small interpreter over node flags; decode into an enum when the asm is read. Ported in wave 4d (unit l8/script): `run_node` (result `NodeOutcome`, the node's words as the views `NodeControl`/`NodeAnimation`/`NodeAction`/`NodeLink`) in `subsystems::paths::node_events`; `glsplinenode_entrypoint_0` is the same function as `glsplinecs_entrypoint_0` (`jiggy_count_hook`); specification `paths_node_events.toml`."
 asm_only = []
 open_questions = "The caller stops its node walk on return value 1, but entrypoint_1 returns only 0 or 2. Is that dead code in the original or a decompilation slip in func_800D7E38? The meanings of several node bitfields (actor+0x18 quarter value, the +0x26 camera/anim byte, the D_808009B0 table) are still unnamed."
 asm_review_note = "The single asm function is read. Placement in paths::node_events is confirmed, so confidence goes from low to high. Two quirks are recorded: the return value never stops the walk, and the jump branch writes before its found check."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

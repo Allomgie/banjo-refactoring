@@ -22526,66 +22526,6 @@ confidence = "medium"
 summary = "The provisional records of 4d L8's leaves, which the registry and the followers hold. **Provisional declarations of wave 4b's step K0-D** (R-field, P4-05: Q-4dL8-8, Q-4dL8-11): the owner is 4d's leaf, which completes each. `PathLoader` is the loader's state (ROM content, filled by `bt_game`'s loader), `NodeEventTables` the node events' tables, `PathScripts` the decoded script asset, and the four `Node...` words the views of a path node's packed words."
 
 [[type]]
-name = "NodeEventTables"
-module = "bt_game::subsystems::paths"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "See PathLoader."
-
-[[type]]
-name = "PathScripts"
-module = "bt_game::subsystems::paths"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "See PathLoader."
-
-[[type]]
-name = "NodeControl"
-module = "bt_game::subsystems::paths"
-kind = "newtype"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "See PathLoader: the word at +0x04 of a path node."
-
-[[type]]
-name = "NodeAnimation"
-module = "bt_game::subsystems::paths"
-kind = "newtype"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "See PathLoader: the word at +0x08 of a path node."
-
-[[type]]
-name = "NodeAction"
-module = "bt_game::subsystems::paths"
-kind = "newtype"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "See PathLoader: the word at +0x0C of a path node."
-
-[[type]]
-name = "NodeLink"
-module = "bt_game::subsystems::paths"
-kind = "newtype"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "See PathLoader: the word at +0x10 of a path node."
-
-[[type]]
 name = "PathFollower"
 module = "bt_game::subsystems::paths::follower"
 kind = "struct"
@@ -30633,3 +30573,125 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "A map layer's vertex effects (overlays/vp/module.c's heap block, held by the map model): the entries made from the layer's vertex-effect section, the tinted base copy of the layer's vertices and the work copy a group is rebuilt in."
+
+# Wave 4d unit l8/script: the decoded scripts asset and the node words' views (they complete 4b's provisional declarations in `bt_game::subsystems::paths`).
+
+[[type]]
+name = "ScriptTiming"
+module = "bt_game::subsystems::paths::script"
+kind = "newtype"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A path script program's first word: 0x10005 counts the command times in ticks of the path clock since the script's start, 0x10006 in 4,000,000ths of the follower's parameter; any other value makes no command due."
+
+[[type]]
+name = "ScriptOp"
+module = "bt_game::subsystems::paths::script"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One opcode of a path script with its 16-bit argument (opcodes 7 to 21, 27 to 49 and 51 to 56 act; the others, the end marker 2 and a command whose extra words lie behind the asset's end have their own variants). The loader decodes the scripts asset once; the original switches on the opcode word every run."
+
+[[type]]
+name = "PathScriptCommand"
+module = "bt_game::subsystems::paths::script"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The command that starts at one word of the scripts asset: its time word and its `ScriptOp`; a follower's command index is any word of the asset, so every word has a decoded command (or none where the asset ends)."
+
+[[type]]
+name = "ScriptProgram"
+module = "bt_game::subsystems::paths::script"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One program of the scripts asset: the word index of its timing word, its `ScriptTiming` and whether its first command is the timed spline's branch (the loader's test)."
+
+[[type]]
+name = "PathScripts"
+module = "bt_game::subsystems::paths::script"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The level's path scripts decoded once at load (the commands at every word, the programs); the registry holds it. The original keeps the asset's words and decodes them at every run."
+
+[[type]]
+name = "NodeTarget"
+module = "bt_game::subsystems::paths::script"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A node found by its id (the outputs of `glsplinefuncs_entrypoint_0`): its path, its parameter, its position and, for a control node of orientation mode 7, its yaw and pitch (else -9999.0 each, the original's marker)."
+
+[[type]]
+name = "NodeControl"
+module = "bt_game::subsystems::paths::node_events"
+kind = "newtype"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The word at +0x04 of a path node (a view): the window's end node, the speed class, what the window blends, the node's pitch and orientation mode, the node kind, the timed flag, the fade and the dialog fields."
+
+[[type]]
+name = "NodeAnimation"
+module = "bt_game::subsystems::paths::node_events"
+kind = "newtype"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The word at +0x08 of a path node (a view): the animation sequence and its duration, the start-animation, speed-to-end and wait bits and the path index."
+
+[[type]]
+name = "NodeAction"
+module = "bt_game::subsystems::paths::node_events"
+kind = "newtype"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The word at +0x0C of a path node (a view): the node's yaw, its time in quarters, its value, the action bit, the script, the dialog bit and the dialog number."
+
+[[type]]
+name = "NodeLink"
+module = "bt_game::subsystems::paths::node_events"
+kind = "newtype"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The word at +0x10 of a path node (a view): the node's id, the dialog's first field and the hold, wait-mode, fade and backward-trigger bits."
+
+[[type]]
+name = "NodeEventTables"
+module = "bt_game::subsystems::paths::node_events"
+kind = "struct"
+size = 16
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The node events' table of speed classes (eight `i16` read from the overlay's ROM data); the root's `Paths` holds it."
+
+[[type]]
+name = "NodeOutcome"
+module = "bt_game::subsystems::paths::node_events"
+kind = "enum"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What `run_node` did to its caller's walk: `Stayed` (the follower is still at the node) or `Jumped` (it was moved to another node, the original's return 2)."

@@ -31,45 +31,28 @@ pub mod script;
 pub mod spline_follower;
 pub mod timed_spline;
 
+#[cfg(test)]
+mod node_tests;
+#[cfg(test)]
+mod script_tests;
+#[cfg(test)]
+mod test_support;
+
 /// A path of the map's path set (T25; O4: -1 is none): the index of the path.
 /// The original tests the index twice, `== -1` and `>= 0`; the callers found
 /// treat the two alike.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct PathId(pub i32);
 
-/// The provisional records of 4d L8's leaves, which the registry and the
-/// followers hold. **Provisional declarations of wave 4b's step K0-D**
-/// (R-field, P4-05: Q-4dL8-8, Q-4dL8-11): the owner is 4d's leaf, which
-/// completes each. `PathLoader` is the loader's state (ROM content, filled
-/// by `bt_game`'s loader), `NodeEventTables` the node events' tables,
-/// `PathScripts` the decoded script asset, and the four `Node...` words the
-/// views of a path node's packed words.
+/// The records of 4d L8's leaves that the registry and the followers hold: the node views and
+/// the node events' tables are [`node_events`]'s, the decoded script asset is [`script`]'s.
+pub use node_events::{NodeAction, NodeAnimation, NodeControl, NodeEventTables, NodeLink};
+pub use script::PathScripts;
+
+/// The loader's state (`PathLoader`): ROM content, filled by `bt_game`'s loader. Provisional
+/// (the loader's unit completes it).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PathLoader {}
-
-/// See [`PathLoader`].
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct NodeEventTables {}
-
-/// See [`PathLoader`].
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct PathScripts {}
-
-/// See [`PathLoader`]: the word at +0x04 of a path node.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct NodeControl(pub u32);
-
-/// See [`PathLoader`]: the word at +0x08 of a path node.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct NodeAnimation(pub u32);
-
-/// See [`PathLoader`]: the word at +0x0C of a path node.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct NodeAction(pub u32);
-
-/// See [`PathLoader`]: the word at +0x10 of a path node.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct NodeLink(pub u32);
 
 /// S8 [fixed: the interface's two fields; the leaves' state fields by
 /// R-field, P4-05 (Q-4dL8-8 (a), Q-4dL8-11 (e))].
