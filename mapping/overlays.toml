@@ -1071,18 +1071,23 @@ summary = "Snowball transformation (PlayerState+0x110): size level (= the form's
 confidence = "high"
 evidence = "func_800A1718 (health/size level, 1E7AB30), func_800959C8/5990C (collision size, 1E6F080), func_800A4D6C camera, _bawobble_entrypoint_1..7, func_800FC660/FC74C(0x1C) special music, particles 1E8F430/1E93440, func_8009DB04 sfx 0x65A/0x65B. Callers bs/snowball.c, core2/1E7BFA0, core2/1ECE0B0 (TRANSFORM_2_SNOWBALL is Humba's Hailfire Peaks form)."
 merge_with = []
-rust_notes = "Size table -> const array indexed by size level; roll state -> enum."
+rust_notes = "Ported (wave 4d t1/snowball): the snowball's block with its setters, the level tables' lookups, the size, the roll, the boost, the debris and the melt, and the frame's update in four phases (`snowball::component`; the dropped `basnowball_entrypoint_0` is G9; services `SnowballServices`)."
 asm_only = []
 open_questions = "Which map sections carry property 1 (the hot side of Hailfire Peaks presumably). What +0x2C (trail request flag) is set by."
 asm_review_note = "Both asm-only functions confirmed: entrypoint_12 is the main per-frame update (growth by rolling distance, melting, transitions), func_808007CC is the snow-trail spawner called from it."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
+module = "bt_game::actors::transformations::snowball::component"
+functions = ["basnowball_entrypoint_7", "basnowball_entrypoint_9", "basnowball_entrypoint_8", "func_80800150_basnowball", "basnowball_entrypoint_3", "basnowball_entrypoint_4", "func_80800008_basnowball", "func_80800084_basnowball", "func_80800098_basnowball", "func_808000C0_basnowball", "func_80800110_basnowball", "func_808001B8_basnowball", "basnowball_entrypoint_1", "basnowball_entrypoint_2", "basnowball_entrypoint_6", "basnowball_entrypoint_5", "basnowball_entrypoint_11", "basnowball_entrypoint_10", "func_808007CC_basnowball", "func_8080099C_basnowball", "basnowball_entrypoint_12"]
+what = "the snowball form: size, roll state, melting and effects"
+
+[[tu.target]]
 module = "bt_game::actors::transformations::snowball"
-functions = "all"
-what = "snowball form size, roll state and effects"
+functions = ["basnowball_entrypoint_0"]
+what = "the snowball block (SnowballForm)"
 
 [[tu.asm_review]]
 function = "func_808007CC_basnowball"
@@ -3418,17 +3423,62 @@ summary = "Snowball transformation (Hailfire Peaks): idle, roll (speed grows wit
 confidence = "high"
 evidence = "func_800A3274()==TRANSFORM_2_SNOWBALL guards the size update; _basnowball_entrypoint_1/2/3/7/8/9/10/12 are in overlays/ba/snowll.c; state ids 0x17D (idle) 0x17E (roll) 0x17F (jump) 0x180 (fall); _basudie, _baspin, _babounce, _bsdrone, _bsrest wrappers; particle tables D_80800F30/F84/1028."
 merge_with = ["overlays/ba/snowll.c"]
-rust_notes = "Put the bs and ba snowball code in one transformations::snowball module (state impls + size component). Many functions pass floats as hex ints (0x447A0000 = 1000.0) and drop arguments; port from intent."
+rust_notes = "Ported (wave 4d t1/snowball): every state's exit/enter/update and its table row, the shared session set-up and the interrupt (`snowball::states::*`; the rows are `bssnowball_entrypoint_3..11`, the session's `bssnowball_entrypoint_0..2`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::actors::transformations::snowball"
-functions = "all"
-what = "all Snowball player states"
+module = "bt_game::actors::transformations::snowball::states"
+functions = ["bssnowball_entrypoint_0", "bssnowball_entrypoint_1", "bssnowball_entrypoint_2", "func_80800000_bssnowball", "func_80800064_bssnowball", "func_8080010C_bssnowball", "func_80800164_bssnowball", "func_808008F0_bssnowball"]
+what = "the session, the shared helpers and the interrupt"
+
+[[tu.target]]
+module = "bt_game::actors::transformations::snowball::states::bounce"
+functions = ["func_80800C18_bssnowball", "func_80800C40_bssnowball", "func_80800C98_bssnowball", "bssnowball_entrypoint_9"]
+what = "the bounce state: exit, enter, update and the table row"
+
+[[tu.target]]
+module = "bt_game::actors::transformations::snowball::states::die"
+functions = ["func_808003B0_bssnowball", "func_808003D8_bssnowball", "func_808004AC_bssnowball", "bssnowball_entrypoint_3"]
+what = "the die state: exit, enter, update and the table row"
+
+[[tu.target]]
+module = "bt_game::actors::transformations::snowball::states::drone"
+functions = ["func_808004E0_bssnowball", "func_80800508_bssnowball", "func_80800530_bssnowball", "bssnowball_entrypoint_4"]
+what = "the drone state: exit, enter, update and the table row"
+
+[[tu.target]]
+module = "bt_game::actors::transformations::snowball::states::fall"
+functions = ["func_8080056C_bssnowball", "func_808005A4_bssnowball", "func_80800614_bssnowball", "bssnowball_entrypoint_5"]
+what = "the fall state: exit, enter, update and the table row"
+
+[[tu.target]]
+module = "bt_game::actors::transformations::snowball::states::idle"
+functions = ["func_80800DB0_bssnowball", "func_80800DD8_bssnowball", "func_80800E4C_bssnowball", "bssnowball_entrypoint_11"]
+what = "the idle state: exit, enter, update and the table row"
+
+[[tu.target]]
+module = "bt_game::actors::transformations::snowball::states::jump"
+functions = ["func_8080089C_bssnowball", "func_808006BC_bssnowball", "func_808007D8_bssnowball", "bssnowball_entrypoint_6"]
+what = "the jump state: exit, enter, update and the table row"
+
+[[tu.target]]
+module = "bt_game::actors::transformations::snowball::states::rest"
+functions = ["func_80800D00_bssnowball", "func_80800D28_bssnowball", "func_80800D50_bssnowball", "bssnowball_entrypoint_10"]
+what = "the rest state: exit, enter, update and the table row"
+
+[[tu.target]]
+module = "bt_game::actors::transformations::snowball::states::roll"
+functions = ["func_80800910_bssnowball", "func_80800930_bssnowball", "func_808009B0_bssnowball", "bssnowball_entrypoint_7"]
+what = "the roll state: exit, enter, update and the table row"
+
+[[tu.target]]
+module = "bt_game::actors::transformations::snowball::states::spin_out"
+functions = ["func_80800B44_bssnowball", "func_80800B70_bssnowball", "func_80800BBC_bssnowball", "bssnowball_entrypoint_8"]
+what = "the spin_out state: exit, enter, update and the table row"
 
 [[tu]]
 path = "overlays/bs/splat.c"

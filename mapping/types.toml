@@ -30695,3 +30695,175 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "What `run_node` did to its caller's walk: `Stayed` (the follower is still at the node) or `Jumped` (it was moved to another node, the original's return 2)."
+
+# Wave 4d t1/snowball (w6)
+
+[[type]]
+name = "SnowballForm"
+module = "bt_game::actors::transformations::snowball"
+kind = "struct"
+size = 0x30
+origin = ["src/overlays/ba/snowll.c:SnowData"]
+source = "decomp"
+confidence = "medium"
+summary = "The snowball's block of the player (PlayerState+0x110, 0x30 bytes, overlays/ba/snowll.c): the rolled distance, the melt timer, the roll angle and speeds, the size transition and the boost."
+
+[[type.field]]
+offset = 0x00
+name = "rolled_distance"
+c_name = "rolled_distance"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the distance rolled on snow since the last growth (1000 units grow one level)"
+confidence = "medium"
+evidence = "overlays/ba/snowll.c and overlays/bs/snowball.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x04
+name = "melt_timer"
+c_name = "melt_timer"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the seconds until the next melt (7.5 s per level on a hot map)"
+confidence = "medium"
+evidence = "overlays/ba/snowll.c and overlays/bs/snowball.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x08
+name = "roll_angle"
+c_name = "roll_angle"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the roll angle in degrees (the bone override's x)"
+confidence = "medium"
+evidence = "overlays/ba/snowll.c and overlays/bs/snowball.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x0C
+name = "roll_speed"
+c_name = "roll_speed"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the rolling speed the angle follows"
+confidence = "medium"
+evidence = "overlays/ba/snowll.c and overlays/bs/snowball.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "settle_speed"
+c_name = "settle_speed"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the speed the angle settles with (a floor of 300 on the rolling speed)"
+confidence = "medium"
+evidence = "overlays/ba/snowll.c and overlays/bs/snowball.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "roll_state"
+c_name = "roll_state"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the roll state (SnowballRollState; 0 is none yet)"
+confidence = "medium"
+evidence = "overlays/ba/snowll.c and overlays/bs/snowball.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "size_time"
+c_name = "size_time"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the size transition's time (1 down to 0)"
+confidence = "medium"
+evidence = "overlays/ba/snowll.c and overlays/bs/snowball.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1C
+name = "scale"
+c_name = "scale"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the size factor"
+confidence = "medium"
+evidence = "overlays/ba/snowll.c and overlays/bs/snowball.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x20
+name = "from_scale"
+c_name = "from_scale"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the scale a transition starts from"
+confidence = "medium"
+evidence = "overlays/ba/snowll.c and overlays/bs/snowball.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x24
+name = "to_scale"
+c_name = "to_scale"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the scale a transition ends in"
+confidence = "medium"
+evidence = "overlays/ba/snowll.c and overlays/bs/snowball.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x28
+name = "size_mode"
+c_name = "size_mode"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the size mode (SnowballSizeMode; 0 is none yet)"
+confidence = "medium"
+evidence = "overlays/ba/snowll.c and overlays/bs/snowball.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2C
+name = "boost_requested"
+c_name = "boost_requested"
+c_type = "u8"
+rust_type = "bool"
+meaning = "the boost is requested"
+confidence = "medium"
+evidence = "overlays/ba/snowll.c and overlays/bs/snowball.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2D
+name = "boost_mode"
+c_name = "boost_mode"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the boost mode (SnowballBoostMode)"
+confidence = "medium"
+evidence = "overlays/ba/snowll.c and overlays/bs/snowball.c, compared against the original in the runner"
+
+[[type]]
+name = "SnowballRollState"
+module = "bt_game::actors::transformations::snowball"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The roll state (SnowballForm+0x14, overlays/ba/snowll.c): Rolling (1), Settling (2); 0 before the first set. SnowballRollState::of is None otherwise."
+
+[[type]]
+name = "SnowballSizeMode"
+module = "bt_game::actors::transformations::snowball"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The size mode (SnowballForm+0x28, overlays/ba/snowll.c): Steady (1), Changing (2); 0 before the first set. SnowballSizeMode::of is None otherwise."
+
+[[type]]
+name = "SnowballBoostMode"
+module = "bt_game::actors::transformations::snowball"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The boost mode (SnowballForm+0x2D, overlays/ba/snowll.c): Off (0, before the form is entered), Cruising (1), Boosting (2); SnowballBoostMode::of is None beyond."
