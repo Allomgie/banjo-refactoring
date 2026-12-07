@@ -1,0 +1,105 @@
+# Harness specification for bt_game_core::subsystems::effects::rain_ripples (docs/VERIFICATION.md §4; wave 4d,
+# unit l5/ambient_kinds, plan l5/ambient_kinds.md F24 to F27): the first update stores the ground height plus
+# 4; the update spawns ripples at the points of the territory while it rains, as many as the instance number
+# times the frame's time; the ground height casts a ray. The script is ROM content, named by symbol only.
+module = "bt_game_core::subsystems::effects::rain_ripples"
+tu = "overlays/ch/rainripples.c"
+overlays = ["chrainripples"]
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x18, type = "f32[4]", name = "local", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x28, type = "u32", name = "next_point", range = [0.0, 6.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x2C, type = "f32", name = "height", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.1, 4.0], special = [1.0, 0.5, 2.0, 0.1] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0, 90.0, -90.0, 360.0, 180.0] },
+  { offset = 0x50, type = "f32", name = "rate", range = [0.0, 60.0], special = [0.0, 1.0, 12.0] },
+  { offset = 0x54, type = "i32", name = "counter", range = [0.0, 20.0], special = [0, 1, 7, 8] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 4.0], special = [0.0, 0.0001, 1.0, 0.5, 1.2] },
+  { offset = 0x5F, type = "u8", name = "loop_sound", special = [0, 1, 2, 255] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x80000, 0x100000, 0x180000, 0xFFFFFFFF, 0x10000] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 1, 0x1FF] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x2000000, 0x4000000, 0x8000000, 0xFE000000] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x80, 0x100, 0x180, 0x400, 0x1000, 0x2000, 0xFFFFFFFF] },
+  { offset = 0x82, type = "i16", name = "handle_0", range = [1.0, 11.0] },
+]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x10, type = "i16", name = "bone_matrices", special = [0, 1, 2] },
+]
+
+[[layout]]
+name = "Vec"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "v", range = [-500.0, 500.0], special = [0.0] },
+]
+
+[[layout]]
+name = "Zone"
+size = 0x18
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "centre", range = [-500.0, 500.0], special = [0.0] },
+  { offset = 0xC, type = "i16", name = "whole_radius", range = [0.0, 300.0], special = [0, 1, 10] },
+  { offset = 0xE, type = "i16", name = "half_height", range = [0.0, 100.0] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[function]]
+original = "func_8080000C_chrainripples"
+rust = "rain_ripples_first_update"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "func_800EF1B8", "func_800EFE50", "func_800F22B4", "func_800F23AC", "func_800EE8E8", "chrainripples:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-500.0, 500.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] }, "u32"], returns = "i32", value = "random_bool" },
+]
+notes = "The ripples' height is the ground's plus 4."
+
+[[function]]
+original = "func_80800040_chrainripples"
+rust = "spawn_rain_ripples"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "func_800EF1B8", "func_800EFE50", "func_800F22B4", "func_800F23AC", "func_800EE8E8", "chrainripples:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800B7C98", args = [], returns = "i32", value = "random_bool" },
+  { callee = "_fxrain_entrypoint_3", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800CC5F4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800B5BE4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800CC63C", args = ["i32", "i32"], returns = "ptr", object = "Zone*" },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 24 },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "u32"] },
+]
+notes = "The ripples at the territory's points while it rains."
+
+[[function]]
+original = "func_808001FC_chrainripples"
+rust = "ground_height"
+returns = "f32"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "func_800EF1B8", "func_800EFE50", "func_800F22B4", "func_800F23AC", "func_800EE8E8", "chrainripples:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-500.0, 500.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0, 1.0, -1.0] }, "u32"], returns = "i32", value = "random_bool" },
+]
+notes = "The ground under the actor: the cast's hit or the actor's height."

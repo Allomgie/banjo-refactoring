@@ -1,0 +1,16 @@
+# Harness specification for the descriptor of overlays/ch/floorbubbles.c (docs/VERIFICATION.md §4): the getter chfloorbubbles_entrypoint_0 returns the
+# address of the kind's descriptor. This file lists the overlay in `overlays` (relocated, I20) and the
+# candidate names the address from the relocated overlay's start. Verification kind: snapshot (R-6.5).
+module = "bt_game_core::subsystems::effects::floor_bubbles"
+tu = "overlays/ch/floorbubbles.c"
+overlays = ["chfloorbubbles"]
+verification = "snapshot"
+callees = "tu"
+cases = 20
+
+[[function]]
+original = "chfloorbubbles_entrypoint_0"
+rust = "floor_bubbles_entry"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."

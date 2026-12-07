@@ -4612,11 +4612,11 @@ summary = "The 'appear' effect actor (0x3D9). It is spawned at another actor whe
 confidence = "high"
 evidence = "Called from 11 TUs in many worlds: captainblubber, castleshockpadswit, dino/boss, factory/flypad, hellterskelter, inflatableboss, statueboss, warppad, weldarhead, witchy/shockpadswitch, su/mole. Spawns 0x3D9 with func_80108528; sizes from model bounds func_80103EAC and actor+0x88/0x8A; music track 0x1C via func_800FCAE0/func_800FCA90 (1ED4E30); flags bit 2 = sound, 4 = func_800FC660, 8 = link to target (su/baddie/link), 0x20 = fade target (su/baddie/fade)."
 merge_with = []
-rust_notes = "Particle list in actor local data with swap-remove becomes Vec<AppearParticle> with swap_remove. The flags word becomes bitflags. entrypoint_1 queues the spawn on the deferred-call queue (ch/bad/diesetup); in Rust that is a deferred command."
+rust_notes = "Particle list in actor local data with swap-remove becomes Vec<AppearParticle> with swap_remove. The flags word becomes bitflags. entrypoint_1 queues the spawn on the deferred-call queue (ch/bad/diesetup); in Rust that is a deferred command. Ported (wave 4d l5/ambient_kinds): `subsystems::effects::appear_fx` over the narrow traits `AppearBlocks`, `AppearData`, `AppearServices` (bundle `AppearBounds`) and the kit's `AmbientRandom`; the effect's block is the typed `AppearFx` with its sparkles as a `Vec` (removal by `swap_remove`), the start is a `DeferredHook` (`appear_effect_later`) pushed by `appear_effect`, the kinds' table is `AppearData`."
 asm_only = []
 open_questions = "func_808003A0_chappearfx is asm-only. It sits between the message handler and the particle emitter, so it is probably the draw callback that renders the particles."
 asm_review_note = "func_808003A0 confirmed as the draw callback (billboard sprites through the sprite renderer)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -7402,11 +7402,11 @@ summary = "An ambient water-drip emitter: at random intervals it releases a drop
 confidence = "high"
 evidence = "Per-point records of 0x14 bytes in the actor block (position, landing height at +0xC, 'lands in water' byte at +0x10); func_800DC298(rate) random chance per frame; particle emitter API func_800B53A4/func_800BA*/func_800BABB8 (core2/1E8DFA0, 1E93440) with death callbacks chdrips_entrypoint_1 (_fxripple_entrypoint_0 + sfx via func_800C4140) and chdrips_entrypoint_2 (splash particles + sfx). Next drip point chosen with func_800DC128(0, count). No map check, so it is a reusable scenery actor."
 merge_with = []
-rust_notes = "Particle death callbacks become closures or an enum on the particle; the drip rate uses rotation[1] as a parameter (placement data), so expose it as a named config field."
+rust_notes = "Particle death callbacks become closures or an enum on the particle; the drip rate uses rotation[1] as a parameter (placement data), so expose it as a named config field. Ported (wave 4d l5/ambient_kinds): `subsystems::effects::water_drips` over the kit's `AmbientBounds`; the particle death callbacks are `LandingHook`s (`drip_into_water`, `drip_onto_ground`), the points are `DripPoint`s behind `AmbientBlocks`, the rate parameter is the yaw."
 asm_only = []
 open_questions = "Which maps place this actor is not known from the code (no map check). The meaning of the default count 60 vs placement values > 50 should be confirmed against the setup data."
 asm_review_note = "func_80800394 is the init, as assumed. It deletes itself without a zone, decodes the drip count (placement value - 50, default 10), and scatters the points randomly inside the zone volumes with floor/water probes (su/baddie/3d). All functions are now known, so confidence goes up to high."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -9276,10 +9276,10 @@ summary = "An ambient emitter that releases bubbles from ten random points on th
 confidence = "medium"
 evidence = "Particles: func_800B53A4 / func_800BABB8 / func_800BA568 / func_800BA22C (core2/1E8DFA0 + 1E93440, bt_render::particles), emitter data D_80800270. Ground and water probes: _subaddie3d_entrypoint_0/1. RNG: func_800DC0C0/DC128/DC178. No map id or flags. func_80800244 is an empty stub (probably a free/draw callback)."
 merge_with = []
-rust_notes = "A thin particle-emitter actor. In Rust: an EmitterActor with a precomputed point list. The empty callback disappears."
+rust_notes = "A thin particle-emitter actor. In Rust: an EmitterActor with a precomputed point list. The empty callback disappears. Ported (wave 4d l5/ambient_kinds): `subsystems::effects::floor_bubbles` over the kit's `AmbientBounds`; the ten points are `AmbientBlocks::floor_point`, the cursor is the kind value, the probes are `HeightProbe`s."
 asm_only = []
 open_questions = "Which maps use it? Probably JRL underwater areas."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -10223,10 +10223,10 @@ summary = "Floor smoke/steam emitter actor. It picks a random point inside its z
 confidence = "medium"
 evidence = "func_800EA05C (current map) is compared with 0xD1 = MAP_D1_GGM_INSIDE_CHUFFY_BOILER and 0x12B = MAP_12B_HP_CHILLI_BILLI. Zone points come from func_800CD08C (zone bounds, 1EA5180), the visibility check from func_800E3E8C (viewport, 1EBCFC0), particles from func_800BABB8 (1E93440), and the sound from su/baddie/audioquick, gated by FLAG2_66F. The directory is 'hot' (Hailfire Peaks lava side), but the code serves at least two worlds."
 merge_with = []
-rust_notes = "A tiny actor: two states (emit, wait). The map variants become an enum chosen at init. It is very close to ch/hot/watersteam.c, so share an 'ambient vent emitter' helper."
+rust_notes = "A tiny actor: two states (emit, wait). The map variants become an enum chosen at init. It is very close to ch/hot/watersteam.c, so share an 'ambient vent emitter' helper. Ported (wave 4d l5/ambient_kinds): `subsystems::effects::floor_smoke` over the kit's `AmbientBounds`; the variant is `FloorSmokeVariant`, the particle scripts and the hiss are named by `AmbientScript` and `AmbientCue`; lifecycle bit 20 is `ambient_alternate`."
 asm_only = []
 open_questions = "What is FLAG2_66F (it gates the boiler variant)? It is probably 'boiler fight started/finished'."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -14158,10 +14158,10 @@ summary = "Rain-ripple emitter: while weather rain is active (fxrain), it spawns
 confidence = "medium"
 evidence = "func_800B7C98 (weather dispatcher, core2/1E8F430 -> bt_render::particles) and _fxrain_entrypoint_3 (is raining); func_800CC5F4/func_800CC63C (point list from 1EA5180) cycle through spawn points; particles via func_800B5BE4 (shared emitter slot 3) and func_800BABB8; func_800BEF00 ray cast with mask 0x1F00."
 merge_with = ["overlays/fx/rain.c"]
-rust_notes = "Small actor; could also be a component of the rain weather effect. The point-list index (actorData[4]) is a cursor field."
+rust_notes = "Small actor; could also be a component of the rain weather effect. The point-list index (actorData[4]) is a cursor field. Ported (wave 4d l5/ambient_kinds): `subsystems::effects::rain_ripples` over the kit's `AmbientBounds`; the cursor is the local's next point."
 asm_only = []
 open_questions = "Which levels place it is not visible (rain occurs at least in CCL via ch/rainbow and possibly elsewhere)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -14437,10 +14437,10 @@ summary = "Ambient sound emitter: a placed actor that plays one of two looping s
 confidence = "medium"
 evidence = "Only call: _subaddieaudioloop_entrypoint_5(actor, position, 1, -1, D_808000A0/AC) (su/baddie/audioloop); index from actor+0x76 >> 7; two empty functions."
 merge_with = ["overlays/su/baddie/audioloop.c"]
-rust_notes = "Could be a data-only map object (sound id + position) handled by bt_audio::sfx sound sources instead of an actor."
+rust_notes = "Could be a data-only map object (sound id + position) handled by bt_audio::sfx sound sources instead of an actor. Ported (wave 4d l5/ambient_kinds): `subsystems::effects::ambient_sounder` over the kit's narrow traits `AmbientBlocks`, `AmbientRandom`, `AmbientServices` (`effects::ambient_kit`, bundle `AmbientBounds`); the descriptor getter sets the id and the three hooks."
 asm_only = []
 open_questions = "The sound ids are in the data tables D_808000A0/D_808000AC, not visible here."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15913,10 +15913,10 @@ summary = "Generic waterfall effect actor: from its marker it builds a line segm
 confidence = "medium"
 evidence = "func_800B5BE4(0x23) shared emitter slot (1E8F430), func_800BABB8 particle spawn (1E93440), camera distance check func_800E3980 + visibility func_800E3E8C (1EBCFC0), delta time func_800D8FF8, _subaddieaudioloop_entrypoint_5 + func_800C3058 (sound). No map id, flag or world-specific call."
 merge_with = ["overlays/ch/drips.c"]
-rust_notes = "Emission accumulator (unk58 += rate*dt, emit floor) -> keep exactly for parity. Uses the 'emitter script' data D_80800478 -> static ParticleSpec."
+rust_notes = "Emission accumulator (unk58 += rate*dt, emit floor) -> keep exactly for parity. Uses the 'emitter script' data D_80800478 -> static ParticleSpec. Ported (wave 4d l5/ambient_kinds): `subsystems::effects::waterfall` over the kit's `AmbientBounds`; the local block is `WaterfallLocal`, the emission accumulator is kept exactly (timer += rate * frame time, one drop per whole unit), the drop counter lives in the actor's `target_yaw` as bits; lifecycle bits 19 and 20 are `loop_volume_raised` and `ambient_alternate`. The cull radius is the stored float (no conversion)."
 asm_only = []
 open_questions = "Which maps place it is not visible in code (probably GGM/TDL/JRL/HFP). merge_with drips.c is only a suggestion for a shared 'water ambient effects' file."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15982,10 +15982,10 @@ summary = "Weather zone controller actors (8 ActorInfos, actor ids 0x204+): each
 confidence = "medium"
 evidence = "Calls the weather dispatcher in core2/1E8F430 (func_800B7C10 leaves handle, func_800B7C54 rain handle, func_800B7CA4, func_800B7D28/func_800B7DC8) and the particle weather in core2/1E91790 (func_800B90C8 start, func_800B90E8 stop), plus _fxleaves_entrypoint_5/6 and _fxrain_entrypoint_6/7/8. Table D_80800410 indexed by (actor id - 0x204). Player position via func_8010D254 (1EE5DF0). No map id checks; the thresholds are per variant."
 merge_with = ["core2/1E8F430.c", "overlays/fx/rain.c", "overlays/fx/leaves.c"]
-rust_notes = "Eight ActorInfos with one shared implementation -> one ActorKind parameterised by a const table [(WeatherKind, fn(&PlayerView)->bool); 8]. Weather states 2..5 -> enum Weather { None, Leaves, Rain, Particles }. The core dispatcher (1E8F430, mapped to bt_render::particles) owns the effect instances; this actor only selects them."
+rust_notes = "Eight ActorInfos with one shared implementation -> one ActorKind parameterised by a const table [(WeatherKind, fn(&PlayerView)->bool); 8]. Weather states 2..5 -> enum Weather { None, Leaves, Rain, Particles }. The core dispatcher (1E8F430, mapped to bt_render::particles) owns the effect instances; this actor only selects them. Ported (wave 4d l5/ambient_kinds): `subsystems::effects::weather` over the narrow traits `ZoneWeatherServices` and `ZoneWeatherData` (bundle `WeatherBounds`); the table of rows is `ZoneRow` with a `ZoneCondition` per row, the eight kinds are eight descriptor getters over three updates; weather states are the constants `WEATHER_NONE`, `_LEAVES`, `_RAIN`, `_FALLING`."
 asm_only = []
 open_questions = "Which maps place the weather actors (HFP/TDL/CCL?) is not visible. Whether state 5 (1E91790 particles) is snow, ash or debris is still open (same question as in core.toml for 1E91790)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

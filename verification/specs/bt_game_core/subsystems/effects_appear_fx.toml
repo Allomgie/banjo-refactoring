@@ -1,0 +1,272 @@
+# Harness specification for bt_game_core::subsystems::effects::appear_fx (docs/VERIFICATION.md §4; wave 4d,
+# unit l5/ambient_kinds, plan l5/ambient_kinds.md F5 to F14): the appear effect's update (a sparkle on every other
+# frame, the music duck and fade by the kind state, the link, the sparkles' movement), the removal, the message
+# hook, the draw, the sparkle's random parameters, the start (queued and run). The data block 0 is a heap block
+# behind the resident handle table (func_80100094 runs for real; func_80100074 is a stub where the start makes the
+# block). The kinds' table D_80800970_chappearfx (four rows of a sprite id and the scale's bits) and the sound row
+# are ROM content: read here, named by symbol only.
+module = "bt_game_core::subsystems::effects::appear_fx"
+tu = "overlays/ch/appearfx.c"
+overlays = ["chappearfx"]
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.1, 4.0], special = [1.0, 0.5, 2.0, 0.1] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0, 90.0, -90.0, 360.0, 180.0] },
+  { offset = 0x50, type = "f32", name = "rate", range = [0.0, 60.0], special = [0.0, 1.0, 12.0] },
+  { offset = 0x54, type = "i32", name = "counter", range = [0.0, 20.0], special = [0, 1, 7, 8] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 4.0], special = [0.0, 0.0001, 1.0, 0.5, 1.2] },
+  { offset = 0x5F, type = "u8", name = "loop_sound", special = [0, 1, 2, 255] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x80000, 0x100000, 0x180000, 0xFFFFFFFF, 0x10000] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 1, 0x1FF] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x400, 0x800, 0xC00] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0] },
+  { offset = 0x82, type = "i16", name = "handle_0", range = [1.0, 11.0] },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 0x1000, 0xFFFFFFFF, 0xEFFF] },
+  { offset = 0x88, type = "i16", name = "model_min_y", range = [-120.0, 40.0], special = [0, -1, 1] },
+  { offset = 0x8A, type = "i16", name = "model_max_y", range = [-20.0, 700.0], special = [0, 50, 51, 49] },
+]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x10, type = "i16", name = "bone_matrices", special = [0, 1, 2] },
+]
+
+[[layout]]
+name = "Block"
+size = 0x400
+fields = [
+  { offset = 0x0, type = "u32", name = "word_0" },
+]
+
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "Block" },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "Vec"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "v", range = [-500.0, 500.0], special = [0.0] },
+]
+
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 12
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[rom]]
+name = "appear_sprite_0"
+global = "D_80800970_chappearfx+0"
+type = "i32"
+
+[[rom]]
+name = "appear_scale_0"
+global = "D_80800970_chappearfx+4"
+type = "u32"
+
+[[rom]]
+name = "appear_sprite_1"
+global = "D_80800970_chappearfx+8"
+type = "i32"
+
+[[rom]]
+name = "appear_scale_1"
+global = "D_80800970_chappearfx+12"
+type = "u32"
+
+[[rom]]
+name = "appear_sprite_2"
+global = "D_80800970_chappearfx+16"
+type = "i32"
+
+[[rom]]
+name = "appear_scale_2"
+global = "D_80800970_chappearfx+20"
+type = "u32"
+
+[[rom]]
+name = "appear_sprite_3"
+global = "D_80800970_chappearfx+24"
+type = "i32"
+
+[[rom]]
+name = "appear_scale_3"
+global = "D_80800970_chappearfx+28"
+type = "u32"
+
+
+[[function]]
+original = "func_8080000C_chappearfx"
+rust = "appear_fx_first_update"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "func_800EF1B8", "func_800EFE50", "func_800F22B4", "func_800F23AC", "func_800EE8E8", "rare_memcpy", "func_800F0E00", "func_800F13F0", "chappearfx:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "Empty."
+
+[[function]]
+original = "func_80800014_chappearfx"
+rust = "update_appear_fx"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "func_800EF1B8", "func_800EFE50", "func_800F22B4", "func_800F23AC", "func_800EE8E8", "rare_memcpy", "func_800F0E00", "func_800F13F0", "chappearfx:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_8001210C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FCA90", args = ["i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "_subaddielink_entrypoint_2", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddielink_entrypoint_4", args = ["ptr"], returns = "ptr", object = "Actor*" },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 24 },
+  { callee = "func_800DC128", args = ["i32", "i32"], returns = "i32", value = "random", per_call = 24 },
+  { callee = "func_800DC298", args = ["f32"], returns = "i32", value = "random_bool" },
+]
+notes = "The sparkle, the duck and fade by the state, the link, the movement."
+
+[[function]]
+original = "func_8080031C_chappearfx"
+rust = "release_ducked_track"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "func_800EF1B8", "func_800EFE50", "func_800F22B4", "func_800F23AC", "func_800EE8E8", "rare_memcpy", "func_800F0E00", "func_800F13F0", "chappearfx:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FCA90", args = ["i32"] },
+]
+notes = "A ducked track is released."
+
+[[function]]
+original = "func_80800360_chappearfx"
+rust = "appear_fx_on_message"
+returns = "i32"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "func_800EF1B8", "func_800EFE50", "func_800F22B4", "func_800F23AC", "func_800EE8E8", "rare_memcpy", "func_800F0E00", "func_800F13F0", "chappearfx:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "message", type = "i32", special = [0x95, 0x94, 0, 1, 0x96] },
+  { name = "data", type = "i32" },
+]
+stubs = [
+  { callee = "_subaddielink_entrypoint_3", args = ["ptr"] },
+]
+notes = "0x95 refreshes the link."
+
+[[function]]
+original = "func_808003A0_chappearfx"
+rust = "draw_appear_fx"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "func_800EF1B8", "func_800EFE50", "func_800F22B4", "func_800F23AC", "func_800EE8E8", "rare_memcpy", "func_800F0E00", "func_800F13F0", "chappearfx:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "gfx", type = "u32", special = [0x1000, 0x80123456] },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E2588", args = ["i32"] },
+  { callee = "func_800E2594", args = ["u32", "u32"] },
+  { callee = "func_800E24D8", args = ["i32"] },
+  { callee = "func_800E2530", args = ["f32"] },
+  { callee = "func_800E2720", args = ["u32", "i32", "i32", "f32[3]", "f32[3]", "i32"] },
+  { callee = "func_800E2A14", args = ["u32"] },
+]
+notes = "The sparkles as billboards."
+
+[[function]]
+original = "func_80800554_chappearfx"
+rust = "add_appear_particle"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "func_800EF1B8", "func_800EFE50", "func_800F22B4", "func_800F23AC", "func_800EE8E8", "rare_memcpy", "func_800F0E00", "func_800F13F0", "chappearfx:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 24 },
+  { callee = "func_800DC128", args = ["i32", "i32"], returns = "i32", value = "random", per_call = 24 },
+  { callee = "func_800DC298", args = ["f32"], returns = "i32", value = "random_bool" },
+]
+notes = "One sparkle with random parameters."
+
+[[function]]
+original = "chappearfx_entrypoint_1"
+rust = "appear_effect"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "func_800EF1B8", "func_800EFE50", "func_800F22B4", "func_800F23AC", "func_800EE8E8", "rare_memcpy", "func_800F0E00", "func_800F13F0", "chappearfx:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "flags", type = "i32", special = [0, 2, 4, 8, 0x10, 0x20, 0x2E, 0x3F] },
+  { name = "kind", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { name = "size_scale", type = "f32", range = [0.2, 3.0], special = [1.0, 0.5] },
+]
+stubs = [
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["u32", "ptr", "u32", "u32", "u32"] },
+]
+notes = "Queues the start."
+
+[[function]]
+original = "chappearfx_entrypoint_2"
+rust = "appear_effect_now"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "func_800EF1B8", "func_800EFE50", "func_800F22B4", "func_800F23AC", "func_800EE8E8", "rare_memcpy", "func_800F0E00", "func_800F13F0", "chappearfx:*"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "flags", type = "i32", special = [0, 2, 4, 8, 0x10, 0x20, 0x2E, 0x3F] },
+  { name = "kind", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { name = "size_scale", type = "f32", range = [0.2, 3.0], special = [1.0, 0.5] },
+]
+stubs = [
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = "Actor*" },
+  { callee = "func_80108528", args = ["i32", "f32[3]", "i32", "ptr"], returns = "ptr", object = "Actor*" },
+  { callee = "func_80103EAC", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "func_80100074", args = ["ptr", "u32", "i32"], returns = "ptr", object = "Block*" },
+  { callee = "_subaddielink_entrypoint_0", args = ["ptr"] },
+  { callee = "func_80102FDC", args = ["ptr", "u32"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "u32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+  { callee = "_subaddielink_entrypoint_1", args = ["ptr", "ptr"] },
+  { callee = "_subaddiefade_entrypoint_2", args = ["ptr"] },
+]
+notes = "Runs the start at once."
+
+[[function]]
+original = "chappearfx_entrypoint_3"
+rust = "appear_effect_later"
+allow = ["func_80106790", "vector_at", "vector_size", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A590", "func_80102190", "func_80100094", "func_8001B798", "func_800EEC30", "func_800F1DF4", "func_800EE780", "func_800EE7F8", "func_800EEAD4", "func_800EEBF0", "func_800EEF94", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800EFB24", "func_800EFDE8", "func_800F10B4", "func_800F18FC", "func_800F2C1C", "func_800F23D0", "sqrtf", "func_800EF5A0", "func_800EF214", "func_800EEAA4", "func_800D93A0", "func_800D9470", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013A7C", "func_800138BC", "mlAbsF", "func_800EFD24", "func_800EF3DC", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_8010A828", "func_800FFAB0", "func_801067C4", "func_8010682C", "func_800EE88C", "func_800EFA4C", "func_80019CD4", "func_80019750", "mlMtxGet", "func_80019AA0", "func_80019224", "func_80019A10", "func_800193C4", "func_8001980C", "func_80019924", "func_80019994", "func_80019480", "func_800EF2A0", "mlMtxPop", "func_800198D4", "mlMtxSet", "func_800EEFD4", "func_800EEB40", "func_800ADE2C", "mlMtxTranslate", "mlMtxScale_xyz", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotPitch", "mlMtxRotatePYR", "mlMtxScale", "func_800EF4E4", "func_800EEB9C", "func_800EE830", "func_800F3214", "func_8001395C", "func_800136D0", "func_800DC178", "func_800DC0C0", "func_800DC090", "func_800EE904", "func_800EF1B8", "func_800EFE50", "func_800F22B4", "func_800F23AC", "func_800EE8E8", "rare_memcpy", "func_800F0E00", "func_800F13F0", "chappearfx:*"]
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "flags", type = "i32", special = [0, 2, 4, 8, 0x10, 0x20, 0x2E, 0x3F] },
+  { name = "kind", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { name = "size_scale", type = "f32", range = [0.2, 3.0], special = [1.0, 0.5] },
+]
+stubs = [
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = "Actor*" },
+  { callee = "func_80108528", args = ["i32", "f32[3]", "i32", "ptr"], returns = "ptr", object = "Actor*" },
+  { callee = "func_80103EAC", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "func_80100074", args = ["ptr", "u32", "i32"], returns = "ptr", object = "Block*" },
+  { callee = "_subaddielink_entrypoint_0", args = ["ptr"] },
+  { callee = "func_80102FDC", args = ["ptr", "u32"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "u32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+  { callee = "_subaddielink_entrypoint_1", args = ["ptr", "ptr"] },
+  { callee = "_subaddiefade_entrypoint_2", args = ["ptr"] },
+]
+notes = "The start: the effect's size, header, scale and the flags' effects."

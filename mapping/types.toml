@@ -31039,3 +31039,378 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "What a totals page's count does this frame: slides in (1), slides out (-1) or is asked whether it settled (anything else)."
+
+# Wave 4d, unit l5/ambient_kinds (worker w3): the ambient kinds' blocks and table rows.
+
+[[type]]
+name = "DripPoint"
+module = "bt_game::subsystems::effects::ambient_kit"
+kind = "struct"
+size = 0x14
+origin = ["src/overlays/ch/drips.c:DripPoint49"]
+source = "decomp"
+confidence = "high"
+summary = "One point of the water drips' block (0x14 bytes, 51 of them): where a drop is released, the height it lands at and whether it lands in water."
+
+[[type.field]]
+offset = 0x00
+name = "position"
+c_name = "position"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "Where the drop is released."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x0C
+name = "landing_y"
+c_name = "landing_y"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The height the drop lands at."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x10
+name = "in_water"
+c_name = "in_water"
+c_type = "u8"
+rust_type = "bool"
+meaning = "Whether the drop lands in water."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type]]
+name = "AppearParticle"
+module = "bt_game::subsystems::effects::appear_fx"
+kind = "struct"
+size = 0x14
+origin = ["src/overlays/ch/appearfx.c:AppearParticle"]
+source = "decomp"
+confidence = "high"
+summary = "One sparkle of the appear effect (0x14 bytes): its orbit and rise speeds, frame, angle, height, spin, roll and scale."
+
+[[type.field]]
+offset = 0x00
+name = "orbit_speed"
+c_name = "orbit_speed"
+c_type = "s16"
+rust_type = "i16"
+meaning = "How fast it orbits, in degrees per second."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x02
+name = "rise_speed"
+c_name = "rise_speed"
+c_type = "s16"
+rust_type = "i16"
+meaning = "How fast it rises."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x04
+name = "frame"
+c_name = "frame"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The sprite frame."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x06
+name = "angle"
+c_name = "angle"
+c_type = "s16"
+rust_type = "i16"
+meaning = "Where it is on its orbit, in degrees."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x08
+name = "height"
+c_name = "height"
+c_type = "s16"
+rust_type = "i16"
+meaning = "Its height."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x0A
+name = "spin_speed"
+c_name = "spin_speed"
+c_type = "s16"
+rust_type = "i16"
+meaning = "How fast it spins."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x0C
+name = "roll"
+c_name = "roll"
+c_type = "f32"
+rust_type = "f32"
+meaning = "Its roll."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x10
+name = "scale"
+c_name = "scale"
+c_type = "f32"
+rust_type = "f32"
+meaning = "Its scale."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type]]
+name = "AppearFx"
+module = "bt_game::subsystems::effects::appear_fx"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/ch/appearfx.c:AppearFX49"]
+source = "decomp"
+confidence = "high"
+summary = "Data block 0 of the appear effect (0x1C header bytes and the sparkles): the count (the port's vector length), capacity, flags, radius, the heights, opacity, whether the music track is ducked, the kind, the radius again and the cull radius."
+fields_note = "The sparkles follow at +0x1C, 0x14 bytes each (`AppearParticle`); the header's remaining bytes (+0x14 to +0x1B) are the effect's link to its target."
+
+[[type.field]]
+offset = 0x00
+name = "count"
+c_name = "count"
+c_type = "s16"
+rust_type = "usize"
+meaning = "The live sparkles (the port's vector length)."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x02
+name = "capacity"
+c_name = "capacity"
+c_type = "s16"
+rust_type = "i16"
+meaning = "How many sparkles the block has room for."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x04
+name = "flags"
+c_name = "flags"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The flags the effect was started with."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x06
+name = "radius"
+c_name = "radius"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The radius of the orbits."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x08
+name = "max_y"
+c_name = "max_y"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The height at which a sparkle is removed."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x0A
+name = "min_y"
+c_name = "min_y"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The height a sparkle starts at."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x0C
+name = "alpha"
+c_name = "alpha"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The sparkles' opacity."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x0D
+name = "ducked"
+c_name = "ducked"
+c_type = "u8"
+rust_type = "bool"
+meaning = "Whether the music track is ducked."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x0E
+name = "kind"
+c_name = "kind"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The kind (a row of the kinds' table)."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x10
+name = "radius_again"
+c_name = "radius_again"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The radius again, stored and not read."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x12
+name = "cull_radius"
+c_name = "cull_radius"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The radius plus 400, stored and not read."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type]]
+name = "AppearRow"
+module = "bt_game::subsystems::effects::appear_fx"
+kind = "struct"
+size = 0x8
+origin = ["src/overlays/ch/appearfx.c:AfxPair"]
+source = "decomp"
+confidence = "high"
+summary = "A row of the appear effect's kinds table (ROM content, four rows): the sprite id and the bits of the scale the effect's actor gets."
+
+[[type.field]]
+offset = 0x00
+name = "sprite"
+c_name = "sprite"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The sprite's id."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x04
+name = "scale_bits"
+c_name = "scale_bits"
+c_type = "u32"
+rust_type = "u32"
+meaning = "The bits of the scale the effect's actor gets."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type]]
+name = "ZoneRow"
+module = "bt_game::subsystems::effects::weather"
+kind = "struct"
+size = 0x8
+origin = ["src/overlays/ch/weather.c:WeatherPreset"]
+aliases = ["src/overlays/ch/weather.c:WeatherCondition1408"]
+source = "decomp"
+confidence = "high"
+summary = "A row of the weather overlay's zone table (ROM content, six rows): the weather the zone switches on, whether the rain gets its extra parameters and the function that tells whether the player is in the zone."
+
+[[type.field]]
+offset = 0x00
+name = "state"
+c_name = "state"
+c_type = "s16"
+rust_type = "i32"
+meaning = "The weather state the zone switches on."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x02
+name = "rain_option"
+c_name = "rain_option"
+c_type = "s16"
+rust_type = "bool"
+meaning = "Whether the rain gets its extra parameters."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x04
+name = "condition"
+c_name = "condition"
+c_type = "ptr"
+rust_type = "ZoneCondition"
+meaning = "The function that tells whether the player is in the zone."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type]]
+name = "WaterfallLocal"
+module = "bt_game::subsystems::effects::waterfall"
+kind = "struct"
+size = 0x20
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The waterfall's local block (+0x18 to +0x37 of the actor): the segment's two ends, the number of drops and the cull radius."
+fields_note = "Offsets are relative to the local block (+0x18 of the actor)."
+
+[[type.field]]
+offset = 0x00
+name = "end_b"
+c_name = "end_b"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The segment's first end: the position less the direction (+0x18)."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x0C
+name = "drop_count"
+c_name = "drop_count"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The number of drops the segment holds (+0x24)."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x10
+name = "end_a"
+c_name = "end_a"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The segment's second end: the position plus the direction (+0x28)."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type.field]]
+offset = 0x1C
+name = "cull_radius"
+c_name = "cull_radius"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The radius of the cull sphere (+0x34)."
+confidence = "high"
+evidence = "Read off the original's offsets; the oracle compares the whole block."

@@ -196,6 +196,26 @@ impl LifecycleFlags {
         set_remove_hook_run,
         26
     );
+
+    bit_view!(
+        /// Bit 20: the alternate mode of an ambient kind of `subsystems::effects`. Its meaning is
+        /// not known beyond those kinds, so it is named by what it does there: the floor smoke
+        /// (`func_80800000_chhotfloorsmoke` and `func_808001E8_chhotfloorsmoke`) plays its hiss
+        /// where it is set, and the waterfall (`func_8080000C_chwaterfallfx`,
+        /// `func_80800148_chwaterfallfx`) spawns no drops where it is set. The same bit stops
+        /// the spell bag's following and is the blob shadow's `blob` of the player's shadow.
+        ambient_alternate,
+        set_ambient_alternate,
+        20
+    );
+
+    bit_view!(
+        /// Bit 19: the loop sound's volume has been raised (the waterfall's latch in
+        /// `func_80800148_chwaterfallfx`; no other original uses the bit so far).
+        loop_volume_raised,
+        set_loop_volume_raised,
+        19
+    );
 }
 
 /// The word at +0x6C. Bits 31 to 21 are the placement number, bits 20 to 9
@@ -830,14 +850,15 @@ mod tests {
         single_bits!(LifecycleFlags:
             blocks_routes, 31; chases, 30; player_driven, 29; hand_over_pending, 23;
             hand_over_started, 22; thrown, 22; pending_delete, 17; visible, 16;
-            shadow_on_floor, 16; remove_hook_run, 26);
+            shadow_on_floor, 16; remove_hook_run, 26; ambient_alternate, 20; loop_volume_raised, 19);
         setters!(LifecycleFlags:
             set_blocks_routes, blocks_routes, 31; set_chases, chases, 30;
             set_player_driven, player_driven, 29;
             set_hand_over_pending, hand_over_pending, 23; set_thrown, thrown, 22;
             set_pending_delete, pending_delete, 17; set_visible, visible, 16;
             set_shadow_on_floor, shadow_on_floor, 16;
-            set_remove_hook_run, remove_hook_run, 26);
+            set_remove_hook_run, remove_hook_run, 26;
+            set_ambient_alternate, ambient_alternate, 20; set_loop_volume_raised, loop_volume_raised, 19);
         assert_eq!(LifecycleFlags(0b00 << 27).controller(), 0);
         assert_eq!(LifecycleFlags(0b01 << 27).controller(), 1);
         assert_eq!(LifecycleFlags(0b10 << 27).controller(), 2);

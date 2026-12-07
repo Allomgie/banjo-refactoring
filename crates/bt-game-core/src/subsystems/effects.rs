@@ -45,7 +45,14 @@
 //!   slots" (glitch candidate, DEVIATIONS row): the original reads beside the
 //!   slot cache and the sprite table.
 
+pub mod ambient_kit;
+#[cfg(test)]
+mod ambient_kit_test_world;
+#[cfg(test)]
+mod ambient_kit_tests;
 pub mod ambient_sounder;
+#[cfg(test)]
+mod ambient_weather_appear_tests;
 pub mod appear_fx;
 pub mod egg_effects;
 pub mod electric_sparks;

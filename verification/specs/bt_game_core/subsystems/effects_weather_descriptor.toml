@@ -1,0 +1,66 @@
+# Harness specification for the descriptors of overlays/ch/weather.c (docs/VERIFICATION.md §4): the eight getters
+# return the addresses of the kinds' descriptors. This file lists the overlay in `overlays` (relocated, I20); the
+# candidate names each address from the relocated overlay's start. Verification kind: snapshot (R-6.5).
+module = "bt_game_core::subsystems::effects::weather"
+tu = "overlays/ch/weather.c"
+overlays = ["chweather"]
+verification = "snapshot"
+callees = "tu"
+cases = 20
+
+[[function]]
+original = "chweather_entrypoint_0"
+rust = "zone_weather_entry_204"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."
+
+[[function]]
+original = "chweather_entrypoint_1"
+rust = "zone_weather_entry_205"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."
+
+[[function]]
+original = "chweather_entrypoint_2"
+rust = "zone_weather_entry_206"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."
+
+[[function]]
+original = "chweather_entrypoint_3"
+rust = "zone_weather_entry_207"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."
+
+[[function]]
+original = "chweather_entrypoint_4"
+rust = "zone_weather_entry_208"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."
+
+[[function]]
+original = "chweather_entrypoint_5"
+rust = "zone_weather_entry_209"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."
+
+[[function]]
+original = "chweather_entrypoint_6"
+rust = "weather_starter_entry"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."
+
+[[function]]
+original = "chweather_entrypoint_7"
+rust = "weather_clearer_entry"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."
+
