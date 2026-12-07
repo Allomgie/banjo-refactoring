@@ -1619,10 +1619,10 @@ summary = "Shared enter/exit/update hooks for all Bee transformation states: on 
 confidence = "high"
 evidence = "Only callers overlays/bs/beefly.c and overlays/bs/beemain.c (bsbee_entrypoint_0/1/2); calls _babee_entrypoint_3/4/8 (overlays/ba/bee.c), baflag 3/4, bastick_pushZone/popZone, func_800959C8/func_8009590C (collision size), func_80092864 (model scale 1.1). Bee = TRANSFORM_6_BEE, Humba transformation of Cloud Cuckooland."
 merge_with = ["overlays/bs/beemain.c", "overlays/bs/beefly.c", "overlays/ba/bee.c"]
-rust_notes = "Becomes the shared enter/exit of the Bee form (e.g. trait default methods or a wrapper around every bee state). The func_8009E74C/func_8009E77C guards ('previous/next state is also a bee state') must be kept so the setup is not repeated between bee states."
+rust_notes = "Becomes the shared enter/exit of the Bee form (e.g. trait default methods or a wrapper around every bee state). The func_8009E74C/func_8009E77C guards ('previous/next state is also a bee state') must be kept so the setup is not repeated between bee states. Ported (wave 4d t2/bee_states): the session's leave, enter and update as free functions over the world trait `BeeBounds` (`bee::states`; the state-class test is `StateClass::BEE`); the three functions of the TU, spec bsbee.toml."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -1642,10 +1642,10 @@ summary = "Flying state set of the Bee transformation: take-off, free flight wit
 confidence = "high"
 evidence = "Five BsScript tables (bsbeefly_entrypoint_0..4); uses _bsbee_entrypoint_0/1/2, _babee_entrypoint_5/6/7, _baboost_entrypoint_1..5 (boost), _babuzz_entrypoint_1..3 (buzz sound), _bafly_entrypoint_4/13..20 (overlays/ba/fly.c), _ncbafly_entrypoint_4 (fly camera), _bafpctrl_entrypoint_3/18, particles func_800BBCB8/func_800B5BE4/func_800BABB8, bs/rest.c."
 merge_with = ["overlays/bs/bee.c", "overlays/bs/beemain.c", "overlays/ba/bee.c"]
-rust_notes = "Same as beemain; flight physics shared with BK flight through the ba/fly subsystem."
+rust_notes = "Same as beemain; flight physics shared with BK flight through the ba/fly subsystem. Ported (wave 4d t2/bee_states): the five flying states' enter/update/exit and rows (take-off, fly, rest, ow, bonk), the steering and the flight's enter and leave (`bee::states::fly`, the rows `bsbeefly_entrypoint_0..4`); the boost's two ROM tables are services (`BeeServices::boost_animation_duration`, `boost_pitch_bonus`); spec bsbeefly.toml."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -1665,10 +1665,10 @@ summary = "Ground state set of the Bee transformation: idle, walk, jump, fall, l
 confidence = "high"
 evidence = "Twelve BsScript tables (bsbeemain_entrypoint_0..11); every state wraps _bsbee_entrypoint_0/1/2; _babee_entrypoint_2, _babounce_entrypoint_3/4/5/9 (bounce), _basudie_entrypoint_0/1/11 + _ncbadie_entrypoint_3 (death), bs/rest.c and bs/drone.c helpers, _badrone_entrypoint_3/24/28, _bafpctrl_entrypoint_10, bainput_should_enter_first_person."
 merge_with = ["overlays/bs/bee.c", "overlays/bs/beefly.c", "overlays/ba/bee.c"]
-rust_notes = "Enum BeeState + PlayerState impls; the many tiny wrappers (enter = bee hook + generic helper) disappear into trait composition."
+rust_notes = "Enum BeeState + PlayerState impls; the many tiny wrappers (enter = bee hook + generic helper) disappear into trait composition. Ported (wave 4d t2/bee_states): the ground states' enter/update/exit and rows (idle, walk, jump, fall, ow, bump, die, rest, drone) as free functions (`bee::states::ground`, the rows `bsbeemain_entrypoint_0..3, 7..11`); the merged pairs ow_exit/ow_update carry both aliases; spec bsbeemain.toml."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
