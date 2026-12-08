@@ -31804,3 +31804,25 @@ rust_type = "TrackedActor"
 meaning = "the link to the victim"
 confidence = "high"
 evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+# Wave 4d s4/sack_pack (w5)
+
+[[type]]
+name = "SackAirStep"
+module = "bt_game::actors::player::states::banjo::sack_pack"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The step of the pack's jump and hop (byte 0 of the state's scratch): leave, the push-off, the rise, the fall and the landing. A byte beyond the five runs no arm."
+
+[[type]]
+name = "SackSpinStep"
+module = "bt_game::actors::player::states::banjo::sack_pack"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The step of the pack's knockback spin (byte 0 of the state's scratch): leave, the spin and the settling to the end yaw. A byte beyond the three runs no arm."

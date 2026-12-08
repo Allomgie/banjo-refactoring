@@ -1463,10 +1463,10 @@ summary = "Banjo-solo Sack Pack state family: Banjo hops around inside his backp
 confidence = "high"
 evidence = "Ten BsScript tables D_80801E10..D_80801EA0 (bsbansack_entrypoint_0..9). Anims 0x28A/0x28B/0x28C/0x289/0x143/0x144, sfx 0x57C/0x583/0x584/0x58A/0x3F0; uses overlays/ba/bounce.c (_babounce_*), bs/drone.c and bs/rest.c shared states; func_8009E6EC interrupt ids 0x7F/0x80/0xC. Ability FLAG_117_ABILITY_SACK_PACK. Next states 0x164-0x169, 0x167 = in water."
 merge_with = []
-rust_notes = "One module with an enum SackPackState and one PlayerState impl per table, or one impl with an inner enum. Shared enter/exit helpers (stick zones push/pop, collision height) become the module's common functions."
+rust_notes = "One module with an enum SackPackState and one PlayerState impl per table, or one impl with an inner enum. Shared enter/exit helpers (stick zones push/pop, collision height) become the module's common functions. Ported (wave 4d s4/sack_pack): the ten state tables as hook rows over free functions in `banjo::sack_pack` (float, getting in, getting out, jump, hop, idle, the two knockbacks, drone, rest), with the shared interrupt dispatch, the spin and the session's push and pop of the stick zones."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
