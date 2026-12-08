@@ -31444,3 +31444,363 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "The overlay's ROM records the states read: the drop-off's three sound scripts (D_808020D0/F0/110_bstaxi) and the hover's particle script (D_80802140_bstaxi)."
+
+# Wave 4d l5/fire (w6): the data blocks of the fire, the sound limiter and the flamer
+
+[[type]]
+name = "FireFlame"
+module = "bt_game::subsystems::effects::fire"
+kind = "struct"
+size = 0x14
+origin = ["src/overlays/ch/fire/fx.c:FirePart"]
+aliases = ["src/overlays/ch/fire/fx.c:FireParticle48", "src/overlays/ch/flamer.c:FlamerEnt", "src/overlays/ch/flamer.c:FlamerPart37"]
+aliases_note = "The decomp declares the same 0x14-byte flame four times (fx.c FirePart and FireParticle48, flamer.c FlamerEnt and FlamerPart37); the port has one record. The halfword at +0x0E is the decomp's unk_E."
+source = "decomp"
+confidence = "high"
+summary = "One flame of a fire or a flamer (0x14 bytes of the data block): the sprite's frame, the rise speed, the flip, the point relative to the actor (three halfwords and an unused one) and the size."
+fields_note = "The halfword at +0x0E is never written by the original and is not a field of the port; it moves with the flame in the original's struct copy."
+
+[[type.field]]
+offset = 0x0
+name = "frame"
+c_name = "frame"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the sprite frame, advanced by 15 times the frame time; the flame ends at frame 9"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "rise_speed"
+c_name = "rise_speed"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the rise speed, grown by the ageing"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x6
+name = "flip"
+c_name = "flip"
+c_type = "s16"
+rust_type = "i16"
+meaning = "1 mirrors the sprite"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "point"
+c_name = "point"
+c_type = "s16[3]"
+rust_type = "ShortVec3"
+meaning = "the point relative to the actor, as halfwords"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "size"
+c_name = "size"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the sprite size, 0.8 to 1.2"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type]]
+name = "FireFlags"
+module = "bt_game::subsystems::effects::fire"
+kind = "flags"
+size = 0x2
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The option bits of a fire (+0x10 of its block): 1 light, 4 scalds a player in the pool, 0x10 slow spawn, 0x20 light of kind 9, and the two that make the spawn slow for a small fire."
+
+[[type]]
+name = "FireState"
+module = "bt_game::subsystems::effects::fire"
+kind = "struct"
+size = 0x20
+origin = ["src/overlays/ch/fire/fx.c:FireData"]
+aliases = ["src/overlays/ch/fire/fx.c:FireEffectState961", "src/overlays/ch/fire/fx.c:FireFxData_80800884_chfirefx"]
+aliases_note = "The decomp declares the fire's block as FireData and, partly, as FireEffectState961 and FireFxData_80800884_chfirefx; the port has one record (the flames are its vector)."
+source = "decomp"
+confidence = "high"
+summary = "The data block 0 of a fire (0x20 bytes and room for the capacity's flames of 0x14 bytes): the light, the scale, the flame count, the limit, the capacity, the options, the sizes of the sound and the link to the sound limiter."
+fields_note = "The size is that of the header; the flames follow at +0x20."
+
+[[type.field]]
+offset = 0x0
+name = "light"
+c_name = "light"
+c_type = "int"
+rust_type = "i32"
+meaning = "the light the fire keeps; 0 for none"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "scale"
+c_name = "scale"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the scale it was initialised with"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "count"
+c_name = "count"
+c_type = "s16"
+rust_type = "usize"
+meaning = "how many flames the pool holds (the Rust vector's length)"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0xa
+name = "limit"
+c_name = "limit"
+c_type = "s16"
+rust_type = "i16"
+meaning = "how many flames the fire may show now, ramped by the state"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0xc
+name = "capacity"
+c_name = "capacity"
+c_type = "s16"
+rust_type = "i16"
+meaning = "how many flames the pool has room for"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0xe
+name = "slow_spawn"
+c_name = "slow_spawn"
+c_type = "s16"
+rust_type = "bool"
+meaning = "1: one batch of flames per 0.06 seconds"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "flags"
+c_name = "flags"
+c_type = "u16"
+rust_type = "FireFlags"
+meaning = "the option bits"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x12
+name = "size"
+c_name = "size"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the size"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "sound_near"
+c_name = "sound_near"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the distance within which the loop sound is full"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x16
+name = "sound_far"
+c_name = "sound_far"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the distance beyond which the loop sound stops"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "limiter"
+c_name = "limiter"
+c_type = "TrackedActor"
+rust_type = "TrackedActor"
+meaning = "the link to the sound limiter (marker and running number)"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x20
+name = "flames"
+c_name = "flames"
+c_type = "FireFlame[]"
+rust_type = "Vec<FireFlame>"
+meaning = "the flames, capacity of them"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type]]
+name = "FireSoundLimiter"
+module = "bt_game::subsystems::effects::fire"
+kind = "struct"
+size = 0x88
+origin = ["src/overlays/ch/fire/fx.c:FireFxResetLinks"]
+aliases = ["src/overlays/ch/fire/fx.c:FireFxLocal", "src/overlays/ch/fire/fx.c:FireFxLinks"]
+aliases_note = "The decomp declares the limiter's block as FireFxResetLinks (sixteen links) and, partly, as FireFxLocal and FireFxLinks."
+source = "decomp"
+confidence = "high"
+summary = "The data block 0 of the fire sound limiter: how many fires may play, how many registered this frame and sixteen links to them."
+
+[[type.field]]
+offset = 0x0
+name = "max_audible"
+c_name = "max_audible"
+c_type = "int"
+rust_type = "i32"
+meaning = "how many fires may play their sound (the actor's yaw)"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "count"
+c_name = "count"
+c_type = "int"
+rust_type = "i32"
+meaning = "how many fires registered in this frame"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "links"
+c_name = "links"
+c_type = "TrackedActor[16]"
+rust_type = "[TrackedActor; 16]"
+meaning = "the registered fires (marker and running number each)"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type]]
+name = "FlamerState"
+module = "bt_game::subsystems::effects::fire"
+kind = "struct"
+size = 0x1bc
+origin = ["src/overlays/ch/flamer.c:FlamerRec"]
+source = "decomp"
+confidence = "high"
+summary = "The data block 0 of a flamer: the light, the radius of the victim's sphere, the light's centre, the flame count, the wanted count, up to twenty flames, the volume cursor, the victim's radius and the link to the victim."
+
+[[type.field]]
+offset = 0x0
+name = "light"
+c_name = "light"
+c_type = "int"
+rust_type = "i32"
+meaning = "the light the flamer keeps; 0 for none"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "radius"
+c_name = "radius"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the radius of the victim's sphere times 0.75"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "centre"
+c_name = "centre"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the centre of the light"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "placed"
+c_name = "placed"
+c_type = "u8"
+rust_type = "bool"
+meaning = "whether the light was placed"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x16
+name = "count"
+c_name = "count"
+c_type = "s16"
+rust_type = "usize"
+meaning = "how many flames the flamer holds (the Rust vector's length)"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x18
+name = "timer"
+c_name = "timer"
+c_type = "s16"
+rust_type = "i16"
+meaning = "how many flames the flamer wants"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1c
+name = "flames"
+c_name = "flames"
+c_type = "FireFlame[20]"
+rust_type = "Vec<FireFlame>"
+meaning = "the flames"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1ac
+name = "cursor"
+c_name = "cursor"
+c_type = "int"
+rust_type = "i32"
+meaning = "the cursor into the victim's volume"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1b0
+name = "victim_radius"
+c_name = "victim_radius"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the radius of the victim"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"
+
+[[type.field]]
+offset = 0x1b4
+name = "victim"
+c_name = "victim"
+c_type = "TrackedActor"
+rust_type = "TrackedActor"
+meaning = "the link to the victim"
+confidence = "high"
+evidence = "overlays/ch/fire/fx.c and overlays/ch/flamer.c, compared against the original in the runner"

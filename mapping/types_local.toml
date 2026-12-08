@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 675, anonymous = 187, canonical = 409, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 1991, shared = 189 }
+counts = { alias = 682, anonymous = 187, canonical = 413, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 1982, shared = 187 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2101,15 +2101,15 @@ local = [
   { file = "src/overlays/ch/fantasy/safe.c", line = 16, name = "SafeKey", kind = "struct", size = 0x9, class = "shared", group = "safe.c:SafeKey", module = "bt_game::interactables::superstash", basis = "same layout in 2 TUs" },
   { file = "src/overlays/ch/fire/fx.c", line = 7, name = "FireFxSpawnFlags", kind = "struct", size = 0x78, class = "private", module = "bt_game::subsystems::effects::fire", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/fire/fx.c", line = 14, name = "FireFxData_80800AA8_chfirefx", kind = "struct", size = 0x18, class = "shared", group = "exploder.c:ExploderAnimation1246", module = "bt_game::subsystems::effects::fire", basis = "same layout in 2 TUs" },
-  { file = "src/overlays/ch/fire/fx.c", line = 28, name = "FireFxResetLinks", kind = "struct", class = "private", module = "bt_game::subsystems::effects::fire", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/fire/fx.c", line = 28, name = "FireFxResetLinks", kind = "struct", class = "canonical", of = "FireSoundLimiter", module = "bt_game::subsystems::effects::fire", basis = "types.toml" },
   { file = "src/overlays/ch/fire/fx.c", line = 31, kind = "struct", size = 0x8, class = "anonymous", module = "bt_game::subsystems::effects::fire", basis = "no name; part of another definition or a variable" },
-  { file = "src/overlays/ch/fire/fx.c", line = 35, name = "FireFxLocal", kind = "struct", size = 0x10, class = "private", module = "bt_game::subsystems::effects::fire", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/fire/fx.c", line = 42, name = "FireFxLinks", kind = "struct", size = 0x10, class = "private", module = "bt_game::subsystems::effects::fire", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/fire/fx.c", line = 49, name = "FireEffectState961", kind = "struct", size = 0x20, class = "private", module = "bt_game::subsystems::effects::fire", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/fire/fx.c", line = 62, name = "FirePart", kind = "struct", size = 0x14, class = "private", module = "bt_game::subsystems::effects::fire", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/fire/fx.c", line = 72, name = "FireData", kind = "struct", size = 0x34, class = "private", module = "bt_game::subsystems::effects::fire", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/fire/fx.c", line = 109, name = "FireParticle48", kind = "struct", size = 0x14, class = "shared", group = "flamer.c:FlamerPart37", module = "bt_game::subsystems::effects::fire", basis = "same layout in 2 TUs" },
-  { file = "src/overlays/ch/fire/fx.c", line = 117, name = "FireFxData_80800884_chfirefx", kind = "struct", size = 0x34, class = "private", module = "bt_game::subsystems::effects::fire", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/fire/fx.c", line = 35, name = "FireFxLocal", kind = "struct", size = 0x10, class = "alias", of = "FireSoundLimiter", module = "bt_game::subsystems::effects::fire", basis = "types.toml" },
+  { file = "src/overlays/ch/fire/fx.c", line = 42, name = "FireFxLinks", kind = "struct", size = 0x10, class = "alias", of = "FireSoundLimiter", module = "bt_game::subsystems::effects::fire", basis = "types.toml" },
+  { file = "src/overlays/ch/fire/fx.c", line = 49, name = "FireEffectState961", kind = "struct", size = 0x20, class = "alias", of = "FireState", module = "bt_game::subsystems::effects::fire", basis = "types.toml" },
+  { file = "src/overlays/ch/fire/fx.c", line = 62, name = "FirePart", kind = "struct", size = 0x14, class = "canonical", of = "FireFlame", module = "bt_game::subsystems::effects::fire", basis = "types.toml" },
+  { file = "src/overlays/ch/fire/fx.c", line = 72, name = "FireData", kind = "struct", size = 0x34, class = "canonical", of = "FireState", module = "bt_game::subsystems::effects::fire", basis = "types.toml" },
+  { file = "src/overlays/ch/fire/fx.c", line = 109, name = "FireParticle48", kind = "struct", size = 0x14, class = "alias", of = "FireFlame", module = "bt_game::subsystems::effects::fire", basis = "types.toml" },
+  { file = "src/overlays/ch/fire/fx.c", line = 117, name = "FireFxData_80800884_chfirefx", kind = "struct", size = 0x34, class = "alias", of = "FireState", module = "bt_game::subsystems::effects::fire", basis = "types.toml" },
   { file = "src/overlays/ch/fire/fx.c", line = 137, name = "Broad51FireFlags", kind = "struct", size = 0x4, class = "shared", group = "fx.c:Broad51FireFlags", module = "bt_game::subsystems::effects::fire", basis = "same layout in 2 TUs" },
   { file = "src/overlays/ch/fire/gen.c", line = 12, name = "FireGeneratorMode", kind = "struct", size = 0x73, class = "alias", of = "Actor", module = "bt_game::interactables::fire_torch", basis = "types.toml" },
   { file = "src/overlays/ch/fire/icestorm.c", line = 9, name = "IceStormBits", kind = "struct", size = 0x4, class = "cast_view", of = "Actor", at = "0x64", module = "bt_game::actors::bosses::dragon_brothers::storm", basis = "types.toml" },
@@ -2124,12 +2124,12 @@ local = [
   { file = "src/overlays/ch/fishshootgame.c", line = 71, name = "FishShootLevel", kind = "struct", size = 0x1C, class = "private", module = "bt_game::subsystems::minigame::chris_p_bacon", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/fishshootgame.c", line = 316, kind = "struct", size = 0x4, class = "anonymous", module = "bt_game::subsystems::minigame::chris_p_bacon", basis = "no name; part of another definition or a variable" },
   { file = "src/overlays/ch/flamer.c", line = 11, name = "FlamerState", kind = "struct", size = 0x74, class = "alias", of = "Actor", module = "bt_game::subsystems::effects::fire", basis = "types.toml" },
-  { file = "src/overlays/ch/flamer.c", line = 16, name = "FlamerEnt", kind = "struct", size = 0x14, class = "private", module = "bt_game::subsystems::effects::fire", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/flamer.c", line = 26, name = "FlamerRec", kind = "struct", size = 0x30, class = "private", module = "bt_game::subsystems::effects::fire", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/flamer.c", line = 16, name = "FlamerEnt", kind = "struct", size = 0x14, class = "alias", of = "FireFlame", module = "bt_game::subsystems::effects::fire", basis = "types.toml" },
+  { file = "src/overlays/ch/flamer.c", line = 26, name = "FlamerRec", kind = "struct", size = 0x30, class = "canonical", of = "FlamerState", module = "bt_game::subsystems::effects::fire", basis = "types.toml" },
   { file = "src/overlays/ch/flamer.c", line = 39, name = "FlamerEvent", kind = "union", size = 0x4, class = "private", module = "bt_game::subsystems::effects::fire", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/flamer.c", line = 44, name = "FlamerActorFlags", kind = "struct", size = 0x78, class = "private", module = "bt_game::subsystems::effects::fire", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/flamer.c", line = 55, name = "FlamerVolume29", kind = "struct", size = 0x1B0, class = "private", module = "bt_game::subsystems::effects::fire", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/flamer.c", line = 68, name = "FlamerPart37", kind = "struct", size = 0x14, class = "shared", group = "flamer.c:FlamerPart37", module = "bt_game::subsystems::effects::fire", basis = "same layout in 2 TUs" },
+  { file = "src/overlays/ch/flamer.c", line = 68, name = "FlamerPart37", kind = "struct", size = 0x14, class = "alias", of = "FireFlame", module = "bt_game::subsystems::effects::fire", basis = "types.toml" },
   { file = "src/overlays/ch/flamer.c", line = 76, name = "FlamerParticle", kind = "struct", size = 0x14, class = "private", module = "bt_game::subsystems::effects::fire", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/flamer.c", line = 83, name = "FlamerParticles", kind = "struct", size = 0x30, class = "private", module = "bt_game::subsystems::effects::fire", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/floater.c", line = 9, name = "FloaterNodeFlags", kind = "struct", size = 0xC, class = "alias", of = "CubePropFlags", module = "bt_game::world::props::floater", basis = "types.toml" },

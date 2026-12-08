@@ -1,0 +1,148 @@
+# Harness specification for bt_game_core::subsystems::effects::fire::static_torch (docs/VERIFICATION.md §4; wave 4d,
+# unit l5/fire, plan l5/fire.md): the static torch of overlays/ch/statictor.c (actor 0x2AE): the descriptor getter,
+# the draw, the update, the removal, the sound and the message hook.
+#
+# The torch is an actor object the input points to: its position (+0x04), its local block of three floats (+0x18: the
+# flame's point), the loop sound's source (+0x5F), the activity word (+0x7C: bit 12 drawn this frame) and the handle of
+# its second data block (+0x84, the flame's block). The flame's block is behind the resident handle table (D_8007BF10):
+# func_80100094 runs for real and answers the block of the handle, or NULL for the handle 0 or an entry without a
+# block; the test fills nothing in it (the flame is the services' own: the `suflamefx` calls are stubs that get the
+# block's address). The tables the original passes (D_80800230_chstatictorch) and the descriptor
+# (D_80800248_chstatictorch) are named by their symbols' addresses only. The bone, the poke and the sound calls are
+# stubs, and the order of their calls is behaviour. The file lists the overlay in `overlays` (relocated, I20), so that
+# the addresses it logs move with the overlay and are compared as such.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::effects::fire::static_torch"
+tu = "overlays/ch/statictor.c"
+overlays = ["chstatictorch"]
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+# ---- layouts ----
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x18, type = "f32[3]", name = "local", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x5F, type = "u8", name = "loop_sound", special = [0, 1, 5, 255] },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 4096, 4294967295, 4294963199, 8192] },
+  { offset = 0x84, type = "i16", name = "handle_1", range = [0.0, 11.0], special = [0, 1, 11] },
+]
+
+# A block behind a handle of the resident handle table: the flame's (opaque to the torch).
+[[layout]]
+name = "Block"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "u32", name = "word_0" },
+]
+
+# An entry of the resident handle table D_8007BF10 (func_8001B798 gives the block of a handle).
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "Block", nullable = true },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 12
+
+# ---- functions ----
+
+[[function]]
+original = "chstatictorch_entrypoint_0"
+rust = "static_torch_entry"
+returns = "ptr"
+inputs = [
+]
+notes = "The descriptor's address."
+
+[[function]]
+original = "func_80800000_chstatictorch"
+rust = "torch_draw"
+allow = ["func_80100094", "func_8001B798"]
+stubs = [
+  { callee = "func_80101870", args = ["ptr"] },
+  { callee = "func_80104130", returns = "u32", value = "random" },
+  { callee = "func_800DBEFC", args = ["u32", "i32", { out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }] },
+  { callee = "_suflamefx_entrypoint_3", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "gfx", type = "u32", special = [0, 1, 305419896] },
+]
+notes = "The model is drawn; with the drawn bit the bone 5's point is stored in the local block, lifted by 10, and the flame, if the block has one, is drawn."
+
+[[function]]
+original = "func_80800090_chstatictorch"
+rust = "torch_update"
+allow = ["func_80100094", "func_8001B798", "func_80800140_chstatictorch"]
+stubs = [
+  { callee = "func_8008FB10", args = ["ptr", "f32", "f32", "f32"] },
+  { callee = "_suflamefx_entrypoint_2", args = ["ptr", "f32[3]"] },
+  { callee = "_subaddieaudioloop_entrypoint_4", args = ["ptr", "f32[3]", "i32", "ptr"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The player is poked at the torch; the flame is updated at the local point; the sound plays at the flame's point with the drawn bit, else at the torch."
+
+[[function]]
+original = "func_808000E4_chstatictorch"
+rust = "torch_first_update"
+inputs = [
+  { name = "actor", type = "u32", special = [0, 1] },
+]
+notes = "Nothing."
+
+[[function]]
+original = "func_808000EC_chstatictorch"
+rust = "torch_remove"
+allow = ["func_80100094", "func_8001B798"]
+stubs = [
+  { callee = "_suflamefx_entrypoint_1", args = ["ptr", "i32"] },
+  { callee = "func_800C2FDC", args = ["u32"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The flame, if the block exists, is freed; a loop sound is finished and forgotten."
+
+[[function]]
+original = "func_80800140_chstatictorch"
+rust = "update_torch_sound"
+allow = ["func_80100094", "func_8001B798"]
+stubs = [
+  { callee = "_subaddieaudioloop_entrypoint_4", args = ["ptr", "f32[3]", "i32", "ptr"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The loop sound at the flame's point with the drawn bit, else at the torch."
+
+[[function]]
+original = "func_80800180_chstatictorch"
+rust = "torch_on_message"
+returns = "i32"
+allow = ["func_80100094", "func_8001B798"]
+stubs = [
+  { callee = "_suflamefx_entrypoint_0", args = ["ptr", "i32", "i32", "i32"] },
+  { callee = "_suflamefx_entrypoint_7", args = ["ptr", "f32[3]", "f32", "f32", "f32", "i32", "f32"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "message", type = "i32", special = [0x95, 0, 0x94, 0x96, -1] },
+  { name = "argument", type = "i32", special = [0, 1] },
+]
+notes = "The reload message makes the flame and starts it at the torch's position (answer 1); any other is not handled (0)."

@@ -9055,13 +9055,12 @@ summary = "A generic fire effect actor. It keeps a pool of flame sprite particle
 confidence = "high"
 evidence = "Called from overlays/ch/bonfirecavern.c (TDL Bonfire Caverns: _chfirefx_entrypoint_2 init, _chfirefx_entrypoint_3 update, _chfirefx_entrypoint_6 sound radius) and overlays/ch/nicecavemen.c (TDL: entrypoints 2 and 5). It checks map 0xED = MAP_ED_JRL_JOLLYS. Lights use func_800C8A98/C8CB8/C8E54/C8E84/C8F64 (core2/1EA1DA0, bt_render::lighting) and _chlightfader_entrypoint_1. Sprites use func_800E2588/E2594/E2720/E2A14 (core2/1EBB4F0), with view culling by func_800E3E8C. Sound uses func_800C4350/C3584/C3BDC (core2/1E9A960). The sorter uses func_8010D254 (camera position) + func_800EEB40."
 merge_with = ["overlays/ch/flamer.c"]
-rust_notes = "Fire and Flamer (flamer.c) share the same particle record layout (f32 t, s16 life, s16 frame, s16 dir[3], f32 scale) and the same sprite and light code. Make one FireSprites component used by both. The sound limiter is a world-level 'nearest N emitters' policy and could become a generic audio voice-budget helper in bt_audio::sfx."
+rust_notes = "Fire and Flamer (flamer.c) share the same particle record layout (f32 t, s16 life, s16 frame, s16 dir[3], f32 scale) and the same sprite and light code. Make one FireSprites component used by both. The sound limiter is a world-level 'nearest N emitters' policy and could become a generic audio voice-budget helper in bt_audio::sfx. Ported (wave 4d l5/fire): the fire (`fire::fire`: init, update with the limit's ramp, spawn, draw, light, sound) and its sound limiter (`fire::limiter`), with the flame ageing shared with the flamer (`fire::age_flames`)."
 asm_only = []
 open_questions = "The fire hurts the player through _chhotwaterpoolbits_entrypoint_5 (a Hailfire Peaks level overlay). That 'burn/scald player' helper should become a shared function (subsystems::effects or combat) and not stay in hailfire_peaks::hot_pool. Its asm is not available to confirm what it does."
 asm_review_note = "chfirefx_entrypoint_3 read: intensity ramp, player burn damage, particle ageing (same code as chflamer), light and sound."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::effects::fire"
@@ -9196,13 +9195,12 @@ summary = "The 'on fire' effect that the engine attaches to actors hit by fire. 
 confidence = "high"
 evidence = "Called from core2/1EE27C0.c (actor damage and hits) and core2/1EE4270.c (actor locomotion) via _chflamer_entrypoint_1. It uses _chbaddiesetup_entrypoint_2 (deferred spawn callback), func_801084B0(0x3A2) and _subaddielink_entrypoint_1/3/4. Particles come from _subaddievolume_entrypoint_0 (points inside the victim's volume). Sprite asset 0x9CE and the sprite calls func_800E2588/2594/2720/2A14 are the same as in fire/fx.c. Light: func_800C8A98/C8CB8/C8E54/C8E84. Sound: _subaddieaudioloop_entrypoint_5. Message 0x2B on/off is sent to the victim (func_8010108C)."
 merge_with = ["overlays/ch/fire/fx.c"]
-rust_notes = "In Rust: an `OnFire` component or a child-actor handle on the victim, with the spawn triggered by the combat rules (subsystems::combat). Share FireSprites and the light code with fire/fx.c. The deferred spawn via chbaddiesetup becomes a spawn command queue."
+rust_notes = "In Rust: an `OnFire` component or a child-actor handle on the victim, with the spawn triggered by the combat rules (subsystems::combat). Share FireSprites and the light code with fire/fx.c. The deferred spawn via chbaddiesetup becomes a spawn command queue. Ported (wave 4d l5/fire): the flamer (`fire::flamer`: the entry that sets an actor alight, the deferred spawn, the update's four states, the volume's points, draw, light and sound)."
 asm_only = []
 open_questions = "What func_800BF8E4 (> 0 gates the light) returns exactly (probably 'map uses dynamic lights')."
 asm_review_note = "func_80800050 confirmed as the update (follow victim, ignite/burn/die states, particle ageing shared with fire/fx)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::effects::fire"
@@ -14665,12 +14663,11 @@ summary = "Static (always lit) torch: a placed torch with a su/flamefx flame (sp
 confidence = "medium"
 evidence = "Overlay name chstatictorch; su/flamefx entrypoints 0/1/2/3/7; _subaddieaudioloop_entrypoint_4 sound loop; func_8008FB10(pos, 40, 0, 1) (player api 1E691A0, probably a damage sphere); func_800DBEFC(model, 5, ..) bone position."
 merge_with = ["overlays/ch/fire/fx.c", "overlays/ch/flamer.c"]
-rust_notes = "Static counterpart of ch/fire/gen torches; one Torch kind with lit_forever = true."
+rust_notes = "Static counterpart of ch/fire/gen torches; one Torch kind with lit_forever = true. Ported (wave 4d l5/fire): the static torch (`fire::static_torch`: draw, update, first update, remove, sound and the reload message)."
 asm_only = []
 open_questions = "Whether func_8008FB10 is a hurt or a warm-up sphere is not confirmed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::effects::fire::static_torch"

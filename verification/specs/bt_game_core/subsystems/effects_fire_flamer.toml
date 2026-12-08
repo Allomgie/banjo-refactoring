@@ -1,0 +1,325 @@
+# Harness specification for bt_game_core::subsystems::effects::fire::flamer (docs/VERIFICATION.md §4; wave 4d, unit
+# l5/fire, plan l5/fire.md): the flamer of overlays/ch/flamer.c (actor 0x3A2): the descriptor getter, the first update,
+# the update (the states 1 to 3, the flames' ageing, the light), the draw, the message hook, the entry that sets an actor
+# alight and its deferred spawn, and the helpers (extinguish, the volume's points, a flame, the sound, the light).
+#
+# The flamer is an actor object the input points to: its marker (+0x00), position (+0x04), scale (+0x38), rotation
+# (+0x44), timer (+0x58), lifecycle (+0x64), the territory word (+0x70: the state in bits 15..10), the behaviour word
+# (+0x74: bit 24 burns) and the handle of its data block (+0x82). The block (0x1BC bytes: the light, the radius, the
+# light's centre, the placed byte, the flame count and the wanted count, the flames of 0x14 bytes, the volume cursor,
+# the victim's radius and the victim's link) is behind the resident handle table (D_8007BF10): func_80100094 runs for
+# real; the test lays the block out. The victim, the actor the link names, is an actor of the vector D_80136EE0
+# points to (core2/vector.c: four actors of 0x9C bytes), found by the link functions of the overlay subaddielink,
+# which run for real, as do the frame's time step and the random stream (state `frame_delta` and `seed`), the vector
+# maths and the flamer's own functions its entry points call. Every other callee is a stub, and the order of its
+# calls is behaviour. The colour of the light (D_80800B7C_chflamer, 20 bytes) is ROM content: three words are read
+# (the case's [[rom]] words); the sound table (D_80800B68_chflamer) and the deferred hook are named by their
+# symbols' addresses only. The file lists the overlays in `overlays` (relocated, I20).
+#
+# The victim's volume (the points the surface asks for) answers 0 or 1 points per call (`random_bool`, drawn per
+# call); larger counts are the unit tests'. The flamer's timer (the number of flames wanted) lies from 0 to 20 and
+# the flame count from 0 to the timer's maximum, as the block holds.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::effects::fire::flamer"
+tu = "overlays/ch/flamer.c"
+overlays = ["chflamer", "subaddielink", "subaddiefind"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# ---- layouts ----
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 2, 3, 65535, 32767, 32768, 32769, 16384] },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 32, 33, 65535, 65534] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", special = [0, 32, 64, 96] },
+]
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0, 90.0, -90.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 8.0], special = [0.0, 0.25, 4.9999995, 5.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 131072, 4294967295, 4294836223] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 1024, 2048, 3072, 4294967295, 4294965247] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 16777216, 4294967295, 4278190079] },
+  { offset = 0x82, type = "i16", name = "handle_0", range = [1.0, 11.0] },
+]
+
+# A block behind a handle of the resident handle table: the flamer's (laid out by the test).
+[[layout]]
+name = "Block"
+size = 0x400
+fields = [
+  { offset = 0x0, type = "u32", name = "word_0" },
+  { offset = 0x1C, type = "f32", name = "flame0_frame" },
+  { offset = 0x20, type = "i16", name = "flame0_rise" },
+  { offset = 0x22, type = "i16", name = "flame0_flip" },
+  { offset = 0x24, type = "i16", name = "flame0_x" },
+  { offset = 0x26, type = "i16", name = "flame0_y" },
+  { offset = 0x28, type = "i16", name = "flame0_z" },
+  { offset = 0x2C, type = "f32", name = "flame0_size" },
+  { offset = 0x1B4, type = "ptr", name = "victim_marker" },
+]
+
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "Block" },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+# D_80136EE0: the pointer to the actor vector (core2/vector.c).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The vector with room for four actors; the test sets the header, the actors and their markers.
+[[layout]]
+name = "ActorVector"
+size = 0x280
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker_0" },
+  { offset = 0xAC, type = "ptr", name = "marker_1" },
+  { offset = 0x148, type = "ptr", name = "marker_2" },
+  { offset = 0x1E4, type = "ptr", name = "marker_3" },
+]
+
+# A point of the victim's volume (the stub writes three floats).
+[[layout]]
+name = "Points"
+size = 0xF0
+fields = [
+  { offset = 0x0, type = "f32[60]", name = "points", range = [-300.0, 300.0], special = [0.0] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 12
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.5]
+
+[[state]]
+name = "seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+# The light's colour (ROM content of the overlay, named by symbol only): three words of D_80800B7C_chflamer.
+[[rom]]
+name = "light_0"
+global = "D_80800B7C_chflamer+0"
+type = "i32"
+
+[[rom]]
+name = "light_1"
+global = "D_80800B7C_chflamer+4"
+type = "i32"
+
+[[rom]]
+name = "light_2"
+global = "D_80800B7C_chflamer+8"
+type = "i32"
+
+# ---- functions ----
+
+[[function]]
+original = "chflamer_entrypoint_0"
+rust = "flamer_entry"
+returns = "ptr"
+inputs = [
+]
+notes = "The descriptor's address."
+
+[[function]]
+original = "func_8080000C_chflamer"
+rust = "flamer_first_update"
+allow = ["func_80100094", "func_8001B798"]
+stubs = [
+  { callee = "func_800BF8E4", args = [], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The flame count, the wanted count and the cursor are cleared; with the lights on the radius is 400."
+
+[[function]]
+original = "func_80800050_chflamer"
+rust = "flamer_update"
+allow = ["func_800EE7F8", "func_800EE88C", "func_800EE940", "func_800EF04C", "func_800EFC7C", "func_800EFB24", "func_800EF368", "func_800EF3DC", "func_800F10B4", "func_800F1574", "func_800EF334", "func_800F1418", "func_800F2F60", "func_800EFA4C", "func_8001395C", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0", "sqrtf", "func_800DC128", "func_800DC178", "func_800DC298", "func_800DC0C0", "func_800DC090", "func_800D8FF8", "func_800D9078", "func_80100094", "func_8001B798", "subaddielink_entrypoint_0", "subaddielink_entrypoint_1", "subaddielink_entrypoint_2", "subaddielink_entrypoint_3", "subaddielink_entrypoint_4", "subaddiefind:subaddiefind_entrypoint_8", "func_801067C4", "func_8010682C", "func_80106790", "vector_at", "vector_size", "rare_memcpy", "func_80800738_chflamer", "func_808007A8_chflamer", "func_808008C0_chflamer", "func_808009C0_chflamer", "func_8080098C_chflamer"]
+stubs = [
+  { callee = "func_800BF8E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_801072A8", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_80103F38", args = ["ptr", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "_subaddieaudioloop_entrypoint_5", args = ["ptr", "f32[3]", "i32", "i32", "ptr"] },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"] },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "_chlightfader_entrypoint_1", args = ["i32", "f32", "i32"], returns = "i32", value = "random" },
+  { callee = "_subaddievolume_entrypoint_0", args = ["ptr", { out = "f32[60]", range = [-300.0, 300.0], special = [0.0] }, "i32", "i32", { out = "i32" }], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8E84", args = ["i32", "i32[3]"] },
+  { callee = "func_800C8E54", args = ["i32", "f32", "f32"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+b10 = "A point or a position just above the smallest normal float gives a relative point that is a subnormal: the console flushes it to zero where the port's conversion to a halfword traps (B-10, docs/DEVIATIONS.md section 5); the points are samples of a victim's surface and the positions are world coordinates, never within 10^-37 of zero but for the exact zero, which stays a special."
+notes = "A frame: the victim's place and radius, the sound, the state (1 ramps up to 20, 2 burns until the timer ends or the victim does not burn, 3 dies when the timer and the flames are gone), the volume's points, the flames' ageing and the light."
+
+[[function]]
+original = "func_80800434_chflamer"
+rust = "flamer_draw"
+allow = ["func_80100094", "func_8001B798", "func_800EE7F8", "func_800EE88C", "func_800EE940", "func_800EF04C", "func_800EFC7C", "func_800EFB24", "func_800EF368", "func_800EF3DC", "func_800F10B4", "func_800F1574", "func_800EF334", "func_800F1418", "func_800F2F60", "func_800EFA4C", "func_8001395C", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0", "sqrtf", "func_800DC128", "func_800DC178", "func_800DC298", "func_800DC0C0", "func_800DC090", "func_800D8FF8", "func_800D9078"]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E2588", args = ["i32"] },
+  { callee = "func_800E2594", args = ["u32", "u32"] },
+  { callee = "func_800E2720", args = ["u32", "i32", "i32", "f32[3]", "f32[3]", "i32"] },
+  { callee = "func_800E2A14", args = ["u32"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "gfx", type = "u32", special = [0, 1, 305419896] },
+]
+notes = "Every flame as a sprite, sized by the victim's radius."
+
+[[function]]
+original = "func_80800594_chflamer"
+rust = "flamer_on_message"
+returns = "i32"
+allow = ["func_80100094", "func_8001B798", "subaddielink_entrypoint_0", "subaddielink_entrypoint_1", "subaddielink_entrypoint_2", "subaddielink_entrypoint_3", "subaddielink_entrypoint_4", "subaddiefind:subaddiefind_entrypoint_8", "func_801067C4", "func_8010682C", "func_80106790", "vector_at", "vector_size"]
+stubs = [
+  { callee = "func_800BF8E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "message", type = "i32", special = [0x95, 0, 0x94, 0x96, -1] },
+  { name = "argument", type = "i32", special = [0, 1] },
+]
+notes = "The reload message finds the victim again and, with the lights on, takes a new light (answer 1); any other is not handled (0)."
+
+[[function]]
+original = "chflamer_entrypoint_1"
+rust = "set_on_fire"
+stubs = [
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"] },
+  { callee = "func_8010114C", args = ["ptr", "i32", "i32"] },
+  { callee = "_chbaddiesetup_entrypoint_2", args = ["ptr", "ptr", "i32"] },
+]
+inputs = [
+  { name = "victim", type = "Actor*" },
+  { name = "source", type = "Marker*" },
+]
+notes = "An actor not about to be deleted and not burning is set alight: a listening source is told, the victim burns and is told, and the flamer's spawn is queued."
+
+[[function]]
+original = "chflamer_entrypoint_2"
+rust = "spawn_flamer"
+allow = ["func_80100094", "func_8001B798", "subaddielink_entrypoint_0", "subaddielink_entrypoint_1", "subaddielink_entrypoint_2", "subaddielink_entrypoint_3", "subaddielink_entrypoint_4", "subaddiefind:subaddiefind_entrypoint_8", "func_801067C4", "func_8010682C", "vector_at", "vector_size", "func_800DC128", "func_800DC178", "func_800DC298", "func_800DC0C0", "func_800DC090", "func_800EE7F8", "func_800EE88C", "func_800EE940", "func_800EF04C", "func_800EFC7C", "func_800EFB24", "func_800EF368", "func_800EF3DC", "func_800F10B4", "func_800F1574", "func_800EF334", "func_800F1418", "func_800F2F60", "func_800EFA4C", "func_8001395C", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0", "sqrtf", "func_800D8FF8", "func_800D9078"]
+stubs = [
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = "Actor*" },
+  { callee = "func_801084B0", args = ["u32", "ptr"], returns = "ptr", object = "Actor*" },
+]
+inputs = [
+  { name = "link_target", type = "Marker*" },
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+notes = "The victim's flamer is spawned, linked to the marker, with a timer of four to six seconds and the state 1."
+
+[[function]]
+original = "func_80800738_chflamer"
+rust = "extinguish"
+allow = ["func_80100094", "func_8001B798", "subaddielink_entrypoint_0", "subaddielink_entrypoint_1", "subaddielink_entrypoint_2", "subaddielink_entrypoint_3", "subaddielink_entrypoint_4", "subaddiefind:subaddiefind_entrypoint_8", "func_801067C4", "func_8010682C", "func_80106790", "vector_at", "vector_size"]
+stubs = [
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The victim no longer burns and is told; the link is let go; the flamer's state becomes 3."
+
+[[function]]
+original = "func_808007A8_chflamer"
+rust = "spawn_flamer_flames"
+returns = "i32"
+allow = ["func_800EE7F8", "func_800EE88C", "func_800EE940", "func_800EF04C", "func_800EFC7C", "func_800EFB24", "func_800EF368", "func_800EF3DC", "func_800F10B4", "func_800F1574", "func_800EF334", "func_800F1418", "func_800F2F60", "func_800EFA4C", "func_8001395C", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0", "sqrtf", "func_800DC128", "func_800DC178", "func_800DC298", "func_800DC0C0", "func_800DC090", "func_800D8FF8", "func_800D9078", "func_80100094", "func_8001B798", "subaddielink_entrypoint_0", "subaddielink_entrypoint_1", "subaddielink_entrypoint_2", "subaddielink_entrypoint_3", "subaddielink_entrypoint_4", "subaddiefind:subaddiefind_entrypoint_8", "func_801067C4", "func_8010682C", "func_80106790", "vector_at", "vector_size", "rare_memcpy", "func_808008C0_chflamer"]
+stubs = [
+  { callee = "_subaddievolume_entrypoint_0", args = ["ptr", { out = "f32[60]", range = [-300.0, 300.0], special = [0.0] }, "i32", "i32", { out = "i32" }], returns = "i32", value = "random_bool", per_call = 8 },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "victim", type = "Actor*" },
+]
+b10 = "A point or a position just above the smallest normal float gives a relative point that is a subnormal: the console flushes it to zero where the port's conversion to a halfword traps (B-10, docs/DEVIATIONS.md section 5); the points are samples of a victim's surface and the positions are world coordinates, never within 10^-37 of zero but for the exact zero, which stays a special."
+notes = "While fewer flames than wanted, the victim's volume gives points to put them on; the answer is the number of batches asked."
+
+[[function]]
+original = "func_808008C0_chflamer"
+rust = "add_flamer_flame"
+allow = ["func_800EE7F8", "func_800EE88C", "func_800EE940", "func_800EF04C", "func_800EFC7C", "func_800EFB24", "func_800EF368", "func_800EF3DC", "func_800F10B4", "func_800F1574", "func_800EF334", "func_800F1418", "func_800F2F60", "func_800EFA4C", "func_8001395C", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0", "sqrtf", "func_800DC128", "func_800DC178", "func_800DC298", "func_800DC0C0", "func_800DC090", "func_800D8FF8", "func_800D9078", "func_80100094", "func_8001B798", "subaddielink_entrypoint_0", "subaddielink_entrypoint_1", "subaddielink_entrypoint_2", "subaddielink_entrypoint_3", "subaddielink_entrypoint_4", "subaddiefind:subaddiefind_entrypoint_8", "func_801067C4", "func_8010682C", "func_80106790", "vector_at", "vector_size", "rare_memcpy"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "point", type = "Points*" },
+]
+notes = "One flame at a point, when fewer than wanted: a rise speed, a size and a flip drawn, the point relative to the flamer."
+
+[[function]]
+original = "func_8080098C_chflamer"
+rust = "update_flamer_sound"
+allow = []
+stubs = [
+  { callee = "_subaddieaudioloop_entrypoint_5", args = ["ptr", "f32[3]", "i32", "i32", "ptr"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The loop sound at the flamer."
+
+[[function]]
+original = "func_808009C0_chflamer"
+rust = "update_flamer_light"
+allow = ["func_800EE7F8", "func_800EE88C", "func_800EE940", "func_800EF04C", "func_800EFC7C", "func_800EFB24", "func_800EF368", "func_800EF3DC", "func_800F10B4", "func_800F1574", "func_800EF334", "func_800F1418", "func_800F2F60", "func_800EFA4C", "func_8001395C", "func_800137F4", "func_800137AC", "func_80013788", "func_800137C4", "func_80013818", "func_800138BC", "func_800136D0", "sqrtf", "func_800DC128", "func_800DC178", "func_800DC298", "func_800DC0C0", "func_800DC090", "func_800D8FF8", "func_800D9078", "func_80100094", "func_8001B798", "subaddielink_entrypoint_0", "subaddielink_entrypoint_1", "subaddielink_entrypoint_2", "subaddielink_entrypoint_3", "subaddielink_entrypoint_4", "subaddiefind:subaddiefind_entrypoint_8", "func_801067C4", "func_8010682C", "func_80106790", "vector_at", "vector_size", "rare_memcpy"]
+stubs = [
+  { callee = "func_80103F38", args = ["ptr", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0] }], returns = "f32", value = "random" },
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8E84", args = ["i32", "i32[3]"] },
+  { callee = "func_800C8E54", args = ["i32", "f32", "f32"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "victim", type = "Actor*" },
+]
+notes = "The light follows the victim's sphere (three quarters of its radius) or stays; it is set while it may be seen and flickers."
