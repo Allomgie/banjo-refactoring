@@ -132,24 +132,7 @@ use bt_render::model::settings::{GeometryTable, ModelPointsHandle};
 /// the scene knows.
 pub use crate::world::mesh_fx::vp::VertexEffects;
 
-/// One section of the map (4d L7 `scene_map_sections`, its `MapSection`).
-/// **Provisional declaration of wave 4b's step K0-world** (R-leaf): the
-/// owner is 4d's leaf, which gives the record its fields; the root only
-/// counts the records.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct MapSection {}
-
-/// The map sections' state (`MapModel` +0x68 to +0x83; 4d L7
-/// `scene_map_sections`). **Provisional declaration** (R-leaf, P4-04:
-/// Q-4dL7-7, Q-4dL7-26): the owner is 4d's leaf, which completes it. Wave
-/// 4b's step K0-D declared it empty; step K0-world added `records`, which
-/// the root's `func_800BE9B0` and `func_800BF3E4` read through their count
-/// (`MapModel` +0x77, the plan's `sections.records.len() as u8`).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct MapSections {
-    /// +0x68, count +0x77.
-    pub records: Vec<MapSection>,
-}
+pub use super::map_sections::{MapSection, MapSections};
 
 /// T5 \[fixed\]. One of the two models of a map (0x2C bytes of `D_801285B0`).
 #[derive(Clone, Debug, Default, PartialEq)]
