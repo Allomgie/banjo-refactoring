@@ -1785,10 +1785,10 @@ summary = "Banjo-Kazooie flight state family: take-off from a flight pad, free f
 confidence = "high"
 evidence = "Ten BsScript tables bsbfly_entrypoint_0..9; uses overlays/ba/fly.c (_bafly_entrypoint_1..20, kazfly block), _baboost_* (boost), _bastatemem_entrypoint_0/1, _chusefeather_entrypoint_1 (consume red feather), _ncbadive_entrypoint_4 and _ncbafly_entrypoint_5 (camera), _basudie_entrypoint_0/1 + _ncbadie_entrypoint_3 (die), _badust_entrypoint_5/9, _bamotor_entrypoint_1; move-used flag func_800C6DA0(0x44); anims 0x38/0x3E/0x43/0x45/0xD2; sfx 0x40D/0x439/0x4437. Abilities FLAG_0F6_ABILITY_BK_FLYING / FLAG_0EE_ABILITY_BK_BEAK_BOMB."
 merge_with = []
-rust_notes = "Enum FlightState (TakeOff, Fly, BeakBomb, BombCrash, Land, Die, Drone...) with one impl per table; the kazfly block (PlayerState->kazfly) becomes a FlightState struct owned by the player::movement fly subsystem."
+rust_notes = "All 52 functions are ported in bt_game_core::actors::player::states::fly over the narrow trait FlightStateServices beside the attack, flap and flight-helper services (AttackServices, FlightServices, FlightWorld): the shared session enter/exit and movement set-up, the take-off, the fly state (queued flap, boost, climb, beak-bomb request), the beak bomb (dive phase, aim, steer, contact state), the recovery, the crash (dust ring, sounds, tumble, dying), the bonk, the flight hit, the bounce, the locked and the drone state, the family's interrupt answer, and the ten state-hook rows with their getters. The flight's memory (the 'kazfly' block at +0x188) is FlightMemory in states::memory (T12: countdown, dive start and direction, queued flap); the scratch words +0x15C (pending boost) and +0x160 (phase) are views over the state scratch. The literals that differ from Kazooie's flight sit in the constant FlightProfile::BANJO_KAZOOIE. Specs fly.toml, 0 mismatches."
 asm_only = []
 open_questions = "Unresolved calls _bafly_entrypoint_11, func_800136E4, mlAbsF (asm or not yet decompiled elsewhere); exact assignment of each of the 10 tables to a named state is inferred from animations and transitions."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

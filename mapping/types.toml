@@ -32132,3 +32132,75 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The literals in which the two dives from the surface differ: the descent's end point, the raise speed, the swim decay and the swim's end point. The pair's dive is the one constant of the unit; Banjo's alone lives in the banjo swim unit."
+
+# Wave 4d, unit s3/fly (TU overlays/bs/bfly.c): the literal groups of the Banjo-Kazooie flight states and the phases of the dive, the climb, the crash and the recovery.
+
+[[type]]
+name = "FlightTuning"
+module = "bt_game::actors::player::states::fly"
+kind = "struct"
+size = 0xC
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The speeds of the flight's start and climb in which Banjo-Kazooie's flight differs from Kazooie's: the speed the flight starts at, its terminal velocity and what a boost's count is multiplied by while the player climbs. Part of the profile constant of the unit."
+
+[[type]]
+name = "DiveEnds"
+module = "bt_game::actors::player::states::fly"
+kind = "struct"
+size = 0x18
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Where a beak bomb ends: the states of the recovery (let go or out of time), the plunge (in water), the bounce (the floor's flag 8 or surface bit 0x80), the bonk and the knocked-out state of a hard hit (with and without health left) and the crash of a soft hit. The literals of the dive's contact test (`func_80800D80_bsbfly`)."
+
+[[type]]
+name = "FlightProfile"
+module = "bt_game::actors::player::states::fly"
+kind = "struct"
+size = 0x88
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The literals in which the Banjo-Kazooie flight states differ from Kazooie's: the animations, durations and sounds of the take-off, the fly state, the dive, the recovery, the crash and the get-up, the states a first-person aim carries over, the particle script of the sparkle and the groups FlightTuning and DiveEnds. One constant (BANJO_KAZOOIE) in this unit; the Kazooie flight unit supplies its own."
+
+[[type]]
+name = "DivePhase"
+module = "bt_game::actors::player::states::fly"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The beak bomb's phase (the word at +0x160 while the dive runs): Ending (0), Aiming (1: the aim and the launch at 4200 with the dive camera), Diving (2) and Holding (3). The original stores the number; another number does nothing but let the update decide the state."
+
+[[type]]
+name = "ClimbPhase"
+module = "bt_game::actors::player::states::fly"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The fly state's climb (the word at +0x160 while the player flies): Gliding (0) or Climbing (1). The original stores the number; another number has no arm in the switch."
+
+[[type]]
+name = "CrashPhase"
+module = "bt_game::actors::player::states::fly"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The crash's phase (the word at +0x160 while the player crashes): Tumbling (0), GettingUp (1) or Dying (2). The original stores the number; another number has no arm in the switch."
+
+[[type]]
+name = "RecoveryPhase"
+module = "bt_game::actors::player::states::fly"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The recovery's phase (the word at +0x160 while the player recovers from a dive): Falling (0) or Landing (1). The original stores the number; another number has no arm in the switch."

@@ -21,13 +21,47 @@ pub enum StateMemory {
     Van(VanMemory),
 }
 
-/// T12. The flight families' memory (0x20 bytes). The fields are group S3's; found so far:
+/// T12. The flight families' memory (0x20 bytes; `bs/bfly.c`, `bs/kaz/fly.c`; plan 4d/s3/fly.md T1).
+/// The allocation leaves the block uninitialised; every reader follows a writer in the same
+/// session, so the default stands for it \[A\].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FlightMemory {
-    pub flap_cooldown: f32,    // +0x00
-    pub unknown_04: [u8; 0xC], // +0x04 to +0x0F
-    pub dive_direction: Vec3,  // +0x10
-    pub flap_queued: u8,       // +0x1C
+    /// +0x00 [O3: two views, the fly state's beak bomb cooldown and the recovery's hover time].
+    pub countdown: f32,
+    /// +0x04: where the beak bomb started.
+    pub dive_start: Vec3,
+    /// +0x10: the beak bomb's direction (a unit vector).
+    pub dive_direction: Vec3,
+    /// +0x1C [O1: the writers store 0 and 1]: a flap A queued during a climb.
+    pub flap_queued: u8,
+    // +0x1D to +0x1F: padding [O10].
+}
+
+impl StateMemory {
+    /// The flight view of the block. The original reads the block as its own layout whatever it
+    /// holds; every reader runs inside the session that allocated it \[A\].
+    ///
+    /// # Panics
+    ///
+    /// If the block is another family's.
+    pub fn flight(&self) -> &FlightMemory {
+        match self {
+            StateMemory::Flight(memory) => memory,
+            other => panic!("the flight's memory is read from {other:?}"),
+        }
+    }
+
+    /// As [`StateMemory::flight`], to write.
+    ///
+    /// # Panics
+    ///
+    /// If the block is another family's.
+    pub fn flight_mut(&mut self) -> &mut FlightMemory {
+        match self {
+            StateMemory::Flight(memory) => memory,
+            other => panic!("the flight's memory is written in {other:?}"),
+        }
+    }
 }
 
 /// T13. The vanish mode's memory (0x1C bytes). The fields are group S1's; found so far:
