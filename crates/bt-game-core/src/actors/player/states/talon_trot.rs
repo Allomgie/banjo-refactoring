@@ -2,9 +2,9 @@
 //! on Kazooie's legs. This file holds the TU's helpers (the values picked by the shoes worn, the speeds
 //! and durations, the trot's session, the interrupt handlers, the decision helpers and the footsteps),
 //! the scratch views and the narrow service traits; [`movement`] holds the seven movement states (0x14,
-//! 0x15, 0x16, 8, 0x17, 0x45 and 0x71) and their getters. The TU's other 32 functions (the wonderwing,
-//! the rest, the claw clamber and the springy step's states) are the next unit's: `shoes` and
-//! `situations` stay empty here.
+//! 0x15, 0x16, 8, 0x17, 0x45 and 0x71) and their getters. The TU's other 32 functions are the second
+//! unit's: [`situations`] holds the rest (0x79), the knocked-back state (0x7B) and the drone (0x9A), and
+//! [`shoes`] the springy step shoes' jump (0x9C) and the claw clamber boots' states (0x95, 0x17C, 0x17B).
 //!
 //! The shape is wave 4d's family pattern (INTERFACE §4.1, §5.3): the hooks are `<state>_<script>`
 //! functions over the family's bounds, the state table's getters are `<state>_hook` (a `match` over
@@ -57,6 +57,24 @@ pub use movement::{
     talon_trot_slide_interrupt, talon_trot_slide_update, talon_trot_start_interrupt,
     talon_trot_update, talon_trot_walk_enter, talon_trot_walk_exit, talon_trot_walk_hook,
     talon_trot_walk_update,
+};
+
+pub use shoes::{
+    TalonTrotShoesBounds, TalonTrotShoesServices, claw_clamber_idle_enter, claw_clamber_idle_exit,
+    claw_clamber_idle_hook, claw_clamber_idle_update, claw_clamber_jump_enter,
+    claw_clamber_jump_exit, claw_clamber_jump_hook, claw_clamber_jump_update,
+    claw_clamber_walk_enter, claw_clamber_walk_exit, claw_clamber_walk_hook,
+    claw_clamber_walk_update, enter_claw_clamber_session, leave_claw_clamber_session,
+    set_clamber_jump_phase, set_springy_jump_phase, springy_step_jump_enter,
+    springy_step_jump_exit, springy_step_jump_hook, springy_step_jump_interrupt,
+    springy_step_jump_update,
+};
+pub use situations::{
+    TalonTrotSituationBounds, TalonTrotSituations, play_trot_idle_loop, talon_trot_drone_enter,
+    talon_trot_drone_exit, talon_trot_drone_hook, talon_trot_drone_interrupt,
+    talon_trot_drone_update, talon_trot_knocked_enter, talon_trot_knocked_exit,
+    talon_trot_knocked_hook, talon_trot_knocked_interrupt, talon_trot_knocked_update,
+    talon_trot_rest_enter, talon_trot_rest_exit, talon_trot_rest_hook, talon_trot_rest_update,
 };
 
 use crate::actors::framework::world::EngineWorld;
@@ -728,5 +746,7 @@ fn frame_delta<W: EngineWorld>(world: &W) -> f32 {
     world.frame_time().delta()
 }
 
+#[cfg(test)]
+pub(crate) mod test_world;
 #[cfg(test)]
 mod tests;

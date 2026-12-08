@@ -12,6 +12,7 @@
 //! part ("talon trot: the slide's floor normal has no horizontal part"): the original reads an angle it
 //! never wrote. The slide only reads the normal on a steep floor, where it has one.
 
+use super::situations::play_trot_idle_loop;
 use super::{
     FALL_DAMAGE_STATE, FALL_STATE, FEATHERY_FLAP_STATE, JUMP_BUTTON, RAT_A_TAT_RAP_STATE,
     STAND_STATE, TalonTrotBounds, WALK_STATE, WATER_LANDING_STATE, apply_trot_speed, by_shoes,
@@ -38,7 +39,7 @@ const SLIDE_SPEED: f32 = 220.0;
 
 /// The state table's row of a state (the getter's `match`): the exit, the enter, the update and the
 /// interrupt hook.
-fn row<W: TalonTrotBounds>(
+pub(super) fn row<W: TalonTrotBounds>(
     script: StateScript,
     exit: StateHook<W>,
     enter: StateHook<W>,
@@ -127,18 +128,7 @@ pub fn talon_trot_start_interrupt<W: TalonTrotBounds>(world: &mut W, player: Pla
 /// step shoes first), the modes, the speed 0 and the session.
 #[doc(alias = "bsbtrot_entrypoint_4")]
 pub fn talon_trot_idle_enter<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot) {
-    let (animation, duration) = if shoes_are(world, player, ShoesMode::SPRINGY_STEP_SHOES) {
-        (0x29B, 1.3)
-    } else if shoes_are(world, player, ShoesMode::CLAW_CLAMBER_BOOTS) {
-        (0x86, 1.3)
-    } else {
-        (0x26, 1.2)
-    };
-    let settings = *world.animation_settings();
-    world
-        .player_mut(player)
-        .animation
-        .play_loop_smooth(&settings, animation, duration);
+    play_trot_idle_loop(world, player);
     world.set_modes(
         player,
         PlayerAnimUpdateMode::NORMAL,
