@@ -32110,3 +32110,25 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "Which of the three Jolly Roger's Lagoon parts (top, middle, bottom) a set-up or a frame hook belongs to: the port's form of the resident stubs `_gcmapsects_lagoon{top,mid,bot}_entrypoint_0` (the set-ups) and `_1` (the hooks) of wave 5."
+
+# Wave 4d, unit s3/swim_underwater (TU overlays/bs/wim.c): the two literal groups of the dive states.
+
+[[type]]
+name = "BubbleBox"
+module = "bt_game::actors::player::states::swim_underwater"
+kind = "struct"
+size = 0x18
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The velocity box of the bubbles the dive states spawn above the player: the low and the high corner (three integers each). Two constants: the rising bubbles of the fast stroke, the hurt and the drowning, and the plunge's small ones."
+
+[[type]]
+name = "SurfaceDive"
+module = "bt_game::actors::player::states::swim_underwater"
+kind = "struct"
+size = 0x10
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The literals in which the two dives from the surface differ: the descent's end point, the raise speed, the swim decay and the swim's end point. The pair's dive is the one constant of the unit; Banjo's alone lives in the banjo swim unit."

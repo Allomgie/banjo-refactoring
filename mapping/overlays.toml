@@ -4036,10 +4036,10 @@ summary = "Underwater swimming states of Banjo & Kazooie (bsbswim, 'b-swim'): id
 confidence = "medium"
 evidence = "All enters call func_80800030 which calls _baswim_entrypoint_5/6 and _baairbar_entrypoint_0 (air bar = underwater); exits return to 0x2B (swim idle) or 1 when !player_inWater. Dive marks ability 0x3F (1EA0690 ability_flags). Drown uses _basudie_entrypoint_0/1 and _ncbadie_entrypoint_3. Split-up sets transformation 10 (TRANSFORM_A_BANJO) and calls _baduo_entrypoint_21. Locked uses func_8009CC68 (core2/1E76500 player_lock_request_stack). Not world-bound: swimming exists in every water level."
 merge_with = ["overlays/ba/swim.c"]
-rust_notes = "Enum `UnderwaterState` with one variant per entrypoint, implementing the PlayerState trait. Per-state scratch bytes at PlayerState+0x15C..0x167 and +0x178 become variant fields. The 3-way 'stroke result' from _baswim_entrypoint_3 (0 none, 1 A, 2 B, 3 slow) should become an enum. Literal float bit patterns passed as ints are decomp artefacts."
+rust_notes = "Enum `UnderwaterState` with one variant per entrypoint, implementing the PlayerState trait. Per-state scratch bytes at PlayerState+0x15C..0x167 and +0x178 become variant fields. The 3-way 'stroke result' from _baswim_entrypoint_3 (0 none, 1 A, 2 B, 3 slow) should become an enum. Literal float bit patterns passed as ints are decomp artefacts. Wave 4d, unit s3/swim_underwater: all 65 functions are ported in bt_game_core::actors::player::states::swim_underwater and its fifteen submodules (idle, paddle, fast, glide, hurt, spin, bounce, dive, drown, locked, plunge, drone, split_up, wait, pose) over the narrow trait DiveServices beside the Kazooie services; the fifteen state-hook rows and their getters, the shared session enter/exit, the dive scratch bytes (+0x164 to +0x167) and the plunge speed (+0x178); specs swim_underwater_dive_{core,strokes,hit,surface,drown,split}.toml, 0 mismatches."
 asm_only = []
 open_questions = "Names of states 13 (wait) and 14 (pose, anim 0x136) are guesses; state 9 vs 13 may both be cutscene/lock variants. Whether func_808018EC is state 12's interrupt handler or state 11's is inferred from layout only."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
