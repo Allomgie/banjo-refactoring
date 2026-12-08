@@ -31826,3 +31826,65 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The step of the pack's knockback spin (byte 0 of the state's scratch): leave, the spin and the settling to the end yaw. A byte beyond the three runs no arm."
+
+# Wave 4d, unit t3/golden_goliath (TUs overlays/bs/statue.c and overlays/ch/gold/statue.c): the phases, the statue's states and the symbols of its ROM data.
+
+[[type]]
+name = "GoliathJumpPhase"
+module = "bt_game::actors::transformations::golden_goliath"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The phase byte (+0x15C) of the Golden Goliath's jump: ended, crouch, rising, falling, stomp, landed. A byte beyond the six runs no arm."
+
+[[type]]
+name = "GoliathTimeoutPhase"
+module = "bt_game::actors::transformations::golden_goliath"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The phase byte (+0x15C) of the Golden Goliath's timeout: the dialog, the farewell, the end. A byte beyond the three runs no arm."
+
+[[type]]
+name = "StatueState"
+module = "bt_game::actors::transformations::golden_goliath::statue"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The golden statue's state (bits 10 to 15 of the territory word): waiting 1, awake 2, the spell the first time 3 and again 4, handing over 5, standing in 6, in a cutscene 7. Other values run no arm."
+
+[[type]]
+name = "StatueSound"
+module = "bt_game::actors::transformations::golden_goliath::statue"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The sound descriptions of the statue's spell, named by symbol (the descriptions are ROM data): three one-shot descriptions and the loop's two."
+
+[[type]]
+name = "StatueTimes"
+module = "bt_game::actors::transformations::golden_goliath::statue"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The statue's two lists of animation times, named by symbol (ROM data)."
+
+[[type]]
+name = "StatueVector"
+module = "bt_game::actors::transformations::golden_goliath::statue"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The statue's constant vectors (the rotation of the magic's points, the centres of the upper column, the sphere and the lower column), named by symbol (ROM data)."

@@ -3558,10 +3558,10 @@ summary = "Golden Goliath transformation (Mayahem Temple): enter/exit hooks that
 confidence = "high"
 evidence = "func_800CE8D8/func_800CE88C/func_800CEA84/func_800CEAA8/func_800CEAD0 with slot 2 = gameplay timer slots of core2/1EA78C0.c (subsystems::timers); overlays/ba/duo.c calls _bsstatue_entrypoint_1 (timer 75.0); TRANSFORM_E_GOLDENGOLIATH (include/transformations.h); spell target overlays/ch/gold/statue.c reads flag 0x9DF; _badialog_entrypoint_4(0x11E8); func_800A05DC (return point/respawn) and func_800FC660(0x17) (music); states 0xF8..0xFD."
 merge_with = []
-rust_notes = "Timer should be a TimerSlot handle from subsystems::timers; the kick choice compares the frame counter (func_8001211C) with the frame stored on interrupt 0x82 - model it as a 'kick target this frame' flag. Many hex-float literals and dropped args in the matching C."
+rust_notes = "Timer should be a TimerSlot handle from subsystems::timers; the kick choice compares the frame counter (func_8001211C) with the frame stored on interrupt 0x82 - model it as a 'kick target this frame' flag. Many hex-float literals and dropped args in the matching C. Wave 4d, unit t3/golden_goliath: all 50 functions are ported in bt_game_core::actors::transformations::golden_goliath (states drone 0xFE, jump 0xFB, kick 0xFC, rest 0x70, timeout 0xFD, return 0xF8, idle 0xF9, walk 0xFA, the session, the countdown in timer slot 2) over the narrow trait GoliathServices beside the T-Rex family's services; spec statue.toml, 0 mismatches."
 asm_only = []
 open_questions = "Exact role of interrupt 0x81 counting dialog 0x11E8 hits (unk164)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -9832,10 +9832,10 @@ summary = "The Golden Goliath statue in Mayahem Temple: when Mumbo casts the spe
 confidence = "high"
 evidence = "FLAG_57C_MAGIC_SUMMON_GOLDEN_GOLIATH, flags 0x9DE/0x9DF, func_8010D278() == 0xE (TRANSFORM_E_GOLDENGOLIATH in transformations.h), func_800F7D38(player, 0x3F, pos, yaw) (player party/state switch, 1ECE0B0), _chmumbopad_entrypoint_0(2), su/mumbofx entrypoints 0-24 (spell beams), _chglowbo_entrypoint_6, _sudeflect_entrypoint_1 (push player away), model 0x673, func_80101180(0x2B0, 0xBB, 2)."
 merge_with = ["overlays/ch/mumbo/pad.c", "overlays/su/mumbofx.c"]
-rust_notes = "The statue is the world-side half of the Golden Goliath form; the player-side movement lives in the matching bs overlays. Mumbo-spell targets share a pattern (pad id, mumbofx beams, flag) that can become a `MumboSpellTarget` trait implemented here and by the other spell targets."
+rust_notes = "Implements the shared MumboSpellTarget pattern. Wave 4d, unit t3/golden_goliath: all 8 functions are ported in bt_game_core::actors::transformations::golden_goliath::statue (the statue kind with id 0x163, its state arms, the Mumbo magic with 45 sparkles in block 1 and the descriptor getter); specs chgoldstatue.toml and chgoldstatue_descriptor.toml, 0 mismatches."
 asm_only = []
 open_questions = "Golden Goliath is a Mumbo spell, not a Humba Wumba transformation, but it uses transformation id 0xE; confirm transformations:: is the right parent (alternative: actors::npc::mumbo::spells::golden_goliath)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
