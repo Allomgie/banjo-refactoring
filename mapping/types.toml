@@ -31414,3 +31414,33 @@ rust_type = "f32"
 meaning = "The radius of the cull sphere (+0x34)."
 confidence = "high"
 evidence = "Read off the original's offsets; the oracle compares the whole block."
+
+[[type]]
+name = "TaxiUnloadStep"
+module = "bt_game::actors::player::states::taxi_pack"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The sub-state byte (+0x15C) of the unload state 0x129: leave, open, aim, drop, close; `from_byte` is `None` beyond the five."
+
+[[type]]
+name = "TaxiPickUpStep"
+module = "bt_game::actors::player::states::taxi_pack"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The sub-state byte (+0x15C) of the pick-up state 0x124 (the argument of func_80801600_bstaxi): leave, open, caught, missed, swallow, close; `from_byte` is `None` beyond the six."
+
+[[type]]
+name = "TaxiPackTables"
+module = "bt_game::actors::player::states::taxi_pack"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The overlay's ROM records the states read: the drop-off's three sound scripts (D_808020D0/F0/110_bstaxi) and the hover's particle script (D_80802140_bstaxi)."
