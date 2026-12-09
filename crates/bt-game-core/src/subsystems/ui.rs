@@ -234,7 +234,7 @@ pub struct CounterEntry {
     pub group: u8,
     /// +1: its style (the infobar's sub-type; L4's `InfobarItem`).
     pub style: u8,
-    /// +2: its variant (passed to the infobar on creation; L4's `InfobarStyle`).
+    /// +2: its variant (passed to the infobar on creation; L4's `InfobarStyleKind`).
     pub variant: u8,
     /// +3: a byte of the ROM's initial data no function reads; it travels
     /// with nothing (dropped: the table is not moved) \[O10\].
@@ -290,7 +290,7 @@ pub struct CounterSlot {
     pub wanted: u8,
     /// +0x11 \[O1\]: shown without its box (`func_800FAAB4`).
     pub hidden: u8,
-    /// +0x12: the variant it shows (L4's `InfobarStyle`).
+    /// +0x12: the variant it shows (L4's `InfobarStyleKind`).
     pub variant: u8,
     /// +0x14: the seconds until it slides out (below 0: never).
     pub timer: f32,
@@ -369,19 +369,14 @@ impl Default for Hud {
 /// (4b's step K0-D had declared it empty) and owns it.
 pub use pause_menu::PauseMenu;
 
-/// One counter's box on the screen, made by `_scinfobar_entrypoint_0`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L4 (`ui::pause_menu`, `ui::infobar`, `screen_text`);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Infobar {}
+/// One counter's box on the screen, made by `_scinfobar_entrypoint_0`: wave 4d's L4 `ui::infobar` completed the
+/// record (4b's step K0-D had declared it empty) and owns it, with the item.
+pub use infobar::{Infobar, InfobarItem};
 
 /// The dialog pictures' record (`screen_text` T3). **Provisional declaration of wave 4b's step K0-D** (owner: 4d L4 (`ui::pause_menu`, `ui::infobar`, `screen_text`);
 /// it completes it).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DialogPictures {}
-
-/// 4d L4: the infobar's item. **Provisional declaration of wave 4b's step K0-D**.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct InfobarItem(pub i16);
 
 /// 4d L4: the infobar's style. **Provisional declaration of wave 4b's step K0-D**.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

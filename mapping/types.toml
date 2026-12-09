@@ -22914,16 +22914,6 @@ confidence = "medium"
 summary = "T19 preferred. A group of slots a counter may take, in the order tried."
 
 [[type]]
-name = "Infobar"
-module = "bt_game::subsystems::ui"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "One counter's box on the screen, made by `_scinfobar_entrypoint_0`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L4 (`ui::pause_menu`, `ui::infobar`, `screen_text`); it completes it)."
-
-[[type]]
 name = "DialogPictures"
 module = "bt_game::subsystems::ui"
 kind = "struct"
@@ -22932,16 +22922,6 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The dialog pictures' record (`screen_text` T3). **Provisional declaration of wave 4b's step K0-D** (owner: 4d L4 (`ui::pause_menu`, `ui::infobar`, `screen_text`); it completes it)."
-
-[[type]]
-name = "InfobarItem"
-module = "bt_game::subsystems::ui"
-kind = "newtype"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "4d L4: the infobar's item. **Provisional declaration of wave 4b's step K0-D**."
 
 [[type]]
 name = "InfobarStyle"
@@ -32204,3 +32184,265 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The recovery's phase (the word at +0x160 while the player recovers from a dive): Falling (0) or Landing (1). The original stores the number; another number has no arm in the switch."
+
+# Wave 4d, unit l4/infobar: the module `bt_game::subsystems::ui::infobar`. `Infobar` and `InfobarItem` replace the provisional entries of wave 4b (module `ui` before). `InfobarStyle` (the raw newtype of ui.rs) is untouched; the module's style enum is `InfobarStyleKind` (plan deviation: the plan's name was `InfobarStyle`).
+
+[[type]]
+name = "Infobar"
+module = "bt_game::subsystems::ui::infobar"
+kind = "struct"
+size = 0x34
+origin = ["src/overlays/sc/infobar.c:InfoBar"]
+source = "decomp"
+confidence = "high"
+summary = "One counter's box on the screen (0x34 bytes in the original, made by `_scinfobar_entrypoint_0`): the slide state, the side, the item and the next item, the slide length, tint, scale and position, the style, the value, maximum and extra, the deferred value, maximum and style, and the icon animator."
+
+[[type.field]]
+offset = 0x00
+name = "state"
+c_name = "-"
+rust_type = "BarState"
+meaning = "Slide state 0x64..0x67."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x01
+name = "side"
+c_name = "-"
+rust_type = "u8"
+meaning = "Side of the screen."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x02
+name = "swap_after"
+c_name = "-"
+rust_type = "Option<BarState>"
+meaning = "State to enter once the item swap finishes (0 = none)."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x03
+name = "unread"
+c_name = "-"
+rust_type = "bool"
+meaning = "Unread flag."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x04
+name = "item"
+c_name = "-"
+rust_type = "InfobarItem"
+meaning = "Shown item."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x06
+name = "next_item"
+c_name = "-"
+rust_type = "Option<InfobarItem>"
+meaning = "Item to swap to (-1 = none)."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x08
+name = "slide_length"
+c_name = "-"
+rust_type = "i16"
+meaning = "Slide length in frames."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x0A
+name = "tint"
+c_name = "-"
+rust_type = "Tint"
+meaning = "Tint index."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x0C
+name = "scale"
+c_name = "-"
+rust_type = "f32"
+meaning = "Box scale."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x10
+name = "unread_scale"
+c_name = "-"
+rust_type = "f32"
+meaning = "Derived from slide length and scale."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x14
+name = "slide"
+c_name = "-"
+rust_type = "f32"
+meaning = "Slide position."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x18
+name = "slide_speed"
+c_name = "-"
+rust_type = "f32"
+meaning = "250 / slide length."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x1C
+name = "style"
+c_name = "-"
+rust_type = "InfobarStyleKind"
+meaning = "Style."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x20
+name = "value"
+c_name = "-"
+rust_type = "i32"
+meaning = "Counter value."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x24
+name = "max"
+c_name = "-"
+rust_type = "i32"
+meaning = "Counter maximum."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x28
+name = "extra"
+c_name = "-"
+rust_type = "i32"
+meaning = "Extra word (an int or a float, by style)."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x2C
+name = "deferred_value"
+c_name = "-"
+rust_type = "i16"
+meaning = "Value applied after the swap."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x2E
+name = "deferred_max"
+c_name = "-"
+rust_type = "i16"
+meaning = "Maximum applied after the swap."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x30
+name = "deferred_style"
+c_name = "-"
+rust_type = "InfobarStyleKind"
+meaning = "Style applied after the swap."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type.field]]
+offset = 0x32
+name = "icon"
+c_name = "-"
+rust_type = "Option<AnimatorId>"
+meaning = "Icon animator id."
+confidence = "medium"
+evidence = "overlays/sc/infobar.c"
+
+[[type]]
+name = "InfobarItem"
+module = "bt_game::subsystems::ui::infobar"
+kind = "newtype"
+size = 2
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The item a box shows (an index into the 99-row icon table, signed 16 bits; -1 is no item in the next-item field)."
+
+[[type]]
+name = "BarState"
+module = "bt_game::subsystems::ui::infobar"
+kind = "enum"
+size = 1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The slide state of the box: hidden (0x64), opening (0x65), shown (0x66), closing (0x67)."
+
+[[type]]
+name = "Tint"
+module = "bt_game::subsystems::ui::infobar"
+kind = "enum"
+size = 1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The three colours a box is tinted with (the byte at +0xA of the record)."
+
+[[type]]
+name = "InfobarStyleKind"
+module = "bt_game::subsystems::ui::infobar"
+kind = "enum"
+size = 1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The nine styles of the style table (D_80800D54): each selects the draw and width code of `sc/custom*.c`, `ch/honeyb.c` entry point 2 or the icon row, and a scale."
+
+[[type]]
+name = "InfobarIconRow"
+module = "bt_game::subsystems::ui::infobar"
+kind = "struct"
+size = 12
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One row of the 99-row icon table (12 bytes in the ROM): icon, offset, draw scale, mirroring, animation scale (15-bit signed) and the animation keys."
+
+[[type]]
+name = "InfobarAnimationKeysRef"
+module = "bt_game::subsystems::ui::infobar"
+kind = "newtype"
+size = 4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The address of an icon's animation keys (a ROM pointer in the icon table)."
+
+[[type]]
+name = "InfobarTables"
+module = "bt_game::subsystems::ui::infobar"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM tables the box reads, given by the world: the icon table, the nine style scales and the fixed text of the 'lots' counter. Never stored in the repository."
