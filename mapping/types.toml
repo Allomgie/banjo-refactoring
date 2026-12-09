@@ -3104,45 +3104,6 @@ confidence = "medium"
 evidence = "agent pass S3b, from the usages"
 
 [[type]]
-name = "KazooieFlightState"
-naming = "provisional"
-module = "bt_game::actors::player::states::kazooie::fly"
-kind = "struct"
-size = 0x1D
-origin = ["src/overlays/bs/kaz/fly.h:BsKazFly"]
-source = "decomp"
-confidence = "low"
-summary = "Per-player data block for the solo Kazooie flight state: one scalar, two three-component float vectors, and one trailing byte. The dossier has no usages, so the role of each field is unknown. Evidence: Only the definition is present in the dossier (size 29). The name comes from the fly overlay the struct is declared in. No reads or writes are visible. (agent pass S3b). Checked by the verifier (confirmed)."
-
-[[type.field]]
-offset = 0x00
-name = "scalar"
-meaning = "Single f32 value of unknown role."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x04
-name = "vectorA"
-meaning = "Three f32 values (0x4 to 0x10) forming a vector of unknown role, possibly a velocity or direction."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x10
-name = "vectorB"
-meaning = "Three f32 values (0x10 to 0x1C) forming a second vector of unknown role."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x1C
-name = "flag"
-meaning = "One byte of unknown role, probably a flag or small counter."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type]]
 name = "ClockworkMouseState"
 naming = "provisional"
 module = "bt_game::subsystems::minigame::canary_mary_race::cloud_cuckooland"
@@ -32560,3 +32521,15 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "What the player's record tells a camera that follows a thrust or a swim: the speed of the movement, the player's pitch and its yaw (the three getters the original reads from one record lookup)."
+
+# Wave 4d, unit s3/kazooie_fly (TU overlays/bs/kaz/fly.c): the flight's state memory, shared with bs/bfly.c. The provisional KazooieFlightState entry (origin BsKazFly) is superseded by it and is removed by the integration.
+
+[[type]]
+name = "FlightMemory"
+module = "bt_game::actors::player::states::memory"
+kind = "struct"
+size = 0x20
+origin = ["src/overlays/bs/kaz/fly.h:BsKazFly", "src/overlays/bs/bfly.c:FlyState561"]
+source = "decomp"
+confidence = "high"
+summary = "The 0x20-byte block of the flight family (state class 9) that the state holds while the session lasts: the beak bomb's cooldown or the recovery's hover time (one slot, two views), the point where the dive started, its direction (a unit vector) and the flap queued during a climb. Banjo-Kazooie's flight (`bs/bfly.c`, its private FlyState561) and Kazooie's solo flight (`bs/kaz/fly.c`, BsKazFly) use the same layout."

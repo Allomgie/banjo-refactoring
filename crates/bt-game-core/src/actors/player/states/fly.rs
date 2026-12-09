@@ -422,7 +422,7 @@ pub fn set_phase_word(scratch: &mut StateScratch, value: u32) {
 }
 
 /// The flight memory of the running session.
-fn memory<W: PlayersState>(world: &mut W, player: PlayerSlot) -> &mut FlightMemory {
+pub(super) fn memory<W: PlayersState>(world: &mut W, player: PlayerSlot) -> &mut FlightMemory {
     world
         .player_mut(player)
         .state_memory
@@ -431,24 +431,24 @@ fn memory<W: PlayersState>(world: &mut W, player: PlayerSlot) -> &mut FlightMemo
         .flight_mut()
 }
 
-fn phase_of<W: PlayersState>(world: &W, player: PlayerSlot) -> u32 {
+pub(super) fn phase_of<W: PlayersState>(world: &W, player: PlayerSlot) -> u32 {
     phase_word(&world.player(player).scratch)
 }
 
-fn set_phase<W: PlayersState>(world: &mut W, player: PlayerSlot, value: u32) {
+pub(super) fn set_phase<W: PlayersState>(world: &mut W, player: PlayerSlot, value: u32) {
     set_phase_word(&mut world.player_mut(player).scratch, value);
 }
 
 /// The original's `anctrl_isAt` on the player's controller.
-fn animation_at<W: PlayersState>(world: &W, player: PlayerSlot, mark: f32) -> bool {
+pub(super) fn animation_at<W: PlayersState>(world: &W, player: PlayerSlot, mark: f32) -> bool {
     world.player(player).animation.controller().has_passed(mark)
 }
 
-fn set_state<W: FlightBounds>(world: &mut W, player: PlayerSlot, state: PlayerStateId) {
+pub(super) fn set_state<W: FlightBounds>(world: &mut W, player: PlayerSlot, state: PlayerStateId) {
     <W as AttackServices>::set_state(world, player, state);
 }
 
-fn set_modes<W: FlightBounds>(
+pub(super) fn set_modes<W: FlightBounds>(
     world: &mut W,
     player: PlayerSlot,
     animation: i32,
@@ -498,7 +498,7 @@ const DEATH_TIMER: StepTimerId = StepTimerId(0);
 /// The ability the take-off uses up.
 const TAKE_OFF_ABILITY: crate::actors::player::AbilityId = crate::actors::player::AbilityId(0x44);
 /// The interrupts the flight answers.
-const JIGGY_DANCE_REQUEST: InterruptId = InterruptId(9);
+pub(super) const JIGGY_DANCE_REQUEST: InterruptId = InterruptId(9);
 const UPDRAFT: InterruptId = InterruptId(0x18);
 
 // -------------------------------------------------------------------- the session (shared)

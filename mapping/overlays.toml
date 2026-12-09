@@ -2740,10 +2740,9 @@ summary = "Solo Kazooie flight state family: take-off (launch at 1600), free fli
 confidence = "high"
 evidence = "Ten handler-table getters (entrypoints 0-9). _bastatemem_entrypoint_0(self, 0x20) is the kazfly block. Take-off uses ASSET_AB anim and velocity 1600 then goes to 0x162, and marks first use of ability 0x44. Flight uses ASSET_AA anim, target speed 800, gravity -300 and terminal velocity -50, _bafly_entrypoint_8/9/10/11/19/20/21, _baboost_1/2/3/4/5, and _chusefeather_entrypoint_1 (red feathers). B with func_8008D0E0 leads to 0x174 (beak bomb). The bomb uses ASSET_29D/29E anims, _bafly_entrypoint_1 aiming, the _ncbadive/_ncbafly camera, sfx 0x442E/0x4437, and collision checks through func_8009650C/func_80096628 (1E6F080), giving 0x173/0x176/0x177/0x101 and damage -1 (func_800A17A8). The crash state calls _bssplat_entrypoint_0 when the previous state was 0xE0, plus _basudie and _ncbadie when health is 0 (func_800A1718). The exit hook sets baflags 0x2F/0x30 from _bafpctrl for airborne egg aiming."
 merge_with = []
-rust_notes = "One module with ~10 PlayerState impls. Shared fly enter/exit (func_80800128/80800188 guarded by func_8009E77C/func_8009E74C(self, 9)) become a 'flight session' guard that survives the state changes within the family. The kazfly block becomes a struct in the family's state. Compare with bs/bfly.c (Banjo+Kazooie flight) to share code with the ba/fly subsystem."
+rust_notes = "One module with ~10 PlayerState impls. Shared fly enter/exit (func_80800128/80800188 guarded by func_8009E77C/func_8009E74C(self, 9)) become a 'flight session' guard that survives the state changes within the family. The kazfly block becomes a struct in the family's state. Compare with bs/bfly.c (Banjo+Kazooie flight) to share code with the ba/fly subsystem. Ported in `bt_game_core::actors::player::states::kazooie::fly` (wave 4d s3/kazooie_fly): all 51 functions, the ten state-hook rows with their getters (hooks over the shared helpers of `states::fly`, with Kazooie's literals in `FlightProfile::KAZOOIE`), the crash's hard landing as the one service of `KazooieFlightServices`; the kazfly block is `FlightMemory` of `states::memory`, shared with Banjo-Kazooie's flight. Spec kazooie_fly.toml, 0 mismatches."
 asm_only = []
-open_questions = "The exact meaning of groups 5-7 (bafly_entrypoint_13/14/15 with anims 0x11C/0x120: bump against wall vs. hurt in flight) and of the locked hover (func_8008E124) needs the ba/fly classification."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
