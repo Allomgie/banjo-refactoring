@@ -21846,36 +21846,6 @@ confidence = "medium"
 summary = "FirstPersonView: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
 
 [[type]]
-name = "ReservedWord"
-module = "bt_game::subsystems::camera::dynamic"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "ReservedWord: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
-
-[[type]]
-name = "DeathCamera"
-module = "bt_game::subsystems::camera::dynamic"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "DeathCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
-
-[[type]]
-name = "DiveCamera"
-module = "bt_game::subsystems::camera::dynamic"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "DiveCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
-
-[[type]]
 name = "DollyCamera"
 module = "bt_game::subsystems::camera::dynamic"
 kind = "struct"
@@ -32548,3 +32518,45 @@ rust_type = "f32"
 meaning = "The animation time a waiting row follows after."
 confidence = "medium"
 evidence = "bs/ride.c func_808002A0_bsride reads the row; the oracle compares the port against the original."
+
+# Wave 4d, unit l1/modes (TUs overlays/nc/ba/*.c): the components of the camera modes and the player's motion.
+
+[[type]]
+name = "ReservedWord"
+module = "bt_game::subsystems::camera::modes"
+kind = "struct"
+size = 4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A component word of the dynamic camera that nothing reads or writes (the size function of the climb, fly, swim and pivot components returns 4): kept for the adapter's layout of the camera block."
+
+[[type]]
+name = "DeathCamera"
+module = "bt_game::subsystems::camera::modes::death"
+kind = "struct"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Component 4 of the dynamic camera (4 bytes): the height that the death camera's look point is raised by and its pitch derives from (30 at the enter, set by `ncbadie_entrypoint_3`)."
+
+[[type]]
+name = "DiveCamera"
+module = "bt_game::subsystems::camera::modes::dive"
+kind = "struct"
+size = 0x10
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Component 6 of the dynamic camera (0x10 bytes): the dive's direction (normalised by `ncbadive_entrypoint_4`) and the time since the enter."
+
+[[type]]
+name = "ModePlayerMotion"
+module = "bt_game::subsystems::camera::modes"
+kind = "struct"
+size = 0xC
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What the player's record tells a camera that follows a thrust or a swim: the speed of the movement, the player's pitch and its yaw (the three getters the original reads from one record lookup)."

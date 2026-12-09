@@ -179,29 +179,17 @@ use bt_core::math::spatial::{look_rotation, segment_plane_crossing};
 use bt_core::math::trig::{normalize_degrees, normalize_degrees_signed};
 use bt_core::math::vec3::{self, Vec3};
 
+/// The leaf components `l1/modes` owns (the plan's T1 to T3; the dynamic camera's fields): re-exported here
+/// so that the camera's own path keeps its names.
+pub use super::modes::ReservedWord;
+pub use super::modes::death::DeathCamera;
+pub use super::modes::dive::DiveCamera;
+
 /// FirstPersonView: a leaf component of the dynamic camera (4d L1). **Provisional
 /// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
 /// owner is 4d's L1.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FirstPersonView {}
-
-/// ReservedWord: a leaf component of the dynamic camera (4d L1). **Provisional
-/// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
-/// owner is 4d's L1.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct ReservedWord {}
-
-/// DeathCamera: a leaf component of the dynamic camera (4d L1). **Provisional
-/// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
-/// owner is 4d's L1.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct DeathCamera {}
-
-/// DiveCamera: a leaf component of the dynamic camera (4d L1). **Provisional
-/// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
-/// owner is 4d's L1.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct DiveCamera {}
 
 /// DollyCamera: a leaf component of the dynamic camera (4d L1). **Provisional
 /// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
@@ -950,7 +938,10 @@ pub fn player_back_yaw<W: PlayerWorld + AppearanceWorld>(
 
 /// [`player_back_yaw`] by the player's slot, for the callers that hold the camera
 /// in the world (which cannot borrow the dynamic camera beside `&mut world`).
-fn back_yaw_of<W: PlayerWorld + AppearanceWorld>(world: &mut W, player: PlayerSlot) -> f32 {
+pub(super) fn back_yaw_of<W: PlayerWorld + AppearanceWorld>(
+    world: &mut W,
+    player: PlayerSlot,
+) -> f32 {
     match world.appearance_heading(player) {
         Some(heading) => heading - 180.0,
         None => world.yaw_of(player),
