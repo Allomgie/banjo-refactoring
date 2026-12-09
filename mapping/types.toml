@@ -32533,3 +32533,46 @@ origin = ["src/overlays/bs/kaz/fly.h:BsKazFly", "src/overlays/bs/bfly.c:FlyState
 source = "decomp"
 confidence = "high"
 summary = "The 0x20-byte block of the flight family (state class 9) that the state holds while the session lasts: the beak bomb's cooldown or the recovery's hover time (one slot, two views), the point where the dive started, its direction (a unit vector) and the flap queued during a climb. Banjo-Kazooie's flight (`bs/bfly.c`, its private FlyState561) and Kazooie's solo flight (`bs/kaz/fly.c`, BsKazFly) use the same layout."
+
+# Wave 4d, unit l1/node_db (bt_game::subsystems::camera::node_db).
+
+[[type]]
+name = "CameraNodeKind"
+module = "bt_game::subsystems::camera::node_db"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The kind byte of a camera node (1 to 8; 0 is a slot without a node): fixed position, place, dolly, settings, position spline, relative spline, spiral and timed spline. It is the first byte of a node's entry and picks the record layout of the kind's data."
+fields_note = "Port-only newtype over the byte (an open set of numbers: the table has room for kinds the game does not use)."
+
+[[type]]
+name = "CameraNodeField"
+module = "bt_game::subsystems::camera::node_db"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A field of a camera node's record (position, rotation, target, springs, speed, field of view, zoom, next node, distances, pitch range, number, zoom level, flags, roll factor, sway amount): the 17 resolvers of the original's field accessors as one enum, `field_offset` gives the field's place for each kind."
+fields_note = "Port-only enum: the original has one resolver function per field."
+
+[[type]]
+name = "CameraNodeDefaults"
+module = "bt_game::subsystems::camera::node_db"
+kind = "struct"
+size = 0xC
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "What a new node's defaults read from the overlay's data: the vector the node's position, rotation and target start as for the kinds that do not take the view's pose (three floats)."
+
+[[type.field]]
+offset = 0x00
+name = "vector"
+c_name = "D_80800630_cadbmgrDll"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The default vector (three floats, ROM content: named by its symbol only)."
+confidence = "medium"

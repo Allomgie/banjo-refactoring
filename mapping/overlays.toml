@@ -4133,12 +4133,11 @@ summary = "Typed field accessors for the current camera-database node: for each 
 confidence = "high"
 evidence = "Every resolver calls func_800A587C (node kind) and func_800A586C (node data) in core2/1E7EE40.c (camera_node_database); kinds 1..8 with per-kind offsets; vector copies via func_800EE7F8. Getters (even entrypoints) are used by nc/ba/dolly, nc/ba/fixpos, nc/ba/spiral, nc/pod/ucam, nc/fixposrot, ch/flysaucer, ch/quiz, ch/gameselect and core2/1E7D460; setters (odd) by ca/dbio and ca/dbmgrDll."
 merge_with = ["core2/1E7EE40.c", "overlays/ca/dbmgrDll.c", "overlays/ca/dbio.c"]
-rust_notes = "Replace raw offsets with `enum CameraNode { FixedPos{..}, Static{..}, Dolly{..}, Params{..}, Spiral{..}, ... }` (kinds 1-8) and Option-returning accessors (or match at the call site); the 'return 0 if kind lacks field' convention maps to Option. Field 28/29 is a flag word (set/clear/test bits) -> bitflags."
+rust_notes = "Replace raw offsets with `enum CameraNode { FixedPos{..}, Static{..}, Dolly{..}, Params{..}, Spiral{..}, ... }` (kinds 1-8) and Option-returning accessors (or match at the call site); the 'return 0 if kind lacks field' convention maps to Option. Field 28/29 is a flag word (set/clear/test bits) -> bitflags. Ported as `subsystems::camera::node_db` (wave 4d): `CameraNodeKind`, `CameraNodeField` and `field_offset` replace the 18 resolvers, and the 36 entry points are the typed getters and setters (an `Option` for a kind without the field)."
 asm_only = []
 open_questions = "Which kind number is which camera type: 1E7D460 lists 1 fixed-pos, 2 static, 3 dolly, 4 parameter override, 7 spiral; kinds 5, 6 and 8 are unnamed. Field semantics are inferred from defaults in dbmgrDll (1.75/3.75, 2.75/12, 150, 40, 1000, 1000)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera::node_db"
@@ -4156,12 +4155,11 @@ summary = "Parser for the camera database section of a map's setup file: reads t
 confidence = "high"
 evidence = "cadbio_entrypoint_0 is called only by overlays/gs/worldDll.c; it resets the db (func_800A5630), sets the asset id (func_800A5608) and loops over _gsmaker_entrypoint_16/19/20/21/24 (end test, read float, read float vector, read int, read s16) calling _cadbfunc_entrypoint_1..35 setters; func_800A58A8(a, b) selects/creates node (kind a, index b)."
 merge_with = ["core2/1E7EE40.c", "overlays/ca/dbfunc.c", "overlays/ca/dbmgrDll.c"]
-rust_notes = "A `CameraNode::parse(&mut LevelSetupReader)` (or serde-like tag match) building typed nodes directly instead of set-by-tag through accessors. Keep tag numbers as constants for the binary format."
+rust_notes = "A `CameraNode::parse(&mut LevelSetupReader)` (or serde-like tag match) building typed nodes directly instead of set-by-tag through accessors. Keep tag numbers as constants for the binary format. Ported as `node_db::read_node_records` and `load_camera_nodes` over a `Reader`; tag 1 is the node's slot and tag 2 its kind (the other way round than this TU's summary says), the tags stay as numbers in the tag chain."
 asm_only = []
 open_questions = "The binary parsing could alternatively live in bt_assets::level next to the gs/maker reader (see the open question on core2/1E7EE40); kept with the node db because it only fills node fields."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera::node_db"
@@ -4179,12 +4177,11 @@ summary = "Storage manager of the camera node database: allocates/frees the data
 confidence = "high"
 evidence = "All three entrypoints are called only from core2/1E7EE40.c (camera_node_database). Uses heap_alloc/heap_free (core1/heap.c) and func_8001B668/B710/B754/B798 (core1/1E32FE0 movable handle alloc/resize/free/deref) with per-kind stride func_800A57EC; func_808000F4 seeds defaults via the _cadbfunc setters (distance 150, speed 40, 1000/1000 limits, kind-specific flags)."
 merge_with = ["core2/1E7EE40.c", "overlays/ca/dbfunc.c", "overlays/ca/dbio.c"]
-rust_notes = "Handle-based resizable buffers + manual shifting become `Vec<CameraNode>` per kind (or one Vec<CameraNode> with an index table) and `Vec::insert`; the (kind, sub-index) byte table at +0x3C becomes Vec<(Kind, u8)>. Defaults become `Default` impls per node kind. Nothing here survives as memory management (see ARCHITECTURE §5)."
+rust_notes = "Handle-based resizable buffers + manual shifting become `Vec<CameraNode>` per kind (or one Vec<CameraNode> with an index table) and `Vec::insert`; the (kind, sub-index) byte table at +0x3C becomes Vec<(Kind, u8)>. Defaults become `Default` impls per node kind. Nothing here survives as memory management (see ARCHITECTURE §5). Ported as `node_db::create_database`, `free_database`, `insert_node`, `set_defaults` and the `NodeStorage` steps over the root's `NodeDatabase` (the kinds' records are byte `Vec`s)."
 asm_only = []
 open_questions = "Whether node insertion is used at runtime only while loading (via dbio) or also by a debug camera editor."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera::node_db"
