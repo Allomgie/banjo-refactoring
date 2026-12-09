@@ -6215,13 +6215,12 @@ summary = "Mayahem Temple Code Chamber controller: the podium/wall actor that ex
 confidence = "high"
 evidence = "FLAG_06A_FTT_MT_CODE_CHAMBER_PODIUM and FLAG_06B_FTT_CHEATO_CODE_CHAMBER_INSTRUCTIONS_GIVEN; ability test func_800C6E38(0x16) = flag 0x103 ABILITY_EGG_AIM; player put in a locked aiming state (func_800F497C/func_800F49D4/func_800F4A8C/func_800F7F98); entrypoint_1 maps a hit position into a 6x5 grid D_808011B8 (cell size 1/0.005882353 = 170 units); func_8080052C walks the sequence table D_808011F4; func_8080077C calls func_800D3F2C (core2/1EAD6C0.c cheat_codes) or _gcfrontend_entrypoint_9, and case 3 unlocks frontend ids 0x20-0x2C, 0x60-0x76, 0x80-0x85 plus GFLAG 0xC08/9/A/C; func_80800B40 tests func_800D3E6C/func_800D3EC8 (cheat unlocked/active) and _gcfrontend_entrypoint_3; func_80800FDC counts active cheats 1..12; glow via _glid_entrypoint_0 with chcoderoombits_entrypoint_2 as vertex callback; dialog ids 0x1140-0x115C (Cheato range, shared with eato/quiz)."
 merge_with = []
-rust_notes = "Cheat sequences -> static array of {letters: &[u8], kind: enum CheatAction{Toggle(CheatId), Unlock(FrontendId), UnlockAll}, ...}. Per-sequence progress (s16 array at +0x154) -> Vec<usize>. Letter glow states 0..3 -> enum with timer. The glid vertex-colour callback becomes a closure/trait on the map mesh effect (see Q-5). Interaction with the player's aim lock should go through the player API, not raw func_800F4xxx indices."
+rust_notes = "Cheat sequences -> static array of {letters: &[u8], kind: enum CheatAction{Toggle(CheatId), Unlock(FrontendId), UnlockAll}, ...}. Per-sequence progress (s16 array at +0x154) -> Vec<usize>. Letter glow states 0..3 -> enum with timer. The glid vertex-colour callback becomes a closure/trait on the map mesh effect (see Q-5). Interaction with the player's aim lock should go through the player API, not raw func_800F4xxx indices. Ported (wave 4d l4/cheats): the code chamber (`cheats::code_chamber`: the first update, the update by state, the message hook, the egg hit on the letter grid, the letter entry, the finishing of a code, the resets, the glow steps and the mesh tint callback); the code table, the grid and the glow colour are ROM tables the world holds (`ChamberTables`), the glow state is an `i32` newtype because of the original's fade bug, and the subgame is a stand-in (`CodeChamberSubGameBlock`) until wave 5."
 asm_only = []
 open_questions = "The R_808010xx/R_808011xx entries are .late_rodata float blocks after the code, not functions. The frontend ids passed to _gcfrontend_entrypoint_9 are not named yet."
 asm_review_note = "func_80800D90 is confirmed as 'start/retrigger the glow of one letter cell', with a smooth restart from the fade-out state."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::cheats::code_chamber"
@@ -7506,12 +7505,11 @@ summary = "The Code Chamber cheat menu podium: when the player presses the butto
 confidence = "medium"
 evidence = "Flag 0xD3 = FLAG_0D3_FTT_CHEATO_CODE_CHAMBER_MENU (gameflags.h) chooses _subaddiedialog_entrypoint_2 vs _5 and is set after the first use; dialog 0x1149 when no cheat is known. Loops over cheat ids 1..12 with func_800D3DD0/func_800D3E14/func_800D3E40/func_800D3FC0 and writes func_800D3F58(id, on/off), then func_800D3FD4(1) to re-apply capacities - all in core2/1EAD6C0.c (bt_game::subsystems::cheats). Menu via _gcnewoption_entrypoint_* with header text 0x1848; input check func_80090178(0xFFFEFFFF) (1E691A0 player api)."
 merge_with = []
-rust_notes = "The podium itself is a tiny actor; the real content is a CheatMenu view over the cheat table. Put both under subsystems::cheats (next to the core cheat table) and let Cheato's 'granted cheats' list reuse the same builder. The option-row text index formulas (count*3+4 / +5 / i*3+3) are text-table offsets and should become explicit lookups."
+rust_notes = "The podium itself is a tiny actor; the real content is a CheatMenu view over the cheat table. Put both under subsystems::cheats (next to the core cheat table) and let Cheato's 'granted cheats' list reuse the same builder. The option-row text index formulas (count*3+4 / +5 / i*3+3) are text-table offsets and should become explicit lookups. Ported (wave 4d l4/cheats): Cheato's podium (`cheats::menu`: the update by state, the draw, the message hook, the row look and the cheat switch, the layout and fill of the rows, the talk wait, the opening of the menu, the pod camera and the count of the known cheats); the functions that take the menu as an argument take it as an `OptionMenuAt`, and the option menu's record functions are called directly. The empty first update (`func_8080000C_chcheatomenu`) is dropped by the plan: the descriptor's slot is `None`."
 asm_only = []
 open_questions = "It is not proven that this actor is placed only in the Code Chamber (no map check); the flag names suggest so. func_8080052C has a dead 'new_var = 0' before case 2 (matching artefact): the func_80101FDC(…,5) call in case 2 may get a NULL actor in the original - check the asm before porting."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::cheats::menu"

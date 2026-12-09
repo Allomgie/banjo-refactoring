@@ -32576,3 +32576,112 @@ c_type = "f32[3]"
 rust_type = "Vec3"
 meaning = "The default vector (three floats, ROM content: named by its symbol only)."
 confidence = "medium"
+
+# ---------------------------------------------------------------------------
+# bt_game::subsystems::cheats::code_chamber and ::menu (ported, wave 4d l4/cheats)
+
+[[type]]
+name = "ChamberState"
+module = "bt_game::subsystems::cheats::code_chamber"
+kind = "enum"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The kind state of the code chamber (the actor's state number, bits 15 to 10 of +0x70): 1 waiting for the player, 2 the player is locked in and walks to the podium, 3 Cheato explains the codes, 4 the player aims and the chamber takes egg hits, 5 a code is done and the answer's dialog runs. Other numbers do nothing."
+
+[[type]]
+name = "CodeChamberGlowState"
+module = "bt_game::subsystems::cheats::code_chamber"
+kind = "struct"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The state word of a letter's glow (+0x08 of its 12 bytes): 0 dark, 1 rising, 2 lit, 3 fading. A number and not an enum because the original stores the truncated float of the fade of a rising glow into it (the glow bug of DEVIATIONS §1)."
+
+[[type]]
+name = "CodeChamberGlow"
+module = "bt_game::subsystems::cheats::code_chamber"
+kind = "struct"
+size = 0xC
+origin = ["src/overlays/ch/coderoombits.c:CodeRoomCellState"]
+aliases = ["src/overlays/ch/coderoombits.c:CodeRoomColorRecord1482", "src/overlays/ch/coderoombits.c:Broad42CodeAnimation"]
+aliases_note = "The decomp views the glow three ways: CodeRoomCellState (the update and the fade: value, timer, state), CodeRoomColorRecord1482 (the mesh callback reads the value) and Broad42CodeAnimation (the glow step: 0x1C bytes of header and one glow); the port has one record. The name has the family prefix because Glow and GlowState are other types of the catalogue."
+source = "decomp"
+confidence = "high"
+summary = "The glow of one letter of the code chamber's wall (12 bytes of the block): the brightness the letter's vertices are blended by, the seconds since it started to rise or fade, and the state."
+
+[[type]]
+name = "CodeAction"
+module = "bt_game::subsystems::cheats::code_chamber"
+kind = "enum"
+size = 0x2
+origin = []
+source = "porter"
+confidence = "high"
+summary = "What a finished code does (the halfword at +0x04 of its table row): 1 toggles the cheat the row names, 2 unlocks the frontend entry it names, 3 unlocks all entries; any other number plays the sound and says the dialog only."
+
+[[type]]
+name = "CodeRow"
+module = "bt_game::subsystems::cheats::code_chamber"
+kind = "struct"
+size = 0xC
+origin = ["src/overlays/ch/coderoombits.c:CodeSequence49"]
+aliases = ["src/overlays/ch/coderoombits.c:Broad42CodeEntry", "src/overlays/ch/coderoombits.c:CodeEnt", "src/overlays/ch/coderoombits.c:CodexCodeRoomCondition"]
+aliases_note = "The decomp declares the code table's 12-byte row four times, each with the fields one function reads (the letters' string, the action, its argument, the dialog, the reversed byte); the port has one record, with the letters as a vector."
+source = "decomp"
+confidence = "high"
+summary = "A code of the code chamber's table (three words of ROM): the letters to hit in order, what the code does, the cheat or entry it names, the dialog that follows and whether it is one of the reversed codes (which count only while the table's first code, the reversing code, is on)."
+
+[[type]]
+name = "CodeChamberCell"
+module = "bt_game::subsystems::cheats::code_chamber"
+kind = "struct"
+size = 0x2
+origin = ["src/overlays/ch/coderoombits.c:CodeRoomCell1805"]
+source = "decomp"
+confidence = "high"
+summary = "A cell of the code chamber's 6 by 5 letter grid (ROM): the letter, 0xFF for a cell without one, and the number 1 to 26 of the letter's glow."
+
+[[type]]
+name = "ChamberTables"
+module = "bt_game::subsystems::cheats::code_chamber"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The ROM tables of the code chamber that its world holds: the code rows (D_808011F4_chcoderoombits, 23 rows of three words with a zero row at the end), the letter grid (D_808011B8_chcoderoombits, 30 cells) and the colour the lit letters blend to (D_80801318_chcoderoombits)."
+
+[[type]]
+name = "CodeChamber"
+module = "bt_game::subsystems::cheats::code_chamber"
+kind = "struct"
+size = 0x182
+origin = ["src/overlays/ch/coderoombits.c:CodeProgress49"]
+aliases = ["src/overlays/ch/coderoombits.c:CodeRoomCells", "src/overlays/ch/coderoombits.c:CodeRoomColors1482"]
+aliases_note = "The decomp declares the chamber's block as CodeProgress49 (the aiming and reversed bytes and the progress of every code), CodeRoomCells (the 26 glows) and CodeRoomColors1482 (the glow values for the mesh callback); the port has one record, with the progress as a vector with one entry for each row of the table."
+source = "decomp"
+confidence = "high"
+summary = "Block 0 of the code chamber (0x182 bytes): the subgame's words (+0x00), whether the player was locked into aiming (+0x18), whether the reversed codes count (+0x19), the 26 glows (+0x1C) and how many letters of each code are matched (+0x154, halfwords)."
+
+[[type]]
+name = "CheatMenuState"
+module = "bt_game::subsystems::cheats::menu"
+kind = "enum"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The kind state of Cheato's podium in the code chamber (the actor's state number): 1 waiting for a talk, 2 no cheat is known and the dialog says so, 3 the menu is made next, 4 the menu runs, 5 the menu is over and is destroyed next."
+
+[[type]]
+name = "CheatMenuTables"
+module = "bt_game::subsystems::cheats::menu"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/ch/eatomenu.c:Opt6"]
+source = "porter"
+confidence = "high"
+summary = "The ROM rows of Cheato's podium that its world holds: the three colours of a row (D_808008E4/EC/F4_chcheatomenu, three halfwords each, the decomp's Opt6) and the pod camera's participant box and position (D_80800880 and D_80800890_chcheatomenu)."
