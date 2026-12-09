@@ -2556,10 +2556,10 @@ summary = "The Jiggy celebration ('jig') player states: the classic jiggy dance 
 confidence = "high"
 evidence = "Entrypoint_0 tests state == 0x44. Entrypoint_1 plays anim 0x2E, calls _chjigsawdance_entrypoint_1(actor, 1) on the actor from func_80106790(func_800A32F8(player)) and func_800FC660(5, ...) (music manager 1ED4E30 jingle), sets camera type 9 (func_800A4DFC) and plays sfx 0x422. Entrypoint_3 plays 0x434/0x3EA and goes to state 0x34 or 1. Entrypoints 2/4 send dance messages 4/5 to the jigsaw actor and entrypoint_4 clears the held actor (func_800A34D8). core2/1E78BF0.c calls _bsjig_entrypoint_4. Entrypoint_7 is the interrupt handler and only passes interrupt 0x26 to the default dispatcher. The second state (entrypoints 8-11) plays anim 0x282 and jingle 0x1B, and sets unk164 if the previous state was 0x44."
 merge_with = []
-rust_notes = "Two PlayerState impls. The link to the dancing jiggy actor (held-actor marker via func_800A32F8/func_80106790) should be a typed actor handle. Jingle ids become named MusicTrack constants."
+rust_notes = "Two PlayerState impls. The link to the dancing jiggy actor (held-actor marker via func_800A32F8/func_80106790) should be a typed actor handle. Jingle ids become named MusicTrack constants. Ported in `actors::player::states::jiggy_dance`: both dance states as hook rows over a narrow `JiggyDanceServices`; the jiggy the player dances with is held as the marker number plus one in the common state's `dance_jiggy` word (0 none)."
 asm_only = []
 open_questions = "Which collectible triggers the second celebration (anim 0x282, jingle 0x1B) was not confirmed; it might be a Glowbo/Cheato page/Jinjo pickup or the end of the jig. func_800D0018(1, D_8012762C) decides unk160 (0x34 vs idle after the dance), probably 'all jiggies of this world collected'."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3375,10 +3375,10 @@ summary = "Riding a vehicle actor: a generic ride state that finds the vehicle (
 confidence = "medium"
 evidence = "_subaddiefind_entrypoint_2(func_8009EA64()) gets the ridden actor; _chhandcart_entrypoint_1 (overlays/ch/handcart.c uses MAP_C7_GGM_GLITTER_GULCH_MINE, MAP_16F/170_GGM_RACE_1/2, MAP_DB_GGM_CANARY_CAVE); _chflysaucer_entrypoint_0 (Saucer of Peril); _bafpctrl_entrypoint_9/11/14 (first-person control), interrupt 0x28 = dismount, 0x4B toggles saucer aiming; exit to 0x2F (fall) when the vehicle disappears. func_800A34E4, func_800961AC(8)."
 merge_with = []
-rust_notes = "Each vehicle gets its own small impl; the interrupt->animation table D_808009D0 becomes a const table. Many functions are K&R-style with dropped arguments (func_8080016C/func_808005B8 call func_8080008C without the player) - port from intent and check asm (ARCHITECTURE 4.10)."
+rust_notes = "Each vehicle gets its own small impl; the interrupt->animation table D_808009D0 becomes a const table. Many functions are K&R-style with dropped arguments (func_8080016C/func_808005B8 call func_8080008C without the player) - port from intent and check asm (ARCHITECTURE 4.10). Ported in `actors::player::states::ride`: four ride states as hook rows over `RideServices`; the interrupt table is a `RideAnimation` array the world supplies (`RideTablesWorld`), the vehicle is held as the marker number plus one in scratch word 0 (0 none)."
 asm_only = []
 open_questions = "Which vehicle uses the generic ride state (anim 0x256) and the second pose (anim 0x281); world use is mixed (GGM hand cart, WW saucer)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3398,10 +3398,10 @@ summary = "Waiting inside a Jamjars move silo: the player floats in place (no gr
 confidence = "high"
 evidence = "overlays/ch/silo.c line ~179 sends func_800F7B9C(player,0x90); this TU's interrupt handler maps 0x90 to bs_setState(1) else falls back to func_80099AA8. func_80091E48(0x33)/func_80091E6C push/pop the control mask (core2/1E6B700.c); func_80092880 toggles something on enter/exit."
 merge_with = []
-rust_notes = "Tiny impl; the control-mask push/pop becomes an RAII guard held by the state."
+rust_notes = "Tiny impl; the control-mask push/pop becomes an RAII guard held by the state. Ported in `actors::player::states::silo_wait`: one state as a hook row over `SiloWaitServices`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3512,10 +3512,10 @@ summary = "Split-up pad sequences: Banjo's split anim (switches the controlled c
 confidence = "medium"
 evidence = "func_800A3410(self,0xA/0xB) = TRANSFORM_A_BANJO / TRANSFORM_B_KAZOOIE (include/transformations.h); func_800F9098(0xB,pos) and func_800F8EE4 store parked-character records and func_800F54E4 = controlled player id, all in core2/1ED2190.c (player::party); _subaddiefind_entrypoint_5(0x156,...) finds the Kazooie split pad; _bamovegoto; _baduo_entrypoint_7/16; _bapackctrl_entrypoint_5(3); _sudialog_entrypoint_0(0x4F5); states 0x1, 0x5A, 0xB9, 0xBB."
 merge_with = []
-rust_notes = "The party/swap logic stays in player::party; these states are the animation side. Calls with missing arguments (baanim_isStopped(), func_800F54E4()) are K&R artefacts."
+rust_notes = "The party/swap logic stays in player::party; these states are the animation side. Calls with missing arguments (baanim_isStopped(), func_800F54E4()) are K&R artefacts. Ported in `actors::player::states::split_up`: the five split-up states as hook rows over `SplitUpServices`; the phases of Kazooie's split are one scratch word."
 asm_only = []
 open_questions = "Whether the two recoil states (anims 0x296/0x292) belong to split-up or to the regroup; actor id 0x156 = split pad is inferred."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3659,10 +3659,10 @@ summary = "Player 'talk' state: on enter the player stops, turns to face the con
 confidence = "high"
 evidence = "One BsScript table D_80800170 (bstalk_entrypoint_3) over enter=entrypoint_0, update=entrypoint_1, exit=entrypoint_2 (empty), interrupt=entrypoint_4. Enter: func_800A0110 (form idle anim, 1E78BF0), func_800F1E6C yaw from player to target position (func_800A33A0 in 1E7BFA0), physics type 2, h-velocity 0. Interrupt: func_8009E6EC()==8 sets the done flag at +0x15C and acknowledges with func_8009E830(2); otherwise default dispatcher func_80099B94."
 merge_with = []
-rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. The 'done' word at PlayerState+0x15C is per-state scratch -> a field of the state's own struct (or enum payload). Interrupt 8 -> `Interrupt::DialogFinished` (name to confirm against 1E72EA0)."
+rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. The 'done' word at PlayerState+0x15C is per-state scratch -> a field of the state's own struct (or enum payload). Interrupt 8 -> `Interrupt::DialogFinished` (name to confirm against 1E72EA0). Ported in `actors::player::states::talk`: one state as a hook row over `TalkServices`."
 asm_only = []
 open_questions = "Confirm that interrupt 8 is the dialog-end message (sent from subsystems::dialog / ba/dialog.c)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3728,10 +3728,10 @@ summary = "Player 'time's up' states for a failed timed challenge: the player st
 confidence = "high"
 evidence = "Two tables: D_80800330 (bstimeout_entrypoint_3: enter 0, update 1, exit 2) and D_80800340 (bstimeout_entrypoint_7: enter 4, update 5, exit 6). Enter: anim 0x77 for 3.2 s (variant 2: form idle anim via func_800A0110 plus _batimer_set(0, 2.9)), _ncbadie_entrypoint_3 camera, func_800A4DA4(10) camera mode (1E7D460), func_800FC6B0(0x17) music (1ED4E30), func_8008E944 (player marker, 1E67DA0). Update: func_8009514C / func_8009518C eye blink (1E6E870), sfx 0x3EB, then func_800A05DC which core.toml maps to bt_game::world::transit ('warp the player to the stored return map/entrance'). Exit: func_800FC7C4 stops the jingle, func_800A4E30 restores the camera."
 merge_with = []
-rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. The end action is a transit request -> emit `TransitRequest::ReturnToEntrance` instead of calling the warp directly. Music track 0x17 -> named jingle constant."
+rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. The end action is a transit request -> emit `TransitRequest::ReturnToEntrance` instead of calling the warp directly. Music track 0x17 -> named jingle constant. Ported in `actors::player::states::timeout`: both time-out states as hook rows over `TimeoutServices`."
 asm_only = []
 open_questions = "Which challenges trigger it (subsystems::timers countdown expiry is the likely sender) and which forms use the second variant."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

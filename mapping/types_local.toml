@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 682, anonymous = 187, canonical = 415, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 1980, shared = 187 }
+counts = { alias = 682, anonymous = 187, canonical = 416, cast_view = 18, kind_state = 7, layout = 3, local_data = 36, private = 1979, shared = 187 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1518,7 +1518,7 @@ local = [
   { file = "src/overlays/bs/firstp.c", line = 447, name = "FirstpAim1828", kind = "struct", size = 0x54, class = "private", module = "bt_game::actors::player::states::first_person", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/bs/hock.c", line = 17, name = "ShockMotion61", kind = "struct", size = 0xC, class = "private", module = "bt_game::actors::player::states::shock_jump", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/bs/kaz/fly.h", line = 60, name = "BsKazFly", kind = "struct", size = 0x1D, class = "canonical", of = "KazooieFlightState", module = "unknown", basis = "types.toml" },
-  { file = "src/overlays/bs/ride.c", line = 20, name = "Mass47Ride", kind = "struct", size = 0x14, class = "private", module = "bt_game::actors::player::states::ride", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/bs/ride.c", line = 20, name = "Mass47Ride", kind = "struct", size = 0x14, class = "canonical", of = "RideAnimation", module = "bt_game::actors::player::states::ride", basis = "types.toml" },
   { file = "src/overlays/bs/state.h", line = 7, name = "BanjoStateId", kind = "enum", size = 0x4, class = "canonical", of = "PlayerStateId", module = "unknown", basis = "types.toml" },
   { file = "src/overlays/bs/state.h", line = 114, name = "BanjoState", kind = "struct", size = 0xE, class = "canonical", of = "StateMachine", module = "unknown", basis = "types.toml" },
   { file = "src/overlays/bs/statue.c", line = 48, name = "StatueMotion61", kind = "struct", size = 0x10, class = "private", module = "bt_game::actors::transformations::golden_goliath", basis = "no evidence that it views a shared type" },

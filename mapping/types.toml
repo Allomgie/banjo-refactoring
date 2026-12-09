@@ -32446,3 +32446,105 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The ROM tables the box reads, given by the world: the icon table, the nine style scales and the fixed text of the 'lots' counter. Never stored in the repository."
+
+# --- s2/scenes (wave 4d) ---
+
+[[type]]
+name = "RideAnimation"
+module = "bt_game::actors::player::states::ride"
+kind = "struct"
+size = 0x14
+origin = ["src/overlays/bs/ride.c:Mass47Ride"]
+source = "decomp"
+confidence = "medium"
+summary = "One row of the scripted ride's interrupt table (D_808009D0_bsride, 8 rows): which animation an interrupt starts and how."
+
+[[type.field]]
+offset = 0x00
+name = "interrupt"
+c_name = "interrupt_id"
+c_type = "i16"
+rust_type = "i16"
+meaning = "The interrupt the row answers; the table ends with the row whose interrupt is 0."
+confidence = "medium"
+evidence = "bs/ride.c func_808002A0_bsride reads the row; the oracle compares the port against the original."
+
+[[type.field]]
+offset = 0x02
+name = "animation"
+c_name = "anim_id"
+c_type = "i16"
+rust_type = "i16"
+meaning = "The animation the row plays."
+confidence = "medium"
+evidence = "bs/ride.c func_808002A0_bsride reads the row; the oracle compares the port against the original."
+
+[[type.field]]
+offset = 0x04
+name = "duration"
+c_name = "duration"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The animation's duration, in seconds."
+confidence = "medium"
+evidence = "bs/ride.c func_808002A0_bsride reads the row; the oracle compares the port against the original."
+
+[[type.field]]
+offset = 0x08
+name = "loops"
+c_name = "unk_8"
+c_type = "u8"
+rust_type = "u8"
+meaning = "1 for a loop, else the animation plays once over a subrange."
+confidence = "medium"
+evidence = "bs/ride.c func_808002A0_bsride reads the row; the oracle compares the port against the original."
+
+[[type.field]]
+offset = 0x09
+name = "waits"
+c_name = "unk_9"
+c_type = "u8"
+rust_type = "u8"
+meaning = "1 if the row waits for the trigger time before it follows another animation."
+confidence = "medium"
+evidence = "bs/ride.c func_808002A0_bsride reads the row; the oracle compares the port against the original."
+
+[[type.field]]
+offset = 0x0A
+name = "pose"
+c_name = "unk_A"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The pose the row sets: 1 starts the pose, 0 ends it."
+confidence = "medium"
+evidence = "bs/ride.c func_808002A0_bsride reads the row; the oracle compares the port against the original."
+
+[[type.field]]
+offset = 0x0B
+name = "pad"
+c_name = "unk_B"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Padding."
+confidence = "medium"
+evidence = "bs/ride.c func_808002A0_bsride reads the row; the oracle compares the port against the original."
+
+[[type.field]]
+offset = 0x0C
+name = "subrange_end"
+c_name = "subrange_end"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The end of the subrange a once-played row plays over."
+confidence = "medium"
+evidence = "bs/ride.c func_808002A0_bsride reads the row; the oracle compares the port against the original."
+
+[[type.field]]
+offset = 0x10
+name = "trigger_time"
+c_name = "trigger_time"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The animation time a waiting row follows after."
+confidence = "medium"
+evidence = "bs/ride.c func_808002A0_bsride reads the row; the oracle compares the port against the original."
