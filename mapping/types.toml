@@ -22919,16 +22919,6 @@ confidence = "medium"
 summary = "The effect data of a mesh effect of the kind `ScrollEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
 
 [[type]]
-name = "WaterEffect"
-module = "bt_game::world::mesh_fx"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The effect data of a mesh effect of the kind `WaterEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
-
-[[type]]
 name = "GlowEffect"
 module = "bt_game::world::mesh_fx"
 kind = "struct"
@@ -22937,16 +22927,6 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The effect data of a mesh effect of the kind `GlowEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
-
-[[type]]
-name = "WaveEffect"
-module = "bt_game::world::mesh_fx"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The effect data of a mesh effect of the kind `WaveEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
 
 [[type]]
 name = "GlowAlphaEffect"
@@ -22967,26 +22947,6 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The effect data of a mesh effect of the kind `FlashAlphaEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
-
-[[type]]
-name = "WibbleEffect"
-module = "bt_game::world::mesh_fx"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The effect data of a mesh effect of the kind `WibbleEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
-
-[[type]]
-name = "FlameEffect"
-module = "bt_game::world::mesh_fx"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The effect data of a mesh effect of the kind `FlameEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
 
 [[type]]
 name = "BounceEffect"
@@ -33280,3 +33240,73 @@ source = "decomp"
 confidence = "high"
 summary = "The particle scripts the two drone modes run (the transform's emitter script, its eight burst scripts, the vanish's emitter script and its low and high sparkle scripts): ROM tables of the original, given to the port as the declared state of the world (`DroneSparkleTablesWorld`); no value is in the code."
 fields_note = "Port-only struct: the original names each script by its symbol."
+
+# Types of wave 4d, unit l6/water (modules world::mesh_fx::{water,wave,wibble,flame}). The four overlays have no C structs (their code is assembly).
+
+# Coordinator: completes K0-D's provisional entry (its owner is this unit); the type moved from `bt_game::world::mesh_fx` to its leaf module.
+[[type]]
+name = "WaterEffect"
+module = "bt_game::world::mesh_fx::water"
+kind = "struct"
+size = 0x20
+origin = ["src/overlays/id/water.c:WaterState"]
+aliases = ["src/overlays/id/water.c:WaterEffectState"]
+source = "decomp"
+confidence = "medium"
+summary = "The state of a water effect, in offset order: the texture's drift (s16 at +0 and +2), the time (f32 at +4), the bobbing amplitude (f32 at +8, the effect's local id), the rise's start and end level (s16 at +0xC and +0xE), the current height (s16 at +0x10, which the vertex kernel adds and the particles read), the rise's time (f32 at +0x14), its previous time (+0x18) and its duration (+0x1C; the game never sets it). Models `WaterState` (the same 0x20 bytes; `WaterEffectState` is the init's view of them)."
+
+# Coordinator: completes K0-D's provisional entry (its owner is this unit); the type moved from `bt_game::world::mesh_fx` to its leaf module.
+[[type]]
+name = "WaveEffect"
+module = "bt_game::world::mesh_fx::wave"
+kind = "struct"
+size = 0x30
+origin = ["src/overlays/id/wave.c:WaveState48"]
+aliases = ["src/overlays/id/wave.c:IdWave30"]
+source = "decomp"
+confidence = "medium"
+summary = "The state of a wave effect, in offset order: the strength (f32 at +0), the phases over x and z (+4, +8), the base height (+0xC), the origin x and z (+0x10, +0x14), two unused words (+0x18, +0x1C), the amplitude (+0x20), the span the shade is measured against (+0x24), the texture's drift (s16 at +0x28 and +0x2A) and the time (f32 at +0x2C). Models `WaveState48` (the run state; `IdWave30` is the init's view of the same 0x30 bytes)."
+
+# Coordinator: completes K0-D's provisional entry (its owner is this unit); the type moved from `bt_game::world::mesh_fx` to its leaf module.
+[[type]]
+name = "WibbleEffect"
+module = "bt_game::world::mesh_fx::wibble"
+kind = "struct"
+size = 0x38
+origin = ["src/overlays/id/wibble.c:WibbleData50"]
+aliases = ["src/overlays/id/wibble.c:WibbleState"]
+source = "decomp"
+confidence = "medium"
+summary = "The state of a wibble effect, in offset order: the wave (the 0x34 bytes of vp's `VertexWibbleWave`), the height offset the environments set (s16 at +0x34), an unused byte (+0x36) and the always-on flag (u8 at +0x37: the host is not a map model or a map section). Models `WibbleData50` (`WibbleState` is the update's view of the same 0x38 bytes)."
+
+# Coordinator: completes K0-D's provisional entry (its owner is this unit); the type moved from `bt_game::world::mesh_fx` to its leaf module.
+[[type]]
+name = "FlameEffect"
+module = "bt_game::world::mesh_fx::flame"
+kind = "struct"
+size = 0xA0
+origin = ["src/overlays/id/flame.c:IdFlame"]
+aliases = ["src/overlays/id/flame.c:FlameModifier", "src/overlays/id/flame.c:FlameScrollState"]
+source = "decomp"
+confidence = "medium"
+summary = "The state of a flame effect, in offset order: the scroll (f32 at +0), the scroll's speed (+4), the scroll as the kernel reads it (s16 at +8), the band count (u8 at +0xA), the eight band starts (s16 at +0xC) and a table of 33 floats at +0x1C: the phases, the frequencies, the phase speeds and the amplitudes of eight bands each, and the word behind them (G-2: the loops run to the band count inclusive, so the ninth element of an array is the first of the next). Models `IdFlame`, whose arrays have 8 elements; the port's 0xA0 bytes hold the ninth element the original's loops write past the struct (G-2), and `FlameModifier`/`FlameScrollState` are the other views of the same state."
+
+[[type]]
+name = "WibbleSettingsTable"
+module = "bt_game::world::mesh_fx::wibble"
+kind = "struct"
+size = 0x60
+origin = ["src/overlays/id/wibble.c:WibbleSettings50"]
+source = "decomp"
+confidence = "medium"
+summary = "The six rows of the id wibble's settings (`D_80800770_idwibble`); `find` gives the row whose id is the mesh id rounded down to the hundred, else the first (also the vp table's lookup)."
+
+[[type]]
+name = "LeafKernel"
+module = "bt_game::world::mesh_fx::registry"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The vertex kernels of the four leaves, run over a mesh group by `LeafEffectsWorld::run_leaf_kernel`: one variant per original callback (`idwater_entrypoint_0` per vertex, `idwave_entrypoint_0`, `idwibble_entrypoint_0` and `idflame_entrypoint_0` per run, `idflame_entrypoint_1` per vertex for the flame's gathering), each with the state the original passes."

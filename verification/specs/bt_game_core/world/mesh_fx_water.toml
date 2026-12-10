@@ -1,0 +1,92 @@
+# Harness specification for overlays/id/water.c (docs/VERIFICATION.md section 4): the water of a map mesh,
+# bt_game_core::world::mesh_fx::water (wave 4d, unit l6/water).
+#
+# The state is the 0x20-byte effect data (`WaterState`), decoded from the layout. The kernel (idwater_entrypoint_0,
+# one vertex) is called directly with a pair of 16-byte vertex buffers; the update runs the kernel through
+# `_glid_entrypoint_2`, a stub logged with the kernel's symbol address (I19: the callback is the kernel's own address,
+# which the stub logs as a word). The frame time is the word D_8012C760, the secondary random stream the word
+# D_8012C7F4 (func_800D8FF8 and func_800DC264 run for real); the trig functions run for real (the oracle test installs
+# the sine table, D-18).
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::water"
+tu = "overlays/id/water.c"
+overlay = "idwater"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "WaterState"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "i16", name = "texture_s", range = "any", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x2, type = "i16", name = "texture_t", range = "any", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x4, type = "f32", name = "time", range = [0.0, 40.0], special = [0.0, 1.0, 0.5, 9.0] },
+  { offset = 0x8, type = "f32", name = "amplitude", range = [0.0, 99.0], special = [0.0, 1.0, 99.0, 1.0e10] },
+  { offset = 0xc, type = "i16", name = "rise_from", range = "any", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0xe, type = "i16", name = "rise_to", range = "any", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x10, type = "i16", name = "height", range = "any", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x14, type = "f32", name = "rise_time", range = [0.0, 6.0], special = [0.0, 1.0, 2.0, 3.0] },
+  { offset = 0x18, type = "f32", name = "rise_previous", range = [0.0, 6.0], special = [0.0, 1.0, 2.0, 3.0] },
+  { offset = 0x1c, type = "f32", name = "rise_duration", range = [0.0, 6.0], special = [0.0, 1.0, 2.0, 3.0, 0.5] },
+]
+
+[[state]]
+name = "secondary.seed"
+global = "D_8012C7F4"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+[[function]]
+original = "idwater_entrypoint_0"
+rust = "shift_water_vertex"
+inputs = [
+  { name = "group", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "src", type = "buffer", size = 16 },
+  { name = "dst", type = "buffer", size = 16 },
+  { name = "water", type = "WaterState*" },
+]
+notes = "The kernel for one vertex: y and the texture coordinates are shifted by the state's height and drift."
+
+[[function]]
+original = "idwater_entrypoint_1"
+rust = "WaterEffect::height"
+returns = "i16"
+inputs = [
+  { name = "water", type = "WaterState*" },
+]
+notes = "The current height of the water."
+
+[[function]]
+original = "idwater_entrypoint_3"
+rust = "init_water"
+allow = ["func_800DC264", "func_800DC1AC"]
+inputs = [
+  { name = "water", type = "WaterState*" },
+  { name = "local_id", type = "i32", range = [0.0, 99.0], special = [0, 1, 99] },
+]
+notes = "Starts the water: the time is one draw of the secondary stream, the amplitude the local id."
+
+[[function]]
+original = "idwater_entrypoint_4"
+rust = "update_water"
+traps = "float_to_int"
+allow = ["func_800D8FF8", "func_800138BC", "func_8001395C"]
+stubs = [
+  { callee = "_glid_entrypoint_2", args = ["u32", "i32", "u32", "WaterState*"] },
+]
+inputs = [
+  { name = "water", type = "WaterState*" },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "The frame: time, drift, bobbing, the rise and the height; the kernel is run once per vertex of the mesh group (stub)."

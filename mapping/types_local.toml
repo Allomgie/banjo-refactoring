@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 689, anonymous = 187, canonical = 429, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1966, shared = 182 }
+counts = { alias = 694, anonymous = 187, canonical = 434, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1956, shared = 182 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3124,9 +3124,9 @@ local = [
   { file = "src/overlays/id/bounce.c", line = 31, name = "IdBounceData", kind = "struct", size = 0x60, class = "private", module = "bt_game::world::mesh_fx::bounce", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/id/bounce.c", line = 53, name = "BounceLookupRecord", kind = "struct", size = 0x20, class = "private", module = "bt_game::world::mesh_fx::bounce", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/id/bounce.c", line = 62, name = "IdBounceInitData", kind = "struct", size = 0x60, class = "private", module = "bt_game::world::mesh_fx::bounce", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/flame.c", line = 6, name = "FlameModifier", kind = "struct", size = 0x9C, class = "private", module = "bt_game::world::mesh_fx::flame", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/flame.c", line = 16, name = "FlameScrollState", kind = "struct", size = 0x9C, class = "private", module = "bt_game::world::mesh_fx::flame", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/flame.c", line = 27, name = "IdFlame", kind = "struct", size = 0x9C, class = "private", module = "bt_game::world::mesh_fx::flame", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/id/flame.c", line = 6, name = "FlameModifier", kind = "struct", size = 0x9C, class = "alias", of = "FlameEffect", module = "bt_game::world::mesh_fx::flame", basis = "types.toml" },
+  { file = "src/overlays/id/flame.c", line = 16, name = "FlameScrollState", kind = "struct", size = 0x9C, class = "alias", of = "FlameEffect", module = "bt_game::world::mesh_fx::flame", basis = "types.toml" },
+  { file = "src/overlays/id/flame.c", line = 27, name = "IdFlame", kind = "struct", size = 0x9C, class = "canonical", of = "FlameEffect", module = "bt_game::world::mesh_fx::flame", basis = "types.toml" },
   { file = "src/overlays/id/flasha.c", line = 6, name = "FlashCycleState", kind = "struct", size = 0x18, class = "private", module = "bt_game::world::mesh_fx::flash", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/id/scroll.c", line = 5, name = "ScrollVertex", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::mesh_fx::scroll", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/id/scroll.c", line = 10, name = "ScrollRenderState", kind = "struct", size = 0x6, class = "private", module = "bt_game::world::mesh_fx::scroll", basis = "no evidence that it views a shared type" },
@@ -3146,15 +3146,15 @@ local = [
   { file = "src/overlays/id/twinklecolour.c", line = 40, name = "TwinkleSet", kind = "struct", size = 0x28, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/id/twinklecolour.c", line = 49, name = "IdTwinkle_idtwinklecolour_entrypoint_4", kind = "struct", size = 0x14, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/id/twinklecolour.c", line = 54, name = "IdTwinkleColour_idtwinklecolour_entrypoint_4", kind = "struct", size = 0x28, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/water.c", line = 5, name = "WaterEffectState", kind = "struct", size = 0x20, class = "private", module = "bt_game::world::mesh_fx::water", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/water.c", line = 14, name = "WaterState", kind = "struct", size = 0x20, class = "private", module = "bt_game::world::mesh_fx::water", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/wave.c", line = 8, name = "IdWave30", kind = "struct", size = 0x30, class = "private", module = "bt_game::world::mesh_fx::wave", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/wave.c", line = 19, name = "WaveState48", kind = "struct", size = 0x30, class = "private", module = "bt_game::world::mesh_fx::wave", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/id/water.c", line = 5, name = "WaterEffectState", kind = "struct", size = 0x20, class = "alias", of = "WaterEffect", module = "bt_game::world::mesh_fx::water", basis = "types.toml" },
+  { file = "src/overlays/id/water.c", line = 14, name = "WaterState", kind = "struct", size = 0x20, class = "canonical", of = "WaterEffect", module = "bt_game::world::mesh_fx::water", basis = "types.toml" },
+  { file = "src/overlays/id/wave.c", line = 8, name = "IdWave30", kind = "struct", size = 0x30, class = "alias", of = "WaveEffect", module = "bt_game::world::mesh_fx::wave", basis = "types.toml" },
+  { file = "src/overlays/id/wave.c", line = 19, name = "WaveState48", kind = "struct", size = 0x30, class = "canonical", of = "WaveEffect", module = "bt_game::world::mesh_fx::wave", basis = "types.toml" },
   { file = "src/overlays/id/wibble.c", line = 6, name = "WibVtx", kind = "struct", size = 0x10, class = "alias", of = "N64Vertex", module = "bt_game::world::mesh_fx::wibble", basis = "types.toml" },
   { file = "src/overlays/id/wibble.c", line = 13, name = "WibbleRecord", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::mesh_fx::wibble", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/wibble.c", line = 19, name = "WibbleState", kind = "struct", size = 0x38, class = "private", module = "bt_game::world::mesh_fx::wibble", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/wibble.c", line = 41, name = "WibbleData50", kind = "struct", size = 0x38, class = "private", module = "bt_game::world::mesh_fx::wibble", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/wibble.c", line = 60, name = "WibbleSettings50", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::mesh_fx::wibble", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/id/wibble.c", line = 19, name = "WibbleState", kind = "struct", size = 0x38, class = "alias", of = "WibbleEffect", module = "bt_game::world::mesh_fx::wibble", basis = "types.toml" },
+  { file = "src/overlays/id/wibble.c", line = 41, name = "WibbleData50", kind = "struct", size = 0x38, class = "canonical", of = "WibbleEffect", module = "bt_game::world::mesh_fx::wibble", basis = "types.toml" },
+  { file = "src/overlays/id/wibble.c", line = 60, name = "WibbleSettings50", kind = "struct", size = 0x10, class = "canonical", of = "WibbleSettingsTable", module = "bt_game::world::mesh_fx::wibble", basis = "types.toml" },
   { file = "src/overlays/id/world.c", line = 6, name = "WorldLookupRecord", kind = "struct", size = 0xA8, class = "canonical", of = "MeshFxRegistryEntry", module = "bt_game::world::mesh_fx::registry", basis = "types.toml" },
   { file = "src/overlays/id/world.c", line = 14, name = "WorldItemRecord61", kind = "struct", size = 0xA8, class = "alias", of = "MeshFxRegistryEntry", module = "bt_game::world::mesh_fx::registry", basis = "types.toml" },
   { file = "src/overlays/id/world.c", line = 21, name = "WorldItemList61", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::mesh_fx::registry", basis = "no evidence that it views a shared type" },

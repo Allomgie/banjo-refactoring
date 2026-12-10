@@ -109,12 +109,3 @@ waits_for = ["_bswalk_entrypoint_0"]
 where = "bt_game::actors::player::states (wave 4d, the walk state's overlay entry); the plan docs/plans/4c/g1/api_by_slot.md section 5.1 merges the wrapper into it, so the alias goes on that item"
 wave = 4
 reason = "A pure by-slot wrapper (R-facade): its callee _bswalk_entrypoint_0 is an entry of the walk state's overlay (4d) and has no Rust item on main yet, so the wrapper's #[doc(alias)] has no item to sit on. Add the alias func_800F58A0 to that item when 4d ports it."
-
-[[deferred]]
-module = "bt_game_core::world::mesh_fx::vp::wibble"
-tu = "overlays/vp/wibble.c"
-functions = ["func_80800000_vpwibble", "func_808003F0_vpwibble"]
-waits_for = ["func_80800324_idwibble", "func_80800000_idwibble"]
-where = "overlays/id/wibble.c (unit l6/water, findings F1 and F2): the settings table lookup and the ripple, which the water unit ports once for both overlays; the vp port reaches them through the trait `WibbleTables` (`wibble_preset`, `wibble_ripple`)"
-wave = 4
-reason = "Both functions are duplicates of the id overlay's (the plan of l6/water merges them into `WibbleSettingsTable::find` and `WibbleWave::ripple_at`); the vp unit ports the callers and leaves the two to the water unit."

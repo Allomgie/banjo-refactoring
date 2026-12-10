@@ -131,20 +131,18 @@ pub struct LightEffect {}
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ScrollEffect {}
 
-/// The effect data of a mesh effect of the kind `WaterEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct WaterEffect {}
+/// The effect data of the kind `WaterEffect`: 4d L6's unit `water` moved the type to `world::mesh_fx::water` (K0-D's stand-in was
+/// provisional); re-exported here.
+pub use water::WaterEffect;
 
 /// The effect data of a mesh effect of the kind `GlowEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
 /// it completes it).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GlowEffect {}
 
-/// The effect data of a mesh effect of the kind `WaveEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct WaveEffect {}
+/// The effect data of the kind `WaveEffect`: 4d L6's unit `water` moved the type to `world::mesh_fx::wave` (K0-D's stand-in was
+/// provisional); re-exported here.
+pub use wave::WaveEffect;
 
 /// The effect data of a mesh effect of the kind `GlowAlphaEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
 /// it completes it).
@@ -156,15 +154,13 @@ pub struct GlowAlphaEffect {}
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FlashAlphaEffect {}
 
-/// The effect data of a mesh effect of the kind `WibbleEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct WibbleEffect {}
+/// The effect data of the kind `WibbleEffect`: 4d L6's unit `water` moved the type to `world::mesh_fx::wibble` (K0-D's stand-in was
+/// provisional); re-exported here.
+pub use wibble::WibbleEffect;
 
-/// The effect data of a mesh effect of the kind `FlameEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct FlameEffect {}
+/// The effect data of the kind `FlameEffect`: 4d L6's unit `water` moved the type to `world::mesh_fx::flame` (K0-D's stand-in was
+/// provisional); re-exported here.
+pub use flame::FlameEffect;
 
 /// The effect data of a mesh effect of the kind `BounceEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
 /// it completes it).

@@ -1,0 +1,153 @@
+# Harness specification for overlays/id/flame.c (docs/VERIFICATION.md section 4): the flame of a map mesh,
+# bt_game_core::world::mesh_fx::flame (wave 4d, unit l6/water).
+#
+# The state is the 0xA0-byte effect data (`FlameState`: scroll, speed, texture offset, the band count, the eight band starts and the
+# table of 33 floats, G-2). The kernel (idflame_entrypoint_0, a run of vertices) is called directly with a pair of vertex buffers; the
+# band lookup (func_80800000_idflame) runs for real, compared through it. The init gathers the vertices' x values with a callback
+# through `_glid_entrypoint_2` (a stub that does not call it back): the oracle sees a flame without gaps; the gaps, the bands and
+# their draws are tested by the port's unit tests (the harness cannot run a stub's callback). The heap block of the init's scratch is
+# the served heap's. The frame time is D_8012C760, the secondary random stream D_8012C7F4.
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::flame"
+tu = "overlays/id/flame.c"
+overlay = "idflame"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+skip_scratch = true
+
+[[layout]]
+name = "FlameState"
+size = 0xa0
+fields = [
+  { offset = 0x0, type = "f32", name = "scroll", range = [0.0, 9000.0], special = [0.0, 8191.5, 8192.0, 8193.0, 10000000000.0] },
+  { offset = 0x4, type = "f32", name = "speed", range = [0.0, 99.0], special = [0.0, 1.0, 99.0] },
+  { offset = 0x8, type = "i16", name = "texture_offset", range = "any", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0xa, type = "u8", name = "band_count", range = [0.0, 8.0], special = [0, 1, 7, 8] },
+  { offset = 0xc, type = "i16", name = "start_0", range = [-200.0, 200.0], special = [0] },
+  { offset = 0xe, type = "i16", name = "start_1", range = [-200.0, 200.0], special = [0] },
+  { offset = 0x10, type = "i16", name = "start_2", range = [-200.0, 200.0], special = [0] },
+  { offset = 0x12, type = "i16", name = "start_3", range = [-200.0, 200.0], special = [0] },
+  { offset = 0x14, type = "i16", name = "start_4", range = [-200.0, 200.0], special = [0] },
+  { offset = 0x16, type = "i16", name = "start_5", range = [-200.0, 200.0], special = [0] },
+  { offset = 0x18, type = "i16", name = "start_6", range = [-200.0, 200.0], special = [0] },
+  { offset = 0x1a, type = "i16", name = "start_7", range = [-200.0, 200.0], special = [0] },
+  { offset = 0x1c, type = "f32", name = "phase_0", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x20, type = "f32", name = "phase_1", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x24, type = "f32", name = "phase_2", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x28, type = "f32", name = "phase_3", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x2c, type = "f32", name = "phase_4", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x30, type = "f32", name = "phase_5", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x34, type = "f32", name = "phase_6", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x38, type = "f32", name = "phase_7", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x3c, type = "f32", name = "frequency_0", range = [0.01, 1.0], special = [0.0] },
+  { offset = 0x40, type = "f32", name = "frequency_1", range = [0.01, 1.0], special = [0.0] },
+  { offset = 0x44, type = "f32", name = "frequency_2", range = [0.01, 1.0], special = [0.0] },
+  { offset = 0x48, type = "f32", name = "frequency_3", range = [0.01, 1.0], special = [0.0] },
+  { offset = 0x4c, type = "f32", name = "frequency_4", range = [0.01, 1.0], special = [0.0] },
+  { offset = 0x50, type = "f32", name = "frequency_5", range = [0.01, 1.0], special = [0.0] },
+  { offset = 0x54, type = "f32", name = "frequency_6", range = [0.01, 1.0], special = [0.0] },
+  { offset = 0x58, type = "f32", name = "frequency_7", range = [0.01, 1.0], special = [0.0] },
+  { offset = 0x5c, type = "f32", name = "phase_speed_0", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x60, type = "f32", name = "phase_speed_1", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x64, type = "f32", name = "phase_speed_2", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x68, type = "f32", name = "phase_speed_3", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x6c, type = "f32", name = "phase_speed_4", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x70, type = "f32", name = "phase_speed_5", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x74, type = "f32", name = "phase_speed_6", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x78, type = "f32", name = "phase_speed_7", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x7c, type = "f32", name = "amplitude_0", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x80, type = "f32", name = "amplitude_1", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x84, type = "f32", name = "amplitude_2", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x88, type = "f32", name = "amplitude_3", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x8c, type = "f32", name = "amplitude_4", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x90, type = "f32", name = "amplitude_5", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x94, type = "f32", name = "amplitude_6", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x98, type = "f32", name = "amplitude_7", range = [0.0, 20.0], special = [0.0] },
+  { offset = 0x9c, type = "f32", name = "word_behind", range = [0.0, 20.0], special = [0.0] },
+]
+
+[[state]]
+name = "secondary.seed"
+global = "D_8012C7F4"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+[[function]]
+original = "idflame_entrypoint_0"
+rust = "sway_flame"
+traps = "float_to_int"
+allow = ["func_80800000_idflame", "func_8001395C"]
+inputs = [
+  { name = "group", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "src", type = "buffer", size = 128 },
+  { name = "dst", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "flame", type = "FlameState*" },
+]
+notes = "The kernel for a run of vertices: the texture's T by the scroll, x by the band's wave."
+
+[[function]]
+original = "idflame_entrypoint_3"
+rust = "init_flame"
+traps = "float_to_int"
+allow = ["func_800DC264", "func_800DC1AC"]
+stubs = [
+  { callee = "_glidmake_entrypoint_3", args = ["u32", "i32"], returns = "i16", value = 12 },
+  { callee = "_glidmake_entrypoint_2", args = ["u32", "i32", { out = "i16[3]", range = [-100.0, 100.0] }, { out = "i16[3]", range = [-100.0, 100.0] }] },
+  { callee = "_glid_entrypoint_2", args = ["u32", "i32", "u32", "FlameState*"] },
+]
+inputs = [
+  { name = "flame", type = "FlameState*" },
+  { name = "local_id", type = "i32", range = [0.0, 99.0], special = [0, 1, 99] },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "Starts the flame: the vertex count and bounds, the gathered x values (none here), the band starts and the three draws per band."
+
+[[function]]
+original = "idflame_entrypoint_3"
+rust = "init_flame"
+traps = "float_to_int"
+allow = ["func_800DC264", "func_800DC1AC"]
+stubs = [
+  { callee = "_glidmake_entrypoint_3", args = ["u32", "i32"], returns = "i16", value = 12 },
+  { callee = "_glidmake_entrypoint_2", args = ["u32", "i32", { out = "i16[3]", range = [-4.0, 4.0] }, { out = "i16[3]", range = [-4.0, 4.0] }] },
+  { callee = "_glid_entrypoint_2", args = ["u32", "i32", "u32", "FlameState*"] },
+]
+inputs = [
+  { name = "flame", type = "FlameState*" },
+  { name = "local_id", type = "i32", range = [0.0, 99.0], special = [0, 1, 99] },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "The same with bounds of a few units: a flat mesh makes the draws' range 0."
+
+[[function]]
+original = "idflame_entrypoint_4"
+rust = "update_flame"
+b10 = "the phase advances by a product of the frame time and a field just above the smallest normal float (B-10): the console flushes the subnormal product to zero, the PC keeps it; the field is a rate or strength of a mesh effect, never that small"
+traps = "float_to_int"
+allow = ["func_800D8FF8"]
+stubs = [
+  { callee = "_glid_entrypoint_0", args = ["u32", "i32", "u32", "FlameState*"] },
+]
+inputs = [
+  { name = "flame", type = "FlameState*" },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "The frame: the scroll (wrapped above 8192), the phases of the bands (to band_count inclusive, G-2), the kernel (stub)."

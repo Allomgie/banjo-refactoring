@@ -1,0 +1,104 @@
+# Harness specification for overlays/id/wave.c (docs/VERIFICATION.md section 4): the wave of a map mesh,
+# bt_game_core::world::mesh_fx::wave (wave 4d, unit l6/water).
+#
+# The state is the 0x30-byte effect data (`WaveState`); the bytes +0x18 to +0x1F belong to no field (the init leaves them). The kernel
+# (idwave_entrypoint_0, a run of vertices) is called directly with a pair of vertex buffers (up to 8 vertices); the update runs it
+# through `_glid_entrypoint_0` (a stub: the kernel's address is a word, its state a pointee). The bounds are the stub
+# `_glidmake_entrypoint_2` (two out-parameters). The frame time is D_8012C760, the trig functions run for real.
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::wave"
+tu = "overlays/id/wave.c"
+overlay = "idwave"
+verification = "snapshot"
+callees = "function"
+cases = 500
+
+[[layout]]
+name = "WaveState"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "f32", name = "strength", range = [0.0, 2.0], special = [0.0, 1.0, 0.1] },
+  { offset = 0x4, type = "f32", name = "phase_x", range = [-400.0, 400.0], special = [0.0, 10000000000.0] },
+  { offset = 0x8, type = "f32", name = "phase_z", range = [-400.0, 400.0], special = [0.0, 10000000000.0] },
+  { offset = 0xc, type = "f32", name = "base_height", range = [-300.0, 300.0], special = [0.0, 0.5, -0.5] },
+  { offset = 0x10, type = "f32", name = "origin_x", range = [-300.0, 300.0], special = [0.0] },
+  { offset = 0x14, type = "f32", name = "origin_z", range = [-300.0, 300.0], special = [0.0] },
+  { offset = 0x20, type = "f32", name = "amplitude", range = [0.0, 120.0], special = [0.0, 0.5, 1.0, 10000000000.0] },
+  { offset = 0x24, type = "f32", name = "span", range = [0.0, 240.0], special = [0.0, 0.5, 1.0, 1e-30] },
+  { offset = 0x28, type = "i16", name = "texture_s", range = "any", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x2a, type = "i16", name = "texture_t", range = "any", special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x2c, type = "f32", name = "time", range = [0.0, 40.0], special = [0.0, 1.0, 9.0, 10000000000.0] },
+]
+
+[[state]]
+name = "secondary.seed"
+global = "D_8012C7F4"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+[[function]]
+original = "idwave_entrypoint_0"
+rust = "wave_vertices"
+traps = "float_to_int"
+allow = ["func_800136D0", "func_800138BC", "func_8001395C"]
+inputs = [
+  { name = "group", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "src", type = "buffer", size = 128 },
+  { name = "dst", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "wave", type = "WaveState*" },
+]
+notes = "The kernel for a run of vertices: height, colour and texture coordinates; the angles come from the destination's x and z."
+
+[[function]]
+original = "idwave_entrypoint_2"
+rust = "init_wave"
+stubs = [
+  { callee = "_glidmake_entrypoint_2", args = ["u32", "i32", { out = "i16[3]", range = [-100.0, 100.0] }, { out = "i16[3]", range = [-100.0, 100.0] }] },
+]
+inputs = [
+  { name = "wave", type = "WaveState*" },
+  { name = "local_id", type = "i32", range = [0.0, 99.0], special = [0, 1, 10, 11, 99] },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "Starts the wave from the mesh group's bounds (the stub gives them, with flat and thin boxes among them)."
+
+[[function]]
+original = "idwave_entrypoint_2"
+rust = "init_wave"
+stubs = [
+  { callee = "_glidmake_entrypoint_2", args = ["u32", "i32", { out = "i16[3]", range = [-4.0, 4.0] }, { out = "i16[3]", range = [-4.0, 4.0] }] },
+]
+inputs = [
+  { name = "wave", type = "WaveState*" },
+  { name = "local_id", type = "i32", range = [0.0, 99.0], special = [0, 1, 10, 11, 99] },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "The same with bounds of a few units: flat boxes are common."
+
+[[function]]
+original = "idwave_entrypoint_3"
+rust = "update_wave"
+b10 = "the phase advances by a product of the frame time and a field just above the smallest normal float (B-10): the console flushes the subnormal product to zero, the PC keeps it; the field is a rate or strength of a mesh effect, never that small"
+traps = "float_to_int"
+allow = ["func_800D8FF8", "func_800138BC", "func_8001395C"]
+stubs = [
+  { callee = "_glid_entrypoint_0", args = ["u32", "i32", "u32", "WaveState*"] },
+]
+inputs = [
+  { name = "wave", type = "WaveState*" },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "The frame: time, the two phases, the drift; the kernel is run over the mesh group (stub)."

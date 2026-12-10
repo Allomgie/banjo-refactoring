@@ -697,6 +697,29 @@ pub fn update_map_mesh_effects<W: RegistryWorld>(world: &mut W) {
     }
 }
 
+/// The vertex kernels the mesh-effect leaves run over a mesh group (T8; the leaves `water`, `wave`, `wibble` and `flame` have theirs here, the others add their own variants as they are ported, G3), run by `LeafEffectsWorld::run_leaf_kernel`: each names the
+/// original's callback (logged by its symbol) and borrows the state the original passes with it.
+#[derive(Debug)]
+pub enum LeafKernel<'a> {
+    /// `idwater_entrypoint_0` ([`shift_water_vertex`](super::water::shift_water_vertex)), once per vertex (`_glid_entrypoint_2`).
+    WaterShift(&'a super::water::WaterEffect),
+    /// `idwave_entrypoint_0` ([`wave_vertices`](super::wave::wave_vertices)), once per run of vertices (`_glid_entrypoint_0`).
+    WaveRun(&'a super::wave::WaveEffect),
+    /// `idwibble_entrypoint_0` ([`wibble_vertices`](super::wibble::wibble_vertices)), once per run (`_glid_entrypoint_0`).
+    WibbleRun(&'a super::wibble::WibbleEffect),
+    /// `idflame_entrypoint_0` ([`sway_flame`](super::flame::sway_flame)), once per run (`_glid_entrypoint_0`).
+    FlameSway(&'a super::flame::FlameEffect),
+    /// `idflame_entrypoint_1` ([`insert_sorted_x`](super::flame::insert_sorted_x)), once per vertex (`_glid_entrypoint_2`), into the
+    /// sorted vector of the x values the init gathers (the original's scratch vector). The original passes the flame's state with
+    /// the callback (which does not read it).
+    FlameCollect {
+        /// The flame being started.
+        flame: &'a super::flame::FlameEffect,
+        /// The sorted x values, gathered by the callback.
+        sorted: &'a mut Vec<i16>,
+    },
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
