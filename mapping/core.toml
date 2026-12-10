@@ -6534,8 +6534,8 @@ note = "The vertex and matrix kernels of core2/1EEFCA0.s, all five functions por
 unit = "1EF0140"
 kind = "hasm"
 segment = "core2"
-module = "bt_game::subsystems::progress"
-note = "Hand-written assembly: func_801168AC is the step function of the save-file checksum (caller overlays/gl/crc.c). Must be bit-exact."
+module = "bt_game::subsystems::progress::save_checksum"
+note = "Hand-written assembly: func_801168AC is the step function of the save-file checksum (caller overlays/gl/crc.c). Must be bit-exact. Ported as `save_checksum::step` (wave 4d l4/saves), unit-tested against vectors of the original; the runner carries out its 64-bit ops since I29 (390), the crc oracle runs in a follow-up unit."
 
 [[non_c]]
 unit = "1EF0820"

@@ -1,0 +1,117 @@
+# Harness specification for bt_game_core::subsystems::progress::save_store, the writing and erasing half
+# (docs/VERIFICATION.md section 4; wave 4d, unit l4/saves, plan l4/saves.md section 9).
+#
+# The functions of overlays/gl/gamestore.c that write the EEPROM or only compute where a block lies: the two offsets, the
+# slot and settings writes (ep2, ep3, with the helper func_8080013C that gates the write on the EEPROM kind) and the erases
+# (ep4, ep5, with the helper func_808001E0). The helpers take their arguments through registers the callers leave
+# (category D) and answer offsets or buffers the port has no type for: they are covered through their callers, whose
+# arguments are fixed (as for the read helper, Q-4dL4-30 (b)). The reads (ep0, ep1) are in save_store_read.toml.
+#
+# State. D_80079D70 is the platform's table; the word at index 0x7B is the EEPROM kind, 2 for the one games can write.
+# The EEPROM write is a stub (_gleeprom_entrypoint_1: offset, buffer, size; its answer is random). The erase writes eight
+# bytes from the TU's bss object B_80800270_glgamestore, which nothing writes: the stub's buffer argument there is that
+# object's address.
+#
+# Domains. Slots and copies are any byte (the port's types); the returned statuses are compared.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::progress::save_store"
+tu = "overlays/gl/gamestore.c"
+overlays = ["glgamestore"]
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "PlatformTable"
+size = 0x1F0
+fields = [
+  { offset = 0x1EC, type = "u32", name = "eeprom_kind", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+
+# A block's bytes: random, except the first byte, which also takes the extremes.
+[[layout]]
+name = "SlotBytes"
+size = 0x1C0
+fields = [
+  { offset = 0, type = "u8", name = "first", special = [0, 255] },
+]
+
+[[layout]]
+name = "SettingsBytes"
+size = 0x80
+fields = [
+  { offset = 0, type = "u8", name = "first", special = [0, 255] },
+]
+
+[[state]]
+name = "platform"
+global = "D_80079D70"
+layout = "PlatformTable"
+
+[[function]]
+original = "func_80800030_glgamestore"
+rust = "EepromBlock::offset"
+returns = "i32"
+inputs = [
+  { name = "copy", type = "i32", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+]
+notes = "The offset of a settings copy: copy << 7."
+
+[[function]]
+original = "func_80800038_glgamestore"
+rust = "EepromBlock::offset"
+returns = "i32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 255.0], special = [0, 1, 2, 3, 255] },
+]
+notes = "The offset of a game slot: two settings copies, then 0x1C0 bytes per slot."
+
+[[function]]
+original = "glgamestore_entrypoint_2"
+rust = "write_slot"
+returns = "i32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 255.0], special = [0, 1, 2, 3, 255] },
+  { name = "buf", type = "SlotBytes*" },
+]
+stubs = [
+  { callee = "_gleeprom_entrypoint_1", args = ["u32", "ptr", "u32"], returns = "i32", value = "random_bool" },
+]
+notes = "Writes a slot (through func_8080013C, which answers 0 or 1) on an EEPROM of kind 2 only."
+
+[[function]]
+original = "glgamestore_entrypoint_3"
+rust = "write_settings"
+returns = "i32"
+inputs = [
+  { name = "copy", type = "i32", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+  { name = "buf", type = "SettingsBytes*" },
+]
+stubs = [
+  { callee = "_gleeprom_entrypoint_1", args = ["u32", "ptr", "u32"], returns = "i32", value = "random_bool" },
+]
+notes = "Writes a settings copy; as ep2."
+
+[[function]]
+original = "glgamestore_entrypoint_4"
+rust = "erase_slot"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 255.0], special = [0, 1, 2, 3, 255] },
+]
+stubs = [
+  { callee = "_gleeprom_entrypoint_1", args = ["u32", "ptr", "u32"], returns = "i32", value = "random_bool" },
+]
+notes = "Erases a slot (func_808001E0: eight zero bytes from the bss object, whose address the stub gets); declared void, the status is not compared."
+
+[[function]]
+original = "glgamestore_entrypoint_5"
+rust = "erase_settings"
+returns = "i32"
+inputs = [
+  { name = "copy", type = "i32", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+]
+stubs = [
+  { callee = "_gleeprom_entrypoint_1", args = ["u32", "ptr", "u32"], returns = "i32", value = "random_bool" },
+]
+notes = "Erases a settings copy; the helper's status."

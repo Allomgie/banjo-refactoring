@@ -22547,17 +22547,6 @@ confidence = "medium"
 summary = "T5 fixed. The result bits of a move: a step's 1 shifted by its row. The motion row's steps never answer 1, row 4 has none."
 
 [[type]]
-name = "SaveSlots"
-module = "bt_game::subsystems::progress"
-kind = "struct"
-size = "unknown"
-origin = []
-globals = ["D_80127618"]
-source = "decomp"
-confidence = "medium"
-summary = "The save files' slots (4d L4 `progress::save_slots`, T1; `D_80127618`). **Provisional declaration of wave 4b's step K0-D** (R-leaf, P4-07: Q-4dL4-17): the owner is 4d's leaf, which completes it."
-
-[[type]]
 name = "Progress"
 module = "bt_game::subsystems::progress"
 kind = "struct"
@@ -33017,3 +33006,179 @@ rust_type = "f32"
 meaning = "The plane's offset."
 confidence = "high"
 evidence = "The mode's functions."
+
+# Wave 4d, unit l4/saves (bt_game::subsystems::progress::{save_checksum, save_store, save_data, save_slots, global_settings}).
+
+[[type]]
+name = "SlotImage"
+module = "bt_game::subsystems::progress::save_store"
+kind = "alias"
+size = 0x1C0
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One game slot of the EEPROM as a plain byte array `[u8; 0x1C0]`: magic word, tagged sections and the 8-byte checksum at the end (the buffers of `gl/gamedata.c` and `gl/savegame.c`)."
+
+[[type]]
+name = "SettingsImage"
+module = "bt_game::subsystems::progress::save_store"
+kind = "alias"
+size = 0x80
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One copy of the global settings in the EEPROM as `[u8; 0x80]`: the version byte, the global flags, the minigames bytes and the 8-byte checksum (the buffers of `gl/obaldata.c`)."
+
+[[type]]
+name = "SaveError"
+module = "bt_game::subsystems::progress::save_store"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The failure of an EEPROM access, as the status numbers the original returns: WriteFailed (1), ReadFailed (2), Corrupt (3, the checksum or the structure is wrong). Success is `Ok(())`, the original's 0."
+
+[[type]]
+name = "EepromSlot"
+module = "bt_game::subsystems::progress::save_store"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The number (0 to 3) of one of the four 0x1C0-byte slots of the EEPROM, which hold the three game files and a spare."
+
+[[type]]
+name = "SaveFile"
+module = "bt_game::subsystems::progress::save_store"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The number (0 to 2) of a game file. A file lives in a slot of the EEPROM that the slot map in `SaveSlots` gives."
+
+[[type]]
+name = "EepromBlock"
+module = "bt_game::subsystems::progress::save_store"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The place of a block in the 2048-byte EEPROM: a settings copy (0x80 bytes each at 0 and 0x80) or one of the four game slots (0x1C0 bytes each from 0x100); `offset` is the original's `func_80800030`/`func_80800038`."
+
+[[type]]
+name = "SaveSection"
+module = "bt_game::subsystems::progress::save_data"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The seven sections of a slot image in the order of the original's provider table (id 0 End, 1 Version, 2 File, 3 PlayTime, 4 Collectibles, 5 Minigames, 6 FlagsBlock); `len`, `read` and `write` are the table's three columns as closed matches."
+
+[[type]]
+name = "ImageCheck"
+module = "bt_game::subsystems::progress::save_data"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The result of the structure check of a slot image (the original's 0, 1, 2): Valid, LengthMismatch (a section's length differs from its provider's; the slot loader accepts it) and Malformed (no magic word or an unknown section id)."
+
+[[type]]
+name = "SoundModeRow"
+module = "bt_game::subsystems::progress::global_settings"
+kind = "struct"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One of the four sound modes' rows of the options table: the audio output and the channel volume (two `i16`)."
+
+[[type.field]]
+offset = 0x0
+name = "output"
+c_name = "(row, first value)"
+c_type = "s16"
+rust_type = "i16"
+
+[[type.field]]
+offset = 0x2
+name = "volume"
+c_name = "(row, second value)"
+c_type = "s16"
+rust_type = "i16"
+
+[[type]]
+name = "SaveTables"
+module = "bt_game::subsystems::progress::global_settings"
+kind = "struct"
+size = 0x10
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The sound modes' table of the options (four rows of two `i16`, `D_80800560_glglobalsettings`), read by the world as ROM data."
+
+[[type.field]]
+offset = 0x0
+name = "sound_modes"
+c_name = "D_80800560_glglobalsettings"
+c_type = "s16[8]"
+rust_type = "[SoundModeRow; 4]"
+
+[[type]]
+name = "SaveSlots"
+module = "bt_game::subsystems::progress::save_slots"
+kind = "struct"
+size = 0x13
+origin = []
+globals = ["D_80127618"]
+source = "decomp"
+confidence = "high"
+summary = "The save files' slots (`D_80127618`; the original's record starts 4 bytes earlier, at `D_80127614`): the three cached file images, the slot of each file, the spare slot, the cache flag, the scan flag and the file the running game saves into. Completes the provisional declaration of wave 4b."
+
+[[type.field]]
+offset = 0x0
+name = "cache"
+c_name = "(+0x0, three pointers)"
+c_type = "void*[3]"
+rust_type = "[Option<Box<SlotImage>>; 3]"
+
+[[type.field]]
+offset = 0xC
+name = "slot_of_file"
+c_name = "(+0xC, three bytes)"
+c_type = "s8[3]"
+rust_type = "[Option<EepromSlot>; 3]"
+
+[[type.field]]
+offset = 0xF
+name = "spare"
+c_name = "(+0xF)"
+c_type = "s8"
+rust_type = "Option<EepromSlot>"
+
+[[type.field]]
+offset = 0x10
+name = "cache_enabled"
+c_name = "(+0x10)"
+c_type = "u8"
+rust_type = "bool"
+
+[[type.field]]
+offset = 0x11
+name = "scanned"
+c_name = "(+0x11)"
+c_type = "u8"
+rust_type = "bool"
+
+[[type.field]]
+offset = 0x12
+name = "current_file"
+c_name = "(+0x12)"
+c_type = "s8"
+rust_type = "Option<SaveFile>"

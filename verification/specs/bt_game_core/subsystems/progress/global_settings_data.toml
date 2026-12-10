@@ -1,0 +1,91 @@
+# Harness specification for bt_game_core::subsystems::progress::global_settings, the image half (docs/VERIFICATION.md
+# section 4; wave 4d, unit l4/saves, plan l4/saves.md section 9): the 6 functions of overlays/gl/obaldata.c, the format
+# of the 0x80-byte settings image (a version byte, the global flags' bytes, the minigames' global bytes, the checksum).
+#
+# The two providers of the original's table are queries (size and data pointer through out-parameters): the global flags
+# (func_800DABF0, resident, runs for real; its bytes are D_8012C780) and the minigames' (func_800D21B0, a stub that hands out
+# an object of 5 bytes and its size). The checksum is a call into the overlay glcrc (stubbed: the runner cannot run its
+# 64-bit step; the checksum is covered by save_checksum.toml and the unit tests): the adapter asserts that the port wrote it,
+# puts the cleared bytes back (the stub writes nothing) and makes the stub call.
+#
+# func_80800124_glglobaldata (the version byte) is covered through ep3.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::progress::global_settings"
+tu = "overlays/gl/obaldata.c"
+overlay = "glglobaldata"
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+[[layout]]
+name = "SettingsBytes"
+size = 0x80
+fields = [
+  { offset = 0, type = "u8", name = "first", special = [0, 8, 255] },
+]
+
+# D_8012C780: the twelve bytes of global flags.
+[[layout]]
+name = "GlobalFlagBytes"
+size = 12
+fields = [
+  { offset = 0, type = "u8", name = "first", special = [0, 255] },
+]
+
+[[state]]
+name = "global_flags"
+global = "D_8012C780"
+layout = "GlobalFlagBytes"
+
+[[function]]
+original = "glglobaldata_entrypoint_0"
+rust = "settings_image_len"
+allow = ["func_800DABF0"]
+inputs = []
+stubs = [
+  { callee = "func_800D21B0", args = [{ out = "i32", value = 5 }, { out = "ptr", object = { type = "u8[5]", name = "minigame_globals" } }] },
+]
+notes = "The image's size from its providers' sizes; the result is unused (declared void)."
+
+[[function]]
+original = "glglobaldata_entrypoint_1"
+rust = "settings_version_matches"
+returns = "i32"
+inputs = [
+  { name = "buf", type = "SettingsBytes*" },
+]
+notes = "1 when the first byte is 8."
+
+[[function]]
+original = "glglobaldata_entrypoint_2"
+rust = "apply_settings_image"
+allow = ["func_800DABF0", "rare_memcpy"]
+inputs = [
+  { name = "buf", type = "SettingsBytes*" },
+]
+stubs = [
+  { callee = "func_800D21B0", args = [{ out = "i32", value = 5 }, { out = "ptr", object = { type = "u8[5]", name = "minigame_globals" } }] },
+]
+notes = "Copies each provider's block out of the image."
+
+[[function]]
+original = "glglobaldata_entrypoint_3"
+rust = "build_settings_image"
+allow = ["func_800DABF0", "rare_memcpy"]
+inputs = [
+  { name = "buf", type = "SettingsBytes*" },
+]
+stubs = [
+  { callee = "func_800D21B0", args = [{ out = "i32", value = 5 }, { out = "ptr", object = { type = "u8[5]", name = "minigame_globals" } }] },
+  { callee = "_glcrc_entrypoint_0", args = ["ptr", "i32"] },
+]
+notes = "Clears the image, writes the version byte and the providers' blocks, calls the checksum (stubbed)."
+
+[[function]]
+original = "glglobaldata_entrypoint_4"
+rust = "clear_settings_image"
+inputs = [
+  { name = "buf", type = "SettingsBytes*" },
+]
+notes = "Clears the image; declared int without a return, the value is not compared."

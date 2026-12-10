@@ -1,0 +1,67 @@
+# Harness specification for bt_game_core::subsystems::progress::save_checksum (docs/VERIFICATION.md section 4; wave 4d, unit
+# l4/saves, plan l4/saves.md section 9): the checksum at the end of an EEPROM block, the three functions of overlays/gl/crc.c and
+# the hand assembly func_801168AC of core2/1EF0140 (the hash's step).
+#
+# Pure: nothing but the caller's block and the 64-bit state is read or written. Compared are the returned word of the step and of
+# the verification, and the block (the eight bytes the write puts at its end; the state of the step). func_80800000_glcrc is
+# reached through ep0 and ep1 and has an entry of its own: the test's populate step points its end pointer into the block.
+# func_801168AC is resident code (the overlay's call reaches it through the core); its own entry takes the 64-bit state as the
+# two big-endian words it lies in.
+#
+# Domains. The block has 8 to 0x1C0 bytes (every caller passes a whole slot, 0x1C0, or a settings copy, 0x80); the step's state is any
+# 64-bit value. ep1 answers 0 or a fixed non-zero code; the test's populate step writes a valid checksum into about every other block,
+# so that both answers occur.
+#
+# Verification kind: pure (R-6.5); confirmed.
+module = "bt_game_core::subsystems::progress::save_checksum"
+tu = "overlays/gl/crc.c"
+overlay = "glcrc"
+verification = "pure"
+callees = "tu"
+cases = 3000
+
+# A block's bytes: random, except the first byte, which also takes the extremes.
+[[layout]]
+name = "CrcBlock"
+size = 0x1C0
+fields = [
+  { offset = 0, type = "u8", name = "first", special = [0, 1, 0x7F, 0x80, 0xFF] },
+]
+
+[[function]]
+original = "func_801168AC"
+rust = "step"
+returns = "u32"
+inputs = [
+  { name = "state", type = "u32[2]", range = "any", special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8F809F47, 0x3108B3C1] },
+]
+notes = "One step of the hash over the 64-bit state at the pointer (high word first); answers the low word of the new state."
+
+[[function]]
+original = "func_80800000_glcrc"
+rust = "checksum"
+inputs = [
+  { name = "start", type = "CrcBlock*" },
+  { name = "end", type = "ptr" },
+  { name = "out", type = "u32[2]", range = "any", special = [0, 0xFFFFFFFF] },
+]
+notes = "The forward and the backward hash over [start, end); the populate step points end into the block (0 to 0x1C0 bytes in)."
+
+[[function]]
+original = "glcrc_entrypoint_0"
+rust = "write_checksum"
+inputs = [
+  { name = "buf", type = "CrcBlock*" },
+  { name = "size", type = "i32", range = [8.0, 448.0], special = [8, 9, 0x80, 0x1BF, 0x1C0] },
+]
+notes = "Writes the checksum into the last eight bytes of the first size bytes of the block."
+
+[[function]]
+original = "glcrc_entrypoint_1"
+rust = "checksum_matches"
+returns = "i32"
+inputs = [
+  { name = "buf", type = "CrcBlock*" },
+  { name = "size", type = "i32", range = [8.0, 448.0], special = [8, 9, 0x80, 0x1BF, 0x1C0] },
+]
+notes = "0 when the last eight bytes of the first size bytes are the checksum, else a fixed non-zero code."

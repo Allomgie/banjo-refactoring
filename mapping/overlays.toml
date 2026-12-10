@@ -17912,12 +17912,11 @@ summary = "Save-data checksum: a two-accumulator hash over a byte range (forward
 confidence = "high"
 evidence = "Callers: gl/gamedata.c (_glcrc_entrypoint_0(buf, 0x1C0)), gl/obaldata.c (_glcrc_entrypoint_0(buf, 0x80)) and gl/gamestore.c (entrypoint_1 after every EEPROM read). Seed 0x8F809F473108B3C1. The step function func_801168AC is not in any C TU; its address lies just before func_801168F0 (core2/1EF01E0.c), i.e. inside the unidentified core2 hand-asm unit 1EF0140."
 merge_with = ["overlays/gl/gamedata.c", "overlays/gl/gamestore.c", "overlays/gl/savegame.c", "overlays/gl/obaldata.c", "overlays/gl/obalsettings.c", "core2/1EB3750.c"]
-rust_notes = "Not anti-tamper: this checksum guards the EEPROM save format and must be bit-exact if original saves are to be read/written (R-0.3). Port func_801168AC (64-bit state step, hand-asm because of 64-bit ops) from the assembly as a pure fn with a fuzz test. Return the pair [u32;2] instead of writing through a pointer."
+rust_notes = "Not anti-tamper: this checksum guards the EEPROM save format and must be bit-exact if original saves are to be read/written (R-0.3). Port func_801168AC (64-bit state step, hand-asm because of 64-bit ops) from the assembly as a pure fn with a fuzz test. Return the pair [u32;2] instead of writing through a pointer. Ported as `save_checksum::{step, checksum, write_checksum, checksum_matches}`, `func_801168AC` (core2/1EF0140) included as `step`; the 64-bit shifts are beyond the runner, so the checksum is covered by unit tests and through the neighbouring oracle tests (stubbed checksum calls); the runner step I29 (commit 390) carries out the 64-bit ops; the crc oracle runs in a follow-up unit."
 asm_only = []
 open_questions = "func_801168AC is in core2 hand-asm 1EF0140, which core.toml lists as '(unidentified)' with no C callers: this overlay is its caller, so 1EF0140 (or that part of it) should map to the same save_checksum module."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::progress::save_checksum"
@@ -18074,13 +18073,12 @@ summary = "Game-slot serializer: a 0x1C0-byte save image starting with magic 'KH
 confidence = "high"
 evidence = "Magic 0x4B484A43, buffer size 0x1C0 throughout, _glcrc_entrypoint_0(buf, 0x1C0) after building. Callers: core2/1EAD060 (1/2: snapshot/restore around special modes), 1EB3750 (3 with section 6 = flag block), 1EAAD80 and 1EB45C0 (3: inventory / play time from a slot image), 1E80A70 (0), gl/savegame (1..6)."
 merge_with = ["overlays/gl/crc.c", "overlays/gl/gamestore.c", "overlays/gl/savegame.c", "overlays/gl/obaldata.c", "overlays/gl/obalsettings.c", "core2/1EB3750.c", "core2/1EAD060.c", "core2/1EB45C0.c", "core2/1EAAD80.c"]
-rust_notes = "Model as `SaveImage([u8; 0x1C0])` with a `sections()` iterator and a `SaveSection` trait (len/write/read) implemented by flags, play time, inventory etc.; the provider table becomes a fixed array of trait objects in the original order (order defines the byte layout). Keep the byte layout exact for save compatibility. Several functions are K&R without returns (entrypoint_0/2/6)."
+rust_notes = "Model as `SaveImage([u8; 0x1C0])` with a `sections()` iterator and a `SaveSection` trait (len/write/read) implemented by flags, play time, inventory etc.; the provider table becomes a fixed array of trait objects in the original order (order defines the byte layout). Keep the byte layout exact for save compatibility. Several functions are K&R without returns (entrypoint_0/2/6). Ported as `save_data`: `SaveSection` is the provider table as a closed match, `SaveProviders` the world's collectibles and minigames; the image is a plain `[u8; 0x1C0]`."
 asm_only = []
 open_questions = "Which core functions fill section slots 0 and 2-6 of the provider table D_808004F0 (they are absolute core addresses, not overlay relocations, so they need the ROM data)."
 asm_review_note = "func_80800098 is the per-section writer {id, len (1 byte), data} driven by the provider table. Correctly placed. Section length is limited to 255 bytes."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::progress::save_data"
@@ -18106,12 +18104,11 @@ summary = "EEPROM layout for saves: two 0x80-byte global-settings copies at offs
 confidence = "high"
 evidence = "func_80800038: n*448 + (2<<7); func_80800030: n<<7; sizes 0x1C0 and 0x80; _gleeprom_entrypoint_1/2 and _glcrc_entrypoint_1; erase writes 8 bytes of B_80800270. Callers: gl/savegame (0/2/4) and gl/obalsettings (1/3/5)."
 merge_with = ["overlays/gl/crc.c", "overlays/gl/gamedata.c", "overlays/gl/savegame.c", "overlays/gl/obaldata.c", "overlays/gl/obalsettings.c", "core2/1EB3750.c", "overlays/gl/eeprom.c"]
-rust_notes = "Status codes become `enum StoreError {Io, BadChecksum}`. The physical layout (4 slots for 3 visible files, 2 settings copies) must stay so original EEPROM dumps work. Several wrappers drop return values in the matching C (entrypoint_0/2/3/5): the real results come from the asm/callers (§4.10)."
+rust_notes = "Status codes become `enum StoreError {Io, BadChecksum}`. The physical layout (4 slots for 3 visible files, 2 settings copies) must stay so original EEPROM dumps work. Several wrappers drop return values in the matching C (entrypoint_0/2/3/5): the real results come from the asm/callers (§4.10). Ported as `save_store`: `EepromBlock`, `SaveError`, `StorageWorld` and the three-try `with_retries`; the saved block is checked with the port's own checksum."
 asm_only = []
 open_questions = "D_80079D70[0x7B]==2 gate on writes: is that the EEPROM type (16K) probe result from core1 (anti-tamper path in §4.9) or a 'saving allowed' flag?"
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::progress::save_store"
@@ -18228,12 +18225,11 @@ summary = "Global-settings block serializer: a 0x80-byte image starting with a v
 confidence = "high"
 evidence = "Byte 0 == 8 check, rare_memcpy of provider data, _glcrc_entrypoint_0(buf, 0x80). Callers: gl/gamestore (1, as an extra validity test after reading), gl/obalsettings (2/3/4), core2/1E80A70 (0)."
 merge_with = ["overlays/gl/crc.c", "overlays/gl/gamedata.c", "overlays/gl/gamestore.c", "overlays/gl/savegame.c", "overlays/gl/obalsettings.c", "core2/1EB3750.c"]
-rust_notes = "One struct `GlobalSettingsImage` with `to_bytes`/`from_bytes`; the two providers become two fields written in order. entrypoint_4 is K&R without return."
+rust_notes = "One struct `GlobalSettingsImage` with `to_bytes`/`from_bytes`; the two providers become two fields written in order. entrypoint_4 is K&R without return. Ported in `global_settings` (`settings_image_len`, `build_settings_image`, `apply_settings_image`, `settings_version_matches`, `clear_settings_image`); the provider table is the closed enum `Provider`."
 asm_only = []
 open_questions = "Which subsystem owns the second provider (global flags 0xBB8.. is one; the other may be the 6-byte block or the language/sound record)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::progress::global_settings"
@@ -18251,12 +18247,11 @@ summary = "Global (cross-save) options: widescreen on/off (flag 0xBB9 + set_wide
 confidence = "high"
 evidence = "func_800DA298(0xD54)/func_800DA524(0xD54), flags 0xBB9/0xBBA/0xBC0/0xBC6 (core2/1EB3750), set_widescreen + func_80015670 (core1/1E2C940 VI position), func_80012F0C/func_80012F34 (core1/1E2A0E0 audio output params), _glgamestore_entrypoint_1/3/5, _glglobaldata_entrypoint_2/3/4. Callers: core2/1E80A70 (1 = load at boot), ch/gameselect, ch/screenadjust, gc/sectionDll (2 = save), ch/credits/quiz/jiggy/gamenew (3 = widescreen query)."
 merge_with = ["overlays/gl/crc.c", "overlays/gl/gamedata.c", "overlays/gl/gamestore.c", "overlays/gl/savegame.c", "overlays/gl/obaldata.c", "core2/1EB3750.c"]
-rust_notes = "Settings as a typed struct `GlobalSettings { widescreen: bool, screen_offset: (i8,i8), sound_mode: SoundMode }` stored in the flag block for save compatibility; audio mode values from D_80800560 go to bt_audio / audio_backend; the screen offset becomes a window offset or no-op (core1/1E2C940 notes). Retry loops (3 tries) stay for storage errors."
+rust_notes = "Settings as a typed struct `GlobalSettings { widescreen: bool, screen_offset: (i8,i8), sound_mode: SoundMode }` stored in the flag block for save compatibility; audio mode values from D_80800560 go to bt_audio / audio_backend; the screen offset becomes a window offset or no-op (core1/1E2C940 notes). Retry loops (3 tries) stay for storage errors. Ported as `global_settings`: the options on the flag block, the redundant two-copy load and save over `StorageWorld`; the audio and video effects go through `AudioBackendWorld` and `GfxBackendWorld`."
 asm_only = []
 open_questions = "Exact meaning of the two values per sound mode in D_80800560 (master volume vs stereo/mono/headphone/surround), see core.toml open question on func_80012F0C/F34."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::progress::global_settings"
@@ -18379,13 +18374,12 @@ summary = "Save-slot manager: keeps the three visible save files in D_80127614 (
 confidence = "high"
 evidence = "heap_alloc(0x1C0) work buffers, _glgamestore_entrypoint_0/2/4 (read/write/erase), _glgamedata_entrypoint_1..6, aligned4_memcpy(.., 0x1C0) for copy. Callers: core2/1EAD060 (7 = save current game, 8 = load), ch/gameselect (1 free cache, 2/3 slot used / any used, 4 slot image, 9 erase, 10 copy)."
 merge_with = ["overlays/gl/crc.c", "overlays/gl/gamedata.c", "overlays/gl/gamestore.c", "overlays/gl/obaldata.c", "overlays/gl/obalsettings.c", "core2/1EB3750.c", "core2/1EAD060.c"]
-rust_notes = "`SaveSlots { files: [Option<SaveImage>; 3], map: [u8; 3], spare: u8 }`. Keep the spare-slot swap order exactly (write spare, then erase old, then update the map) so a power-cut during save behaves the same. Retry counts (3) stay."
+rust_notes = "`SaveSlots { files: [Option<SaveImage>; 3], map: [u8; 3], spare: u8 }`. Keep the spare-slot swap order exactly (write spare, then erase old, then update the map) so a power-cut during save behaves the same. Retry counts (3) stay. Ported as `save_slots`: `SaveSlots` is the record (`Option<Box<SlotImage>>` per file, no raw pointers) and lives in `Progress`; the three work buffers are locals."
 asm_only = []
 open_questions = "Exact meaning of the flags D_80127614+0x14/+0x15 (both set to 1 after the scan) and of +0x16 ('current slot', reset to -1)."
 asm_review_note = "glsavegame_entrypoint_0 is the cache initialiser called by ch/gameselect when the file-select screen opens: scan the 4 physical slots, build the logical->physical map, choose the spare."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::progress::save_slots"

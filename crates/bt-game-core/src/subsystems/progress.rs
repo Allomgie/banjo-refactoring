@@ -210,11 +210,9 @@ impl GameFlag {
     pub const MAP_STATE_STORE_OFF: GameFlag = GameFlag(0x650);
 }
 
-/// The save files' slots (4d L4 `progress::save_slots`, T1;
-/// `D_80127618`). **Provisional declaration of wave 4b's step K0-D**
-/// (R-leaf, P4-07: Q-4dL4-17): the owner is 4d's leaf, which completes it.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct SaveSlots {}
+/// The save files' slots (4d L4, T1; `D_80127618`): defined by `progress::save_slots`, the leaf that owns the record
+/// (Q-4dL4-17, R-leaf), and held by [`Progress::save_slots`].
+pub use save_slots::SaveSlots;
 
 /// T1 \[fixed 4b S11; fields T2, T3 preferred\]. The state of `subsystems::progress`.
 #[derive(Clone, Debug, Default, PartialEq)]

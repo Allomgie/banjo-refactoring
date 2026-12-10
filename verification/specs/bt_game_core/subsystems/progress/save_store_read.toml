@@ -1,0 +1,64 @@
+# Harness specification for bt_game_core::subsystems::progress::save_store, the reading half (docs/VERIFICATION.md section 4;
+# wave 4d, unit l4/saves, plan l4/saves.md section 9): glgamestore_entrypoint_0 and _1 of overlays/gl/gamestore.c, which
+# run func_8080006C_glgamestore (the read helper; its size is an argument, so it is covered through these two callers, whose
+# sizes are fixed, Q-4dL4-30 (b)) and func_80800000_glgamestore (the checksum check).
+#
+# The EEPROM read is a stub (_gleeprom_entrypoint_2: offset, buffer, size) that fills the caller's buffer with random bytes and
+# answers 0 or 1. The checksum check is a call into the overlay glcrc (_glcrc_entrypoint_1: buffer, size), stubbed because the
+# runner cannot run the checksum's 64-bit step (it is covered by save_checksum.toml and the unit tests); the stub answers 0 or 1
+# at random. The adapter keeps the port's own checksum in step with the stub: after a successful read it makes the stub call
+# the original makes and gives the port a copy of the buffer whose last eight bytes are a valid checksum when the stub says 0
+# and not one when it says 1. The caller's object keeps the bytes the stub wrote, as in the original.
+# The settings copy's version byte check (_glglobaldata_entrypoint_1) runs for real (the overlay glglobaldata).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::progress::save_store"
+tu = "overlays/gl/gamestore.c"
+overlays = ["glgamestore", "glglobaldata"]
+verification = "snapshot"
+callees = "tu"
+cases = 500
+
+# A block's bytes: random, except the first byte, which also takes the extremes (8 is the settings version).
+[[layout]]
+name = "SlotBytes"
+size = 0x1C0
+fields = [
+  { offset = 0, type = "u8", name = "first", special = [0, 8, 255] },
+]
+
+[[layout]]
+name = "SettingsBytes"
+size = 0x80
+fields = [
+  { offset = 0, type = "u8", name = "first", special = [0, 8, 255] },
+]
+
+[[function]]
+original = "glgamestore_entrypoint_0"
+rust = "read_slot"
+returns = "i32"
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 255.0], special = [0, 1, 2, 3, 255] },
+  { name = "buf", type = "SlotBytes*" },
+]
+stubs = [
+  { callee = "_gleeprom_entrypoint_2", args = ["u32", { out = "u8[448]" }, "u32"], returns = "i32", value = "random_bool" },
+  { callee = "_glcrc_entrypoint_1", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
+]
+notes = "Reads a slot and checks its checksum: 0, 2 for a failed read, 3 for a bad checksum."
+
+[[function]]
+original = "glgamestore_entrypoint_1"
+rust = "read_settings"
+returns = "i32"
+allow = ["glglobaldata:*"]
+inputs = [
+  { name = "copy", type = "i32", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+  { name = "buf", type = "SettingsBytes*" },
+]
+stubs = [
+  { callee = "_gleeprom_entrypoint_2", args = ["u32", { out = "u8[128]" }, "u32"], returns = "i32", value = "random_bool" },
+  { callee = "_glcrc_entrypoint_1", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
+]
+notes = "Reads a settings copy: as ep0, and 2 when the version byte is not 8."
