@@ -8,7 +8,7 @@
 # func_801168AC is resident code (the overlay's call reaches it through the core); its own entry takes the 64-bit state as the
 # two big-endian words it lies in.
 #
-# Domains. The block has 8 to 0x1C0 bytes (every caller passes a whole slot, 0x1C0, or a settings copy, 0x80); the step's state is any
+# Domains. The block has 8 to 0x1C0 bytes, a multiple of 4 (the original's word accesses trap on an odd address: the specification's own draws are the multiples of 4 listed as special values, and the test's populate step draws the size over the whole range in steps of 4; every caller passes a whole slot, 0x1C0, or a settings copy, 0x80); the step's state is any
 # 64-bit value. ep1 answers 0 or a fixed non-zero code; the test's populate step writes a valid checksum into about every other block,
 # so that both answers occur.
 #
@@ -40,6 +40,7 @@ notes = "One step of the hash over the 64-bit state at the pointer (high word fi
 [[function]]
 original = "func_80800000_glcrc"
 rust = "checksum"
+allow = ["func_801168AC"]
 inputs = [
   { name = "start", type = "CrcBlock*" },
   { name = "end", type = "ptr" },
@@ -50,18 +51,20 @@ notes = "The forward and the backward hash over [start, end); the populate step 
 [[function]]
 original = "glcrc_entrypoint_0"
 rust = "write_checksum"
+allow = ["func_801168AC"]
 inputs = [
   { name = "buf", type = "CrcBlock*" },
-  { name = "size", type = "i32", range = [8.0, 448.0], special = [8, 9, 0x80, 0x1BF, 0x1C0] },
+  { name = "size", type = "i32", range = [8.0, 8.0], special = [8, 12, 0x80, 0x1BC, 0x1C0] },
 ]
 notes = "Writes the checksum into the last eight bytes of the first size bytes of the block."
 
 [[function]]
 original = "glcrc_entrypoint_1"
 rust = "checksum_matches"
+allow = ["func_801168AC"]
 returns = "i32"
 inputs = [
   { name = "buf", type = "CrcBlock*" },
-  { name = "size", type = "i32", range = [8.0, 448.0], special = [8, 9, 0x80, 0x1BF, 0x1C0] },
+  { name = "size", type = "i32", range = [8.0, 8.0], special = [8, 12, 0x80, 0x1BC, 0x1C0] },
 ]
 notes = "0 when the last eight bytes of the first size bytes are the checksum, else a fixed non-zero code."
