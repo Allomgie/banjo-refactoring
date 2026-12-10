@@ -3040,10 +3040,10 @@ summary = "Talon Torpedo: Kazooie launched from Banjo's backpack as a controllab
 confidence = "high"
 evidence = "_bakaztorpedo_entrypoint_1..8 (overlays/ba/kaztorpedo.c, also called from ba/duo.c), _plsu_entrypoint_1(0xA) = locate Banjo (TRANSFORM_A_BANJO), _bamovegoto to fly back, func_800F82C0/func_800F911C(1) (party record free / party mode 1 in core2/1ED2190.c), _baduo_entrypoint_7, func_800F9BC4 (end), _bafpctrl first-person control, _bamovethrust, _baspin, _bareact; interrupt ids 0x1F..0x52 / 0x50 (-> state 0x158) / 0x6F / 0x88; speed thresholds 48/43 switch states 0x154/0x159."
 merge_with = []
-rust_notes = "Steering helpers (stick X -> roll/yaw rate, stick Y -> pitch) are pure and testable. Two in-TU function-pointer tables (D_80801730, D_80801884) are state descriptors that also hold the interrupt handler: in Rust these are trait impls. D_8012B420 note in 1ECE0B0 (torpedo exit) belongs here. Keep together with overlays/ba/kaztorpedo.c (its subsystem)."
+rust_notes = "Steering helpers (stick X -> roll/yaw rate, stick Y -> pitch) are pure and testable. Two in-TU function-pointer tables (D_80801730, D_80801884) are state descriptors that also hold the interrupt handler: in Rust these are trait impls. D_8012B420 note in 1ECE0B0 (torpedo exit) belongs here. Keep together with overlays/ba/kaztorpedo.c (its subsystem). Wave 4d s4/talon_torpedo (worker w4): `actors::player::states::kazooie::talon_torpedo` (the eight states, their eight state tables via `hook_of`, the session, the steering, the Banjo tracking and the interrupts) over the new narrow trait `TalonTorpedoServices` (every callee outside the unit's blocks is one method; the torpedo's own block, the collision's size, the first person, the breath, the egg selection, the particles, the party and the spin out are services) and the family's `KazooieMovesBounds` and `TorpedoWorld`; the one random draw of the bubbles goes through `TalonTorpedoServices::rng_mut`; specs kazooie_talon_torpedo_{session,interrupt,cruise,return}.toml."
 asm_only = []
 open_questions = "Exact meaning of interrupt 0x50 -> state 0x158 (probably a map exit / pickup)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

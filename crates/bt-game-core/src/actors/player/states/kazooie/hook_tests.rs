@@ -15,9 +15,18 @@ use super::leg_spring::*;
 use super::ow::*;
 use super::shock_jump::*;
 use super::springy_step_shoes::*;
+use super::talon_torpedo::*;
 use super::wing_whack::*;
 use super::*;
+use crate::actors::framework::world::BoneOverridesRef;
+use crate::actors::player::abilities::egg_selection::EggOptions;
+use crate::actors::player::abilities::talon_torpedo::TorpedoWorld;
+use crate::actors::player::collision::CollisionMode;
+use crate::actors::player::state_machine::answers::HitOrigin;
+use crate::actors::player::{DuoState, FirstPersonMode, PartyMode};
+use crate::actors::player::{InterruptId, InterruptReply, PlayersState as _};
 use crate::actors::player::{Player, Players, PlayersState};
+use bt_core::math::rng::Rng;
 use bt_render::animation::{AnimationEvaluator, PoseBuffers, PoseHandle};
 
 use crate::actors::framework::markers::MarkerId;
@@ -41,6 +50,16 @@ use bt_render::particles::manager::EmitterId;
 #[derive(Default)]
 struct TestWorld {
     players: Players<TestWorld>,
+    log: Vec<String>,
+    rng: Rng,
+    banjo: Option<PlayerSlot>,
+    banjo_at: Vec3,
+    own_state: PlayerStateId,
+    stable: bool,
+    water: bool,
+    time_left: f32,
+    delta: f32,
+    b_pressed: bool,
 }
 
 impl PoseBuffers for TestWorld {
@@ -161,8 +180,8 @@ impl KazooieServices for TestWorld {
     fn set_wading_floor(&mut self, _player: PlayerSlot, _value: u8) {
         unreachable!()
     }
-    fn set_state(&mut self, _player: PlayerSlot, _state: PlayerStateId) {
-        unreachable!()
+    fn set_state(&mut self, _player: PlayerSlot, state: PlayerStateId) {
+        self.log.push(format!("set_state {}", state.0));
     }
     fn drone_state(&mut self, _player: PlayerSlot, _request: DroneRequest<'_>) -> PlayerStateId {
         unreachable!()
@@ -207,7 +226,7 @@ impl KazooieServices for TestWorld {
         unreachable!()
     }
     fn button_pressed(&mut self, _player: PlayerSlot, _button: ControllerButton) -> bool {
-        unreachable!()
+        self.b_pressed
     }
     fn button_released(&mut self, _player: PlayerSlot, _button: ControllerButton) -> bool {
         unreachable!()
@@ -243,7 +262,7 @@ impl KazooieServices for TestWorld {
         unreachable!()
     }
     fn answer_interrupt(&mut self, _player: PlayerSlot) {
-        unreachable!()
+        self.log.push("answer".into());
     }
     fn answer_interrupt_carrying(&mut self, _player: PlayerSlot) {
         unreachable!()
@@ -258,10 +277,10 @@ impl KazooieServices for TestWorld {
         unreachable!()
     }
     fn is_stable(&mut self, _player: PlayerSlot) -> bool {
-        unreachable!()
+        self.stable
     }
     fn in_water(&mut self, _player: PlayerSlot) -> bool {
-        unreachable!()
+        self.water
     }
     fn about_to_land(&mut self, _player: PlayerSlot, _max_height: i32) -> bool {
         unreachable!()
@@ -735,4 +754,575 @@ fn wing_whack_table_names_its_four_hooks() {
         kazooie_wing_whack_enter::<TestWorld> as Hook,
         kazooie_wing_whack_update::<TestWorld> as Hook,
     );
+}
+
+// ---- talon torpedo (s4/talon_torpedo) ----
+
+impl TalonTorpedoServices for TestWorld {
+    fn rng_mut(&mut self) -> &mut Rng {
+        &mut self.rng
+    }
+    fn slot_of_transformation(&mut self, _transformation: i32) -> Option<PlayerSlot> {
+        self.banjo
+    }
+    fn request_regroup(&mut self) {
+        self.log.push("regroup".into())
+    }
+    fn torpedo_time_left(&mut self, _player: PlayerSlot) -> f32 {
+        self.time_left
+    }
+    fn set_torpedo_mode(&mut self, _player: PlayerSlot, _mode: u8) {
+        unreachable!()
+    }
+    fn set_torpedo_spin_rate(&mut self, _player: PlayerSlot, _spin_rate: f32) {
+        unreachable!()
+    }
+    fn set_torpedo_bend_targets(&mut self, _player: PlayerSlot, _tail: f32, _body: f32) {
+        unreachable!()
+    }
+    fn enter_talon_torpedo(&mut self, _player: PlayerSlot) {
+        unreachable!()
+    }
+    fn leave_talon_torpedo(&mut self, _player: PlayerSlot) {
+        unreachable!()
+    }
+    fn update_talon_torpedo(&mut self, _player: PlayerSlot) {
+        unreachable!()
+    }
+    fn set_torpedo_pose(&mut self, _player: PlayerSlot, _pose: i32) {
+        unreachable!()
+    }
+    fn set_root_bone(&mut self, _player: PlayerSlot, _bone: i32) {
+        unreachable!()
+    }
+    fn set_collision_size(&mut self, _player: PlayerSlot, _lift: f32, _radius: f32) {
+        unreachable!()
+    }
+    fn reset_collision_size(&mut self, _player: PlayerSlot) {
+        unreachable!()
+    }
+    fn has_contact(&mut self, _player: PlayerSlot) -> bool {
+        unreachable!()
+    }
+    fn set_breath_mode(&mut self, _player: PlayerSlot, _mode: i32) {
+        unreachable!()
+    }
+    fn set_egg_option(&mut self, _player: PlayerSlot, _option: EggOptions, _on: bool) {
+        unreachable!()
+    }
+    fn set_first_person_options(&mut self, _player: PlayerSlot, _mask: u32, _on: bool) {
+        unreachable!()
+    }
+    fn set_first_person_follows_body(&mut self, _player: PlayerSlot, _follows: u8) {
+        unreachable!()
+    }
+    fn set_first_person_eggs_blocked(&mut self, _player: PlayerSlot, _blocked: u8) {
+        unreachable!()
+    }
+    fn set_push_switches(&mut self, _player: PlayerSlot, _pushable: u8, _pushes_others: u8) {
+        unreachable!()
+    }
+    fn make_invulnerable_briefly(&mut self, _player: PlayerSlot) {
+        unreachable!()
+    }
+    fn player_position(&mut self, _player: PlayerSlot) -> Vec3 {
+        self.banjo_at
+    }
+    fn get_player(&mut self, _slot: PlayerSlot) -> PlayerSlot {
+        _slot
+    }
+    fn player_state(&mut self, _player: PlayerSlot) -> PlayerStateId {
+        self.own_state
+    }
+    fn mark_leaving(&mut self, _player: PlayerSlot) {
+        self.log.push("mark_leaving".into())
+    }
+    fn set_transformation(&mut self, _player: PlayerSlot, _id: i32) {
+        self.log.push(format!("transformation {_id}"))
+    }
+    fn set_rejoined(&mut self, _player: PlayerSlot, _value: u8) {
+        self.log.push(format!("rejoined {_value}"))
+    }
+    fn set_expression(&mut self, _player: PlayerSlot, _expression: i32) {
+        self.log.push(format!("expression {_expression}"))
+    }
+    fn set_player_state(&mut self, _player: PlayerSlot, _state: PlayerStateId) {
+        self.log.push(format!("player_state {:#x}", _state.0))
+    }
+    fn play_hurt_step_sound(&mut self, _player: PlayerSlot) {
+        unreachable!()
+    }
+    fn send_interrupt(&mut self, _player: PlayerSlot, _interrupt: InterruptId) {
+        self.log
+            .push(format!("interrupt {} to {}", _interrupt.0, _player.0))
+    }
+    fn place(&mut self, _player: PlayerSlot, _point: &Vec3) {
+        self.log.push("place".into())
+    }
+    fn set_party_mode(&mut self, _mode: PartyMode) {
+        self.log.push(format!("party_mode {}", _mode.0))
+    }
+    fn set_duo_state(&mut self, _player: PlayerSlot, _state: DuoState) {
+        self.log.push(format!("duo_state {}", _state.0))
+    }
+    fn set_hit_origin(&mut self, _player: PlayerSlot, _origin: HitOrigin) {
+        self.log.push(format!("hit_origin {_origin:?}"))
+    }
+    fn set_collision_mode(&mut self, _player: PlayerSlot, _mode: CollisionMode) {
+        unreachable!()
+    }
+    fn reset_fall_limits(&mut self, _player: PlayerSlot) {
+        unreachable!()
+    }
+    fn set_root_motion_mode(&mut self, _player: PlayerSlot, _mode: i32) {
+        unreachable!()
+    }
+    fn set_first_person(&mut self, _player: PlayerSlot, _mode: FirstPersonMode) {
+        unreachable!()
+    }
+    fn bubble_trail(&mut self, _player: PlayerSlot, _speed: f32, _wide: bool, _point: i32) {
+        unreachable!()
+    }
+    fn play_sound(&mut self, _player: PlayerSlot, _sound: i32, _pitch: f32, _volume: i32) {
+        self.log.push(format!("sound {_sound:#x}"))
+    }
+    fn set_shared_health(&mut self, _shared: i32) {
+        self.log.push(format!("shared_health {_shared}"))
+    }
+    fn reset_health_display(&mut self) {
+        self.log.push("health_display".into())
+    }
+    fn spawn_player_air_bubbles(
+        &mut self,
+        _player: PlayerSlot,
+        _point: &Vec3,
+        _half_size: f32,
+    ) -> EmitterId {
+        self.log.push("bubbles".into());
+        EmitterId::default()
+    }
+    fn run_rejoin_script(&mut self, _emitter: EmitterId, _from: &Vec3, _to: &Vec3) -> EmitterId {
+        self.log.push("rejoin_script".into());
+        EmitterId::default()
+    }
+    fn run_boost_script(&mut self, _emitter: EmitterId, _point: &Vec3, _which: usize) -> EmitterId {
+        unreachable!()
+    }
+    fn hit_sphere_position(&mut self, _player: PlayerSlot) -> Vec3 {
+        unreachable!()
+    }
+    fn select_hit_reaction(&mut self, _player: PlayerSlot, _kind: i32) {
+        unreachable!()
+    }
+    fn hit_reaction_speed(&mut self, _player: PlayerSlot) -> f32 {
+        unreachable!()
+    }
+    fn end_spin_out(&mut self, _player: PlayerSlot) {
+        unreachable!()
+    }
+    fn start_spin_out(
+        &mut self,
+        _player: PlayerSlot,
+        _animation: i32,
+        _duration: f32,
+        _turns: i32,
+        _first_person: i32,
+    ) {
+        unreachable!()
+    }
+    fn spin_out_step(&mut self, _player: PlayerSlot) -> i32 {
+        unreachable!()
+    }
+}
+
+impl TorpedoWorld for TestWorld {
+    fn torpedo_frame_delta(&mut self) -> f32 {
+        self.delta
+    }
+    fn torpedo_finish_source(&mut self, _source: SourceId) {
+        unreachable!()
+    }
+    fn torpedo_start_motor(&mut self, _player: PlayerSlot) -> SourceId {
+        unreachable!()
+    }
+    fn torpedo_locked(&mut self, _player: PlayerSlot) -> bool {
+        unreachable!()
+    }
+    fn torpedo_transition_active(&mut self) -> bool {
+        unreachable!()
+    }
+    fn torpedo_input_frozen(&mut self, _player: PlayerSlot) -> bool {
+        unreachable!()
+    }
+    fn torpedo_start_track(&mut self, _track: i32) {
+        unreachable!()
+    }
+    fn torpedo_show_counter(&mut self, _counter: i32) {
+        unreachable!()
+    }
+    fn torpedo_bone_overrides(&mut self, _player: PlayerSlot) -> BoneOverridesRef {
+        unreachable!()
+    }
+    fn torpedo_set_bone_weight(&mut self, _overrides: BoneOverridesRef, _weight: f32) {
+        unreachable!()
+    }
+    fn torpedo_add_bone_rotation(
+        &mut self,
+        _overrides: BoneOverridesRef,
+        _bone: u8,
+        _weight: f32,
+        _rotation: Vec3,
+    ) {
+        unreachable!()
+    }
+    fn torpedo_set_source_position(&mut self, _source: SourceId, _position: &Vec3) {
+        unreachable!()
+    }
+    fn torpedo_set_source_pitch(&mut self, _source: SourceId, _pitch: f32) {
+        unreachable!()
+    }
+    fn torpedo_play_source(&mut self, _source: SourceId) {
+        unreachable!()
+    }
+}
+
+type TorpedoHook = StateHook<TestWorld>;
+
+fn torpedo_table(
+    getter: fn(StateScript) -> TorpedoHook,
+    exit: TorpedoHook,
+    enter: TorpedoHook,
+    update: TorpedoHook,
+    interrupt: TorpedoHook,
+) {
+    names_the_four(getter, exit, enter, update, interrupt);
+    differ(exit, enter);
+    differ(enter, update);
+    differ(exit, update);
+}
+
+#[test]
+fn torpedo_start_table_names_its_four_hooks() {
+    torpedo_table(
+        talon_torpedo_start_hook::<TestWorld>,
+        talon_torpedo_start_exit::<TestWorld>,
+        talon_torpedo_start_enter::<TestWorld>,
+        talon_torpedo_start_update::<TestWorld>,
+        torpedo_interrupt::<TestWorld>,
+    );
+}
+
+#[test]
+fn torpedo_swim_table_names_its_four_hooks() {
+    torpedo_table(
+        talon_torpedo_hook::<TestWorld>,
+        talon_torpedo_exit::<TestWorld>,
+        talon_torpedo_enter::<TestWorld>,
+        talon_torpedo_update::<TestWorld>,
+        torpedo_interrupt::<TestWorld>,
+    );
+}
+
+#[test]
+fn torpedo_rest_table_names_its_four_hooks() {
+    torpedo_table(
+        talon_torpedo_rest_hook::<TestWorld>,
+        talon_torpedo_rest_exit::<TestWorld>,
+        talon_torpedo_rest_enter::<TestWorld>,
+        talon_torpedo_rest_update::<TestWorld>,
+        torpedo_interrupt::<TestWorld>,
+    );
+}
+
+#[test]
+fn torpedo_drone_table_names_its_four_hooks() {
+    torpedo_table(
+        talon_torpedo_drone_hook::<TestWorld>,
+        talon_torpedo_drone_exit::<TestWorld>,
+        talon_torpedo_drone_enter::<TestWorld>,
+        talon_torpedo_drone_update::<TestWorld>,
+        torpedo_interrupt::<TestWorld>,
+    );
+}
+
+#[test]
+fn torpedo_return_table_names_its_four_hooks() {
+    torpedo_table(
+        talon_torpedo_return_hook::<TestWorld>,
+        talon_torpedo_return_exit::<TestWorld>,
+        talon_torpedo_return_enter::<TestWorld>,
+        talon_torpedo_return_update::<TestWorld>,
+        <TestWorld as KazooieMovesServices>::answer_interrupt_later,
+    );
+}
+
+#[test]
+fn torpedo_boost_table_names_its_four_hooks() {
+    torpedo_table(
+        talon_torpedo_boost_hook::<TestWorld>,
+        talon_torpedo_boost_exit::<TestWorld>,
+        talon_torpedo_boost_enter::<TestWorld>,
+        talon_torpedo_boost_update::<TestWorld>,
+        torpedo_boost_interrupt::<TestWorld>,
+    );
+}
+
+#[test]
+fn torpedo_spin_table_names_its_four_hooks() {
+    torpedo_table(
+        talon_torpedo_spin_hook::<TestWorld>,
+        talon_torpedo_spin_exit::<TestWorld>,
+        talon_torpedo_spin_enter::<TestWorld>,
+        talon_torpedo_spin_update::<TestWorld>,
+        torpedo_interrupt::<TestWorld>,
+    );
+}
+
+#[test]
+fn torpedo_hurt_table_names_its_four_hooks() {
+    torpedo_table(
+        talon_torpedo_hurt_hook::<TestWorld>,
+        talon_torpedo_hurt_exit::<TestWorld>,
+        talon_torpedo_hurt_enter::<TestWorld>,
+        talon_torpedo_hurt_update::<TestWorld>,
+        torpedo_interrupt::<TestWorld>,
+    );
+}
+
+#[test]
+fn the_plain_and_the_boost_interrupts_differ() {
+    differ(
+        torpedo_interrupt::<TestWorld> as TorpedoHook,
+        torpedo_boost_interrupt::<TestWorld> as TorpedoHook,
+    );
+    differ(
+        torpedo_interrupt::<TestWorld> as TorpedoHook,
+        <TestWorld as KazooieMovesServices>::answer_interrupt_later,
+    );
+}
+
+fn torpedo_world() -> TestWorld {
+    let mut world = TestWorld::default();
+    world.players.slots[0] = Some(Box::new(Player::new(PlayerSlot(0))));
+    world
+}
+
+const ME: PlayerSlot = PlayerSlot(0);
+
+#[test]
+fn speed_is_a_percentage_of_1500() {
+    let mut world = torpedo_world();
+    world.player_mut(ME).physics.velocity = Vec3::new(600.0, 0.0, 450.0);
+    assert_eq!(speed_percent(&world, ME), 50.0);
+    world.player_mut(ME).physics.velocity = Vec3::new(0.0, 1500.0, 0.0);
+    assert_eq!(speed_percent(&world, ME), 100.0);
+}
+
+#[test]
+fn the_torpedo_ends_when_asked_or_when_its_time_is_out() {
+    let mut world = torpedo_world();
+    world.time_left = 1.0;
+    check_torpedo_end(&mut world, ME);
+    assert!(world.log.is_empty());
+    assert!(!torpedo_end_requested(&world, ME));
+    world.time_left = 0.0;
+    check_torpedo_end(&mut world, ME);
+    assert_eq!(world.log, ["regroup"]);
+    assert!(torpedo_end_requested(&world, ME));
+}
+
+#[test]
+fn a_press_of_b_ends_the_torpedo() {
+    let mut world = torpedo_world();
+    world.time_left = 1.0;
+    world.b_pressed = true;
+    check_torpedo_end(&mut world, ME);
+    assert_eq!(world.log, ["regroup"]);
+    assert!(torpedo_end_requested(&world, ME));
+}
+
+#[test]
+fn a_requested_end_asks_the_party_to_regroup_again() {
+    let mut world = torpedo_world();
+    world.time_left = 1.0;
+    set_scratch_word(&mut world, ME, 0, 1);
+    check_torpedo_end(&mut world, ME);
+    assert_eq!(world.log, ["regroup"]);
+}
+
+#[test]
+fn the_distance_to_banjo_has_a_hysteresis() {
+    let mut world = torpedo_world();
+    world.banjo = Some(PlayerSlot(1));
+    world.water = true;
+    // 130 units: between the limits, so nothing is set.
+    world.banjo_at = Vec3::new(130.0, 0.0, 0.0);
+    track_banjo(&mut world, ME);
+    assert_eq!(scratch_word(&world, ME, 1), 0);
+    // 160 units: beyond 150, so the flag is set.
+    world.banjo_at = Vec3::new(160.0, 0.0, 0.0);
+    track_banjo(&mut world, ME);
+    assert_eq!(scratch_word(&world, ME, 1), 1);
+    assert!(!torpedo_end_requested(&world, ME));
+    // 130 units again: still set, as the clearing limit is 120.
+    world.banjo_at = Vec3::new(130.0, 0.0, 0.0);
+    track_banjo(&mut world, ME);
+    assert_eq!(scratch_word(&world, ME, 1), 1);
+    assert!(!torpedo_end_requested(&world, ME));
+    // 110 units: within 120, so the flag clears and the end is asked for.
+    world.banjo_at = Vec3::new(110.0, 0.0, 0.0);
+    track_banjo(&mut world, ME);
+    assert_eq!(scratch_word(&world, ME, 1), 0);
+    assert!(torpedo_end_requested(&world, ME));
+}
+
+#[test]
+fn the_limits_of_the_hysteresis_are_exclusive() {
+    let mut world = torpedo_world();
+    world.banjo = Some(PlayerSlot(1));
+    world.water = true;
+    world.banjo_at = Vec3::new(150.0, 0.0, 0.0);
+    track_banjo(&mut world, ME);
+    assert_eq!(scratch_word(&world, ME, 1), 0);
+    set_scratch_word(&mut world, ME, 1, 1);
+    world.banjo_at = Vec3::new(120.0, 0.0, 0.0);
+    track_banjo(&mut world, ME);
+    assert_eq!(scratch_word(&world, ME, 1), 1);
+}
+
+#[test]
+fn the_ground_ends_the_torpedo_even_without_banjo() {
+    let mut world = torpedo_world();
+    world.stable = true;
+    track_banjo(&mut world, ME);
+    assert!(torpedo_end_requested(&world, ME));
+    let mut wet = torpedo_world();
+    wet.stable = true;
+    wet.water = true;
+    track_banjo(&mut wet, ME);
+    assert!(!torpedo_end_requested(&wet, ME));
+}
+
+#[test]
+fn a_hit_starts_the_spin_unless_it_runs() {
+    let mut world = torpedo_world();
+    world.own_state = PlayerStateId(0x154);
+    torpedo_hit(&mut world, ME, HitOrigin::Marker);
+    assert_eq!(world.log, ["hit_origin Marker", "set_state 346"]);
+    assert_eq!(world.player(ME).state.reply, InterruptReply(2));
+    let mut spinning = torpedo_world();
+    spinning.own_state = PlayerStateId(0x15A);
+    torpedo_hit(&mut spinning, ME, HitOrigin::Position);
+    assert_eq!(spinning.log, ["hit_origin Position"]);
+    assert_eq!(spinning.player(ME).state.reply, InterruptReply(0));
+}
+
+#[test]
+fn each_interrupt_is_answered_as_the_original_does() {
+    for (code, reply) in [(0x6F, 1), (0x88, 2)] {
+        let mut world = torpedo_world();
+        world.player_mut(ME).state.interrupt = code;
+        torpedo_interrupt(&mut world, ME);
+        assert_eq!(
+            world.player(ME).state.reply,
+            InterruptReply(reply),
+            "{code:#x}"
+        );
+        assert_eq!(torpedo_end_requested(&world, ME), code == 0x88, "{code:#x}");
+    }
+    for (code, origin) in [
+        (0x21, "Marker"),
+        (0x1F, "Position"),
+        (0x52, "Position"),
+        (0x4E, "Position"),
+    ] {
+        let mut world = torpedo_world();
+        world.own_state = PlayerStateId(0x154);
+        world.player_mut(ME).state.interrupt = code;
+        torpedo_interrupt(&mut world, ME);
+        assert_eq!(world.log[0], format!("hit_origin {origin}"), "{code:#x}");
+    }
+    let mut other = torpedo_world();
+    other.player_mut(ME).state.interrupt = 0x33;
+    torpedo_interrupt(&mut other, ME);
+    assert_eq!(other.log, ["answer"]);
+}
+
+#[test]
+fn banjo_calls_the_torpedo_back_when_he_is_there() {
+    let mut world = torpedo_world();
+    world.banjo = Some(PlayerSlot(3));
+    world.player_mut(ME).state.interrupt = 0x50;
+    world.player_mut(ME).interrupt.args.position = Vec3::new(1.0, 2.0, 3.0);
+    torpedo_interrupt(&mut world, ME);
+    assert_eq!(world.log, ["interrupt 113 to 3", "place", "set_state 344"]);
+    assert_eq!(world.player(ME).state.reply, InterruptReply(2));
+}
+
+#[test]
+#[should_panic(expected = "talon torpedo interrupt: no Banjo")]
+fn banjo_calling_without_banjo_is_the_original_s_out_of_range_read() {
+    let mut world = torpedo_world();
+    world.player_mut(ME).state.interrupt = 0x50;
+    torpedo_interrupt(&mut world, ME);
+}
+
+#[test]
+fn the_boost_answers_hits_with_two_and_runs_the_plain_interrupts_otherwise() {
+    let mut world = torpedo_world();
+    world.player_mut(ME).flags.set(TORPEDO_BOOSTING);
+    world.player_mut(ME).state.interrupt = 0x21;
+    torpedo_boost_interrupt(&mut world, ME);
+    assert!(world.log.is_empty());
+    assert_eq!(world.player(ME).state.reply, InterruptReply(2));
+    let mut other = torpedo_world();
+    other.player_mut(ME).flags.set(TORPEDO_BOOSTING);
+    other.player_mut(ME).state.interrupt = 0x6F;
+    torpedo_boost_interrupt(&mut other, ME);
+    assert_eq!(other.player(ME).state.reply, InterruptReply(1));
+}
+
+#[test]
+fn the_distance_limit_to_banjo_is_a_hair_above_150() {
+    let mut world = torpedo_world();
+    world.banjo = Some(PlayerSlot(1));
+    world.water = true;
+    // 150.002 squared is 22500.6: just beyond the limit of 22500.
+    world.banjo_at = Vec3::new(150.002, 0.0, 0.0);
+    track_banjo(&mut world, ME);
+    assert_eq!(scratch_word(&world, ME, 1), 1);
+}
+
+#[test]
+fn rejoining_sends_banjo_on_from_his_backpack() {
+    let mut world = torpedo_world();
+    world.banjo = Some(PlayerSlot(1));
+    world.own_state = PlayerStateId(0xED);
+    rejoin_banjo(&mut world, ME);
+    assert_eq!(world.log.last().unwrap(), "player_state 0x84");
+    assert!(
+        !world
+            .log
+            .iter()
+            .any(|entry| entry.starts_with("expression"))
+    );
+    let mut other = torpedo_world();
+    other.banjo = Some(PlayerSlot(1));
+    other.own_state = PlayerStateId(0x10);
+    rejoin_banjo(&mut other, ME);
+    assert_eq!(other.log.last().unwrap(), "expression 1");
+    assert!(
+        !other
+            .log
+            .iter()
+            .any(|entry| entry.starts_with("player_state"))
+    );
+}
+
+#[test]
+fn stick_exactly_centered_pitches_to_zero() {
+    let mut world = torpedo_world();
+    world.player_mut(ME).stick = Default::default();
+    steer_pitch(&mut world, ME);
+    assert_eq!(world.player(ME).pitch.ideal(), 0.0);
 }
