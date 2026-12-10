@@ -33205,3 +33205,23 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "T1. The snooze pack's snore phases kept in scratch byte 0: 0 silent, 1 the first cycle (snore at 0.1), 2 the later cycles (snore at 0.01)."
+
+# Wave 4d, unit l7/zone_bounds (bt_game::world::spatial::zone_bounds).
+
+[[type]]
+name = "ZonePlacement"
+module = "bt_game::world::spatial::zone_bounds"
+kind = "struct"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Where a zone volume sits: the prop's position (three halfwords), its radius and its height band. The arguments the builder's add functions take from a node prop."
+
+[[type]]
+name = "VolumeBits"
+module = "bt_game::world::spatial::zone_bounds"
+kind = "struct"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The bits a new zone volume takes from its prop: the 11-bit value, the blocker and wall flags and the 3-bit kind, which `push_volume` packs into the volume's flags word."
