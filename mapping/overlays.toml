@@ -1486,10 +1486,10 @@ summary = "Banjo-solo Shack Pack state family: Banjo hides in his backpack as a 
 confidence = "high"
 evidence = "Seven BsScript tables D_80800CB0..D_80800D10 (bsbanshack_entrypoint_0..6); transitions to 0x16B (exit on B release), 0x16C/0x16D/0x16E; shared bs/drone.c and bs/rest.c helpers; stick zone push/pop and collision radius func_800959C8/func_8009590C. Ability FLAG_10E_ABILITY_SHACK_PACK."
 merge_with = []
-rust_notes = "Same structure as sack/snooze packs: enum of sub-states, shared enter/exit helpers. The odd bs_setState(next | 0x20000000 & 0xFF) is just next & 0xFF (operator precedence) - port as plain next state."
+rust_notes = "Same structure as sack/snooze packs: enum of sub-states, shared enter/exit helpers. The odd bs_setState(next | 0x20000000 & 0xFF) is just next & 0xFF (operator precedence) - port as plain next state. Ported in wave 4d (s4/shack_snooze_pack): all 34 functions in `actors/player/states/banjo/shack_pack.rs` (the four session wrappers 164/430/928/BF0 are `leave_shack_pack_session`), over the narrow `ShackSnoozeServices` and the jump's `ShackJumpPhase`; specs `shack_pack_{core,states,jump}.toml`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -1509,10 +1509,10 @@ summary = "Banjo-solo Snooze Pack state family: Banjo curls up in his backpack, 
 confidence = "high"
 evidence = "Six BsScript tables D_80800A40..D_80800AA8; func_808008A4: batimer 0 period 1.0 s, func_800A1718 (health) < func_800A1760 (max) -> func_800FC660(8) (music/jingle, 1ED4E30) and func_800A17A8(self, 1) (heal, core2/1E7AB30 player_health). Snore sfx 0x441/0x442. Camera tweak func_800A4DA4/func_800A4E30 (1E7D460). Ability FLAG_110_ABILITY_SNOOZE_PACK."
 merge_with = []
-rust_notes = "Enum of sub-states; heal tick uses the shared timer list. Keep the 1 s cadence and the max-health check exactly."
+rust_notes = "Enum of sub-states; heal tick uses the shared timer list. Keep the 1 s cadence and the max-health check exactly. Ported in wave 4d (s4/shack_snooze_pack): all 27 functions in `actors/player/states/banjo/snooze_pack.rs` (the session wrappers 000/37C/4C0 are `leave_snooze_pack_session`), over `ShackSnoozeServices` and `SnoozePackServices` (the crawl curve), with the snore's `SnorePhase`; specs `snooze_pack_{core,states,sleep}.toml`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

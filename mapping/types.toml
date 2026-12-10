@@ -33182,3 +33182,26 @@ name = "current_file"
 c_name = "(+0x12)"
 c_type = "s8"
 rust_type = "Option<SaveFile>"
+
+# Wave 4d (s4/shack_snooze_pack): the two phase enums of the packs (the traits ShackSnoozeServices, ShackSnoozeBounds,
+# SnoozePackServices and SnoozePackBounds are interfaces, not types).
+
+[[type]]
+name = "ShackJumpPhase"
+module = "bt_game::actors::player::states::banjo::shack_pack"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "T1. The shack pack's jump phases kept in scratch byte 0: 0 leaving, 1 rise, 2 fall, 3 landing; a byte beyond them matches no arm."
+
+[[type]]
+name = "SnorePhase"
+module = "bt_game::actors::player::states::banjo::snooze_pack"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "T1. The snooze pack's snore phases kept in scratch byte 0: 0 silent, 1 the first cycle (snore at 0.1), 2 the later cycles (snore at 0.01)."
