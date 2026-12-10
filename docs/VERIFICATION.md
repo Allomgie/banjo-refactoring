@@ -437,6 +437,55 @@ function pointers of `spline.toml` moved to unmapped addresses, the first
 moved addresses, every other case returns; without the guard the process
 died at the first new block after the first bad fetch).
 
+**64-bit operations** (infrastructure step I29, decided 2026-12-10 for
+l4/saves). The VR4300 has 64-bit registers, Unicorn 32-bit ones. A register
+holds a *wide* value when its 64 bits are not the sign extension of its
+lower word; the runner keeps the upper word of such a register aside and
+carries out in its code hook what wide values and the doubleword
+instructions need. Without a wide value and a doubleword instruction, every
+instruction runs in Unicorn as before. Carried out, as on the console:
+`ld` and `sd`; the doubleword shifts `dsll`, `dsrl`, `dsra`, `dsll32`,
+`dsrl32`, `dsra32` and `dsllv`, `dsrlv`, `dsrav` (by the low six bits of
+the register); `daddiu` and `daddu` (modulo 2^64, no trap); and, while a
+source is wide, the logical operations `and`, `or`, `xor`, `nor`, `andi`,
+`ori`, `xori` on all 64 bits (the immediates zero-extended). A 32-bit
+instruction writes the sign extension of its 32-bit result, which ends the
+upper word. An instruction that Unicorn would run on a wide source ends the
+call as `Exception::WideOperand` at that instruction, never with a guessed
+value, where the console's result is unpredictable (32-bit arithmetic with
+overflow trap, multiplication, division, `srl`, `sra`, the variable 32-bit
+shifts) or depends on the upper word (comparisons, branches, jumps, the
+address of a load or store, a move to a coprocessor). Only the lower word
+counts, as on the console, for `sll` and the stored register of `sb`, `sh`,
+`swl`, `sw`, `swr`; `addu`, `addiu` and `subu` compute the sign extension of
+the 32-bit result of the lower words, as before I29 (MIPS III leaves them
+unpredictable on a wide source; kept so that no earlier result changes, an
+open question for the author). A branch or jump whose delay slot the runner
+carries out, or whose slot reads a wide source, runs together with its slot
+in the branch's hook, as for `ld` and `sd`; a wide source in the slot ends
+the call at the branch, before the slot runs. The other 64-bit instructions
+(`ddiv`, `ddivu`, `dmult`, `dmultu`, `dadd`, `daddi`, `dsub`, `dsubu`, the
+unaligned doubleword loads and stores) end the call as a reserved
+instruction, or as a wide operand on a wide source. The functions of the
+build with doubleword operations besides `ld` and `sd`: the hand-written
+`func_80116850`, `func_80116898` and `func_801168AC` (the save checksum
+step) of `core2/1EF0140`, and libultra's `long long` helpers of `ll.c` in
+core1 and their boot copies. All of them run, except the helpers of 64-bit
+division and multiplication (`__ll_div`, `__ll_mod`, `__ll_rem`, `__ll_mul`,
+`__ull_div`, `__ull_rem`, `__ull_divremi`). Tested by
+`runner/tests/i29_doubleword_ops.rs`: each carried-out instruction on
+hand-chosen and seeded doublewords (both words, sign bits, shift amounts 0,
+1, 31, 32, 63) against the MIPS III semantics written out in the test;
+doubleword and logical operations in delay slots; nine 32-bit instructions
+that end the call on a wide source and run on its sign-extended twin, and a
+store in a slot that ends the call without storing; `func_801168AC` in
+chains of four steps from 45 seeded and hand-chosen states,
+`func_80116850`, `func_80116898` and the three 64-bit shifts of libultra
+(both copies) against references computed in the test from the semantics;
+the division and multiplication helpers end the call visibly; the LCG step
+of the RNG runs as before, also right after the checksum step on the same
+machine.
+
 **Callees** ([R-7.4](RULES.md#7-verification),
 [B-3](ARCHITECTURE.md#6-open-questions)). The specification fixes which code
 may run: the function itself, its whole TU, or a list. Every executed block
@@ -762,9 +811,16 @@ for a fuzz engine (§8).
   reported at the branch, as the console's EPC does. Tested by
   `runner/tests/store_doubleword.rs` (the inflate core, `aligned8_memcpy`,
   and own instruction sequences for the edges). The other 64-bit
-  instructions (the 64-bit arithmetic of the save CRC in `core2/1EF0140`)
-  end a call with a reserved-instruction exception, visibly; how to run
-  them is decided before a wave tests those units.
+  instructions are decided (2026-12-10, for l4/saves, whose save checksum
+  step `func_801168AC` in `core2/1EF0140` shifts and combines 64-bit
+  values; I29 above): the runner also carries out the doubleword shifts
+  (`dsll`, `dsrl`, `dsra`, their `32` and variable forms), `daddiu`,
+  `daddu`, and the logical operations on 64-bit values. An instruction
+  whose console result is unpredictable on a register that holds a 64-bit
+  value, or depends on its upper word, ends the call as
+  `Exception::WideOperand`. The remaining 64-bit instructions (64-bit
+  division and multiplication, used by libultra's `long long` helpers) end
+  a call with a reserved-instruction exception, visibly.
 - It differs from the VR4300 in the FPU and in division by zero (table
   below). The runner's `vr4300` module judges each instruction before it
   runs and reproduces the console.
