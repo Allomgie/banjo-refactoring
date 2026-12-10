@@ -64,14 +64,48 @@ impl StateMemory {
     }
 }
 
-/// T13. The vanish mode's memory (0x1C bytes). The fields are group S1's; found so far:
+impl StateMemory {
+    /// The vanish view of the block.
+    ///
+    /// # Panics
+    ///
+    /// If the block is another family's.
+    pub fn vanish(&self) -> &VanishMemory {
+        match self {
+            StateMemory::Vanish(memory) => memory,
+            other => panic!("the vanish's memory is read from {other:?}"),
+        }
+    }
+
+    /// As [`StateMemory::vanish`], to write.
+    ///
+    /// # Panics
+    ///
+    /// If the block is another family's.
+    pub fn vanish_mut(&mut self) -> &mut VanishMemory {
+        match self {
+            StateMemory::Vanish(memory) => memory,
+            other => panic!("the vanish's memory is written in {other:?}"),
+        }
+    }
+}
+
+/// T13. The vanish mode's memory (0x1C bytes; `bs/drone/vanish.c`; the names are group S1's,
+/// Q-4dS1-2).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct VanishMemory {
-    /// +0x00, +0x04: two particle emitters (`func_800B53A4`'s result).
+    /// +0x00, +0x04: the two particle emitters (`func_800B53A4`'s results; the first is the one
+    /// the vanish's sparkles spawn into last).
     pub emitters: [Option<EmitterId>; 2],
-    pub unknown_08: [f32; 3], // +0x08, +0x0C, +0x10
-    pub unknown_14: u32,      // +0x14
-    pub unknown_18: u8,       // +0x18
+    /// +0x08: the sparkles' time, which only grows by a step times the speed.
+    pub sparkle_time: f32,
+    /// +0x0C: the sparkles' speed.
+    pub sparkle_speed: f32,
+    /// +0x10: the fixed-step countdown of the sparkle loop.
+    pub sparkle_countdown: f32,
+    // +0x14: touched by nobody (O10).
+    /// +0x18: the phase that runs.
+    pub phase: VanishPhase,
 }
 
 /// T14. The first person's memory (0x2A8 bytes). The fields are group S5's: the struct is
@@ -83,26 +117,37 @@ pub use super::first_person::FirstPersonMemory;
 pub use crate::actors::transformations::van::states::VanMemory;
 
 /// T16. The drone's memory (0x34 bytes): only the mode `bs/drone/xform.c` (the change of
-/// transformation) allocates one, so it is a struct, not an enum. Owner: group S1.
+/// transformation) allocates one, so it is a struct, not an enum. Owner: group S1. The five
+/// setters of the original (`func_808003BC`, `func_808003CC`, `func_808003DC`, `func_80800704`,
+/// `func_80800714`) are one store each: the fields carry their names.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DroneMemory {
     /// +0x00, +0x04: two particle emitters.
     pub emitters: [Option<EmitterId>; 2],
-    pub spiral_time: f32,          // +0x08
-    pub spiral_speed: f32,         // +0x0C (P2-118)
-    pub spiral_countdown: f32,     // +0x10
-    pub sparkle_size: f32,         // +0x14 (P2-118)
-    pub spiral_radius: f32,        // +0x18
-    pub spiral_active: bool,       // +0x1C [O1] (P2-118)
-    pub elapsed: f32,              // +0x20
-    pub scale: f32,                // +0x24
-    pub wobble: f32,               // +0x28
-    pub start_height: f32,         // +0x2C
+    pub spiral_time: f32, // +0x08
+    #[doc(alias = "func_808003BC_bsdronexform")]
+    pub spiral_speed: f32, // +0x0C (P2-118)
+    pub spiral_countdown: f32, // +0x10
+    #[doc(alias = "func_808003DC_bsdronexform")]
+    pub sparkle_size: f32, // +0x14 (P2-118)
+    #[doc(alias = "func_808003CC_bsdronexform")]
+    pub spiral_radius: f32, // +0x18
+    pub spiral_active: bool, // +0x1C [O1] (P2-118)
+    pub elapsed: f32,     // +0x20
+    #[doc(alias = "func_80800714_bsdronexform")]
+    pub scale: f32, // +0x24
+    #[doc(alias = "func_80800704_bsdronexform")]
+    pub wobble: f32, // +0x28
+    pub start_height: f32, // +0x2C
     pub target_transformation: u8, // +0x30 (`func_800A33F8`'s result; P2-118)
     /// +0x31: the transformation when the mode began (`func_800A3274`).
     pub from_transformation: u8,
-    pub phase: i8, // +0x32: the phase that runs (P2-118; S1 types it)
+    pub phase: TransformPhase, // +0x32: the phase that runs (P2-118; S1 types it)
 }
+
+/// S1 `drone_transform.md`: the transform mode's phase (the literals 0 to 9 \[O2\]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct TransformPhase(pub i8);
 
 /// S1 `drone_transform.md`: the vanish mode's phase.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

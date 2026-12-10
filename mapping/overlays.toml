@@ -2335,10 +2335,10 @@ summary = "Drone mode 'vanish': the player dissolves in sparkles (two particle e
 confidence = "medium"
 evidence = "_bastatemem_entrypoint_0/1 (per-state memory block at player+0x188), func_800B53A4/BABB8/BA3FC/B5450 (particle emitter API, bt_render::particles), func_800FC618/FCA90/FCAE0(0x1C) loop sfx, func_80092EBC alpha, func_80093370/92778 model visibility, _badata_entrypoint_3/34."
 merge_with = []
-rust_notes = "Sub-state of states::drone. The fixed-step emission loop (0.02 s steps) must keep its accumulator semantics for equivalence. Per-state memory (bastatemem) -> fields of the state struct."
+rust_notes = "Sub-state of states::drone. The fixed-step emission loop (0.02 s steps) must keep its accumulator semantics for equivalence. Per-state memory (bastatemem) -> fields of the state struct. Ported in wave 4d (unit s1/drone_transform) as states::drone::vanish with the callees of other owners behind DroneVanishServices; the 0.02 s loop keeps its accumulator."
 asm_only = []
 open_questions = "Which systems request it (warp pads, silos, Jamjars)? Not traced."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2381,10 +2381,10 @@ summary = "Drone mode 'transform': the generic transformation sequence (Humba Wu
 confidence = "high"
 evidence = "Comment names the BK twin bsdronexform_update. func_800A3274/func_800A33F8 (current/target transformation, core2/1E7BFA0), func_800A3410 sets the new form, func_800D5034 (core2/1EAE6C0 player_health) converts the honeycomb energy to the new form, func_800C59F0 screen tint, func_800DFF64(p,3,scale) per-axis wobble via a func_8008C9D8 draw callback (_bsdronexform_entrypoint_0), func_800E1610 camera shake, func_800CA3F4 light flash, particle API func_800B53A4/BABB8/BA930/BA75C/BA22C, _badronemem_entrypoint_0/1 state memory."
 merge_with = []
-rust_notes = "Sub-state of states::drone; its phase 6 calls into the transformation code, so actors::transformations::* register their entry here. Phase -> enum with per-phase duration table; lerp helper func_80800B5C -> one inline fn. Draw-time scale callback -> a model scale override component instead of a function pointer."
+rust_notes = "Sub-state of states::drone; its phase 6 calls into the transformation code, so actors::transformations::* register their entry here. Phase -> enum with per-phase duration table; lerp helper func_80800B5C -> one inline fn. Draw-time scale callback -> a model scale override component instead of a function pointer. Ported in wave 4d (unit s1/drone_transform) as states::drone::transform with the callees of other owners behind DroneTransformServices; the five one-store setters are fields of DroneMemory."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

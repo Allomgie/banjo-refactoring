@@ -33225,3 +33225,58 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The bits a new zone volume takes from its prop: the 11-bit value, the blocker and wall flags and the 3-bit kind, which `push_volume` packs into the volume's flags word."
+
+# Wave 4d, unit s1/drone_transform (bt_game::actors::player::states::drone and ::memory).
+
+[[type]]
+name = "VanishMemory"
+module = "bt_game::actors::player::states::memory"
+kind = "struct"
+size = 0x1C
+origin = ["src/overlays/bs/drone/vanish.c:DroneVanishState"]
+source = "decomp"
+confidence = "high"
+summary = "The 0x1C-byte block the drone's vanish mode holds while it runs (state memory of the vanish): its two particle emitters (+0x00, +0x04), the sparkles' time, speed and fixed-step countdown (+0x08, +0x0C, +0x10) and the phase (+0x18). The original allocates it with `bastatemem_entrypoint_0` in the enter hook and frees it in the exit hook; the port holds it as `StateMemory::Vanish`."
+
+[[type]]
+name = "DroneMemory"
+module = "bt_game::actors::player::states::memory"
+kind = "struct"
+size = 0x34
+origin = ["src/overlays/bs/drone/xform.c:DroneXformData"]
+source = "decomp"
+confidence = "high"
+summary = "The 0x34-byte block of the drone's change-of-transformation mode (allocated by `badronemem_entrypoint_0`): the two emitters (+0x00, +0x04), the spirals' time, speed, countdown, sparkle size, radius and switch (+0x08 to +0x1C), the wobble's clock, scale and amount (+0x20, +0x24, +0x28), the start height (+0x2C), the transformation wanted and the one the mode began with (+0x30, +0x31) and the phase (+0x32). The five one-store setters of the original (`func_808003BC`, `func_808003CC`, `func_808003DC`, `func_80800704`, `func_80800714`) are plain fields."
+
+[[type]]
+name = "TransformPhase"
+module = "bt_game::actors::player::states::memory"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The phase byte of the drone's change of transformation (+0x32 of its memory): 0 before the first phase, 1 to 9 the phases of the sequence (growing, the change itself, the shrinking and the rest); the update's switch has no arm for any other number."
+fields_note = "Port-only newtype over the signed byte; the original stores the number."
+
+[[type]]
+name = "VanishPhase"
+module = "bt_game::actors::player::states::memory"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The phase byte of the drone's vanish (+0x18 of its memory): 1 the sparkles run, 2 the player fades out under the sparkles, 3 the wait before the resting state; the update's switch has no arm for another number."
+fields_note = "Port-only newtype over the byte; the original stores the number."
+
+[[type]]
+name = "DroneSparkleScripts"
+module = "bt_game::actors::player::states::drone"
+kind = "struct"
+size = 0x0
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The particle scripts the two drone modes run (the transform's emitter script, its eight burst scripts, the vanish's emitter script and its low and high sparkle scripts): ROM tables of the original, given to the port as the declared state of the world (`DroneSparkleTablesWorld`); no value is in the code."
+fields_note = "Port-only struct: the original names each script by its symbol."
