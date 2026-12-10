@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 689, anonymous = 187, canonical = 422, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1971, shared = 184 }
+counts = { alias = 689, anonymous = 187, canonical = 427, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1968, shared = 182 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2098,7 +2098,7 @@ local = [
   { file = "src/overlays/ch/fantasy/eyeball.c", line = 35, name = "EyeballFlags561", kind = "struct", size = 0x7C, class = "alias", of = "Actor", module = "bt_game::actors::enemies::eyeball_plant", basis = "types.toml" },
   { file = "src/overlays/ch/fantasy/onion.c", line = 18, name = "BitTest12", kind = "struct", size = 0x4, class = "cast_view", of = "Actor", at = "0x64", module = "bt_game::interactables::onion_platform", basis = "types.toml" },
   { file = "src/overlays/ch/fantasy/onion.c", line = 23, name = "BitTest27", kind = "struct", size = 0x4, class = "cast_view", of = "Actor", at = "0x74", module = "bt_game::interactables::onion_platform", basis = "types.toml" },
-  { file = "src/overlays/ch/fantasy/safe.c", line = 16, name = "SafeKey", kind = "struct", size = 0x9, class = "shared", group = "safe.c:SafeKey", module = "bt_game::interactables::superstash", basis = "same layout in 2 TUs" },
+  { file = "src/overlays/ch/fantasy/safe.c", line = 16, name = "SafeKey", kind = "struct", size = 0x9, class = "private", module = "bt_game::interactables::superstash", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/fire/fx.c", line = 7, name = "FireFxSpawnFlags", kind = "struct", size = 0x78, class = "private", module = "bt_game::subsystems::effects::fire", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/fire/fx.c", line = 14, name = "FireFxData_80800AA8_chfirefx", kind = "struct", size = 0x18, class = "shared", group = "exploder.c:ExploderAnimation1246", module = "bt_game::subsystems::effects::fire", basis = "same layout in 2 TUs" },
   { file = "src/overlays/ch/fire/fx.c", line = 28, name = "FireFxResetLinks", kind = "struct", class = "canonical", of = "FireSoundLimiter", module = "bt_game::subsystems::effects::fire", basis = "types.toml" },
@@ -3172,19 +3172,19 @@ local = [
   { file = "src/overlays/nc/ba/1p.c", line = 33, name = "FirstPersonCameraData", kind = "struct", size = 0x52, class = "private", module = "bt_game::subsystems::camera::modes::first_person", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/ba/1p.c", line = 40, name = "FirstPersonCamera", kind = "struct", size = 0x4, class = "private", module = "bt_game::subsystems::camera::modes::first_person", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/ba/1p.c", line = 48, name = "BaCameraOrientation", kind = "struct", size = 0x30, class = "private", module = "bt_game::subsystems::camera::modes::first_person", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/nc/ba/dolly.c", line = 10, name = "DollyCameraData", kind = "struct", size = 0x2C, class = "private", module = "bt_game::subsystems::camera::modes::dolly", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/nc/ba/dolly.c", line = 10, name = "DollyCameraData", kind = "struct", size = 0x2C, class = "canonical", of = "DollyCamera", module = "bt_game::subsystems::camera::modes::dolly", basis = "types.toml" },
   { file = "src/overlays/nc/ba/dolly.c", line = 21, name = "DollyCamera", kind = "struct", size = 0x20, class = "private", module = "bt_game::subsystems::camera::modes::dolly", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/nc/ba/fixpos.c", line = 11, name = "FixedCameraPosition", kind = "struct", size = 0x1B, class = "private", module = "bt_game::subsystems::camera::modes::fixed_position", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/nc/ba/fixpos.c", line = 11, name = "FixedCameraPosition", kind = "struct", size = 0x1B, class = "canonical", of = "FixedPositionCamera", module = "bt_game::subsystems::camera::modes::fixed_position", basis = "types.toml" },
   { file = "src/overlays/nc/ba/fixpos.c", line = 18, name = "FixedCameraNode", kind = "struct", size = 0x24, class = "private", module = "bt_game::subsystems::camera::modes::fixed_position", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/ba/jig.c", line = 5, name = "JigCameraState", kind = "struct", size = 0x30, class = "private", module = "bt_game::subsystems::camera::modes::jiggy_jig", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/ba/spline.c", line = 6, name = "SplineState48", kind = "struct", size = 0x30, class = "private", module = "bt_game::subsystems::camera::modes::spline", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/nc/ba/string.c", line = 13, name = "StringCameraLimits", kind = "struct", size = 0x9, class = "shared", group = "safe.c:SafeKey", module = "bt_game::subsystems::camera::modes::string", basis = "same layout in 2 TUs" },
+  { file = "src/overlays/nc/ba/string.c", line = 13, name = "StringCameraLimits", kind = "struct", size = 0x9, class = "canonical", of = "StringCamera", module = "bt_game::subsystems::camera::modes::string", basis = "types.toml" },
   { file = "src/overlays/nc/ba/string.c", line = 18, name = "StringCameraNode", kind = "struct", size = 0x54, class = "private", module = "bt_game::subsystems::camera::modes::string", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/ba/waypoint.c", line = 6, name = "CameraWaypoint61", kind = "struct", size = 0x20, class = "private", module = "bt_game::subsystems::camera::modes::waypoint", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/ba/waypoint.c", line = 12, name = "CameraWaypointList61", kind = "struct", size = 0x84, class = "private", module = "bt_game::subsystems::camera::modes::waypoint", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/ba/waypoint.c", line = 16, name = "CameraWaypointOwner61", kind = "struct", size = 0x60, class = "private", module = "bt_game::subsystems::camera::modes::waypoint", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/nc/ba/waypoint.c", line = 20, name = "CameraWaypoint62", kind = "struct", size = 0x20, class = "private", module = "bt_game::subsystems::camera::modes::waypoint", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/nc/ba/waypoint.c", line = 26, name = "CameraWaypointList62", kind = "struct", size = 0x84, class = "private", module = "bt_game::subsystems::camera::modes::waypoint", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/nc/ba/waypoint.c", line = 20, name = "CameraWaypoint62", kind = "struct", size = 0x20, class = "canonical", of = "Waypoint", module = "bt_game::subsystems::camera::modes::waypoint", basis = "types.toml" },
+  { file = "src/overlays/nc/ba/waypoint.c", line = 26, name = "CameraWaypointList62", kind = "struct", size = 0x84, class = "canonical", of = "WaypointList", module = "bt_game::subsystems::camera::modes::waypoint", basis = "types.toml" },
   { file = "src/overlays/nc/ba/waypoint.c", line = 30, name = "CameraWaypointOwner62", kind = "struct", size = 0x60, class = "private", module = "bt_game::subsystems::camera::modes::waypoint", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/pod.c", line = 8, name = "PodInitialState", kind = "struct", size = 0x4C, class = "private", module = "bt_game::subsystems::camera::pod", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/pod.c", line = 29, name = "PodEventState", kind = "struct", size = 0x3E, class = "private", module = "bt_game::subsystems::camera::pod", basis = "no evidence that it views a shared type" },

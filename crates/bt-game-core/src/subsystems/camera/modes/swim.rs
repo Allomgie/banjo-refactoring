@@ -6,6 +6,7 @@
 //! same computation as [`enter`] and carries its alias here.
 
 use super::submarine::fold_right_angle;
+use super::waypoint::route;
 use super::{ModeWorld, dynamic_mut, look_from, orbit_point};
 use crate::subsystems::camera::CameraRef;
 use crate::subsystems::camera::collision::{avoid_walls, escape_behind};
@@ -42,7 +43,7 @@ pub fn update<W: ModeWorld>(world: &mut W, camera: CameraRef) {
     let mut focus = dynamic_mut(world, camera).target.focus();
     let position = dynamic_mut(world, camera).position();
     let waypoint_distance = if dynamic_mut(world, camera).waypoint.count != 0 {
-        world.route_waypoints(camera, &mut focus, &position)
+        route(world, camera, &mut focus, &position)
     } else {
         0.0
     };

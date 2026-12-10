@@ -1,0 +1,17 @@
+# Harness specification for the descriptor of overlays/ch/camwaypoint.c (docs/VERIFICATION.md §4; wave 4d, unit
+# l1/modes_placed): the getter chcamwaypoint_entrypoint_0 returns the address of the kind's descriptor
+# D_80800130_chcamwaypoint. The overlay is listed in `overlays` (relocated, I20) and the candidate names the
+# address from the relocated overlay's start. Verification kind: snapshot (R-6.5).
+module = "bt_game_core::subsystems::camera::modes::waypoint"
+tu = "overlays/ch/camwaypoint.c"
+overlays = ["chcamwaypoint"]
+verification = "snapshot"
+callees = "tu"
+cases = 20
+
+[[function]]
+original = "chcamwaypoint_entrypoint_0"
+rust = "waypoint_kind"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."

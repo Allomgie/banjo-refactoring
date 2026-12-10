@@ -21807,46 +21807,6 @@ confidence = "medium"
 summary = "FirstPersonView: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
 
 [[type]]
-name = "DollyCamera"
-module = "bt_game::subsystems::camera::dynamic"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "DollyCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
-
-[[type]]
-name = "FixedPositionCamera"
-module = "bt_game::subsystems::camera::dynamic"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "FixedPositionCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
-
-[[type]]
-name = "JigCamera"
-module = "bt_game::subsystems::camera::dynamic"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "JigCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
-
-[[type]]
-name = "PanCamera"
-module = "bt_game::subsystems::camera::dynamic"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "PanCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
-
-[[type]]
 name = "SplineCamera"
 module = "bt_game::subsystems::camera::dynamic"
 kind = "struct"
@@ -21855,46 +21815,6 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "SplineCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
-
-[[type]]
-name = "SpiralCamera"
-module = "bt_game::subsystems::camera::dynamic"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "SpiralCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
-
-[[type]]
-name = "StringCamera"
-module = "bt_game::subsystems::camera::dynamic"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "StringCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
-
-[[type]]
-name = "TargetModeCamera"
-module = "bt_game::subsystems::camera::dynamic"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "TargetModeCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
-
-[[type]]
-name = "WaypointList"
-module = "bt_game::subsystems::camera::dynamic"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "WaypointList: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
 
 [[type]]
 name = "DynamicMode"
@@ -32685,3 +32605,415 @@ origin = ["src/overlays/ch/eatomenu.c:Opt6"]
 source = "porter"
 confidence = "high"
 summary = "The ROM rows of Cheato's podium that its world holds: the three colours of a row (D_808008E4/EC/F4_chcheatomenu, three halfwords each, the decomp's Opt6) and the pod camera's participant box and position (D_80800880 and D_80800890_chcheatomenu)."
+
+# Unit l1/modes_placed (wave 4d): the placed modes' components (complete copies of the provisional entries).
+
+[[type]]
+name = "DollyCamera"
+module = "bt_game::subsystems::camera::modes::dolly"
+kind = "struct"
+size = 0x2C
+origin = ["src/overlays/nc/ba/dolly.c:DollyCameraData"]
+source = "decomp"
+confidence = "high"
+summary = "Component 7 of the dynamic camera (0x2C bytes): the dolly's track point, its target and the near and far distances of the node, read by `ncbadolly_entrypoint_3` and written by `ncbadolly_entrypoint_4`."
+
+[[type.field]]
+offset = 0x00
+name = "track"
+c_name = "local_0"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The track's point (the node's position); its height is the camera's."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x0C
+name = "target"
+c_name = "local_0 (+0xC)"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The node's target."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x18
+name = "far"
+c_name = "local_1"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The upper bound of the distance to the focus."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x1C
+name = "near"
+c_name = "local_2"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The lower bound of the distance."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x20
+name = "resolve"
+c_name = "local_3"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Node flag 1: resolve the frame's collisions."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x21
+name = "idle"
+c_name = "local_4"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Set by the enter, cleared by the start; the update waits for it."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x24
+name = "alternate_spring"
+c_name = "local_5"
+c_type = "f32[2]"
+rust_type = "[f32; 2]"
+meaning = "The node's alternate spring (stored, never read)."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type]]
+name = "FixedPositionCamera"
+module = "bt_game::subsystems::camera::modes::fixed_position"
+kind = "struct"
+size = 0x1C
+origin = ["src/overlays/nc/ba/fixpos.c:FixedCameraPosition"]
+source = "decomp"
+confidence = "high"
+summary = "Component 8 of the dynamic camera (0x1C bytes): the fixed position's node values."
+
+[[type.field]]
+offset = 0x00
+name = "position"
+c_name = "local_0"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The node's position."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x0C
+name = "target"
+c_name = "local_1"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The node's target."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x18
+name = "fixed_height"
+c_name = "local_2"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Node flag 2: the height is the node's."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x19
+name = "resolve"
+c_name = "local_3"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Node flag 1: resolve the frame."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x1A
+name = "idle"
+c_name = "local_4"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Set by the enter, cleared by the start."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type]]
+name = "JigCamera"
+module = "bt_game::subsystems::camera::modes::jiggy_jig"
+kind = "struct"
+size = 0xC
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Component 11 of the dynamic camera (0xC bytes): the jig's greatest distance and pitch."
+
+[[type.field]]
+offset = 0x00
+name = "max_distance"
+c_name = "local_0[0]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The greatest distance (290 at the enter)."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x04
+name = "pitch"
+c_name = "local_0[1]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The pitch the limits are set to (12 at the enter)."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x08
+name = "unused"
+c_name = "local_0[2]"
+c_type = "u32"
+rust_type = "u32"
+meaning = "Nothing reads or writes it."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type]]
+name = "PanCamera"
+module = "bt_game::subsystems::camera::modes::pan"
+kind = "struct"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Component 14 of the dynamic camera (4 bytes): the yaw the pan keeps."
+
+[[type.field]]
+offset = 0x00
+name = "yaw"
+c_name = "local_0"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The kept yaw."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type]]
+name = "SpiralCamera"
+module = "bt_game::subsystems::camera::modes::spiral"
+kind = "struct"
+size = 0x10
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Component 18 of the dynamic camera (0x10 bytes): the spiral volume and the position of its centre prop."
+
+[[type.field]]
+offset = 0x00
+name = "volume"
+c_name = "local_0"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The volume whose centre is held; -1 for none."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x04
+name = "centre"
+c_name = "local_1"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The centre prop's position."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type]]
+name = "StringCamera"
+module = "bt_game::subsystems::camera::modes::string"
+kind = "struct"
+size = 0xC
+origin = ["src/overlays/nc/ba/string.c:StringCameraLimits"]
+source = "decomp"
+confidence = "high"
+summary = "Component 20 of the dynamic camera (0xC bytes): the string's limits, written by `ncbastring_entrypoint_4`."
+
+[[type.field]]
+offset = 0x00
+name = "near"
+c_name = "min_dist"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The near bound."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x04
+name = "far"
+c_name = "max_dist"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The far bound."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x08
+name = "adjusted"
+c_name = "unk_8"
+c_type = "u8"
+rust_type = "u8"
+meaning = "One bound came from the distance range."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type]]
+name = "TargetModeCamera"
+module = "bt_game::subsystems::camera::modes::target"
+kind = "struct"
+size = 0x10
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Component 22 of the dynamic camera (0x10 bytes): the target mode's point and blend."
+
+[[type.field]]
+offset = 0x00
+name = "point"
+c_name = "point"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The point the look point moves towards."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x0C
+name = "blend"
+c_name = "blend"
+c_type = "f32"
+rust_type = "f32"
+meaning = "How far the look point moves (0.5 at the enter)."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type]]
+name = "WaypointList"
+module = "bt_game::subsystems::camera::modes::waypoint"
+kind = "struct"
+size = 0x84
+origin = ["src/overlays/nc/ba/waypoint.c:CameraWaypointList62"]
+source = "decomp"
+confidence = "high"
+summary = "Component 23 of the dynamic camera (0x84 bytes): up to four waypoints, each a point and a plane."
+
+[[type.field]]
+offset = 0x00
+name = "count"
+c_name = "count"
+c_type = "s32"
+rust_type = "i32"
+meaning = "How many waypoints are held (0 to 4)."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x04
+name = "entries"
+c_name = "entries"
+c_type = "CameraWaypoint62[4]"
+rust_type = "[Waypoint; 4]"
+meaning = "The waypoints."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type]]
+name = "Waypoint"
+module = "bt_game::subsystems::camera::modes::waypoint"
+kind = "struct"
+size = 0x20
+origin = ["src/overlays/nc/ba/waypoint.c:CameraWaypoint62"]
+source = "decomp"
+confidence = "high"
+summary = "A camera waypoint (0x20 bytes): a point, the normal and offset of its plane, and the sort key."
+
+[[type.field]]
+offset = 0x00
+name = "point"
+c_name = "point"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The waypoint's point."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x0C
+name = "normal"
+c_name = "normal"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The plane's normal."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x18
+name = "offset"
+c_name = "offset"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The plane's offset along the normal."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x1C
+name = "key"
+c_name = "key"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The distance to the look point of the last routing (the sort key)."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type]]
+name = "WaypointPlane"
+module = "bt_game::subsystems::camera::modes::waypoint"
+kind = "struct"
+size = 0x10
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The camera waypoint actor's plane in words 0 to 3 of its local block (+0x18): the normal and the offset."
+
+[[type.field]]
+offset = 0x00
+name = "normal"
+c_name = "actorData[0..3]"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The plane's normal."
+confidence = "high"
+evidence = "The mode's functions."
+
+[[type.field]]
+offset = 0x0C
+name = "offset"
+c_name = "actorData[3]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The plane's offset."
+confidence = "high"
+evidence = "The mode's functions."

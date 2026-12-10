@@ -184,6 +184,14 @@ use bt_core::math::vec3::{self, Vec3};
 pub use super::modes::ReservedWord;
 pub use super::modes::death::DeathCamera;
 pub use super::modes::dive::DiveCamera;
+pub use super::modes::dolly::DollyCamera;
+pub use super::modes::fixed_position::FixedPositionCamera;
+pub use super::modes::jiggy_jig::JigCamera;
+pub use super::modes::pan::PanCamera;
+pub use super::modes::spiral::SpiralCamera;
+pub use super::modes::string::StringCamera;
+pub use super::modes::target::TargetModeCamera;
+pub use super::modes::waypoint::WaypointList;
 
 /// FirstPersonView: a leaf component of the dynamic camera (4d L1). **Provisional
 /// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
@@ -191,65 +199,11 @@ pub use super::modes::dive::DiveCamera;
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FirstPersonView {}
 
-/// DollyCamera: a leaf component of the dynamic camera (4d L1). **Provisional
-/// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
-/// owner is 4d's L1.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct DollyCamera {}
-
-/// FixedPositionCamera: a leaf component of the dynamic camera (4d L1). **Provisional
-/// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
-/// owner is 4d's L1.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct FixedPositionCamera {}
-
-/// JigCamera: a leaf component of the dynamic camera (4d L1). **Provisional
-/// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
-/// owner is 4d's L1.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct JigCamera {}
-
-/// PanCamera: a leaf component of the dynamic camera (4d L1). **Provisional
-/// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
-/// owner is 4d's L1.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct PanCamera {}
-
 /// SplineCamera: a leaf component of the dynamic camera (4d L1). **Provisional
 /// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
 /// owner is 4d's L1.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct SplineCamera {}
-
-/// SpiralCamera: a leaf component of the dynamic camera (4d L1). **Provisional
-/// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
-/// owner is 4d's L1.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct SpiralCamera {}
-
-/// StringCamera: a leaf component of the dynamic camera (4d L1). **Provisional
-/// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
-/// owner is 4d's L1.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct StringCamera {}
-
-/// TargetModeCamera: a leaf component of the dynamic camera (4d L1). **Provisional
-/// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
-/// owner is 4d's L1.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct TargetModeCamera {}
-
-/// WaypointList: a leaf component of the dynamic camera (4d L1). **Provisional
-/// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
-/// owner is 4d's L1.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct WaypointList {
-    /// +0x00: how many waypoints the list holds (0 to 4; `update_dynamic_camera`
-    /// runs the waypoint leaf when it is not 0). **Added by step K1b-b** (unit
-    /// `k1b_camera_b`): K0-D's provisional declaration had no field, and the
-    /// frame's test of the count needs it; 4d L1's `WaypointList` (T12) has it.
-    pub count: i32,
-}
 
 // =================================================================== types
 
