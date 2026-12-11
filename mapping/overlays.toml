@@ -1831,10 +1831,10 @@ summary = "Banjo-Kazooie wearing the 'long leg' shoes (BK name of the Wading Boo
 confidence = "medium"
 evidence = "Same timer id as overlays/bs/kaz/stilt.c, which names it BA_STATE_TIMER_ID_2_LONGLEG and uses the same sound 0x41D, sfx 0x4433 and music call func_800C77DC(2)/(1) (core2/1EA0AA0 zone music layer); ba/shoes.c handles shoe types 3/4/5 on timer 3 instead. bastatetimer_isDone(p,2) -> 0x29, player_inWater -> 0x4C, A (bakey 8) -> 0x28 jump, stick -> 0x27 walk; _baalarm_entrypoint_3 ticks the warning beep; entrypoints 24-27 wrap bs/rest, 28-31 wrap bs/drone. No callers by trampoline (reached through the state table)."
 merge_with = ["overlays/bs/kaz/stilt.c"]
-rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. kaz/stilt.c is a near copy for solo Kazooie (same timer, sound, music layer) -> one generic wading-boots state set parameterised by form instead of two copies. Rest/drone wrappers = generic `Wrapped<Rest>`/`Wrapped<Drone>` with family enter/exit hooks."
+rust_notes = "Ported (wave 4d s3/wading_boots): bt_game::actors::player::states::wading_boots, all 42 functions. The session (state class 8: enter_session / leave_session), the alarm's tick (tick_alarm), the water test, the footstep and the walk speed are helpers; the frames of the idle, the walk, the jump, the slide and the drone take a WadingBootsProfile (BANJO) so that Kazooie's boots can use them; the state tables are the getters put_on_hook ... drone_hook (hook_of, four hooks each). The calls into other owners' code are the methods of the narrow trait WadingBootsServices (one per original callee) and the first Kazooie unit's KazooieServices. The put-on and the take-off hold their sound source in scratch byte 4 (+0x160); the phases are the scratch word 0 (WadingBootsTwoStepPhase, WadingBootsJumpPhase). Thin hooks (func_8009AB78, func_80099B94, _bsdrone_entrypoint_3) are named in the docs, not aliased."
 asm_only = []
 open_questions = "Is 'longleg' really the Wading Boots in Tooie (BK naming)? The in-game identity was inferred from BK decomp naming and the timed-shoe behaviour, not from a map/item id."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3017,7 +3017,7 @@ summary = "Kazooie-alone wading-boots (long-leg 'stilt') states: put on, idle, w
 confidence = "medium"
 evidence = "BA_STATE_TIMER_ID_2_LONGLEG (same timer as Banjo-Kazooie's bs/blongleg.c), BA_FLAG_E_TOUCHING_WADING_BOOTS cleared on enter, _baalarm_new/free/entrypoint_3 (countdown alarm), anims ASSET_27F/149/14A/280 BSKAZSTILT, transitions among 0x48..0x4D and 0x160 (water) and 0xBB; func_800C77DC(1/2); 8 interrupt-table getters."
 merge_with = []
-rust_notes = "The shared get-on/get-off helpers (func_8080013C/func_80800234) become enter/exit of a 'WadingBoots' sub-mode; the countdown is a bastatetimer, not a new timer."
+rust_notes = "Five of the 38 functions (func_80800000, func_80800020, func_80800064, func_808000C8 and bskazstilt_entrypoint_26) are the same code as Banjo's boots and carry their aliases on the helpers in bt_game::actors::player::states::wading_boots (in_water, play_footstep, set_walk_speed, tick_alarm, rest_update); the rest of the TU is still the later unit s3/kazooie_wading_boots (WadingBootsProfile is the seam)."
 asm_only = []
 open_questions = "Whether state ids 0x48..0x4D are shared with Banjo-Kazooie's blongleg (BS_STATE_4C is named LANDING_IN_WATER in state.h, which conflicts); whether Kazooie really uses wading boots in-game or this is a 'stilt' variant."
 status = "planned"

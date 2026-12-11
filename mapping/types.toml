@@ -33374,3 +33374,55 @@ origin = []
 source = "porter"
 confidence = "medium"
 summary = "The phase of the crash-out (PlayerState+0x15C, overlays/bs/crashout.c): CRASHING (1), GETTING_UP (2), DYING (3). Named CrashOutPhase because fly's CrashPhase is another type."
+
+# Wave 4d, unit s3/wading_boots (module bt_game::actors::player::states::wading_boots).
+
+[[type]]
+name = "WadingBootsTwoStepPhase"
+module = "bt_game::actors::player::states::wading_boots"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The phase of the put-on and the take-off (word 0 of the state's scratch, +0x15C): the first animation or the second. A word outside the two does nothing, as the original's `switch` has no default."
+
+[[type]]
+name = "WadingBootsJumpPhase"
+module = "bt_game::actors::player::states::wading_boots"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The phase of the boots' jump (word 0 of the state's scratch, +0x15C): rising, falling, landing (the animation follows the height above the floor) and recovering. A word outside the four does nothing."
+
+[[type]]
+name = "WadingBootsSlideTest"
+module = "bt_game::actors::player::states::wading_boots"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The test the boots' slide goes on by: Banjo's asks for the slip (`func_8008E148`), Kazooie's for the slide on a steep floor (`func_8008DF18`)."
+
+[[type]]
+name = "WadingBootsProfile"
+module = "bt_game::actors::player::states::wading_boots"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "What differs between Banjo's boots and Kazooie's in the frames they share (the idle, the walk, the jump, the slide, the drone): the states they go on to, the water's state, the jump's animation and the slide's test. `BANJO` is Banjo's; Kazooie's belongs to the later unit s3/kazooie_wading_boots."
+
+[[type]]
+name = "WadingBootsSound"
+module = "bt_game::actors::player::states::wading_boots"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The pitch sweep of the boots' sound source: from, to and the rate (`PUT_ON` 0.8, 1.9, 1.2 and `TAKE_OFF` 1.4, 0.4, -1.2, the arguments of `func_800C3730`)."
