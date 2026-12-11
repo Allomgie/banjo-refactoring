@@ -193,6 +193,13 @@ porter starts reading, not a replacement for the C.
    the state words to the Rust state and calls the Rust functions; and the
    oracle test that runs the specification. The skeleton tool writes its
    frame, one arm per function. With them the module can become `verified`.
+   An oracle test with its own loop over the cases (instead of
+   `harness::check`, which does this itself) takes the original through the
+   oracle store: `let store = OracleStore::open(&file);` before the loop, and
+   `store.run_original(&mut machine, function, &case, &*candidate)` with the
+   candidate it runs next, in place of `run_original`. The candidate must not
+   keep state between its calls that the test looks at; a test that counts
+   what its candidate sees runs under `harness::without_store`.
 
 The code itself:
 
