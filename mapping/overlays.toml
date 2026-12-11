@@ -3580,10 +3580,10 @@ summary = "Stony transformation (Mayahem Temple kickball): idle, walk, charge/da
 confidence = "medium"
 evidence = "_baattach_entrypoint_1/6 (overlays/ba/attach.c) - entrypoint_6 is also used by overlays/ch/collballcontrol.c and overlays/ch/stoneballcontrol.c (kickball balls); TRANSFORM_8_STONY; state ids 0xAD..0xB4; _basudie (death), _baspin, _babounce, _bsrest, _bsdrone; func_800DA298(0x65A) flag blocks jumping; bakey_func_80091940 hold time."
 merge_with = []
-rust_notes = "Ball attachment is a ba subsystem; the states just drive it. Lots of K&R/hex-float code from the permuter - port from intent."
+rust_notes = "Ball attachment is a ba subsystem; the states just drive it. Lots of K&R/hex-float code from the permuter - port from intent. Ported in `actors::transformations::stony` (wave 4d, unit t3/stony): the eleven states' `*_exit/_enter/_update/_hook` (the table getters become `*_hook`), the session (`enter_stony_session`/`leave_stony_session`), `apply_stick_speed`, `jump_requested`, `ground_next_state` and the four phase setters over the detonator family's traits and the narrow `StonyServices` trait."
 asm_only = []
 open_questions = "Whether all states are Stony-only or some are shared with the multiplayer kickball; dizzy state (timer 1 = 3 s yaw spin) trigger."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

@@ -33310,3 +33310,45 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The vertex kernels of the four leaves, run over a mesh group by `LeafEffectsWorld::run_leaf_kernel`: one variant per original callback (`idwater_entrypoint_0` per vertex, `idwave_entrypoint_0`, `idwibble_entrypoint_0` and `idflame_entrypoint_0` per run, `idflame_entrypoint_1` per vertex for the flame's gathering), each with the state the original passes."
+
+# Wave 4d t3/stony: the phase words of the Stony's states (the family's scratch word 0, +0x15C); the decomp's local `StoneMotion61` is a stack frame, not a view of any of them.
+
+[[type]]
+name = "StonyDashPhase"
+module = "bt_game::actors::transformations::stony"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The dash's phase word (scratch word 0): 0 ended, 1 start (the charge), 2 hold (the dash timer runs), 3 slow down (the speed runs out)."
+
+[[type]]
+name = "StonyDeathPhase"
+module = "bt_game::actors::transformations::stony"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The Stony's death phase word (scratch word 0): 1 knocked away (the death starts), 2 landed (the animation runs out), 3 sliding out."
+
+[[type]]
+name = "StonyFallPhase"
+module = "bt_game::actors::transformations::stony"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The fall's phase word (scratch word 0): 0 ended, 1 falling, 2 landing (the landing height is reached), 3 landed."
+
+[[type]]
+name = "StonyJumpPhase"
+module = "bt_game::actors::transformations::stony"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The jump's phase word (scratch word 0): 0 ended, 1 rising, 2 hanging, 3 landing, 4 landed."
