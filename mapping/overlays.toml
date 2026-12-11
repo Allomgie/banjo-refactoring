@@ -3934,10 +3934,10 @@ summary = "Banjo-Kazooie ground locomotion states: creep (slow walk, state 2, an
 confidence = "high"
 evidence = "Tables bswalk_entrypoint_5/9/13/17/21. bswalk_entrypoint_0 (returns 500.0) is called by core2/1ECE0B0.c func_800F58A0 (player API); bswalk_entrypoint_1 (stick zone -> speed, 30/80/150/225/500) is called by bs/bbilldrill, bbuster, bflap, bpeck, hock, jump, ow, rebound. Exits: 7 (Z held), 0x2F (func_8008DD04 slide/fall), 0x7A (func_8008DE24 sticky ground), 0xB8 / _baduo_entrypoint_12 (A while standing still: special jumps / split-up pad), _badrone_entrypoint_24/25 (first person / drone), 0x2D (water), func_800A02DC common transitions (1E78BF0). Backpack passenger anim sync via _bapackctrl_entrypoint_5(2/3). bswalk_entrypoint_22 chooses walk vs run anim (3 / 0x0C) by speed."
 merge_with = []
-rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. Expose `walk::ground_speed_from_stick(player)` (func_80800000 / entrypoint_1) and `walk::MAX_SPEED = 500.0` as plain pub items, since other states call them. The repeated exit-condition chain in the five updates -> one shared `ground_exit_checks()` helper."
+rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. Expose `walk::ground_speed_from_stick(player)` (func_80800000 / entrypoint_1) and `walk::MAX_SPEED = 500.0` as plain pub items, since other states call them. The repeated exit-condition chain in the five updates -> one shared `ground_exit_checks()` helper. Ported in `actors::player::states::walk` (wave 4d, unit s1/walk): `apply_walk_speed`, `walk_max_speed`, `choose_walk_animation`, the five states' `*_enter/_update/_exit/_hook` and the shared helpers; the world's callees are the narrow `WalkServices` trait."
 asm_only = []
 open_questions = "Exact meaning of func_8008DE24 (mud/sticky floor?) and func_8008D714/func_8008D790 (A at standstill: special jump pad vs split-up pad)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
