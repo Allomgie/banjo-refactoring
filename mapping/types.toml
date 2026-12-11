@@ -33352,3 +33352,25 @@ origin = []
 source = "porter"
 confidence = "medium"
 summary = "The jump's phase word (scratch word 0): 0 ended, 1 rising, 2 hanging, 3 landing, 4 landed."
+
+# Wave 4d s1/die (w2)
+
+[[type]]
+name = "PlayerDeathPhase"
+module = "bt_game::actors::player::states::die"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The phase of the pair's deaths (PlayerState+0x15C, overlays/bs/die.c): KNOCKED (0), BOUNCED (1), SLIDING (2), LYING (3). The original's switch has no default, so any other word does nothing."
+
+[[type]]
+name = "CrashOutPhase"
+module = "bt_game::actors::player::states::crash_out"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The phase of the crash-out (PlayerState+0x15C, overlays/bs/crashout.c): CRASHING (1), GETTING_UP (2), DYING (3). Named CrashOutPhase because fly's CrashPhase is another type."

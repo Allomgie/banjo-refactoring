@@ -1212,10 +1212,10 @@ summary = "Shared 'player dies' helpers: the death sequence used by many forms' 
 confidence = "medium"
 evidence = "Called from core2/1E72EA0.c (interrupt dispatch: entrypoint_0/1) and from the die states of nearly every form: bs/die.c (4-7), bs/kaz/die.c, bs/beemain.c, bs/bfly.c, bs/mum.c, bs/van.c, bs/washer.c, bs/sub.c, bs/snowball.c, bs/tnt.c, bs/trexsmall.c, bs/stonehead.c, bs/chokedie.c, bs/crashout.c, bs/drone/falldie.c, bs/firstp.c, bs/wim.c. entrypoint_4 computes the knockback yaw from the attacker position (func_800A32C4) +180 deg, sets physics velocity/gravity, calls _ncbadie_entrypoint_3 (death camera, overlays/nc/ba/die.c) and _batimer_set(9, t). entrypoint_1: if func_800F8B64()==0 (no other party member) -> func_80101238(0x9F, player index) message to actors, func_800F90F8(1), func_800C0658. entrypoint_9 adds _bashake_entrypoint_0 (camera shake). func_80091EF0 (core2/1E6B700.c death trigger) is entrypoint_0."
 merge_with = ["overlays/bs/die.c"]
-rust_notes = "Becomes free functions (or a DeathSequence helper struct) used by every form's Die state implementation; the parameter variants (entrypoint_2/3 default 30.0/3.5) become one function with a params struct. Timer slot 9 -> named enum StateTimer::Death."
+rust_notes = "Becomes free functions (or a DeathSequence helper struct) used by every form's Die state implementation; the parameter variants (entrypoint_2/3 default 30.0/3.5) become one function with a params struct. Timer slot 9 -> named enum StateTimer::Death. Ported as free functions over DieBounds in states::die (one service trait, DieServices, for the callees outside the player's blocks); the state families keep calling them through PlayerStatesWorld's death methods."
 asm_only = []
 open_questions = "Whether this should live under states::die or under player::vitals (death trigger) is a judgement call; func_800C0658 (dialog/pause frontend) and func_800F90F8 meaning not confirmed; func_800136E4 (angle wrap) is unresolved asm."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -1967,10 +1967,10 @@ summary = "Death by choking: Banjo-Kazooie cough and collapse (anim 0xF0 over 4.
 confidence = "medium"
 evidence = "_basudie_entrypoint_1 on enter, _basudie_entrypoint_0 when _batimer 0 expires; _ncbadie_entrypoint_3(func_800A4CA8(p), 30.0) (camera mode for death), func_800A4DFC(p,10), func_800A0180 (vitals), func_80090A0C/0A2C and func_8009514C/951B4 toggle player components at anim marks."
 merge_with = []
-rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. Anim-marker triggered side effects -> table of (time, action) pairs."
+rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. Anim-marker triggered side effects -> table of (time, action) pairs. Ported in states::choke_die; the death helpers are called directly (one family with states::die), the state's timer 0 is local."
 asm_only = []
 open_questions = "What chokes the player (toxic gas meter in ba/cough.c, smoke, gas clouds)? The trigger was not traced; the world is assumed global."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2036,10 +2036,10 @@ summary = "Crash / knock-down state: Banjo-Kazooie are thrown back at speed 600 
 confidence = "medium"
 evidence = "yaw from func_80099A34 (interrupt source direction, core2/1E72EA0), _bamotor_entrypoint_1 (rumble), _badust_entrypoint_9, sfx 0x417/0x427; func_800A1718 (health check in core2/1E7AB30) chooses death: _ncbadie_entrypoint_3, _basudie_entrypoint_1/0, func_800A4DFC(p,10). Exit restores components (func_8009BD88, func_8008E95C, func_800951B4)."
 merge_with = []
-rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. Phase enum {Crash, GetUp, Dying}."
+rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. Phase enum {Crash, GetUp, Dying}. Ported in states::crash_out; the phase is CrashOutPhase (the name CrashPhase is fly's), the interrupt entry is DieServices::answer_interrupt_later."
 asm_only = []
 open_questions = "Which interrupt leads into this state (big hit, being run over, a fall)? Not traced; name follows the decomp ('crashout')."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2082,10 +2082,10 @@ summary = "Ordinary death of Banjo-Kazooie in three variants (anims 9, 0xD8, 0xD
 confidence = "high"
 evidence = "BK twin bsdie (comment on bsdie_entrypoint_1). _basudie_entrypoint_4 (launch params), _5 (per-frame), _6 (exit), _7 (done -> 0x54); _bamotor_entrypoint_1 rumble; _badust_entrypoint_5 x8 and _9; func_8008DF8C(p,0x96/0xC8) height-above-ground thresholds; func_8009E058/E084 component toggles."
 merge_with = []
-rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. The three variants differ only in anim id, subrange marks and decay -> one `DieState` parameterised by a const variant table."
+rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. The three variants differ only in anim id, subrange marks and decay -> one `DieState` parameterised by a const variant table. Ported in states::die: the three deaths (knocked, landing, falling) with the landing and falling updates as one function over a LandingDeath record; the three state tables are getters."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
