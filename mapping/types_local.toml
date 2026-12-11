@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 694, anonymous = 187, canonical = 436, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1955, shared = 181 }
+counts = { alias = 694, anonymous = 187, canonical = 438, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1953, shared = 181 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2691,7 +2691,7 @@ local = [
   { file = "src/overlays/ch/terryegg.c", line = 68, name = "EggState", kind = "struct", size = 0x74, class = "alias", of = "Actor", module = "bt_game::world::environments::terrydactyland::terry_eggs", basis = "shares a bitfield exactly with Actor" },
   { file = "src/overlays/ch/terryegg.c", line = 73, name = "EggBit75", kind = "struct", size = 0x76, class = "private", module = "bt_game::world::environments::terrydactyland::terry_eggs", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/terryegg.c", line = 84, name = "EggW74", kind = "struct", size = 0x78, class = "private", module = "bt_game::world::environments::terrydactyland::terry_eggs", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/timetable.c", line = 11, name = "TimetableEntry", kind = "struct", size = 0x14, class = "private", module = "bt_game::world::transit::chuffy::timetable", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/timetable.c", line = 11, name = "TimetableEntry", kind = "struct", size = 0x14, class = "canonical", of = "TimetableRow", module = "bt_game::world::transit::chuffy::timetable", basis = "types.toml" },
   { file = "src/overlays/ch/tiptup.c", line = 32, name = "TiptupFlags27", kind = "struct", size = 0x96, class = "alias", of = "ActorStateWord94", module = "bt_game::actors::npc::tiptup", basis = "types.toml" },
   { file = "src/overlays/ch/tnt/box.c", line = 7, name = "TntBoxFlags", kind = "struct", size = 0x98, class = "private", module = "bt_game::actors::enemies::tnt_box", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/tnt/box.c", line = 13, name = "TntBoxEventPayload", kind = "union", size = 0x4, class = "private", module = "bt_game::actors::enemies::tnt_box", basis = "no evidence that it views a shared type" },
@@ -2736,7 +2736,7 @@ local = [
   { file = "src/overlays/ch/uffy.c", line = 87, name = "ChuffySmokeVectors", kind = "struct", size = 0x2A4, class = "local_data", module = "bt_game::actors::npc::chuffy", split_tu = true, basis = "assigned from func_80100094/func_801000D8" },
   { file = "src/overlays/ch/uffy.c", line = 100, name = "ChuffySmoke", kind = "struct", size = 0x2A4, class = "private", module = "bt_game::actors::npc::chuffy", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/uffycont.c", line = 5, name = "ChuffyControlEvent", kind = "union", size = 0x4, class = "private", module = "bt_game::world::transit::chuffy", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/uffycont.c", line = 12, name = "ChuffyStationRecord", kind = "struct", size = 0xA, class = "private", module = "bt_game::world::transit::chuffy", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/uffycont.c", line = 12, name = "ChuffyStationRecord", kind = "struct", size = 0xA, class = "canonical", of = "ChuffyStation", module = "bt_game::world::transit::chuffy", basis = "types.toml" },
   { file = "src/overlays/ch/uffycont.c", line = 20, name = "ChuffyTravelRecord", kind = "struct", size = 0xA, class = "shared", group = "exploder.c:ExpE", module = "bt_game::world::transit::chuffy", basis = "same layout in 2 TUs" },
   { file = "src/overlays/ch/uffycont.c", line = 27, name = "ChuffyStop", kind = "struct", size = 0xA, class = "private", module = "bt_game::world::transit::chuffy", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/uffycont.c", line = 39, name = "TrainStop62", kind = "struct", size = 0xA, class = "private", module = "bt_game::world::transit::chuffy", basis = "no evidence that it views a shared type" },

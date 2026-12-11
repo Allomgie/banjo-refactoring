@@ -23370,16 +23370,6 @@ confidence = "medium"
 summary = "T9 fixed. The nearest-prop search (`D_80132EA0`, 0x28 bytes)."
 
 [[type]]
-name = "ChuffyTables"
-module = "bt_game::world::transit"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The Chuffy tables (4d L8, U5; ROM content). **Provisional declaration of wave 4b's step K0-D** (P4-04)."
-
-[[type]]
 name = "MapExitTables"
 module = "bt_game::world::transit"
 kind = "struct"
@@ -33528,3 +33518,153 @@ origin = []
 source = "porter"
 confidence = "medium"
 summary = "One bite sound of Chompa's lunch: the four ROM arrays read in step (the animation time as a float, the pitch, the sound, the volume)."
+
+# Wave 4d, unit l8/chuffy: the Chuffy tables and the controls' and boards' own types (the `ChuffyTables` entry replaces wave 4b's provisional one).
+
+[[type]]
+name = "ChuffyStation"
+module = "bt_game::world::transit::chuffy"
+kind = "struct"
+size = 0xA
+origin = ["src/overlays/ch/uffycont.c:ChuffyStationRecord"]
+source = "decomp"
+confidence = "high"
+summary = "A station of the cab controls' table (`D_80800B20_chchuffycont`, seven rows; ROM content): the map, Chuffy's here and destination flags, the flag that unlocks the station (-1: none, `None` in the port) and the text of its menu entry."
+
+[[type.field]]
+offset = 0x00
+name = "map"
+meaning = "the station's map"
+confidence = "high"
+
+[[type.field]]
+offset = 0x02
+name = "here_flag"
+meaning = "set while Chuffy stands at the station"
+confidence = "high"
+
+[[type.field]]
+offset = 0x04
+name = "destination_flag"
+meaning = "set when Chuffy is sent there"
+confidence = "high"
+
+[[type.field]]
+offset = 0x06
+name = "unlock_flag"
+meaning = "needed for the station to be offered; -1: none"
+confidence = "high"
+
+[[type.field]]
+offset = 0x08
+name = "menu_text"
+meaning = "the station's text in the menu"
+confidence = "high"
+
+[[type]]
+name = "StationFlags"
+module = "bt_game::world::transit::chuffy"
+kind = "struct"
+size = 0x8
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A station of the engine's table (`D_8080247C_chchuffy`, seven rows; ROM content): the here and destination flags and the two camera pods of the arrival (read by wave 5's chuffy only)."
+
+[[type.field]]
+offset = 0x00
+name = "here_flag"
+meaning = "set while Chuffy stands at the station"
+confidence = "high"
+
+[[type.field]]
+offset = 0x02
+name = "destination_flag"
+meaning = "set when Chuffy is sent there"
+confidence = "high"
+
+[[type.field]]
+offset = 0x04
+name = "camera_pods"
+meaning = "two halfwords, the pods of the station's arrival"
+confidence = "high"
+
+[[type]]
+name = "TimetableRow"
+module = "bt_game::world::transit::chuffy::timetable"
+kind = "struct"
+size = 0x14
+origin = ["src/overlays/ch/timetable.c:TimetableEntry"]
+source = "decomp"
+confidence = "high"
+summary = "A row of the boards' table (`D_80800730_chtimetable`; ROM content; the original's scans run over eleven rows where the table has seven): a station's map, Chuffy's here flag, the board's line about it, the destination flag and the unlock flag (-1: none)."
+
+[[type.field]]
+offset = 0x00
+name = "map"
+meaning = "the station's map"
+confidence = "high"
+
+[[type.field]]
+offset = 0x04
+name = "here_flag"
+meaning = "set while Chuffy stands at the station"
+confidence = "high"
+
+[[type.field]]
+offset = 0x08
+name = "dialog"
+meaning = "the board's line about the station"
+confidence = "high"
+
+[[type.field]]
+offset = 0x0C
+name = "destination_flag"
+meaning = "set when Chuffy is called there"
+confidence = "high"
+
+[[type.field]]
+offset = 0x10
+name = "unlock_flag"
+meaning = "needed for the train to be called; -1: none"
+confidence = "high"
+
+[[type]]
+name = "ChuffyTables"
+module = "bt_game::world::transit::chuffy"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The leaves' ROM tables, filled by `bt_game`'s loader: the controls' stations, the engine's stations and map offsets, the boards' timetable and dialog camera, the engine's sound position and loop sound (unit l8/chuffy; replaces the provisional declaration of wave 4b)."
+
+[[type]]
+name = "StationSearch"
+module = "bt_game::world::transit::chuffy"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "How `station_index` searches (the callers in `ch/uffy.c` pass 0, 1 and 4 only): by the here flags, the destination flags or the current map."
+
+[[type]]
+name = "ControlsState"
+module = "bt_game::world::transit::chuffy"
+kind = "struct"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The cab controls' state: the kind state of the actor, the animation entry it plays (idle 1, not yet 2, no station 3, menu 5, engine too hot 6)."
+
+[[type]]
+name = "ChuffyExit"
+module = "bt_game::world::transit::chuffy"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "Where a map exit of the cab or the wagon leads: the map and the exit of that map (the original writes both through pointers and returns whether it did; the port returns an `Option`)."

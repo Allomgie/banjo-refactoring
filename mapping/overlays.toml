@@ -15184,10 +15184,10 @@ summary = "The train timetable board at Chuffy's stations: it tells the player w
 confidence = "medium"
 evidence = "FLAG_086_PROGRESS_DEFEATED_OLD_KING_COAL and FLAG_095_PROGRESS_MUMBO_MAGIC_LEVITATE_CHUFFY_RAISED gate the dialogs; MAP_12A_HP_ICE_TRAIN_STATION also needs FLAG_171_PHYSICAL_HFP_ChuffysEngineCooled; station table D_80800730 (map id, 'train here' flag, ..., unlock flag) with 11 entries; dialogs 0xCF3..0xD07; _glcutDll_entrypoint_0/7/10/16/22 (start cutscene to this map); _gccubesearch/_gspropctrl to place the track trigger boxes; gcdialogcamera."
 merge_with = []
-rust_notes = "The station table becomes a const array of Station { map, here_flag, unlock_flag }; Chuffy's location is derived from flags, so keep that query in the chuffy transit module (overlays/ch/uffycont.c)."
+rust_notes = "The station table becomes a const array of Station { map, here_flag, unlock_flag }; Chuffy's location is derived from flags, so keep that query in the chuffy transit module (overlays/ch/uffycont.c). Ported in wave 4d (unit l8/chuffy): `world::transit::chuffy::timetable` holds all 11 functions (the board's table is the case state `ChuffyTables::timetable`; the scans over eleven rows where the table has seven are panics, glitch candidate G5)."
 asm_only = []
 open_questions = "Belongs under the same parent as ch/uffy.c / ch/uffycont.c (world::transit::chuffy) from earlier batches."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15586,10 +15586,10 @@ summary = "Chuffy the train engine: the Mumbo levitation sequence that raises Ch
 confidence = "high"
 evidence = "Map 0xD7 = MAP_D7_GGM_TRAIN_STATION; flag 0x95 = FLAG_095_PROGRESS_MUMBO_MAGIC_LEVITATE_CHUFFY_RAISED is set in state 3, which also swaps the model 0x879 -> 0x87A. Levitation uses _sumumbofx_entrypoint_* and _chmumbopad_entrypoint_0, glow via _chbaddiesetup_entrypoint_1(_chchuffyglow_entrypoint_0). Station table D_8080247C: 7 entries of (here-flag, target-flag, camera ids). Station-specific cutscenes: 0xEC (WW station) -> cutscene into 0xEA, 0x114 (TDL station) cutscenes 0x35/0x38. Cab door (actor 0x316 spawned on 0x3D) uses _gcsectionskip_entrypoint_1 on 0x3E hits. func_8080000C reads two halfwords from cartridge ROM (rom_read_word at 0xB0000000+off) and adds 0xA0 to get the station map id."
 merge_with = ["overlays/ch/uffyglow.c", "overlays/ch/uffycont.c"]
-rust_notes = "ROM-read map ids (func_8080000C; same code as warppad func_80800E10) look like obfuscation: in Rust use plain MapId constants and list the change in DEVIATIONS.md. The 10 smoke puffs (pos/vel/rise/scale/timer arrays at fixed offsets in a 0x2AC blob) -> [SmokePuff;10]. Station table duplicated in uffy.c (D_8080247C) and uffycont.c (D_80800B20): one `ChuffyStation` table in world::transit::chuffy."
+rust_notes = "ROM-read map ids (func_8080000C; same code as warppad func_80800E10) look like obfuscation: in Rust use plain MapId constants and list the change in DEVIATIONS.md. The 10 smoke puffs (pos/vel/rise/scale/timer arrays at fixed offsets in a 0x2AC blob) -> [SmokePuff;10]. Station table duplicated in uffy.c (D_8080247C) and uffycont.c (D_80800B20): one `ChuffyStation` table in world::transit::chuffy. Partly ported in wave 4d (unit l8/chuffy): the four station-table functions `func_8080000C`, `func_80800110`, `func_808001DC`, `func_80800264` are in `world::transit::chuffy`; the rest of the TU is wave 5's."
 asm_only = []
 open_questions = "Whether the ROM-read map ids are anti-tamper (like §4.9) or just compressed data; the asm of rom_read_word users should be checked against the CRC routines."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15614,10 +15614,10 @@ summary = "Chuffy's cab controls and travel logic: the cab-control actor that ta
 confidence = "high"
 evidence = "Callers: overlays/gc/sectionskip.c -> _chchuffycont_entrypoint_0/1, overlays/gc/newpause.c -> _chchuffycont_entrypoint_3. Map ids: 0xD0 = MAP_D0_CHUFFYS_CAB, 0x121 = MAP_121_INSIDE_CHUFFY_WAGON, 0xD7 = GGM train station, 0xEC = WW train station, 0x12A = MAP_12A_HP_ICE_TRAIN_STATION which requires flag 0x171 = FLAG_171_PHYSICAL_HFP_ChuffysEngineCooled. Menu built with _gcnewoption_entrypoint_4/8/9/10/12/14/31/32/40/42; travel through _glcutDll_entrypoint_0/7/10/16/22. Flag 0x86 gates using Chuffy (dialogs 0xFAC/0xF96/0xD80/0x12C5). Section changes func_800A8230 / func_800A7A5C (core2/1E80A70 map transition) and _gcsectionDll_entrypoint_4."
 merge_with = ["overlays/ch/uffy.c"]
-rust_notes = "The 10-byte station records -> `struct ChuffyStation { map: MapId, here_flag, visited_flag, prerequisite: Option<Flag> }` shared with uffy.c. The section-skip hooks return (map, entrance) by out-pointers -> Option<(MapId, EntranceId)>. D_80800B84 written as C here is the ActorInfo (matching artefact of the assembling)."
+rust_notes = "The 10-byte station records -> `struct ChuffyStation { map: MapId, here_flag, visited_flag, prerequisite: Option<Flag> }` shared with uffy.c. The section-skip hooks return (map, entrance) by out-pointers -> Option<(MapId, EntranceId)>. D_80800B84 written as C here is the ActorInfo (matching artefact of the assembling). Ported in wave 4d (unit l8/chuffy): `world::transit::chuffy` holds all 16 functions, over the narrow traits `StationServices` and `ChuffyServices`; the exits `chchuffycont_entrypoint_0`/`_1` return `Option<ChuffyExit>` (the original writes the map and exit through two pointers)."
 asm_only = []
 open_questions = "Meaning of flag 0x86 (Chuffy usable: probably 'Old King Coal defeated') and 0x66B/0x6B7/0x6E4/0x6E7."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

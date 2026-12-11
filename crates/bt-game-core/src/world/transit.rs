@@ -120,10 +120,9 @@ pub struct RestartTable {
     pub rows: Vec<restart::RestartRow>,
 }
 
-/// The Chuffy tables (4d L8, U5; ROM content). **Provisional declaration of
-/// wave 4b's step K0-D** (P4-04).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ChuffyTables {}
+/// The Chuffy tables (4d L8, U5; ROM content): declared by 4b's step K0-D, completed by 4d's leaf
+/// [`chuffy`].
+pub use chuffy::ChuffyTables;
 
 /// The map-exit tables (4d L8, U7; ROM content). **Provisional declaration of
 /// wave 4b's step K0-D** (P4-04).
