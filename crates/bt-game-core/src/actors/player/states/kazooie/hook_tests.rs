@@ -11,10 +11,12 @@ use super::die::{
     kazooie_die_hook, kazooie_die_update,
 };
 use super::hatch::*;
+use super::ids::{IN_WATER, KAZOOIE_IDLE, KAZOOIE_JUMP};
 use super::leg_spring::*;
 use super::ow::*;
 use super::shock_jump::*;
 use super::springy_step_shoes::*;
+use super::swim::{self as swim_states, KazooieSwimServices};
 use super::talon_torpedo::*;
 use super::wing_whack::*;
 use super::*;
@@ -22,6 +24,7 @@ use crate::actors::framework::world::BoneOverridesRef;
 use crate::actors::player::abilities::egg_selection::EggOptions;
 use crate::actors::player::abilities::talon_torpedo::TorpedoWorld;
 use crate::actors::player::collision::CollisionMode;
+use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::answers::HitOrigin;
 use crate::actors::player::{DuoState, FirstPersonMode, PartyMode};
 use crate::actors::player::{InterruptId, InterruptReply, PlayersState as _};
@@ -60,6 +63,9 @@ struct TestWorld {
     time_left: f32,
     delta: f32,
     b_pressed: bool,
+    masked: i32,
+    clamped: bool,
+    looks_on_land: bool,
 }
 
 impl PoseBuffers for TestWorld {
@@ -232,7 +238,7 @@ impl KazooieServices for TestWorld {
         unreachable!()
     }
     fn wants(&mut self, _player: PlayerSlot, _intent: Intent) -> bool {
-        unreachable!()
+        false
     }
     fn stick_angle_in_view(&mut self, _player: PlayerSlot) -> f32 {
         unreachable!()
@@ -241,7 +247,7 @@ impl KazooieServices for TestWorld {
         unreachable!()
     }
     fn drone_update(&mut self, _player: PlayerSlot) {
-        unreachable!()
+        self.log.push("drone_update".into());
     }
     fn drone_exit(&mut self, _player: PlayerSlot) {
         unreachable!()
@@ -1325,4 +1331,349 @@ fn stick_exactly_centered_pitches_to_zero() {
     world.player_mut(ME).stick = Default::default();
     steer_pitch(&mut world, ME);
     assert_eq!(world.player(ME).pitch.ideal(), 0.0);
+}
+
+// ---- the water's states (unit s3/kazooie_swim) ----
+
+impl KazooieSwimServices for TestWorld {
+    fn swim_rng_mut(&mut self) -> &mut Rng {
+        &mut self.rng
+    }
+    fn swim_masked_frames(&mut self, _mask: i32) -> i32 {
+        self.masked
+    }
+    fn set_collision_mode(&mut self, _: PlayerSlot, mode: i32) {
+        self.log.push(format!("collision_mode {mode}"));
+    }
+    fn reset_fall_limits(&mut self, _: PlayerSlot) {
+        self.log.push("reset_fall_limits".into());
+    }
+    fn swim_reset_gravity(&mut self, _: PlayerSlot) {
+        self.log.push("reset_gravity".into());
+    }
+    fn swim_reset_terminal_velocity(&mut self, _: PlayerSlot) {
+        self.log.push("reset_terminal_velocity".into());
+    }
+    fn swim_set_physics_mode(&mut self, _: PlayerSlot, mode: PlayerPhysicsMode) {
+        self.log.push(format!("physics_mode {}", mode.0));
+    }
+    fn own_position(&mut self, _: PlayerSlot) -> Vec3 {
+        self.banjo_at
+    }
+    fn spawn_player_air_bubbles(&mut self, _: PlayerSlot, at: &Vec3, half_size: f32) -> EmitterId {
+        self.log
+            .push(format!("bubbles {} {} {} {half_size}", at.x, at.y, at.z));
+        EmitterId(7)
+    }
+    fn set_emitter_velocity_box(&mut self, _: EmitterId, min: [i16; 3], max: [i16; 3]) {
+        self.log.push(format!("velocity_box {min:?} {max:?}"));
+    }
+    fn start_emitter(&mut self, _: EmitterId, count: i32) {
+        self.log.push(format!("start_emitter {count}"));
+    }
+    fn spawn_player_ripple(&mut self, _: PlayerSlot, size: i32) {
+        self.log.push(format!("ripple {size}"));
+    }
+    fn spawn_player_splash(&mut self, _: PlayerSlot, from_feet: i32) {
+        self.log.push(format!("splash {from_feet}"));
+    }
+    fn force_camera(&mut self, _: PlayerSlot, mode: i32) {
+        self.log.push(format!("force_camera {mode}"));
+    }
+    fn clear_forced_camera(&mut self, _: PlayerSlot) {
+        self.log.push("clear_camera".into());
+    }
+    fn model_point(&mut self, _: PlayerSlot, point: i32) -> Vec3 {
+        self.log.push(format!("model_point {point}"));
+        Vec3::new(point as f32, 0.0, 0.0)
+    }
+    fn play_voice_random_pitch(&mut self, _: PlayerSlot, sound: i32, min: f32, max: f32) {
+        self.log.push(format!("voice {sound} {min} {max}"));
+    }
+    fn play_voice_random(&mut self, _: PlayerSlot, sound: i32, _: f32, _: f32, _: i32, _: i32) {
+        self.log.push(format!("voice_random {sound}"));
+    }
+    fn swim_set_state(&mut self, _: PlayerSlot, state: PlayerStateId) {
+        self.log.push(format!("set_state {}", state.0));
+    }
+    fn swim_is_stable(&mut self, _: PlayerSlot) -> bool {
+        self.stable
+    }
+    fn swim_in_water(&mut self, _: PlayerSlot) -> bool {
+        self.water
+    }
+    fn swim_cancel_held_jiggy_dance(&mut self, _: PlayerSlot) {
+        self.log.push("cancel_dance".into());
+    }
+    fn is_clamped(&mut self, _: PlayerSlot) -> bool {
+        self.clamped
+    }
+    fn looks_on_land(&mut self, _: PlayerSlot) -> bool {
+        self.looks_on_land
+    }
+    fn swim_set_modes(
+        &mut self,
+        _: PlayerSlot,
+        _: PlayerAnimUpdateMode,
+        _: YawUpdateMode,
+        _: TurnMode,
+        _: PlayerPhysicsMode,
+    ) {
+        self.log.push("modes".into());
+    }
+}
+
+/// A world around a player whose animation has a controller (the states ask it where it is).
+fn swim_world() -> TestWorld {
+    let mut world = torpedo_world();
+    let settings = AnimationSettings::default();
+    let mut cache = bt_render::animation::pose_cache::PoseCache::default();
+    world.player_mut(ME).animation.controller = Some(
+        bt_render::animation::controller::AnimationController::new(&mut cache, &settings),
+    );
+    world
+}
+
+fn swim_table(
+    getter: fn(StateScript) -> Hook,
+    exit: Hook,
+    enter: Hook,
+    update: Hook,
+    interrupt: Hook,
+) {
+    names_the_four(getter, exit, enter, update, interrupt);
+    differ(exit, enter);
+    differ(enter, update);
+    differ(exit, update);
+}
+
+#[test]
+fn swim_entry_table_names_its_four_hooks() {
+    swim_table(
+        swim_states::entry_hook::<TestWorld>,
+        swim_states::entry_exit::<TestWorld>,
+        swim_states::entry_enter::<TestWorld>,
+        swim_states::entry_update::<TestWorld>,
+        swim_states::answer_interrupt_hook::<TestWorld>,
+    );
+}
+
+#[test]
+fn swim_paddle_table_names_its_four_hooks() {
+    swim_table(
+        swim_states::paddle_hook::<TestWorld>,
+        swim_states::water_exit::<TestWorld>,
+        swim_states::paddle_enter::<TestWorld>,
+        swim_states::paddle_update::<TestWorld>,
+        swim_states::answer_interrupt_hook::<TestWorld>,
+    );
+}
+
+#[test]
+fn swim_idle_table_names_its_four_hooks() {
+    swim_table(
+        swim_states::idle_hook::<TestWorld>,
+        swim_states::idle_exit::<TestWorld>,
+        swim_states::idle_enter::<TestWorld>,
+        swim_states::idle_update::<TestWorld>,
+        swim_states::answer_interrupt_hook::<TestWorld>,
+    );
+}
+
+#[test]
+fn swim_one_shot_table_names_its_four_hooks() {
+    swim_table(
+        swim_states::one_shot_hook::<TestWorld>,
+        swim_states::water_exit::<TestWorld>,
+        swim_states::one_shot_enter::<TestWorld>,
+        swim_states::one_shot_update::<TestWorld>,
+        swim_states::answer_interrupt_hook::<TestWorld>,
+    );
+}
+
+#[test]
+fn swim_rest_table_names_its_four_hooks() {
+    swim_table(
+        swim_states::rest_hook::<TestWorld>,
+        swim_states::rest_exit::<TestWorld>,
+        swim_states::rest_enter::<TestWorld>,
+        swim_states::rest_update::<TestWorld>,
+        swim_states::answer_interrupt_hook::<TestWorld>,
+    );
+}
+
+#[test]
+fn swim_drone_table_names_its_four_hooks() {
+    swim_table(
+        swim_states::drone_hook::<TestWorld>,
+        swim_states::drone_exit::<TestWorld>,
+        swim_states::drone_enter::<TestWorld>,
+        swim_states::drone_update::<TestWorld>,
+        swim_states::drone_interrupt::<TestWorld>,
+    );
+}
+
+#[test]
+fn the_drone_and_the_others_answer_an_interrupt_differently() {
+    differ(
+        swim_states::drone_interrupt::<TestWorld>,
+        swim_states::answer_interrupt_hook::<TestWorld>,
+    );
+}
+
+#[test]
+fn the_paddle_speed_is_zero_in_the_centre_zone_and_mapped_elsewhere() {
+    let mut world = torpedo_world();
+    world.player_mut(ME).stick.zones.zone = StickZone::Dead;
+    world.player_mut(ME).stick.zones.position = 0.5;
+    swim_states::set_paddle_speed(&mut world, ME);
+    assert_eq!(world.player(ME).physics.target_speed(), 0.0);
+    world.player_mut(ME).stick.zones.zone = StickZone::First;
+    swim_states::set_paddle_speed(&mut world, ME);
+    assert_eq!(world.player(ME).physics.target_speed(), 190.0);
+    world.player_mut(ME).stick.zones.position = 0.0;
+    swim_states::set_paddle_speed(&mut world, ME);
+    assert_eq!(world.player(ME).physics.target_speed(), 30.0);
+    world.player_mut(ME).stick.zones.position = 1.0;
+    swim_states::set_paddle_speed(&mut world, ME);
+    assert_eq!(world.player(ME).physics.target_speed(), 350.0);
+}
+
+#[test]
+fn the_paddle_goes_on_by_the_last_condition_that_holds() {
+    let paddle = |water: bool, zone: StickZone, b: bool, clamped: bool| {
+        let mut world = swim_world();
+        world.water = water;
+        world.b_pressed = b;
+        world.clamped = clamped;
+        world.player_mut(ME).stick.zones.zone = zone;
+        swim_states::paddle_update(&mut world, ME);
+        world.log.last().cloned().unwrap()
+    };
+    let idle = swim_states::swim_ids::KAZOOIE_SWIM_ONE_SHOT.0;
+    assert_eq!(paddle(true, StickZone::First, false, false), "set_state 0");
+    assert_eq!(
+        paddle(true, StickZone::Dead, false, false),
+        format!("set_state {}", IN_WATER.0)
+    );
+    assert_eq!(
+        paddle(false, StickZone::First, false, false),
+        format!("set_state {}", KAZOOIE_IDLE.0)
+    );
+    assert_eq!(
+        paddle(true, StickZone::First, true, false),
+        format!("set_state {idle}")
+    );
+    assert_eq!(
+        paddle(true, StickZone::First, true, true),
+        format!("set_state {}", KAZOOIE_JUMP.0)
+    );
+    assert_eq!(paddle(true, StickZone::First, false, true), "set_state 0");
+}
+
+#[test]
+fn the_idle_ripples_only_on_a_masked_frame() {
+    let mut world = swim_world();
+    world.water = true;
+    world.masked = 3;
+    swim_states::idle_update(&mut world, ME);
+    assert!(!world.log.iter().any(|entry| entry.starts_with("ripple")));
+    world.masked = 0;
+    let mut ripples = 0;
+    for _ in 0..40 {
+        world.log.clear();
+        swim_states::idle_update(&mut world, ME);
+        ripples += world.log.iter().filter(|e| *e == "ripple 1").count();
+    }
+    assert!(ripples > 0 && ripples < 40);
+}
+
+#[test]
+fn the_idle_moves_on_to_the_paddle_when_the_stick_leaves_the_centre() {
+    let mut world = swim_world();
+    world.water = true;
+    world.masked = 1;
+    world.player_mut(ME).stick.zones.zone = StickZone::First;
+    swim_states::idle_update(&mut world, ME);
+    assert_eq!(
+        world.log.last().unwrap(),
+        &format!("set_state {}", swim_states::swim_ids::KAZOOIE_SWIM_PADDLE.0)
+    );
+    world.player_mut(ME).stick.zones.zone = StickZone::Second;
+    swim_states::idle_update(&mut world, ME);
+    assert_eq!(world.log.last().unwrap(), "set_state 0");
+}
+
+#[test]
+fn the_drone_looks_on_to_the_land_idle_only_on_land() {
+    let mut world = swim_world();
+    swim_states::drone_update(&mut world, ME);
+    assert_eq!(world.log.last().unwrap(), "set_state 0");
+    world.looks_on_land = true;
+    swim_states::drone_update(&mut world, ME);
+    assert_eq!(
+        world.log.last().unwrap(),
+        &format!("set_state {}", KAZOOIE_IDLE.0)
+    );
+}
+
+#[test]
+fn the_entry_raises_the_sink_speed_towards_zero_while_below_it() {
+    let step = |sink: f32| {
+        let mut world = swim_world();
+        world.water = true;
+        world.player_mut(ME).scratch.floats[0] = sink;
+        world.player_mut(ME).physics.set_vertical_velocity(-1.0);
+        swim_states::entry_update(&mut world, ME);
+        (
+            world.player(ME).scratch.floats[0],
+            world.player(ME).physics.vertical_velocity(),
+        )
+    };
+    assert_eq!(step(-100.0), (-50.0, -50.0));
+    assert_eq!(step(-1000.0), (-900.0, -900.0));
+    assert_eq!(step(-500.0), (-450.0, -450.0));
+    assert_eq!(step(0.0), (0.0, -1.0));
+    assert_eq!(step(30.0), (30.0, -1.0));
+}
+
+#[test]
+fn the_entry_ends_when_stable_when_settled_or_out_of_the_water() {
+    let entry = |stable: bool, water: bool, velocity: f32| {
+        let mut world = torpedo_world();
+        world.stable = stable;
+        world.water = water;
+        world.player_mut(ME).scratch.floats[0] = 0.0;
+        world.player_mut(ME).physics.set_vertical_velocity(velocity);
+        swim_states::entry_update(&mut world, ME);
+        world.log.last().cloned().unwrap()
+    };
+    let settled = format!("set_state {}", IN_WATER.0);
+    let land = format!("set_state {}", KAZOOIE_IDLE.0);
+    assert_eq!(entry(false, true, -1.0), "set_state 0");
+    assert_eq!(entry(true, true, -1.0), settled);
+    assert_eq!(entry(false, false, -1.0), land);
+    assert_eq!(entry(false, true, 0.0), settled);
+    assert_eq!(entry(false, false, 0.0), settled);
+    assert_eq!(entry(true, false, -1.0), land);
+}
+
+#[test]
+fn the_entry_bubbles_start_sixty_above_the_player() {
+    let mut world = torpedo_world();
+    world.banjo_at = Vec3::new(1.0, 2.0, 3.0);
+    world.water = true;
+    swim_states::entry_update(&mut world, ME);
+    assert_eq!(world.log[0], "bubbles 1 62 3 20");
+    assert_eq!(world.log[1], "velocity_box [-30, -30, -30] [30, 30, 30]");
+    assert_eq!(world.log[2], "start_emitter 1");
+}
+
+#[test]
+fn the_paddle_bubble_flies_up_from_the_point() {
+    let mut world = torpedo_world();
+    swim_states::spawn_paddle_bubble(&mut world, ME, &Vec3::new(4.0, 5.0, 6.0));
+    assert_eq!(world.log[0], "bubbles 4 5 6 40");
+    assert_eq!(world.log[1], "velocity_box [0, 100, 0] [0, 100, 0]");
+    assert_eq!(world.log[2], "start_emitter 1");
 }

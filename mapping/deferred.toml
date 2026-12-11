@@ -109,3 +109,13 @@ waits_for = ["_bswalk_entrypoint_0"]
 where = "bt_game::actors::player::states (wave 4d, the walk state's overlay entry); the plan docs/plans/4c/g1/api_by_slot.md section 5.1 merges the wrapper into it, so the alias goes on that item"
 wave = 4
 reason = "A pure by-slot wrapper (R-facade): its callee _bswalk_entrypoint_0 is an entry of the walk state's overlay (4d) and has no Rust item on main yet, so the wrapper's #[doc(alias)] has no item to sit on. Add the alias func_800F58A0 to that item when 4d ports it."
+
+[[deferred]]
+module = "bt_game_core::actors::transformations::mumbo::states::swim"
+tu = "overlays/bs/mum/swim.c"
+functions = ["func_80800000_bsmumswim"]
+waits_for = []
+waits_for_step = ["s3/swim (wave 4d, layer L16): the bubble emitter helpers and the player's model points the function shares with the second water TU"]
+where = "overlays/bs/mum/swim.c func_80800000_bsmumswim: Mumbo's breath bubble, which the idle's update (func_8080056C_bsmumswim) calls on a masked frame with a draw; the port calls it through MumboBreathServices::spawn_breath_bubble (mumbo::states::swim)"
+wave = 4
+reason = "The function (a bubble emitter at the mouth or the beak when the water was found: func_80096544, a draw, the model point, the air bubbles' emitter and its two settings) belongs to the unit s3/swim, which is not on main yet; the idle's update is ported and verified against the original with the function run for real, and the adapter answers MumboBreathServices the way the original runs it."
