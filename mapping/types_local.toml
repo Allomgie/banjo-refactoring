@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 694, anonymous = 187, canonical = 434, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1956, shared = 182 }
+counts = { alias = 694, anonymous = 187, canonical = 436, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1955, shared = 181 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1791,7 +1791,7 @@ local = [
   { file = "src/overlays/ch/conga.c", line = 6, name = "CongaEvent", kind = "union", size = 0x4, class = "private", module = "bt_game::actors::npc::conga", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/crackarwall.c", line = 8, name = "CrackWallEventValue", kind = "union", size = 0x4, class = "private", module = "bt_game::interactables::cracked_arch_wall", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/crate.c", line = 27, name = "CrateSpawnFlags", kind = "struct", size = 0x74, class = "shared", group = "crate.c:CrateSpawnFlags", module = "bt_game::interactables::crate", basis = "same layout in 2 TUs" },
-  { file = "src/overlays/ch/credits.c", line = 12, name = "CreditsState_808000E8_chcredits", kind = "struct", size = 0x3, class = "shared", group = "1EA9160.c:LocalRecord", module = "bt_game::subsystems::cutscene::credits", basis = "same layout in 3 TUs" },
+  { file = "src/overlays/ch/credits.c", line = 12, name = "CreditsState_808000E8_chcredits", kind = "struct", size = 0x3, class = "canonical", of = "CreditsProgress", module = "bt_game::subsystems::cutscene::credits", basis = "types.toml" },
   { file = "src/overlays/ch/credits.c", line = 21, name = "CreditsState_80800464_chcredits", kind = "struct", size = 0x3, class = "shared", group = "1EA9160.c:LocalRecord", module = "bt_game::subsystems::cutscene::credits", basis = "same layout in 3 TUs" },
   { file = "src/overlays/ch/credits.c", line = 26, name = "CreditsLines", kind = "struct", size = 0x8, class = "private", module = "bt_game::subsystems::cutscene::credits", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/credits.c", line = 56, name = "CreditsState_80800800_chcredits", kind = "struct", size = 0x74, class = "alias", of = "Actor", module = "bt_game::subsystems::cutscene::credits", basis = "shares a bitfield exactly with Actor" },
@@ -2518,7 +2518,7 @@ local = [
   { file = "src/overlays/ch/oildrill.c", line = 33, name = "OilKey", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::environments::hailfire_peaks::oil_drill", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/oildrill.c", line = 39, name = "OilActor", kind = "struct", size = 0x80, class = "alias", of = "Actor", module = "bt_game::world::environments::hailfire_peaks::oil_drill", split_tu = true, basis = "types.toml" },
   { file = "src/overlays/ch/ompaslun.c", line = 6, name = "ChompaLunchEventPayload", kind = "union", size = 0x4, class = "private", module = "bt_game::subsystems::cutscene::credits::chompas_lunch", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/ompaslun.c", line = 10, name = "ChompaLunchChannel", kind = "struct", size = 0xC, class = "private", module = "bt_game::subsystems::cutscene::credits::chompas_lunch", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/ompaslun.c", line = 10, name = "ChompaLunchChannel", kind = "struct", size = 0xC, class = "canonical", of = "LunchVariantRow", module = "bt_game::subsystems::cutscene::credits::chompas_lunch", basis = "types.toml" },
   { file = "src/overlays/ch/onearmbandit.c", line = 8, name = "BanditMessage30", kind = "union", size = 0x4, class = "private", module = "bt_game::actors::enemies::one_armed_bandit", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/onearmbandit.c", line = 13, name = "S16Pair", kind = "struct", size = 0x4, class = "private", module = "bt_game::actors::enemies::one_armed_bandit", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/onearmbandit.c", line = 16, name = "BanditState", kind = "struct", size = 0x7C, class = "alias", of = "Actor", module = "bt_game::actors::enemies::one_armed_bandit", split_tu = true, basis = "types.toml" },

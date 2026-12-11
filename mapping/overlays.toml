@@ -6426,10 +6426,10 @@ summary = "End-credits / character-parade director (maps 0x19C CS_CREDITS and 0x
 confidence = "high"
 evidence = "func_800EA05C()==0x19C/0x19D (MAP_19C_CS_CREDITS, MAP_19D_CS_CHARACTER_PARADE), 0x116 (TDL inside mountain, longer hold) and goto 0x194 (MAP_194_CS_ABOUT_TO_BOB); global state D_80127610 {shot index, mode, start arg}; shot tables D_80801208/D_808012C0 with _glcutDll_entrypoint_24(map,...) warps and camera via _capod_entrypoint_13/21 and func_800A5854 (camera node kind, core2/1E7EE40.c); strings via _gldbstring_entrypoint_0/1/2 with ids 0x1B68/0x1B6F/0x1B86/0x1B88 and func_800E715C (strcpy); text drawn with the bitmap-font printer in core2/1E91790.c (func_800B8E28 etc.), fade rectangle func_800B99CC (core2/1E93280.c); 3D logo via func_800DE498 with asset 0x9A1 and a custom projection (core2/1EBCFC0.c); skip via core1 func_80015ECC; flag 0x650 = credits already seen; caller overlays/ch/dippy.c uses _chcredits_entrypoint_1()==0x61."
 merge_with = []
-rust_notes = "Shot tables -> static arrays of CreditShot{map, camera_node, text_ids}. D_80127610 lives in core2 BSS (D_8012760D+3) and survives map warps: keep it in the session/cutscene state, not in the actor. States 2..8 -> enum. The ActorInfo is defined inline as D_8080159C (raw words + function pointers) -> a static ActorKind impl. Text printing goes through bt_render::sprite text API."
+rust_notes = "Shot tables -> static arrays of CreditShot{map, camera_node, text_ids}. D_80127610 lives in core2 BSS (D_8012760D+3) and survives map warps: keep it in the session/cutscene state, not in the actor. States 2..8 -> enum. The ActorInfo is defined inline as D_8080159C (raw words + function pointers) -> a static ActorKind impl. Text printing goes through bt_render::sprite text API. Ported (4d l2/credits) as bt_game_core::subsystems::cutscene::credits: the shot tables stay ROM data read through the CreditsData trait (field by field, no ShotRecord struct), the progress is the root field Cutscenes::credits, the director/pod/text/draw callees are CreditsServices methods."
 asm_only = []
 open_questions = "R_808011B0..R_808011C0 are .late_rodata blocks, not functions. The meaning of mode 2 vs other modes (parade vs credits table) is inferred from the two map ids."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -13410,10 +13410,10 @@ summary = "'Chompa's lunch' (chchompaslunch): a prop actor that only exists whil
 confidence = "medium"
 evidence = "func_8080000C despawns the actor unless _glcutDll_entrypoint_20() is true; that function returns true only when D_801275E8.unk4 is 0x8C or 0x8A, and ch/credits.c sets 0x8C with _glcutDll_entrypoint_22(0x8C). Variant via func_800DC128(0,3) (core2/1EB5980 RNG). func_8080017C passes the variant table D_80800428 to func_800DF744 channels 4/5/6/8 (core2/1EB5E70 model renderer) before func_801015D0 (actor draw). Sound cues via func_800C4350/func_800C301C/func_800C31DC (core2/1E9A960 sfx) and _subaddieaudioquick. The name refers to Chompa (TDL_CHOMPAS_BELLY, MAP_123_TDL_INSIDE_CHOMPA_BELLY), but no map id is checked."
 merge_with = ["overlays/ch/credits.c"]
-rust_notes = "Tiny actor kind; variant index becomes a u8 field and the colour table a const [[i16;4];4]. The 'only during credits' rule should be one shared predicate (Credits::is_running) rather than a per-actor check, since many actors (poolkids, powerhut, prisonbits, sabreman, starspinner) query the same thing."
+rust_notes = "Tiny actor kind; variant index becomes a u8 field and the colour table a const [[i16;4];4]. The 'only during credits' rule should be one shared predicate (Credits::is_running) rather than a per-actor check, since many actors (poolkids, powerhut, prisonbits, sabreman, starspinner) query the same thing. Ported (4d l2/credits) as bt_game_core::subsystems::cutscene::credits::chompas_lunch: the variant is the kind value, the ROM rows are read through LunchData, the rest are LunchServices methods."
 asm_only = []
 open_questions = "Which credits shot shows it (presumably a TDL scene with Chompa) and what the 'lunch' model is; whether credits props should live under the world they are filmed in instead."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

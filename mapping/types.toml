@@ -33426,3 +33426,105 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The pitch sweep of the boots' sound source: from, to and the rate (`PUT_ON` 0.8, 1.9, 1.2 and `TAKE_OFF` 1.4, 0.4, -1.2, the arguments of `func_800C3730`)."
+
+# Wave 4d l2/credits (w3)
+
+[[type]]
+name = "CreditsMode"
+module = "bt_game::subsystems::cutscene::credits"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "Which list the credits run (D_80127610 +1, overlays/ch/credits.c): NONE (0), CREDITS (1), PARADE (2); any other value runs nothing."
+
+[[type]]
+name = "CreditsStart"
+module = "bt_game::subsystems::cutscene::credits"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "How the credits were started (D_80127610 +2, the low byte of chcredits_entrypoint_0's argument): CREDITS_ONLY (0), PARADE_ONLY (1), BOTH (2); any other value only sets the flag and starts the cutscene."
+
+[[type]]
+name = "CreditsProgress"
+module = "bt_game::subsystems::cutscene::credits"
+kind = "struct"
+size = 0x3
+origin = ["src/overlays/ch/credits.c:CreditsState_808000E8_chcredits"]
+source = "porter"
+confidence = "medium"
+summary = "The credits' progress (D_80127610, 3 bytes: shot index, list, start; it survives the map warps): the root field Cutscenes::credits."
+
+[[type]]
+name = "CreditsPhase"
+module = "bt_game::subsystems::cutscene::credits"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The credits actor's phase (the kind state, 6 bits at +0x70 bit 10): LOGO (2), FADE_IN (3), SHOW (4), FADE_OUT (5), END_WAIT (6), CHAIN (7), EXIT (8). The update's switch has no default, so any other state does nothing."
+
+[[type]]
+name = "CreditsLocal"
+module = "bt_game::subsystems::cutscene::credits"
+kind = "struct"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The credits actor's local (word 7 of the local block, +0x34): the hold timer of the logo and the end screens."
+
+[[type]]
+name = "CreditsText"
+module = "bt_game::subsystems::cutscene::credits"
+kind = "struct"
+size = 0x280
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "Block 0 of the credits actor (0x280 bytes): five text lines of 0x80 bytes; lines 0 and 1 the title, 2 to 4 the roles (the parade's name goes into line 2 and leaves 3 and 4)."
+
+[[type]]
+name = "LogoRotation"
+module = "bt_game::subsystems::cutscene::credits"
+kind = "struct"
+size = 0xc
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The logo's rotation (D_80801554, three floats, ROM-initialised; the z component is written by the logo's draw): the root field Cutscenes::credits_logo."
+
+[[type]]
+name = "ParadeText"
+module = "bt_game::subsystems::cutscene::credits"
+kind = "struct"
+size = 0x3
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The three bytes of a parade record that name its text (D_808012BC, 8-byte records): title bank (negative for none), name bank, name entry."
+
+[[type]]
+name = "LunchVariantRow"
+module = "bt_game::subsystems::cutscene::credits::chompas_lunch"
+kind = "struct"
+size = 0xc
+origin = ["src/overlays/ch/ompaslun.c:ChompaLunchChannel"]
+source = "porter"
+confidence = "medium"
+summary = "A row of Chompa's lunch variant table (D_80800428_chchompaslunch, three rows of six halfwords): the part selector values of one colour variant."
+
+[[type]]
+name = "BiteSound"
+module = "bt_game::subsystems::cutscene::credits::chompas_lunch"
+kind = "struct"
+size = 0xc
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "One bite sound of Chompa's lunch: the four ROM arrays read in step (the animation time as a float, the pitch, the sound, the volume)."

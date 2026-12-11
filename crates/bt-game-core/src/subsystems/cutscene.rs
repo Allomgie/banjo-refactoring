@@ -129,6 +129,10 @@ pub struct Cutscenes {
     pub intro_clock: intro_sync::IntroClock,
     /// The pending delay of the next event pushed (`B_80800490_anseq`; leaf `anim_seq`).
     pub anim_seq: anim_seq::AnimSeqState,
+    /// The credits' progress (`D_80127610`; leaf `credits`).
+    pub credits: credits::CreditsProgress,
+    /// The logo's rotation (`D_80801554`; leaf `credits`).
+    pub credits_logo: credits::LogoRotation,
 }
 
 /// The state trait \[fixed 4b F14\].
