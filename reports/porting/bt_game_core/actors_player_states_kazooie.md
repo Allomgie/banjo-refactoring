@@ -331,3 +331,7 @@ text of the 27 mutants that name `DiePhase` follows the rename (same ids, same m
 
 `m0010` (`KazooieDiePhase::from_word`) is caught by the unit test of that function; `m0661` (the clamber walk's speed limit 1.0 for 2.0)
 is caught in w5-0005 and w5-0007 once the test keeps the stick dead at a speed of 1.5 in a quarter of the cases.
+
+### Oracle test split (2026-12-11)
+
+`states_kazooie_moves_match_the_original` (one test, 558 s without the oracle store, 180000 cases) is now three tests in `actors_player_states_kazooie_moves.rs`, split by specification with the same entries, case counts, seeds and populate steps (the `_ONLY` and `_SCALE_VERBOSE` switches work in each): `kazooie_die_leg_spring_hatch_match_the_original` (54000 cases), `kazooie_shock_jump_ow_match_the_original` (51000) and `kazooie_boots_and_wing_whack_match_the_original` (springy step shoes, claw clamber boots, wing whack: 75000); `every_kazooie_spec_is_in_exactly_one_group` checks that each specification is in one group. Without the store the three tests run together in 480 s on a loaded machine (before: 558 s); by their share of the cases the longest is about 230 s alone. The totals are unchanged (180000 cases), with the store the file runs in under 14 s.

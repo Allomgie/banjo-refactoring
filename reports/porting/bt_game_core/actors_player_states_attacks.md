@@ -88,3 +88,7 @@ None: the plan names no entry of `mapping/deferred.toml` for these functions.
   - `bash_dust_rings`: the loops step by 60 degrees, so no angle lies in (359, 360]: `<= 359` and `< 360` (m0686, m0687, m0694, m0695) are the same loops.
   - `claw_swipe_update` m0831 (`time <= 0.2488`) and m0838 (`time >= 0.2288`): at the bound the neighbouring window holds the time anyway.
 - No rustc ICE occurred.
+
+### Oracle test split (2026-12-11)
+
+`states_attacks_match_the_original` (one test, 515 s without the oracle store, 123000 cases) is now three tests in `actors_player_states_attacks.rs`, split by specification with the same entries, case counts, seeds and populate steps (the `_ONLY` switch works in each): `attacks_barge_buster_claw_match_the_original` (beak barge, beak buster, claw swipe: 42000 cases), `attacks_bill_drill_matches_the_original` (bill drill: 42000) and `attacks_bash_and_peck_match_the_original` (breegull bash, rat-a-tat rap: 39000); `every_attacks_spec_is_in_exactly_one_group` checks that each specification is in one group. Without the store the three tests run together in 349 s on a loaded machine (before: 515 s); by their share of the cases each is about 170 s alone. The totals are unchanged (123000 cases), with the store the file runs in under 9 s.
