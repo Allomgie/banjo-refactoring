@@ -33991,3 +33991,27 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The result of the spline camera's pace (`func_80800318_ncbaspline`, which returns 0, 1 or 2): Release (0, an end that does not hold the camera was reached), Moving (1, moving, or the two probes' distances are within 3) and Still (2, in the band, no speed)."
+
+# Wave 4d, unit s1/ledge_hang (worker w3): the ledge states' two types.
+
+[[type]]
+name = "LedgeFidget"
+module = "bt_game::actors::player::states::ledge_hang"
+kind = "struct"
+size = 0x4
+origin = []
+globals = ["src/overlays/bs/ledge.c:D_80801388_bsledge", "src/overlays/bs/ledge.c:D_80801390_bsledge"]
+source = "decomp"
+confidence = "high"
+summary = "The fidget of the hang (scratch word 1 of the ledge states): 0 none, 1 the swing, 2 the look around, 3 the squawk, 4 the swing while talking; a value above 4 is stored without an animation. The two tables of the overlay (the pair's and Banjo alone's) hold its values."
+
+[[type]]
+name = "LedgeTables"
+module = "bt_game::actors::player::states::ledge_hang"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/bs/ledge.c:D_80801340_bsledge", "src/overlays/bs/ledge.c:D_80801388_bsledge", "src/overlays/bs/ledge.c:D_80801390_bsledge"]
+source = "decomp"
+confidence = "high"
+summary = "The overlay's three tables as loaded from the ROM: the three sounds of the shimmy (D_80801340_bsledge, 3 read), the fidgets of the pair (D_80801388_bsledge, 8 read) and of Banjo alone (D_80801390_bsledge, 5 read). The world hands them out through `LedgeTablesWorld`."

@@ -3086,10 +3086,10 @@ summary = "Ledge hang for Banjo-Kazooie and Banjo alone: grab (from jump or fall
 confidence = "high"
 evidence = "func_800961AC(self,7) and func_80096388()==7 = ledge collision mode of core2/1E700B0.c (player_ledge_grab); func_800974FC (ledge direction), func_80097524/80097530 (ledge checks); states 0xA6..0xAA and 0x2F (fall), 0x1 (idle); func_800A3274()==TRANSFORM_A_BANJO selects fidget table D_80801390 vs D_80801388; _bapackctrl_entrypoint_5 (backpack pose); _bamotor (rumble); _bsrest_entrypoint_14/15/19."
 merge_with = []
-rust_notes = "The state is the consumer of player::collision's ledge detection; keep the detection there. The three NONMATCHINGS/#else duplicate definitions are one function each. func_80800D78 is the fidget phase machine -> enum."
+rust_notes = "The state is the consumer of player::collision's ledge detection; keep the detection there. The three NONMATCHINGS/#else duplicate definitions are one function each. func_80800D78 is the fidget phase machine -> enum. Ported in wave 4d (unit s1/ledge_hang): `actors::player::states::ledge_hang` holds all 40 functions over the narrow trait `LedgeServices` (plus the attack and walk services), with the ROM tables behind `LedgeTablesWorld`, `func_808008D4` and `func_80800AC0` as the one `ledge_exit`, and the six state tables as getters `ledge_attack_hook` to `ledge_rest_hook`."
 asm_only = []
 open_questions = "Whether Kazooie-alone also uses these states (only Banjo vs non-Banjo is distinguished)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
