@@ -263,6 +263,14 @@ pub(crate) mod test_support {
                     }
                     "collect"
                 }
+                // The twinkles' kernels have a world of their own (`twinkle::tests`).
+                LeafKernel::TwinklePick(_)
+                | LeafKernel::TwinkleGather(_)
+                | LeafKernel::TwinkleWhiten(_)
+                | LeafKernel::TwinkleShow(_)
+                | LeafKernel::TwinkleColourPick(_)
+                | LeafKernel::TwinkleColourPlace(_)
+                | LeafKernel::TwinkleColourTint(_) => "twinkle",
             });
         }
 

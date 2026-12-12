@@ -1,0 +1,275 @@
+# Harness specification for overlays/id/twinkle.c (docs/VERIFICATION.md section 4): the twinkle of a map mesh,
+# bt_game_core::world::mesh_fx::twinkle (wave 4d, unit l6/twinkle).
+#
+# The state is the 0x30-byte effect data (`TwinkleState`) with its block of ten points (`TwinklePoints`, a pointer field). The
+# per-vertex callbacks (idtwinkle_entrypoint_0 and _1) and the kernel (_2) are called directly: the harness cannot run a callback
+# through the stub of the walk (`_glid_entrypoint_2` logs the callback's address and the state, and does not call back), so the walk
+# of the gathering and of the centre search is compared per vertex here, and in the update and the init the walk sees no vertex (the
+# count of gathered points stays 0). The private gatherer func_80800478_idtwinkle runs for real inside the update (the timer running
+# out) and is compared through its draws and its two logged walks. The per-point stores of its end are the unit tests'.
+# The points of the init are the served heap's block. The frame time is D_8012C760, the secondary random stream D_8012C7F4.
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::twinkle"
+tu = "overlays/id/twinkle.c"
+overlay = "idtwinkle"
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[layout]]
+name = "TwinklePoints"
+size = 0xb0
+fields = [
+  { offset = 0x0, type = "f32", name = "fade_0", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x4, type = "f32", name = "delay_0", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x8, type = "i16", name = "x_0", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xa, type = "i16", name = "y_0", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xc, type = "i16", name = "z_0", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xe, type = "u8", name = "done_0", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xf, type = "i8", name = "rate_0", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x10, type = "f32", name = "fade_1", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x14, type = "f32", name = "delay_1", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x18, type = "i16", name = "x_1", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x1a, type = "i16", name = "y_1", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x1c, type = "i16", name = "z_1", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x1e, type = "u8", name = "done_1", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1f, type = "i8", name = "rate_1", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x20, type = "f32", name = "fade_2", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x24, type = "f32", name = "delay_2", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x28, type = "i16", name = "x_2", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x2a, type = "i16", name = "y_2", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x2c, type = "i16", name = "z_2", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x2e, type = "u8", name = "done_2", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2f, type = "i8", name = "rate_2", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x30, type = "f32", name = "fade_3", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x34, type = "f32", name = "delay_3", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x38, type = "i16", name = "x_3", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x3a, type = "i16", name = "y_3", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x3c, type = "i16", name = "z_3", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x3e, type = "u8", name = "done_3", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3f, type = "i8", name = "rate_3", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x40, type = "f32", name = "fade_4", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x44, type = "f32", name = "delay_4", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x48, type = "i16", name = "x_4", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x4a, type = "i16", name = "y_4", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x4c, type = "i16", name = "z_4", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x4e, type = "u8", name = "done_4", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x4f, type = "i8", name = "rate_4", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x50, type = "f32", name = "fade_5", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x54, type = "f32", name = "delay_5", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x58, type = "i16", name = "x_5", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x5a, type = "i16", name = "y_5", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x5c, type = "i16", name = "z_5", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x5e, type = "u8", name = "done_5", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x5f, type = "i8", name = "rate_5", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x60, type = "f32", name = "fade_6", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x64, type = "f32", name = "delay_6", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x68, type = "i16", name = "x_6", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x6a, type = "i16", name = "y_6", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x6c, type = "i16", name = "z_6", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x6e, type = "u8", name = "done_6", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x6f, type = "i8", name = "rate_6", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x70, type = "f32", name = "fade_7", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x74, type = "f32", name = "delay_7", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x78, type = "i16", name = "x_7", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x7a, type = "i16", name = "y_7", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x7c, type = "i16", name = "z_7", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x7e, type = "u8", name = "done_7", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x7f, type = "i8", name = "rate_7", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x80, type = "f32", name = "fade_8", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x84, type = "f32", name = "delay_8", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x88, type = "i16", name = "x_8", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x8a, type = "i16", name = "y_8", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x8c, type = "i16", name = "z_8", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x8e, type = "u8", name = "done_8", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x8f, type = "i8", name = "rate_8", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x90, type = "f32", name = "fade_9", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x94, type = "f32", name = "delay_9", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x98, type = "i16", name = "x_9", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x9a, type = "i16", name = "y_9", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x9c, type = "i16", name = "z_9", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x9e, type = "u8", name = "done_9", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x9f, type = "i8", name = "rate_9", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+]
+
+[[layout]]
+name = "TwinkleState"
+size = 0x30
+fields = [
+  { offset = 0xc, type = "i16", name = "vertex_count", range = [0.0, 24.0], special = [0, 1, 24] },
+  { offset = 0xe, type = "i16", name = "center_x", range = [-3.0, 3.0], special = [0] },
+  { offset = 0x10, type = "i16", name = "center_y", range = [-3.0, 3.0], special = [0] },
+  { offset = 0x12, type = "i16", name = "center_z", range = [-3.0, 3.0], special = [0] },
+  { offset = 0x14, type = "i32", name = "radius_squared", range = [0.0, 40.0], special = [0, 1, 9, 40] },
+  { offset = 0x18, type = "i16", name = "min_radius", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x1a, type = "i16", name = "max_radius", range = [0.0, 6.0], special = [0, 1, 6] },
+  { offset = 0x1c, type = "f32", name = "timer", range = [-0.01, 0.06], special = [0.0, 0.0001, 0.05, -0.0] },
+  { offset = 0x20, type = "f32", name = "max_delay", range = [0.0, 3.0], special = [0.0, 1.0] },
+  { offset = 0x24, type = "i16", name = "counter", range = [0.0, 24.0], special = [0, 1, 23, -1, 32767] },
+  { offset = 0x26, type = "i16", name = "index", range = [0.0, 24.0], special = [0, 1, 23, -1] },
+  { offset = 0x28, type = "i16", name = "count", range = [0.0, 10.0], special = [0, 1, 9, 10] },
+  { offset = 0x2c, type = "ptr", name = "points", points_to = "TwinklePoints" },
+]
+
+[[layout]]
+name = "PointerWord"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "word", points_to = "TwinklePoints" },
+]
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[state]]
+name = "secondary.seed"
+global = "D_8012C7F4"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+[[function]]
+original = "idtwinkle_entrypoint_0"
+rust = "gather_point"
+inputs = [
+  { name = "unused_0", type = "i32", range = "any", special = [0] },
+  { name = "position", type = "i16[3]", range = [-4.0, 4.0], special = [0, 32767, -32768] },
+  { name = "unused_2", type = "i32", range = "any", special = [0] },
+  { name = "effect", type = "TwinkleState*" },
+]
+notes = "The gathering callback for one vertex: within the radius, not yet a point, room left."
+
+[[function]]
+original = "idtwinkle_entrypoint_1"
+rust = "pick_center"
+inputs = [
+  { name = "unused_0", type = "i32", range = "any", special = [0] },
+  { name = "position", type = "i16[3]", range = [-4.0, 4.0], special = [0, 32767, -32768] },
+  { name = "unused_2", type = "i32", range = "any", special = [0] },
+  { name = "effect", type = "TwinkleState*" },
+]
+notes = "The centre search callback for one vertex."
+
+[[function]]
+original = "idtwinkle_entrypoint_2"
+rust = "whiten_points"
+traps = "float_to_int"
+inputs = [
+  { name = "group", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "src", type = "buffer", size = 128 },
+  { name = "dst", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "effect", type = "TwinkleState*" },
+]
+notes = "The kernel for a run of vertices: the colour of a point fades towards white."
+
+[[function]]
+original = "idtwinkle_entrypoint_3"
+rust = "release_twinkle"
+inputs = [
+  { name = "twinkle", type = "TwinkleState*" },
+]
+notes = "Frees the points."
+
+[[function]]
+original = "idtwinkle_entrypoint_4"
+rust = "init_twinkle"
+traps = "float_to_int"
+allow = ["func_800DC264", "func_800DC1AC", "sqrtf"]
+stubs = [
+  { callee = "_glidmake_entrypoint_3", args = ["u32", "i32"], returns = "i16", value = "random" },
+  { callee = "_glidmake_entrypoint_2", args = ["u32", "i32", { out = "i16[3]", range = [-100, 100] }, { out = "i16[3]", range = [-100, 100] }] },
+]
+inputs = [
+  { name = "effect", type = "TwinkleState*" },
+  { name = "local_id", type = "i32", range = [0.0, 99.0], special = [0, 1, 99, -1] },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "Starts the twinkle: bounds of a few dozen units."
+
+[[function]]
+original = "idtwinkle_entrypoint_4"
+rust = "init_twinkle"
+traps = "float_to_int"
+allow = ["func_800DC264", "func_800DC1AC", "sqrtf"]
+stubs = [
+  { callee = "_glidmake_entrypoint_3", args = ["u32", "i32"], returns = "i16", value = "random" },
+  { callee = "_glidmake_entrypoint_2", args = ["u32", "i32", { out = "i16[3]", range = [-4, 4] }, { out = "i16[3]", range = [-4, 4] }] },
+]
+inputs = [
+  { name = "effect", type = "TwinkleState*" },
+  { name = "local_id", type = "i32", range = [0.0, 99.0], special = [0, 1, 99, -1] },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "Starts the twinkle: bounds of a few units: a radius of 0 or 1."
+
+[[function]]
+original = "idtwinkle_entrypoint_4"
+rust = "init_twinkle"
+traps = "float_to_int"
+allow = ["func_800DC264", "func_800DC1AC", "sqrtf"]
+stubs = [
+  { callee = "_glidmake_entrypoint_3", args = ["u32", "i32"], returns = "i16", value = "random" },
+  { callee = "_glidmake_entrypoint_2", args = ["u32", "i32", { out = "i16[3]", range = [-20000, 20000] }, { out = "i16[3]", range = [-20000, 20000] }] },
+]
+inputs = [
+  { name = "effect", type = "TwinkleState*" },
+  { name = "local_id", type = "i32", range = [0.0, 99.0], special = [0, 1, 99, -1] },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "Starts the twinkle: large bounds: the sizes wrap in 16 bits and the sum in 32."
+
+[[function]]
+original = "idtwinkle_entrypoint_4"
+rust = "init_twinkle"
+traps = "float_to_int"
+allow = ["func_800DC264", "func_800DC1AC", "sqrtf"]
+stubs = [
+  { callee = "_glidmake_entrypoint_3", args = ["u32", "i32"], returns = "i16", value = "random" },
+  { callee = "_glidmake_entrypoint_2", args = ["u32", "i32", { out = "i16[3]", range = [-32768, 32767] }, { out = "i16[3]", range = [-32768, 32767] }] },
+]
+inputs = [
+  { name = "effect", type = "TwinkleState*" },
+  { name = "local_id", type = "i32", range = [0.0, 99.0], special = [0, 1, 99, -1] },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "Starts the twinkle: any bounds."
+
+[[function]]
+original = "idtwinkle_entrypoint_5"
+rust = "update_twinkle"
+traps = "float_to_int"
+allow = ["func_800D8FF8", "func_800DC264", "func_800DC214", "func_800DC1AC", "func_80800478_idtwinkle"]
+stubs = [
+  { callee = "_glid_entrypoint_0", args = ["u32", "i32", "u32", "TwinkleState*"] },
+  { callee = "_glid_entrypoint_2", args = ["u32", "i32", "u32", "TwinkleState*"] },
+]
+inputs = [
+  { name = "effect", type = "TwinkleState*" },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "The frame: the timer counting down (the gathering when it runs out), or the points' fades and the kernel."
+
+[[function]]
+original = "idtwinkle_entrypoint_6"
+rust = "TwinkleEffect::current_points"
+inputs = [
+  { name = "twinkle", type = "TwinkleState*" },
+  { name = "begin", type = "PointerWord*" },
+  { name = "end", type = "PointerWord*" },
+]
+notes = "The range of the gathered points (two pointers into the block)."

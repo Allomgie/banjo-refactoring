@@ -1,0 +1,434 @@
+# Harness specification for overlays/id/twinklecolour.c (docs/VERIFICATION.md section 4): the colour twinkle of a map mesh,
+# bt_game_core::world::mesh_fx::twinkle (wave 4d, unit l6/twinkle).
+#
+# The state is the 0x28-byte effect data (`ColourState`) with its block of sparkles (`Sparkles`, twenty at most, a pointer field).
+# The per-vertex callbacks (idtwinklecolour_entrypoint_0 and _1) and the kernel (_2) are called directly (the stub of the walk does
+# not call back, see mesh_fx_twinkle.toml), so in the init and the update the walks see no vertex: every sparkle stays as it was
+# (zeroed and done in the init). The private re-seeder func_80800574_idtwinklecolour runs for real inside the init and the update
+# and is compared through its draws and its two logged walks. The palette is the table D_80800970_idtwinklecolour (ROM content, D-11).
+# The visibility of the update is the stub func_800E3DC0 (the bounds, short vectors in the state). The sparkles of the init are the
+# served heap's block. The frame time is D_8012C760, the secondary random stream D_8012C7F4.
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::twinkle"
+tu = "overlays/id/twinklecolour.c"
+overlay = "idtwinklecolour"
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[layout]]
+name = "Sparkles"
+size = 0x190
+fields = [
+  { offset = 0x0, type = "f32", name = "blend_0", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x4, type = "i16", name = "x_0", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "y_0", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x8, type = "i16", name = "z_0", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xa, type = "u8", name = "placed_0", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb, type = "i8", name = "rate_0", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0xc, type = "u8", name = "palette_0", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0xd, type = "u8", name = "done_0", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x14, type = "f32", name = "blend_1", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x18, type = "i16", name = "x_1", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x1a, type = "i16", name = "y_1", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x1c, type = "i16", name = "z_1", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x1e, type = "u8", name = "placed_1", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1f, type = "i8", name = "rate_1", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x20, type = "u8", name = "palette_1", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x21, type = "u8", name = "done_1", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x28, type = "f32", name = "blend_2", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x2c, type = "i16", name = "x_2", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x2e, type = "i16", name = "y_2", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x30, type = "i16", name = "z_2", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x32, type = "u8", name = "placed_2", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x33, type = "i8", name = "rate_2", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x34, type = "u8", name = "palette_2", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x35, type = "u8", name = "done_2", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3c, type = "f32", name = "blend_3", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x40, type = "i16", name = "x_3", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x42, type = "i16", name = "y_3", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x44, type = "i16", name = "z_3", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x46, type = "u8", name = "placed_3", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x47, type = "i8", name = "rate_3", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x48, type = "u8", name = "palette_3", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x49, type = "u8", name = "done_3", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x50, type = "f32", name = "blend_4", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x54, type = "i16", name = "x_4", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x56, type = "i16", name = "y_4", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x58, type = "i16", name = "z_4", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x5a, type = "u8", name = "placed_4", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x5b, type = "i8", name = "rate_4", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x5c, type = "u8", name = "palette_4", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x5d, type = "u8", name = "done_4", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x64, type = "f32", name = "blend_5", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x68, type = "i16", name = "x_5", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x6a, type = "i16", name = "y_5", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x6c, type = "i16", name = "z_5", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x6e, type = "u8", name = "placed_5", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x6f, type = "i8", name = "rate_5", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x70, type = "u8", name = "palette_5", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x71, type = "u8", name = "done_5", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x78, type = "f32", name = "blend_6", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x7c, type = "i16", name = "x_6", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x7e, type = "i16", name = "y_6", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x80, type = "i16", name = "z_6", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x82, type = "u8", name = "placed_6", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x83, type = "i8", name = "rate_6", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x84, type = "u8", name = "palette_6", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x85, type = "u8", name = "done_6", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x8c, type = "f32", name = "blend_7", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x90, type = "i16", name = "x_7", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x92, type = "i16", name = "y_7", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x94, type = "i16", name = "z_7", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x96, type = "u8", name = "placed_7", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x97, type = "i8", name = "rate_7", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x98, type = "u8", name = "palette_7", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x99, type = "u8", name = "done_7", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xa0, type = "f32", name = "blend_8", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0xa4, type = "i16", name = "x_8", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xa6, type = "i16", name = "y_8", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xa8, type = "i16", name = "z_8", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xaa, type = "u8", name = "placed_8", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xab, type = "i8", name = "rate_8", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0xac, type = "u8", name = "palette_8", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0xad, type = "u8", name = "done_8", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xb4, type = "f32", name = "blend_9", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0xb8, type = "i16", name = "x_9", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xba, type = "i16", name = "y_9", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xbc, type = "i16", name = "z_9", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xbe, type = "u8", name = "placed_9", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xbf, type = "i8", name = "rate_9", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0xc0, type = "u8", name = "palette_9", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0xc1, type = "u8", name = "done_9", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xc8, type = "f32", name = "blend_10", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0xcc, type = "i16", name = "x_10", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xce, type = "i16", name = "y_10", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xd0, type = "i16", name = "z_10", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xd2, type = "u8", name = "placed_10", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xd3, type = "i8", name = "rate_10", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0xd4, type = "u8", name = "palette_10", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0xd5, type = "u8", name = "done_10", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xdc, type = "f32", name = "blend_11", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0xe0, type = "i16", name = "x_11", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xe2, type = "i16", name = "y_11", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xe4, type = "i16", name = "z_11", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xe6, type = "u8", name = "placed_11", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xe7, type = "i8", name = "rate_11", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0xe8, type = "u8", name = "palette_11", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0xe9, type = "u8", name = "done_11", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xf0, type = "f32", name = "blend_12", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0xf4, type = "i16", name = "x_12", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xf6, type = "i16", name = "y_12", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xf8, type = "i16", name = "z_12", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xfa, type = "u8", name = "placed_12", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xfb, type = "i8", name = "rate_12", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0xfc, type = "u8", name = "palette_12", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0xfd, type = "u8", name = "done_12", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x104, type = "f32", name = "blend_13", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x108, type = "i16", name = "x_13", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x10a, type = "i16", name = "y_13", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x10c, type = "i16", name = "z_13", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x10e, type = "u8", name = "placed_13", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x10f, type = "i8", name = "rate_13", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x110, type = "u8", name = "palette_13", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x111, type = "u8", name = "done_13", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x118, type = "f32", name = "blend_14", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x11c, type = "i16", name = "x_14", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x11e, type = "i16", name = "y_14", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x120, type = "i16", name = "z_14", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x122, type = "u8", name = "placed_14", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x123, type = "i8", name = "rate_14", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x124, type = "u8", name = "palette_14", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x125, type = "u8", name = "done_14", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x12c, type = "f32", name = "blend_15", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x130, type = "i16", name = "x_15", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x132, type = "i16", name = "y_15", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x134, type = "i16", name = "z_15", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x136, type = "u8", name = "placed_15", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x137, type = "i8", name = "rate_15", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x138, type = "u8", name = "palette_15", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x139, type = "u8", name = "done_15", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x140, type = "f32", name = "blend_16", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x144, type = "i16", name = "x_16", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x146, type = "i16", name = "y_16", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x148, type = "i16", name = "z_16", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x14a, type = "u8", name = "placed_16", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x14b, type = "i8", name = "rate_16", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x14c, type = "u8", name = "palette_16", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x14d, type = "u8", name = "done_16", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x154, type = "f32", name = "blend_17", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x158, type = "i16", name = "x_17", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x15a, type = "i16", name = "y_17", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x15c, type = "i16", name = "z_17", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x15e, type = "u8", name = "placed_17", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x15f, type = "i8", name = "rate_17", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x160, type = "u8", name = "palette_17", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x161, type = "u8", name = "done_17", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x168, type = "f32", name = "blend_18", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x16c, type = "i16", name = "x_18", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x16e, type = "i16", name = "y_18", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x170, type = "i16", name = "z_18", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x172, type = "u8", name = "placed_18", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x173, type = "i8", name = "rate_18", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x174, type = "u8", name = "palette_18", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x175, type = "u8", name = "done_18", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x17c, type = "f32", name = "blend_19", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x180, type = "i16", name = "x_19", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x182, type = "i16", name = "y_19", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x184, type = "i16", name = "z_19", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x186, type = "u8", name = "placed_19", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x187, type = "i8", name = "rate_19", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x188, type = "u8", name = "palette_19", range = [0.0, 4.0], special = [0, 1, 4] },
+  { offset = 0x189, type = "u8", name = "done_19", range = [0.0, 1.0], special = [0, 1] },
+]
+
+[[layout]]
+name = "ColourState"
+size = 0x28
+fields = [
+  { offset = 0x0, type = "i16", name = "bbox_min_x", range = [-100.0, 100.0], special = [0] },
+  { offset = 0x2, type = "i16", name = "bbox_min_y", range = [-100.0, 100.0], special = [0] },
+  { offset = 0x4, type = "i16", name = "bbox_min_z", range = [-100.0, 100.0], special = [0] },
+  { offset = 0x6, type = "i16", name = "bbox_max_x", range = [-100.0, 100.0], special = [0] },
+  { offset = 0x8, type = "i16", name = "bbox_max_y", range = [-100.0, 100.0], special = [0] },
+  { offset = 0xa, type = "i16", name = "bbox_max_z", range = [-100.0, 100.0], special = [0] },
+  { offset = 0xc, type = "i16", name = "vertex_count", range = [0.0, 24.0], special = [0, 1, 24] },
+  { offset = 0xe, type = "i16", name = "center_x", range = [-3.0, 3.0], special = [0] },
+  { offset = 0x10, type = "i16", name = "center_y", range = [-3.0, 3.0], special = [0] },
+  { offset = 0x12, type = "i16", name = "center_z", range = [-3.0, 3.0], special = [0] },
+  { offset = 0x14, type = "i32", name = "radius_squared", range = [0.0, 40.0], special = [0, 1, 9, 40] },
+  { offset = 0x18, type = "i16", name = "min_radius", range = [0.0, 3.0], special = [0, 1] },
+  { offset = 0x1a, type = "i16", name = "max_radius", range = [0.0, 6.0], special = [0, 1, 6] },
+  { offset = 0x1c, type = "i16", name = "counter", range = [0.0, 24.0], special = [0, 1, 23, -1, 32767] },
+  { offset = 0x1e, type = "i16", name = "index", range = [0.0, 24.0], special = [0, 1, 23, -1] },
+  { offset = 0x20, type = "i16", name = "current", range = [0.0, 19.0], special = [0, 1, 19] },
+  { offset = 0x22, type = "i16", name = "count", range = [0.0, 20.0], special = [0, 1, 19, 20] },
+  { offset = 0x24, type = "ptr", name = "sparkles", points_to = "Sparkles" },
+]
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[state]]
+name = "secondary.seed"
+global = "D_8012C7F4"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+[[rom]]
+name = "palette_0"
+global = "D_80800970_idtwinklecolour+0"
+type = "u8"
+
+[[rom]]
+name = "palette_1"
+global = "D_80800970_idtwinklecolour+1"
+type = "u8"
+
+[[rom]]
+name = "palette_2"
+global = "D_80800970_idtwinklecolour+2"
+type = "u8"
+
+[[rom]]
+name = "palette_3"
+global = "D_80800970_idtwinklecolour+3"
+type = "u8"
+
+[[rom]]
+name = "palette_4"
+global = "D_80800970_idtwinklecolour+4"
+type = "u8"
+
+[[rom]]
+name = "palette_5"
+global = "D_80800970_idtwinklecolour+5"
+type = "u8"
+
+[[rom]]
+name = "palette_6"
+global = "D_80800970_idtwinklecolour+6"
+type = "u8"
+
+[[rom]]
+name = "palette_7"
+global = "D_80800970_idtwinklecolour+7"
+type = "u8"
+
+[[rom]]
+name = "palette_8"
+global = "D_80800970_idtwinklecolour+8"
+type = "u8"
+
+[[rom]]
+name = "palette_9"
+global = "D_80800970_idtwinklecolour+9"
+type = "u8"
+
+[[rom]]
+name = "palette_10"
+global = "D_80800970_idtwinklecolour+10"
+type = "u8"
+
+[[rom]]
+name = "palette_11"
+global = "D_80800970_idtwinklecolour+11"
+type = "u8"
+
+[[rom]]
+name = "palette_12"
+global = "D_80800970_idtwinklecolour+12"
+type = "u8"
+
+[[rom]]
+name = "palette_13"
+global = "D_80800970_idtwinklecolour+13"
+type = "u8"
+
+[[rom]]
+name = "palette_14"
+global = "D_80800970_idtwinklecolour+14"
+type = "u8"
+
+[[function]]
+original = "idtwinklecolour_entrypoint_0"
+rust = "place_sparkle"
+allow = ["func_800DC214", "func_800DC1AC"]
+inputs = [
+  { name = "unused_0", type = "i32", range = "any", special = [0] },
+  { name = "position", type = "i16[3]", range = [-4.0, 4.0], special = [0, 32767, -32768] },
+  { name = "unused_2", type = "i32", range = "any", special = [0] },
+  { name = "effect", type = "ColourState*" },
+]
+notes = "The placing callback for one vertex: the sparkle being re-seeded takes a vertex in range that no sparkle has."
+
+[[function]]
+original = "idtwinklecolour_entrypoint_1"
+rust = "pick_center"
+inputs = [
+  { name = "unused_0", type = "i32", range = "any", special = [0] },
+  { name = "position", type = "i16[3]", range = [-4.0, 4.0], special = [0, 32767, -32768] },
+  { name = "unused_2", type = "i32", range = "any", special = [0] },
+  { name = "effect", type = "ColourState*" },
+]
+notes = "The centre search callback for one vertex."
+
+[[function]]
+original = "idtwinklecolour_entrypoint_2"
+rust = "tint_sparkles"
+traps = "float_to_int"
+inputs = [
+  { name = "group", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "src", type = "buffer", size = 128 },
+  { name = "dst", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "effect", type = "ColourState*" },
+]
+notes = "The kernel for a run of vertices: the colour of a sparkle fades towards its palette row."
+
+[[function]]
+original = "idtwinklecolour_entrypoint_3"
+rust = "release_twinkle_colour"
+inputs = [
+  { name = "colour", type = "ColourState*" },
+]
+notes = "Frees the sparkles."
+
+[[function]]
+original = "idtwinklecolour_entrypoint_4"
+rust = "init_twinkle_colour"
+traps = "float_to_int"
+allow = ["_bzero", "func_800DC214", "func_800DC1AC", "sqrtf", "func_80800574_idtwinklecolour"]
+stubs = [
+  { callee = "_glidmake_entrypoint_3", args = ["u32", "i32"], returns = "i16", value = "random" },
+  { callee = "_glidmake_entrypoint_2", args = ["u32", "i32", { out = "i16[3]", range = [-100, 100] }, { out = "i16[3]", range = [-100, 100] }] },
+  { callee = "_glid_entrypoint_2", args = ["u32", "i32", "u32", "ColourState*"] },
+]
+inputs = [
+  { name = "effect", type = "ColourState*" },
+  { name = "count", type = "i32", range = [-1.0, 22.0], special = [0, 1, 5, 20, 21, -1, 65541, 32771, 65539] },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "Starts the colour twinkle: bounds of a few dozen units."
+
+[[function]]
+original = "idtwinklecolour_entrypoint_4"
+rust = "init_twinkle_colour"
+traps = "float_to_int"
+allow = ["_bzero", "func_800DC214", "func_800DC1AC", "sqrtf", "func_80800574_idtwinklecolour"]
+stubs = [
+  { callee = "_glidmake_entrypoint_3", args = ["u32", "i32"], returns = "i16", value = "random" },
+  { callee = "_glidmake_entrypoint_2", args = ["u32", "i32", { out = "i16[3]", range = [-4, 4] }, { out = "i16[3]", range = [-4, 4] }] },
+  { callee = "_glid_entrypoint_2", args = ["u32", "i32", "u32", "ColourState*"] },
+]
+inputs = [
+  { name = "effect", type = "ColourState*" },
+  { name = "count", type = "i32", range = [-1.0, 22.0], special = [0, 1, 5, 20, 21, -1, 65541, 32771, 65539] },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "Starts the colour twinkle: bounds of a few units: a radius of 0 or 1."
+
+[[function]]
+original = "idtwinklecolour_entrypoint_4"
+rust = "init_twinkle_colour"
+traps = "float_to_int"
+allow = ["_bzero", "func_800DC214", "func_800DC1AC", "sqrtf", "func_80800574_idtwinklecolour"]
+stubs = [
+  { callee = "_glidmake_entrypoint_3", args = ["u32", "i32"], returns = "i16", value = "random" },
+  { callee = "_glidmake_entrypoint_2", args = ["u32", "i32", { out = "i16[3]", range = [-20000, 20000] }, { out = "i16[3]", range = [-20000, 20000] }] },
+  { callee = "_glid_entrypoint_2", args = ["u32", "i32", "u32", "ColourState*"] },
+]
+inputs = [
+  { name = "effect", type = "ColourState*" },
+  { name = "count", type = "i32", range = [-1.0, 22.0], special = [0, 1, 5, 20, 21, -1, 65541, 32771, 65539] },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "Starts the colour twinkle: large bounds: the sizes wrap in 16 bits and the sum in 32."
+
+[[function]]
+original = "idtwinklecolour_entrypoint_4"
+rust = "init_twinkle_colour"
+traps = "float_to_int"
+allow = ["_bzero", "func_800DC214", "func_800DC1AC", "sqrtf", "func_80800574_idtwinklecolour"]
+stubs = [
+  { callee = "_glidmake_entrypoint_3", args = ["u32", "i32"], returns = "i16", value = "random" },
+  { callee = "_glidmake_entrypoint_2", args = ["u32", "i32", { out = "i16[3]", range = [-32768, 32767] }, { out = "i16[3]", range = [-32768, 32767] }] },
+  { callee = "_glid_entrypoint_2", args = ["u32", "i32", "u32", "ColourState*"] },
+]
+inputs = [
+  { name = "effect", type = "ColourState*" },
+  { name = "count", type = "i32", range = [-1.0, 22.0], special = [0, 1, 5, 20, 21, -1, 65541, 32771, 65539] },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "Starts the colour twinkle: any bounds."
+
+[[function]]
+original = "idtwinklecolour_entrypoint_5"
+rust = "update_twinkle_colour"
+traps = "float_to_int"
+allow = ["func_800D8FF8", "func_800DC214", "func_800DC1AC", "func_80800574_idtwinklecolour"]
+stubs = [
+  { callee = "func_800E3DC0", args = ["i16[3]", "i16[3]"], returns = "i32", value = "random_bool" },
+  { callee = "_glid_entrypoint_0", args = ["u32", "i32", "u32", "ColourState*"] },
+  { callee = "_glid_entrypoint_2", args = ["u32", "i32", "u32", "ColourState*"] },
+]
+inputs = [
+  { name = "effect", type = "ColourState*" },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "The frame, only while the bounds are in view: the blends, the kernel (a stub), the re-seeding of the done sparkles."

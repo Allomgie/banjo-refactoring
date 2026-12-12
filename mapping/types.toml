@@ -28530,38 +28530,6 @@ confidence = "medium"
 summary = "The effect data of the kind flash (`id/flash.c`). **Provisional**, declared by 4d L6 `registry` because `MapEffectData` needs it; its owner (4d L6 `flash`) moves it and gives it its fields."
 
 [[type]]
-name = "TwinkleEffect"
-module = "bt_game::world::mesh_fx::registry"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "porter"
-confidence = "medium"
-summary = "The effect data of the kind twinkle (`id/twinkle.c`). **Provisional**, as `FlashEffect` (owner: 4d L6 `twinkle`)."
-
-[[type]]
-name = "TwinkleAlphaEffect"
-module = "bt_game::world::mesh_fx::registry"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "porter"
-confidence = "medium"
-summary = "The effect data of the kind twinkle alpha (`id/twinklea.c`). **Provisional**, as `FlashEffect` (owner: 4d L6 `twinkle`)."
-
-[[type]]
-name = "TwinkleColourEffect"
-module = "bt_game::world::mesh_fx::registry"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "porter"
-confidence = "medium"
-summary = "The effect data of the kind twinkle colour (`id/twinklecolour.c`). **Provisional**, as `FlashEffect` (owner: 4d L6 `twinkle`)."
-
-# Wave 4d l2/director: new types of subsystems::cutscene
-
-[[type]]
 name = "CutsceneDirector"
 module = "bt_game::subsystems::cutscene::director"
 kind = "struct"
@@ -33292,18 +33260,6 @@ confidence = "medium"
 summary = "The six rows of the id wibble's settings (`D_80800770_idwibble`); `find` gives the row whose id is the mesh id rounded down to the hundred, else the first (also the vp table's lookup)."
 
 [[type]]
-name = "LeafKernel"
-module = "bt_game::world::mesh_fx::registry"
-kind = "enum"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The vertex kernels of the four leaves, run over a mesh group by `LeafEffectsWorld::run_leaf_kernel`: one variant per original callback (`idwater_entrypoint_0` per vertex, `idwave_entrypoint_0`, `idwibble_entrypoint_0` and `idflame_entrypoint_0` per run, `idflame_entrypoint_1` per vertex for the flame's gathering), each with the state the original passes."
-
-# Wave 4d t3/stony: the phase words of the Stony's states (the family's scratch word 0, +0x15C); the decomp's local `StoneMotion61` is a stack frame, not a view of any of them.
-
-[[type]]
 name = "StonyDashPhase"
 module = "bt_game::actors::transformations::stony"
 kind = "enum"
@@ -33702,3 +33658,89 @@ globals = ["src/overlays/bs/stand.c:D_80800D70_bsstand", "src/overlays/bs/stand.
 source = "decomp"
 confidence = "high"
 summary = "The two fidget sequences as loaded from the ROM: the split pair's (D_80800D70_bsstand) and the pair together's (D_80800D78_bsstand). The world answers one step at a time through `StandTablesWorld`."
+
+# Wave 4d l6/twinkle: completes K0-D's provisional entries of the three twinkle kinds (their owner is this unit; the types moved from `bt_game::world::mesh_fx::registry` to `bt_game::world::mesh_fx::twinkle`), the new types of the module, and `LeafKernel`'s new variants.
+
+[[type]]
+name = "TwinkleEffect"
+module = "bt_game::world::mesh_fx::twinkle"
+kind = "struct"
+size = 0x30
+origin = ["src/overlays/id/twinkle.c:TwinkleState31"]
+aliases = ["src/overlays/id/twinkle.c:TwinkleContext", "src/overlays/id/twinkle.c:TwinkleData88", "src/overlays/id/twinkle.c:Mass43TwinkleObject"]
+source = "decomp"
+confidence = "medium"
+summary = "The state of a twinkle effect (0x30 bytes): the vertex count (s16 at +0xC), the centre search (the centre at +0xE, the counter at +0x24, the index at +0x26: `CenterPick`), the squared radius (+0x14) and the smallest and largest radius (+0x18, +0x1A), the timer (+0x1C) and the longest wait (+0x20), the count of gathered points (+0x28) and the points (+0x2C: a box of ten `TwinklePoint`, allocated by the init and freed by the release). The bytes +0 to +0xB are no fields. The decomp's four views of the same state are its aliases."
+
+[[type]]
+name = "TwinkleAlphaEffect"
+module = "bt_game::world::mesh_fx::twinkle"
+kind = "struct"
+size = 0x8
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The state of a twinkle alpha effect: a unit struct. The original keeps two words (the begin and end of the twinkle's points, written by `idtwinkle_entrypoint_6` just before the kernel reads them in the same update); the port hands the kernel the points themselves (Q-4dL6-7)."
+
+[[type]]
+name = "TwinkleColourEffect"
+module = "bt_game::world::mesh_fx::twinkle"
+kind = "struct"
+size = 0x28
+origin = ["src/overlays/id/twinklecolour.c:IdTwinkleColour_idtwinklecolour_entrypoint_0"]
+aliases = ["src/overlays/id/twinklecolour.c:IdTwinkleColour_idtwinklecolour_entrypoint_4", "src/overlays/id/twinklecolour.c:TwinkleSet"]
+source = "decomp"
+confidence = "medium"
+summary = "The state of a colour twinkle effect (0x28 bytes): the lowest and highest corner of the mesh's bounds (+0, +6), the vertex count (+0xC), the centre search (`CenterPick`: the centre at +0xE, the counter at +0x1C, the index at +0x1E), the squared radius (+0x14), the smallest and largest radius (+0x18, +0x1A), the sparkle being re-seeded (+0x20), the count of sparkles (+0x22) and the sparkles (+0x24: a vector of `Sparkle`, allocated and zeroed by the init and freed by the release)."
+
+[[type]]
+name = "TwinklePoint"
+module = "bt_game::world::mesh_fx::twinkle"
+kind = "struct"
+size = 0x10
+origin = ["src/overlays/id/twinkle.c:TwinklePoint88"]
+aliases = ["src/overlays/id/twinkle.c:TwinklePoint", "src/overlays/id/twinkle.c:TwinkleItem31", "src/overlays/id/twinkle.c:Mass43TwinkleItem"]
+source = "decomp"
+confidence = "medium"
+summary = "One point of a twinkle (0x10 bytes): how far the vertex is towards white (f32 at +0), the wait before it starts (+4), the vertex's position (3 x s16 at +8), the done flag (+0xE) and the fade rate (s8 at +0xF; positive going up, negative going down). A vertex is a point when its position is equal to the point's."
+
+[[type]]
+name = "CenterPick"
+module = "bt_game::world::mesh_fx::twinkle"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The centre search the twinkle and the colour twinkle share (the duplicated callbacks `idtwinkle_entrypoint_1` and `idtwinklecolour_entrypoint_1`): the centre (3 x s16), the count of vertices walked and the index of the vertex to take. Part of the two effect states, at different offsets."
+
+[[type]]
+name = "Sparkle"
+module = "bt_game::world::mesh_fx::twinkle"
+kind = "struct"
+size = 0x14
+origin = ["src/overlays/id/twinklecolour.c:IdTwinkle_idtwinklecolour_entrypoint_0"]
+aliases = ["src/overlays/id/twinklecolour.c:TwinkleEntry", "src/overlays/id/twinklecolour.c:IdTwinkle_idtwinklecolour_entrypoint_4"]
+source = "decomp"
+confidence = "medium"
+summary = "One sparkle of a colour twinkle (0x14 bytes): how far the colour is towards the palette's (f32 at +0), the vertex's position (3 x s16 at +4), the placed flag (+0xA, nothing reads it), the fade rate (s8 at +0xB), the palette row (+0xC: 0 or 1) and the done flag (+0xD)."
+
+[[type]]
+name = "TwinklePalette"
+module = "bt_game::world::mesh_fx::twinkle"
+kind = "struct"
+size = 0xF
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The colour twinkle's palette: the rows (red, green, blue) of the table `D_80800970_idtwinklecolour` (initialised data, ROM content: five rows). The world hands it out through `TwinklePaletteTable`."
+
+[[type]]
+name = "LeafKernel"
+module = "bt_game::world::mesh_fx::registry"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The vertex kernels and callbacks of the leaves, run over a mesh group by `LeafEffectsWorld::run_leaf_kernel`: one variant per original callback (`idwater_entrypoint_0` per vertex, `idwave_entrypoint_0`, `idwibble_entrypoint_0` and `idflame_entrypoint_0` per run, `idflame_entrypoint_1` per vertex for the flame's gathering; the twinkles' centre searches, gathering and placing per vertex, their whitening, alpha and tinting kernels per run), each with the state the original passes."

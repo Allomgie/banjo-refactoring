@@ -59,8 +59,8 @@
 
 use super::{
     BounceEffect, ControllerEffect, FlameEffect, FlashAlphaEffect, GlowAlphaEffect, GlowEffect,
-    LightEffect, MapMeshWave, MeshEffectHost, MeshFxState, ScrollEffect, WaterEffect, WaveEffect,
-    WibbleEffect,
+    LightEffect, MapMeshWave, MeshEffectHost, MeshFxState, ScrollEffect, TwinkleAlphaEffect,
+    TwinkleColourEffect, TwinkleEffect, WaterEffect, WaveEffect, WibbleEffect,
 };
 use crate::actors::framework::world::MeshGroupsRef;
 
@@ -230,20 +230,6 @@ pub struct MapEffectIndex(pub usize);
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FlashEffect {}
 
-/// The effect data of the kind `TwinkleEffect` (`id/twinkle.c`). **Provisional** as [`FlashEffect`] (owner: 4d L6 `twinkle`).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct TwinkleEffect {}
-
-/// The effect data of the kind `TwinkleAlphaEffect` (`id/twinklea.c`). **Provisional** as [`FlashEffect`] (owner: 4d L6
-/// `twinkle`).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct TwinkleAlphaEffect {}
-
-/// The effect data of the kind `TwinkleColourEffect` (`id/twinklecolour.c`). **Provisional** as [`FlashEffect`] (owner: 4d L6
-/// `twinkle`).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct TwinkleColourEffect {}
-
 /// T4 \[fixed O3\]. The 0xA0 bytes behind an entry's header: one variant per kind; the kind never changes after the create.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MapEffectData {
@@ -308,7 +294,7 @@ impl MapEffectData {
             MapMeshEffectKind::Bounce => Self::Bounce(BounceEffect::default()),
             MapMeshEffectKind::Twinkle => Self::Twinkle(TwinkleEffect::default()),
             MapMeshEffectKind::Flame => Self::Flame(FlameEffect::default()),
-            MapMeshEffectKind::TwinkleAlpha => Self::TwinkleAlpha(TwinkleAlphaEffect::default()),
+            MapMeshEffectKind::TwinkleAlpha => Self::TwinkleAlpha(TwinkleAlphaEffect),
             MapMeshEffectKind::TwinkleColour => Self::TwinkleColour(TwinkleColourEffect::default()),
         }
     }
@@ -718,6 +704,24 @@ pub enum LeafKernel<'a> {
         /// The sorted x values, gathered by the callback.
         sorted: &'a mut Vec<i16>,
     },
+    /// `idtwinkle_entrypoint_1` ([`pick_center`](super::twinkle::pick_center) on the twinkle's `pick`), once per vertex
+    /// (`_glid_entrypoint_2`): the centre search of the twinkle.
+    TwinklePick(&'a mut TwinkleEffect),
+    /// `idtwinkle_entrypoint_0` ([`gather_point`](super::twinkle::gather_point)), once per vertex (`_glid_entrypoint_2`).
+    TwinkleGather(&'a mut TwinkleEffect),
+    /// `idtwinkle_entrypoint_2` ([`whiten_points`](super::twinkle::whiten_points)), once per run (`_glid_entrypoint_0`).
+    TwinkleWhiten(&'a TwinkleEffect),
+    /// `idtwinklea_entrypoint_3` ([`show_points`](super::twinkle::show_points)), once per run, with the points of the twinkle.
+    TwinkleShow(&'a [super::twinkle::TwinklePoint]),
+    /// `idtwinklecolour_entrypoint_1` ([`pick_center`](super::twinkle::pick_center) on the colour twinkle's `pick`), once per vertex:
+    /// the centre search of the colour twinkle.
+    TwinkleColourPick(&'a mut TwinkleColourEffect),
+    /// `idtwinklecolour_entrypoint_0` ([`place_sparkle`](super::twinkle::place_sparkle)), once per vertex; the world's random draw
+    /// is the one the callback takes.
+    TwinkleColourPlace(&'a mut TwinkleColourEffect),
+    /// `idtwinklecolour_entrypoint_2` ([`tint_sparkles`](super::twinkle::tint_sparkles)), once per run, with the world's palette
+    /// ([`TwinklePaletteTable`](super::twinkle::TwinklePaletteTable)).
+    TwinkleColourTint(&'a TwinkleColourEffect),
 }
 
 #[cfg(test)]

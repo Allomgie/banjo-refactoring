@@ -1,0 +1,154 @@
+# Harness specification for overlays/id/twinklea.c (docs/VERIFICATION.md section 4): the alpha companion of the twinkle,
+# bt_game_core::world::mesh_fx::twinkle (wave 4d, unit l6/twinkle).
+#
+# The state is two words (`AlphaRange`: the begin and end of the twinkle's points, which the other overlay's
+# idtwinkle_entrypoint_6 writes: a stub that writes nothing here, so both sides keep the case's words, Q-4dL6-7). The update looks the
+# twinkle of the mesh 200 ids lower up (`_idworld_entrypoint_2`, a stub that hands out an object or NULL), asks it for its points
+# and runs the kernel through `_glid_entrypoint_0` (a stub: the kernel's address and the state). The kernel (idtwinklea_entrypoint_3)
+# is called directly: its state is two pointers into one block of points (`PointsRange`), which the test sets from the case.
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::twinkle"
+tu = "overlays/id/twinklea.c"
+overlay = "idtwinklea"
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[layout]]
+name = "TwinklePoints"
+size = 0xb0
+fields = [
+  { offset = 0x0, type = "f32", name = "fade_0", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x4, type = "f32", name = "delay_0", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x8, type = "i16", name = "x_0", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xa, type = "i16", name = "y_0", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xc, type = "i16", name = "z_0", range = [-2.0, 2.0], special = [0] },
+  { offset = 0xe, type = "u8", name = "done_0", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0xf, type = "i8", name = "rate_0", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x10, type = "f32", name = "fade_1", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x14, type = "f32", name = "delay_1", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x18, type = "i16", name = "x_1", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x1a, type = "i16", name = "y_1", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x1c, type = "i16", name = "z_1", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x1e, type = "u8", name = "done_1", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1f, type = "i8", name = "rate_1", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x20, type = "f32", name = "fade_2", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x24, type = "f32", name = "delay_2", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x28, type = "i16", name = "x_2", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x2a, type = "i16", name = "y_2", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x2c, type = "i16", name = "z_2", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x2e, type = "u8", name = "done_2", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2f, type = "i8", name = "rate_2", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x30, type = "f32", name = "fade_3", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x34, type = "f32", name = "delay_3", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x38, type = "i16", name = "x_3", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x3a, type = "i16", name = "y_3", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x3c, type = "i16", name = "z_3", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x3e, type = "u8", name = "done_3", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3f, type = "i8", name = "rate_3", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x40, type = "f32", name = "fade_4", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x44, type = "f32", name = "delay_4", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x48, type = "i16", name = "x_4", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x4a, type = "i16", name = "y_4", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x4c, type = "i16", name = "z_4", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x4e, type = "u8", name = "done_4", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x4f, type = "i8", name = "rate_4", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x50, type = "f32", name = "fade_5", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x54, type = "f32", name = "delay_5", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x58, type = "i16", name = "x_5", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x5a, type = "i16", name = "y_5", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x5c, type = "i16", name = "z_5", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x5e, type = "u8", name = "done_5", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x5f, type = "i8", name = "rate_5", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x60, type = "f32", name = "fade_6", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x64, type = "f32", name = "delay_6", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x68, type = "i16", name = "x_6", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x6a, type = "i16", name = "y_6", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x6c, type = "i16", name = "z_6", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x6e, type = "u8", name = "done_6", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x6f, type = "i8", name = "rate_6", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x70, type = "f32", name = "fade_7", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x74, type = "f32", name = "delay_7", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x78, type = "i16", name = "x_7", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x7a, type = "i16", name = "y_7", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x7c, type = "i16", name = "z_7", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x7e, type = "u8", name = "done_7", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x7f, type = "i8", name = "rate_7", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x80, type = "f32", name = "fade_8", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x84, type = "f32", name = "delay_8", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x88, type = "i16", name = "x_8", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x8a, type = "i16", name = "y_8", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x8c, type = "i16", name = "z_8", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x8e, type = "u8", name = "done_8", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x8f, type = "i8", name = "rate_8", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+  { offset = 0x90, type = "f32", name = "fade_9", range = [-0.5, 1.5], special = [0.0, 1.0, 0.5, 10000000000.0] },
+  { offset = 0x94, type = "f32", name = "delay_9", range = [-0.1, 0.5], special = [0.0, 0.01, -0.0] },
+  { offset = 0x98, type = "i16", name = "x_9", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x9a, type = "i16", name = "y_9", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x9c, type = "i16", name = "z_9", range = [-2.0, 2.0], special = [0] },
+  { offset = 0x9e, type = "u8", name = "done_9", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x9f, type = "i8", name = "rate_9", range = "any", special = [-128, -10, 10, 127, 0, 1, -1] },
+]
+
+[[layout]]
+name = "AlphaRange"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "u32", name = "begin", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0x4, type = "u32", name = "end", range = "any", special = [0, 1, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "PointsRange"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "begin", points_to = "TwinklePoints" },
+  { offset = 0x4, type = "ptr", name = "end", points_to = "TwinklePoints" },
+]
+
+[[layout]]
+name = "TwinkleOther"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "word", range = "any", special = [0] },
+]
+
+[[function]]
+original = "idtwinklea_entrypoint_0"
+rust = "init_twinkle_alpha"
+inputs = [
+  { name = "range", type = "AlphaRange*" },
+  { name = "unused_1", type = "i32", range = "any", special = [0] },
+  { name = "unused_2", type = "i32", range = "any", special = [0] },
+  { name = "unused_3", type = "i32", range = "any", special = [0] },
+]
+notes = "Starts the twinkle alpha: clears the two words."
+
+[[function]]
+original = "idtwinklea_entrypoint_2"
+rust = "update_twinkle_alpha"
+stubs = [
+  { callee = "_idworld_entrypoint_2", args = ["i32"], returns = "ptr", object = { type = "TwinkleOther*", nullable = true } },
+  { callee = "_idtwinkle_entrypoint_6", args = ["ptr", "ptr", "ptr"] },
+  { callee = "_glid_entrypoint_0", args = ["u32", "i32", "u32", "AlphaRange*"] },
+]
+inputs = [
+  { name = "range", type = "AlphaRange*" },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [200, 201, 0, 0x514, 0x7FFF, -1, 199] },
+]
+notes = "The frame: the twinkle 200 ids lower, its points, the kernel (a stub)."
+
+[[function]]
+original = "idtwinklea_entrypoint_3"
+rust = "show_points"
+inputs = [
+  { name = "group", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "src", type = "buffer", size = 128 },
+  { name = "dst", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "effect", type = "PointsRange*" },
+]
+notes = "The kernel for a run of vertices: alpha 255 for the vertices that are points, 0 for the rest."

@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 694, anonymous = 187, canonical = 438, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1953, shared = 181 }
+counts = { alias = 704, anonymous = 187, canonical = 442, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1939, shared = 181 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3131,21 +3131,21 @@ local = [
   { file = "src/overlays/id/scroll.c", line = 5, name = "ScrollVertex", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::mesh_fx::scroll", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/id/scroll.c", line = 10, name = "ScrollRenderState", kind = "struct", size = 0x6, class = "private", module = "bt_game::world::mesh_fx::scroll", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/id/scroll.c", line = 14, name = "ScrollState", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::mesh_fx::scroll", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/twinkle.c", line = 5, name = "TwinklePoint", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/twinkle.c", line = 10, name = "TwinkleContext", kind = "struct", size = 0x30, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/id/twinkle.c", line = 5, name = "TwinklePoint", kind = "struct", size = 0x10, class = "alias", of = "TwinklePoint", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
+  { file = "src/overlays/id/twinkle.c", line = 10, name = "TwinkleContext", kind = "struct", size = 0x30, class = "alias", of = "TwinkleEffect", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
   { file = "src/overlays/id/twinkle.c", line = 19, name = "TwinkleVertex88", kind = "struct", size = 0x10, class = "alias", of = "N64Vertex", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
-  { file = "src/overlays/id/twinkle.c", line = 25, name = "TwinklePoint88", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/twinkle.c", line = 31, name = "TwinkleData88", kind = "struct", size = 0x30, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/twinkle.c", line = 37, name = "TwinkleItem31", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/twinkle.c", line = 44, name = "TwinkleState31", kind = "struct", size = 0x30, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/twinkle.c", line = 61, name = "Mass43TwinkleItem", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/twinkle.c", line = 68, name = "Mass43TwinkleObject", kind = "struct", size = 0x30, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/twinklecolour.c", line = 6, name = "IdTwinkle_idtwinklecolour_entrypoint_0", kind = "struct", size = 0x14, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/twinklecolour.c", line = 17, name = "IdTwinkleColour_idtwinklecolour_entrypoint_0", kind = "struct", size = 0x28, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/twinklecolour.c", line = 31, name = "TwinkleEntry", kind = "struct", size = 0x14, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/twinklecolour.c", line = 40, name = "TwinkleSet", kind = "struct", size = 0x28, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/twinklecolour.c", line = 49, name = "IdTwinkle_idtwinklecolour_entrypoint_4", kind = "struct", size = 0x14, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/twinklecolour.c", line = 54, name = "IdTwinkleColour_idtwinklecolour_entrypoint_4", kind = "struct", size = 0x28, class = "private", module = "bt_game::world::mesh_fx::twinkle", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/id/twinkle.c", line = 25, name = "TwinklePoint88", kind = "struct", size = 0x10, class = "canonical", of = "TwinklePoint", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
+  { file = "src/overlays/id/twinkle.c", line = 31, name = "TwinkleData88", kind = "struct", size = 0x30, class = "alias", of = "TwinkleEffect", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
+  { file = "src/overlays/id/twinkle.c", line = 37, name = "TwinkleItem31", kind = "struct", size = 0x10, class = "alias", of = "TwinklePoint", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
+  { file = "src/overlays/id/twinkle.c", line = 44, name = "TwinkleState31", kind = "struct", size = 0x30, class = "canonical", of = "TwinkleEffect", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
+  { file = "src/overlays/id/twinkle.c", line = 61, name = "Mass43TwinkleItem", kind = "struct", size = 0x10, class = "alias", of = "TwinklePoint", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
+  { file = "src/overlays/id/twinkle.c", line = 68, name = "Mass43TwinkleObject", kind = "struct", size = 0x30, class = "alias", of = "TwinkleEffect", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
+  { file = "src/overlays/id/twinklecolour.c", line = 6, name = "IdTwinkle_idtwinklecolour_entrypoint_0", kind = "struct", size = 0x14, class = "canonical", of = "Sparkle", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
+  { file = "src/overlays/id/twinklecolour.c", line = 17, name = "IdTwinkleColour_idtwinklecolour_entrypoint_0", kind = "struct", size = 0x28, class = "canonical", of = "TwinkleColourEffect", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
+  { file = "src/overlays/id/twinklecolour.c", line = 31, name = "TwinkleEntry", kind = "struct", size = 0x14, class = "alias", of = "Sparkle", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
+  { file = "src/overlays/id/twinklecolour.c", line = 40, name = "TwinkleSet", kind = "struct", size = 0x28, class = "alias", of = "TwinkleColourEffect", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
+  { file = "src/overlays/id/twinklecolour.c", line = 49, name = "IdTwinkle_idtwinklecolour_entrypoint_4", kind = "struct", size = 0x14, class = "alias", of = "Sparkle", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
+  { file = "src/overlays/id/twinklecolour.c", line = 54, name = "IdTwinkleColour_idtwinklecolour_entrypoint_4", kind = "struct", size = 0x28, class = "alias", of = "TwinkleColourEffect", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
   { file = "src/overlays/id/water.c", line = 5, name = "WaterEffectState", kind = "struct", size = 0x20, class = "alias", of = "WaterEffect", module = "bt_game::world::mesh_fx::water", basis = "types.toml" },
   { file = "src/overlays/id/water.c", line = 14, name = "WaterState", kind = "struct", size = 0x20, class = "canonical", of = "WaterEffect", module = "bt_game::world::mesh_fx::water", basis = "types.toml" },
   { file = "src/overlays/id/wave.c", line = 8, name = "IdWave30", kind = "struct", size = 0x30, class = "alias", of = "WaveEffect", module = "bt_game::world::mesh_fx::wave", basis = "types.toml" },

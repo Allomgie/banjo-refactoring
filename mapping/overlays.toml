@@ -19109,10 +19109,10 @@ summary = "Twinkle map-mesh effect: at random intervals picks a random vertex of
 confidence = "high"
 evidence = "entrypoint_4 init: bbox from _glidmake_entrypoint_2, vertex count from _glidmake_entrypoint_3, radius = |bbox|/4, allocates 0xA0 bytes (10 points x 16); func_80800478 picks a random centre vertex (_glid_entrypoint_2 with callback _1) and gathers neighbours within r^2 (callback _0); _5 update fades each point (rate +-10/s) and restarts after a random delay; kernel _2 lerps cn towards 255. _6 returns the point array range and is called by overlays/id/twinklea.c; _3 frees it (heap_free)."
 merge_with = ["overlays/id/twinklea.c", "overlays/id/twinklecolour.c"]
-rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Fixed arrays (10 points) -> ArrayVec<[TwinklePoint; 10]>. Vertex identity is by equal s16 position, not by index (shared corners twinkle together); keep that."
+rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Fixed arrays (10 points) -> ArrayVec<[TwinklePoint; 10]>. Vertex identity is by equal s16 position, not by index (shared corners twinkle together); keep that. Ported in wave 4d (unit l6/twinkle): `world::mesh_fx::twinkle` holds all 8 functions (`gather_point`, `pick_center`, `whiten_points`, the private `gather_points`, `release_twinkle`, `init_twinkle`, `update_twinkle`, `TwinkleEffect::current_points`); the per-vertex callbacks are `LeafKernel` variants the world walks over the mesh group, and the ten points are a fixed box."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -19132,10 +19132,10 @@ summary = "Alpha companion of the twinkle effect ('twinkle A'): makes the vertic
 confidence = "medium"
 evidence = "entrypoint_2 calls _idworld_entrypoint_2(mesh id - 0xC8) (type 12 = twinkle), gets the point range with _idtwinkle_entrypoint_6 and runs kernel _3, which sets vertex alpha (byte 15) to 255 for vertices whose position matches a point, else 0. _0 init clears the range, _1 empty free. Mesh range 2000-2099 (type 14)."
 merge_with = ["overlays/id/twinkle.c", "overlays/id/twinklecolour.c"]
-rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Cross-entry read like flash -> resolve in a second pass of the registry update."
+rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Cross-entry read like flash -> resolve in a second pass of the registry update. Ported in wave 4d (unit l6/twinkle): `world::mesh_fx::twinkle::{init_twinkle_alpha, update_twinkle_alpha, show_points}`; the state is a unit struct (its two words are the twinkle's range, which the port hands the kernel as the points). The release hook (idtwinklea_entrypoint_1) is merged into light::release_nothing and gets its alias with l6/light."
 asm_only = []
 open_questions = "The fade level of the twinkle points is not used (alpha is 0 or 255, the 'if > 1' clamp is dead code); confirm this is the intended behaviour."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -19155,10 +19155,10 @@ summary = "Coloured twinkle map-mesh effect: like twinkle, but keeps 1-20 indepe
 confidence = "high"
 evidence = "entrypoint_4 init (bbox via _glidmake_entrypoint_2, count clamp 1..20 else 5, heap_alloc count*0x14, bzero); func_80800574 re-seeds one sparkle (random centre via _glid_entrypoint_2 + callback _1, neighbours via callback _0, random palette index func_800DC214(0,1)); _5 update is gated by the frustum test func_800E3DC0 (core2/1EBCFC0) and re-seeds finished sparkles; kernel _2 lerps cn towards D_80800970 palette colour; _3 frees."
 merge_with = ["overlays/id/twinkle.c", "overlays/id/twinklea.c"]
-rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Same building blocks as twinkle (neighbourhood gather, fade); share helpers. The visibility gate couples effect update to the camera frustum: keep it, since it changes when sparkles restart."
+rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Same building blocks as twinkle (neighbourhood gather, fade); share helpers. The visibility gate couples effect update to the camera frustum: keep it, since it changes when sparkles restart. Ported in wave 4d (unit l6/twinkle): `world::mesh_fx::twinkle` holds all 7 functions (`place_sparkle`, `pick_center` (shared with twinkle.c), `tint_sparkles`, the private `reseed_sparkle`, `release_twinkle_colour`, `init_twinkle_colour`, `update_twinkle_colour`); the palette is the ROM table `D_80800970_idtwinklecolour` behind `TwinklePaletteTable`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
