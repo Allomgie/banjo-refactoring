@@ -2128,10 +2128,10 @@ summary = "Drone mode(s) 'bitten': the player is snapped up by something, launch
 confidence = "medium"
 evidence = "_badata_entrypoint_4 (per-form bitten anim), _bamovegoto_entrypoint_0/7/8/11/12/13/3/4 (scripted goto motion, ba/move/goto), target from badrone block +0x34 and curve type +0x30 (stored at player+0x191); func_800A3274 (transformation id: 1/10 Banjo, 11 Kazooie); _bashake_entrypoint_0, _badust_entrypoint_8; func_800F64A4(p->unk184,0x201) + func_8008DA24 -> 0xA8; _bafpctrl_entrypoint_19 on exit."
 merge_with = []
-rust_notes = "Sub-state of states::drone. Curve callbacks passed as function pointers to bamovegoto -> trait object or enum CurveKind {Linear, EaseOut} (param_0[0x191] 1/2). func_80013970 (sin) is an unresolved libm-style call -> f32::sin on degrees."
+rust_notes = "Sub-state of states::drone. Curve callbacks passed as function pointers to bamovegoto -> trait object or enum CurveKind {Linear, EaseOut} (param_0[0x191] 1/2). func_80013970 (sin) is an unresolved libm-style call -> f32::sin on degrees. Wave 4d s1/drone_walks (worker w2): states::drone::bitten holds the bitten and dragged hooks, the drag easing and arc as ordinary functions the goto movement is given; `_2` and `_8` are the family's thin hook `drone_answer_interrupt_later`; spec drone_bitten.toml, 0 mismatches in the oracle."
 asm_only = []
 open_questions = "Which actors bite/throw the player (the caller that sets this drone mode) was not traced."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2151,10 +2151,10 @@ summary = "Drone mode 'bubbled': the player is trapped in a bubble held by an ac
 confidence = "medium"
 evidence = "_badata_entrypoint_0 (bubbled anim per form), badrone block +0x40/+0x44 (struggle value, base anim duration), +0x48 = capturing actor handle; func_8010114C(handle, 0x2C, p->unk184, p) (actor message API, core2 1EDA900 family); interrupt codes 0x21/0x6F/0x70/0x7B handled; listed by the core mapping as a user of func_80099B94 (core2/1E72EA0 interrupt dispatcher)."
 merge_with = []
-rust_notes = "Sub-state of states::drone. Captor handle -> Option<ActorId>; message 0x2C -> a typed ActorMessage::PlayerReleased."
+rust_notes = "Sub-state of states::drone. Captor handle -> Option<ActorId>; message 0x2C -> a typed ActorMessage::PlayerReleased. Wave 4d s1/drone_walks (worker w2): states::drone::bubbled; message 0x2C is the existing `Message::OWNER_GONE`, sent to the captor by `release_captor`; `_4`, `_6` and `_7` are the family's thin hooks; spec drone_bubbled.toml, 0 mismatches in the oracle."
 asm_only = []
 open_questions = "Which actor bubbles the player (and in which world) is not known from this TU."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2220,10 +2220,10 @@ summary = "Drone mode 'goto': the game walks/flies the player to a target positi
 confidence = "high"
 evidence = "_badrone_entrypoint_6/7/8/9 (request data and arrival callback), _bamovegoto_entrypoint_0/1/4/7..13, _badata_entrypoint_1/14/32/34, _gcgoto_entrypoint_14(1/0) (gc/goto game-control side), func_80091E48/E6C(p,0x3F) lock/unlock; interrupt 0x8F re-targets the goto, 0x56/0x5D/0x61-0x63/0x95/0x96 go to the generic handler, the rest to func_80099AA8; func_8080009C excludes transformation 0x12 (small T-rex) from the land-first rule."
 merge_with = []
-rust_notes = "Sub-state of states::drone. Arrival callback (fn ptr + arg in the drone block) -> boxed FnOnce or an enum of known completions. Phase enum {WaitLanding, Moving}."
+rust_notes = "Sub-state of states::drone. Arrival callback (fn ptr + arg in the drone block) -> boxed FnOnce or an enum of known completions. Phase enum {WaitLanding, Moving}. Wave 4d s1/drone_walks (worker w2): states::drone::goto with the stage as `DroneGotoStage` (scratch word 0 of `Player::drone_scratch`); spec drone_goto.toml, 0 mismatches in the oracle."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2289,10 +2289,10 @@ summary = "Drone mode 'slide': the player is forced to slide down a slippery slo
 confidence = "high"
 evidence = "func_8008E148 (on slippery ground, core2/1E66990), func_800963C0 + func_800F1988 slope normal -> slope angle/yaw, _badata_entrypoint_12/13 (facing-down/up anims), _badata_entrypoint_24/25 next states, _badust_entrypoint_7, timer 10 = 1 s jump lock, func_800A4DA4(p,8) camera; the bs/btrot and bs/blongleg slide states are the voluntary counterparts."
 merge_with = []
-rust_notes = "Sub-state of states::drone. Facing (1 = uphill, 2 = downhill) -> enum."
+rust_notes = "Sub-state of states::drone. Facing (1 = uphill, 2 = downhill) -> enum. Wave 4d s1/drone_walks (worker w2): states::drone::slide with the facing as `SlideFacing`; spec drone_slide.toml, 0 mismatches in the oracle."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

@@ -52,10 +52,13 @@ pub struct Drone<W> {
     /// +0x1C, +0x20: two fields (Q-4c3-9 (a), APPLY_DECISIONS #6); a `None` hook keeps the argument.
     pub on_arrival: Option<fn(&mut W, i32, PlayerSlot)>,
     pub on_arrival_argument: i32,
-    pub look_point: Vec3,         // +0x24
-    pub drag_kind: u8,            // +0x30
-    pub destination: Vec3,        // +0x34
-    pub unknown_40: [u8; 8],      // +0x40: the bubbled mode's (4d, group S1)
+    pub look_point: Vec3,  // +0x24
+    pub drag_kind: u8,     // +0x30
+    pub destination: Vec3, // +0x34
+    /// +0x40: how hard the bubbled player struggles, 0 to 1 (drone T7; only `bs/drone/bubbled.c` touches it).
+    pub bubble_struggle: f32,
+    /// +0x44: the animation's duration the struggle shortens (drone T7).
+    pub bubble_duration: f32,
     pub captor: Option<MarkerId>, // +0x48
 }
 
@@ -75,7 +78,8 @@ impl<W> Default for Drone<W> {
             look_point: Default::default(),
             drag_kind: Default::default(),
             destination: Default::default(),
-            unknown_40: Default::default(),
+            bubble_struggle: Default::default(),
+            bubble_duration: Default::default(),
             captor: Default::default(),
         }
     }
@@ -415,7 +419,8 @@ mod tests {
             look_point: Vec3::ZERO,
             drag_kind: 0,
             destination: Vec3::ZERO,
-            unknown_40: [0; 8],
+            bubble_struggle: 0.0,
+            bubble_duration: 0.0,
             captor: None,
         }
     }

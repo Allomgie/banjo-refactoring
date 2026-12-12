@@ -123,7 +123,8 @@ impl Message {
     /// Sent to an actor when its ice lets it go (message 4; `su/freezy.c`).
     pub const STAND_TO: Message = Message(4);
     /// Told to the actors a player owns when the player leaves the form that owns them; the
-    /// argument is the player's slot (message 0x2C; `ba/sub.c`'s leave).
+    /// argument is the player's slot (message 0x2C; `ba/sub.c`'s leave). The drone's bubbled mode
+    /// sends it to the captor when the player is released (the plan's `LEFT_BUBBLE`).
     pub const OWNER_GONE: Message = Message(0x2C);
     // Message 5 is also what the ice sends a toucher that is finished (an egg that touched it):
     // the freeze items use `TARGET_DETONATE` for it, the one name of the value.

@@ -34015,3 +34015,51 @@ globals = ["src/overlays/bs/ledge.c:D_80801340_bsledge", "src/overlays/bs/ledge.
 source = "decomp"
 confidence = "high"
 summary = "The overlay's three tables as loaded from the ROM: the three sounds of the shimmy (D_80801340_bsledge, 3 read), the fidgets of the pair (D_80801388_bsledge, 8 read) and of Banjo alone (D_80801390_bsledge, 5 read). The world hands them out through `LedgeTablesWorld`."
+
+# Wave 4d, unit s1/drone_walks (bt_game::actors::player::states::drone and its goto, bitten, slide modes).
+
+[[type]]
+name = "DroneScratch"
+module = "bt_game::actors::player::states::drone"
+kind = "struct"
+size = 0xC
+origin = ["src/overlays/bs/drone/goto.c:DroneArrivalState"]
+source = "decomp"
+confidence = "high"
+summary = "The twelve bytes at +0x190 of a player that the drone's modes use as scratch (`Player::drone_scratch`): the goto keeps its stage, its arrival flag and the keep-position flag it found in three words; the dragged mode keeps its stage and drag kind in the first two bytes, the slide its facing in the first byte. A change of mode leaves the bytes. Each mode reads them through its own views (`DroneGotoStage`, `DragStage`, `SlideFacing`)."
+fields_note = "Port-only wrapper over the twelve bytes in the original's (big-endian) order; replaces the placeholder `unknown_190`."
+
+[[type]]
+name = "DroneGotoStage"
+module = "bt_game::actors::player::states::drone::goto"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The stage of the drone's goto mode (the word at +0x190 of the player): None (0, not started or left), Landing (1, waits until the player has landed or is in water) and Walking (2, the goto movement runs). The original's switch has no case for another number."
+
+[[type]]
+name = "DragStage"
+module = "bt_game::actors::player::states::drone::bitten"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The stage of the drone's dragged mode (the byte at +0x190 of the player): Flying (0, carried to the destination) and GettingUp (1, landed and playing the get-up animation). The original's switch has no case for another number."
+
+[[type]]
+name = "SlideFacing"
+module = "bt_game::actors::player::states::drone::slide"
+kind = "enum"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Which way the player faces in the drone's slide mode (the byte at +0x190 of the player): Unset (0), Uphill (1, the player's back is down the slope) and Downhill (2, the player's yaw is within a quarter turn of the slope's yaw: the floor normal's XZ direction points down)."
+
+# Field changes of existing types by this unit (no new type): `Player::unknown_190` became `Player::drone_scratch`
+# (DroneScratch, +0x190, origin bs/drone/goto.c:DroneArrivalState); `Drone::unknown_40` became `Drone::bubble_struggle`
+# (+0x40) and `Drone::bubble_duration` (+0x44) (origin bs/drone/bubbled.c, the drone block); new InterruptId constants
+# BUBBLE_POPPED 0x70, BUBBLE_STRUGGLE 0x7B and END_WALK 0x8F (the codes of the bubbled and goto modes' interrupt hooks).

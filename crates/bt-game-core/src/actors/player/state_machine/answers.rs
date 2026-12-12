@@ -146,6 +146,12 @@ impl InterruptId {
     pub const CODE_93: Self = Self(0x93);
     pub const SET_RETURN_POINT: Self = Self(0x95);
     pub const DROP_RETURN_POINT: Self = Self(0x96);
+    /// 0x70: the bubble pops (named by the drone's bubbled mode).
+    pub const BUBBLE_POPPED: Self = Self(0x70);
+    /// 0x7B: the player struggles in the bubble (named by the drone's bubbled mode).
+    pub const BUBBLE_STRUGGLE: Self = Self(0x7B);
+    /// 0x8F: the walk the drone asked for is over (named by the drone's goto mode).
+    pub const END_WALK: Self = Self(0x8F);
     pub const RETURN_TO_MAP: Self = Self(0x97);
     pub const THROWN_HARD: Self = Self(0x98);
     pub const SQUASH_ONLY: Self = Self(0x9A);

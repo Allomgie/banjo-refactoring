@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 707, anonymous = 187, canonical = 444, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1934, shared = 181 }
+counts = { alias = 707, anonymous = 187, canonical = 445, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1933, shared = 181 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1474,7 +1474,7 @@ local = [
   { file = "src/overlays/bs/drone/bubbled.c", line = 16, name = "BubbledDroneAir", kind = "struct", size = 0x44, class = "private", module = "bt_game::actors::player::states::drone::bubbled", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/bs/drone/bubbled.c", line = 20, name = "BubbledDronePlayer", kind = "struct", size = 0x58, class = "private", module = "bt_game::actors::player::states::drone::bubbled", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/bs/drone/bubbled.c", line = 25, name = "DroneBubblePlayer1482", kind = "struct", size = 0x58, class = "private", module = "bt_game::actors::player::states::drone::bubbled", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/bs/drone/goto.c", line = 9, name = "DroneArrivalState", kind = "struct", size = 0x198, class = "private", module = "bt_game::actors::player::states::drone::goto", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/bs/drone/goto.c", line = 9, name = "DroneArrivalState", kind = "struct", size = 0x198, class = "canonical", of = "DroneScratch", module = "bt_game::actors::player::states::drone::goto", basis = "types.toml" },
   { file = "src/overlays/bs/drone/jump.c", line = 5, name = "DroneJumpPlayer", kind = "struct", size = 0x198, class = "private", module = "bt_game::actors::player::states::drone::jump", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/bs/drone/vanish.c", line = 6, name = "DroneVanishState", kind = "struct", size = 0x19, class = "canonical", of = "VanishMemory", module = "bt_game::actors::player::states::drone::vanish", basis = "types.toml" },
   { file = "src/overlays/bs/drone/vanish.c", line = 11, name = "DroneVanishEmitters", kind = "struct", size = 0x8, class = "private", module = "bt_game::actors::player::states::drone::vanish", basis = "no evidence that it views a shared type" },

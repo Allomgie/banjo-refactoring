@@ -96,6 +96,7 @@ use crate::actors::player::state_machine::helpers::StateHelpers;
 use crate::actors::player::state_machine::interrupt::Interrupt;
 use crate::actors::player::state_machine::state_timers::StateTimers;
 use crate::actors::player::state_machine::timers::StepTimers;
+use crate::actors::player::states::drone::DroneScratch;
 use crate::actors::player::states::memory::DroneMemory;
 use crate::actors::player::states::memory::StateMemory;
 use crate::actors::player::vitals::air::AirMeter;
@@ -793,8 +794,8 @@ pub struct Player<W: AnimationEvaluator> {
     pub state_memory: Option<StateMemory>,
     /// +0x18C: the memory of the running drone mode (`ba/dronemem`); 4d declares the type.
     pub drone_memory: Option<DroneMemory>,
-    /// +0x190 to +0x19B (first toucher).
-    pub unknown_190: [u8; 0xC],
+    /// +0x190 to +0x19B: the drone modes' scratch (drone T1); each mode reads it through its own views.
+    pub drone_scratch: DroneScratch,
 }
 
 /// T41. The roster and everything else `actors::player` owns (S1).
@@ -942,7 +943,7 @@ impl<W: AnimationEvaluator> Default for Player<W> {
             slot: Default::default(),
             state_memory: Default::default(),
             drone_memory: Default::default(),
-            unknown_190: Default::default(),
+            drone_scratch: Default::default(),
         }
     }
 }
@@ -1339,7 +1340,7 @@ mod constructor_tests {
         assert!(player.deathmatch.is_none());
         assert!(player.state_memory.is_none());
         assert!(player.drone_memory.is_none());
-        assert_eq!(player.unknown_190, [0; 0xC]);
+        assert_eq!(player.drone_scratch, DroneScratch::default());
         assert_eq!(player.common.transformation, TransformationId::NONE);
         assert!(player.flags.bytes.iter().all(|&byte| byte == 0));
         assert!(player.lifecycle.deferred.is_none());
