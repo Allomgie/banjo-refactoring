@@ -1229,6 +1229,6 @@ pub fn drone_hook<W: WadingBootsBounds>(script: StateScript) -> StateHook<W> {
 }
 
 #[cfg(test)]
-mod test_world;
+pub(crate) mod test_world;
 #[cfg(test)]
 mod tests;

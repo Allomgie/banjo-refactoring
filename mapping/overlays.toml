@@ -3017,10 +3017,10 @@ summary = "Kazooie-alone wading-boots (long-leg 'stilt') states: put on, idle, w
 confidence = "medium"
 evidence = "BA_STATE_TIMER_ID_2_LONGLEG (same timer as Banjo-Kazooie's bs/blongleg.c), BA_FLAG_E_TOUCHING_WADING_BOOTS cleared on enter, _baalarm_new/free/entrypoint_3 (countdown alarm), anims ASSET_27F/149/14A/280 BSKAZSTILT, transitions among 0x48..0x4D and 0x160 (water) and 0xBB; func_800C77DC(1/2); 8 interrupt-table getters."
 merge_with = []
-rust_notes = "Five of the 38 functions (func_80800000, func_80800020, func_80800064, func_808000C8 and bskazstilt_entrypoint_26) are the same code as Banjo's boots and carry their aliases on the helpers in bt_game::actors::player::states::wading_boots (in_water, play_footstep, set_walk_speed, tick_alarm, rest_update); the rest of the TU is still the later unit s3/kazooie_wading_boots (WadingBootsProfile is the seam)."
+rust_notes = "Five of the 38 functions (func_80800000, func_80800020, func_80800064, func_808000C8 and bskazstilt_entrypoint_26) are the same code as Banjo's boots and carry their aliases on the helpers in bt_game::actors::player::states::wading_boots (in_water, play_footstep, set_walk_speed, tick_alarm, rest_update); the rest of the TU is still the later unit s3/kazooie_wading_boots (WadingBootsProfile is the seam). The later unit s3/kazooie_wading_boots has since ported the other 33 in bt_game::actors::player::states::kazooie::wading_boots (Kazooie's session, the eight states' hooks and the eight getters; the shared frames run with the profile value KAZOOIE)."
 asm_only = []
 open_questions = "Whether state ids 0x48..0x4D are shared with Banjo-Kazooie's blongleg (BS_STATE_4C is named LANDING_IN_WATER in state.h, which conflicts); whether Kazooie really uses wading boots in-game or this is a 'stilt' variant."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

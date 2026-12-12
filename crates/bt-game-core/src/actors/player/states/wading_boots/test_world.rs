@@ -19,11 +19,11 @@ use bt_render::animation::{AnimationEvaluator, PoseBuffers, PoseHandle};
 use std::collections::BTreeMap;
 
 /// The player's slot of the tests.
-pub(super) const ME: PlayerSlot = PlayerSlot(0);
+pub(crate) const ME: PlayerSlot = PlayerSlot(0);
 
 /// The logging world.
 #[derive(Default)]
-pub(super) struct TestWorld {
+pub(crate) struct TestWorld {
     pub players: Players<TestWorld>,
     /// Every call, in order, as `name(arguments)`.
     pub log: Vec<String>,
