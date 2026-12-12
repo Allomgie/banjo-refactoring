@@ -21797,26 +21797,6 @@ confidence = "medium"
 summary = "T4 fixed. The camera of a view slot (`heap_alloc(0x40)` by `func_8010FB34`) [D-20: the box in `ViewSlot::camera`]."
 
 [[type]]
-name = "FirstPersonView"
-module = "bt_game::subsystems::camera::dynamic"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "FirstPersonView: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
-
-[[type]]
-name = "SplineCamera"
-module = "bt_game::subsystems::camera::dynamic"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "SplineCamera: a leaf component of the dynamic camera (4d L1). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the owner is 4d's L1."
-
-[[type]]
 name = "DynamicMode"
 module = "bt_game::subsystems::camera::dynamic"
 kind = "newtype"
@@ -33766,3 +33746,248 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "The van as the swimmer (`bs/vanswim.c`): a zero-sized type that implements `SwimVehicle` with the van's session (`bsvan_entrypoint_0/1/3`), its interrupts (`bsvan_entrypoint_8/9`), its state ids (tread water 0x11B, swim 0x11C, idle 0x11A, jump 0x115) and no detonation. Memory: the van's own (the van session's), none of the swim states'."
+
+# Wave 4d, unit l1/first_person (worker w2): the first-person view and the spline camera. Complete copies of the two
+# provisional entries of 4b's step K0-D (moved to their modes, with their fields), the pace result, and the unchanged
+# FirstPersonState is not repeated.
+
+[[type]]
+name = "FirstPersonView"
+module = "bt_game::subsystems::camera::modes::first_person"
+kind = "struct"
+size = 0x54
+origin = ["src/overlays/nc/ba/1p.c:FirstPersonCameraData"]
+aliases = ["src/overlays/nc/ba/1p.c:CameraTransitionData1202", "src/overlays/nc/ba/1p.c:BaCameraTransform", "src/overlays/nc/ba/1p.c:BaCameraOrientation"]
+source = "decomp"
+confidence = "high"
+summary = "Component 0 of the dynamic camera (0x54 bytes, T15): the pose the first-person override produces, the head's pose the first-person states set, the pose the blend starts from, the blend's timer, the state, the smoothing byte and the byte that says the blend's message was sent."
+
+[[type.field]]
+offset = 0x00
+name = "position"
+c_name = "vectors[0]"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The position the override produces."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x0C
+name = "rotation"
+c_name = "vectors[1]"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The rotation the override produces."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x18
+name = "head_position"
+c_name = "vectors[2]"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The head's position (set by the first-person states of 4c and 4d)."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x24
+name = "head_angles"
+c_name = "vectors[3]"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The head's angles, each wrapped to a turn."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x30
+name = "start_position"
+c_name = "vectors[4]"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The position the blend starts from."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x3C
+name = "start_rotation"
+c_name = "vectors[5]"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The rotation the blend starts from."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x48
+name = "timer"
+c_name = "timer"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The blend's time, 1 down to 0."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x4C
+name = "state"
+c_name = "sub_state"
+c_type = "s32"
+rust_type = "FirstPersonState"
+meaning = "0 off, 1 entering, 2 viewing, 3 leaving, 4 left; any integer is stored and falls through every test."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x50
+name = "smooth"
+c_name = "smooth"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The viewing state turns the rotation towards the head's angles (nonzero) or copies them."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x51
+name = "message_sent"
+c_name = "msg_sent"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The blend's message (0x62, 0x63) was sent."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type]]
+name = "SplineCamera"
+module = "bt_game::subsystems::camera::modes::spline"
+kind = "struct"
+size = 0x30
+origin = ["src/overlays/nc/ba/spline.c:SplineState48"]
+source = "decomp"
+confidence = "high"
+summary = "Component 17 of the dynamic camera (0x30 bytes, T16): the rail camera's path, speed along it, parameter, the position it attached from, the blend-in, the path's point at the attach, the trigger node and the holds at the path's ends."
+
+[[type.field]]
+offset = 0x00
+name = "path"
+c_name = "path_id"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The path's id, -1 for none."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x04
+name = "speed"
+c_name = "unk_4"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The speed along the path."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x08
+name = "t"
+c_name = "t"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The parameter on the path, 0 to 1."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x0C
+name = "start_position"
+c_name = "start_pos"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The camera's position at the attach."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x18
+name = "blend"
+c_name = "blend"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The blend from the start position to the path, 0 to 1."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x1C
+name = "rail_position"
+c_name = "rail_pos"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The path's point at the attach."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x28
+name = "trigger"
+c_name = "trigger_id"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The trigger node's id, 0 none, -1 left."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x2C
+name = "phase"
+c_name = "unk_2C"
+c_type = "u8"
+rust_type = "u8"
+meaning = "1 at the attach, 2 from the first update."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x2D
+name = "previous_mode"
+c_name = "unk_2D"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The dynamic mode at the attach (stored, never read)."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x2E
+name = "keep_at_start"
+c_name = "unk_2E"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The path's start holds the camera."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type.field]]
+offset = 0x2F
+name = "keep_at_end"
+c_name = "unk_2F"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The path's end holds the camera."
+confidence = "high"
+evidence = "The functions of the overlay (`l1/first_person`)."
+
+[[type]]
+name = "SplinePace"
+module = "bt_game::subsystems::camera::modes::spline"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The result of the spline camera's pace (`func_80800318_ncbaspline`, which returns 0, 1 or 2): Release (0, an end that does not hold the camera was reached), Moving (1, moving, or the two probes' distances are within 3) and Still (2, in the band, no speed)."

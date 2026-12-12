@@ -19495,13 +19495,12 @@ summary = "First-person camera mode (ncba1p): a 0x54-byte state with current/tar
 confidence = "high"
 evidence = "core2/1EE9AB0 calls ep1/3/6/7/10/13 (enter/update/position/rotation), ba/fpctrl, bs/firstp, bs/rest, ba/egg/aim and ba/spin use the accessors (ep4, 6-12). Transitions use func_800D9078 (timer step), func_800F130C (eased remap), func_801163A0 (camera sway scale, 1EEF790); ep1 checks _plcamera_entrypoint_1 first; func_8080004C sends player message 0x62/0x63 via func_800F7B9C when the camera reaches/leaves the head."
 merge_with = []
-rust_notes = "One impl of a CameraMode trait (enter/update/exit) selected by enum CameraMode instead of the D_801247A0 function-pointer table. The private state block (sized by entrypoint_0 where present) becomes the mode's own struct/enum variant instead of a raw component pointer in the 25-slot camera header. The func_80112524/80112550 wrappers are just 'get look-at target' and vanish. Sub-state 1..4 -> enum; the transition data struct is clear (pos, rot, start/goal pos/rot, timer)."
+rust_notes = "One impl of a CameraMode trait (enter/update/exit) selected by enum CameraMode instead of the D_801247A0 function-pointer table. The private state block (sized by entrypoint_0 where present) becomes the mode's own struct/enum variant instead of a raw component pointer in the 25-slot camera header. The func_80112524/80112550 wrappers are just 'get look-at target' and vanish. Sub-state 1..4 -> enum; the transition data struct is clear (pos, rot, start/goal pos/rot, timer). The first-person view is `modes::first_person::FirstPersonView` (free functions over `FirstPersonWorld`, the player's interrupt through `FirstPersonServices`); the state is the newtype `FirstPersonState` with the five states as constants."
 asm_only = []
 open_questions = "Player messages 0x62/0x63 are sent when the blend-in (state 1) and the blend-out (state 3) end; their handlers on the player side are not identified. What does camera header +0x71 (first-person flag) gate? No C reader of func_80110888 is known."
 asm_review_note = "ncba1p_entrypoint_5 is confirmed as the sub-state setter with its side effects (notifications, start pose, timer, sway reset, camera flag)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera::modes::first_person"
@@ -19872,12 +19871,11 @@ summary = "Spline (rail) camera mode: when the player enters a spline-camera tri
 confidence = "high"
 evidence = "Uses the spline API of core2/1EA1270 (func_800C7A68 eval, func_800C7B28 arc length, func_800C7FD4 step, func_800C82CC nearest), func_800D7520 path lookup (1EAF950), _glsplinefind_entrypoint_3, _gccubesearch_entrypoint_14, _gspropctrl_entrypoint_11/13, func_800D542C (1EAEB40 trigger id), func_800FB1EC (1ED4440 collision). Callers: 1E7D460 (ep8), 1E7EE40 (ep5/6 spline-camera callbacks), 1EE9AB0 (ep1)."
 merge_with = []
-rust_notes = "One impl of a CameraMode trait (enter/update/exit) selected by enum CameraMode instead of the D_801247A0 function-pointer table. The private state block (sized by entrypoint_0 where present) becomes the mode's own struct/enum variant instead of a raw component pointer in the 25-slot camera header. The func_80112524/80112550 wrappers are just 'get look-at target' and vanish. The 0x30-byte state becomes a RailCamera struct holding a path handle; return codes 0/1/2 of func_80800318 -> enum."
+rust_notes = "One impl of a CameraMode trait (enter/update/exit) selected by enum CameraMode instead of the D_801247A0 function-pointer table. The private state block (sized by entrypoint_0 where present) becomes the mode's own struct/enum variant instead of a raw component pointer in the 25-slot camera header. The func_80112524/80112550 wrappers are just 'get look-at target' and vanish. The 0x30-byte state becomes a RailCamera struct holding a path handle; return codes 0/1/2 of func_80800318 -> enum. The rail camera is `modes::spline::SplineCamera` with free functions over `SplineWorld` (the path, trigger and node queries through `SplineServices`); the pace's 0, 1, 2 is the enum `SplinePace`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::camera::modes::spline"

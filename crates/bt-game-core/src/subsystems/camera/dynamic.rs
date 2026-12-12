@@ -193,17 +193,8 @@ pub use super::modes::string::StringCamera;
 pub use super::modes::target::TargetModeCamera;
 pub use super::modes::waypoint::WaypointList;
 
-/// FirstPersonView: a leaf component of the dynamic camera (4d L1). **Provisional
-/// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
-/// owner is 4d's L1.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct FirstPersonView {}
-
-/// SplineCamera: a leaf component of the dynamic camera (4d L1). **Provisional
-/// declaration of wave 4b's step K0-D** (R-field, P4-06: Q-4dL1-43); the
-/// owner is 4d's L1.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct SplineCamera {}
+pub use super::modes::first_person::FirstPersonView;
+pub use super::modes::spline::SplineCamera;
 
 // =================================================================== types
 

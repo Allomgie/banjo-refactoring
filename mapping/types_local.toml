@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 704, anonymous = 187, canonical = 442, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1939, shared = 181 }
+counts = { alias = 707, anonymous = 187, canonical = 444, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1934, shared = 181 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3166,18 +3166,18 @@ local = [
   { file = "src/overlays/in/antab.c", line = 8, name = "AntabEffectPreset", kind = "struct", size = 0x18, class = "canonical", of = "ShakePresetRow", module = "bt_game::subsystems::cutscene::intro::anim_cues", basis = "types.toml" },
   { file = "src/overlays/in/drv_audio.c", line = 5, name = "AudioDriverOwner", kind = "struct", size = 0x8, class = "private", module = "bt_game::subsystems::cutscene::intro::cue_drivers", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/in/drv_audio.c", line = 14, name = "DriverAudioEntry31", kind = "struct", size = 0x8, class = "canonical", of = "AudioCueRow", module = "bt_game::subsystems::cutscene::intro::cue_drivers", basis = "types.toml" },
-  { file = "src/overlays/nc/ba/1p.c", line = 8, name = "CameraTransitionData1202", kind = "struct", size = 0x4C, class = "private", module = "bt_game::subsystems::camera::modes::first_person", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/nc/ba/1p.c", line = 8, name = "CameraTransitionData1202", kind = "struct", size = 0x4C, class = "alias", of = "FirstPersonView", module = "bt_game::subsystems::camera::modes::first_person", basis = "types.toml" },
   { file = "src/overlays/nc/ba/1p.c", line = 17, name = "CameraTransition1202", kind = "struct", size = 0x4, class = "private", module = "bt_game::subsystems::camera::modes::first_person", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/nc/ba/1p.c", line = 24, name = "BaCameraTransform", kind = "struct", size = 0x51, class = "private", module = "bt_game::subsystems::camera::modes::first_person", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/nc/ba/1p.c", line = 33, name = "FirstPersonCameraData", kind = "struct", size = 0x52, class = "private", module = "bt_game::subsystems::camera::modes::first_person", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/nc/ba/1p.c", line = 24, name = "BaCameraTransform", kind = "struct", size = 0x51, class = "alias", of = "FirstPersonView", module = "bt_game::subsystems::camera::modes::first_person", basis = "types.toml" },
+  { file = "src/overlays/nc/ba/1p.c", line = 33, name = "FirstPersonCameraData", kind = "struct", size = 0x52, class = "canonical", of = "FirstPersonView", module = "bt_game::subsystems::camera::modes::first_person", basis = "types.toml" },
   { file = "src/overlays/nc/ba/1p.c", line = 40, name = "FirstPersonCamera", kind = "struct", size = 0x4, class = "private", module = "bt_game::subsystems::camera::modes::first_person", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/nc/ba/1p.c", line = 48, name = "BaCameraOrientation", kind = "struct", size = 0x30, class = "private", module = "bt_game::subsystems::camera::modes::first_person", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/nc/ba/1p.c", line = 48, name = "BaCameraOrientation", kind = "struct", size = 0x30, class = "alias", of = "FirstPersonView", module = "bt_game::subsystems::camera::modes::first_person", basis = "types.toml" },
   { file = "src/overlays/nc/ba/dolly.c", line = 10, name = "DollyCameraData", kind = "struct", size = 0x2C, class = "canonical", of = "DollyCamera", module = "bt_game::subsystems::camera::modes::dolly", basis = "types.toml" },
   { file = "src/overlays/nc/ba/dolly.c", line = 21, name = "DollyCamera", kind = "struct", size = 0x20, class = "private", module = "bt_game::subsystems::camera::modes::dolly", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/ba/fixpos.c", line = 11, name = "FixedCameraPosition", kind = "struct", size = 0x1B, class = "canonical", of = "FixedPositionCamera", module = "bt_game::subsystems::camera::modes::fixed_position", basis = "types.toml" },
   { file = "src/overlays/nc/ba/fixpos.c", line = 18, name = "FixedCameraNode", kind = "struct", size = 0x24, class = "private", module = "bt_game::subsystems::camera::modes::fixed_position", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/ba/jig.c", line = 5, name = "JigCameraState", kind = "struct", size = 0x30, class = "private", module = "bt_game::subsystems::camera::modes::jiggy_jig", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/nc/ba/spline.c", line = 6, name = "SplineState48", kind = "struct", size = 0x30, class = "private", module = "bt_game::subsystems::camera::modes::spline", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/nc/ba/spline.c", line = 6, name = "SplineState48", kind = "struct", size = 0x30, class = "canonical", of = "SplineCamera", module = "bt_game::subsystems::camera::modes::spline", basis = "types.toml" },
   { file = "src/overlays/nc/ba/string.c", line = 13, name = "StringCameraLimits", kind = "struct", size = 0x9, class = "canonical", of = "StringCamera", module = "bt_game::subsystems::camera::modes::string", basis = "types.toml" },
   { file = "src/overlays/nc/ba/string.c", line = 18, name = "StringCameraNode", kind = "struct", size = 0x54, class = "private", module = "bt_game::subsystems::camera::modes::string", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/nc/ba/waypoint.c", line = 6, name = "CameraWaypoint61", kind = "struct", size = 0x20, class = "private", module = "bt_game::subsystems::camera::modes::waypoint", basis = "no evidence that it views a shared type" },
