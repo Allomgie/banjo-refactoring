@@ -33668,3 +33668,37 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "Where a map exit of the cab or the wagon leads: the map and the exit of that map (the original writes both through pointers and returns whether it did; the port returns an `Option`)."
+
+# Wave 4d, unit s1/stand: the pair's fidget sequences (ROM tables of bs/stand.c).
+
+[[type]]
+name = "FidgetStep"
+module = "bt_game::actors::player::states::stand"
+kind = "struct"
+size = 0x1
+origin = []
+globals = ["src/overlays/bs/stand.c:D_80800D70_bsstand", "src/overlays/bs/stand.c:D_80800D78_bsstand"]
+source = "decomp"
+confidence = "high"
+summary = "One step of a fidget sequence: a byte of bit flags (idle, idle with squawk, idle with a late expression, long fidget, chained long fidget, short fidget) that decides which animation and cues the idle plays."
+
+[[type]]
+name = "FidgetSequence"
+module = "bt_game::actors::player::states::stand"
+kind = "enum"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Which fidget sequence the idle plays (scratch word 1): 0 the pair split up (6 steps read), 1 the pair together (21 steps read). Written only by the idle's enter."
+
+[[type]]
+name = "StandTables"
+module = "bt_game::actors::player::states::stand"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/bs/stand.c:D_80800D70_bsstand", "src/overlays/bs/stand.c:D_80800D78_bsstand"]
+source = "decomp"
+confidence = "high"
+summary = "The two fidget sequences as loaded from the ROM: the split pair's (D_80800D70_bsstand) and the pair together's (D_80800D78_bsstand). The world answers one step at a time through `StandTablesWorld`."

@@ -3534,10 +3534,10 @@ summary = "Banjo-Kazooie idle ('stand', state 1): idle fidget sequencer with two
 confidence = "high"
 evidence = "_bsstand_entrypoint_8 is called from overlays/bs/bkflamethrower.c; bs_getTypeOfJump, func_8008D714 (-> 0xB8), _baduo_entrypoint_12, _badrone_entrypoint_24/25, func_800A055C, transitions 0x2/0x3/0x4/0x7/0x1F/0x2D/0x2F; anims 0x6F/0x95/0xAE/0xF6/0xD2; func_8008E23C chooses sequence length 6 vs 0x15 from table D_80800D90; _bamotor_entrypoint_1 rumble."
 merge_with = []
-rust_notes = "Fidget sequence (bit flags 0x2/0x4/0x8/0x10/0x20/0x40 per step) -> enum list. bsstand_entrypoint_8 calls func_80800038 without arguments in the C (dropped args); it must forward (self, state)."
+rust_notes = "Fidget sequence (bit flags 0x2/0x4/0x8/0x10/0x20/0x40 per step) -> enum list. bsstand_entrypoint_8 calls func_80800038 without arguments in the C (dropped args); it must forward (self, state). Ported in wave 4d (unit s1/stand): `actors::player::states::stand` holds all 17 functions over the narrow trait `StandServices` (plus the attack and walk services); the fidget sequences are read one step at a time through `StandTablesWorld::fidget_step` (the ROM tables, `StandTables` as a value); `bsstand_entrypoint_8` is `stand_next_state`, which takes the state the caller starts from; the four state tables are the getters `stand_hook`, `landing_hook`, `stand_drone_hook`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3842,10 +3842,10 @@ summary = "Banjo-Kazooie skid-turn state (0x0E animation): the player brakes fro
 confidence = "high"
 evidence = "One table D_80800360 (bsturn_entrypoint_3). Enter: anim 0xE, duration 0.3, initial speed |vxz| stored at +0x16C, sfx 0x411. Update: target speed func_800F10B4(animTimer, 0.18, 1.0, speed, 0), _badust_entrypoint_3 dust at three offsets, exits to 4 (anim end), 7 (Z held), func_800A055C (B), bs_getTypeOfJump (A). Exit: yaw_set(yaw - 180). Comment in the source: hand-matched after the Banjo-Kazooie twin bsturn_update (core2/bs/turn.c in BK)."
 merge_with = []
-rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. func_800136E4 is an angle-wrap helper (unresolved call) -> bt_core::math::wrap_degrees."
+rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. func_800136E4 is an angle-wrap helper (unresolved call) -> bt_core::math::wrap_degrees. Ported in wave 4d (unit s1/stand): `actors::player::states::turn` holds all 4 functions (`turn_enter`, `turn_update`, `turn_exit`, `turn_hook`) over `TurnServices`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3865,10 +3865,10 @@ summary = "Banjo-Kazooie twirl state (ASSET_4F_ANIM_BSTWIRL, 1.3 s): a spinning 
 confidence = "medium"
 evidence = "One table D_808002C0_bstwirl = {func_80800000 (exit), bstwirl_init, bstwirl_update, func_8009AB78 (default interrupt)} returned by bstwirl_entrypoint_0 (declared in include/bs.h). Enter: baflag_set(0x29), yaw velocity 300/6.5, h-velocity 600, sfx 0x57C/0x57E chosen by RNG func_800DC0C0, func_800A0CF4(1). Update: sfx 0x5A7, _badust_entrypoint_12, BS_STATE_20_LANDING / BS_STATE_2F_FALL / BS_STATE_4C_LANDING_IN_WATER from overlays/bs/state.h. Exit: func_800C6DA0(0x48) = ability first-use flag (core2/1EA0690 -> subsystems::progress)."
 merge_with = []
-rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. Already uses named BsScript/BanjoStateId types in the decomp -> direct model for the Rust StateId enum. Ability 0x48 first-use -> progress API call."
+rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. Already uses named BsScript/BanjoStateId types in the decomp -> direct model for the Rust StateId enum. Ability 0x48 first-use -> progress API call. Ported in wave 4d (unit s1/stand): `actors::player::states::twirl` holds all 4 functions (`twirl_enter`, `twirl_update`, `twirl_exit`, `twirl_hook`) over `TwirlServices`."
 asm_only = []
 open_questions = "Which in-game move the twirl is (no Tooie move named 'twirl' is obvious; ability index 0x48 does not line up with the 0xED-based ability flags in gameflags.h, so the first-use id space must be checked in core2/1EA0690)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
