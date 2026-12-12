@@ -33744,3 +33744,25 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The vertex kernels and callbacks of the leaves, run over a mesh group by `LeafEffectsWorld::run_leaf_kernel`: one variant per original callback (`idwater_entrypoint_0` per vertex, `idwave_entrypoint_0`, `idwibble_entrypoint_0` and `idflame_entrypoint_0` per run, `idflame_entrypoint_1` per vertex for the flame's gathering; the twinkles' centre searches, gathering and placing per vertex, their whitening, alpha and tinting kernels per run), each with the state the original passes."
+
+# Wave 4d, unit t1/vehicle_swim (worker w3): the two vehicles the generic swim states are instantiated with.
+
+[[type]]
+name = "DetonatorSwim"
+module = "bt_game::actors::transformations::vehicle_swim"
+kind = "struct"
+size = 0
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The detonator as the swimmer (`bs/tntswim.c`): a zero-sized type that implements `SwimVehicle` with the detonator's session (`bstnt_entrypoint_2/3/4`), its interrupts (`bstnt_entrypoint_10`, `_bsdrone_entrypoint_3`), its state ids (tread water 0x10F, swim 0x110, idle 0x10C, jump 0x107) and its detonation request (`bstnt_entrypoint_8`). Memory: none; the TU has no global of its own."
+
+[[type]]
+name = "VanSwim"
+module = "bt_game::actors::transformations::vehicle_swim"
+kind = "struct"
+size = 0
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The van as the swimmer (`bs/vanswim.c`): a zero-sized type that implements `SwimVehicle` with the van's session (`bsvan_entrypoint_0/1/3`), its interrupts (`bsvan_entrypoint_8/9`), its state ids (tread water 0x11B, swim 0x11C, idle 0x11A, jump 0x115) and no detonation. Memory: the van's own (the van session's), none of the swim states'."

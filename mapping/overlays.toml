@@ -3773,17 +3773,17 @@ summary = "Water states of the Detonator transformation: sink into water (vertic
 confidence = "high"
 evidence = "5 tables (bstntswim_entrypoint_0..4). Every enter/exit calls _bstnt_entrypoint_3/_2, every update _bstnt_entrypoint_4, detonation check _bstnt_entrypoint_8 (overlays/bs/tnt.c). Leaves water -> 0x10C (detonator idle in tnt.c). Body is a near-verbatim copy of overlays/bs/vanswim.c (same anims 0xE7/0xE8, same constants, same bubble code) with the van hooks swapped for detonator hooks."
 merge_with = ["overlays/bs/tnt.c"]
-rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. Do not port this and vanswim.c twice: implement one generic `FormWaterStates<F: TransformationForm>` (sink/tread/swim/rest/drone) parameterised by the form hooks and the state ids to return to; tntswim and vanswim become two instantiations."
+rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. Do not port this and vanswim.c twice: implement one generic `FormWaterStates<F: TransformationForm>` (sink/tread/swim/rest/drone) parameterised by the form hooks and the state ids to return to; tntswim and vanswim become two instantiations. Ported (wave 4d, unit t1/vehicle_swim): both swim TUs are one generic module, `bt_game::actors::transformations::vehicle_swim` (hooks over a `SwimVehicle` parameter, the two getters' rows per family; the detonator's half is specified in `tntswim.toml`/`vanswim.toml`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::actors::transformations::detonator::states"
+module = "bt_game::actors::transformations::vehicle_swim"
 functions = "all"
-what = "detonator water states (sink, tread, swim, rest, drone)"
+what = "the detonator's water states (sink, tread water, swim, rest, drone), generic over the vehicle"
 
 [[tu]]
 path = "overlays/bs/trexlarge.c"
@@ -3911,17 +3911,17 @@ summary = "Water states of the Van transformation: sink, float (0x11B), paddle (
 confidence = "high"
 evidence = "5 tables (bsvanswim_entrypoint_0..4); every enter/exit/update calls _bsvan_entrypoint_1/_0/_3 (overlays/bs/van.c). Code is a copy of overlays/bs/tntswim.c (same anims 0xE7/0xE8, constants, bubble emitter) with van hooks and state ids 0x115/0x11A/0x11B/0x11C."
 merge_with = ["overlays/bs/van.c"]
-rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. Instantiate the shared generic form-water-states template (see tntswim.c) with Van hooks instead of porting this file separately."
+rust_notes = "Each '<x>_entrypoint_N(type)' that returns D_xxx[type] is a 4-entry BsScript table {exit, enter, update, interrupt} (order confirmed by bstwirl's D_808002C0 = {end, init, update, func_8009AB78}); each table becomes one `impl PlayerStateBehaviour` (enter/update/exit/interrupt) keyed by its StateId; the table getter itself disappears. Instantiate the shared generic form-water-states template (see tntswim.c) with Van hooks instead of porting this file separately. Ported (wave 4d, unit t1/vehicle_swim): both swim TUs are one generic module, `bt_game::actors::transformations::vehicle_swim` (hooks over a `SwimVehicle` parameter, the two getters' rows per family; the van's half is specified in `tntswim.toml`/`vanswim.toml`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::actors::transformations::van::states"
+module = "bt_game::actors::transformations::vehicle_swim"
 functions = "all"
-what = "van water states (sink, float, paddle, rest, drone)"
+what = "the van's water states (sink, tread water, swim, rest, drone), generic over the vehicle"
 
 [[tu]]
 path = "overlays/bs/walk.c"

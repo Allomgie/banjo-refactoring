@@ -13,6 +13,7 @@ pub mod stony;
 pub mod submarine;
 pub mod trex;
 pub mod van;
+pub mod vehicle_swim;
 pub mod washing_machine;
 
 /// F2. The transformations (4d), as far as the player's core, the first person and the states call them
