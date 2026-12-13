@@ -1,0 +1,1398 @@
+# Harness specification for bt_game_core::subsystems::ui::intro_text, the title card (docs/VERIFICATION.md §4; wave 4d,
+# unit l4/screen_text, plan l4/screen_text.md F1 to F11; ch/intro/text.c, overlay chintrotext, nine originals with the
+# descriptor getter in the _descriptor file; the gcintrotext lookup the map card calls runs for real). The card's two
+# data blocks (the string and the lines, 0x100 bytes each in the case) are heap blocks behind the resident handle table;
+# the three timing rows of D_808007A0 (rows 0 and 1 hold equal words in the ROM) are drawn [[state]] words written
+# to that symbol, the map table (199 records) and the 26 excluded maps are read by symbol into the case's [[rom]] words
+# (records first). The strings' database, the kerned text, the fade, the flags, the spawn, the state and the
+# removal are stubs whose calls are compared; the maths, the frame's time step, the block accessors, the string
+# helpers and the marker test run for real. Glitch candidates not drawn (unit tests): a placement above 2 (the first
+# line's height is a stack slot), a timing row beyond the three, a line count above nine.
+module = "bt_game_core::subsystems::ui::intro_text"
+tu = "overlays/ch/intro/text.c"
+overlays = ["chintrotext", "gcintrotext", "gldialog"]
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 4.0], special = [0.0, 0.0001, 0.25, 0.5, 1.0, 3.0, -0.0] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0x1800, 0x1C00, 0x2000400, 0xFE001400] },
+  { offset = 0x82, type = "i16", name = "handle_0", range = [1.0, 11.0] },
+  { offset = 0x84, type = "i16", name = "handle_1", range = [1.0, 11.0] },
+]
+
+[[layout]]
+name = "Block"
+size = 0x100
+fields = [
+  { offset = 0x0, type = "u32", name = "word_0" },
+]
+
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "Block" },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 12
+
+[[state]]
+name = "timing_0_fade_in"
+global = "D_808007A0_chintrotext+0"
+type = "f32"
+range = [0.05, 4.0]
+special = [0.5, 1.0, 2.0]
+
+[[state]]
+name = "timing_0_hold"
+global = "D_808007A0_chintrotext+4"
+type = "f32"
+range = [0.05, 4.0]
+special = [0.5, 1.0, 3.0]
+
+[[state]]
+name = "timing_0_fade_out"
+global = "D_808007A0_chintrotext+8"
+type = "f32"
+range = [0.05, 4.0]
+special = [0.5, 1.0, 2.0]
+
+[[state]]
+name = "timing_0_line_height"
+global = "D_808007A0_chintrotext+12"
+type = "i32"
+range = [4.0, 40.0]
+special = [10, 20, 25, 30, 0, 1]
+
+[[state]]
+name = "timing_1_fade_in"
+global = "D_808007A0_chintrotext+16"
+type = "f32"
+range = [0.05, 4.0]
+special = [0.5, 1.0, 2.0]
+
+[[state]]
+name = "timing_1_hold"
+global = "D_808007A0_chintrotext+20"
+type = "f32"
+range = [0.05, 4.0]
+special = [0.5, 1.0, 3.0]
+
+[[state]]
+name = "timing_1_fade_out"
+global = "D_808007A0_chintrotext+24"
+type = "f32"
+range = [0.05, 4.0]
+special = [0.5, 1.0, 2.0]
+
+[[state]]
+name = "timing_1_line_height"
+global = "D_808007A0_chintrotext+28"
+type = "i32"
+range = [4.0, 40.0]
+special = [10, 20, 25, 30, 0, 1]
+
+[[state]]
+name = "timing_2_fade_in"
+global = "D_808007A0_chintrotext+32"
+type = "f32"
+range = [0.05, 4.0]
+special = [0.5, 1.0, 2.0]
+
+[[state]]
+name = "timing_2_hold"
+global = "D_808007A0_chintrotext+36"
+type = "f32"
+range = [0.05, 4.0]
+special = [0.5, 1.0, 3.0]
+
+[[state]]
+name = "timing_2_fade_out"
+global = "D_808007A0_chintrotext+40"
+type = "f32"
+range = [0.05, 4.0]
+special = [0.5, 1.0, 2.0]
+
+[[state]]
+name = "timing_2_line_height"
+global = "D_808007A0_chintrotext+44"
+type = "i32"
+range = [4.0, 40.0]
+special = [10, 20, 25, 30, 0, 1]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004, 0.5, 1.0, 3.0]
+
+[[rom]]
+name = "record_0"
+global = "D_80800250_gcintrotext+0"
+type = "u32"
+
+[[rom]]
+name = "record_1"
+global = "D_80800250_gcintrotext+4"
+type = "u32"
+
+[[rom]]
+name = "record_2"
+global = "D_80800250_gcintrotext+8"
+type = "u32"
+
+[[rom]]
+name = "record_3"
+global = "D_80800250_gcintrotext+12"
+type = "u32"
+
+[[rom]]
+name = "record_4"
+global = "D_80800250_gcintrotext+16"
+type = "u32"
+
+[[rom]]
+name = "record_5"
+global = "D_80800250_gcintrotext+20"
+type = "u32"
+
+[[rom]]
+name = "record_6"
+global = "D_80800250_gcintrotext+24"
+type = "u32"
+
+[[rom]]
+name = "record_7"
+global = "D_80800250_gcintrotext+28"
+type = "u32"
+
+[[rom]]
+name = "record_8"
+global = "D_80800250_gcintrotext+32"
+type = "u32"
+
+[[rom]]
+name = "record_9"
+global = "D_80800250_gcintrotext+36"
+type = "u32"
+
+[[rom]]
+name = "record_10"
+global = "D_80800250_gcintrotext+40"
+type = "u32"
+
+[[rom]]
+name = "record_11"
+global = "D_80800250_gcintrotext+44"
+type = "u32"
+
+[[rom]]
+name = "record_12"
+global = "D_80800250_gcintrotext+48"
+type = "u32"
+
+[[rom]]
+name = "record_13"
+global = "D_80800250_gcintrotext+52"
+type = "u32"
+
+[[rom]]
+name = "record_14"
+global = "D_80800250_gcintrotext+56"
+type = "u32"
+
+[[rom]]
+name = "record_15"
+global = "D_80800250_gcintrotext+60"
+type = "u32"
+
+[[rom]]
+name = "record_16"
+global = "D_80800250_gcintrotext+64"
+type = "u32"
+
+[[rom]]
+name = "record_17"
+global = "D_80800250_gcintrotext+68"
+type = "u32"
+
+[[rom]]
+name = "record_18"
+global = "D_80800250_gcintrotext+72"
+type = "u32"
+
+[[rom]]
+name = "record_19"
+global = "D_80800250_gcintrotext+76"
+type = "u32"
+
+[[rom]]
+name = "record_20"
+global = "D_80800250_gcintrotext+80"
+type = "u32"
+
+[[rom]]
+name = "record_21"
+global = "D_80800250_gcintrotext+84"
+type = "u32"
+
+[[rom]]
+name = "record_22"
+global = "D_80800250_gcintrotext+88"
+type = "u32"
+
+[[rom]]
+name = "record_23"
+global = "D_80800250_gcintrotext+92"
+type = "u32"
+
+[[rom]]
+name = "record_24"
+global = "D_80800250_gcintrotext+96"
+type = "u32"
+
+[[rom]]
+name = "record_25"
+global = "D_80800250_gcintrotext+100"
+type = "u32"
+
+[[rom]]
+name = "record_26"
+global = "D_80800250_gcintrotext+104"
+type = "u32"
+
+[[rom]]
+name = "record_27"
+global = "D_80800250_gcintrotext+108"
+type = "u32"
+
+[[rom]]
+name = "record_28"
+global = "D_80800250_gcintrotext+112"
+type = "u32"
+
+[[rom]]
+name = "record_29"
+global = "D_80800250_gcintrotext+116"
+type = "u32"
+
+[[rom]]
+name = "record_30"
+global = "D_80800250_gcintrotext+120"
+type = "u32"
+
+[[rom]]
+name = "record_31"
+global = "D_80800250_gcintrotext+124"
+type = "u32"
+
+[[rom]]
+name = "record_32"
+global = "D_80800250_gcintrotext+128"
+type = "u32"
+
+[[rom]]
+name = "record_33"
+global = "D_80800250_gcintrotext+132"
+type = "u32"
+
+[[rom]]
+name = "record_34"
+global = "D_80800250_gcintrotext+136"
+type = "u32"
+
+[[rom]]
+name = "record_35"
+global = "D_80800250_gcintrotext+140"
+type = "u32"
+
+[[rom]]
+name = "record_36"
+global = "D_80800250_gcintrotext+144"
+type = "u32"
+
+[[rom]]
+name = "record_37"
+global = "D_80800250_gcintrotext+148"
+type = "u32"
+
+[[rom]]
+name = "record_38"
+global = "D_80800250_gcintrotext+152"
+type = "u32"
+
+[[rom]]
+name = "record_39"
+global = "D_80800250_gcintrotext+156"
+type = "u32"
+
+[[rom]]
+name = "record_40"
+global = "D_80800250_gcintrotext+160"
+type = "u32"
+
+[[rom]]
+name = "record_41"
+global = "D_80800250_gcintrotext+164"
+type = "u32"
+
+[[rom]]
+name = "record_42"
+global = "D_80800250_gcintrotext+168"
+type = "u32"
+
+[[rom]]
+name = "record_43"
+global = "D_80800250_gcintrotext+172"
+type = "u32"
+
+[[rom]]
+name = "record_44"
+global = "D_80800250_gcintrotext+176"
+type = "u32"
+
+[[rom]]
+name = "record_45"
+global = "D_80800250_gcintrotext+180"
+type = "u32"
+
+[[rom]]
+name = "record_46"
+global = "D_80800250_gcintrotext+184"
+type = "u32"
+
+[[rom]]
+name = "record_47"
+global = "D_80800250_gcintrotext+188"
+type = "u32"
+
+[[rom]]
+name = "record_48"
+global = "D_80800250_gcintrotext+192"
+type = "u32"
+
+[[rom]]
+name = "record_49"
+global = "D_80800250_gcintrotext+196"
+type = "u32"
+
+[[rom]]
+name = "record_50"
+global = "D_80800250_gcintrotext+200"
+type = "u32"
+
+[[rom]]
+name = "record_51"
+global = "D_80800250_gcintrotext+204"
+type = "u32"
+
+[[rom]]
+name = "record_52"
+global = "D_80800250_gcintrotext+208"
+type = "u32"
+
+[[rom]]
+name = "record_53"
+global = "D_80800250_gcintrotext+212"
+type = "u32"
+
+[[rom]]
+name = "record_54"
+global = "D_80800250_gcintrotext+216"
+type = "u32"
+
+[[rom]]
+name = "record_55"
+global = "D_80800250_gcintrotext+220"
+type = "u32"
+
+[[rom]]
+name = "record_56"
+global = "D_80800250_gcintrotext+224"
+type = "u32"
+
+[[rom]]
+name = "record_57"
+global = "D_80800250_gcintrotext+228"
+type = "u32"
+
+[[rom]]
+name = "record_58"
+global = "D_80800250_gcintrotext+232"
+type = "u32"
+
+[[rom]]
+name = "record_59"
+global = "D_80800250_gcintrotext+236"
+type = "u32"
+
+[[rom]]
+name = "record_60"
+global = "D_80800250_gcintrotext+240"
+type = "u32"
+
+[[rom]]
+name = "record_61"
+global = "D_80800250_gcintrotext+244"
+type = "u32"
+
+[[rom]]
+name = "record_62"
+global = "D_80800250_gcintrotext+248"
+type = "u32"
+
+[[rom]]
+name = "record_63"
+global = "D_80800250_gcintrotext+252"
+type = "u32"
+
+[[rom]]
+name = "record_64"
+global = "D_80800250_gcintrotext+256"
+type = "u32"
+
+[[rom]]
+name = "record_65"
+global = "D_80800250_gcintrotext+260"
+type = "u32"
+
+[[rom]]
+name = "record_66"
+global = "D_80800250_gcintrotext+264"
+type = "u32"
+
+[[rom]]
+name = "record_67"
+global = "D_80800250_gcintrotext+268"
+type = "u32"
+
+[[rom]]
+name = "record_68"
+global = "D_80800250_gcintrotext+272"
+type = "u32"
+
+[[rom]]
+name = "record_69"
+global = "D_80800250_gcintrotext+276"
+type = "u32"
+
+[[rom]]
+name = "record_70"
+global = "D_80800250_gcintrotext+280"
+type = "u32"
+
+[[rom]]
+name = "record_71"
+global = "D_80800250_gcintrotext+284"
+type = "u32"
+
+[[rom]]
+name = "record_72"
+global = "D_80800250_gcintrotext+288"
+type = "u32"
+
+[[rom]]
+name = "record_73"
+global = "D_80800250_gcintrotext+292"
+type = "u32"
+
+[[rom]]
+name = "record_74"
+global = "D_80800250_gcintrotext+296"
+type = "u32"
+
+[[rom]]
+name = "record_75"
+global = "D_80800250_gcintrotext+300"
+type = "u32"
+
+[[rom]]
+name = "record_76"
+global = "D_80800250_gcintrotext+304"
+type = "u32"
+
+[[rom]]
+name = "record_77"
+global = "D_80800250_gcintrotext+308"
+type = "u32"
+
+[[rom]]
+name = "record_78"
+global = "D_80800250_gcintrotext+312"
+type = "u32"
+
+[[rom]]
+name = "record_79"
+global = "D_80800250_gcintrotext+316"
+type = "u32"
+
+[[rom]]
+name = "record_80"
+global = "D_80800250_gcintrotext+320"
+type = "u32"
+
+[[rom]]
+name = "record_81"
+global = "D_80800250_gcintrotext+324"
+type = "u32"
+
+[[rom]]
+name = "record_82"
+global = "D_80800250_gcintrotext+328"
+type = "u32"
+
+[[rom]]
+name = "record_83"
+global = "D_80800250_gcintrotext+332"
+type = "u32"
+
+[[rom]]
+name = "record_84"
+global = "D_80800250_gcintrotext+336"
+type = "u32"
+
+[[rom]]
+name = "record_85"
+global = "D_80800250_gcintrotext+340"
+type = "u32"
+
+[[rom]]
+name = "record_86"
+global = "D_80800250_gcintrotext+344"
+type = "u32"
+
+[[rom]]
+name = "record_87"
+global = "D_80800250_gcintrotext+348"
+type = "u32"
+
+[[rom]]
+name = "record_88"
+global = "D_80800250_gcintrotext+352"
+type = "u32"
+
+[[rom]]
+name = "record_89"
+global = "D_80800250_gcintrotext+356"
+type = "u32"
+
+[[rom]]
+name = "record_90"
+global = "D_80800250_gcintrotext+360"
+type = "u32"
+
+[[rom]]
+name = "record_91"
+global = "D_80800250_gcintrotext+364"
+type = "u32"
+
+[[rom]]
+name = "record_92"
+global = "D_80800250_gcintrotext+368"
+type = "u32"
+
+[[rom]]
+name = "record_93"
+global = "D_80800250_gcintrotext+372"
+type = "u32"
+
+[[rom]]
+name = "record_94"
+global = "D_80800250_gcintrotext+376"
+type = "u32"
+
+[[rom]]
+name = "record_95"
+global = "D_80800250_gcintrotext+380"
+type = "u32"
+
+[[rom]]
+name = "record_96"
+global = "D_80800250_gcintrotext+384"
+type = "u32"
+
+[[rom]]
+name = "record_97"
+global = "D_80800250_gcintrotext+388"
+type = "u32"
+
+[[rom]]
+name = "record_98"
+global = "D_80800250_gcintrotext+392"
+type = "u32"
+
+[[rom]]
+name = "record_99"
+global = "D_80800250_gcintrotext+396"
+type = "u32"
+
+[[rom]]
+name = "record_100"
+global = "D_80800250_gcintrotext+400"
+type = "u32"
+
+[[rom]]
+name = "record_101"
+global = "D_80800250_gcintrotext+404"
+type = "u32"
+
+[[rom]]
+name = "record_102"
+global = "D_80800250_gcintrotext+408"
+type = "u32"
+
+[[rom]]
+name = "record_103"
+global = "D_80800250_gcintrotext+412"
+type = "u32"
+
+[[rom]]
+name = "record_104"
+global = "D_80800250_gcintrotext+416"
+type = "u32"
+
+[[rom]]
+name = "record_105"
+global = "D_80800250_gcintrotext+420"
+type = "u32"
+
+[[rom]]
+name = "record_106"
+global = "D_80800250_gcintrotext+424"
+type = "u32"
+
+[[rom]]
+name = "record_107"
+global = "D_80800250_gcintrotext+428"
+type = "u32"
+
+[[rom]]
+name = "record_108"
+global = "D_80800250_gcintrotext+432"
+type = "u32"
+
+[[rom]]
+name = "record_109"
+global = "D_80800250_gcintrotext+436"
+type = "u32"
+
+[[rom]]
+name = "record_110"
+global = "D_80800250_gcintrotext+440"
+type = "u32"
+
+[[rom]]
+name = "record_111"
+global = "D_80800250_gcintrotext+444"
+type = "u32"
+
+[[rom]]
+name = "record_112"
+global = "D_80800250_gcintrotext+448"
+type = "u32"
+
+[[rom]]
+name = "record_113"
+global = "D_80800250_gcintrotext+452"
+type = "u32"
+
+[[rom]]
+name = "record_114"
+global = "D_80800250_gcintrotext+456"
+type = "u32"
+
+[[rom]]
+name = "record_115"
+global = "D_80800250_gcintrotext+460"
+type = "u32"
+
+[[rom]]
+name = "record_116"
+global = "D_80800250_gcintrotext+464"
+type = "u32"
+
+[[rom]]
+name = "record_117"
+global = "D_80800250_gcintrotext+468"
+type = "u32"
+
+[[rom]]
+name = "record_118"
+global = "D_80800250_gcintrotext+472"
+type = "u32"
+
+[[rom]]
+name = "record_119"
+global = "D_80800250_gcintrotext+476"
+type = "u32"
+
+[[rom]]
+name = "record_120"
+global = "D_80800250_gcintrotext+480"
+type = "u32"
+
+[[rom]]
+name = "record_121"
+global = "D_80800250_gcintrotext+484"
+type = "u32"
+
+[[rom]]
+name = "record_122"
+global = "D_80800250_gcintrotext+488"
+type = "u32"
+
+[[rom]]
+name = "record_123"
+global = "D_80800250_gcintrotext+492"
+type = "u32"
+
+[[rom]]
+name = "record_124"
+global = "D_80800250_gcintrotext+496"
+type = "u32"
+
+[[rom]]
+name = "record_125"
+global = "D_80800250_gcintrotext+500"
+type = "u32"
+
+[[rom]]
+name = "record_126"
+global = "D_80800250_gcintrotext+504"
+type = "u32"
+
+[[rom]]
+name = "record_127"
+global = "D_80800250_gcintrotext+508"
+type = "u32"
+
+[[rom]]
+name = "record_128"
+global = "D_80800250_gcintrotext+512"
+type = "u32"
+
+[[rom]]
+name = "record_129"
+global = "D_80800250_gcintrotext+516"
+type = "u32"
+
+[[rom]]
+name = "record_130"
+global = "D_80800250_gcintrotext+520"
+type = "u32"
+
+[[rom]]
+name = "record_131"
+global = "D_80800250_gcintrotext+524"
+type = "u32"
+
+[[rom]]
+name = "record_132"
+global = "D_80800250_gcintrotext+528"
+type = "u32"
+
+[[rom]]
+name = "record_133"
+global = "D_80800250_gcintrotext+532"
+type = "u32"
+
+[[rom]]
+name = "record_134"
+global = "D_80800250_gcintrotext+536"
+type = "u32"
+
+[[rom]]
+name = "record_135"
+global = "D_80800250_gcintrotext+540"
+type = "u32"
+
+[[rom]]
+name = "record_136"
+global = "D_80800250_gcintrotext+544"
+type = "u32"
+
+[[rom]]
+name = "record_137"
+global = "D_80800250_gcintrotext+548"
+type = "u32"
+
+[[rom]]
+name = "record_138"
+global = "D_80800250_gcintrotext+552"
+type = "u32"
+
+[[rom]]
+name = "record_139"
+global = "D_80800250_gcintrotext+556"
+type = "u32"
+
+[[rom]]
+name = "record_140"
+global = "D_80800250_gcintrotext+560"
+type = "u32"
+
+[[rom]]
+name = "record_141"
+global = "D_80800250_gcintrotext+564"
+type = "u32"
+
+[[rom]]
+name = "record_142"
+global = "D_80800250_gcintrotext+568"
+type = "u32"
+
+[[rom]]
+name = "record_143"
+global = "D_80800250_gcintrotext+572"
+type = "u32"
+
+[[rom]]
+name = "record_144"
+global = "D_80800250_gcintrotext+576"
+type = "u32"
+
+[[rom]]
+name = "record_145"
+global = "D_80800250_gcintrotext+580"
+type = "u32"
+
+[[rom]]
+name = "record_146"
+global = "D_80800250_gcintrotext+584"
+type = "u32"
+
+[[rom]]
+name = "record_147"
+global = "D_80800250_gcintrotext+588"
+type = "u32"
+
+[[rom]]
+name = "record_148"
+global = "D_80800250_gcintrotext+592"
+type = "u32"
+
+[[rom]]
+name = "record_149"
+global = "D_80800250_gcintrotext+596"
+type = "u32"
+
+[[rom]]
+name = "record_150"
+global = "D_80800250_gcintrotext+600"
+type = "u32"
+
+[[rom]]
+name = "record_151"
+global = "D_80800250_gcintrotext+604"
+type = "u32"
+
+[[rom]]
+name = "record_152"
+global = "D_80800250_gcintrotext+608"
+type = "u32"
+
+[[rom]]
+name = "record_153"
+global = "D_80800250_gcintrotext+612"
+type = "u32"
+
+[[rom]]
+name = "record_154"
+global = "D_80800250_gcintrotext+616"
+type = "u32"
+
+[[rom]]
+name = "record_155"
+global = "D_80800250_gcintrotext+620"
+type = "u32"
+
+[[rom]]
+name = "record_156"
+global = "D_80800250_gcintrotext+624"
+type = "u32"
+
+[[rom]]
+name = "record_157"
+global = "D_80800250_gcintrotext+628"
+type = "u32"
+
+[[rom]]
+name = "record_158"
+global = "D_80800250_gcintrotext+632"
+type = "u32"
+
+[[rom]]
+name = "record_159"
+global = "D_80800250_gcintrotext+636"
+type = "u32"
+
+[[rom]]
+name = "record_160"
+global = "D_80800250_gcintrotext+640"
+type = "u32"
+
+[[rom]]
+name = "record_161"
+global = "D_80800250_gcintrotext+644"
+type = "u32"
+
+[[rom]]
+name = "record_162"
+global = "D_80800250_gcintrotext+648"
+type = "u32"
+
+[[rom]]
+name = "record_163"
+global = "D_80800250_gcintrotext+652"
+type = "u32"
+
+[[rom]]
+name = "record_164"
+global = "D_80800250_gcintrotext+656"
+type = "u32"
+
+[[rom]]
+name = "record_165"
+global = "D_80800250_gcintrotext+660"
+type = "u32"
+
+[[rom]]
+name = "record_166"
+global = "D_80800250_gcintrotext+664"
+type = "u32"
+
+[[rom]]
+name = "record_167"
+global = "D_80800250_gcintrotext+668"
+type = "u32"
+
+[[rom]]
+name = "record_168"
+global = "D_80800250_gcintrotext+672"
+type = "u32"
+
+[[rom]]
+name = "record_169"
+global = "D_80800250_gcintrotext+676"
+type = "u32"
+
+[[rom]]
+name = "record_170"
+global = "D_80800250_gcintrotext+680"
+type = "u32"
+
+[[rom]]
+name = "record_171"
+global = "D_80800250_gcintrotext+684"
+type = "u32"
+
+[[rom]]
+name = "record_172"
+global = "D_80800250_gcintrotext+688"
+type = "u32"
+
+[[rom]]
+name = "record_173"
+global = "D_80800250_gcintrotext+692"
+type = "u32"
+
+[[rom]]
+name = "record_174"
+global = "D_80800250_gcintrotext+696"
+type = "u32"
+
+[[rom]]
+name = "record_175"
+global = "D_80800250_gcintrotext+700"
+type = "u32"
+
+[[rom]]
+name = "record_176"
+global = "D_80800250_gcintrotext+704"
+type = "u32"
+
+[[rom]]
+name = "record_177"
+global = "D_80800250_gcintrotext+708"
+type = "u32"
+
+[[rom]]
+name = "record_178"
+global = "D_80800250_gcintrotext+712"
+type = "u32"
+
+[[rom]]
+name = "record_179"
+global = "D_80800250_gcintrotext+716"
+type = "u32"
+
+[[rom]]
+name = "record_180"
+global = "D_80800250_gcintrotext+720"
+type = "u32"
+
+[[rom]]
+name = "record_181"
+global = "D_80800250_gcintrotext+724"
+type = "u32"
+
+[[rom]]
+name = "record_182"
+global = "D_80800250_gcintrotext+728"
+type = "u32"
+
+[[rom]]
+name = "record_183"
+global = "D_80800250_gcintrotext+732"
+type = "u32"
+
+[[rom]]
+name = "record_184"
+global = "D_80800250_gcintrotext+736"
+type = "u32"
+
+[[rom]]
+name = "record_185"
+global = "D_80800250_gcintrotext+740"
+type = "u32"
+
+[[rom]]
+name = "record_186"
+global = "D_80800250_gcintrotext+744"
+type = "u32"
+
+[[rom]]
+name = "record_187"
+global = "D_80800250_gcintrotext+748"
+type = "u32"
+
+[[rom]]
+name = "record_188"
+global = "D_80800250_gcintrotext+752"
+type = "u32"
+
+[[rom]]
+name = "record_189"
+global = "D_80800250_gcintrotext+756"
+type = "u32"
+
+[[rom]]
+name = "record_190"
+global = "D_80800250_gcintrotext+760"
+type = "u32"
+
+[[rom]]
+name = "record_191"
+global = "D_80800250_gcintrotext+764"
+type = "u32"
+
+[[rom]]
+name = "record_192"
+global = "D_80800250_gcintrotext+768"
+type = "u32"
+
+[[rom]]
+name = "record_193"
+global = "D_80800250_gcintrotext+772"
+type = "u32"
+
+[[rom]]
+name = "record_194"
+global = "D_80800250_gcintrotext+776"
+type = "u32"
+
+[[rom]]
+name = "record_195"
+global = "D_80800250_gcintrotext+780"
+type = "u32"
+
+[[rom]]
+name = "record_196"
+global = "D_80800250_gcintrotext+784"
+type = "u32"
+
+[[rom]]
+name = "record_197"
+global = "D_80800250_gcintrotext+788"
+type = "u32"
+
+[[rom]]
+name = "record_198"
+global = "D_80800250_gcintrotext+792"
+type = "u32"
+
+[[rom]]
+name = "excluded_0"
+global = "D_8080056C_gcintrotext+0"
+type = "u16"
+
+[[rom]]
+name = "excluded_1"
+global = "D_8080056C_gcintrotext+2"
+type = "u16"
+
+[[rom]]
+name = "excluded_2"
+global = "D_8080056C_gcintrotext+4"
+type = "u16"
+
+[[rom]]
+name = "excluded_3"
+global = "D_8080056C_gcintrotext+6"
+type = "u16"
+
+[[rom]]
+name = "excluded_4"
+global = "D_8080056C_gcintrotext+8"
+type = "u16"
+
+[[rom]]
+name = "excluded_5"
+global = "D_8080056C_gcintrotext+10"
+type = "u16"
+
+[[rom]]
+name = "excluded_6"
+global = "D_8080056C_gcintrotext+12"
+type = "u16"
+
+[[rom]]
+name = "excluded_7"
+global = "D_8080056C_gcintrotext+14"
+type = "u16"
+
+[[rom]]
+name = "excluded_8"
+global = "D_8080056C_gcintrotext+16"
+type = "u16"
+
+[[rom]]
+name = "excluded_9"
+global = "D_8080056C_gcintrotext+18"
+type = "u16"
+
+[[rom]]
+name = "excluded_10"
+global = "D_8080056C_gcintrotext+20"
+type = "u16"
+
+[[rom]]
+name = "excluded_11"
+global = "D_8080056C_gcintrotext+22"
+type = "u16"
+
+[[rom]]
+name = "excluded_12"
+global = "D_8080056C_gcintrotext+24"
+type = "u16"
+
+[[rom]]
+name = "excluded_13"
+global = "D_8080056C_gcintrotext+26"
+type = "u16"
+
+[[rom]]
+name = "excluded_14"
+global = "D_8080056C_gcintrotext+28"
+type = "u16"
+
+[[rom]]
+name = "excluded_15"
+global = "D_8080056C_gcintrotext+30"
+type = "u16"
+
+[[rom]]
+name = "excluded_16"
+global = "D_8080056C_gcintrotext+32"
+type = "u16"
+
+[[rom]]
+name = "excluded_17"
+global = "D_8080056C_gcintrotext+34"
+type = "u16"
+
+[[rom]]
+name = "excluded_18"
+global = "D_8080056C_gcintrotext+36"
+type = "u16"
+
+[[rom]]
+name = "excluded_19"
+global = "D_8080056C_gcintrotext+38"
+type = "u16"
+
+[[rom]]
+name = "excluded_20"
+global = "D_8080056C_gcintrotext+40"
+type = "u16"
+
+[[rom]]
+name = "excluded_21"
+global = "D_8080056C_gcintrotext+42"
+type = "u16"
+
+[[rom]]
+name = "excluded_22"
+global = "D_8080056C_gcintrotext+44"
+type = "u16"
+
+[[rom]]
+name = "excluded_23"
+global = "D_8080056C_gcintrotext+46"
+type = "u16"
+
+[[rom]]
+name = "excluded_24"
+global = "D_8080056C_gcintrotext+48"
+type = "u16"
+
+[[rom]]
+name = "excluded_25"
+global = "D_8080056C_gcintrotext+50"
+type = "u16"
+
+[[function]]
+original = "func_8080000C_chintrotext"
+rust = "first_update"
+allow = ["func_8001B798", "func_800D8FF8", "func_800D9078", "func_800E715C", "func_800E7188", "func_800E71B8", "func_800EFD24", "func_800F10B4", "func_800F1274", "func_800F12D4", "func_800F1574", "func_80100094", "gldialog_entrypoint_1", "func_800F1434", "func_8001395C"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800DA544", args = ["i32"] },
+]
+notes = "Cuts the string into lines; a hash removes itself and marks the line small."
+
+[[function]]
+original = "func_80800130_chintrotext"
+rust = "on_remove"
+allow = ["func_8001B798", "func_800D8FF8", "func_800D9078", "func_800E715C", "func_800E7188", "func_800E71B8", "func_800EFD24", "func_800F10B4", "func_800F1274", "func_800F12D4", "func_800F1574", "func_80100094", "gldialog_entrypoint_1", "func_800F1434", "func_8001395C"]
+traps = "float_to_int"
+inputs = [
+  { name = "unused", type = "i32" },
+]
+stubs = [
+  { callee = "func_800DA524", args = ["i32"] },
+]
+notes = "Clears the card's flag."
+
+[[function]]
+original = "func_80800154_chintrotext"
+rust = "update"
+allow = ["func_8001B798", "func_800D8FF8", "func_800D9078", "func_800E715C", "func_800E7188", "func_800E71B8", "func_800EFD24", "func_800F10B4", "func_800F1274", "func_800F12D4", "func_800F1574", "func_80100094", "gldialog_entrypoint_1", "func_800F1434", "func_8001395C"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800C954C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "_subaddiefade_entrypoint_1", args = ["ptr", "i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+]
+notes = "The state machine: layout, wait, fade in, hold, fade out."
+
+[[function]]
+original = "func_808003EC_chintrotext"
+rust = "draw"
+allow = ["func_8001B798", "func_800D8FF8", "func_800D9078", "func_800E715C", "func_800E7188", "func_800E71B8", "func_800EFD24", "func_800F10B4", "func_800F1274", "func_800F12D4", "func_800F1574", "func_80100094", "gldialog_entrypoint_1", "func_800F1434", "func_8001395C"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "gfx", type = "u32" },
+]
+stubs = [
+  { callee = "func_800A819C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "_fxkern_entrypoint_2", args = [] },
+  { callee = "func_800B8C8C", args = ["i32"] },
+  { callee = "_subaddiefade_entrypoint_0", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800B8CE0", args = ["i32"] },
+  { callee = "_fxkern_entrypoint_3", args = ["f32"] },
+  { callee = "_fxkern_entrypoint_1", args = ["u32", "i32", "ptr"] },
+]
+notes = "The lines in their fonts from the fade in on."
+
+[[function]]
+original = "func_8080051C_chintrotext"
+rust = "enter_state"
+allow = ["func_8001B798", "func_800D8FF8", "func_800D9078", "func_800E715C", "func_800E7188", "func_800E71B8", "func_800EFD24", "func_800F10B4", "func_800F1274", "func_800F12D4", "func_800F1574", "func_80100094", "gldialog_entrypoint_1", "func_800F1434", "func_8001395C"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "state", type = "i32", range = [0.0, 7.0], special = [0, 1, 2, 3, 4, 5, 6] },
+]
+stubs = [
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "_subaddiefade_entrypoint_1", args = ["ptr", "i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA524", args = ["i32"] },
+]
+notes = "Starts a state and loads its timer."
+
+[[function]]
+original = "chintrotext_entrypoint_1"
+rust = "show_intro_text"
+allow = ["func_8001B798", "func_800D8FF8", "func_800D9078", "func_800E715C", "func_800E7188", "func_800E71B8", "func_800EFD24", "func_800F10B4", "func_800F1274", "func_800F12D4", "func_800F1574", "func_80100094", "gldialog_entrypoint_1", "func_800F1434", "func_8001395C"]
+traps = "float_to_int"
+inputs = [
+  { name = "strings", type = "i32", range = [0.0, 3000.0], special = [0, 1, 65535] },
+  { name = "index", type = "i32", range = [-100.0, 100.0], special = [0, 1, -1, 32767, -32768] },
+  { name = "timing", type = "i32", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+  { name = "placement", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+stubs = [
+  { callee = "func_800A9C98", args = [], returns = "i32", value = "random_bool" },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["u32", "i32", "i32", "i32", "i32"] },
+]
+notes = "Queues the deferred spawn unless a special sequence runs (the last two words swapped)."
+
+[[function]]
+original = "chintrotext_entrypoint_2"
+rust = "show_map_intro_text"
+allow = ["func_8001B798", "func_800D8FF8", "func_800D9078", "func_800E715C", "func_800E7188", "func_800E71B8", "func_800EFD24", "func_800F10B4", "func_800F1274", "func_800F12D4", "func_800F1574", "func_80100094", "gldialog_entrypoint_1", "func_800F1434", "func_8001395C", "gcintrotext:*"]
+traps = "float_to_int"
+returns = "i32"
+inputs = [
+  { name = "even_excluded", type = "i32", range = "any", special = [0, 1, -1] },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_800A9C98", args = [], returns = "i32", value = "random_bool" },
+  { callee = "_chbaddiesetup_entrypoint_4", args = ["u32", "i32", "i32", "i32", "i32"] },
+]
+notes = "The current map's card; the lookup of the gc overlay runs for real."
+
+[[function]]
+original = "chintrotext_entrypoint_3"
+rust = "spawn_intro_text"
+allow = ["func_8001B798", "func_800D8FF8", "func_800D9078", "func_800E715C", "func_800E7188", "func_800E71B8", "func_800EFD24", "func_800F10B4", "func_800F1274", "func_800F12D4", "func_800F1574", "func_80100094", "gldialog_entrypoint_1", "func_800F1434", "func_8001395C"]
+traps = "float_to_int"
+inputs = [
+  { name = "strings", type = "i32", range = [0.0, 3000.0], special = [0, 1, 65535] },
+  { name = "index", type = "i32", range = [-100.0, 100.0], special = [0, 1, -1, 32767, -32768] },
+  { name = "style", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+  { name = "timing", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+]
+stubs = [
+  { callee = "func_80108474", args = ["u32", "f32[3]", "i32"], returns = "ptr", object = { type = "Actor*", nullable = true } },
+  { callee = "_gldbstring_entrypoint_0", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "_gldbstring_entrypoint_1", args = ["i32", "i32"], returns = "ptr", object = { type = "u8[128]", name = "text" } },
+  { callee = "func_80100074", args = ["ptr", "u32", "i32"] },
+  { callee = "_gldbstring_entrypoint_2", args = ["i32"] },
+]
+notes = "Makes the card at the origin and copies its string into block 0."
+

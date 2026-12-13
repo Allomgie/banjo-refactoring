@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 707, anonymous = 187, canonical = 448, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1931, shared = 180 }
+counts = { alias = 707, anonymous = 187, canonical = 451, cast_view = 18, kind_state = 7, layout = 3, local_data = 33, private = 1931, shared = 178 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1493,7 +1493,7 @@ local = [
   { file = "src/overlays/bs/firstp.c", line = 200, name = "FirstPersonAnimationEvent", kind = "struct", size = 0x8, class = "shared", group = "firstp.c:FirstPersonAnimationEvent", module = "bt_game::actors::player::states::first_person", split_tu = true, basis = "same layout in 3 TUs" },
   { file = "src/overlays/bs/firstp.c", line = 209, name = "Mass46FirstPersonTrend", kind = "struct", size = 0x1C, class = "private", module = "bt_game::actors::player::states::first_person", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/bs/firstp.c", line = 235, name = "FirstPersonScaleView", kind = "struct", size = 0x30, class = "private", module = "bt_game::actors::player::states::first_person", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/bs/firstp.c", line = 241, name = "FpStick", kind = "struct", size = 0x10, class = "shared", group = "firstp.c:FpStick", module = "bt_game::actors::player::states::first_person", split_tu = true, basis = "same layout in 2 TUs" },
+  { file = "src/overlays/bs/firstp.c", line = 241, name = "FpStick", kind = "struct", size = 0x10, class = "private", module = "bt_game::actors::player::states::first_person", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/bs/firstp.c", line = 248, name = "FirstPersonPitchBounds", kind = "struct", size = 0x210, class = "private", module = "bt_game::actors::player::states::first_person", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/bs/firstp.c", line = 257, name = "FirstPersonAim1517", kind = "struct", size = 0x210, class = "private", module = "bt_game::actors::player::states::first_person", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/bs/firstp.c", line = 269, name = "FS_8", kind = "struct", size = 0xC, class = "private", module = "bt_game::actors::player::states::first_person", split_tu = true, basis = "no evidence that it views a shared type" },
@@ -2294,8 +2294,8 @@ local = [
   { file = "src/overlays/ch/intro/text.c", line = 6, name = "IntroText30", kind = "struct", size = 0x3A, class = "private", module = "bt_game::subsystems::ui::intro_text", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/intro/text.c", line = 13, name = "local_struct", kind = "struct", size = 0x10, class = "private", module = "bt_game::subsystems::ui::intro_text", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/intro/text.c", line = 22, name = "IntroTextPlacement", kind = "struct", size = 0x40, class = "private", module = "bt_game::subsystems::ui::intro_text", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/intro/text.c", line = 35, name = "IntroTextState", kind = "struct", size = 0x40, class = "local_data", module = "bt_game::subsystems::ui::intro_text", basis = "assigned from func_80100094/func_801000D8" },
-  { file = "src/overlays/ch/intro/text.c", line = 41, name = "IntroTextTiming", kind = "struct", size = 0x10, class = "shared", group = "firstp.c:FpStick", module = "bt_game::subsystems::ui::intro_text", basis = "same layout in 2 TUs" },
+  { file = "src/overlays/ch/intro/text.c", line = 35, name = "IntroTextState", kind = "struct", size = 0x40, class = "canonical", of = "IntroTextLines", module = "bt_game::subsystems::ui::intro_text", basis = "types.toml" },
+  { file = "src/overlays/ch/intro/text.c", line = 41, name = "IntroTextTiming", kind = "struct", size = 0x10, class = "canonical", of = "IntroTiming", module = "bt_game::subsystems::ui::intro_text", basis = "types.toml" },
   { file = "src/overlays/ch/intro/ticker.c", line = 8, name = "IntroTickerAudio", kind = "struct", size = 0x8, class = "canonical", of = "TickerMusicRow", module = "bt_game::subsystems::cutscene::intro::ticker", basis = "types.toml" },
   { file = "src/overlays/ch/intro/ticker.c", line = 23, name = "IntroTickerEntry", kind = "struct", size = 0x4, class = "canonical", of = "ChainRow", module = "bt_game::subsystems::cutscene::intro::ticker", basis = "types.toml" },
   { file = "src/overlays/ch/jadesnake.c", line = 16, name = "S16Pair", kind = "struct", size = 0x4, class = "private", module = "bt_game::actors::npc::ssslumber", basis = "no evidence that it views a shared type" },
@@ -2897,7 +2897,7 @@ local = [
   { file = "src/overlays/gc/frontend.c", line = 61, name = "FrontendCmd", kind = "struct", size = 0x4, class = "private", module = "bt_game::session::replay", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/frontend.c", line = 65, name = "FrontendScript", kind = "struct", size = 0x8, class = "private", module = "bt_game::session::replay", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/goto.c", line = 22, name = "UNKD_80127194", kind = "struct", size = 0x42D, class = "private", module = "bt_game::world::transit::goto", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gc/introtext.c", line = 5, name = "IntroTextRecord", kind = "struct", size = 0x4, class = "private", module = "bt_game::subsystems::ui::intro_text", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/gc/introtext.c", line = 5, name = "IntroTextRecord", kind = "struct", size = 0x4, class = "canonical", of = "IntroTextRecord", module = "bt_game::subsystems::ui::intro_text", basis = "types.toml" },
   { file = "src/overlays/gc/level.c", line = 6, name = "LevelRule1322", kind = "struct", size = 0x8, class = "private", module = "bt_game::world::manager::level", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/level.c", line = 13, name = "GcLevelEntry", kind = "struct", size = 0x8, class = "shared", group = "1E8A670.c:MeshB196C", module = "bt_game::world::manager::level", basis = "same layout in 4 TUs" },
   { file = "src/overlays/gc/lightsDll.c", line = 12, name = "LightEntry29", kind = "struct", size = 0x1C, class = "canonical", of = "PointLight", module = "bt_render::lighting::map_lights", basis = "types.toml" },

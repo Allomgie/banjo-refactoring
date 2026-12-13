@@ -1,0 +1,87 @@
+# Harness specification for bt_game_core::subsystems::ui::screen_adjust (docs/VERIFICATION.md §4; wave 4d, unit
+# l4/screen_text, plan l4/screen_text.md F12 to F15, the overlay chscreenadjust, five originals with the descriptor
+# getter in the _descriptor file). The actor's block (+0x18) holds the picture's offset as two floats; the stick moves
+# it, the settings' two entry points and the rectangle fill are stubs whose calls are compared (the plan runs the
+# settings' entries for real; they are stubs here, see the report's deviations), the frame's time step and the
+# absolute value run for real. The stick's draws include the dead zone's edge and its neighbours, the offsets the
+# limits and their neighbours. Glitch candidates: none drawn (a NaN offset traps on both sides).
+module = "bt_game_core::subsystems::ui::screen_adjust"
+tu = "overlays/ch/screenadjust.c"
+overlays = ["chscreenadjust"]
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x18, type = "f32[2]", name = "offset", range = [-60.0, 60.0], special = [0.0, -0.0, 32.0, -32.0, 24.0, -40.0, 31.99, -31.99, 23.99, -39.99, 1.0] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004, 0.5, 1.0, 3.0]
+
+[[function]]
+original = "func_80800000_chscreenadjust"
+rust = "update"
+allow = ["func_800D8FF8", "mlAbsF"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_80016068", args = ["i32", { out = "f32[2]", range = [-1.0, 1.0], special = [0.0, 0.05, -0.05, 0.050000001, -0.050000001, 0.049999997, 0.5, -0.5, 1.0, -1.0] }] },
+  { callee = "_glglobalsettings_entrypoint_6", args = ["i32", "i32"] },
+]
+notes = "The stick moves the offset within its limits; the settings get it truncated."
+
+[[function]]
+original = "func_8080016C_chscreenadjust"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "message", type = "i32", range = "any", special = [0x95, 0x94, 0x96, 0, -1, 0x4F] },
+  { name = "argument", type = "i32", range = "any" },
+]
+stubs = [
+  { callee = "_glglobalsettings_entrypoint_5", args = [{ out = "i32", range = [-100.0, 100.0], special = [0, 32, -32, 24, -40] }, { out = "i32", range = [-100.0, 100.0], special = [0, 32, -32, 24, -40] }, "ptr"] },
+]
+notes = "Message 0x95 loads the settings' offset into the block and answers 1."
+
+[[function]]
+original = "func_808001E0_chscreenadjust"
+rust = "draw_brackets"
+inputs = [
+  { name = "gfx", type = "u32" },
+  { name = "left", type = "i32", range = [-500.0, 500.0], special = [0, 0x20] },
+  { name = "top", type = "i32", range = [-500.0, 500.0], special = [0, 0x20] },
+  { name = "right", type = "i32", range = [-500.0, 500.0], special = [0x130, 0x110] },
+  { name = "bottom", type = "i32", range = [-500.0, 500.0], special = [0xE4, 0xC4] },
+  { name = "arm", type = "i32", range = [-100.0, 100.0], special = [0x40, 0x20] },
+  { name = "thickness", type = "i32", range = [-100.0, 100.0], special = [0xA, 5] },
+  { name = "red", type = "i32", range = [0.0, 255.0], special = [0xFF, 0] },
+  { name = "green", type = "i32", range = [0.0, 255.0], special = [0] },
+  { name = "blue", type = "i32", range = [0.0, 255.0], special = [0] },
+]
+stubs = [
+  { callee = "func_800BC474", args = ["u32", "i32", "i32", "i32", "i32", "i32", "i32", "i32"] },
+]
+notes = "Four corners, each a horizontal and a vertical arm."
+
+[[function]]
+original = "func_8080037C_chscreenadjust"
+rust = "draw"
+inputs = [
+  { name = "actor", type = "i32" },
+  { name = "gfx", type = "u32" },
+]
+stubs = [
+  { callee = "func_800BC474", args = ["u32", "i32", "i32", "i32", "i32", "i32", "i32", "i32"] },
+]
+notes = "The outer and the inner brackets, in red."

@@ -34350,3 +34350,118 @@ rust_type = "i16"
 meaning = "The map that follows; negative at the end of a chain."
 confidence = "high"
 evidence = "func_808004A8_chintroticker warps to it or, when it is negative, ends the chain."
+
+# Wave 4d, unit l4/screen_text (ui::intro_text, ui::screen_adjust, ui::screen_draw).
+# `DialogPictures` is already catalogued (provisional, module bt_game::subsystems::ui): the type is now defined in
+# `ui::screen_draw` and re-exported by the root, so its entry stays as it is.
+
+[[type]]
+name = "IntroPlacement"
+module = "bt_game::subsystems::ui::intro_text"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Where an intro text card stands (the stored style byte 0 to 2): low centre, upper half, centre. A byte above 2 panics (the original leaves the first line's height undefined)."
+
+[[type]]
+name = "IntroFont"
+module = "bt_game::subsystems::ui::intro_text"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The font asset of an intro text line (the title font or, for a line marked with a hash, the small font)."
+
+[[type]]
+name = "IntroLine"
+module = "bt_game::subsystems::ui::intro_text"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One line of an intro text card: its height, where it starts in the string and its font."
+
+[[type]]
+name = "IntroTextLines"
+module = "bt_game::subsystems::ui::intro_text"
+kind = "struct"
+size = "0x40"
+origin = ["src/overlays/ch/intro/text.c:IntroTextState"]
+source = "decomp"
+confidence = "high"
+summary = "Block 1 of the intro text actor (0x40 bytes): the number of lines, ten lines (height, start, font), the placement byte (+0x3E) and the timing row (+0x3F)."
+
+[[type]]
+name = "IntroTextRecord"
+module = "bt_game::subsystems::ui::intro_text"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/gc/introtext.c:IntroTextRecord"]
+source = "decomp"
+confidence = "high"
+summary = "A record of the ROM's per-map table: the map, the strings table and the string's index (the packed word's 10, 16 and 6 bits)."
+
+[[type]]
+name = "IntroTiming"
+module = "bt_game::subsystems::ui::intro_text"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/ch/intro/text.c:IntroTextTiming"]
+source = "decomp"
+confidence = "high"
+summary = "A row of the intro text's timing table: the lengths of the fade in, the hold and the fade out, and the height of a line."
+
+[[type]]
+name = "IntroTextTables"
+module = "bt_game::subsystems::ui::intro_text"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/gc/introtext.c:D_80800250_gcintrotext", "src/overlays/gc/introtext.c:D_8080056C_gcintrotext", "src/overlays/gc/introtext.c:D_80800570_gcintrotext", "src/overlays/ch/intro/text.c:D_808007A0_chintrotext"]
+source = "decomp"
+confidence = "high"
+summary = "The intro text's ROM content as loaded: the map table, the excluded maps and the timing rows. The world hands it out through `IntroTextData`."
+
+[[type]]
+name = "IntroTextWords"
+module = "bt_game::subsystems::ui::intro_text"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The four words of the deferred spawn of an intro text card (strings table, string index, placement, timing row)."
+
+[[type]]
+name = "IntroStrings"
+module = "bt_game::subsystems::ui::intro_text"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A strings table acquired from the strings database (the handle the intro text's spawn fetches its string with)."
+
+[[type]]
+name = "ScreenAdjust"
+module = "bt_game::subsystems::ui::screen_adjust"
+kind = "struct"
+size = "0x8"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The screen adjust actor's local block (+0x18): the picture's x and y offset as floats."
+
+[[type]]
+name = "DialogPose"
+module = "bt_game::subsystems::ui::screen_draw"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The model pose a display list gets for the dialog's frame model (an opaque handle)."

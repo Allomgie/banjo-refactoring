@@ -373,10 +373,9 @@ pub use pause_menu::PauseMenu;
 /// record (4b's step K0-D had declared it empty) and owns it, with the item.
 pub use infobar::{Infobar, InfobarItem};
 
-/// The dialog pictures' record (`screen_text` T3). **Provisional declaration of wave 4b's step K0-D** (owner: 4d L4 (`ui::pause_menu`, `ui::infobar`, `screen_text`);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct DialogPictures {}
+/// The dialog pictures' record (`screen_text` T3): wave 4d's L4 `screen_text` completed it (4b's step K0-D had declared it
+/// empty) and owns it in `screen_draw`.
+pub use screen_draw::DialogPictures;
 
 /// 4d L4: the infobar's style. **Provisional declaration of wave 4b's step K0-D**.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

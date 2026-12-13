@@ -1,0 +1,131 @@
+# Harness specification for bt_game_core::subsystems::ui::screen_draw (docs/VERIFICATION.md §4; wave 4d, unit
+# l4/screen_text, plan l4/screen_text.md F16 to F18, the overlay fxdialog, five originals): the dialog pictures'
+# eight words (B_80800290, the origin in pixels and in quarter pixels, the scale and its inverse) are drawn state
+# words, compared afterwards (the two spare words too, so an unintended write is caught). The model and the sprite
+# renderer, the pose, the asset cache are stubs whose calls are compared; the vector builder runs for real. The
+# model's position argument is the record's first three words (the third is the first quarter-pixel integer read
+# as a float). Glitch candidates: none drawn (a scale of 0 or below is drawn: the original keeps what it had).
+module = "bt_game_core::subsystems::ui::screen_draw"
+tu = "overlays/fx/dialog.c"
+overlays = ["fxdialog"]
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[[state]]
+name = "origin_x"
+global = "B_80800290_fxdialog+0"
+type = "f32"
+range = [-300.0, 300.0]
+special = [0.0, 1.0, -1.0, 160.0]
+
+[[state]]
+name = "origin_y"
+global = "B_80800290_fxdialog+4"
+type = "f32"
+range = [-300.0, 300.0]
+special = [0.0, 1.0, -1.0, 120.0]
+
+[[state]]
+name = "quarter_x"
+global = "B_80800290_fxdialog+8"
+type = "i32"
+range = [-2000.0, 2000.0]
+special = [0, 4, -4, 640]
+
+[[state]]
+name = "quarter_y"
+global = "B_80800290_fxdialog+12"
+type = "i32"
+range = [-2000.0, 2000.0]
+special = [0, 4, -4, 480]
+
+[[state]]
+name = "scale"
+global = "B_80800290_fxdialog+16"
+type = "f32"
+range = [0.0, 4.0]
+special = [0.0, 1.0, 0.5, 2.0, 4.0]
+
+[[state]]
+name = "inverse_scale"
+global = "B_80800290_fxdialog+20"
+type = "f32"
+range = [0.0, 4.0]
+special = [0.0, 1.0, 0.5, 2.0, 0.25]
+
+[[state]]
+name = "word_6"
+global = "B_80800290_fxdialog+24"
+type = "u32"
+special = [0, 0xFFFFFFFF]
+
+[[state]]
+name = "word_7"
+global = "B_80800290_fxdialog+28"
+type = "u32"
+special = [0, 0xFFFFFFFF]
+
+[[function]]
+original = "fxdialog_entrypoint_0"
+rust = "DialogPictures::reset"
+inputs = []
+notes = "The reset: quarter origin 0, scale 1, origin 0; the inverse stays."
+
+[[function]]
+original = "fxdialog_entrypoint_1"
+rust = "DialogPictures::set_origin"
+inputs = [
+  { name = "x", type = "i32", range = [-2000.0, 2000.0], special = [0, 1, -1, 320, 0x1FFFFFFF] },
+  { name = "y", type = "i32", range = [-2000.0, 2000.0], special = [0, 1, -1, 240, 0x1FFFFFFF] },
+]
+notes = "The origin in pixels and in quarter pixels."
+
+[[function]]
+original = "fxdialog_entrypoint_2"
+rust = "DialogPictures::set_scale"
+inputs = [
+  { name = "scale", type = "f32", range = [-2.0, 4.0], special = [0.0, -0.0, 1.0, 0.5, 2.0, -1.0, 4.0] },
+]
+notes = "A scale above 0 is stored with its inverse; any other is ignored."
+
+[[function]]
+original = "fxdialog_entrypoint_3"
+rust = "draw_dialog_model"
+allow = ["func_800EFA4C"]
+inputs = [
+  { name = "gfx", type = "u32" },
+  { name = "width", type = "f32", range = [0.0, 600.0], special = [0.0, 24.0, 100.0] },
+  { name = "turns", type = "i32", range = [-4.0, 8.0], special = [0, 1, 2, 3, 4, -1] },
+  { name = "alpha", type = "i32", range = [0.0, 255.0], special = [0, 255] },
+]
+stubs = [
+  { callee = "func_801040D0", args = ["u32"], returns = "i32", value = "random" },
+  { callee = "func_800DFFA0", args = ["i32", "i32", "f32[3]"] },
+  { callee = "func_800DF41C", args = ["i32"] },
+  { callee = "func_800DF410", args = ["i32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800DF944", args = ["u32", "f32[3]", "f32", "f32", "f32[2]", "i32", "u32"] },
+]
+notes = "The dialog's frame model."
+
+[[function]]
+original = "fxdialog_entrypoint_4"
+rust = "draw_dialog_sprite"
+traps = "float_to_int"
+inputs = [
+  { name = "gfx", type = "u32" },
+  { name = "sprite", type = "i32", range = [0.0, 4000.0] },
+  { name = "frame", type = "i32", range = [0.0, 40.0] },
+  { name = "dx", type = "f32", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "dy", type = "f32", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "alpha", type = "i32", range = [0.0, 255.0], special = [0, 255] },
+  { name = "flip", type = "i32", range = "any", special = [0, 1, -1] },
+]
+stubs = [
+  { callee = "func_800E2554", args = ["f32", "f32"] },
+  { callee = "func_800E257C", args = ["i32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800E30E0", args = ["u32", "u32", "i32", "i32[2]"] },
+]
+notes = "A sprite frame at an offset, mirrored on demand."
