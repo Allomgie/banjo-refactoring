@@ -277,7 +277,10 @@ is relocated; such inputs become names of functions (I21). Tested by
 real and matches a Rust candidate on every case, a candidate without the
 clamp is caught, and a sweep runs every function of the port's overlay
 specifications (369 functions of 39 overlays, their special cases) at the
-link address and relocated with equal observations.
+link address and relocated with equal observations. The sweep groups the
+specifications by their own overlay and their further ones and relocates
+the further overlays too, one after another behind the relocated own one,
+so a function that calls into a further overlay is compared as well.
 
 **Function addresses as case data** (infrastructure step I21). A word that
 holds the address of a function of the build (a menu's handler, the loader
