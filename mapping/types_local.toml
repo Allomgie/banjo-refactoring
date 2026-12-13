@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 707, anonymous = 187, canonical = 451, cast_view = 18, kind_state = 7, layout = 3, local_data = 33, private = 1931, shared = 178 }
+counts = { alias = 707, anonymous = 187, canonical = 452, cast_view = 18, kind_state = 7, layout = 3, local_data = 33, private = 1930, shared = 178 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2979,7 +2979,7 @@ local = [
   { file = "src/overlays/gc/newoption.c", line = 1617, kind = "struct", size = 0x4, class = "anonymous", module = "bt_game::subsystems::ui::option_menu", basis = "no name; part of another definition or a variable" },
   { file = "src/overlays/gc/sectionDll.c", line = 7, name = "SectionRecord", kind = "struct", size = 0x6, class = "canonical", of = "MapRecord", module = "bt_game::world::manager::map_table", split_tu = true, basis = "types.toml" },
   { file = "src/overlays/gc/sectionDll.c", line = 11, name = "SectionFlagsRecord", kind = "struct", size = 0x6, class = "alias", of = "MapRecord", module = "bt_game::world::manager::map_table", split_tu = true, basis = "types.toml" },
-  { file = "src/overlays/gc/skyDll.c", line = 7, name = "SkyDef", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::scene::sky", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/gc/skyDll.c", line = 7, name = "SkyDef", kind = "struct", size = 0x10, class = "canonical", of = "SkyLayerRow", module = "bt_game::world::scene::sky", basis = "types.toml" },
   { file = "src/overlays/gc/skyDll.c", line = 14, name = "SkyPair", kind = "struct", size = 0x8, class = "private", module = "bt_game::world::scene::sky", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/skyDll.c", line = 18, name = "SkyState", kind = "struct", size = 0x140, class = "private", module = "bt_game::world::scene::sky", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/skyDll.c", line = 46, name = "SkyLayerRecord", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::scene::sky", basis = "no evidence that it views a shared type" },

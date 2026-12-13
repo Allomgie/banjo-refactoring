@@ -23061,16 +23061,6 @@ confidence = "medium"
 summary = "T3 fixed, 4b T20. The two models of a map. O2; O5: Q-4b1-6"
 
 [[type]]
-name = "SkyTable"
-module = "bt_game::world::scene"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "L7's sky table (`gl/sky`, `sky.md`). **Provisional declaration of wave 4b's step K0-D** (R-leaf, P4-04: Q-4dL7-7): the owner is 4d's leaf."
-
-[[type]]
 name = "FlareTable"
 module = "bt_game::world::scene"
 kind = "struct"
@@ -34569,3 +34559,37 @@ c_type = "f32[21][4]"
 rust_type = "Vec<[f32; 4]>"
 meaning = "The rows: the box size the pod gets for the player's form, scaled by the snowball's size for the snowball form."
 confidence = "medium"
+
+# Wave 4d, unit l7/sky: the sky table's types (the leaf `world::scene::sky`).
+# SkyTable replaces the provisional entry of 4b's step K0-D (module and summary).
+
+[[type]]
+name = "SkyTable"
+module = "bt_game::world::scene::sky"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/gc/skyDll.c:D_80800510_gcskyDll"]
+source = "decomp"
+confidence = "high"
+summary = "T3 fixed. The overlay's sky table (ROM content: 0x24-byte rows up to the row of map 0, the terminator, which is the answer for an unknown map), the field `Scene::sky_table`; read from the overlay's bytes by `SkyTable::from_bytes`."
+
+[[type]]
+name = "SkyRow"
+module = "bt_game::world::scene::sky"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "T2 fixed. A row of the sky table: the map (an `i16`, 0 for the terminator) and its two layers; the original keeps no struct for the row (its layers are `SkyDef` at +0x10 steps)."
+
+[[type]]
+name = "SkyLayerRow"
+module = "bt_game::world::scene::sky"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/gc/skyDll.c:SkyDef"]
+source = "decomp"
+confidence = "high"
+summary = "T1 fixed. One sky layer of a table row: the model id, the scale, the turn rate and the word that says whether the layer gets a second vertex set."

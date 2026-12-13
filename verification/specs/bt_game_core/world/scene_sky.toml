@@ -1,0 +1,180 @@
+# Harness specification for bt_game_core::world::scene::sky (plan l7/sky.md;
+# docs/VERIFICATION.md §4).
+#
+# overlays/gc/skyDll.c (overlay gcskyDll): the sky table's row lookup, the
+# sky's free, its load, the load of a map's layer textures and the question
+# whether the map has a sky.
+#
+# This file has no `overlay` key: every entry reads the overlay's table, so it
+# depends on the load address and runs only at the link address (the sweep of
+# relocated overlays loads one overlay only). The table (D_80800510_gcskyDll,
+# 1552 bytes of 0x24-byte rows up to the row of map 0) is ROM content: this
+# file declares it only as the cases' state (its first six rows, the sixth
+# being the terminator unless an earlier row is) and never holds its values;
+# the test's populate step draws the rows' maps, shapes the terminator and
+# picks the current map (tests/world_scene_sky.rs).
+#
+# The block D_80128770 is the sky's (4b-1's Sky, 0x140 bytes) and the functions'
+# first argument. Every callee of another module is a stub (R-reach): the
+# asset cache, the model's sections, vertex lists, mesh groups and effects,
+# textures and point buffers. The cache hands out one object per model id
+# (I18, keyed). The part selectors' setter (func_800BFCD0), the vector's clear
+# (func_800EFD24) and length (func_800EEF94) and mlAbsF run for real.
+# The bounds a model's vertex list answers (func_800B2198) are drawn in
+# the halfwords' range with the values beyond it as specials (the float
+# round trip and the trap of the extent's length, X1).
+
+module = "bt_game_core::world::scene::sky"
+tu = "overlays/gc/skyDll.c"
+overlays = ["gcskyDll"]
+verification = "snapshot"
+callees = "function"
+cases = 2000
+
+[[layout]]
+name = "SkyBlock"
+size = 0x140
+fields = [
+  { offset = 0x00, type = "ptr", name = "points0", points_to = "Handle", nullable = true },
+  { offset = 0x04, type = "ptr", name = "points1", points_to = "Handle", nullable = true },
+  { offset = 0x08, type = "ptr", name = "groups0", points_to = "Handle", nullable = true },
+  { offset = 0x0C, type = "ptr", name = "groups1", points_to = "Handle", nullable = true },
+  { offset = 0x10, type = "ptr", name = "model0", points_to = "Handle", nullable = true },
+  { offset = 0x14, type = "ptr", name = "model1", points_to = "Handle", nullable = true },
+  { offset = 0x18, type = "ptr", name = "textures0", points_to = "Handle", nullable = true },
+  { offset = 0x1C, type = "ptr", name = "textures1", points_to = "Handle", nullable = true },
+  { offset = 0x20, type = "ptr", name = "first_vertices0", points_to = "Handle", nullable = true },
+  { offset = 0x24, type = "ptr", name = "second_vertices0", points_to = "Handle", nullable = true },
+  { offset = 0x28, type = "ptr", name = "first_vertices1", points_to = "Handle", nullable = true },
+  { offset = 0x2C, type = "ptr", name = "second_vertices1", points_to = "Handle", nullable = true },
+  { offset = 0x30, type = "i32", name = "highest", range = [0.0, 59.0], special = [0, 1, 2, 58, 59] },
+  { offset = 0x34, type = "i32[59]", name = "values", range = "any", special = [0, 1, -1, 2147483647, -2147483648] },
+  { offset = 0x120, type = "f32", name = "turn_rate0", range = [-90.0, 90.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x124, type = "f32", name = "turn_rate1", range = [-90.0, 90.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x128, type = "f32", name = "scale0", range = [0.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x12C, type = "f32", name = "scale1", range = [0.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x130, type = "f32", name = "far", range = [10.0, 30000.0], special = [5.0, 29999.0] },
+  { offset = 0x134, type = "f32", name = "time", range = [0.0, 100000.0], special = [0.0, 1.0] },
+  { offset = 0x138, type = "i32", name = "vertex_set0", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x13C, type = "i32", name = "vertex_set1", range = [0.0, 1.0], special = [0, 1] },
+]
+
+# What a handle of the sky points to: an object of its own, which the
+# functions never read (they pass the pointers on).
+[[layout]]
+name = "Handle"
+size = 0x10
+fields = []
+
+# One row of D_80800510_gcskyDll (0x24 bytes): the map, then two layers at
+# +4 and +0x14 (model, +4 scale, +8 turn rate) and the second-vertex-set words
+# at +0x10 and +0x20. The bytes between are never read.
+[[layout]]
+name = "RowRec"
+size = 0x24
+fields = [
+  { offset = 0x00, type = "i16", name = "map", range = [0.0, 9.0], special = [0, 1] },
+  { offset = 0x04, type = "i16", name = "model0", range = [-32768.0, 32767.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x08, type = "f32", name = "scale0", range = [0.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x0C, type = "f32", name = "turn_rate0", range = [-90.0, 90.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x10, type = "i32", name = "second_vertex_set0", range = "any", special = [0, 1, 256, 65536, -1] },
+  { offset = 0x14, type = "i16", name = "model1", range = [-32768.0, 32767.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x18, type = "f32", name = "scale1", range = [0.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x1C, type = "f32", name = "turn_rate1", range = [-90.0, 90.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x20, type = "i32", name = "second_vertex_set1", range = "any", special = [0, 1, 256, 65536, -1] },
+]
+
+[[state]]
+name = "sky"
+global = "D_80128770"
+layout = "SkyBlock"
+
+[[state]]
+name = "rows"
+global = "D_80800510_gcskyDll"
+layout = "RowRec"
+count = 6
+
+# ---- functions ----
+
+[[function]]
+original = "func_80800000_gcskyDll"
+rust = "SkyTable::row"
+returns = "ptr"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 9.0], special = [0, 1, 9] },
+]
+notes = "The row's address, a reference into the rows' state block (the terminator row for an unknown map)."
+
+[[function]]
+original = "gcskyDll_entrypoint_0"
+rust = "free_sky_layers"
+allow = ["func_80800000_gcskyDll"]
+inputs = [
+  { name = "state", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = "random" },
+  { callee = "func_800DBFD8", args = ["ptr"] },
+  { callee = "_glidmake_entrypoint_4", args = ["ptr"] },
+  { callee = "_dbtex_entrypoint_1", args = ["ptr"] },
+  { callee = "func_800B23E0", args = ["ptr"] },
+  { callee = "func_800D70F8", args = ["i32", "i32"] },
+  { callee = "func_800D721C", args = ["i32", "i32"] },
+  { callee = "func_800D6CEC", args = ["i32"] },
+]
+notes = "The block is the sky of D_80128770; the current map comes from the populate step."
+
+[[function]]
+original = "gcskyDll_entrypoint_1"
+rust = "load_sky_layers"
+traps = "float_to_int"
+allow = ["func_80800000_gcskyDll", "func_800BFCD0", "func_800EFD24", "func_800EEF94", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "state", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = "random" },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Handle*", per_arg = 0, count = 2, keyed = true } },
+  { callee = "func_800B27FC", args = ["ptr"], returns = "ptr", object = { type = "Handle*" } },
+  { callee = "_dbtex_entrypoint_0", args = ["ptr"], returns = "ptr", object = { type = "Handle*", nullable = true } },
+  { callee = "func_800D70D0", args = ["i32"] },
+  { callee = "func_800D71F4", args = ["i32"] },
+  { callee = "func_800B274C", args = ["ptr"], returns = "ptr", object = { type = "Handle*", nullable = true } },
+  { callee = "_glidmake_entrypoint_5", args = ["i32", "i32"], returns = "ptr", object = { type = "Handle*", per_arg = 0, count = 2, keyed = true } },
+  { callee = "_idworldmake_entrypoint_0", args = ["ptr", "i32"] },
+  { callee = "func_800DBFF8", args = [], returns = "ptr", object = "Handle*" },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = { type = "Handle*" } },
+  { callee = "func_800B2198", args = ["ptr", { out = "i32[3]", range = [-40000.0, 40000.0], special = [0, 1, -1, 32767, -32768, 1000000000, -1000000000, 2000000000, 2147483647, -2147483648] }, { out = "i32[3]", range = [-40000.0, 40000.0], special = [0, 1, -1, 32767, -32768, 1000000000, -1000000000, 2000000000, 2147483647, -2147483648] }] },
+  { callee = "func_800D5B24", args = [] },
+  { callee = "func_800B2400", args = ["ptr", "i32"], returns = "ptr", object = { type = "Handle*", nullable = true } },
+]
+notes = "Also covers the far distance (the extent's length, X1): bounds beyond the halfwords' range are specials."
+
+[[function]]
+original = "gcskyDll_entrypoint_2"
+rust = "load_sky_layer_textures"
+allow = ["func_80800000_gcskyDll"]
+inputs = [
+  { name = "state", type = "ptr" },
+  { name = "map", type = "i32", range = [0.0, 9.0], special = [0, 1, 9] },
+]
+stubs = [
+  { callee = "func_800D5B24", args = [] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "Handle*", per_arg = 0, count = 2, keyed = true } },
+  { callee = "func_800B27FC", args = ["ptr"], returns = "ptr", object = { type = "Handle*" } },
+  { callee = "_dbtex_entrypoint_0", args = ["ptr"], returns = "ptr", object = { type = "Handle*", nullable = true } },
+]
+
+[[function]]
+original = "gcskyDll_entrypoint_3"
+rust = "map_has_sky"
+returns = "i32"
+allow = ["func_80800000_gcskyDll"]
+inputs = [
+  { name = "state", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = "random" },
+]
+notes = "G-L7-14: always 1; the current map comes from the populate step. The original takes no argument: the pointer to the sky block is passed in an unused register so that the driver runs the populate step (it skips entries without inputs); the adapter ignores it."

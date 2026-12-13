@@ -49,6 +49,8 @@ pub mod props;
 pub mod sky;
 pub mod sky_layers;
 
+pub use sky::SkyTable;
+
 /// T1 \[fixed, 4b T18; the constants preferred\]. One of the seven lists a
 /// frame's props are drawn from. \[O2\]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -106,11 +108,6 @@ pub enum MapLayer {
 impl MapLayer {
     pub const ALL: [MapLayer; 2] = [MapLayer::Opaque, MapLayer::Translucent];
 }
-
-/// L7's sky table (`gl/sky`, `sky.md`). **Provisional declaration of wave
-/// 4b's step K0-D** (R-leaf, P4-04: Q-4dL7-7): the owner is 4d's leaf.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct SkyTable {}
 
 /// L7's lens-flare table (`ch/lensflare`, `lens_flare.md`). **Provisional
 /// declaration of wave 4b's step K0-D** (R-leaf, P4-04: Q-4dL7-7): the owner

@@ -17705,10 +17705,10 @@ summary = "Sky data and setup for the sky manager: a per-map table (36-byte reco
 confidence = "high"
 evidence = "func_80800000_gcskyDll scans D_80800510 (stride 0x24, s16 map id, 0 terminator) and is keyed by func_800EA05C (current map). entrypoints 0/1/2 are called only by core2/1E995C0 (the sky manager, mapped to bt_game::world::scene, merge_with gc/skyDll); entrypoint_1 loads up to 2 layer models (1EAF950 func_800D674C), textures (_dbtex), vertex instances (_glidmake/_idworldmake when the model has them), computes the extent from model bounds (1E8A670 func_800B2198) and stores per-layer scale/rotation; entrypoint_3 is called by ch/lensflare."
 merge_with = ["core2/1E995C0.c"]
-rust_notes = "The table becomes a const [SkyDef] keyed by MapId (or part of level data in bt_assets::level). Load/free become Sky::load(map)/drop; the 60-word dirty flag reset and texture reload for double buffering go away. Note entrypoint_3 compares the returned record pointer with 0, so it is always true unless the lookup returns the terminator pointer (it returns local_1, never NULL) - check before porting the 'has sky' semantics."
+rust_notes = "The table becomes a const [SkyDef] keyed by MapId (or part of level data in bt_assets::level). Load/free become Sky::load(map)/drop; the 60-word dirty flag reset and texture reload for double buffering go away. Note entrypoint_3 compares the returned record pointer with 0, so it is always true unless the lookup returns the terminator pointer (it returns local_1, never NULL) - check before porting the 'has sky' semantics. Ported (wave 4d, l7/sky) in `world::scene::sky`: `SkyTable` (the ROM table, read from the overlay's bytes; `row` returns the terminator row for an unknown map), `free_sky_layers`, `load_sky_layers`, `load_sky_layer_textures` and `map_has_sky` over the leaf's narrow `SkyServices`; `map_has_sky` is always true (G-L7-14, reproduced); spec `scene_sky.toml`."
 asm_only = []
 open_questions = "func_80800000 never returns NULL (it returns the terminator record), so gcskyDll_entrypoint_3 always returns 1 in the matching code; verify whether that is intended. Meaning of the record fields at +8/+0xC (height scale vs rotation) follows the core sky summary."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
