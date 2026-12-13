@@ -21326,11 +21326,11 @@ summary = "Keep-out volume service for actors: for a sphere, cylinder or box aro
 confidence = "high"
 evidence = "About 60 ch callers (aliendad, boggy, bottles family, heggy, honeyb, klungo, statueboss, weldar, ...), almost all talking NPCs, plus ch/deflect. Bitmask param: 2 = players (func_800F4F34/4EC8/4E5C in 1ECE0B0), 4 = camera (func_800A52E0/5298 in 1E7EAB0 plcamera facade), 8 = eggs (_sueggmisc_entrypoint_0) and 0x10 = actor 0x27A, both via cube prop storage func_800E9E88/9EB4 (1EC2FD0) and the cube list func_800BE3F8 (1E96E60); deflected props get message 5 (func_8010108C). entrypoint_4 calls func_800F7700 on players that pass func_80800630."
 merge_with = ["overlays/ch/deflect.c"]
-rust_notes = "One `DeflectVolume { shape: Sphere|Cylinder|Box, mask: DeflectMask }` with a `deflect(&mut World) -> DeflectMask` method. The static B_80801020 (cube list + caught-player list) becomes a returned struct, so entrypoint_4 takes the result of the first call instead of reading a global."
+rust_notes = "One `DeflectVolume { shape: Sphere|Cylinder|Box, mask: DeflectMask }` with a `deflect(&mut World) -> DeflectMask` method. The static B_80801020 (cube list + caught-player list) becomes a returned struct, so entrypoint_4 takes the result of the first call instead of reading a global. Ported by wave 4d's l9/deflect as `subsystems::physics::deflect`: `KeepOutVolume` (named Volume in the plan) and `KeepOutMask`, the free functions `keep_out_of_sphere`, `keep_out_of_cylinder`, `keep_out_of_box`, `keep_out_of_turned_box` and `push_caught_players`, one walk over the cubes' props for the six originals; the caught list stays state (`Physics::deflect`, `KeepOut`) because the callers ask entry 4 apart from the keep-out; the callees of other units are the narrow trait `DeflectWorld`."
 asm_only = []
 open_questions = "Which actor is 0x27A (a non-egg projectile deflected like eggs: Clockwork Kazooie, a grenade?). sudeflect_entrypoint_2 (box shape) has no decompiled callers; who uses it?"
 asm_review_note = "sudeflect_entrypoint_2 = the axis-aligned box variant (two corners; players via func_800F4D18, eggs and 0x27A, no camera push). func_80800940 = the 0x27A deflect for the sphere/cylinder shape (radius+40, message 5). Module unchanged; both asm guesses confirmed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

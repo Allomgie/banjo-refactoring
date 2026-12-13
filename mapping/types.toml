@@ -22457,16 +22457,6 @@ confidence = "medium"
 summary = "T6 fixed. A focus slot (12 bytes)."
 
 [[type]]
-name = "KeepOut"
-module = "bt_game::subsystems::physics"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The provisional record of 4d L9 `deflect`: the keep-out volumes (`deflect.md`, T30). **Provisional declaration of wave 4b's step K0-D** (R-field, P4-05): the owner is 4d's leaf, which completes it."
-
-[[type]]
 name = "Physics"
 module = "bt_game::subsystems::physics"
 kind = "struct"
@@ -34163,3 +34153,58 @@ rust_type = "i16"
 meaning = "The scripts asset's id (0: the level has none)."
 confidence = "high"
 evidence = "_glsplineDll_entrypoint_2 loads the asset through func_800D674C when it is not 0."
+
+# Wave 4d, unit l9/deflect (worker w4): the keep-out's state and its two value types. `KeepOut` completes the
+# provisional entry of wave 4b's step K0-D (module and fields).
+
+[[type]]
+name = "KeepOut"
+module = "bt_game::subsystems::physics::deflect"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["B_80801020_sudeflect"]
+source = "decomp"
+confidence = "high"
+summary = "What the last keep-out call remembers (Physics::deflect, deflect.md T30): the players it pushed, in slot order, and their count (words 1 to 9 of B_80801020; word 0, the list of cubes, lives only during a call and is 0 after the first three entries, so the port keeps it local). The entries from the count on are older calls' and stay."
+fields_note = "The offsets are from B_80801020 (the lowest global); the bytes after word 9 have no reader."
+
+[[type.field]]
+offset = 0x4
+name = "caught"
+c_name = "B_80801020 words 1 to 8"
+c_type = "s32[8]"
+rust_type = "[PlayerSlot; 8]"
+meaning = "the player slots the last keep-out pushed, in slot order; only the first caught_count are valid"
+confidence = "high"
+evidence = "deflect.c sudeflect_entrypoint_0, _1, _2, _3, _4"
+
+[[type.field]]
+offset = 0x24
+name = "caught_count"
+c_name = "B_80801020 word 9"
+c_type = "s32"
+rust_type = "i32"
+meaning = "how many of caught are valid; reset to 0 by every keep-out entry before its pushes"
+confidence = "high"
+evidence = "deflect.c sudeflect_entrypoint_0, _1, _2, _3, _4"
+
+[[type]]
+name = "KeepOutMask"
+module = "bt_game::subsystems::physics::deflect"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What a keep-out keeps out (deflect.md T31): the sum of bit 2 (the players in play), bit 4 (the main camera; not for the box), bit 8 (the eggs) and bit 0x10 (the actors of marker kind 0x27A, whose name is provisional); the result of a keep-out is the mask of the parts that hit something."
+
+[[type]]
+name = "KeepOutVolume"
+module = "bt_game::subsystems::physics::deflect"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The three volumes of the keep-out (deflect.md T32, named Volume there): a sphere (centre, offset, radius), a cylinder (centre, top, bottom, radius) or a box (two corners), with the test the walks over the cubes' props make."

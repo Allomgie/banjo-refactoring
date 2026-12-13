@@ -14,7 +14,7 @@
 //! Original globals: `D_80132DD8` is [`Physics::carry`], `D_8012C020` is
 //! [`Physics::attachments`], `D_80136F20` to `D_80136F4F` are
 //! [`Physics::last_step`]. The records of 4d's leaves ([`BounceSpawner`],
-//! [`KeepOut`]) are provisional.
+//! [`KeepOut`]) are the leaves'.
 
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::components::SurfaceAttachmentId;
@@ -69,11 +69,9 @@ pub struct CarrySlot {
 /// K0-D (R-field, P4-05).
 pub use bounce::BounceSpawner;
 
-/// The provisional record of 4d L9 `deflect`: the keep-out volumes
-/// (`deflect.md`, T30). **Provisional declaration of wave 4b's step K0-D**
-/// (R-field, P4-05): the owner is 4d's leaf, which completes it.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct KeepOut {}
+/// What the keep-out remembers (`deflect.md`, T30): the owner is 4d's leaf [`deflect`], which completed
+/// the provisional declaration of wave 4b's step K0-D (R-field, P4-05).
+pub use deflect::KeepOut;
 
 /// S7. The state of `subsystems::physics`: the carry slots, the surface
 /// attachments and the move steps' state, with the two leaf records of 4d's

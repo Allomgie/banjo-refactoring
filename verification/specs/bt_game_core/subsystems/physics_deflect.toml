@@ -1,0 +1,407 @@
+# Harness specification for bt_game_core::subsystems::physics::deflect (docs/VERIFICATION.md §4;
+# plan `l9/deflect.md`, wave 4d).
+#
+# overlays/su/deflect.c (overlay sudeflect): the keep-out volume around an actor.
+#
+#   sudeflect_entrypoint_0   keep_out_of_sphere        a sphere (centre, y offset, radius, mask)
+#   sudeflect_entrypoint_1   keep_out_of_cylinder      a cylinder (centre, top, bottom, radius, mask)
+#   sudeflect_entrypoint_2   keep_out_of_box           a box (two corners, mask; no camera)
+#   sudeflect_entrypoint_3   keep_out_of_turned_box    the players out of a turned box (mask bit 2 only)
+#   sudeflect_entrypoint_4   push_caught_players       pushes the players of the last call
+#
+# The six walks over the cubes' props (func_808006A4, _808007F4, _80800940, _80800A98, _80800BEC,
+# _80800D14), the players' test func_80800630 and the shapes' tests func_80800E44 and func_80800ECC
+# are private to the port (one walk, `may_push`, `KeepOutVolume::holds`); they run in the original's TU and
+# are compared through the entries that reach them.
+#
+# The state is B_80801020 (words 1 to 9: the players the last call caught and their count; word 0,
+# the list of cubes, is 0 between calls and is written 0 by the first three entries), the pointer to
+# the actor vector (D_80136EE0) and the pointer to the pool of cube props (D_80132DB4). The scene of
+# a case is the oracle test's, built as the area hits' is (collision_volumes_area.toml): up to four
+# actors in the vector, up to five markers (the kinds are drawn so that the actors of kind 0x27A and
+# the eggs' markers come up), props in the pool (the elements 1 to 10, some without the marker bit)
+# and up to three cubes with their ranges, which the stub of the cube search lists.
+#
+# Stubs (R-reach, R-7.4): the player in play func_800F6438, the four pushes of the players
+# (func_800F4F34 sphere, func_800F4EC8 cylinder, func_800F4D18 box, func_800F4E5C turned box; each
+# answers whether it pushed, which the keep-out tests), the camera's two deflections (func_800A52E0,
+# func_800A5298), the cube search func_800BE3F8, the egg test _sueggmisc_entrypoint_0, the message
+# func_8010108C, and for the push of the caught players func_800F6720, func_800F5410, func_800F52B8
+# and func_800F7700. The actor of a marker (func_80106790), the props of a cube's range
+# (func_800E9E88, func_800E9EB4) and the two vector helpers of the sphere's and the circle's tests
+# run for real.
+#
+# The domain: a caught list holds at most eight players (the callers' loops); the first three
+# entries fill it from the start, so no case overflows it.
+#
+# Verification kind: snapshot (R-6.5); confirmed: the functions read the actors, markers, props and
+# the caught list, write the caught list and its count, and call stubs.
+
+module = "bt_game_core::subsystems::physics::deflect"
+tu = "overlays/su/deflect.c"
+overlay = "sudeflect"
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+# ---- layouts ----
+
+# B_80801020: the list of cubes (word 0; 0 between calls), the eight players of the last call and
+# their count (word 9). The bytes after word 9 have no reader.
+[[layout]]
+name = "KeepOutWords"
+size = 0x28
+fields = [
+  { offset = 0x00, type = "u32", name = "cube_list", range = [0.0, 0.0] },
+  { offset = 0x04, type = "i32", name = "caught_0", range = [0.0, 7.0] },
+  { offset = 0x08, type = "i32", name = "caught_1", range = [0.0, 7.0] },
+  { offset = 0x0C, type = "i32", name = "caught_2", range = [0.0, 7.0] },
+  { offset = 0x10, type = "i32", name = "caught_3", range = [0.0, 7.0] },
+  { offset = 0x14, type = "i32", name = "caught_4", range = [0.0, 7.0] },
+  { offset = 0x18, type = "i32", name = "caught_5", range = [0.0, 7.0] },
+  { offset = 0x1C, type = "i32", name = "caught_6", range = [0.0, 7.0] },
+  { offset = 0x20, type = "i32", name = "caught_7", range = [0.0, 7.0] },
+  { offset = 0x24, type = "i32", name = "caught_count", range = [0.0, 8.0], special = [0, 1, 2, 7, 8] },
+]
+
+# A point or a corner the entries get by pointer.
+[[layout]]
+name = "Vec3F"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+]
+
+# The centre of the edge cases: the origin.
+[[layout]]
+name = "Origin"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [0.0, 0.0] },
+]
+
+# The lower corner of the edge cases' box.
+[[layout]]
+name = "LowCorner"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [-10.0, -10.0] },
+]
+
+# The upper corner of the edge cases' box.
+[[layout]]
+name = "HighCorner"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "components", range = [10.0, 10.0] },
+]
+
+# A marker (0x30 bytes): the actor's index (+0x1A, bits 15 to 5) and the packed kind word (+0x24:
+# the kind in its top ten bits); the oracle test draws the kinds from a small set.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x1A, type = "u16", name = "actor_slot" },
+  { offset = 0x24, type = "u32", name = "kind_word", special = [0, 0x400000, 0x9E800000, 0xFFC00000] },
+]
+
+# A cube: its prop range in the last two halfwords (the first element and the count).
+[[layout]]
+name = "Cube"
+size = 0x8
+fields = [
+  { offset = 0x4, type = "i16", name = "prop_start" },
+  { offset = 0x6, type = "i16", name = "prop_count" },
+]
+
+# What func_800BE3F8 hands out: the cubes, ended by NULL.
+[[layout]]
+name = "CubeList"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "ptr", name = "cube_0" },
+  { offset = 0x4, type = "ptr", name = "cube_1" },
+  { offset = 0x8, type = "ptr", name = "cube_2" },
+  { offset = 0xC, type = "ptr", name = "cube_3" },
+]
+
+# D_80136EE0: the pointer to the actor vector (core2/vector.c).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The vector with room for 4 actors; the fields of an actor the keep-out reads: the position (+0x04)
+# and the lifecycle word (+0x64, bit 17 marks the actor for deletion).
+[[layout]]
+name = "ActorVector"
+size = 0x290
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x14, type = "f32[3]", name = "position_0" },
+  { offset = 0x74, type = "u32", name = "lifecycle_0" },
+  { offset = 0xB0, type = "f32[3]", name = "position_1" },
+  { offset = 0x110, type = "u32", name = "lifecycle_1" },
+  { offset = 0x14C, type = "f32[3]", name = "position_2" },
+  { offset = 0x1AC, type = "u32", name = "lifecycle_2" },
+  { offset = 0x1E8, type = "f32[3]", name = "position_3" },
+  { offset = 0x248, type = "u32", name = "lifecycle_3" },
+]
+
+# D_80132DB4: the pointer to the pool of cube props (run pool of 12-byte elements behind a header of
+# 4 bytes: the element size and the capacity).
+[[layout]]
+name = "PoolRef"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "PropPool" },
+]
+
+[[layout]]
+name = "PropPool"
+size = 136
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [12.0, 12.0] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [11.0, 11.0] },
+  { offset = 0x10, type = "ptr", name = "marker_1" },
+  { offset = 0x18, type = "u32", name = "flags_1", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x1C, type = "ptr", name = "marker_2" },
+  { offset = 0x24, type = "u32", name = "flags_2", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x28, type = "ptr", name = "marker_3" },
+  { offset = 0x30, type = "u32", name = "flags_3", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x34, type = "ptr", name = "marker_4" },
+  { offset = 0x3C, type = "u32", name = "flags_4", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x40, type = "ptr", name = "marker_5" },
+  { offset = 0x48, type = "u32", name = "flags_5", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x4C, type = "ptr", name = "marker_6" },
+  { offset = 0x54, type = "u32", name = "flags_6", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x58, type = "ptr", name = "marker_7" },
+  { offset = 0x60, type = "u32", name = "flags_7", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x64, type = "ptr", name = "marker_8" },
+  { offset = 0x6C, type = "u32", name = "flags_8", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x70, type = "ptr", name = "marker_9" },
+  { offset = 0x78, type = "u32", name = "flags_9", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+  { offset = 0x7C, type = "ptr", name = "marker_10" },
+  { offset = 0x84, type = "u32", name = "flags_10", special = [0x11, 0x10, 0x01, 0x1F, 0] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "keep_out"
+global = "B_80801020_sudeflect"
+layout = "KeepOutWords"
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "props"
+global = "D_80132DB4"
+layout = "PoolRef"
+
+# ---- functions ----
+
+# The sphere. The masks the callers pass (2, 4, 0xA, 0xE, 0x1C, 0x1E) and every bit alone.
+[[function]]
+original = "sudeflect_entrypoint_0"
+rust = "keep_out_of_sphere"
+returns = "i32"
+inputs = [
+  { name = "center", type = "Vec3F*" },
+  { name = "y_offset", type = "f32", range = [-20.0, 20.0], special = [0.0, 1.0, -1.0] },
+  { name = "radius", type = "f32", range = [0.0, 60.0], special = [0.0, 1.0, 10.0] },
+  { name = "mask", type = "i32", range = [0.0, 31.0], special = [2, 4, 8, 16, 10, 14, 28, 30, 0, 1, 3, 6, 12, 18, 24, 31] },
+]
+allow = ["func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800E9E88", "func_800E9EB4", "func_800B42A0", "func_800B39D0", "func_800EE7F8", "func_800F0008", "func_800F0064", "func_800EEB9C", "func_800EF934", "func_800EFA4C", "func_800EF04C", "func_800EF2A0", "func_800EFB24", "func_800EEAA4", "func_800EEF94", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800F10B4", "mlAbsF", "sqrtf", "func_800EEFD4", "func_800EFC7C", "func_800EF3DC", "func_800EEFFC", "func_800EFB58", "func_800EF410", "func_800EFCD8", "func_800EF030", "func_800EF080", "func_800EFA6C", "func_800EFA88", "func_800EFA98"]
+stubs = [
+  { callee = "func_800BE3F8", args = ["f32[3]"], returns = "ptr" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F4F34", args = ["i32", "f32[3]", "f32", "f32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800A52E0", args = ["f32[3]", "f32", "f32"] },
+  { callee = "_sueggmisc_entrypoint_0", args = ["ptr"], returns = "i32", value = "random_bool", per_call = 32 },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"] },
+]
+notes = "Pushes the players in play out of the sphere (those the push moved are remembered), deflects the camera, then the eggs and the actors of marker kind 0x27A inside it (margins 38 and 40)."
+
+# The sphere's edges: the centre at the origin, the radius 10 and the offset 3 (integers, so the
+# test's equality is exact); the actors stand at the edge of the egg margin (38) and of the other (40).
+[[function]]
+original = "sudeflect_entrypoint_0"
+rust = "keep_out_of_sphere"
+returns = "i32"
+inputs = [
+  { name = "center", type = "Origin*" },
+  { name = "y_offset", type = "f32", range = [3.0, 3.0] },
+  { name = "radius", type = "f32", range = [10.0, 10.0] },
+  { name = "mask", type = "i32", range = [24.0, 24.0], special = [24, 8, 16] },
+]
+allow = ["func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800E9E88", "func_800E9EB4", "func_800B42A0", "func_800B39D0", "func_800EE7F8", "func_800F0008", "func_800F0064", "func_800EEB9C", "func_800EF934", "func_800EFA4C", "func_800EF04C", "func_800EF2A0", "func_800EFB24", "func_800EEAA4", "func_800EEF94", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800F10B4", "mlAbsF", "sqrtf", "func_800EEFD4", "func_800EFC7C", "func_800EF3DC", "func_800EEFFC", "func_800EFB58", "func_800EF410", "func_800EFCD8", "func_800EF030", "func_800EF080", "func_800EFA6C", "func_800EFA88", "func_800EFA98"]
+stubs = [
+  { callee = "func_800BE3F8", args = ["f32[3]"], returns = "ptr" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F4F34", args = ["i32", "f32[3]", "f32", "f32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800A52E0", args = ["f32[3]", "f32", "f32"] },
+  { callee = "_sueggmisc_entrypoint_0", args = ["ptr"], returns = "i32", value = "random_bool", per_call = 32 },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"] },
+]
+notes = "EDGE: the actors stand on the sphere's edges: the distance exactly the sum of the radii (a hit), one more and one less."
+
+# The cylinder.
+[[function]]
+original = "sudeflect_entrypoint_1"
+rust = "keep_out_of_cylinder"
+returns = "i32"
+inputs = [
+  { name = "center", type = "Vec3F*" },
+  { name = "y_max", type = "f32", range = [-20.0, 60.0], special = [0.0, 1.0, -1.0] },
+  { name = "y_min", type = "f32", range = [-60.0, 20.0], special = [0.0, 1.0, -1.0] },
+  { name = "radius", type = "f32", range = [0.0, 60.0], special = [0.0, 1.0, 10.0] },
+  { name = "mask", type = "i32", range = [0.0, 31.0], special = [2, 4, 8, 16, 10, 14, 28, 30, 0, 1, 3, 6, 12, 18, 24, 31] },
+]
+allow = ["func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800E9E88", "func_800E9EB4", "func_800B42A0", "func_800B39D0", "func_800EE7F8", "func_800F0008", "func_800F0064", "func_800EEB9C", "func_800EF934", "func_800EFA4C", "func_800EF04C", "func_800EF2A0", "func_800EFB24", "func_800EEAA4", "func_800EEF94", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800F10B4", "mlAbsF", "sqrtf", "func_800EEFD4", "func_800EFC7C", "func_800EF3DC", "func_800EEFFC", "func_800EFB58", "func_800EF410", "func_800EFCD8", "func_800EF030", "func_800EF080", "func_800EFA6C", "func_800EFA88", "func_800EFA98"]
+stubs = [
+  { callee = "func_800BE3F8", args = ["f32[3]"], returns = "ptr" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F4EC8", args = ["i32", "f32[3]", "f32", "f32", "f32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800A5298", args = ["f32[3]", "f32", "f32", "f32"] },
+  { callee = "_sueggmisc_entrypoint_0", args = ["ptr"], returns = "i32", value = "random_bool", per_call = 32 },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"] },
+]
+notes = "As the sphere's, with the cylinder's pushes and camera call; the height band and the circle."
+
+# The cylinder's edges: the centre at the origin, the band from 20 down to -20 and the radius 10.
+[[function]]
+original = "sudeflect_entrypoint_1"
+rust = "keep_out_of_cylinder"
+returns = "i32"
+inputs = [
+  { name = "center", type = "Origin*" },
+  { name = "y_max", type = "f32", range = [20.0, 20.0] },
+  { name = "y_min", type = "f32", range = [-20.0, -20.0] },
+  { name = "radius", type = "f32", range = [10.0, 10.0] },
+  { name = "mask", type = "i32", range = [24.0, 24.0], special = [24, 8, 16] },
+]
+allow = ["func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800E9E88", "func_800E9EB4", "func_800B42A0", "func_800B39D0", "func_800EE7F8", "func_800F0008", "func_800F0064", "func_800EEB9C", "func_800EF934", "func_800EFA4C", "func_800EF04C", "func_800EF2A0", "func_800EFB24", "func_800EEAA4", "func_800EEF94", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800F10B4", "mlAbsF", "sqrtf", "func_800EEFD4", "func_800EFC7C", "func_800EF3DC", "func_800EEFFC", "func_800EFB58", "func_800EF410", "func_800EFCD8", "func_800EF030", "func_800EF080", "func_800EFA6C", "func_800EFA88", "func_800EFA98"]
+stubs = [
+  { callee = "func_800BE3F8", args = ["f32[3]"], returns = "ptr" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F4EC8", args = ["i32", "f32[3]", "f32", "f32", "f32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800A5298", args = ["f32[3]", "f32", "f32", "f32"] },
+  { callee = "_sueggmisc_entrypoint_0", args = ["ptr"], returns = "i32", value = "random_bool", per_call = 32 },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"] },
+]
+notes = "EDGE: the actors stand on the band's edges (dy exactly the top plus the margin, the bottom minus it) and the circle's (strict)."
+
+# The box (no camera).
+[[function]]
+original = "sudeflect_entrypoint_2"
+rust = "keep_out_of_box"
+returns = "i32"
+inputs = [
+  { name = "box_min", type = "Vec3F*" },
+  { name = "box_max", type = "Vec3F*" },
+  { name = "mask", type = "i32", range = [0.0, 31.0], special = [2, 4, 8, 16, 10, 14, 28, 30, 0, 1, 3, 6, 12, 18, 24, 31] },
+]
+allow = ["func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800E9E88", "func_800E9EB4", "func_800B42A0", "func_800B39D0", "func_800EE7F8", "func_800F0008", "func_800F0064", "func_800EEB9C", "func_800EF934", "func_800EFA4C", "func_800EF04C", "func_800EF2A0", "func_800EFB24", "func_800EEAA4", "func_800EEF94", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800F10B4", "mlAbsF", "sqrtf", "func_800EEFD4", "func_800EFC7C", "func_800EF3DC", "func_800EEFFC", "func_800EFB58", "func_800EF410", "func_800EFCD8", "func_800EF030", "func_800EF080", "func_800EFA6C", "func_800EFA88", "func_800EFA98"]
+stubs = [
+  { callee = "func_800BE3F8", args = ["f32[3]"], returns = "ptr" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F4D18", args = ["i32", "f32[3]", "f32[3]"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "_sueggmisc_entrypoint_0", args = ["ptr"], returns = "i32", value = "random_bool", per_call = 32 },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"] },
+]
+notes = "As the sphere's but the centre is the middle of the corners (a local) and there is no camera call (mask bit 4 is not read)."
+
+# The box's faces: the corners at -10 and 10 on every axis.
+[[function]]
+original = "sudeflect_entrypoint_2"
+rust = "keep_out_of_box"
+returns = "i32"
+inputs = [
+  { name = "box_min", type = "LowCorner*" },
+  { name = "box_max", type = "HighCorner*" },
+  { name = "mask", type = "i32", range = [24.0, 24.0], special = [24, 8, 16] },
+]
+allow = ["func_80106790", "vector_at", "vector_size", "func_801067C4", "func_8010682C", "func_800E9E88", "func_800E9EB4", "func_800B42A0", "func_800B39D0", "func_800EE7F8", "func_800F0008", "func_800F0064", "func_800EEB9C", "func_800EF934", "func_800EFA4C", "func_800EF04C", "func_800EF2A0", "func_800EFB24", "func_800EEAA4", "func_800EEF94", "func_800EF334", "func_800EF368", "func_800EFA20", "func_800F10B4", "mlAbsF", "sqrtf", "func_800EEFD4", "func_800EFC7C", "func_800EF3DC", "func_800EEFFC", "func_800EFB58", "func_800EF410", "func_800EFCD8", "func_800EF030", "func_800EF080", "func_800EFA6C", "func_800EFA88", "func_800EFA98"]
+stubs = [
+  { callee = "func_800BE3F8", args = ["f32[3]"], returns = "ptr" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F4D18", args = ["i32", "f32[3]", "f32[3]"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "_sueggmisc_entrypoint_0", args = ["ptr"], returns = "i32", value = "random_bool", per_call = 32 },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"] },
+]
+notes = "EDGE: the actors stand on the faces (equality excludes, one inside includes)."
+
+# The turned box: the players only.
+[[function]]
+original = "sudeflect_entrypoint_3"
+rust = "keep_out_of_turned_box"
+returns = "i32"
+inputs = [
+  { name = "position", type = "Vec3F*" },
+  { name = "rotation", type = "Vec3F*" },
+  { name = "box_min", type = "Vec3F*" },
+  { name = "box_max", type = "Vec3F*" },
+  { name = "mask", type = "i32", range = [0.0, 31.0], special = [2, 0, 1, 3, 4, 6, 8, 10, 16, 31] },
+]
+stubs = [
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F4E5C", args = ["i32", "f32[3]", "f32[3]", "f32[3]", "f32[3]"], returns = "i32", value = "random_bool", per_call = 8 },
+]
+notes = "Only mask bit 2 is read; the cube list's word is not touched."
+
+# The push of the caught players: the states of the first-person family and the others.
+[[function]]
+original = "sudeflect_entrypoint_4"
+rust = "push_caught_players"
+inputs = [
+  { name = "kind", type = "i32", range = [0.0, 20.0], special = [9, 0, 1] },
+  { name = "from", type = "Vec3F*" },
+]
+stubs = [
+  { callee = "func_800F6720", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random", per_call = 8 },
+  { callee = "func_800F52B8", args = ["i32", "i32"], returns = "i32", value = "random", per_call = 8 },
+  { callee = "func_800F7700", args = ["i32", "i32", "f32[3]"] },
+]
+notes = "Per caught player: pushed when it is in the first-person family, is the clockwork Kazooie (0x11) or attacks with 1 or 0xB."
+
+# The same with the transformation 0x11 and the attacks 1 and 0xB in turn.
+[[function]]
+original = "sudeflect_entrypoint_4"
+rust = "push_caught_players"
+inputs = [
+  { name = "kind", type = "i32", range = [9.0, 9.0], special = [9] },
+  { name = "from", type = "Vec3F*" },
+]
+stubs = [
+  { callee = "func_800F6720", args = ["i32"], returns = "i32", values = [0] },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", values = [17, 0, 17, 16, 18, 0, 17, 3] },
+  { callee = "func_800F52B8", args = ["i32", "i32"], returns = "i32", values = [1, 11, 0, 2, 10, 12, 1, 11] },
+  { callee = "func_800F7700", args = ["i32", "i32", "f32[3]"] },
+]
+notes = "The transformation 0x11 and the attacks 1 and 0xB let the push happen; their neighbours do not."
+
+[[function]]
+original = "sudeflect_entrypoint_4"
+rust = "push_caught_players"
+inputs = [
+  { name = "kind", type = "i32", range = [9.0, 9.0], special = [9] },
+  { name = "from", type = "Vec3F*" },
+]
+stubs = [
+  { callee = "func_800F6720", args = ["i32"], returns = "i32", values = [0, 1, 0, 0, 1, 0, 0, 0] },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", values = [3] },
+  { callee = "func_800F52B8", args = ["i32", "i32"], returns = "i32", values = [1, 11, 0, 7] },
+  { callee = "func_800F7700", args = ["i32", "i32", "f32[3]"] },
+]
+notes = "The first-person family's test first; the attacks 1, 0xB, 0 and 7 after it."
