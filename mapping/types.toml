@@ -34208,3 +34208,145 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The three volumes of the keep-out (deflect.md T32, named Volume there): a sphere (centre, offset, radius), a cylinder (centre, top, bottom, radius) or a box (two corners), with the test the walks over the cubes' props make."
+
+# Wave 4d, unit l2/ticker (plan l2/ticker.md): the intro camera (ch/intro/cam.c) and the intro ticker (ch/intro/ticker.c).
+
+[[type]]
+name = "CameraCue"
+module = "bt_game::subsystems::cutscene::intro::camera"
+kind = "struct"
+size = 0x8
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "A sound cue of the intro camera's map list: the camera time from which it fires and the sound cue. The original has no table; each is a pair of literals of one check of the update's switch."
+
+[[type.field]]
+offset = 0x0
+name = "time"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The camera time from which the cue fires: the argument of the node camera's time query."
+confidence = "high"
+evidence = "func_8080005C_chintrocam passes the literal to _capod_entrypoint_17 before each cue."
+
+[[type.field]]
+offset = 0x4
+name = "cue"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The sound cue played at the actor's marker without a position."
+confidence = "high"
+evidence = "func_8080005C_chintrocam passes the literal as the second argument of _indrv_audio_entrypoint_0, with -2 as the third."
+
+[[type]]
+name = "TickerGroup"
+module = "bt_game::subsystems::cutscene::intro::ticker"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The ticker's group (the actor's presentation bits 23 to 20, the decompilation's unk79_4): which story sequence it drives. PLAIN (0), ATTRACT (1), INTRO (2), STORY_A (3), STORY_B (4), ENDING (5); the map decides it, any other value of the bits does nothing in the start and end flags."
+
+[[type]]
+name = "TickerLocal"
+module = "bt_game::subsystems::cutscene::intro::ticker"
+kind = "struct"
+size = 0x8
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The ticker actor's local (+0x28 and +0x2C, words 4 and 5 of the local block): the sum of the unclamped frame times and the sum of the frame times since the first update."
+
+[[type.field]]
+offset = 0x0
+name = "elapsed_unclamped"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The sum of the unclamped frame times (func_800D9004)."
+confidence = "high"
+evidence = "func_808005AC_chintroticker adds func_800D9004 to the float at +0x28 each frame."
+
+[[type.field]]
+offset = 0x4
+name = "elapsed"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The sum of the frame times (func_800D8FF8)."
+confidence = "high"
+evidence = "func_808005AC_chintroticker adds func_800D8FF8 to the float at +0x2C each frame."
+
+[[type]]
+name = "TickerMusicRow"
+module = "bt_game::subsystems::cutscene::intro::ticker"
+kind = "struct"
+size = 0x8
+origin = ["src/overlays/ch/intro/ticker.c:IntroTickerAudio"]
+source = "porter"
+confidence = "high"
+summary = "A row of the ticker's music table (D_80800830_chintroticker, 15 rows of 8 bytes, ROM): the map, the track and the sound effect's track the ticker starts there (-1: none). The port reads the halfwords as ints; the halfword after the effect is padding."
+
+[[type.field]]
+offset = 0x0
+name = "map"
+c_name = "map"
+c_type = "s16"
+rust_type = "i32"
+meaning = "The map the row is for."
+confidence = "high"
+evidence = "func_80800000_chintroticker compares it with the current map."
+
+[[type.field]]
+offset = 0x2
+name = "music"
+c_name = "music"
+c_type = "s16"
+rust_type = "i32"
+meaning = "The track to start (-1: none)."
+confidence = "high"
+evidence = "func_80800000_chintroticker skips the music when it is -1, else tests it with func_800FCCD4 and fades it with func_800FCAE0."
+
+[[type.field]]
+offset = 0x4
+name = "effect"
+c_name = "effect"
+c_type = "s16"
+rust_type = "i32"
+meaning = "The sound effect's track to start (-1: none)."
+confidence = "high"
+evidence = "func_80800000_chintroticker passes it to func_800FC6B0 unless it is -1."
+
+[[type]]
+name = "ChainRow"
+module = "bt_game::subsystems::cutscene::intro::ticker"
+kind = "struct"
+size = 0x4
+origin = ["src/overlays/ch/intro/ticker.c:IntroTickerEntry"]
+source = "porter"
+confidence = "high"
+summary = "A row of the ticker's chain table (D_808008C4_chintroticker, 28 rows of 4 bytes, ROM): a map and the map that follows it in the story; a negative next map ends the chain."
+
+[[type.field]]
+offset = 0x0
+name = "map"
+c_name = "map"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The map the row is for."
+confidence = "high"
+evidence = "func_808005AC_chintroticker and func_80800530_chintroticker compare it with the current map."
+
+[[type.field]]
+offset = 0x2
+name = "next_map"
+c_name = "next_map"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The map that follows; negative at the end of a chain."
+confidence = "high"
+evidence = "func_808004A8_chintroticker warps to it or, when it is negative, ends the chain."

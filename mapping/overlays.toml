@@ -10522,12 +10522,11 @@ summary = "Cutscene camera actor for the story cutscenes (intro, drill, BOB, Jin
 confidence = "high"
 evidence = "It switches on map ids MAP_A1_CS_INTRO..MAP_AC_CS_COME_ON, MAP_18C_BOB_EXPLANATION..MAP_199_CS_JINGALING_CELEBRATE, 0x17E CS_ZOMBIE_JINGALING. It uses _capod_entrypoint_13(...,0x6822) and _capod_entrypoint_17(t) (time reached) and _indrv_audio_entrypoint_0(actor, cue, -2). Empty update and message stubs."
 merge_with = ["overlays/in/drv_audio.c"]
-rust_notes = "The giant switch becomes a const table {map, [(time, cue)]}. The 'time reached' query becomes an event stream from the camera pod."
+rust_notes = "The giant switch becomes a const table {map, [(time, cue)]}. The 'time reached' query becomes an event stream from the camera pod. Ported as subsystems::cutscene::intro::camera: the cue lists are code (camera_cues, a flat list per map) and the pod, the time query and the audio cue are the unit's narrow CameraServices."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::cutscene::intro::camera"
@@ -10609,12 +10608,11 @@ summary = "Cutscene sequence director ('ticker') for the story cutscenes. Per cu
 confidence = "high"
 evidence = "Map groups in func_808000B0: 0xA1-0xAC, 0x17E/0x18C-0x190, 0x192-0x199, 0x191/0x196, 0x18B MAP_18B_CS_STARTUP_INTRO, 0x167. Warps via func_800A7990 (game core 1E80A70) to 0xAF MAP_AF_SM_SPIRAL_MOUNTAIN and 0x160. Attract mode via gs/attract and ch/attract. Skip uses func_80016B30(0,1) (controller 1E2D890). Cutscene control via gl/cutDll 12/14/17/18/24, sync clock via gl/introsyncDll 2/4, music via func_800FCxxx (music track manager 1ED4E30). Flags 0x578/0x360/0x3B/0x1A5/0xD56."
 merge_with = ["overlays/gl/introsyncDll.c"]
-rust_notes = "The map tables (music/effect per map, next-map chain D_808008C4) become const data. The group classification becomes an enum CutsceneGroup. The skip and chain logic belongs in the cutscene subsystem, not in an actor."
+rust_notes = "The map tables (music/effect per map, next-map chain D_808008C4) become const data. The group classification becomes an enum CutsceneGroup. The skip and chain logic belongs in the cutscene subsystem, not in an actor. Ported as subsystems::cutscene::intro::ticker: the group is a TickerGroup newtype in the presentation bits 23..20, the ROM tables are read by symbol through TickerData, and the intro clock (another overlay at the same address) is a service of TickerServices."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::subsystems::cutscene::intro::ticker"
