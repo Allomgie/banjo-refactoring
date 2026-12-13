@@ -23330,16 +23330,6 @@ confidence = "medium"
 summary = "T9 fixed. The nearest-prop search (`D_80132EA0`, 0x28 bytes)."
 
 [[type]]
-name = "MapExitTables"
-module = "bt_game::world::transit"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The map-exit tables (4d L8, U7; ROM content). **Provisional declaration of wave 4b's step K0-D** (P4-04)."
-
-[[type]]
 name = "Transit"
 module = "bt_game::world::transit"
 kind = "struct"
@@ -34465,3 +34455,67 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The model pose a display list gets for the dialog's frame model (an opaque handle)."
+
+# l8/map_exits (wave 4d): the map exits of overlays/gc/sectionskip.c. MapExitTables is completed (it was a provisional
+# declaration of 4b's step K0-D); ExitCondition and ExitTarget are new.
+
+[[type]]
+name = "MapExitTables"
+module = "bt_game::world::transit::map_exits"
+kind = "struct"
+size = 0x10
+origin = []
+globals = ["D_80801040_gcsectionskip"]
+source = "decomp"
+confidence = "high"
+summary = "The exit table of the map exits (ROM content, the overlay's .data): condition 14 picks the exit by a flag counter and this table."
+
+[[type.field]]
+offset = 0x00
+name = "counter_exits"
+c_name = "D_80801040"
+c_type = "u8[16]"
+rust_type = "[u8; 16]"
+meaning = "The exit number for each value of the progress counter (flag 0x3A4, 4 bits) that condition 14 reads."
+confidence = "high"
+evidence = "gcsectionskip_entrypoint_1 condition 14: the exit is D_80801040[counter(0x3A4, 4)]; the 16 bytes are read from the build by the oracle's [[rom]] entries."
+
+[[type]]
+name = "ExitCondition"
+module = "bt_game::world::transit::map_exits"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A map exit's condition (the node's byte +0x0B, 0 to 32; the `type` argument of gcsectionskip_entrypoint_1): which player, ability or progress lets the exit work. Values without a case pass."
+
+[[type]]
+name = "ExitTarget"
+module = "bt_game::world::transit::map_exits"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Where an exit leads: the map and the exit number of that map (the two words the original passes by address through gcgoto's remap and Chuffy's exits)."
+
+[[type.field]]
+offset = 0x00
+name = "map"
+c_name = "map"
+c_type = "s32"
+rust_type = "MapId"
+meaning = "The destination map."
+confidence = "high"
+evidence = "gcsectionskip_entrypoint_1 locals; _gcgoto_entrypoint_0 and _chchuffycont_entrypoint_0/1 take its address."
+
+[[type.field]]
+offset = 0x04
+name = "exit"
+c_name = "exit"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The exit number in the destination map."
+confidence = "high"
+evidence = "same."

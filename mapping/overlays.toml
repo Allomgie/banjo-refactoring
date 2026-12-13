@@ -17682,10 +17682,10 @@ summary = "Map-exit ('section skip') warp handler: when the player enters a warp
 confidence = "high"
 evidence = "Called from core2/1EAEB40 func_800D5318 control type 5 (_gcsectionskip_entrypoint_1(prop, 0xA0+id, exit, type, actor)) and from ch/uffy. Uses player api 1ECE0B0 (func_800F54E4 current player, func_800F5410 character/transformation id with values 1, 8, 0xA/0xB split-up, 0xC, 0xD, 0x11), ability flags func_800C6E38 (0x15, 0x1B, 0x1F, 0x2D, 0x2E, 0x2F), game flags (0x318/0x319/0x31A FLAG_*_DEFEATED_KLUNGO_1..3, 0x360 JINGALING_LIFE_SAPPED, 0x40A RANDOMISER_CCL_SKULL_1), map ids 0xAF SM, 0x142 JV, 0x15A/0x154 IOH Wasteland/Pine Grove, 0x15D/0x15F CK, 0x136/0x13E/0x13F CCL, 0x19A/0x19B; level of target map via _gcsectionDll_entrypoint_4 vs D_8012762C; game modes 1EAD060 func_800D3948/D395C; dialog via 1E99980 func_800C05B8; warp via _gcgoto_entrypoint_0/3/15. Push-back (func_8080019C/func_808002A0) uses the trigger prop's radius and shape bit and the player velocity."
 merge_with = ["core2/1EAEB40.c", "overlays/gc/goto.c"]
-rust_notes = "The exit types 0-32 become an enum ExitCondition with a match; each arm returns Allow(target, entrance) or Deny{text, push_back}. The push-back geometry is pure maths (bt_core::math helpers). Map ids and flags should use the generated MapId/GameFlag enums. gcsectionskip_entrypoint_0 (set FLAG2_6C9 when text 0xDAA closes) is a dialog callback kept beside the conditions that show those texts."
+rust_notes = "The exit types 0-32 become an enum ExitCondition with a match; each arm returns Allow(target, entrance) or Deny{text, push_back}. The push-back geometry is pure maths (bt_core::math helpers). Map ids and flags should use the generated MapId/GameFlag enums. gcsectionskip_entrypoint_0 (set FLAG2_6C9 when text 0xDAA closes) is a dialog callback kept beside the conditions that show those texts. Ported in bt_game::world::transit::map_exits (wave 4d, unit l8/map_exits), with the services as the narrow trait MapExitWorld."
 asm_only = []
 open_questions = "gcsectionskip_entrypoint_0 has no caller in the fact sheet (probably passed as a dialog-end callback). Several exit types (10, 14, 15, 24-28) are not yet tied to concrete in-game exits; table D_80801040 (exit index by flag value 0x3A4) is in .data."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

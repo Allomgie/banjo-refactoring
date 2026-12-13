@@ -124,10 +124,9 @@ pub struct RestartTable {
 /// [`chuffy`].
 pub use chuffy::ChuffyTables;
 
-/// The map-exit tables (4d L8, U7; ROM content). **Provisional declaration of
-/// wave 4b's step K0-D** (P4-04).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct MapExitTables {}
+/// The map-exit tables (4d L8, U7; ROM content): declared by 4b's step K0-D, completed by 4d's leaf
+/// [`map_exits`].
+pub use map_exits::MapExitTables;
 
 /// S4 \[fixed, 4b\]. The state of `world::transit` (`D_80127040` +0x10..+0x20).
 #[derive(Clone, Debug, Default, PartialEq)]
