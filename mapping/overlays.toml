@@ -17125,10 +17125,10 @@ summary = "Prop search over the cube grid: find node props (markers) by type id 
 confidence = "high"
 evidence = "Called by core2/1E68670, 1E71B00, 1EA0AA0, 1EC2FD0, 1EE06E0, 1EE1510, 1EE27C0, ba/setup, ba/shoessuck, nc/ba/spline, nc/ba/spiral, nc/start, pl/camera, gl/spline/cs + find, su/baddie/*, gc/goto and ~65 ch actors (most use ep0/1 find nearest, ep9 count). Callees gs/propmarker eps 0-2 (match a prop against an id list), core2/1E96E60 cube grid (func_800BD64C, BDAD4, BDD24 neighbourhood, BE52C all-cube range, BE554), 1EC2FD0 prop arrays (func_800E9BF4/9D68/9D90/9DC4), 1EC4CC0 markers, 1EAC200 func_800D2E90 (layer counts)."
 merge_with = ["core2/1E96E60.c", "core2/1EC2FD0.c", "overlays/gs/propmarker.c"]
-rust_notes = "Return Option<&NodeProp> / iterators instead of filling caller arrays of 40 pointers (B_80800EB0 static buffer). Id lists terminated by -1 -> slices. Integer squared distances (no sqrt) must be kept for tie behaviour."
+rust_notes = "Return Option<&NodeProp> / iterators instead of filling caller arrays of 40 pointers (B_80800EB0 static buffer). Id lists terminated by -1 -> slices. Integer squared distances (no sqrt) must be kept for tie behaviour. Ported as free functions in world::spatial::prop_search over the concrete grid and node props (bound SpatialState + ActorWorld), out-lists as &mut Vec; the find-next (ep18) is all_node_props."
 asm_only = []
 open_questions = "Some entrypoints (ep9 -> ep7 with one argument) have K&R-dropped arguments; the real call signatures must be read from the asm of callers."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -18665,10 +18665,10 @@ summary = "Searches over the node props of one cube: first/all/positions of prop
 confidence = "high"
 evidence = "func_800E9D68/func_800E9D90/func_800E9DC4 (core2/1EC2FD0 cube prop range). Callers: gc/cubesearch (0/1/2), core2/1EE06E0, gs/propsDll and su/baddie/marker (3)."
 merge_with = ["overlays/gs/propctrl.c", "overlays/gs/proplookup.c", "overlays/gs/propsDll.c", "core2/1EC2FD0.c"]
-rust_notes = "Iterator filters over a cube's props (`cube.node_props().filter(kind==6 && enabled)`); the scale accessor joins the NodeProp struct."
+rust_notes = "Iterator filters over a cube's props (`cube.node_props().filter(kind==6 && enabled)`); the scale accessor joins the NodeProp struct. The three search entries are first_marker_in_cube, markers_in_cube and marker_positions_in_cube in world::spatial::prop_search; the scale (ep3) was ported with the node props."
 asm_only = []
 open_questions = "Q-1: the search half goes with gc/cubesearch (nearest-prop search, world::spatial); if cube props move entirely into world::spatial this TU stays together."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 
 [[tu.target]]
