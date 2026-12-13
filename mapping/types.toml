@@ -34519,3 +34519,53 @@ rust_type = "i32"
 meaning = "The exit number in the destination map."
 confidence = "high"
 evidence = "same."
+
+# Wave 4d, unit l3/camera: the dialog camera's types (module bt_game::subsystems::dialog::camera).
+
+[[type]]
+name = "Shot"
+module = "bt_game::subsystems::dialog::camera"
+kind = "struct"
+size = 0x8
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "A dialog camera shot and its variant: the two words the pod takes. ShotCode::decode (func_80800000_gcdialogcamera) returns them through two out-pointers in the original."
+
+[[type.field]]
+offset = 0x0
+name = "shot"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The shot: the code itself below 50, the code minus 50 for 50 to 99, the code minus 100 from 100."
+confidence = "high"
+
+[[type.field]]
+offset = 0x4
+name = "variant"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The variant: 0 below 50, 0x32 for 50 to 99, 1 from 100."
+confidence = "high"
+
+[[type]]
+name = "DialogCameraTables"
+module = "bt_game::subsystems::dialog::camera"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_808007C0_gcdialogcamera"]
+source = "porter"
+confidence = "medium"
+summary = "T3 fixed R-1.10. The framing of the player's forms (`D_808007C0_gcdialogcamera`, 21 rows of four floats), read from the ROM by `bt_game`'s loader."
+
+[[type.field]]
+offset = 0x0
+name = "framings"
+c_name = "D_808007C0_gcdialogcamera"
+c_type = "f32[21][4]"
+rust_type = "Vec<[f32; 4]>"
+meaning = "The rows: the box size the pod gets for the player's form, scaled by the snowball's size for the snowball form."
+confidence = "medium"

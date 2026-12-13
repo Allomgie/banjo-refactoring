@@ -17178,11 +17178,11 @@ summary = "Dialog camera: frames conversations with the pod camera (ca/pod mode 
 confidence = "high"
 evidence = "Callers: core2/1E99980.c and gc/dialog/exec (ep10 per dialog line), nc/pod.c (ep1), su/bgame, su/mole and ~75 ch actors (ep0,3,4,5,6,8). Callees overlays/ca/pod.c eps 0,2,3,4,5,7,8,9,10,11 and nc/pod/dialog ep11 (classified as bt_game::subsystems::camera::pod in batch 06), func_80106790 (current dialog actor, core2/1EDFED0), func_8010114C (1EDA900 actor messages), player getters func_800F54E4/F5A00/F5DC8 (1ECE0B0)."
 merge_with = ["overlays/ca/pod.c", "overlays/nc/pod/dialog.c", "overlays/gc/dialog/exec.c"]
-rust_notes = "Shot code -> `enum DialogShot { Close(n), Medium(n), Wide(n) }`; the pod camera API becomes a typed interface (set_target, set_position, set_radii, request_mode). Many ch callers only call ep3 (scale radii) -> a method on the dialog camera."
+rust_notes = "Shot code -> `enum DialogShot { Close(n), Medium(n), Wide(n) }`; the pod camera API becomes a typed interface (set_target, set_position, set_radii, request_mode). Many ch callers only call ep3 (scale radii) -> a method on the dialog camera. Wave 4d, unit l3/camera (module bt_game_core::subsystems::dialog::camera): all 19 functions ported as free functions over the narrow traits DialogCameraPod, DialogCameraServices and DialogCameraData (the shot code is the root's ShotCode, decoded by ShotCode::decode into a Shot; func_8080003C is marker_has_id); spec dialog_camera.toml, 0 mismatches."
 asm_only = []
 open_questions = "Names and meaning of the 21 framing entries in D_808007C0 (one per transformation or split-up character). Behaviour for an unexpected func_800F5D18 result (the original uses an uninitialised index) must be chosen in the port."
 asm_review_note = "gcdialogcamera_entrypoint_7 picks the player's framing vector from a 21-entry table by transformation bitmask and sub-conditions, and is correctly placed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
