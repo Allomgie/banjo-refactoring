@@ -49,10 +49,9 @@ pub struct PathId(pub i32);
 pub use node_events::{NodeAction, NodeAnimation, NodeControl, NodeEventTables, NodeLink};
 pub use script::PathScripts;
 
-/// The loader's state (`PathLoader`): ROM content, filled by `bt_game`'s loader. Provisional
-/// (the loader's unit completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct PathLoader {}
+/// The loader's state: the two tables of the script assets and the B-spline command (ROM content, filled by
+/// `bt_game`'s loader), [`loader`]'s.
+pub use loader::PathLoader;
 
 /// S8 [fixed: the interface's two fields; the leaves' state fields by
 /// R-field, P4-05 (Q-4dL8-8 (a), Q-4dL8-11 (e))].

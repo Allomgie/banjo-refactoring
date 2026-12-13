@@ -1,0 +1,118 @@
+# Harness specification for bt_game_core::subsystems::paths::find (docs/VERIFICATION.md §4; wave 4d, group L8, unit
+# l8/loader, plan l8/loader.md section 9): the five finders of overlays/gl/spline/find.c, which path of the registry runs
+# through a node prop, a point, or two points in a row.
+#
+# The registry D_8012BE70 is a state block of which the finders read the handle of the paths' list (+0x184) and the count
+# (+0x188); the list and the paths behind it are blocks of the resident handle table D_8007BF10, which func_8001B798 reads for
+# real (the table is a state block of 24 entries, each pointing to an object of the case; the oracle test fills the list's
+# block with the handles 3 + i and each path's block with a count and control points). The registry's getter func_800D7400, the
+# integer-to-float conversion func_800EE84C and the float comparison func_800EECE0 run for real; the search of the node props
+# (_gccubesearch_entrypoint_2, which finds the first prop with an id and writes its position) is a stub, and the port asks its
+# world for the same.
+#
+# Domains. The positions are drawn from the control points of the paths (whole numbers), so that every finder finds a path in
+# about half of the cases; the ids of the node props 0 to 5 (the stub answers found or not found). A `from` that is the last
+# point of a path is a glitch candidate (G5: the original compares `to` with the twelve bytes behind the path's block; the
+# port stops with a message starting `paths: `, which the adapter reports as undefined) and a unit test.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::paths::find"
+tu = "overlays/gl/spline/find.c"
+overlay = "glsplinefind"
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+# D_8012BE70: the registry; the finders read the list's handle and the count.
+[[layout]]
+name = "Registry"
+size = 0x1AC
+fields = [
+  { offset = 0x184, type = "i16", name = "paths_handle", range = [1.0, 1.0] },
+  { offset = 0x188, type = "i32", name = "count", range = [0.0, 6.0] },
+]
+
+# A block behind a handle of the resident handle table: a list of s16 handles (the registry's) or a path (the count at +2, the
+# control points from +0x14). The test fills each with what its role needs.
+[[layout]]
+name = "Block"
+size = 0x100
+fields = []
+
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "Block" },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+# The first 24 handles of the table: handle h is entry h.
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 24
+
+[[state]]
+name = "registry"
+global = "D_8012BE70"
+layout = "Registry"
+
+# The path through the first node prop with an id; writes that prop's position (as floats) through the second argument.
+[[function]]
+original = "glsplinefind_entrypoint_0"
+rust = "find_path_at_node_prop"
+returns = "i32"
+allow = ["func_800D7400", "func_8001B798", "func_800EE84C", "func_800EECE0"]
+inputs = [
+  { name = "id", type = "i32", range = [0.0, 5.0], special = [0, 1, 5] },
+  { name = "position_out", type = "f32[3]", range = [-300.0, 300.0], special = [0.0] },
+]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_2", args = ["i32", { out = "i32[3]", range = [0.0, 6.0] }], returns = "i32", value = "random_bool" },
+]
+
+# The same without the position.
+[[function]]
+original = "glsplinefind_entrypoint_1"
+rust = "find_path_at_node_prop"
+returns = "i32"
+allow = ["func_800D7400", "func_8001B798", "func_800EE84C", "func_800EECE0"]
+inputs = [
+  { name = "id", type = "i32", range = [0.0, 5.0], special = [0, 1, 5] },
+]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_2", args = ["i32", { out = "i32[3]", range = [0.0, 6.0] }], returns = "i32", value = "random_bool" },
+]
+
+# The path through an integer position (the original's "actor" is a vector of three words).
+[[function]]
+original = "glsplinefind_entrypoint_2"
+rust = "find_path_at"
+returns = "i32"
+allow = ["func_800D7400", "func_8001B798", "func_800EE84C", "func_800EECE0"]
+inputs = [
+  { name = "position", type = "i32[3]", range = [0.0, 6.0] },
+]
+
+# The path through a float position.
+[[function]]
+original = "glsplinefind_entrypoint_3"
+rust = "find_path_at_point"
+returns = "i32"
+allow = ["func_800D7400", "func_8001B798", "func_800EE84C", "func_800EECE0"]
+inputs = [
+  { name = "position", type = "f32[3]", range = [0.0, 6.0] },
+]
+
+# The path with two points in a row at two integer positions.
+[[function]]
+original = "glsplinefind_entrypoint_4"
+rust = "find_path_through"
+returns = "i32"
+allow = ["func_800D7400", "func_8001B798", "func_800EE84C", "func_800EECE0"]
+inputs = [
+  { name = "from", type = "i32[3]", range = [0.0, 6.0] },
+  { name = "to", type = "i32[3]", range = [0.0, 6.0] },
+]

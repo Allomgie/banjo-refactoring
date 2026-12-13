@@ -18405,11 +18405,11 @@ summary = "Spline-set loader for the current map. entrypoint_0 builds all spline
 confidence = "high"
 evidence = "core2/1EAF950 calls _glsplineDll_entrypoint_0(&D_8012BE70), entrypoint_1 and entrypoint_2(&D_8012BE70) (spline registry at D_8012BE70: path list handle +0x184, node list +0x186, count +0x188). func_80800000 uses _gspropctrl_entrypoint_6 and tests the prop type bits == 0xB. Handles via func_8001B798/func_8001B754 (core1/1E32FE0)."
 merge_with = ["overlays/gl/spline/cs.c", "overlays/gl/spline/find.c", "overlays/gl/spline/funcs.c", "overlays/gl/spline/node.c", "core2/1EAF950.c"]
-rust_notes = "Handles from the movable handle table become Vec<SplinePath> owned by a `SplineSet`; free is Drop. Spline-node prop bitfields become a decoded struct."
+rust_notes = "Handles from the movable handle table become Vec<SplinePath> owned by a `SplineSet`; free is Drop. Spline-node prop bitfields become a decoded struct. Ported in wave 4d (unit l8/loader): `build_paths`, `free_path_data`, `load_path_programs` and `script_asset_for_level` in `subsystems::paths::loader` over the narrow trait `PathLoaderServices` (the node props, the cache and the intro flag); the handles and the node table are Rust ownership (D-20), the decoder `func_80800000_glsplineDll` is dropped (it writes fields of the temporary node table that nothing reads); specification `paths_loader.toml`."
 asm_only = []
 open_questions = "What are D_801275E0 (via func_800E6A00; a byte copied into every path +4) and the two header words in D_80800FC0 that switch a path to B-spline? What are the 7 twelve-byte slots allocated at set+0x1A4? Which per-map script asset ids are in D_80800FC8?"
 asm_review_note = "Both asm-only entrypoints are now read. entrypoint_2 is the spline-script loader, not a defrag hook. entrypoint_0 links to cube storage (it removes orphan node props through func_800E9EE8) and to bt_core::math::spline (path byte 3 = B-spline)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -18468,10 +18468,10 @@ summary = "Spline lookups: find the spline path that passes through a point (exa
 confidence = "high"
 evidence = "func_800D7400 (spline registry, core2/1EAF950), func_8001B798 handles, func_800EECE0 (vec3 equality, core2/1EC8070), _gccubesearch_entrypoint_2. Callers: core2/1EE1510 (spline-attached spawn), ba/shoessuck, nc/ba/spline, ~13 ch actors (boggy kids, handcart, klungo, heggy, terry egg, ...)."
 merge_with = ["overlays/gl/spline/Dll.c", "overlays/gl/spline/cs.c", "overlays/gl/spline/funcs.c", "overlays/gl/spline/node.c", "core2/1EAF950.c"]
-rust_notes = "Methods on SplineSet returning Option<PathId> instead of -1."
+rust_notes = "Methods on SplineSet returning Option<PathId> instead of -1. Ported in wave 4d (unit l8/loader): `find_path_at_node_prop` (entry points 0 and 1), `find_path_at`, `find_path_at_point` and `find_path_through` in `subsystems::paths::find` over the narrow trait `PathFindServices`; they return `PathId(-1)` for none, as the registry's other getters do; specification `paths_find.toml`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

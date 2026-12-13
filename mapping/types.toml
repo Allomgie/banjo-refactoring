@@ -22347,16 +22347,6 @@ confidence = "medium"
 summary = "A path of the map's path set (T25; O4: -1 is none): the index of the path. The original tests the index twice, `== -1` and `>= 0`; the callers found treat the two alike."
 
 [[type]]
-name = "PathLoader"
-module = "bt_game::subsystems::paths"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The provisional records of 4d L8's leaves, which the registry and the followers hold. **Provisional declarations of wave 4b's step K0-D** (R-field, P4-05: Q-4dL8-8, Q-4dL8-11): the owner is 4d's leaf, which completes each. `PathLoader` is the loader's state (ROM content, filled by `bt_game`'s loader), `NodeEventTables` the node events' tables, `PathScripts` the decoded script asset, and the four `Node...` words the views of a path node's packed words."
-
-[[type]]
 name = "PathFollower"
 module = "bt_game::subsystems::paths::follower"
 kind = "struct"
@@ -34110,3 +34100,66 @@ globals = ["src/overlays/ch/banjoctrl.c:D_808012B8_chbanjoctrl", "src/overlays/c
 source = "decomp"
 confidence = "high"
 summary = "The overlay's ROM content as loaded: the centre of the hot water's launch cylinder (D_808012B8, three words), the origin of the ledge launch (D_808012F4, twelve bytes) and the three sound scripts (sixteen bytes each). The world hands them out through `ControlZoneData`."
+
+# Wave 4d, unit l8/loader (worker w4): the loader's state and the row of its table.
+
+[[type]]
+name = "PathLoader"
+module = "bt_game::subsystems::paths::loader"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/gl/spline/Dll.c:D_80800FC8_glsplineDll", "src/overlays/gl/spline/Dll.c:D_80800FC0_glsplineDll"]
+source = "decomp"
+confidence = "high"
+summary = "The loader's state (ROM content, filled by `bt_game`'s loader at run time): `script_assets` is `D_80800FC8_glsplineDll`, the script asset of each level with the default row last, and `b_spline_command` is `D_80800FC0_glsplineDll`, the two words (the time word and the opcode word) of the command a B-spline program starts with. Completes the provisional record of 4b's step K0-D."
+
+[[type.field]]
+offset = 0x0
+name = "b_spline_command"
+c_name = "D_80800FC0_glsplineDll"
+c_type = "s32[2]"
+rust_type = "[i32; 2]"
+meaning = "The two words a script program starts with when its path is a B-spline."
+confidence = "high"
+evidence = "_glsplineDll_entrypoint_0 compares words 1 and 2 of the program with them before it calls func_800C84A4(path, 1)."
+
+[[type.field]]
+offset = 0x8
+name = "script_assets"
+c_name = "D_80800FC8_glsplineDll"
+c_type = "SplineMapRecord[26]"
+rust_type = "Vec<ScriptAssetRow>"
+meaning = "The script asset of each level; the last row (level -1) is the default."
+confidence = "high"
+evidence = "func_80800C70_glsplineDll scans the table for the level and stops at the row with map -1."
+
+[[type]]
+name = "ScriptAssetRow"
+module = "bt_game::subsystems::paths::loader"
+kind = "struct"
+size = 0x4
+origin = ["src/overlays/gl/spline/Dll.c:SplineMapRecord"]
+source = "decomp"
+confidence = "high"
+summary = "A row of the table of script assets: the level and the scripts asset's id (0: the level has none). The last row has level -1 and is the default."
+
+[[type.field]]
+offset = 0x0
+name = "level"
+c_name = "map"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The level the row is for (-1: every other level)."
+confidence = "high"
+evidence = "func_80800C70_glsplineDll compares it with D_8012762C."
+
+[[type.field]]
+offset = 0x2
+name = "asset"
+c_name = "value"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The scripts asset's id (0: the level has none)."
+confidence = "high"
+evidence = "_glsplineDll_entrypoint_2 loads the asset through func_800D674C when it is not 0."

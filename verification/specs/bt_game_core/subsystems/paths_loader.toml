@@ -1,0 +1,520 @@
+# Harness specification for bt_game_core::subsystems::paths::loader (docs/VERIFICATION.md §4; wave 4d, group L8, unit
+# l8/loader, plan l8/loader.md section 9): the four functions of overlays/gl/spline/Dll.c that the port keeps: the map's
+# paths built from its node props (and the level's path scripts and the focus slots), the free of all of it, the script
+# asset of the level and the load of the scripts.
+#
+# The registry D_8012BE70 is a state block (layout Registry, the root's: paths.toml) that all three entries receive as their
+# argument. The lists and the blocks of the paths, their index lists and their node lists are blocks of the resident handle
+# table D_8007BF10 (a state block of 24 entries): the allocator func_8001B668 is a stub that hands out the handles 1, 2, 3
+# ... (the table's entries refer, in the oracle test, to the objects the resize stub func_8001B710 hands out, so that the
+# original's reads through func_8001B798, which runs for real, see what the original wrote through the resize's result); the
+# port holds the paths as values, and the adapter writes the blocks the original writes. The heap's allocations that outlive
+# the call (the focus slots, the programs' offsets) are served and compared as blocks; the node table's block is scratch.
+#
+# The map's node props are stubs, as the plan asks (4a, L7): _gccubeDll_entrypoint_7 (the highest placement number),
+# _gccubesearch_entrypoint_18 (the iterator: a reset call, then one prop per call, the last call negative; the outs are the
+# position, the next id, the event flag and a pointer to a prop that the dropped decoder func_80800000_glsplineDll reads and
+# _gspropctrl_entrypoint_6 runs for), _gccubesearch_entrypoint_17 (the node prop's event block of an id: one object per id, which
+# the original writes the path's index into) and func_800E9EE8 (removes the prop of a placement number). The intro flag
+# func_800E6A00 and the asset cache func_800D674C (the scripts asset: an object the test builds) are stubs too. The registry's
+# register function func_800D7488, the script loader func_800D87B0 (which calls this unit's third entry) and the path getters
+# func_800D7520 and func_800D7570 run for real.
+#
+# The tables D_80800FC8_glsplineDll (the script asset of each level) and D_80800FC0_glsplineDll (the two words a B-spline program
+# starts with) are ROM words: the adapter reads them from the build by symbol (R-1.6: no value is written here), and the test
+# draws the level from the table's rows.
+#
+# Domains. The map has 0 to 15 node props (placement numbers 1 to 15), chains of two to six nodes with event nodes among them,
+# loops, nodes leading beyond the table, and event tails; the scripts are programs of timing words and commands. A chain that
+# leads to a node without a prop, an event tail after which points are still wanted, a chain longer than 255 points, a table
+# without a default row, programs recorded beyond the counted ones, a script scan past the asset's end and a program number
+# beyond the programs are glitch candidates (G1 to G4, G6 to G9, DEVIATIONS.md); the port stops with a message starting
+# `paths: `, which the adapter reports as undefined, and the unit tests compare those stops.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_core::subsystems::paths::loader"
+tu = "overlays/gl/spline/Dll.c"
+overlay = "glsplineDll"
+overlays = ["gspropctrl"]
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+skip_scratch = true
+layouts = ["FocusTable"]
+
+# D_8012BE70 (0x1AC bytes): the registry. The scripts' variables (barriers and
+# their start values), the follow targets (marker pointers: the test sets
+# them), the two handles of the lists (+0x184, +0x186), the path count, the
+# "step again" word, the clock, the focus table and the clock's intro flag.
+[[layout]]
+name = "Registry"
+size = 0x1AC
+fields = [
+  { offset = 0x0, type = "u8[128]", name = "barriers", range = [0.0, 2.0] },
+  { offset = 0x80, type = "u8[128]", name = "barrier_starts", range = [0.0, 2.0] },
+  { offset = 0x100, type = "ptr", name = "follow_target_0" },
+  { offset = 0x104, type = "ptr", name = "follow_target_1" },
+  { offset = 0x108, type = "ptr", name = "follow_target_2" },
+  { offset = 0x10C, type = "ptr", name = "follow_target_3" },
+  { offset = 0x110, type = "ptr", name = "follow_target_4" },
+  { offset = 0x114, type = "ptr", name = "follow_target_5" },
+  { offset = 0x118, type = "ptr", name = "follow_target_6" },
+  { offset = 0x11C, type = "ptr", name = "follow_target_7" },
+  { offset = 0x120, type = "ptr", name = "follow_target_8" },
+  { offset = 0x124, type = "ptr", name = "follow_target_9" },
+  { offset = 0x128, type = "ptr", name = "follow_target_10" },
+  { offset = 0x12C, type = "ptr", name = "follow_target_11" },
+  { offset = 0x130, type = "ptr", name = "follow_target_12" },
+  { offset = 0x134, type = "ptr", name = "follow_target_13" },
+  { offset = 0x138, type = "ptr", name = "follow_target_14" },
+  { offset = 0x13C, type = "ptr", name = "follow_target_15" },
+  { offset = 0x140, type = "ptr", name = "follow_target_16" },
+  { offset = 0x144, type = "ptr", name = "follow_target_17" },
+  { offset = 0x148, type = "ptr", name = "follow_target_18" },
+  { offset = 0x14C, type = "ptr", name = "follow_target_19" },
+  { offset = 0x150, type = "ptr", name = "follow_target_20" },
+  { offset = 0x154, type = "ptr", name = "follow_target_21" },
+  { offset = 0x158, type = "ptr", name = "follow_target_22" },
+  { offset = 0x15C, type = "ptr", name = "follow_target_23" },
+  { offset = 0x160, type = "ptr", name = "follow_target_24" },
+  { offset = 0x164, type = "ptr", name = "follow_target_25" },
+  { offset = 0x168, type = "ptr", name = "follow_target_26" },
+  { offset = 0x16C, type = "ptr", name = "follow_target_27" },
+  { offset = 0x170, type = "ptr", name = "follow_target_28" },
+  { offset = 0x174, type = "ptr", name = "follow_target_29" },
+  { offset = 0x178, type = "ptr", name = "follow_target_30" },
+  { offset = 0x17C, type = "ptr", name = "follow_target_31" },
+  { offset = 0x180, type = "ptr", name = "follow_target_32" },
+  { offset = 0x184, type = "i16", name = "paths_handle", range = [1.0, 1.0] },
+  { offset = 0x186, type = "i16", name = "nodes_handle", range = [2.0, 2.0] },
+  { offset = 0x188, type = "i32", name = "count", range = [0.0, 6.0] },
+  { offset = 0x18C, type = "i32", name = "step_again", range = [0.0, 3.0] },
+  { offset = 0x190, type = "f32", name = "clock", range = [0.0, 3000.0] },
+  { offset = 0x194, type = "f32", name = "previous_clock", range = [0.0, 3000.0] },
+  { offset = 0x198, type = "i32", name = "script_asset", range = [0.0, 3.0] },
+  { offset = 0x19C, type = "ptr", name = "programs", points_to = "ProgramBlock" },
+  { offset = 0x1A0, type = "u32", name = "script_variables", range = [0.0, 3.0] },
+  { offset = 0x1A4, type = "ptr", name = "focus", points_to = "FocusTable" },
+  { offset = 0x1A8, type = "u8", name = "intro_sync_clock", range = [0.0, 1.0] },
+]
+
+# The focus slots (seven of 12 bytes): the loader clears the taken bit of each.
+[[layout]]
+name = "FocusTable"
+size = 0x54
+fields = [
+  { offset = 0x0, type = "u32", name = "slot_1_flags" },
+  { offset = 0x2, type = "i16[3]", name = "slot_1_point" },
+  { offset = 0x8, type = "ptr", name = "slot_1_marker" },
+  { offset = 0xC, type = "u32", name = "slot_2_flags" },
+  { offset = 0xE, type = "i16[3]", name = "slot_2_point" },
+  { offset = 0x14, type = "ptr", name = "slot_2_marker" },
+  { offset = 0x18, type = "u32", name = "slot_3_flags" },
+  { offset = 0x1A, type = "i16[3]", name = "slot_3_point" },
+  { offset = 0x20, type = "ptr", name = "slot_3_marker" },
+  { offset = 0x24, type = "u32", name = "slot_4_flags" },
+  { offset = 0x26, type = "i16[3]", name = "slot_4_point" },
+  { offset = 0x2C, type = "ptr", name = "slot_4_marker" },
+  { offset = 0x30, type = "u32", name = "slot_5_flags" },
+  { offset = 0x32, type = "i16[3]", name = "slot_5_point" },
+  { offset = 0x38, type = "ptr", name = "slot_5_marker" },
+  { offset = 0x3C, type = "u32", name = "slot_6_flags" },
+  { offset = 0x3E, type = "i16[3]", name = "slot_6_point" },
+  { offset = 0x44, type = "ptr", name = "slot_6_marker" },
+  { offset = 0x48, type = "u32", name = "slot_7_flags" },
+  { offset = 0x4A, type = "i16[3]", name = "slot_7_point" },
+  { offset = 0x50, type = "ptr", name = "slot_7_marker" },
+]
+
+# A block behind a handle of the resident handle table: a list of s16 handles, a path (the header, then the control points from
+# +0x14), an index list (a word per point) or a node list (the count word, then the 0x14-byte events). The test fills it.
+[[layout]]
+name = "Block"
+size = 0x100
+fields = []
+
+# The programs' offsets (a word per program) the registry points to.
+[[layout]]
+name = "ProgramBlock"
+size = 0x40
+fields = []
+
+# A node prop of the iterator, which the dropped decoder reads (the header word at +4, the fields at +8 to +0xF).
+[[layout]]
+name = "PropBytes"
+size = 0x20
+fields = []
+
+# The event block of a node (SplineDllEvent, 0x14 bytes): the time, the control word, the animation word (whose byte 3 the original
+# sets to the path's index), the action word and the link word.
+[[layout]]
+name = "NodeEvent"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "f32", name = "t" },
+  { offset = 0x4, type = "u32", name = "control" },
+  { offset = 0x8, type = "u32", name = "animation" },
+  { offset = 0xC, type = "u32", name = "action" },
+  { offset = 0x10, type = "u32", name = "link" },
+]
+
+# The scripts asset func_800D674C hands out: the words of the programs, the end marker and the variables. The test builds them.
+[[layout]]
+name = "ScriptAsset"
+size = 0x300
+fields = []
+
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "Block" },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+# ---- state ----
+
+# The first 24 handles of the table: handle h is entry h.
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 24
+
+[[state]]
+name = "registry"
+global = "D_8012BE70"
+layout = "Registry"
+
+# D_8012762C: the current level (a byte); the test draws it from the rows of the table of script assets.
+[[state]]
+name = "level"
+global = "D_8012762C"
+type = "u8"
+range = [0.0, 30.0]
+
+[[rom]]
+name = "row_0_level"
+global = "D_80800FC8_glsplineDll+0"
+type = "i16"
+
+[[rom]]
+name = "row_0_asset"
+global = "D_80800FC8_glsplineDll+2"
+type = "i16"
+
+[[rom]]
+name = "row_1_level"
+global = "D_80800FC8_glsplineDll+4"
+type = "i16"
+
+[[rom]]
+name = "row_1_asset"
+global = "D_80800FC8_glsplineDll+6"
+type = "i16"
+
+[[rom]]
+name = "row_2_level"
+global = "D_80800FC8_glsplineDll+8"
+type = "i16"
+
+[[rom]]
+name = "row_2_asset"
+global = "D_80800FC8_glsplineDll+10"
+type = "i16"
+
+[[rom]]
+name = "row_3_level"
+global = "D_80800FC8_glsplineDll+12"
+type = "i16"
+
+[[rom]]
+name = "row_3_asset"
+global = "D_80800FC8_glsplineDll+14"
+type = "i16"
+
+[[rom]]
+name = "row_4_level"
+global = "D_80800FC8_glsplineDll+16"
+type = "i16"
+
+[[rom]]
+name = "row_4_asset"
+global = "D_80800FC8_glsplineDll+18"
+type = "i16"
+
+[[rom]]
+name = "row_5_level"
+global = "D_80800FC8_glsplineDll+20"
+type = "i16"
+
+[[rom]]
+name = "row_5_asset"
+global = "D_80800FC8_glsplineDll+22"
+type = "i16"
+
+[[rom]]
+name = "row_6_level"
+global = "D_80800FC8_glsplineDll+24"
+type = "i16"
+
+[[rom]]
+name = "row_6_asset"
+global = "D_80800FC8_glsplineDll+26"
+type = "i16"
+
+[[rom]]
+name = "row_7_level"
+global = "D_80800FC8_glsplineDll+28"
+type = "i16"
+
+[[rom]]
+name = "row_7_asset"
+global = "D_80800FC8_glsplineDll+30"
+type = "i16"
+
+[[rom]]
+name = "row_8_level"
+global = "D_80800FC8_glsplineDll+32"
+type = "i16"
+
+[[rom]]
+name = "row_8_asset"
+global = "D_80800FC8_glsplineDll+34"
+type = "i16"
+
+[[rom]]
+name = "row_9_level"
+global = "D_80800FC8_glsplineDll+36"
+type = "i16"
+
+[[rom]]
+name = "row_9_asset"
+global = "D_80800FC8_glsplineDll+38"
+type = "i16"
+
+[[rom]]
+name = "row_10_level"
+global = "D_80800FC8_glsplineDll+40"
+type = "i16"
+
+[[rom]]
+name = "row_10_asset"
+global = "D_80800FC8_glsplineDll+42"
+type = "i16"
+
+[[rom]]
+name = "row_11_level"
+global = "D_80800FC8_glsplineDll+44"
+type = "i16"
+
+[[rom]]
+name = "row_11_asset"
+global = "D_80800FC8_glsplineDll+46"
+type = "i16"
+
+[[rom]]
+name = "row_12_level"
+global = "D_80800FC8_glsplineDll+48"
+type = "i16"
+
+[[rom]]
+name = "row_12_asset"
+global = "D_80800FC8_glsplineDll+50"
+type = "i16"
+
+[[rom]]
+name = "row_13_level"
+global = "D_80800FC8_glsplineDll+52"
+type = "i16"
+
+[[rom]]
+name = "row_13_asset"
+global = "D_80800FC8_glsplineDll+54"
+type = "i16"
+
+[[rom]]
+name = "row_14_level"
+global = "D_80800FC8_glsplineDll+56"
+type = "i16"
+
+[[rom]]
+name = "row_14_asset"
+global = "D_80800FC8_glsplineDll+58"
+type = "i16"
+
+[[rom]]
+name = "row_15_level"
+global = "D_80800FC8_glsplineDll+60"
+type = "i16"
+
+[[rom]]
+name = "row_15_asset"
+global = "D_80800FC8_glsplineDll+62"
+type = "i16"
+
+[[rom]]
+name = "row_16_level"
+global = "D_80800FC8_glsplineDll+64"
+type = "i16"
+
+[[rom]]
+name = "row_16_asset"
+global = "D_80800FC8_glsplineDll+66"
+type = "i16"
+
+[[rom]]
+name = "row_17_level"
+global = "D_80800FC8_glsplineDll+68"
+type = "i16"
+
+[[rom]]
+name = "row_17_asset"
+global = "D_80800FC8_glsplineDll+70"
+type = "i16"
+
+[[rom]]
+name = "row_18_level"
+global = "D_80800FC8_glsplineDll+72"
+type = "i16"
+
+[[rom]]
+name = "row_18_asset"
+global = "D_80800FC8_glsplineDll+74"
+type = "i16"
+
+[[rom]]
+name = "row_19_level"
+global = "D_80800FC8_glsplineDll+76"
+type = "i16"
+
+[[rom]]
+name = "row_19_asset"
+global = "D_80800FC8_glsplineDll+78"
+type = "i16"
+
+[[rom]]
+name = "row_20_level"
+global = "D_80800FC8_glsplineDll+80"
+type = "i16"
+
+[[rom]]
+name = "row_20_asset"
+global = "D_80800FC8_glsplineDll+82"
+type = "i16"
+
+[[rom]]
+name = "row_21_level"
+global = "D_80800FC8_glsplineDll+84"
+type = "i16"
+
+[[rom]]
+name = "row_21_asset"
+global = "D_80800FC8_glsplineDll+86"
+type = "i16"
+
+[[rom]]
+name = "row_22_level"
+global = "D_80800FC8_glsplineDll+88"
+type = "i16"
+
+[[rom]]
+name = "row_22_asset"
+global = "D_80800FC8_glsplineDll+90"
+type = "i16"
+
+[[rom]]
+name = "row_23_level"
+global = "D_80800FC8_glsplineDll+92"
+type = "i16"
+
+[[rom]]
+name = "row_23_asset"
+global = "D_80800FC8_glsplineDll+94"
+type = "i16"
+
+[[rom]]
+name = "row_24_level"
+global = "D_80800FC8_glsplineDll+96"
+type = "i16"
+
+[[rom]]
+name = "row_24_asset"
+global = "D_80800FC8_glsplineDll+98"
+type = "i16"
+
+[[rom]]
+name = "row_25_level"
+global = "D_80800FC8_glsplineDll+100"
+type = "i16"
+
+[[rom]]
+name = "row_25_asset"
+global = "D_80800FC8_glsplineDll+102"
+type = "i16"
+
+[[rom]]
+name = "b_spline_command_0"
+global = "D_80800FC0_glsplineDll"
+type = "i32"
+
+[[rom]]
+name = "b_spline_command_1"
+global = "D_80800FC0_glsplineDll+4"
+type = "i32"
+
+# ---- functions ----
+
+# Builds the map's paths from its node props, loads the level's scripts and makes the seven focus slots. The argument is the
+# registry's address.
+[[function]]
+original = "glsplineDll_entrypoint_0"
+rust = "build_paths"
+allow = ["func_8001B798", "func_800D7488", "func_800D87B0", "func_800D7520", "func_800D7570", "func_800C84A4", "rare_memcpy", "gspropctrl:*"]
+inputs = [
+  { name = "state", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800E6A00", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_8001B668", args = [], returns = "i32", values = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23] },
+  { callee = "func_8001B710", args = ["i16", "i32"], returns = "ptr", object = { type = "Block*", per_arg = 0, count = 24 } },
+  { callee = "_gccubeDll_entrypoint_7", args = [], returns = "i32", value = 0 },
+  { callee = "_gccubesearch_entrypoint_18", args = ["i32", { out = "i32[3]" }, { out = "i32" }, { out = "i32" }, { out = "i32[3]" }, { out = "i32" }, { out = "ptr", object = "PropBytes*" }], returns = "i32", value = 0 },
+  { callee = "_gccubesearch_entrypoint_17", args = ["i32", "i32"], returns = "ptr", object = { type = "NodeEvent*", per_arg = 0, count = 16 } },
+  { callee = "func_800E9EE8", args = ["i32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "ScriptAsset*" },
+]
+
+# Frees the paths, the focus slots and the scripts.
+[[function]]
+original = "glsplineDll_entrypoint_1"
+rust = "free_path_data"
+allow = ["func_8001B798"]
+inputs = [
+  { name = "set", type = "ptr" },
+]
+stubs = [
+  { callee = "func_8001B754", args = ["i16"] },
+]
+
+# Loads the level's scripts asset: the programs' offsets and the two tables of variables.
+[[function]]
+original = "glsplineDll_entrypoint_2"
+rust = "load_path_programs"
+inputs = [
+  { name = "set", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = "ScriptAsset*" },
+]
+
+# The script asset of the current level: the first row of the table for the level or for every level (-1).
+[[function]]
+original = "func_80800C70_glsplineDll"
+rust = "script_asset_for_level"
+returns = "i32"

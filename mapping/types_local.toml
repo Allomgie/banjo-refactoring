@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 707, anonymous = 187, canonical = 445, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1933, shared = 181 }
+counts = { alias = 707, anonymous = 187, canonical = 446, cast_view = 18, kind_state = 7, layout = 3, local_data = 34, private = 1932, shared = 181 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3054,7 +3054,7 @@ local = [
   { file = "src/overlays/gl/spline/Dll.c", line = 35, name = "SplineDllPath", kind = "struct", class = "private", module = "bt_game::subsystems::paths::loader", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gl/spline/Dll.c", line = 47, name = "SplineDllSlot", kind = "struct", size = 0xC, class = "private", module = "bt_game::subsystems::paths::loader", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gl/spline/Dll.c", line = 52, name = "SplineDllState", kind = "struct", size = 0x1A9, class = "private", module = "bt_game::subsystems::paths::loader", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gl/spline/Dll.c", line = 83, name = "SplineMapRecord", kind = "struct", size = 0x4, class = "private", module = "bt_game::subsystems::paths::loader", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/gl/spline/Dll.c", line = 83, name = "SplineMapRecord", kind = "struct", size = 0x4, class = "canonical", of = "ScriptAssetRow", module = "bt_game::subsystems::paths::loader", basis = "types.toml" },
   { file = "src/overlays/gl/spline/Dll.c", line = 89, name = "SplineSet", kind = "struct", size = 0x1A8, class = "private", module = "bt_game::subsystems::paths::loader", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gl/spline/cs.c", line = 7, name = "SplineCsBits", kind = "struct", size = 0x48, class = "private", module = "bt_game::subsystems::paths::script", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gl/spline/cs.c", line = 18, name = "SplineCameraTransition", kind = "struct", size = 0x45, class = "private", module = "bt_game::subsystems::paths::script", basis = "no evidence that it views a shared type" },
