@@ -1,0 +1,723 @@
+# Harness specification for bt_game_core::world::triggers::player_control_zone (docs/VERIFICATION.md §4; wave 4d,
+# unit l8/player_control_zone, plan l8/player_control_zone.md F2 to F29, the overlay chbanjoctrl, 29 originals with the
+# descriptor getter in the _descriptor file). The zone is one actor kind whose mode (the state, bits 15 to 10 of the
+# word +0x70) decides what it does to the main player; every callee outside the TU is a stub whose calls are
+# compared (the player's queries and interrupts, the territory, the floor, the sense, the audio, the hot pool's steam),
+# except bt_core's maths, the frame's time step and the two main-segment entry stubs of the effects, which run for
+# real. The cooldown's two function pointers (+0x24 effect, +0x50 condition) are set by the test to the original's
+# addresses (the main stubs and the player's queries). The hot water's centre D_808012B8 and the ledge's origin D_808012F4 are drawn
+# [[state]] words written to those symbols (the ROM's words there are all equal, so reading them would not tell the
+# components apart); the three sound scripts D_808012C4, D_808012D4, D_808012E4 are read by symbol into the case's
+# [[rom]] words. Glitch candidates not drawn (unit tests): G1, a zone in mode 4 or 5 whose rule was never set (the
+# original calls through a null pointer); a NaN or infinite yaw of the sense (the search for a clear angle does not
+# return in both).
+module = "bt_game_core::world::triggers::player_control_zone"
+tu = "overlays/ch/banjoctrl.c"
+overlays = ["chbanjoctrl"]
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-5000.0, 5000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x18, type = "f32[3]", name = "block", range = [-5000.0, 5000.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x24, type = "u32", name = "effect" },
+  { offset = 0x28, type = "f32", name = "timer", range = [0.0, 4.0], special = [0.0, 0.0001, 0.01, 0.5, 3.0] },
+  { offset = 0x2C, type = "f32", name = "cooldown", range = [0.0, 4.0], special = [0.0, 3.0] },
+  { offset = 0x30, type = "u8", name = "phase", special = [0, 1, 2, 3] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.1, 4.0], special = [1.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0, 90.0, -90.0, 360.0, 180.0, 3.0, 3.9, 1.0] },
+  { offset = 0x50, type = "u32", name = "condition" },
+  { offset = 0x58, type = "f32", name = "timer_58", range = [-1.0, 4.0], special = [0.0, 0.0001, 1.0, 3.0, -0.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x100000, 0xFFFFFFFF, 0x10000, 0xFFEFFFFF] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x2C00, 0x2000000, 0xFE000000, 0xFE000C00] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x80, 0x500, 0x3F80, 0x7F80, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x10, type = "i16", name = "bone_matrices", special = [0, 1, 2] },
+]
+
+[[state]]
+name = "hot_water_centre_0"
+global = "D_808012B8_chbanjoctrl+0"
+type = "f32"
+range = [-2000.0, 2000.0]
+special = [0.0, 1.0, -1.0]
+
+[[state]]
+name = "hot_water_centre_1"
+global = "D_808012B8_chbanjoctrl+4"
+type = "f32"
+range = [-2000.0, 2000.0]
+special = [0.0, 1.0, -1.0]
+
+[[state]]
+name = "hot_water_centre_2"
+global = "D_808012B8_chbanjoctrl+8"
+type = "f32"
+range = [-2000.0, 2000.0]
+special = [0.0, 1.0, -1.0]
+
+[[state]]
+name = "ledge_origin_0"
+global = "D_808012F4_chbanjoctrl+0"
+type = "f32"
+range = [-2000.0, 2000.0]
+special = [0.0, 1.0, -1.0]
+
+[[state]]
+name = "ledge_origin_1"
+global = "D_808012F4_chbanjoctrl+4"
+type = "f32"
+range = [-2000.0, 2000.0]
+special = [0.0, 1.0, -1.0]
+
+[[state]]
+name = "ledge_origin_2"
+global = "D_808012F4_chbanjoctrl+8"
+type = "f32"
+range = [-2000.0, 2000.0]
+special = [0.0, 1.0, -1.0]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004, 0.5, 3.0]
+
+[[rom]]
+name = "script_0_0"
+global = "D_808012C4_chbanjoctrl+0"
+type = "i16"
+
+[[rom]]
+name = "script_0_1"
+global = "D_808012C4_chbanjoctrl+2"
+type = "i16"
+
+[[rom]]
+name = "script_0_2"
+global = "D_808012C4_chbanjoctrl+4"
+type = "i16"
+
+[[rom]]
+name = "script_0_3"
+global = "D_808012C4_chbanjoctrl+6"
+type = "i16"
+
+[[rom]]
+name = "script_0_4"
+global = "D_808012C4_chbanjoctrl+8"
+type = "i16"
+
+[[rom]]
+name = "script_0_5"
+global = "D_808012C4_chbanjoctrl+10"
+type = "i16"
+
+[[rom]]
+name = "script_0_6"
+global = "D_808012C4_chbanjoctrl+12"
+type = "i16"
+
+[[rom]]
+name = "script_0_7"
+global = "D_808012C4_chbanjoctrl+14"
+type = "i16"
+
+[[rom]]
+name = "script_1_0"
+global = "D_808012D4_chbanjoctrl+0"
+type = "i16"
+
+[[rom]]
+name = "script_1_1"
+global = "D_808012D4_chbanjoctrl+2"
+type = "i16"
+
+[[rom]]
+name = "script_1_2"
+global = "D_808012D4_chbanjoctrl+4"
+type = "i16"
+
+[[rom]]
+name = "script_1_3"
+global = "D_808012D4_chbanjoctrl+6"
+type = "i16"
+
+[[rom]]
+name = "script_1_4"
+global = "D_808012D4_chbanjoctrl+8"
+type = "i16"
+
+[[rom]]
+name = "script_1_5"
+global = "D_808012D4_chbanjoctrl+10"
+type = "i16"
+
+[[rom]]
+name = "script_1_6"
+global = "D_808012D4_chbanjoctrl+12"
+type = "i16"
+
+[[rom]]
+name = "script_1_7"
+global = "D_808012D4_chbanjoctrl+14"
+type = "i16"
+
+[[rom]]
+name = "script_2_0"
+global = "D_808012E4_chbanjoctrl+0"
+type = "i16"
+
+[[rom]]
+name = "script_2_1"
+global = "D_808012E4_chbanjoctrl+2"
+type = "i16"
+
+[[rom]]
+name = "script_2_2"
+global = "D_808012E4_chbanjoctrl+4"
+type = "i16"
+
+[[rom]]
+name = "script_2_3"
+global = "D_808012E4_chbanjoctrl+6"
+type = "i16"
+
+[[rom]]
+name = "script_2_4"
+global = "D_808012E4_chbanjoctrl+8"
+type = "i16"
+
+[[rom]]
+name = "script_2_5"
+global = "D_808012E4_chbanjoctrl+10"
+type = "i16"
+
+[[rom]]
+name = "script_2_6"
+global = "D_808012E4_chbanjoctrl+12"
+type = "i16"
+
+[[rom]]
+name = "script_2_7"
+global = "D_808012E4_chbanjoctrl+14"
+type = "i16"
+
+[[function]]
+original = "func_8080000C_chbanjoctrl"
+rust = "zone_first_update"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "_subaddieDll_entrypoint_1", args = ["ptr"] },
+]
+notes = "The first update: the yaw as the mode, the splash flag, the mode's set-up."
+
+[[function]]
+original = "func_80800098_chbanjoctrl"
+rust = "enter_mode"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "_subaddieDll_entrypoint_1", args = ["ptr"] },
+]
+notes = "The mode's set-up."
+
+[[function]]
+original = "func_8080012C_chbanjoctrl"
+rust = "zone_removed"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800FECB8", args = ["i32"] },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FCA90", args = ["i32"] },
+]
+notes = "The remove hook."
+
+[[function]]
+original = "func_80800160_chbanjoctrl"
+rust = "zone_update"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_80090128", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-4000.0, 4000.0], special = [0.0, -0.0, 1.0, -1.0] }] },
+  { callee = "func_800CC338", args = ["f32[3]", "i32", "i32", "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800904C8", args = ["i32"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_8010CB0C", args = ["f32[3]", "i32", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010CD28", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6478", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7D90", args = ["i32", "i32", "f32[3]", "i32"], returns = "i32", value = "random" },
+  { callee = "_chhotwaterpoolbits_entrypoint_5", args = ["ptr", "f32"] },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800C4AF0", args = ["f32[3]", "ptr"] },
+  { callee = "func_800F7620", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "func_800F6DA0", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6E40", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F69E8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6968", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800F798C", args = ["i32", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5D70", args = ["i32", { out = "f32[3]", range = [-4000.0, 4000.0], special = [0.0, -0.0, 1.0, -1.0] }, "ptr"] },
+  { callee = "func_800F6720", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F586C", args = ["i32", { out = "f32[3]", range = [-4000.0, 4000.0], special = [0.0, -0.0, 1.0, -1.0] }, { out = "f32[3]", range = [-4000.0, 4000.0], special = [0.0, -0.0, 1.0, -1.0] }] },
+  { callee = "func_800F8418", args = ["i32", "f32[3]"] },
+  { callee = "func_800F7700", args = ["i32", "i32", "f32[3]"] },
+  { callee = "func_800F7E3C", args = ["i32", "i32"] },
+  { callee = "func_800F7814", args = ["i32", "f32[3]"] },
+  { callee = "func_800F56AC", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_8001210C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7058", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F6590", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7018", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6AA4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F55D0", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C696C", args = ["f32[3]", "f32", "f32", "i32", { out = "f32[1]", range = [-3040.0, -2960.0], special = [-3020.0, -2980.0, -3000.0, -3019.0, -2981.0] }], returns = "i32", value = "random_bool" },
+  { callee = "func_800F4F34", args = ["i32", "f32[3]", "f32", "f32"] },
+  { callee = "func_800FEC60", args = ["i32"] },
+  { callee = "func_800FECB8", args = ["i32"] },
+  { callee = "func_800FEC1C", args = ["f32"] },
+  { callee = "func_800FCCD4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800FC6B0", args = ["i32"] },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FCA90", args = ["i32"] },
+]
+notes = "The update: dispatch on the mode."
+
+[[function]]
+original = "func_8080025C_chbanjoctrl"
+rust = "kill_plane"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800CC338", args = ["f32[3]", "i32", "i32", "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800904C8", args = ["i32"] },
+]
+notes = "Mode 2."
+
+[[function]]
+original = "func_808002A4_chbanjoctrl"
+rust = "angle_is_clear"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+returns = "i32"
+inputs = [
+  { name = "angle", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 5.0, 5.9999995, 6.0, 6.0000005, 7.0, 90.0, 360.0, 359.0, 44.0, 45.0, 50.9, 52.0, 53.0, -45.0] },
+]
+notes = "Whether an angle is clear."
+
+[[function]]
+original = "func_80800360_chbanjoctrl"
+rust = "nearest_clear_angle"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+returns = "f32"
+inputs = [
+  { name = "angle", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 5.0, 5.9999995, 6.0, 6.0000005, 7.0, 90.0, 360.0, 359.0, 44.0, 45.0, 50.9, 52.0, 53.0, -45.0] },
+]
+notes = "The nearest clear angle."
+
+[[function]]
+original = "func_808003F8_chbanjoctrl"
+rust = "hot_water_launch"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_8010CB0C", args = ["f32[3]", "i32", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6478", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010CD28", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "func_800F7D90", args = ["i32", "i32", "f32[3]", "i32"], returns = "i32", value = "random" },
+  { callee = "_chhotwaterpoolbits_entrypoint_5", args = ["ptr", "f32"] },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800C4AF0", args = ["f32[3]", "ptr"] },
+  { callee = "func_800F7620", args = ["i32", "i32", "i32", "i32"] },
+]
+notes = "Mode 3."
+
+[[function]]
+original = "chbanjoctrl_entrypoint_1"
+rust = "hot_water_floor_effect"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "_chhotwaterpoolbits_entrypoint_5", args = ["ptr", "f32"] },
+]
+notes = "The effect of mode 4."
+
+[[function]]
+original = "func_80800544_chbanjoctrl"
+rust = "splash"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800C4AF0", args = ["f32[3]", "ptr"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F7620", args = ["i32", "i32", "i32", "i32"] },
+]
+notes = "The splash."
+
+[[function]]
+original = "chbanjoctrl_entrypoint_2"
+rust = "high_above_water_effect"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F798C", args = ["i32", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800C4AF0", args = ["f32[3]", "ptr"] },
+  { callee = "func_800F7620", args = ["i32", "i32", "i32", "i32"] },
+]
+notes = "The effect of mode 5."
+
+[[function]]
+original = "func_80800638_chbanjoctrl"
+rust = "set_phase"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "phase", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+stubs = [
+  { callee = "func_800F7B9C", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "_chhotwaterpoolbits_entrypoint_5", args = ["ptr", "f32"] },
+  { callee = "func_800F798C", args = ["i32", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800C4AF0", args = ["f32[3]", "ptr"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F7620", args = ["i32", "i32", "i32", "i32"] },
+]
+notes = "The phase change."
+
+[[function]]
+original = "func_80800684_chbanjoctrl"
+rust = "start_cooldown"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "cooldown", type = "f32", range = [0.0, 5.0], special = [0.0, 3.0] },
+  { name = "condition", type = "u32" },
+  { name = "effect", type = "u32" },
+]
+notes = "The cooldown start."
+
+[[function]]
+original = "func_808006A8_chbanjoctrl"
+rust = "cooldown_condition"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6DA0", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6E40", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F69E8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6968", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The condition."
+
+[[function]]
+original = "func_80800728_chbanjoctrl"
+rust = "cooldown_step"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6DA0", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6E40", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F69E8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6968", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "_chhotwaterpoolbits_entrypoint_5", args = ["ptr", "f32"] },
+  { callee = "func_800F798C", args = ["i32", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800C4AF0", args = ["f32[3]", "ptr"] },
+  { callee = "func_800F7620", args = ["i32", "i32", "i32", "i32"] },
+]
+notes = "Modes 4 and 5."
+
+[[function]]
+original = "func_808007D8_chbanjoctrl"
+rust = "in_zone"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800CC338", args = ["f32[3]", "i32", "i32", "ptr"], returns = "i32", value = "random" },
+]
+notes = "The zone test."
+
+[[function]]
+original = "func_80800824_chbanjoctrl"
+rust = "floor_guard"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "player", type = "i32", range = [0.0, 7.0] },
+]
+stubs = [
+  { callee = "func_800F5D70", args = ["i32", { out = "f32[3]", range = [-4000.0, 4000.0], special = [0.0, -0.0, 1.0, -1.0] }, "ptr"] },
+  { callee = "func_800F6720", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800CC338", args = ["f32[3]", "i32", "i32", "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800904C8", args = ["i32"] },
+]
+notes = "The floor guard."
+
+[[function]]
+original = "func_808008D8_chbanjoctrl"
+rust = "add_xz"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "vec", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0, -0.0, 1.0] },
+  { name = "dx", type = "f32", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0] },
+  { name = "dz", type = "f32", range = [-2.0, 2.0], special = [0.0, 1.0, -1.0] },
+]
+notes = "Adds to x and z."
+
+[[function]]
+original = "func_8080091C_chbanjoctrl"
+rust = "keep_in_bounds"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "player", type = "i32", range = [0.0, 7.0] },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F586C", args = ["i32", { out = "f32[3]", range = [-4000.0, 4000.0], special = [0.0, -0.0, 1.0, -1.0] }, { out = "f32[3]", range = [-4000.0, 4000.0], special = [0.0, -0.0, 1.0, -1.0] }] },
+  { callee = "func_800F6720", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7700", args = ["i32", "i32", "f32[3]"] },
+  { callee = "func_800F8418", args = ["i32", "f32[3]"] },
+]
+notes = "The box."
+
+[[function]]
+original = "func_80800ADC_chbanjoctrl"
+rust = "bounded"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F5D70", args = ["i32", { out = "f32[3]", range = [-4000.0, 4000.0], special = [0.0, -0.0, 1.0, -1.0] }, "ptr"] },
+  { callee = "func_800F6720", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800F586C", args = ["i32", { out = "f32[3]", range = [-4000.0, 4000.0], special = [0.0, -0.0, 1.0, -1.0] }, { out = "f32[3]", range = [-4000.0, 4000.0], special = [0.0, -0.0, 1.0, -1.0] }] },
+  { callee = "func_800F7700", args = ["i32", "i32", "f32[3]"] },
+  { callee = "func_800F8418", args = ["i32", "f32[3]"] },
+  { callee = "func_800CC338", args = ["f32[3]", "i32", "i32", "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800904C8", args = ["i32"] },
+]
+notes = "Mode 6."
+
+[[function]]
+original = "func_80800B18_chbanjoctrl"
+rust = "cube_throw"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F7E3C", args = ["i32", "i32"] },
+  { callee = "func_800F7814", args = ["i32", "f32[3]"] },
+]
+notes = "Mode 7."
+
+[[function]]
+original = "func_80800D04_chbanjoctrl"
+rust = "ceiling"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F8418", args = ["i32", "f32[3]"] },
+]
+notes = "Mode 8."
+
+[[function]]
+original = "func_80800D50_chbanjoctrl"
+rust = "sink"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F56AC", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F6DA0", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"], returns = "i32", value = "random" },
+]
+notes = "Mode 9."
+
+[[function]]
+original = "func_80800DF8_chbanjoctrl"
+rust = "ledge_launch"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_8001210C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F7058", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F6590", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7018", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6DA0", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6E40", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F56AC", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F6AA4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F55D0", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6478", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C696C", args = ["f32[3]", "f32", "f32", "i32", { out = "f32[1]", range = [-3040.0, -2960.0], special = [-3020.0, -2980.0, -3000.0, -3019.0, -2981.0] }], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7D90", args = ["i32", "i32", "f32[3]", "i32"], returns = "i32", value = "random" },
+]
+notes = "Mode 10."
+
+[[function]]
+original = "func_8080102C_chbanjoctrl"
+rust = "end_music"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800FECB8", args = ["i32"] },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FCA90", args = ["i32"] },
+]
+notes = "Ends the music effect."
+
+[[function]]
+original = "func_80801088_chbanjoctrl"
+rust = "sphere_push"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6720", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F4F34", args = ["i32", "f32[3]", "f32", "f32"] },
+]
+notes = "Mode 12."
+
+[[function]]
+original = "func_808010FC_chbanjoctrl"
+rust = "music_by_height"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_8008FE68", args = [{ out = "f32[3]", range = [-4000.0, 4000.0], special = [0.0, -0.0, 1.0, -1.0] }] },
+  { callee = "func_800FEC60", args = ["i32"] },
+  { callee = "func_800FEC1C", args = ["f32"] },
+  { callee = "func_800FCCD4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800FC6B0", args = ["i32"] },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FECB8", args = ["i32"] },
+  { callee = "func_800FCA90", args = ["i32"] },
+]
+notes = "Mode 11."
+
+[[function]]
+original = "func_808011F4_chbanjoctrl"
+rust = "end_music_on_remove"
+allow = ["func_800F2094", "func_800F20BC", "func_800F1FF0", "func_800EFCD8", "func_800EEB9C", "func_800EF368", "func_800EEF24", "func_800EFD24", "func_800EFA4C", "func_800EFB24", "func_800F10B4", "func_800F1DF4", "func_800F1EA4", "func_800F1DCC", "mlAbsF", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_800138BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "_chbanjoctrl_entrypoint_1", "_chbanjoctrl_entrypoint_2", "func_800EF334", "func_800F1574"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800FECB8", args = ["i32"] },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FCA90", args = ["i32"] },
+]
+notes = "The remove hook's music end."
+

@@ -4929,10 +4929,10 @@ summary = "Multi-purpose map 'player control' actor with 12 modes chosen by its 
 confidence = "medium"
 evidence = "Mode switch in func_80800160 on unk70_10 (2..12). Calls only player-facing APIs: func_8008FE68/func_80090128/func_800904C8 (1E691A0 active player api), func_800F7D90/func_800F7B9C (force player state), func_800F7814/func_800F7E3C (camera), func_800F8418 (set player position), func_800CC338 (1EA5180 zone bounds), func_800C696C (1EA0210 floor probe), music func_800FCAE0/func_800FEC1C (1ED4E30/1ED68A0). Map check 0x12B MAP_12B_HP_CHILLI_BILLI; uses _chhotwaterpoolbits_entrypoint_5 for the hot-pool launch."
 merge_with = []
-rust_notes = "One actor kind with enum PlayerControlMode { VoidOut, Clamp, CameraEdge, Launch, MusicDepth, ... }; each mode's function becomes a match arm. Function pointers stored in the actor (+0x24/+0x50) become the mode's check closure."
+rust_notes = "One actor kind with enum PlayerControlMode { VoidOut, Clamp, CameraEdge, Launch, MusicDepth, ... }; each mode's function becomes a match arm. Function pointers stored in the actor (+0x24/+0x50) become the mode's check closure. Ported as world::triggers::player_control_zone: the mode is stage F's state read through the ZoneMode newtype, the two cooldown hooks are the closed set CooldownRule (kept in ZoneLocal), and every callee outside the TU goes through ControlZoneServices."
 asm_only = []
 open_questions = "Several modes are not fully understood (modes 8, 9, 12). Whether this belongs in world::triggers or in a per-world environment module depends on where its markers are placed; the code itself is world-neutral apart from the Chilli Billi map check."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

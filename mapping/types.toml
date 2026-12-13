@@ -23392,16 +23392,6 @@ confidence = "medium"
 summary = "T2 fixed. A row of `D_8011AA10` (ROM content): markers of a kind set off triggers of a kind."
 
 [[type]]
-name = "ZoneTables"
-module = "bt_game::world::triggers"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The tables of the player control zone: two points and three sound scripts (4d L8 `player_control_zone`; ROM content). **Provisional declaration of wave 4b's step K0-D** (R-leaf, P4-04: Q-4dL8-15): the owner is 4d's leaf."
-
-[[type]]
 name = "Triggers"
 module = "bt_game::world::triggers"
 kind = "struct"
@@ -34063,3 +34053,60 @@ summary = "Which way the player faces in the drone's slide mode (the byte at +0x
 # (DroneScratch, +0x190, origin bs/drone/goto.c:DroneArrivalState); `Drone::unknown_40` became `Drone::bubble_struggle`
 # (+0x40) and `Drone::bubble_duration` (+0x44) (origin bs/drone/bubbled.c, the drone block); new InterruptId constants
 # BUBBLE_POPPED 0x70, BUBBLE_STRUGGLE 0x7B and END_WALK 0x8F (the codes of the bubbled and goto modes' interrupt hooks).
+
+# Wave 4d, unit l8/player_control_zone (worker w3): the zone's types.
+
+[[type]]
+name = "ZoneMode"
+module = "bt_game::world::triggers::player_control_zone"
+kind = "struct"
+size = 0x4
+origin = []
+globals = []
+source = "decomp"
+confidence = "high"
+summary = "The zone's mode: the actor's state number (bits 15 to 10 of the word at +0x70), 1 to 12; named constants for the twelve modes, any other state does nothing."
+
+[[type]]
+name = "CooldownRule"
+module = "bt_game::world::triggers::player_control_zone"
+kind = "enum"
+size = "unknown"
+origin = []
+globals = []
+source = "decomp"
+confidence = "high"
+summary = "What a cooldown zone (modes 4 and 5) tests and does: the closed set of the original's two pairs of function pointers (the words +0x24 and +0x50): on the hot pool's floor with the pool's steam, or high above the water with a hit and a splash."
+
+[[type]]
+name = "ZoneLocal"
+module = "bt_game::world::triggers::player_control_zone"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = []
+source = "decomp"
+confidence = "high"
+summary = "The zone's local block (+0x18 to +0x30 of the actor): the player's position of the frame, the cooldown rule, the timer, the cooldown and the phase byte."
+
+[[type]]
+name = "SplashSound"
+module = "bt_game::world::triggers::player_control_zone"
+kind = "enum"
+size = "unknown"
+origin = []
+globals = ["src/overlays/ch/banjoctrl.c:D_808012C4_chbanjoctrl", "src/overlays/ch/banjoctrl.c:D_808012D4_chbanjoctrl", "src/overlays/ch/banjoctrl.c:D_808012E4_chbanjoctrl"]
+source = "decomp"
+confidence = "high"
+summary = "Which of the splash's three sound scripts plays: Kazooie's, Mumbo's, or everyone else's."
+
+[[type]]
+name = "ZoneTables"
+module = "bt_game::world::triggers::player_control_zone"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/ch/banjoctrl.c:D_808012B8_chbanjoctrl", "src/overlays/ch/banjoctrl.c:D_808012F4_chbanjoctrl", "src/overlays/ch/banjoctrl.c:D_808012C4_chbanjoctrl", "src/overlays/ch/banjoctrl.c:D_808012D4_chbanjoctrl", "src/overlays/ch/banjoctrl.c:D_808012E4_chbanjoctrl"]
+source = "decomp"
+confidence = "high"
+summary = "The overlay's ROM content as loaded: the centre of the hot water's launch cylinder (D_808012B8, three words), the origin of the ledge launch (D_808012F4, twelve bytes) and the three sound scripts (sixteen bytes each). The world hands them out through `ControlZoneData`."

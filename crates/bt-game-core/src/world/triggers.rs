@@ -10,8 +10,8 @@
 //!
 //! Original globals: `D_8012B020` is [`Triggers::kinds_present`], `D_8011AA10`
 //! is [`Triggers::marker_kinds`] (ROM content, loaded by `bt_game`). The player
-//! control zone's tables ([`Triggers::zone_tables`]) are 4d's: provisional until
-//! it ports them.
+//! control zone's tables ([`Triggers::zone_tables`]) are 4d's: the leaf `player_control_zone`
+//! defines [`ZoneTables`] and loads it (`load_zone_tables`).
 //!
 //! **Step `rest_triggers` ports the ten functions of the two TUs** (decomp
 //! `dd255b2`):
@@ -109,11 +109,8 @@ pub struct TriggerMarkerRow {
 /// R-4.11: the map's set has one word of bits; the table has seven rows.
 pub const TRIGGER_KIND_COUNT: i32 = 7;
 
-/// The tables of the player control zone: two points and three sound scripts
-/// (4d L8 `player_control_zone`; ROM content). **Provisional declaration of
-/// wave 4b's step K0-D** (R-leaf, P4-04: Q-4dL8-15): the owner is 4d's leaf.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ZoneTables {}
+/// The tables of the player control zone (4d L8 `player_control_zone`, ROM content): defined by that leaf.
+pub use player_control_zone::ZoneTables;
 
 /// S5 \[fixed, 4b\]. The state of `world::triggers`.
 #[derive(Clone, Debug, Default, PartialEq)]
