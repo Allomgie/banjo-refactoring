@@ -225,10 +225,9 @@ pub struct MapEffectIndex(pub usize);
 
 // =============================================================== T: the data
 
-/// The effect data of the kind `FlashEffect` (`id/flash.c`). **Provisional**, declared here because [`MapEffectData`] needs
-/// it; its owner (4d L6 `flash`) moves it and gives it its fields.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct FlashEffect {}
+/// The effect data of the kind `FlashEffect` (`id/flash.c`): 4d L6's unit `flash` moved the type to `world::mesh_fx::flash`
+/// (K0-D's stand-in was provisional); re-exported here.
+pub use super::flash::FlashEffect;
 
 /// T4 \[fixed O3\]. The 0xA0 bytes behind an entry's header: one variant per kind; the kind never changes after the create.
 #[derive(Clone, Debug, PartialEq)]
@@ -722,6 +721,11 @@ pub enum LeafKernel<'a> {
     /// `idtwinklecolour_entrypoint_2` ([`tint_sparkles`](super::twinkle::tint_sparkles)), once per run, with the world's palette
     /// ([`TwinklePaletteTable`](super::twinkle::TwinklePaletteTable)).
     TwinkleColourTint(&'a TwinkleColourEffect),
+    /// `idflash_entrypoint_0` ([`brighten_colors`](super::flash::brighten_colors)) or, for the flash of the running actor,
+    /// `idflashbaddie_entrypoint_0` (the source says which), once per run (`_glid_entrypoint_0`).
+    FlashBrighten(&'a super::flash::FlashEffect, super::flash::FlashSource),
+    /// `idflasha_entrypoint_0` ([`set_alpha`](super::flash::set_alpha)), once per run (`_glid_entrypoint_0`).
+    FlashAlpha(&'a super::flash::FlashAlphaEffect),
 }
 
 #[cfg(test)]

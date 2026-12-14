@@ -1,0 +1,71 @@
+# Harness specification for overlays/id/flashbaddie.c (docs/VERIFICATION.md section 4): the flash of a mesh,
+# bt_game_core::world::mesh_fx::flash (wave 4d, unit l6/flash).
+# The whole TU has no caller in the game (decomp dd255b2): it is reachable only by the oracle.
+#
+# The state is one word (`FlashState`: the brightness, an f32). The kernel (idflashbaddie_entrypoint_0) is called directly with a pair of
+# vertex buffers (eight vertices of 16 bytes) and a count. The update looks the flash alpha of the mesh 100 ids lower up
+# (`func_80106520`, a stub that hands out an object or NULL, the root's lookup in the running actor's mesh effects), reads its level (`_idflasha_entrypoint_1`, a
+# stub whose answer is a random s16: the level of the flash alpha), and runs the kernel through `_glid_entrypoint_0`, a stub
+# logged with the kernel's symbol address (I19: the callback is the kernel's own address) and the state.
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::flash"
+tu = "overlays/id/flashbaddie.c"
+overlay = "idflashbaddie"
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[layout]]
+name = "FlashState"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "f32", name = "level", range = [-3.0, 6.0], special = [0.0, 1.0, 5.1, -1.0, 0.5, -0.0, 0.0399, 1.0e9, -1.0e9, 42949672.0] },
+]
+
+[[layout]]
+name = "FlashAlphaObject"
+size = 0x18
+fields = [
+  { offset = 0x0, type = "u32", name = "word", range = "any", special = [0] },
+]
+
+[[function]]
+original = "idflashbaddie_entrypoint_0"
+rust = "brighten_colors"
+traps = "float_to_int"
+inputs = [
+  { name = "group", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "src", type = "buffer", size = 128 },
+  { name = "dst", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "state", type = "FlashState*" },
+]
+notes = "The kernel for a run of vertices: each colour channel is the source's plus the level times 50 (truncated once), at most 255; the stop is a boost outside the integers."
+
+[[function]]
+original = "idflashbaddie_entrypoint_2"
+rust = "init_flash"
+inputs = [
+  { name = "state", type = "FlashState*" },
+  { name = "unused_1", type = "i32", range = "any", special = [0] },
+  { name = "unused_2", type = "i32", range = "any", special = [0] },
+  { name = "unused_3", type = "i32", range = "any", special = [0] },
+]
+notes = "Starts the flash: the level is 0."
+
+[[function]]
+original = "idflashbaddie_entrypoint_3"
+rust = "update_flash"
+stubs = [
+  { callee = "func_80106520", args = ["i32"], returns = "ptr", object = { type = "FlashAlphaObject*", nullable = true } },
+  { callee = "_idflasha_entrypoint_1", args = ["ptr"], returns = "i16", value = "random" },
+  { callee = "_glid_entrypoint_0", args = ["u32", "i32", "u32", "FlashState*"] },
+]
+inputs = [
+  { name = "state", type = "FlashState*" },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [-32768.0, 32767.0], special = [100, 1000, 1099, 1100, 999, 0, -1, 99, 1042, -32768, 32767] },
+]
+notes = "The frame: the level of the flash alpha 100 mesh ids lower over 255 (0 without one), then the kernel (a stub)."

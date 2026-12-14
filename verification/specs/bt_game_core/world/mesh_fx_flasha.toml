@@ -1,0 +1,93 @@
+# Harness specification for overlays/id/flasha.c (docs/VERIFICATION.md section 4): the flash alpha, a lightning timer,
+# bt_game_core::world::mesh_fx::flash (wave 4d, unit l6/flash).
+#
+# The state is the 0x18-byte effect data (`FlashAlphaState`), decoded from the layout; the phase word is 0 or 1 (the only values
+# the phase change writes). The kernel (idflasha_entrypoint_0) is called directly with a pair of vertex buffers (eight vertices of
+# 16 bytes) and a count; its state is the effect (the level at +0). The update runs the kernel through `_glid_entrypoint_0`, a
+# stub logged with the kernel's symbol address (I19) and the state. The frame time is the word D_8012C760, the secondary random
+# stream the word D_8012C7F4 (func_800D8FF8, func_800DC214 and func_800DC264 run for real, and so does the countdown
+# func_800F1574 and the phase change func_80800038_idflasha, which has no entry of its own: its callers' cases reach both
+# phases, the burst counter at 0, 1, the size - 1 and the size, and both branches of the wait).
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::flash"
+tu = "overlays/id/flasha.c"
+overlay = "idflasha"
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[layout]]
+name = "FlashAlphaState"
+size = 0x18
+fields = [
+  { offset = 0x0, type = "i16", name = "level", range = "any", special = [0, 1, -1, 255, 256, 0x1A5, -32768, 32767] },
+  { offset = 0x2, type = "i16", name = "peak", range = [0.0, 300.0], special = [0, 1, 200, 255, 256, -1, 32767, -32768] },
+  { offset = 0x4, type = "i32", name = "flash_count", range = [-2.0, 6.0], special = [0, 1, 2, 3, 4, 5, -1] },
+  { offset = 0x8, type = "i32", name = "burst_size", range = [0.0, 5.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0xc, type = "i32", name = "phase", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x10, type = "f32", name = "timer", range = [-0.1, 6.5], special = [0.0, 0.04, 0.0399, 0.0401, 0.06, 0.0599, 0.0601, 0.08, 0.1, 0.12, 0.001, 0.5, 4.0, 6.0, -1.0, -1.0e10, 0.14000001549720764] },
+  { offset = 0x14, type = "f32", name = "duration", range = [0.0, 0.2], special = [0.0, 0.04, 0.08, 0.1, 0.12, 0.0399, 0.2, 0.18000000715255737] },
+]
+
+[[state]]
+name = "secondary.seed"
+global = "D_8012C7F4"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.04, 0.5, 6.5]
+
+[[function]]
+original = "idflasha_entrypoint_0"
+rust = "set_alpha"
+inputs = [
+  { name = "group", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "src", type = "buffer", size = 128 },
+  { name = "dst", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "state", type = "FlashAlphaState*" },
+]
+notes = "The kernel for a run of vertices: the alpha byte of each vertex is the low byte of the level."
+
+[[function]]
+original = "idflasha_entrypoint_1"
+rust = "FlashAlphaEffect::level"
+returns = "i32"
+inputs = [
+  { name = "state", type = "FlashAlphaState*" },
+]
+notes = "The current level, sign-extended."
+
+[[function]]
+original = "idflasha_entrypoint_3"
+rust = "init_flash_alpha"
+allow = ["func_80800038_idflasha", "func_800DC214", "func_800DC264", "func_800DC1AC"]
+inputs = [
+  { name = "state", type = "FlashAlphaState*" },
+  { name = "unused_1", type = "i32", range = "any", special = [0] },
+  { name = "unused_2", type = "i32", range = "any", special = [0] },
+  { name = "unused_3", type = "i32", range = "any", special = [0] },
+]
+notes = "Starts the flash alpha: the counter 0, then the phase change to waiting draws the new burst and its wait."
+
+[[function]]
+original = "idflasha_entrypoint_4"
+rust = "update_flash_alpha"
+traps = "float_to_int"
+allow = ["func_800D8FF8", "func_800F1574", "func_80800038_idflasha", "func_800DC214", "func_800DC264", "func_800DC1AC"]
+stubs = [
+  { callee = "_glid_entrypoint_0", args = ["u32", "i32", "u32", "FlashAlphaState*"] },
+]
+inputs = [
+  { name = "state", type = "FlashAlphaState*" },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "The frame: the wait counts down and starts a flash; the fade in, hold and fade out; the end of the flash; then the kernel (a stub)."

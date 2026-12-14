@@ -22899,16 +22899,6 @@ confidence = "medium"
 summary = "The effect data of a mesh effect of the kind `GlowAlphaEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
 
 [[type]]
-name = "FlashAlphaEffect"
-module = "bt_game::world::mesh_fx"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The effect data of a mesh effect of the kind `FlashAlphaEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
-
-[[type]]
 name = "MeshFx"
 module = "bt_game::world::mesh_fx"
 kind = "struct"
@@ -28418,16 +28408,6 @@ origin = []
 source = "porter"
 confidence = "medium"
 summary = "The map's mesh effects (`D_80127EF8`): the vector of entries, `None` before the first create and after `free_map_mesh_effects`; moved here by 4d L6 `registry` from K0-D's stand-in (the root re-exports it)."
-
-[[type]]
-name = "FlashEffect"
-module = "bt_game::world::mesh_fx::registry"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "porter"
-confidence = "medium"
-summary = "The effect data of the kind flash (`id/flash.c`). **Provisional**, declared by 4d L6 `registry` because `MapEffectData` needs it; its owner (4d L6 `flash`) moves it and gives it its fields."
 
 [[type]]
 name = "CutsceneDirector"
@@ -35346,3 +35326,135 @@ origin = []
 source = "porter"
 confidence = "medium"
 summary = "The phase the idle keeps in its first scratch word (+0x15C): 0 holding on while the countdown runs, 1 the look-around animation plays; any other value is ignored by the original's `switch`."
+
+# l6/flash (wave 4d): the flash effects of `world::mesh_fx::flash`. FlashEffect and FlashAlphaEffect complete the provisional entries (registry's and K0-D's); the same names replace them.
+
+[[type]]
+name = "FlashEffect"
+module = "bt_game::world::mesh_fx::flash"
+kind = "struct"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The state of a flash effect (`id/flash.c`, `id/flashbaddie.c`): one word, the brightness (f32 at +0; the flash alpha's level over 255, 0 to 1 in the game). The decomp passes it as an `f32 *`: no C struct of its own."
+
+[[type.field]]
+offset = 0x0
+name = "level"
+c_name = "state[0]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the brightness the kernel adds to the colours (level times 50, truncated)"
+confidence = "high"
+evidence = "id/flash.c idflash_entrypoint_0 and _3; compared against the original in the runner"
+
+[[type]]
+name = "FlashAlphaEffect"
+module = "bt_game::world::mesh_fx::flash"
+kind = "struct"
+size = 0x18
+origin = ["src/overlays/id/flasha.c:FlashCycleState"]
+source = "decomp"
+confidence = "medium"
+summary = "The state of a flash alpha effect (0x18 bytes): the alpha written into the vertices (s16 at +0), the peak of the current flash (+2), the flashes of the burst so far (+4) and the burst's size (+8), the phase (+0xC, `FlashPhase`), the countdown (+0x10) and the flash's length (+0x14)."
+
+[[type.field]]
+offset = 0x0
+name = "level"
+c_name = "level"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the alpha the kernel writes into every vertex; faded in, held and faded out while flashing"
+confidence = "high"
+evidence = "id/flasha.c idflasha_entrypoint_0 and _4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x2
+name = "peak"
+c_name = "peak"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the level at the flash's top (200 to 255, drawn when the flash starts)"
+confidence = "high"
+evidence = "id/flasha.c func_80800038_idflasha; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "flash_count"
+c_name = "flash_count"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the flashes of the current burst so far"
+confidence = "high"
+evidence = "id/flasha.c func_80800038_idflasha; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "burst_size"
+c_name = "burst_size"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the flashes of the burst (1 to 4, drawn when a new burst starts)"
+confidence = "high"
+evidence = "id/flasha.c func_80800038_idflasha; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "phase"
+c_name = "state"
+c_type = "s32"
+rust_type = "FlashPhase"
+meaning = "0 waiting, 1 flashing: written only by the phase change with these literals"
+confidence = "high"
+evidence = "id/flasha.c func_80800038_idflasha, idflasha_entrypoint_4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x10
+name = "timer"
+c_name = "timer"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the countdown of the phase, in seconds (the wait, or the flash's remaining length)"
+confidence = "high"
+evidence = "id/flasha.c idflasha_entrypoint_4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x14
+name = "duration"
+c_name = "duration"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the flash's length (0.08 to 0.12 s, drawn when the flash starts)"
+confidence = "high"
+evidence = "id/flasha.c idflasha_entrypoint_4; compared against the original in the runner"
+
+[[type]]
+name = "FlashPhase"
+module = "bt_game::world::mesh_fx::flash"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The phase of a flash alpha (the state word at +0xC): Waiting (0) or Flashing (1). The original writes the word only with these two literals and tests both."
+
+[[type]]
+name = "FlashSource"
+module = "bt_game::world::mesh_fx::flash"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "Where a flash finds its flash alpha: Map (`id/flash.c`, the map's registry) or RunningActor (`id/flashbaddie.c`, the running actor's mesh effects). The two TUs differ in nothing else; the second has no caller in the game."
+
+[[type]]
+name = "FlashAlphaRef"
+module = "bt_game::world::mesh_fx::flash"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "A flash alpha in either holder: the pointer the original's two lookups return (a `MapEffectIndex` in the map's registry, a `MeshEffectSlot` in the running actor's mesh effects)."

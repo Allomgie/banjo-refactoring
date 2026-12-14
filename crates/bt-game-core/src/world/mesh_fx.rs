@@ -149,10 +149,9 @@ pub use wave::WaveEffect;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GlowAlphaEffect {}
 
-/// The effect data of a mesh effect of the kind `FlashAlphaEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct FlashAlphaEffect {}
+/// The effect data of a mesh effect of the kind `FlashAlphaEffect`: 4d L6's unit `flash` moved the type to `world::mesh_fx::flash`
+/// (K0-D's stand-in was provisional); re-exported here.
+pub use flash::FlashAlphaEffect;
 
 /// The effect data of the kind `WibbleEffect`: 4d L6's unit `water` moved the type to `world::mesh_fx::wibble` (K0-D's stand-in was
 /// provisional); re-exported here.
