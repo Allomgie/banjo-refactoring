@@ -1,0 +1,414 @@
+# Harness specification for bt_game_core::subsystems::progress::world_unlocks (overlays/su/jiggy.c, its first twelve functions;
+# docs/VERIFICATION.md §4; wave 4d unit l4/world_unlocks, plan l4/world_unlocks.md). Written by scratch/gen_specs.py of the unit.
+#
+# The world unlocks (overlay `sujiggy`): twelve functions of the TU, the challenge's other fifteen are wave 5's. The world table
+# `D_808008E0_sujiggy` (11 rows of 0x18 bytes) is the cases' STATE and ROM content: the cases draw the words the functions read and
+# no value of the table is written anywhere. The hidden values are packed ROM offsets: any word names offsets inside the first 64 KB
+# of the ROM, which the ROM stub serves (`rom_read_word` by bus address, I27), so the ROM's own words are what the sum reads. The
+# flag reads, the counter, the collectibles and the cutscene director are stubs; the TU's own functions run for real (allow).
+#
+# Domains [A]: the opened count is 0 to 11 (beyond the table the original reads beside it; the port panics, glitch candidate); a
+# world is 0 to 10; a cost is 0 to 3 so that the held count meets it; the row's flag and counter words draw their specials.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::progress::world_unlocks"
+tu = "overlays/su/jiggy.c"
+overlays = ["sujiggy"]
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[state]]
+name = "worlds"
+global = "D_808008E0_sujiggy"
+layout = "Worlds"
+
+[[layout]]
+name = "Worlds"
+size = 0x108
+fields = [
+  { offset = 0x0, type = "u8", name = "cost0", range = [0, 3], special = [0, 1, 2, 3, 255] },
+  { offset = 0xc, type = "u32", name = "cutscene0", special = [0, 2, 3, 0x10000, 0x20002, 0xFFFF, 0x1000F, 0xFFFFFFFF, 0x30001] },
+  { offset = 0x11, type = "u8", name = "pieces0", special = [0, 1, 255] },
+  { offset = 0x12, type = "u8", name = "extra0", special = [0, 1, 255] },
+  { offset = 0x13, type = "u8", name = "style0", special = [0, 1, 255] },
+  { offset = 0x14, type = "u16", name = "target0", special = [0, 1, 65535] },
+  { offset = 0x18, type = "u8", name = "cost1", range = [0, 3], special = [0, 1, 2, 3, 255] },
+  { offset = 0x24, type = "u32", name = "cutscene1", special = [0, 2, 3, 0x10000, 0x20002, 0xFFFF, 0x1000F, 0xFFFFFFFF, 0x30001] },
+  { offset = 0x29, type = "u8", name = "pieces1", special = [0, 1, 255] },
+  { offset = 0x2a, type = "u8", name = "extra1", special = [0, 1, 255] },
+  { offset = 0x2b, type = "u8", name = "style1", special = [0, 1, 255] },
+  { offset = 0x2c, type = "u16", name = "target1", special = [0, 1, 65535] },
+  { offset = 0x30, type = "u8", name = "cost2", range = [0, 3], special = [0, 1, 2, 3, 255] },
+  { offset = 0x3c, type = "u32", name = "cutscene2", special = [0, 2, 3, 0x10000, 0x20002, 0xFFFF, 0x1000F, 0xFFFFFFFF, 0x30001] },
+  { offset = 0x41, type = "u8", name = "pieces2", special = [0, 1, 255] },
+  { offset = 0x42, type = "u8", name = "extra2", special = [0, 1, 255] },
+  { offset = 0x43, type = "u8", name = "style2", special = [0, 1, 255] },
+  { offset = 0x44, type = "u16", name = "target2", special = [0, 1, 65535] },
+  { offset = 0x48, type = "u8", name = "cost3", range = [0, 3], special = [0, 1, 2, 3, 255] },
+  { offset = 0x54, type = "u32", name = "cutscene3", special = [0, 2, 3, 0x10000, 0x20002, 0xFFFF, 0x1000F, 0xFFFFFFFF, 0x30001] },
+  { offset = 0x59, type = "u8", name = "pieces3", special = [0, 1, 255] },
+  { offset = 0x5a, type = "u8", name = "extra3", special = [0, 1, 255] },
+  { offset = 0x5b, type = "u8", name = "style3", special = [0, 1, 255] },
+  { offset = 0x5c, type = "u16", name = "target3", special = [0, 1, 65535] },
+  { offset = 0x60, type = "u8", name = "cost4", range = [0, 3], special = [0, 1, 2, 3, 255] },
+  { offset = 0x6c, type = "u32", name = "cutscene4", special = [0, 2, 3, 0x10000, 0x20002, 0xFFFF, 0x1000F, 0xFFFFFFFF, 0x30001] },
+  { offset = 0x71, type = "u8", name = "pieces4", special = [0, 1, 255] },
+  { offset = 0x72, type = "u8", name = "extra4", special = [0, 1, 255] },
+  { offset = 0x73, type = "u8", name = "style4", special = [0, 1, 255] },
+  { offset = 0x74, type = "u16", name = "target4", special = [0, 1, 65535] },
+  { offset = 0x78, type = "u8", name = "cost5", range = [0, 3], special = [0, 1, 2, 3, 255] },
+  { offset = 0x84, type = "u32", name = "cutscene5", special = [0, 2, 3, 0x10000, 0x20002, 0xFFFF, 0x1000F, 0xFFFFFFFF, 0x30001] },
+  { offset = 0x89, type = "u8", name = "pieces5", special = [0, 1, 255] },
+  { offset = 0x8a, type = "u8", name = "extra5", special = [0, 1, 255] },
+  { offset = 0x8b, type = "u8", name = "style5", special = [0, 1, 255] },
+  { offset = 0x8c, type = "u16", name = "target5", special = [0, 1, 65535] },
+  { offset = 0x90, type = "u8", name = "cost6", range = [0, 3], special = [0, 1, 2, 3, 255] },
+  { offset = 0x9c, type = "u32", name = "cutscene6", special = [0, 2, 3, 0x10000, 0x20002, 0xFFFF, 0x1000F, 0xFFFFFFFF, 0x30001] },
+  { offset = 0xa1, type = "u8", name = "pieces6", special = [0, 1, 255] },
+  { offset = 0xa2, type = "u8", name = "extra6", special = [0, 1, 255] },
+  { offset = 0xa3, type = "u8", name = "style6", special = [0, 1, 255] },
+  { offset = 0xa4, type = "u16", name = "target6", special = [0, 1, 65535] },
+  { offset = 0xa8, type = "u8", name = "cost7", range = [0, 3], special = [0, 1, 2, 3, 255] },
+  { offset = 0xb4, type = "u32", name = "cutscene7", special = [0, 2, 3, 0x10000, 0x20002, 0xFFFF, 0x1000F, 0xFFFFFFFF, 0x30001] },
+  { offset = 0xb9, type = "u8", name = "pieces7", special = [0, 1, 255] },
+  { offset = 0xba, type = "u8", name = "extra7", special = [0, 1, 255] },
+  { offset = 0xbb, type = "u8", name = "style7", special = [0, 1, 255] },
+  { offset = 0xbc, type = "u16", name = "target7", special = [0, 1, 65535] },
+  { offset = 0xc0, type = "u8", name = "cost8", range = [0, 3], special = [0, 1, 2, 3, 255] },
+  { offset = 0xcc, type = "u32", name = "cutscene8", special = [0, 2, 3, 0x10000, 0x20002, 0xFFFF, 0x1000F, 0xFFFFFFFF, 0x30001] },
+  { offset = 0xd1, type = "u8", name = "pieces8", special = [0, 1, 255] },
+  { offset = 0xd2, type = "u8", name = "extra8", special = [0, 1, 255] },
+  { offset = 0xd3, type = "u8", name = "style8", special = [0, 1, 255] },
+  { offset = 0xd4, type = "u16", name = "target8", special = [0, 1, 65535] },
+  { offset = 0xd8, type = "u8", name = "cost9", range = [0, 3], special = [0, 1, 2, 3, 255] },
+  { offset = 0xe4, type = "u32", name = "cutscene9", special = [0, 2, 3, 0x10000, 0x20002, 0xFFFF, 0x1000F, 0xFFFFFFFF, 0x30001] },
+  { offset = 0xe9, type = "u8", name = "pieces9", special = [0, 1, 255] },
+  { offset = 0xea, type = "u8", name = "extra9", special = [0, 1, 255] },
+  { offset = 0xeb, type = "u8", name = "style9", special = [0, 1, 255] },
+  { offset = 0xec, type = "u16", name = "target9", special = [0, 1, 65535] },
+  { offset = 0xf0, type = "u8", name = "cost10", range = [0, 3], special = [0, 1, 2, 3, 255] },
+  { offset = 0xfc, type = "u32", name = "cutscene10", special = [0, 2, 3, 0x10000, 0x20002, 0xFFFF, 0x1000F, 0xFFFFFFFF, 0x30001] },
+  { offset = 0x101, type = "u8", name = "pieces10", special = [0, 1, 255] },
+  { offset = 0x102, type = "u8", name = "extra10", special = [0, 1, 255] },
+  { offset = 0x103, type = "u8", name = "style10", special = [0, 1, 255] },
+  { offset = 0x104, type = "u16", name = "target10", special = [0, 1, 65535] },
+]
+
+[[function]]
+original = "func_80800000_sujiggy"
+rust = "HiddenRomValue::read"
+returns = "i32"
+inputs = [
+  { name = "packed", type = "u32", special = [0, 2, 3, 0x10000, 0x20002, 0xFFFF, 0x1000F, 0xFFFFFFFF, 0x30001] },
+]
+stubs = [
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4, base = 0xB0000000 } },
+]
+notes = "Sums the halfwords at the one or two packed offsets and adds 0xA0."
+
+[[function]]
+original = "sujiggy_entrypoint_0"
+rust = "opened_worlds"
+returns = "i32"
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = "random" },
+]
+notes = "The flag counter of 0x35C, four bits."
+
+[[function]]
+original = "sujiggy_entrypoint_1"
+rust = "WorldTable::LEN"
+returns = "i32"
+notes = "The table's length."
+
+[[function]]
+original = "sujiggy_entrypoint_2"
+rust = "WorldRow::cost"
+returns = "u8"
+inputs = [
+  { name = "world", type = "i32", range = [0, 10], special = [0, 1, 5, 10] },
+]
+notes = "A field of the world's row."
+
+[[function]]
+original = "sujiggy_entrypoint_6"
+rust = "WorldRow::puzzle_counts[0]"
+returns = "u8"
+inputs = [
+  { name = "world", type = "i32", range = [0, 10], special = [0, 1, 5, 10] },
+]
+notes = "A field of the world's row."
+
+[[function]]
+original = "sujiggy_entrypoint_7"
+rust = "WorldRow::puzzle_counts[1]"
+returns = "u8"
+inputs = [
+  { name = "world", type = "i32", range = [0, 10], special = [0, 1, 5, 10] },
+]
+notes = "A field of the world's row."
+
+[[function]]
+original = "sujiggy_entrypoint_22"
+rust = "WorldRow::door_style"
+returns = "u8"
+inputs = [
+  { name = "world", type = "i32", range = [0, 10], special = [0, 1, 5, 10] },
+]
+notes = "A field of the world's row."
+
+[[function]]
+original = "sujiggy_entrypoint_23"
+rust = "WorldRow::door_target"
+returns = "u16"
+inputs = [
+  { name = "world", type = "i32", range = [0, 10], special = [0, 1, 5, 10] },
+]
+notes = "A field of the world's row."
+
+[[function]]
+original = "sujiggy_entrypoint_15"
+rust = "play_opening_cutscene"
+allow = ["sujiggy:func_80800000_sujiggy"]
+inputs = [
+  { name = "world", type = "i32", range = [0, 10], special = [0, 1, 5, 10] },
+  { name = "short", type = "i32", special = [0, 1, 5] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_glcutDll_entrypoint_6", args = ["i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_24", args = ["i32", "i32", "i32"] },
+  { callee = "rom_read_word", args = ["u32"], serve = "rom_dma", dma = { dst = 1, offset = 0, bytes = 4, base = 0xB0000000 } },
+]
+notes = "The three openings: after the first, the short one, and the first with its flag."
+
+[[function]]
+original = "sujiggy_entrypoint_16"
+rust = "jiggies_needed"
+returns = "i32"
+allow = ["sujiggy:sujiggy_entrypoint_0", "sujiggy:sujiggy_entrypoint_1", "sujiggy:sujiggy_entrypoint_2"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 0 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "0 worlds opened, the held count 0 or 1."
+
+[[function]]
+original = "sujiggy_entrypoint_16"
+rust = "jiggies_needed"
+returns = "i32"
+allow = ["sujiggy:sujiggy_entrypoint_0", "sujiggy:sujiggy_entrypoint_1", "sujiggy:sujiggy_entrypoint_2"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "1 worlds opened, the held count 0 or 1."
+
+[[function]]
+original = "sujiggy_entrypoint_16"
+rust = "jiggies_needed"
+returns = "i32"
+allow = ["sujiggy:sujiggy_entrypoint_0", "sujiggy:sujiggy_entrypoint_1", "sujiggy:sujiggy_entrypoint_2"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 2 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "2 worlds opened, the held count 0 or 1."
+
+[[function]]
+original = "sujiggy_entrypoint_16"
+rust = "jiggies_needed"
+returns = "i32"
+allow = ["sujiggy:sujiggy_entrypoint_0", "sujiggy:sujiggy_entrypoint_1", "sujiggy:sujiggy_entrypoint_2"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 10 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "10 worlds opened, the held count 0 or 1."
+
+[[function]]
+original = "sujiggy_entrypoint_16"
+rust = "jiggies_needed"
+returns = "i32"
+allow = ["sujiggy:sujiggy_entrypoint_0", "sujiggy:sujiggy_entrypoint_1", "sujiggy:sujiggy_entrypoint_2"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 11 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "11 worlds opened, the held count 0 or 1."
+
+[[function]]
+original = "sujiggy_entrypoint_16"
+rust = "jiggies_needed"
+returns = "i32"
+allow = ["sujiggy:sujiggy_entrypoint_0", "sujiggy:sujiggy_entrypoint_1", "sujiggy:sujiggy_entrypoint_2"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 5 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = 2 },
+]
+notes = "The held count 2."
+
+[[function]]
+original = "sujiggy_entrypoint_16"
+rust = "jiggies_needed"
+returns = "i32"
+allow = ["sujiggy:sujiggy_entrypoint_0", "sujiggy:sujiggy_entrypoint_1", "sujiggy:sujiggy_entrypoint_2"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 5 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = 3 },
+]
+notes = "The held count 3."
+
+[[function]]
+original = "sujiggy_entrypoint_17"
+rust = "enough_jiggies"
+returns = "i32"
+allow = ["sujiggy:sujiggy_entrypoint_0", "sujiggy:sujiggy_entrypoint_1", "sujiggy:sujiggy_entrypoint_2"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 0 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "0 worlds opened, the held count 0 or 1."
+
+[[function]]
+original = "sujiggy_entrypoint_17"
+rust = "enough_jiggies"
+returns = "i32"
+allow = ["sujiggy:sujiggy_entrypoint_0", "sujiggy:sujiggy_entrypoint_1", "sujiggy:sujiggy_entrypoint_2"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 1 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "1 worlds opened, the held count 0 or 1."
+
+[[function]]
+original = "sujiggy_entrypoint_17"
+rust = "enough_jiggies"
+returns = "i32"
+allow = ["sujiggy:sujiggy_entrypoint_0", "sujiggy:sujiggy_entrypoint_1", "sujiggy:sujiggy_entrypoint_2"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 2 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "2 worlds opened, the held count 0 or 1."
+
+[[function]]
+original = "sujiggy_entrypoint_17"
+rust = "enough_jiggies"
+returns = "i32"
+allow = ["sujiggy:sujiggy_entrypoint_0", "sujiggy:sujiggy_entrypoint_1", "sujiggy:sujiggy_entrypoint_2"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 10 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "10 worlds opened, the held count 0 or 1."
+
+[[function]]
+original = "sujiggy_entrypoint_17"
+rust = "enough_jiggies"
+returns = "i32"
+allow = ["sujiggy:sujiggy_entrypoint_0", "sujiggy:sujiggy_entrypoint_1", "sujiggy:sujiggy_entrypoint_2"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 11 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "11 worlds opened, the held count 0 or 1."
+
+[[function]]
+original = "sujiggy_entrypoint_17"
+rust = "enough_jiggies"
+returns = "i32"
+allow = ["sujiggy:sujiggy_entrypoint_0", "sujiggy:sujiggy_entrypoint_1", "sujiggy:sujiggy_entrypoint_2"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 5 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = 2 },
+]
+notes = "The held count 2."
+
+[[function]]
+original = "sujiggy_entrypoint_17"
+rust = "enough_jiggies"
+returns = "i32"
+allow = ["sujiggy:sujiggy_entrypoint_0", "sujiggy:sujiggy_entrypoint_1", "sujiggy:sujiggy_entrypoint_2"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 5 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = 3 },
+]
+notes = "The held count 3."
+
+[[function]]
+original = "sujiggy_entrypoint_20"
+rust = "entrance_may_open"
+returns = "i32"
+allow = ["sujiggy:sujiggy_entrypoint_0"]
+inputs = [
+  { name = "world", type = "i32", range = [0, 10], special = [0, 4, 5, 6, 10] },
+]
+stubs = [
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The three conditions in order."
+
+[[function]]
+original = "sujiggy_entrypoint_20"
+rust = "entrance_may_open"
+returns = "i32"
+allow = ["sujiggy:sujiggy_entrypoint_0"]
+inputs = [
+  { name = "world", type = "i32", range = [0, 10], special = [0, 4, 5, 6, 10] },
+]
+stubs = [
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 5 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The three conditions in order."

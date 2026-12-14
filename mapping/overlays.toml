@@ -17332,10 +17332,10 @@ summary = "Save-data consistency fix-ups run at game start: sets follow-up progr
 confidence = "high"
 evidence = "Callers gc/game.c (ep0 at game init), gc/collectDll.c (ep1 at map start unless in a cutscene). Callees func_800DA298/DA544 (flags, core2/1EB3750 -> progress), func_800D0A9C/D0B68/D0C78/D129C/D1338 (collectible registry, 1EA9160), func_800D1864 (inventory, 1EAAD80). Flags named in gameflags.h: FLAG_066_PROGRESS_GGM_CANARY_MARY_FREED_1, FLAG_507..., FLAG_504_PROGRESS_CANARY_MARY_IN_CCL, FLAG_327; jiggies IoH_JV_JINJO_FAMILY_WHITE+i, TDL_DIPPY."
 merge_with = ["overlays/gc/game.c", "core2/1EB3750.c", "core2/1EA9160.c"]
-rust_notes = "A list of declarative rules `(if flag A then set flag B)` plus two jiggy rules; keep it data-driven so save compatibility stays visible."
+rust_notes = "A list of declarative rules `(if flag A then set flag B)` plus two jiggy rules; keep it data-driven so save compatibility stays visible. Ported as `fixups::on_game_start` and `award_jinjo_family_jiggies` with the three steps private (all five functions; spec `progress_fixups.toml`)."
 asm_only = []
 open_questions = "Flags 0x4FC/0x4FD/0x4FF/0x500 are unnamed (FLAG_*_UNK) and item ids 0x4B/0x4C are not identified."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -21663,10 +21663,10 @@ summary = "World-opening progression and the Jiggywiggy challenge glue: an 11-en
 confidence = "high"
 evidence = "FLAG_35C_JIGGYWIGGY_CHALLENGE_COMPLETION_1 (4 bits), FLAG_3E9_PHYSICAL_IoH_PineGroveDoorOpen, FLAG_589_ATTEMPTED_JIGGYWIGGY_SPECIAL_PUZZLE, FLAG5_D49_TEMPCOPY_ATTEMPTED_JIGGYWIGGY_PUZZLE and other FLAG5_D4x temporaries (gameflags.h); special sequence func_800A9B84/9B8C/9BA0/9C50 (core2/1E831D0 = Jiggywiggy challenge mode); minigame record func_800D2054(1, 0x96, ..) (1EAB8B0); jiggy count func_800D035C(1) (1EA9160); cutscenes _glcutDll_entrypoint_6/19/24. Callers: ch/jiggy/{gamenew,post,temple}, ch/masterjiggy, ch/worlddoors and nine world entry doors/gates (entrypoint_20)."
 merge_with = ["overlays/ch/jiggy/gamenew.c", "overlays/ch/masterjiggy.c", "overlays/ch/jiggy/temple.c", "overlays/ch/jiggy/post.c", "core2/1E831D0.c"]
-rust_notes = "The world table becomes `const WORLDS: [WorldUnlock; 11]`. Two anti-tamper tricks must be removed (4.9, DEVIATIONS.md): func_80800000 reads table values as u16 straight from ROM (0xB0000000 + offset, +0xA0), and entrypoint_3 masks the time limit with _glreflight_entrypoint_0() (the CRC-derived value). Use the plain values."
+rust_notes = "The world table becomes `const WORLDS: [WorldUnlock; 11]`. Two anti-tamper tricks must be removed (4.9, DEVIATIONS.md): func_80800000 reads table values as u16 straight from ROM (0xB0000000 + offset, +0xA0), and entrypoint_3 masks the time limit with _glreflight_entrypoint_0() (the CRC-derived value). Use the plain values. Twelve of the 27 functions are ported in `subsystems::progress::world_unlocks` (the table type, the hidden-value read, the opened count, the jiggies needed, the entrance test and the opening cutscene; spec `progress_world_unlocks.toml`); the challenge's other fifteen are wave 5's."
 asm_only = []
 open_questions = "The meanings of FLAG5_D4D/D4E/D4F/D50/D57/D73/D74 and GFLAG_C0D are inferred from use (retry, special puzzle, best time); the ROM-read values (puzzle and cutscene ids) must be read from the ROM to build the constant table."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 

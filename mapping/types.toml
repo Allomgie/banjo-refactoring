@@ -34641,3 +34641,105 @@ c_type = "DialogEntry[]"
 rust_type = "Vec<FirstTimeText>"
 meaning = "The rows before the terminator, in table order."
 confidence = "medium"
+
+[[type]]
+name = "WorldRow"
+module = "bt_game::subsystems::progress::world_unlocks"
+kind = "struct"
+size = 0x18
+origin = ["include/su/jiggy.h:JiggyData"]
+source = "porter"
+confidence = "medium"
+summary = "T1. One row of the world table (`D_808008E0_sujiggy`, eleven rows): the jiggy cost, the hidden picture and cutscene values, the challenge fields and the door data. The catalogue's provisional `WorldUnlockEntry` names the same record."
+
+[[type.field]]
+offset = 0x00
+name = "cost"
+c_name = "WorldCost"
+c_type = "u8"
+rust_type = "u8"
+meaning = "Jiggies needed to open this world."
+confidence = "high"
+
+[[type.field]]
+offset = 0x04
+name = "picture"
+c_name = "unk4"
+c_type = "s32"
+rust_type = "HiddenRomValue"
+meaning = "The challenge's puzzle picture, a packed pair of ROM offsets (wave 5 reads it)."
+confidence = "medium"
+
+[[type.field]]
+offset = 0x08
+name = "challenge"
+c_name = "unk8"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The challenge kind (wave 5)."
+confidence = "low"
+
+[[type.field]]
+offset = 0x09
+name = "time_limit"
+c_name = "unk9"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The time limit, masked by the challenge (wave 5)."
+confidence = "low"
+
+[[type.field]]
+offset = 0x0C
+name = "cutscene"
+c_name = "unkC"
+c_type = "s32"
+rust_type = "HiddenRomValue"
+meaning = "The opening cutscene's map, a packed pair of ROM offsets."
+confidence = "high"
+
+[[type.field]]
+offset = 0x11
+name = "puzzle_counts"
+c_name = "unk11"
+c_type = "u8"
+rust_type = "[u8; 2]"
+meaning = "The jigsaw's pieces given (+0x11) and extra pieces (+0x12)."
+confidence = "low"
+
+[[type.field]]
+offset = 0x13
+name = "door_style"
+c_name = "unk13"
+c_type = "u8"
+rust_type = "u8"
+meaning = "The world door's style."
+confidence = "low"
+
+[[type.field]]
+offset = 0x14
+name = "door_target"
+c_name = "unk14"
+c_type = "u16"
+rust_type = "u16"
+meaning = "The world door's target."
+confidence = "low"
+
+[[type]]
+name = "WorldTable"
+module = "bt_game::subsystems::progress::world_unlocks"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_808008E0_sujiggy"]
+source = "porter"
+confidence = "medium"
+summary = "T1. The world table (`D_808008E0_sujiggy`, eleven rows), read from the ROM by `bt_game`'s loader."
+
+[[type.field]]
+offset = 0x0
+name = "rows"
+c_name = "D_808008E0_sujiggy"
+c_type = "JiggyData[11]"
+rust_type = "Vec<WorldRow>"
+meaning = "The rows, one per world, in the order Jiggywiggy opens them."
+confidence = "medium"

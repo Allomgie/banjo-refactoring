@@ -1,0 +1,91 @@
+# Harness specification for bt_game_core::subsystems::progress::fixups (overlays/gc/gamefix.c; docs/VERIFICATION.md §4; wave 4d unit l4/world_unlocks,
+# plan l4/world_unlocks.md). Written by scratch/gen_specs.py of the unit.
+#
+# The save fix-ups (overlay `gcgamefix`): all five functions of the TU. The three steps of the game start
+# (`func_808000D0`, `func_8080011C`, `func_80800164`) are private in the port and run for real under the entry point's
+# `allow`; the checks that read a flag are covered by the entry point's call log. The flag reads, the collectibles and the
+# item store are stubs: each flag read answers 0 or 1 on its own (`per_call`), the jinjo counts and the jiggy tests too, and
+# an entry with all counts equal reaches the award of every family.
+#
+# Domains [A]: none narrowed; every answer is a flag or a count.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::progress::fixups"
+tu = "overlays/gc/gamefix.c"
+overlays = ["gcgamefix"]
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[function]]
+original = "gcgamefix_entrypoint_0"
+rust = "on_game_start"
+allow = ["gcgamefix:func_808000D0_gcgamefix", "gcgamefix:func_8080011C_gcgamefix", "gcgamefix:func_80800164_gcgamefix"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800D0A9C", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D0B68", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+  { callee = "func_800D1864", args = ["i32", "i32", "i32"] },
+]
+notes = "The three steps in order, then the two items zeroed. The unused input only makes the harness draw the stubs' answers."
+
+[[function]]
+original = "gcgamefix_entrypoint_1"
+rust = "award_jinjo_family_jiggies"
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800D1338", args = ["i32"], returns = "i32", value = "random_bool", per_call = 9 },
+  { callee = "func_800D129C", args = ["i32"], returns = "i32", value = "random_bool", per_call = 9 },
+  { callee = "func_800D0B68", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 9 },
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+]
+notes = "Each colour on its own: found and total agree or not, the jiggy held or not."
+
+[[function]]
+original = "gcgamefix_entrypoint_1"
+rust = "award_jinjo_family_jiggies"
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800D1338", args = ["i32"], returns = "i32", value = 3 },
+  { callee = "func_800D129C", args = ["i32"], returns = "i32", value = 3 },
+  { callee = "func_800D0B68", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 9 },
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+]
+notes = "Every colour complete: the jiggy is awarded where it is missing."
+
+[[function]]
+original = "gcgamefix_entrypoint_1"
+rust = "award_jinjo_family_jiggies"
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800D1338", args = ["i32"], returns = "i32", value = 3 },
+  { callee = "func_800D129C", args = ["i32"], returns = "i32", value = 3 },
+  { callee = "func_800D0B68", args = ["i32", "i32"], returns = "i32", value = 0 },
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+]
+notes = "Every colour complete and no jiggy held: all nine are awarded."
+
+[[function]]
+original = "gcgamefix_entrypoint_1"
+rust = "award_jinjo_family_jiggies"
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800D1338", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "func_800D129C", args = ["i32"], returns = "i32", value = 2 },
+  { callee = "func_800D0B68", args = ["i32", "i32"], returns = "i32", value = 0 },
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+]
+notes = "No colour complete: nothing is awarded."
