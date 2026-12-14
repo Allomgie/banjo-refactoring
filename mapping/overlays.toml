@@ -17100,10 +17100,10 @@ summary = "Cube-grid set-up for a map (Tooie version of BK cubeList_init): sizes
 confidence = "high"
 evidence = "Only caller core2/1E96E60.c (cube_grid -> bt_game::world::spatial) ep0-6 on D_80128410. Callees gs/maker (stream reader eps 8,12,16,17,18,21,22), gs/propsDll (eps 0,1,3,4), gc/mapDll ep5 (cube size), gc/collectDll ep8, core2/1E97EF0 func_800BEC4C (map bounds), 1EA6B20 / 1EA0210 / 1EA78C0 collision & trigger setup, 1EC2FD0 cube prop storage, 1EA5180 zone bounds (func_800CB9FC/BA20/BA44). Source comment: 'BK-Indexform (cubeList_init)'."
 merge_with = ["core2/1E96E60.c", "core2/1EC2FD0.c", "overlays/gc/cubesearch.c"]
-rust_notes = "Grid descriptor GCCube -> `CubeGrid { min, max, size, strides, inv_cube_size, cubes: Vec<Cube> }`. Stream parsing belongs with the gs/maker setup reader (bt_assets::level) and should produce typed props before insertion. The 500-entry local id buffer in ep0 becomes a Vec."
+rust_notes = "Grid descriptor GCCube -> `CubeGrid { min, max, size, strides, inv_cube_size, cubes: Vec<Cube> }`. Stream parsing belongs with the gs/maker setup reader (bt_assets::level) and should produce typed props before insertion. The 500-entry local id buffer in ep0 becomes a Vec. Ported as bt_game_core::world::spatial::cube_grid (free functions over the narrow traits CubeGridWorld and SetupStream; the prop bytes go to 4a's prop store as the original hands them)."
 asm_only = []
 open_questions = "Whether props live in world::spatial or actors::framework is ARCHITECTURE Q-1; this TU builds both the grid and the prop lists."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -17782,10 +17782,10 @@ summary = "Map-load hook that checks whether the map model (translucent layer fi
 confidence = "high"
 evidence = "gcwater_entrypoint_0 calls 1E97EF0 func_800BEB28(layer) -> 1E8BFE0 func_800B2720 (collision list) -> 1E83B90 func_800AAD80 (counts triangles with flags & 0x20020), then 1EB3750 func_800DA3B8(0x6B5, found). Only caller is gs/worldDll during map setup (next to func_800BF444 map collision registration). Readers of flag 0x6B5 (FLAG2_6B5_UNK in gameflags.h): 1E72180 func_800991B0 (player update), 1E9F060 ground/water tracker (only probes for water when set), 1EE92B0 camera controller (creates the underwater camera helper when set)."
 merge_with = []
-rust_notes = "A single function: World::has_water() computed once at map load and stored as a plain bool on the map state; keep writing flag 0x6B5 only if save/flag semantics need it (it is a FLAG2 runtime flag). Could also become a method on the map model type."
+rust_notes = "A single function: World::has_water() computed once at map load and stored as a plain bool on the map state; keep writing flag 0x6B5 only if save/flag semantics need it (it is a FLAG2 runtime flag). Could also become a method on the map model type. Ported as bt_game_core::world::spatial::water::mark_water_map over the narrow trait WaterWorld."
 asm_only = []
 open_questions = "Exact meaning of the two bits 0x20 and 0x20000 in the triangle flags (water surface vs. underwater volume)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
