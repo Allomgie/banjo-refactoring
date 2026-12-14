@@ -290,7 +290,9 @@ pub trait SceneWorld {
     fn free_sky_layers(&mut self);
     fn load_sky_layers(&mut self);
     fn load_sky_layer_textures(&mut self, map: MapId);
-    /// `_gspropprop_entrypoint_2`, `_3`.
+    /// `_gspropprop_entrypoint_2`, `_3`: ported as the free functions
+    /// `props::advance_sprite_prop` and `props::draw_plain_prop` (wave 4d, l7/props); the root's
+    /// binding calls them.
     fn advance_sprite_prop(&mut self, prop: CubePropRef);
     fn draw_plain_prop(&mut self, prop: CubePropRef, list: &mut DisplayList);
     /// `_vpmodule_entrypoint_2` (NEW in `MeshFxWorld`, declared here as a stand-in): a frame of a layer's vertex effects.

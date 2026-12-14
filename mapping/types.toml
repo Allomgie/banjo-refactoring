@@ -34836,3 +34836,96 @@ rust_type = "f32"
 meaning = "The fade: at most 1 while the flare shows, 1.01 while hidden."
 confidence = "high"
 evidence = "func_808000FC_chlensflare."
+
+# wave 4d, unit l7/props (overlays/gs/propprop.c)
+
+[[type]]
+name = "SpriteAnimation"
+module = "bt_game::world::scene::props"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/gs/propprop.c:GsSprite"]
+source = "porter"
+confidence = "high"
+summary = "What the sprite animation reads of a sprite's header (the cache's GsSprite, 0x14 bytes): the frame count and the animation word at +0x10 split into its fields (frames per step, mode, offset rule, mirror rule). Read by `PropServices::sprite_animation`; the rest of the header is not read by this unit."
+
+[[type.field]]
+offset = 0x00
+name = "frame_count"
+c_name = "frame_count"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The number of frames of one run through the sprite."
+confidence = "high"
+
+[[type.field]]
+offset = 0x10
+bit_offset = 28
+bit_width = 4
+name = "frames_per_step"
+c_name = "time_div"
+c_type = "u32:4"
+rust_type = "u8"
+meaning = "How many counted frames one sprite frame lasts; zero traps the original (break 7)."
+confidence = "high"
+
+[[type.field]]
+offset = 0x10
+bit_offset = 25
+bit_width = 3
+name = "mode"
+c_name = "mode"
+c_type = "u32:3"
+rust_type = "u8"
+meaning = "0: static; 1 and 2: there and back (the ends are not repeated); 3: loop; 4: there and back with a mirrored way back; 5 to 7: as a loop of twice the frames."
+confidence = "high"
+
+[[type.field]]
+offset = 0x10
+bit_offset = 23
+bit_width = 2
+name = "offset_rule"
+c_name = "unk_10_24"
+c_type = "u32:2"
+rust_type = "u8"
+meaning = "Whether the frame is moved by one: 1 by the phase's bit 1, 2 always, 3 by the prop's bit 1 of its first word, 0 never."
+confidence = "high"
+
+[[type.field]]
+offset = 0x10
+bit_offset = 21
+bit_width = 2
+name = "mirror_rule"
+c_name = "unk_10_22"
+c_type = "u32:2"
+rust_type = "u8"
+meaning = "The mirror bit the animation gives: 1 the phase's bit 0, 2 always, else the prop's own mirror bit."
+confidence = "high"
+
+[[type]]
+name = "SpriteFrame"
+module = "bt_game::world::scene::props"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The result of the sprite animation (`sprite_frame`): the frame to show and the mirror bit. The original has no such value; it stores both straight into the prop's flag halfword and first word."
+
+[[type.field]]
+offset = 0x00
+name = "frame"
+c_name = "frame"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The frame index, below the sprite's frame count."
+confidence = "high"
+
+[[type.field]]
+offset = 0x04
+name = "mirrored"
+c_name = "mirrored"
+c_type = "bool"
+rust_type = "bool"
+meaning = "The mirror bit the animation sets on the prop (bit 5 of a marker's flags, else bit 1 of the first word)."
+confidence = "high"

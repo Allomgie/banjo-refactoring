@@ -1,0 +1,153 @@
+# Harness specification for bt_game_core::world::scene::props (plan l7/props.md; docs/VERIFICATION.md §4).
+#
+# overlays/gs/propprop.c (overlay gspropprop): a cube prop's position as integers (entry 0), the extent of its
+# sprite (func_8080001C) and of its model (func_80800050), its radius (entry 1), the advance of a sprite prop's
+# animation frame (entry 2) and the plain draw of a prop as a model or a sprite (entry 3). The first argument of
+# every function is the prop (0xC bytes, 4a group 2's layout: the first word, three halfwords of position, the
+# flag halfword at +0xA). The functions read the overlay's rodata (the hundredth), so they run only at the link
+# address: the spec lists the overlay under `overlays`, not as the primary `overlay`.
+#
+# Every callee of another module is a stub (R-reach): the two prop-type lookups, the cache's model and sprite
+# wrappers, the marker's asset, the billboard extent, the model's vertex list and its draw radius, the frame
+# counter and the two prop draws. The cache hands out objects: a sprite's header (frame count at +0, the
+# animation word at +0x10), which entry 2 reads through the pointer the stub returned. The vector conversion
+# func_800EE88C runs for real (it is a library function), as do the functions of the TU itself (callees = "tu").
+#
+# The populate step of the test (tests/world_scene_props.rs) shapes the draws: the kind of prop, a marker's first
+# word (its slot plus one), the sprite header's word (mode, step, rules), the frame counter.
+#
+# Narrowed domain (not drawn): a marker's prop whose first word is 0 or past the pool's slots (the port panics where
+# the original passes the word on); a model prop whose model the cache does not give.
+
+module = "bt_game_core::world::scene::props"
+tu = "overlays/gs/propprop.c"
+overlays = ["gspropprop"]
+verification = "snapshot"
+callees = "tu"
+cases = 2000
+
+[[layout]]
+name = "Prop"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "u32", name = "head", range = "any", special = [0, 1, 2, 3, 0x3FC, 0xFFFFFFFF, 0x00070000, 0x0000E000, 0x00001C00, 0xFFF00000, 0x0000FF00, 0x000000FF, 0x00000200] },
+  { offset = 0x04, type = "i16", name = "x", range = [-32768.0, 32767.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x06, type = "i16", name = "y", range = [-32768.0, 32767.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x08, type = "i16", name = "z", range = [-32768.0, 32767.0], special = [0, 1, -1, 32767, -32768] },
+  { offset = 0x0A, type = "u16", name = "flags", range = "any", special = [0, 1, 2, 3, 0x20, 0x21, 0x22, 0xF800, 0x07C0, 0xFFFF, 0xFF00, 0x0840, 0x0801, 0xF821] },
+]
+
+[[layout]]
+name = "Position"
+size = 0xC
+fields = [
+  { offset = 0x00, type = "i32", name = "x" },
+  { offset = 0x04, type = "i32", name = "y" },
+  { offset = 0x08, type = "i32", name = "z" },
+]
+
+[[layout]]
+name = "SpriteHeader"
+size = 0x14
+fields = [
+  { offset = 0x00, type = "i16", name = "frame_count", range = [0.0, 40.0], special = [0, 1, 2, 3, 4, 31, 32, 33] },
+  { offset = 0x10, type = "u32", name = "animation", range = "any", special = [0, 0x02000000, 0x04000000, 0x06000000, 0x08000000, 0x10000000, 0x12000000, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "Handle"
+size = 0x10
+fields = []
+
+[[layout]]
+name = "Cursor"
+size = 4
+fields = [
+  { offset = 0, type = "u32", name = "list" },
+]
+
+[[function]]
+original = "gspropprop_entrypoint_0"
+rust = "prop_position"
+inputs = [
+  { name = "prop", type = "Prop*" },
+  { name = "out", type = "Position*" },
+]
+notes = "The three position halfwords widened into the second argument."
+
+[[function]]
+original = "func_8080001C_gspropprop"
+rust = "sprite_prop_extent"
+returns = "f32"
+inputs = [
+  { name = "prop", type = "Prop*" },
+]
+stubs = [
+  { callee = "_gsproplookup_entrypoint_1", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800BFC94", args = ["i32"], returns = "ptr", object = { type = "SpriteHeader*", nullable = true } },
+  { callee = "func_800B0CFC", args = ["ptr"], returns = "i32", value = "random" },
+]
+notes = "K&R: the prop reaches the lookup in the argument register, the extent is converted to a float."
+
+[[function]]
+original = "func_80800050_gspropprop"
+rust = "model_prop_extent"
+returns = "f32"
+inputs = [
+  { name = "prop", type = "Prop*" },
+]
+stubs = [
+  { callee = "_gsproplookup_entrypoint_0", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800BFC34", args = ["i32"], returns = "ptr", object = { type = "Handle*" } },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = { type = "Handle*" } },
+  { callee = "func_800B2354", args = ["ptr"], returns = "f32", value = "random" },
+]
+notes = "K&R, declared without a return: the code returns the radius call's float."
+
+[[function]]
+original = "gspropprop_entrypoint_1"
+rust = "prop_radius"
+returns = "f32"
+inputs = [
+  { name = "prop", type = "Prop*" },
+]
+stubs = [
+  { callee = "_gsproplookup_entrypoint_0", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800BFC34", args = ["i32"], returns = "ptr", object = { type = "Handle*" } },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = { type = "Handle*" } },
+  { callee = "func_800B2354", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "_gsproplookup_entrypoint_1", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800BFC94", args = ["i32"], returns = "ptr", object = { type = "SpriteHeader*", nullable = true } },
+  { callee = "func_800B0CFC", args = ["ptr"], returns = "i32", value = "random" },
+]
+notes = "Half the model's radius or the sprite's extent, times the percent scale. The two extent functions of the TU run for real."
+
+[[function]]
+original = "gspropprop_entrypoint_2"
+rust = "advance_sprite_prop"
+inputs = [
+  { name = "prop", type = "Prop*" },
+]
+stubs = [
+  { callee = "func_800EC3E8", args = ["i32"], returns = "ptr", object = { type = "SpriteHeader*", nullable = true } },
+  { callee = "_gsproplookup_entrypoint_1", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800BFC94", args = ["i32"], returns = "ptr", object = { type = "SpriteHeader*", nullable = true } },
+  { callee = "func_8001211C", args = [], returns = "i32", value = "random" },
+]
+notes = "G-L7-16: a zero step, cycle or frame count is a trap of the original (break 7); the port panics and the adapter reports the trap."
+
+[[function]]
+original = "gspropprop_entrypoint_3"
+rust = "draw_plain_prop"
+allow = ["func_800EE88C"]
+inputs = [
+  { name = "prop", type = "Prop*" },
+  { name = "gfx", type = "Cursor*" },
+]
+stubs = [
+  { callee = "_gsproplookup_entrypoint_0", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800BFAD0", args = ["ptr", "f32[3]", "f32[3]", "f32", "i32"] },
+  { callee = "_gsproplookup_entrypoint_1", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_800BFB58", args = ["ptr", "f32[3]", "f32", "i32", "i32", "i32", "i32", "i32", "i32"] },
+]
+notes = "A model prop: position, rotation (0, twice the two bytes), percent scale. A sprite prop: scale, the three darkening fields, the flip bit, the frame."

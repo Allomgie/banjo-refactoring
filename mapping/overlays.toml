@@ -18690,10 +18690,10 @@ summary = "Static prop rendering helpers: animate sprite props (frame index from
 confidence = "high"
 evidence = "Only caller core2/1EC4CC0 (per-frame prop draw ordering, 2 and 3). Calls func_800BFAD0/func_800BFB58 (core2/1E993C0 draw model/sprite prop), func_800BFC34/func_800BFC94 (asset get), func_800B0CFC/func_800B2354 (model/sprite extents), func_8001211C (global frame timer). Code comment: ported from BK func_8032CD60 (code_A5BC0.c, sprite frame animation)."
 merge_with = ["core2/1E993C0.c"]
-rust_notes = "Sprite animation becomes a pure fn (timer, sprite header, prop flags) -> (frame, mirrored); the drawing part goes through the renderer's prop batch."
+rust_notes = "Sprite animation becomes a pure fn (timer, sprite header, prop flags) -> (frame, mirrored); the drawing part goes through the renderer's prop batch. Ported as bt_game_core::world::scene::props (wave 4d, l7/props): six free functions over PropsWorld = ActorWorld + PropServices, the pure sprite_frame, and the draw calls as services."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

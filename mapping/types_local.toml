@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 706, anonymous = 187, canonical = 456, cast_view = 18, kind_state = 7, layout = 3, local_data = 33, private = 1927, shared = 178 }
+counts = { alias = 706, anonymous = 187, canonical = 457, cast_view = 18, kind_state = 7, layout = 3, local_data = 33, private = 1926, shared = 178 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3101,7 +3101,7 @@ local = [
   { file = "src/overlays/gs/maker.c", line = 16, name = "MakerSelectionState", kind = "struct", size = 0x1C, class = "alias", of = "Reader", module = "bt_assets::level::stream", basis = "types.toml" },
   { file = "src/overlays/gs/propmarker.c", line = 5, name = "PropMarkerRecord", kind = "struct", size = 0x14, class = "private", module = "bt_game::world::spatial::prop_search", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gs/propmarker.c", line = 19, name = "PropMarkerRecord32", kind = "struct", size = 0x14, class = "private", module = "bt_game::world::spatial::prop_search", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gs/propprop.c", line = 6, name = "GsSprite", kind = "struct", size = 0x14, class = "private", module = "bt_game::world::scene::props", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/gs/propprop.c", line = 6, name = "GsSprite", kind = "struct", size = 0x14, class = "canonical", of = "SpriteAnimation", module = "bt_game::world::scene::props", basis = "types.toml" },
   { file = "src/overlays/gs/propprop.c", line = 16, name = "GsSpriteProp", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::scene::props", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gs/propprop.c", line = 25, name = "GsSpriteProp2", kind = "struct", size = 0xC, class = "canonical", of = "SpritePropHeader", module = "bt_game::world::scene::props", basis = "types.toml" },
   { file = "src/overlays/gs/propprop.c", line = 35, name = "PropPropertyScale", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::scene::props", basis = "no evidence that it views a shared type" },
