@@ -35070,3 +35070,33 @@ c_type = "u8[0x1C]"
 rust_type = "Wave"
 meaning = "Lifts and sinks the actor: ±20 units on the base height (position[1])."
 confidence = "high"
+
+# wave 4d, unit t3/submarine_sonar_ping (overlays/ch/ping.c)
+
+[[type]]
+name = "PingLife"
+module = "bt_game::actors::transformations::submarine::sonar_ping"
+kind = "struct"
+size = 8
+origin = []
+source = "porter"
+confidence = "high"
+summary = "T1. The sonar ping's data block 0 (func_80100094(actor, 0)): the player it follows and its age in seconds. The original reads and writes the block through a byte pointer; no struct is declared for it."
+
+[[type.field]]
+offset = 0x00
+name = "owner"
+c_name = "*(s32 *) data"
+c_type = "s32"
+rust_type = "PlayerSlot"
+meaning = "The slot word of the player the ping follows (written by the spawn from its argument)."
+confidence = "high"
+
+[[type.field]]
+offset = 0x04
+name = "age"
+c_name = "*(f32 *) (data + 4)"
+c_type = "f32"
+rust_type = "f32"
+meaning = "Seconds since the spawn: the rings, the wobble and the area hit run on it; the ping is removed past 4.2."
+confidence = "high"

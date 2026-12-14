@@ -13589,10 +13589,10 @@ summary = "The sonar ping of the submarine transformation in Jolly Roger's Lagoo
 confidence = "high"
 evidence = "Caller: overlays/ba/sub.c uses _chping_entrypoint_0 (fact sheet). chping_entrypoint_0 spawns actor 0x169 with func_80108474 at func_800F5A00(player) position. func_808001B8: func_800C4B90(func_800A940C(player), ..) stereo pan (core2/1E9E480), func_80109CC4(position, radius 14..840, marker) between func_800CB840(5)/func_800CB870 (core2/1EE27C0 actor hits, core2/1EA5130), despawn at 4.2 s via func_800FFA88. Draw: three rings through func_800DE448 (core2/1EB5E70)."
 merge_with = ["overlays/ba/sub.c"]
-rust_notes = "A short-lived effect actor owned by the submarine: in Rust a SonarPing struct updated by the sub component, with the hit sphere as an area query instead of a broadcast between begin/end calls."
+rust_notes = "A short-lived effect actor owned by the submarine: in Rust a SonarPing struct updated by the sub component, with the hit sphere as an area query instead of a broadcast between begin/end calls. Ported as bt_game_core::actors::transformations::submarine::sonar_ping (wave 4d, t3/submarine_sonar_ping): ping_draw, ping_update, spawn_sonar_ping and the descriptor getter sonar_ping_entry over the narrow service trait PingServices (the block, the frame time, the player's position and pane, the lens shake, the collision query and area hit, the spawn, the deletion and the draw calls) and the block view PingLife; specs chping.toml and chping_descriptor.toml. The collidable bit is the framework's set_collidable: func_8010A590 sets it and func_8010A570 clears it."
 asm_only = []
 open_questions = "Earlier batches used both transformations::submarine (ba/sub.c) and transformations::sub (bs/sub.c); the two need one name."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

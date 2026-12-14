@@ -1,0 +1,109 @@
+# Harness specification for bt_game_core::actors::transformations::submarine::sonar_ping (docs/VERIFICATION.md
+# section 4; wave 4d unit t3/submarine_sonar_ping, plan t3/submarine_sonar_ping.md C1 to C3): the submarine's
+# sonar ping, overlays/ch/ping.c (overlay chping). The ping is an actor object the input points to: the marker
+# (+0x00, an object of its own: the packed word's two halves at +0x24 and +0x28, whose bit 9 is the collidable
+# bit) and the position (+0x04). Its data block 0 is the object the stub of func_80100094 hands out: the player's
+# slot word (+0x00) and the age (+0x04). The frame's time step (func_800D8FF8 over the state word D_8012C760),
+# the remap, the fraction of a period, the sine and the vector copy, and the collidable bit's two functions
+# (func_8010A590 sets, func_8010A570 clears, func_8010A5B0 and func_8010A610 under them) run as they are (`allow`); the player's position and pane, the lens shake, the
+# collision query, the area hit, the deletion, the spawn, the model of the marker, the view's rotation and the
+# draw calls are stubs of the port's PingServices.
+#
+# Domains [O5]: the age is -0.5 to 5 (the three rings' windows at 0, 0.4, 0.8 and 3, 3.4 and 3.8, the hit's end at
+# 3 and the removal at 4.2 with their neighbours are the specials; the frame step takes 0 and the 60, 30 and 20
+# fps steps), the player's slot word 0 to 3 (a slot word out of the roster is never read by the port beyond the
+# stubs), the marker's packed word any. The actor of the spawn and the marker of an actor are never NULL (the
+# original reads and stores through NULL: a glitch candidate, Q-4dT2-10).
+#
+# This file lists the overlay under `overlays` (plural): its descriptor is in chping_descriptor.toml.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::transformations::submarine::sonar_ping"
+tu = "overlays/ch/ping.c"
+overlays = ["chping"]
+verification = "snapshot"
+callees = "function"
+cases = 3000
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x24, type = "u32", name = "packed_high", range = "any", special = [0, 0xFFFFFFFF] },
+  { offset = 0x28, type = "u32", name = "packed_low", range = "any", special = [0, 0x200, 0xFFFFFFFF, 0xFFFFFDFF, 0x1FF, 0x400] },
+]
+
+[[layout]]
+name = "PingBlock"
+size = 8
+fields = [
+  { offset = 0x0, type = "i32", name = "owner", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x4, type = "f32", name = "age", range = [-0.5, 5.0], special = [0.0, -0.0, 0.39999998, 0.4, 0.40000004, 0.79999995, 0.8, 0.8000001, 2.9999998, 3, 3.0000002, 3.3999999, 3.4, 3.4000003, 3.7999997, 3.8, 3.8000002, 4.1999993, 4.2, 4.2000003, 0.125, 1.0, 1.5] },
+]
+
+[[layout]]
+name = "PingActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[function]]
+original = "func_80800000_chping"
+rust = "ping_draw"
+inputs = [
+  { name = "ping", type = "PingActor*" },
+  { name = "unused", type = "i32", special = [0] },
+]
+allow = ["func_800F10B4", "func_800F0F9C", "func_800F13C4", "func_8001395C"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "PingBlock*" },
+  { callee = "func_801039E4", args = ["ptr"], returns = "ptr", object = { type = "Marker*", nullable = true } },
+  { callee = "func_800E3A58", args = [{ out = "f32[3]", range = [-360.0, 360.0], special = [0.0, 1.0] }] },
+  { callee = "func_800DF410", args = ["i32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DE448", args = ["f32[3]", "f32[3]", "f32", "i32", "ptr"] },
+]
+notes = "Draws up to three rings, 0.4 s apart, each for its first 3 s: scale, alpha and render mode per ring."
+
+[[function]]
+original = "func_808001B8_chping"
+rust = "ping_update"
+inputs = [
+  { name = "ping", type = "PingActor*" },
+]
+allow = ["func_800F10B4", "func_800F0F9C", "func_800F13C4", "func_8001395C", "func_800EE7F8", "func_800D8FF8", "func_8010A590", "func_8010A570", "func_8010A5B0", "func_8010A610"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "PingBlock*" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-500.0, 500.0], special = [0.0, 1.0] }] },
+  { callee = "func_800A940C", args = ["i32"], returns = "i32" },
+  { callee = "func_800C4B90", args = ["i32", "f32", "f32"] },
+  { callee = "func_800CB840", args = ["i32", "ptr"] },
+  { callee = "func_80109CC4", args = ["f32[3]", "f32", "ptr"] },
+  { callee = "func_800CB870", args = [] },
+  { callee = "func_800FFA88", args = ["ptr"] },
+]
+notes = "A frame: follows the player 60 above, wobbles the view, sends the area hit while younger than 3 s, ages, removes itself past 4.2 s."
+
+[[function]]
+original = "chping_entrypoint_0"
+rust = "spawn_sonar_ping"
+returns = "ptr"
+inputs = [
+  { name = "player", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+allow = ["func_8010A570", "func_8010A5B0", "func_8010A610"]
+stubs = [
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-500.0, 500.0], special = [0.0, 1.0] }] },
+  { callee = "func_80108474", args = ["i32", "f32[3]", "i32"], returns = "ptr", object = "PingActor*" },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "PingBlock*" },
+]
+notes = "Spawns the ping at the player: aged 0, the player stored, collidable; the result is the marker."

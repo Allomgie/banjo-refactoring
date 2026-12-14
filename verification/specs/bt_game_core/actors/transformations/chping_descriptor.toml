@@ -1,0 +1,19 @@
+# Harness specification for bt_game_core::actors::transformations::submarine::sonar_ping (docs/VERIFICATION.md
+# section 4; wave 4d unit t3/submarine_sonar_ping, plan C4): the ping's descriptor getter (its overlay relocated:
+# the address moves with it). The adapter checks the descriptor's hooks against the port's.
+#
+# Verification kind: snapshot (R-6.5).
+module = "bt_game_core::actors::transformations::submarine::sonar_ping"
+tu = "overlays/ch/ping.c"
+overlays = ["chping"]
+verification = "snapshot"
+callees = "function"
+cases = 20
+
+[[function]]
+original = "chping_entrypoint_1"
+rust = "sonar_ping_entry"
+returns = "ptr"
+inputs = [
+]
+notes = "The descriptor's address."
