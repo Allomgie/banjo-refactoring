@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 706, anonymous = 187, canonical = 458, cast_view = 18, kind_state = 7, layout = 3, local_data = 33, private = 1925, shared = 178 }
+counts = { alias = 706, anonymous = 187, canonical = 459, cast_view = 18, kind_state = 7, layout = 3, local_data = 33, private = 1924, shared = 178 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2155,7 +2155,7 @@ local = [
   { file = "src/overlays/ch/flysaucercrate.c", line = 22, name = "FSCState", kind = "struct", size = 0x74, class = "alias", of = "Actor", module = "bt_game::world::environments::witchyworld::saucer_delivery", basis = "types.toml" },
   { file = "src/overlays/ch/fog.c", line = 5, name = "FogInitFlags", kind = "struct", size = 0x4, class = "private", module = "bt_game::actors::hazards::gas_fog", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/fog.c", line = 10, name = "FogActiveFlags", kind = "struct", size = 0x4, class = "private", module = "bt_game::actors::hazards::gas_fog", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/fog.c", line = 18, name = "FogState", kind = "struct", class = "private", module = "bt_game::actors::hazards::gas_fog", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/fog.c", line = 18, name = "FogState", kind = "struct", class = "canonical", of = "FogLocal", module = "bt_game::actors::hazards::gas_fog", basis = "types.toml" },
   { file = "src/overlays/ch/fog.c", line = 30, kind = "struct", size = 0x4, class = "anonymous", module = "bt_game::actors::hazards::gas_fog", basis = "no name; part of another definition or a variable" },
   { file = "src/overlays/ch/fog.c", line = 36, kind = "struct", size = 0x2, class = "anonymous", module = "bt_game::actors::hazards::gas_fog", basis = "no name; part of another definition or a variable" },
   { file = "src/overlays/ch/footwear.c", line = 5, name = "FootActor", kind = "struct", size = 0x7A, class = "alias", of = "Actor", module = "bt_game::interactables::footwear", basis = "types.toml" },

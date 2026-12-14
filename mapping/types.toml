@@ -35100,3 +35100,65 @@ c_type = "f32"
 rust_type = "f32"
 meaning = "Seconds since the spawn: the rings, the wobble and the area hit run on it; the ping is removed past 4.2."
 confidence = "high"
+
+# wave 4d, unit l9/gas_fog (overlays/ch/fog.c)
+
+[[type]]
+name = "FogLocal"
+module = "bt_game::actors::hazards::gas_fog"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/ch/fog.c:FogState"]
+source = "decomp"
+confidence = "high"
+summary = "The gas fog actor's own block as a value: the drift's directions, the cleared word, the speeds and the fade's timer (offsets as in the actor)."
+
+[[type.field]]
+offset = 0x18
+name = "direction"
+c_name = "direction_x, direction_y"
+c_type = "f32[2]"
+rust_type = "[f32; 2]"
+meaning = "The drift's direction on x and y, +1 or -1."
+confidence = "high"
+evidence = "func_8080032C_chfog."
+
+[[type.field]]
+offset = 0x24
+name = "cleared_24"
+c_name = "(word at +0x24)"
+c_type = "f32"
+rust_type = "f32"
+meaning = "Cleared on the Quality Control by the first update, never read."
+confidence = "high"
+evidence = "func_80800020_chfog."
+
+[[type.field]]
+offset = 0x28
+name = "speed"
+c_name = "speed_x, speed_y"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "The drift's speed on x and y; z is cleared with them and not read."
+confidence = "high"
+evidence = "func_80800020_chfog, func_8080032C_chfog."
+
+[[type.field]]
+offset = 0x34
+name = "timer"
+c_name = "timer"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The fade's timer, counted down in state 1."
+confidence = "high"
+evidence = "func_8080032C_chfog."
+
+[[type]]
+name = "FogSway"
+module = "bt_game::actors::hazards::gas_fog"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The camera's response in a frame (the original's move_dir: 0, 1, -1): Still, Plus or Minus."

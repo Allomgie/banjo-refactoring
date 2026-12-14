@@ -1,0 +1,17 @@
+# Harness specification for the descriptor of overlays/ch/fog.c (docs/VERIFICATION.md §4): the getter
+# chfog_entrypoint_0 returns the address of the kind's descriptor (D_80800A90_chfog). This file lists the overlay in
+# `overlays` (relocated, I20) and the candidate names the address from the relocated overlay's start.
+# Verification kind: snapshot (R-6.5).
+module = "bt_game_core::actors::hazards::gas_fog"
+tu = "overlays/ch/fog.c"
+overlays = ["chfog"]
+verification = "snapshot"
+callees = "function"
+cases = 20
+
+[[function]]
+original = "chfog_entrypoint_0"
+rust = "gas_fog_info"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."

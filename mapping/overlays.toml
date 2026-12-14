@@ -9395,10 +9395,10 @@ summary = "A hazardous fog/gas volume actor: on init it pushes an air-drain envi
 confidence = "medium"
 evidence = "func_800CF2D4 (push) and func_800CF494 (pop) are the air-meter water-type stack of core2/1EA78C0 (mapped to bt_game::actors::player::vitals); the same calls are used by ba/airr.c, ch/toxicroombits.c, ch/factory/toxiccloud.c, ch/volcanobits.c, ch/boiler/id.c. Map ids checked: 0x10D MAP_10D_GI_FLOOR_4_QUALITY_CONTROL (needs flag 0x1BD), 0x138 MAP_138_CCL_CHEESEWEDGE, 0x162 MAP_162_GI_FLOOR_4_CLINKERS_CAVERN, 0x19A MAP_19A_CK_CAULDRON_KEEP_HAG_1, 0xDB MAP_DB_GGM_CANARY_CAVE (sends message 0xAB to actor 0x176). Draw uses the viewport facade of core2/1EBCFC0 (func_800E41CC/E3BAC/E3C30/E44FC/E4208)."
 merge_with = []
-rust_notes = "The push/pop pair becomes an RAII-style guard or explicit enter/leave calls on the player's AirMeter (vitals). The map switch becomes per-map config data (drain type, fade, render mode). The drift state (offsets, directions, speeds) is a small struct; keep the quirks noted in the C (both damping tests use +0.15, the fallback damps speedX, not speedY)."
+rust_notes = "The push/pop pair becomes an RAII-style guard or explicit enter/leave calls on the player's AirMeter (vitals). The map switch becomes per-map config data (drain type, fade, render mode). The drift state (offsets, directions, speeds) is a small struct; keep the quirks noted in the C (both damping tests use +0.15, the fallback damps speedX, not speedY). Ported (wave 4d, l9/gas_fog) as `actors::hazards::gas_fog`: all six functions (the descriptor `gas_fog_info`, the removal, first update, draw, update and message hooks; spec `actors/hazards_gas_fog*.toml`, adapter `actors_hazards_gas_fog`)."
 asm_only = []
 open_questions = "What 0xDB (GGM Canary Cave) fog does with actor 0x176 and message 0xAB is unclear; in that map it may be a dust cloud rather than toxic gas. Meaning of flag 0x1BD (FLAG_1BD_UNK) for GI Quality Control."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

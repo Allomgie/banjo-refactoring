@@ -1,0 +1,164 @@
+# Harness specification for bt_game_core::actors::hazards::gas_fog (plan l9/gas_fog.md; docs/VERIFICATION.md §4).
+#
+# overlays/ch/fog.c (overlay chfog): the removal hook (func_80800000), the first update (func_80800020), the draw
+# (func_80800174), the update (func_8080032C) and the message hook (func_808009F0) of the gas fog actor. The descriptor
+# getter (chfog_entrypoint_0) is in the second file (hazards_gas_fog_descriptor.toml).
+#
+# The fog actor is the first input of every hook except the removal (a K&R parameter that is not read). It is one
+# `Actor` layout of the fields the fog reads or writes: the marker (+0x00), the screen offsets (+0x04), the local block
+# (the drift's directions +0x18, the cleared word +0x24, the speeds +0x28, the fade's timer +0x34), the camera's last
+# position (+0x44) and angles (+0x50, +0x54), and the four flag words (+0x64 lifecycle, +0x70 territory, +0x74
+# behaviour, +0x78 presentation) and the alpha byte (+0x9B); the populate step draws the flag words' bits that decide
+# (the fog's state, the latch, the resident bit) and the maps. The companions the draw looks up are objects of the same
+# layout (their marker is the word the message is sent to).
+#
+# Every callee of another module is a stub (R-reach): the map, the air's push and pop, the camera's position and
+# angles, the progress flag, the player queries, the deletion mark, the animation and fade entries, the companion
+# lookup and its draw, the part selector and the view and render calls. The vector maths (func_800EFD24, func_800EFA4C,
+# func_800EFB24, func_800EE7F8), the scalar remap (func_800F10B4), the random unit (func_800DC0C0 on the primary
+# stream) and the timer's step (func_800D90A4 on the time step) run for real: the seed and the time step are the
+# cases' state.
+
+module = "bt_game_core::actors::hazards::gas_fog"
+tu = "overlays/ch/fog.c"
+overlays = ["chfog"]
+verification = "snapshot"
+callees = "function"
+cases = 1000
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x00, type = "i32", name = "marker", range = [0.0, 255.0], special = [0, 1, 3, 9, 255] },
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-260.0, 260.0], special = [0.0, 200.0, -200.0, 199.5, -199.5, 200.5, -200.5] },
+  { offset = 0x18, type = "f32[2]", name = "direction", range = [-1.0, 1.0], special = [1.0, -1.0, 1.0, -1.0] },
+  { offset = 0x24, type = "f32", name = "cleared", range = [-4.0, 4.0], special = [0.0, 1.5, -2.0] },
+  { offset = 0x28, type = "f32[3]", name = "speed", range = [-6.0, 6.0], special = [0.15, -0.15, 0.0, 0.14, 0.16, -0.14, -0.16, 5.0, -5.0] },
+  { offset = 0x34, type = "f32", name = "timer", range = [-1.0, 10.0], special = [0.0, 0.5, 1.0, 7.5, 8.0, 8.5] },
+  { offset = 0x44, type = "f32[3]", name = "last_camera", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x50, type = "f32", name = "last_pitch", range = [-180.0, 180.0], special = [0.0, 10.0, -10.0] },
+  { offset = 0x54, type = "f32", name = "last_yaw", range = [0.0, 360.0], special = [0.0, 10.0, 180.0, 359.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x80000, 0xFFFFFFFF, 0xFFF7FFFF, 0x1234, 0x7FFFF] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x400, 0x800, 0xC00, 0xFC00, 0xFFFFFFFF, 0xFFFF03FF] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x20000, 0xFFFFFFFF, 0xFFFDFFFF] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0x20, 0xFFFFFFFF, 0xFFFFFFDF] },
+  { offset = 0x9B, type = "u8", name = "alpha", range = [0.0, 255.0], special = [0, 1, 128, 255] },
+]
+
+[[layout]]
+name = "Cursor"
+size = 4
+fields = [
+  { offset = 0, type = "u32", name = "list" },
+]
+
+# The primary random stream (core2/1EB5980.c, bt_core::math::rng): the update's two draws.
+[[state]]
+name = "seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 4294967295, 2147483648]
+
+# The time step (core2/1ED8F00.c): the fade's timer counts down by it.
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.05]
+
+[[function]]
+original = "func_80800000_chfog"
+rust = "fog_on_remove"
+inputs = [
+  { name = "unused", type = "i32" },
+]
+stubs = [
+  { callee = "func_800CF494", args = [] },
+]
+notes = "The removal pops the air's drain; the K&R parameter is not read."
+
+[[function]]
+original = "func_80800020_chfog"
+rust = "fog_first_update"
+allow = ["func_800EFD24"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0, 100000.0] }] },
+  { callee = "func_800EA05C", returns = "i32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800CF2D4", args = ["i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "_subaddiefade_entrypoint_2", args = ["ptr"] },
+]
+notes = "The camera's position is stored through the actor's own pointer (+0x44). The map and the actor's bits come from the populate step: the Quality Control with the flag clear, set and the resident bit, and each of the other maps."
+
+[[function]]
+original = "func_80800174_chfog"
+rust = "fog_draw"
+allow = ["func_800EFA4C", "func_800EFD24"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "gfx", type = "Cursor*" },
+]
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = "random" },
+  { callee = "_subaddiefind_entrypoint_2", args = ["i32", "i32"], returns = "ptr", object = { type = "Actor*", nullable = true } },
+  { callee = "func_80101870", args = ["ptr", "ptr"] },
+  { callee = "func_80101074", args = ["ptr"] },
+  { callee = "func_8010114C", args = ["i32", "i32", "i32"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800E41CC", args = [] },
+  { callee = "func_800E3BAC", args = ["f32[3]"] },
+  { callee = "func_800E3C30", args = ["f32[3]"] },
+  { callee = "func_800E3CE8", args = [] },
+  { callee = "func_800E44FC", args = ["ptr"] },
+  { callee = "_subaddiefade_entrypoint_0", args = ["ptr"], returns = "u8", value = "random" },
+  { callee = "func_800DF410", args = ["i32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_8010347C", args = ["i32"], returns = "u32", value = 0 },
+  { callee = "func_800DE448", args = ["f32[3]", "f32[3]", "f32", "i32", "u32"] },
+  { callee = "func_800E4208", args = [] },
+]
+notes = "The map picks the part value and the companion (Quality Control 0x416, Canary Cave 0x176; a nullable object). The view calls and the draw are logged with the values the fog passes; the model's position is the actor's own."
+
+[[function]]
+original = "func_8080032C_chfog"
+rust = "fog_update"
+allow = ["func_800DC0C0", "func_800DC090", "func_800EFB24", "func_800EE7F8", "func_800F10B4", "func_800D90A4", "func_800F1574", "func_800D8FF8"]
+inputs = [
+  { name = "fog", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800E3B50", args = [
+    { out = "f32", range = [-180.0, 180.0], special = [0.0, 10.0, -10.0, 20.0, 180.0] },
+    { out = "f32", range = [0.0, 360.0], special = [0.0, 10.0, 20.0, 45.0, 135.0, 225.0, 315.0, 360.0, 44.99, 45.01, 134.99, 135.01, 224.99, 225.01, 314.99, 315.01, 90.0, 180.0, 270.0] },
+    { out = "f32", range = [-180.0, 180.0] },
+  ] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] }] },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F690C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddiefade_entrypoint_1", args = ["ptr", "i32"] },
+]
+notes = "The two random draws and the timer's step run for real (the seed and the time step are the case's state). The populate step shapes the seed for the draws below the reversal chance, the fog's state and latch, and the camera's displacement against the last position (the sector borders and the distance's border)."
+
+[[function]]
+original = "func_808009F0_chfog"
+rust = "fog_on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "message", type = "i32", range = [0.0, 300.0], special = [0x4F, 0x4E, 0x50, 0, -1, 0xAB, 0x95] },
+  { name = "argument", type = "i32" },
+]
+stubs = [
+  { callee = "_subaddiefade_entrypoint_3", args = ["ptr"] },
+  { callee = "func_800CF494", args = [] },
+]
+notes = "Message 0x4F fades the fog out and pops the drain and answers 1; every other message answers 0 without a call."
