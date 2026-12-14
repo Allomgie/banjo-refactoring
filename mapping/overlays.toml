@@ -17400,10 +17400,10 @@ summary = "Level (world) change handling: maps a map to its level id (D_8012762C
 confidence = "high"
 evidence = "Callers core2/1E80A70.c (ep0 map enter, ep1 leave), ba/airr, ba/setup, ch/climbbase, su/autobaddies (ep4 feature bits), ch/bounce, ch/gobi/witchy, ch/handcart, ch/lagoon/ufoext, gc/newpause (ep3 level opened), gc/sectionDll (ep2). Callees co/sectionstor ep0/1, player globals core2/1E78170 (return-point stack func_8009E958/9E9A0/9E9A8/9EB8C/9EC7C -> world::transit), 1E7AB30, 1E80A70, 1EA0AA0, 1EA78C0 (timers/triggers), 1EB3750 flags, func_800D395C (replay mode, 1EAD060). Map 0x194/0x15D/0x142 used as return points."
 merge_with = ["core2/1E80A70.c", "overlays/co/sectionstor.c", "overlays/gc/sectionDll.c"]
-rust_notes = "Level id -> `enum Level`; rule table -> const `[LevelEntryRule { level, flag, from_level, exits: [u8;2] }]`; feature bitmask table -> `const LEVEL_FEATURES: [u32; 15]`. D_8012762C/D_8012762D become fields of the world manager."
+rust_notes = "Level id -> `enum Level`; rule table -> const `[LevelEntryRule { level, flag, from_level, exits: [u8;2] }]`; feature bitmask table -> `const LEVEL_FEATURES: [u32; 15]`. D_8012762C/D_8012762D become fields of the world manager. Wave 4d unit l7/level ported all 8 functions as bt_game_core::world::manager::level (the state Levels and LevelRule, the narrow callee trait LevelServices, the free functions enter_level, leave_level, set_level_from_map, level_is_open, level_feature, update_return_point and note_level_entry, Levels::rule), compared with the original in the runner (verification/specs/bt_game_core/world/manager_level.toml)."
 asm_only = []
 open_questions = "What the feature bits of gclevel_entrypoint_4 mean (used by air meter, player setup, climbing, autobaddies) is not decoded; level ids 0xD..0x1C need a mapping to world names (0x13 = Spiral Mountain per gc/collectDll)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

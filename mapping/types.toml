@@ -34929,3 +34929,66 @@ c_type = "bool"
 rust_type = "bool"
 meaning = "The mirror bit the animation sets on the prop (bit 5 of a marker's flags, else bit 1 of the first word)."
 confidence = "high"
+
+# Wave 4d unit l7/level: the level leaf's state and its rule row.
+
+[[type]]
+name = "Levels"
+module = "bt_game::world::manager::level"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_8012762D", "D_808003D0_gclevel", "D_808003C0_gclevel"]
+source = "decomp"
+confidence = "high"
+summary = "The level leaf's state (a field of `WorldManager`): the last level entered (`D_8012762D`, a signed byte that the pause menu reads as a byte), the ten rules (`D_808003D0_gclevel`) and the feature bytes of the levels 0xD to 0x1B (`D_808003C0_gclevel`); both tables are ROM content of the overlay `gclevel`, built by `Levels::from_tables`. The current level (`D_8012762C`) is `WorldManager::level`."
+
+[[type]]
+name = "LevelRule"
+module = "bt_game::world::manager::level"
+kind = "struct"
+size = 8
+origin = ["src/overlays/gc/level.c:LevelRule1322"]
+source = "decomp"
+confidence = "high"
+summary = "A row of the rule table: the level, the game flag that marks it entered (and tells whether it is open), the map the entry must come from (-1 for any: `None`) and the two exits of that map that count."
+
+[[type.field]]
+offset = 0x0
+name = "level"
+c_name = "level"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The level the rule belongs to."
+confidence = "high"
+evidence = "overlays/gc/level.c: the rule lookup compares it with the level."
+
+[[type.field]]
+offset = 0x2
+name = "flag"
+c_name = "flag"
+c_type = "u16"
+rust_type = "GameFlag"
+meaning = "The game flag set when the level is entered by the rule, read to tell whether the level is open."
+confidence = "high"
+evidence = "overlays/gc/level.c: passed to the flag setter and getter."
+
+[[type.field]]
+offset = 0x4
+name = "from_map"
+c_name = "map"
+c_type = "s16"
+rust_type = "Option<MapId>"
+meaning = "The map the entry must come from; -1 (None) for any."
+confidence = "high"
+evidence = "overlays/gc/level.c: compared with the entered map unless it is -1."
+
+[[type.field]]
+offset = 0x6
+name = "exits"
+c_name = "exit_a, exit_b"
+c_type = "s8[2]"
+rust_type = "[i8; 2]"
+meaning = "The two exits of that map that count."
+confidence = "high"
+evidence = "overlays/gc/level.c: the entered exit is compared with both."

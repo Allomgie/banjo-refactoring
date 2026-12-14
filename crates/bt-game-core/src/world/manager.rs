@@ -224,6 +224,7 @@ impl GameCore {
     pub const MODE_PAUSED: i16 = 4;
 }
 
+pub use level::{LevelRule, Levels};
 pub use map_state_store::MapStateStore;
 
 /// S1 \[fixed, 4b\]. The state of `world::manager`.
@@ -240,6 +241,9 @@ pub struct WorldManager {
     /// NEW \[P4-04: Q-4dL7-7; R-field\]: what the maps of a level keep
     /// (`D_80127194`), 4d L7's `MapStateStore`.
     pub map_states: MapStateStore,
+    /// NEW \[P4-04: Q-4dL7-7; R-leaf\]: the leaf `level`'s state (`D_8012762D` and the overlay's
+    /// two tables).
+    pub levels: Levels,
 }
 
 /// F1 \[fixed, 4b\]. The state trait.

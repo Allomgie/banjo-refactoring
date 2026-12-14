@@ -1,0 +1,184 @@
+# Harness specification for bt_game_core::world::manager::level
+# (plan l7/level.md; docs/VERIFICATION.md §4).
+#
+# overlays/gc/level.c (overlay gclevel, decomp dd255b2): the level of the current map. Its two
+# tables (the rules and the feature bytes) are ROM content of the overlay: this file declares them
+# only as the cases' state (D_808003D0_gclevel, ten rows of 8 bytes; D_808003C0_gclevel, 16 bytes)
+# and never holds their values; the test's populate step draws them (tests/world_manager_level.rs),
+# with levels, maps and exits taken from the drawn rows so that the rules apply.
+#
+# The spec lists the overlay under `overlays` (plural): the rule lookup returns the address of a row.
+# Every callee of another module is a stub (R-reach): the map table's level, the per-map store,
+# the keep-level word, the health display, the timers, the air, the progress flags and block, the
+# handover, the return points and the zone music. The leaf's own functions run for real where
+# another of them calls them (`allow`).
+
+module = "bt_game_core::world::manager::level"
+tu = "overlays/gc/level.c"
+overlays = ["gclevel"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# One row of D_808003D0_gclevel (LevelRule1322).
+[[layout]]
+name = "Rule"
+size = 8
+fields = [
+  { offset = 0, type = "i16", name = "level", range = [0.0, 31.0], special = [0, 1, 13, 25, 26, 31] },
+  { offset = 2, type = "u16", name = "flag", range = "any", special = [0, 1] },
+  { offset = 4, type = "i16", name = "map", range = [-1.0, 511.0], special = [-1, 0, 1] },
+  { offset = 6, type = "i8", name = "exit_a", range = [-128.0, 127.0], special = [0, 1, -1] },
+  { offset = 7, type = "i8", name = "exit_b", range = [-128.0, 127.0], special = [0, 1, -1] },
+]
+
+# One byte of D_808003C0_gclevel.
+[[layout]]
+name = "Feature"
+size = 1
+fields = [
+  { offset = 0, type = "u8", name = "bits", range = [0.0, 255.0], special = [0, 255] },
+]
+
+[[state]]
+name = "rules"
+global = "D_808003D0_gclevel"
+layout = "Rule"
+count = 10
+
+[[state]]
+name = "features"
+global = "D_808003C0_gclevel"
+layout = "Feature"
+count = 16
+
+[[state]]
+name = "level"
+global = "D_8012762C"
+type = "u8"
+range = [0.0, 255.0]
+special = [0, 13, 25, 26, 27, 28, 31]
+
+[[state]]
+name = "last_entered"
+global = "D_8012762D"
+type = "i8"
+range = [-128.0, 127.0]
+special = [0, -1]
+
+[[function]]
+original = "func_80800314_gclevel"
+rust = "Levels::rule"
+returns = "ptr"
+inputs = [
+  { name = "level", type = "i32", range = [-1.0, 40.0], special = [0, 13, 25, 26, 31] },
+]
+notes = "The first rule of the level: a reference into the rules' state block, or NULL. The populate step draws the level from the rows."
+
+[[function]]
+original = "func_80800270_gclevel"
+rust = "note_level_entry"
+returns = "i32"
+allow = ["func_80800314_gclevel"]
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 511.0], special = [0, 1] },
+  { name = "exit", type = "i32", range = [-300.0, 300.0], special = [0, 1, -1] },
+  { name = "level", type = "i32", range = [0.0, 31.0], special = [0, 13, 25, 26] },
+]
+stubs = [
+  { callee = "func_800DA544", args = ["u32"] },
+  { callee = "func_800DA298", args = ["u32"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the level counts as entered. The populate step draws the level, the map and the exit from the rule rows, with misses of each."
+
+[[function]]
+original = "func_8080016C_gclevel"
+rust = "update_return_point"
+inputs = [
+  { name = "old", type = "i32", range = [0.0, 31.0], special = [0, 13, 25, 26] },
+  { name = "new", type = "i32", range = [0.0, 31.0], special = [0, 13, 25, 26] },
+  { name = "map", type = "i32", range = [0.0, 511.0], special = [0, 322, 349, 404] },
+  { name = "exit", type = "i32", range = [-70000.0, 70000.0], special = [0, 1, 3, -1, 65541] },
+]
+stubs = [
+  { callee = "func_8009E958", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "func_8009EB8C", args = ["i32", "i32"] },
+  { callee = "func_8009EC7C", returns = "i32", value = "random_bool" },
+]
+notes = "The level change's push and the count's push; the hub, the away level and the Jinjo Village level are drawn often."
+
+[[function]]
+original = "gclevel_entrypoint_2"
+rust = "set_level_from_map"
+returns = "i32"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 511.0], special = [0, 1, 0x189] },
+]
+stubs = [
+  { callee = "_gcsectionDll_entrypoint_4", args = ["i32"], returns = "i32", value = "random" },
+]
+notes = "The level of the map is stored as a byte and returned."
+
+[[function]]
+original = "gclevel_entrypoint_0"
+rust = "enter_level"
+allow = ["gclevel_entrypoint_2", "func_80800270_gclevel", "func_80800314_gclevel", "func_8080016C_gclevel"]
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 511.0], special = [0, 322, 349, 404] },
+  { name = "exit", type = "i32", range = [-300.0, 300.0], special = [0, 1, 3, -1] },
+]
+stubs = [
+  { callee = "_gcsectionDll_entrypoint_4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800A824C", returns = "i32", value = "random_bool" },
+  { callee = "func_800A8240" },
+  { callee = "func_800DA544", args = ["u32"] },
+  { callee = "func_800DA298", args = ["u32"], returns = "i32", value = "random_bool" },
+  { callee = "_cosectionstor_entrypoint_0" },
+  { callee = "func_800A13A0" },
+  { callee = "func_800CE524" },
+  { callee = "func_800CEF7C", returns = "i32", value = "random" },
+  { callee = "func_800DA104" },
+  { callee = "func_8009E9A8" },
+  { callee = "func_8009E958", returns = "i32", value = "random_bool" },
+  { callee = "func_800D395C", returns = "i32", value = "random_bool" },
+  { callee = "func_8009EB8C", args = ["i32", "i32"] },
+  { callee = "func_8009EC7C", returns = "i32", value = "random_bool" },
+  { callee = "func_800C75E8" },
+]
+notes = "The level of the stub is drawn among the levels of the rules; the old level is the state word `level`."
+
+[[function]]
+original = "gclevel_entrypoint_1"
+rust = "leave_level"
+stubs = [
+  { callee = "func_800A824C", returns = "i32", value = "random_bool" },
+  { callee = "func_8009E9A0" },
+  { callee = "func_800CF2B0" },
+  { callee = "func_800CE7DC" },
+  { callee = "_cosectionstor_entrypoint_1" },
+  { callee = "func_800C75C0" },
+]
+notes = "Unless the level is kept, the five calls in the original's order."
+
+[[function]]
+original = "gclevel_entrypoint_3"
+rust = "level_is_open"
+returns = "i32"
+allow = ["func_80800314_gclevel"]
+inputs = [
+  { name = "level", type = "u32", range = [0.0, 31.0], special = [0, 13, 25, 26] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["u32"], returns = "i32", value = "random_bool" },
+]
+notes = "True without a rule; else the flag. The populate step draws the level from the rows."
+
+[[function]]
+original = "gclevel_entrypoint_4"
+rust = "level_feature"
+returns = "i32"
+inputs = [
+  { name = "mask", type = "i32", range = "any", special = [0, 1, 0x10, -1, 255] },
+]
+notes = "The feature byte of the current level (the state word `level`: 0xD to 0x1B), masked; 0 outside."
