@@ -35302,3 +35302,47 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "A place in the table of the light colours the world loads (the original passes the address of D_80800950_chtorpedo, three words); only the explosion's flash uses it."
+
+# s1/climb (wave 4d): the climb states, bt_game::actors::player::states::climb.
+
+[[type]]
+name = "ClimbSoundRow"
+module = "bt_game::actors::player::states::climb"
+kind = "struct"
+size = 0x14
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "A row of the step sounds (`D_808008C0_bsclimb`, ROM content, three rows of 20 bytes, one per climb surface): a halfword the original does not read, the sound (s16 at +2), and the pitch (f32) and the volume (s32) of step 0 (+4, +8) and of step 1 (+0xC, +0x10)."
+
+[[type.field]]
+offset = 0x2
+name = "sound"
+c_name = "-"
+meaning = "the step sound"
+
+[[type.field]]
+offset = 0x4
+name = "steps"
+c_name = "-"
+meaning = "pitch and volume of step 0, then of step 1 (the port's [(f32, i32); 2])"
+
+[[type]]
+name = "ClimbSounds"
+module = "bt_game::actors::player::states::climb"
+kind = "struct"
+size = 0x3C
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The three rows of `D_808008C0_bsclimb` (ROM content, held by the world); the row of a climb surface is `surface - 1`."
+
+[[type]]
+name = "ClimbIdlePhase"
+module = "bt_game::actors::player::states::climb"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The phase the idle keeps in its first scratch word (+0x15C): 0 holding on while the countdown runs, 1 the look-around animation plays; any other value is ignored by the original's `switch`."

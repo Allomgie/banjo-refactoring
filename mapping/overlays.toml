@@ -2013,10 +2013,10 @@ summary = "Climbing poles/vines/ladders: idle-on-pole (with random fidget anim 0
 confidence = "high"
 evidence = "BK twin bsclimb. Uses climbable-object queries from core2 (func_80098590/985B8/985C4/9861C/98634/98640/9864C, the player's pole contact data), baphysics_set_type 0xA/7, func_800A4DA4(p,0xC) camera mode, _bapackctrl_entrypoint_5(p,4/3) to fold the backpack when solo-Banjo; interrupt 0xC keeps the climb alive (unk160 heartbeat, otherwise exit to 1). States 0x4F/0x50/0x51, A -> 5 (jump off)."
 merge_with = []
-rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. The 'heartbeat' (unk160 set by interrupt 0xC each frame, cleared in update) -> explicit `still_on_pole` flag set by the movement subsystem."
+rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. The 'heartbeat' (unk160 set by interrupt 0xC each frame, cleared in update) -> explicit `still_on_pole` flag set by the movement subsystem. Ported in wave 4d (unit s1/climb): `actors::player::states::climb` holds all 19 functions over the narrow trait `ClimbServices` (plus the attack and walk services), the step sounds (`D_808008C0_bsclimb`) behind `ClimbTablesWorld`, and the three state tables as getters (`climb_idle_hook`, `climb_move_hook`, `climb_locked_hook`) over one shared exit and interrupt."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
