@@ -11942,11 +11942,11 @@ summary = "Sun lens flare: su/autobaddies asks _chlensflare_entrypoint_0 whether
 confidence = "high"
 evidence = "Caller overlays/su/autobaddies.c (_chlensflare_entrypoint_0); map table D_808008F0 compared with func_800EA05C (current map); _gcskyDll_entrypoint_3 (sky present); probe func_800E8714 (core2/1EC1AD0 zbuffer_occlusion_probe, see ARCHITECTURE 4.8)."
 merge_with = ["overlays/gc/skyDll.c"]
-rust_notes = "Depends on the depth-readback probe (4.8); keep the one-frame-late visibility. The map table becomes a const slice of map ids. Spawned automatically, so register it from the scene/sky setup rather than as a placed actor."
+rust_notes = "Depends on the depth-readback probe (4.8); keep the one-frame-late visibility. The map table becomes a const slice of map ids. Spawned automatically, so register it from the scene/sky setup rather than as a placed actor. Ported in bt_game_core::world::scene::lens_flare: the table is read from the ROM rows into a FlareTable (Scene::flare_table), the actor's callees are the narrow FlareServices trait, and all five functions are verified against the original."
 asm_only = []
 open_questions = "None for the logic. A design choice remains: keep the element drawing inside world::scene::lens_flare or move it to bt_render::effects (the visibility logic stays with the scene because of the probe)."
 asm_review_note = "func_808000FC is the flare draw: sun point from the sky model, z-buffer probe, eased intensity (x1.35), glare tint and a per-map list of flare sprites (asset 0x9D2) along the sun-to-centre axis. The classification is confirmed, confidence raised."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

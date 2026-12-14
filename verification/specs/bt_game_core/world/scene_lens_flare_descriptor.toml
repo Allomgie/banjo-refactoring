@@ -1,0 +1,17 @@
+# Harness specification for the descriptor of overlays/ch/lensflare.c (docs/VERIFICATION.md §4): the getter
+# chlensflare_entrypoint_1 returns the address of the kind's descriptor (D_80800928_chlensflare). This file lists the
+# overlay in `overlays` (relocated, I20) and the candidate names the address from the relocated overlay's start.
+# Verification kind: snapshot (R-6.5).
+module = "bt_game_core::world::scene::lens_flare"
+tu = "overlays/ch/lensflare.c"
+overlays = ["chlensflare"]
+verification = "snapshot"
+callees = "function"
+cases = 20
+
+[[function]]
+original = "chlensflare_entrypoint_1"
+rust = "lens_flare_info"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."

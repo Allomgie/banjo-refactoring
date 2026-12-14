@@ -23061,16 +23061,6 @@ confidence = "medium"
 summary = "T3 fixed, 4b T20. The two models of a map. O2; O5: Q-4b1-6"
 
 [[type]]
-name = "FlareTable"
-module = "bt_game::world::scene"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "L7's lens-flare table (`ch/lensflare`, `lens_flare.md`). **Provisional declaration of wave 4b's step K0-D** (R-leaf, P4-04: Q-4dL7-7): the owner is 4d's leaf."
-
-[[type]]
 name = "Scene"
 module = "bt_game::world::scene"
 kind = "struct"
@@ -34743,3 +34733,106 @@ c_type = "JiggyData[11]"
 rust_type = "Vec<WorldRow>"
 meaning = "The rows, one per world, in the order Jiggywiggy opens them."
 confidence = "medium"
+
+# overlays/ch/lensflare.c (wave 4d, l7/lens_flare): the replacement of the provisional FlareTable and the unit's own types.
+
+[[type]]
+name = "FlareTable"
+module = "bt_game::world::scene::lens_flare"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/ch/lensflare.c:D_808008F0_chlensflare"]
+source = "decomp"
+confidence = "high"
+summary = "The lens flare's table of maps (ROM content: rows of a map id and the address of an element list, the row with the map -1 the terminator, which the port drops), the field `Scene::flare_table`; built from the overlay's rows by `FlareTable::from_rows`. Replaces wave 4b's provisional declaration in `bt_game::world::scene`."
+
+[[type]]
+name = "FlareMap"
+module = "bt_game::world::scene::lens_flare"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/ch/lensflare.c:FlareDef"]
+source = "decomp"
+confidence = "high"
+summary = "One row of the table: the map id and, in place of the address of the element list, the list itself (up to and including the glare row)."
+
+[[type.field]]
+offset = 0x00
+name = "map"
+c_name = "map"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The map the row belongs to."
+confidence = "high"
+evidence = "Compared with the current map by the first update and the query."
+
+[[type]]
+name = "FlareElement"
+module = "bt_game::world::scene::lens_flare"
+kind = "struct"
+size = 0x10
+origin = ["src/overlays/ch/lensflare.c:FlareElem"]
+source = "decomp"
+confidence = "high"
+summary = "One element of a flare in the ROM (16 bytes): the tint colour and opacity, the size, the place on the axis and the kind (0 the glare row that ends the list, 1 to 3 the sprite draws)."
+
+[[type.field]]
+offset = 0x04
+name = "scale"
+c_name = "scale"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The size before the fade is added."
+confidence = "high"
+evidence = "func_808000FC_chlensflare: size = scale + fade."
+
+[[type.field]]
+offset = 0x08
+name = "offset"
+c_name = "offset"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The place on the axis from the sun towards the screen's mirror point."
+confidence = "high"
+evidence = "func_808000FC_chlensflare: position = sun + axis * offset."
+
+[[type.field]]
+offset = 0x0C
+name = "kind"
+c_name = "kind"
+c_type = "u8"
+rust_type = "u8"
+meaning = "0 glare row, 1 and 2 frame 0 with a roll of 0 and 45 degrees, 3 frame 1."
+confidence = "high"
+evidence = "func_808000FC_chlensflare's switch."
+
+[[type]]
+name = "FlareLocal"
+module = "bt_game::world::scene::lens_flare"
+kind = "struct"
+size = "unknown"
+origin = ["src/overlays/ch/lensflare.c:LensFlare"]
+source = "decomp"
+confidence = "high"
+summary = "The flare actor's own block as a value: the row of the current map and the fade (offsets as in the actor)."
+
+[[type.field]]
+offset = 0x24
+name = "index"
+c_name = "index"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The row of the current map in the table."
+confidence = "high"
+evidence = "Stored by the first update, read by the draw."
+
+[[type.field]]
+offset = 0x34
+name = "fade"
+c_name = "occlusion"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The fade: at most 1 while the flare shows, 1.01 while hidden."
+confidence = "high"
+evidence = "func_808000FC_chlensflare."

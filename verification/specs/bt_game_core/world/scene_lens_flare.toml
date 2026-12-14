@@ -1,0 +1,914 @@
+# Harness specification for bt_game_core::world::scene::lens_flare (plan l7/lens_flare.md; docs/VERIFICATION.md §4).
+#
+# overlays/ch/lensflare.c (overlay chlensflare): the query whether a map has a flare (entry 0), the first update
+# (func_80800084), the draw (func_808000FC) and the message hook (func_80800634) of the flare actor. The descriptor
+# getter (chlensflare_entrypoint_1) is in the second file (scene_lens_flare_descriptor.toml).
+#
+# This file has no `overlay` key: the table's rows hold the addresses of the element lists, so the entries depend
+# on the load address and run only at the link address. The table D_808008F0_chlensflare (seven rows of a map and
+# the address of an element list, the last row the terminator) and the five element lists are ROM content: this file
+# declares them only as the cases' words, by symbol, and never holds their values. The rows' MAP words are drawn
+# state (the test's populate step shapes them: distinct maps, an early terminator, the current map among them); the
+# rows' list addresses and the lists are read from the build ([[rom]]).
+#
+# The flare actor is the first input (the block's index at +0x24 and fade at +0x34, the probe byte at +0x50, the
+# lifecycle word at +0x64); the draw's second input is the graphics cursor. Every callee of another module is a
+# stub (R-reach): the map, the sky check, the deletion mark, the probe, the sky's point, the unprojection, the
+# camera, the screen tint and the sprite batch. The vector maths (func_800EFA88, func_800EFB24, func_800EFA4C,
+# func_800EE7F8, func_800EF174, func_800EEFD4, func_800EFA98, func_800EE780) and mlAbsF run for real.
+#
+# Narrowed domain (not drawn): a draw whose index names no row before the table's terminator (the original reads
+# the list behind the terminator row; the port panics); the populate step keeps the index inside the table.
+
+module = "bt_game_core::world::scene::lens_flare"
+tu = "overlays/ch/lensflare.c"
+overlays = ["chlensflare"]
+verification = "snapshot"
+callees = "function"
+cases = 2000
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x24, type = "i32", name = "index", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 5] },
+  { offset = 0x34, type = "f32", name = "fade", range = [0.0, 1.6], special = [0.0, 1.0, 1.01, 0.5, 0.3, 0.74, 1.35, 0.99, 0.0001] },
+  { offset = 0x50, type = "u32", name = "probe", special = [0, 0x01000000, 0x7F000000, 0xFF000000, 0x00123456, 0xFFFFFFFF] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x100000, 0xFFFFFFFF, 0xFFEFFFFF, 0x80000000, 0x100001] },
+]
+
+[[layout]]
+name = "Cursor"
+size = 4
+fields = [
+  { offset = 0, type = "u32", name = "list" },
+]
+
+[[state]]
+name = "map_0"
+global = "D_808008F0_chlensflare+0"
+type = "i32"
+range = [0.0, 40.0]
+special = [0, 1, 2, 7, -1]
+
+[[state]]
+name = "map_1"
+global = "D_808008F0_chlensflare+8"
+type = "i32"
+range = [0.0, 40.0]
+special = [0, 1, 2, 7, -1]
+
+[[state]]
+name = "map_2"
+global = "D_808008F0_chlensflare+16"
+type = "i32"
+range = [0.0, 40.0]
+special = [0, 1, 2, 7, -1]
+
+[[state]]
+name = "map_3"
+global = "D_808008F0_chlensflare+24"
+type = "i32"
+range = [0.0, 40.0]
+special = [0, 1, 2, 7, -1]
+
+[[state]]
+name = "map_4"
+global = "D_808008F0_chlensflare+32"
+type = "i32"
+range = [0.0, 40.0]
+special = [0, 1, 2, 7, -1]
+
+[[state]]
+name = "map_5"
+global = "D_808008F0_chlensflare+40"
+type = "i32"
+range = [0.0, 40.0]
+special = [0, 1, 2, 7, -1]
+
+[[state]]
+name = "map_6"
+global = "D_808008F0_chlensflare+48"
+type = "i32"
+range = [0.0, 40.0]
+special = [0, 1, 2, 7, -1]
+
+[[rom]]
+name = "list_of_0"
+global = "D_808008F0_chlensflare+4"
+type = "u32"
+
+[[rom]]
+name = "list_of_1"
+global = "D_808008F0_chlensflare+12"
+type = "u32"
+
+[[rom]]
+name = "list_of_2"
+global = "D_808008F0_chlensflare+20"
+type = "u32"
+
+[[rom]]
+name = "list_of_3"
+global = "D_808008F0_chlensflare+28"
+type = "u32"
+
+[[rom]]
+name = "list_of_4"
+global = "D_808008F0_chlensflare+36"
+type = "u32"
+
+[[rom]]
+name = "list_of_5"
+global = "D_808008F0_chlensflare+44"
+type = "u32"
+
+[[rom]]
+name = "list_of_6"
+global = "D_808008F0_chlensflare+52"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_0"
+global = "D_808006B0_chlensflare+0"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_1"
+global = "D_808006B0_chlensflare+4"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_2"
+global = "D_808006B0_chlensflare+8"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_3"
+global = "D_808006B0_chlensflare+12"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_4"
+global = "D_808006B0_chlensflare+16"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_5"
+global = "D_808006B0_chlensflare+20"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_6"
+global = "D_808006B0_chlensflare+24"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_7"
+global = "D_808006B0_chlensflare+28"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_8"
+global = "D_808006B0_chlensflare+32"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_9"
+global = "D_808006B0_chlensflare+36"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_10"
+global = "D_808006B0_chlensflare+40"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_11"
+global = "D_808006B0_chlensflare+44"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_12"
+global = "D_808006B0_chlensflare+48"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_13"
+global = "D_808006B0_chlensflare+52"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_14"
+global = "D_808006B0_chlensflare+56"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_15"
+global = "D_808006B0_chlensflare+60"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_16"
+global = "D_808006B0_chlensflare+64"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_17"
+global = "D_808006B0_chlensflare+68"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_18"
+global = "D_808006B0_chlensflare+72"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_19"
+global = "D_808006B0_chlensflare+76"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_20"
+global = "D_808006B0_chlensflare+80"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_21"
+global = "D_808006B0_chlensflare+84"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_22"
+global = "D_808006B0_chlensflare+88"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_23"
+global = "D_808006B0_chlensflare+92"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_24"
+global = "D_808006B0_chlensflare+96"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_25"
+global = "D_808006B0_chlensflare+100"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_26"
+global = "D_808006B0_chlensflare+104"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_27"
+global = "D_808006B0_chlensflare+108"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_28"
+global = "D_808006B0_chlensflare+112"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_29"
+global = "D_808006B0_chlensflare+116"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_30"
+global = "D_808006B0_chlensflare+120"
+type = "u32"
+
+[[rom]]
+name = "808006b0_c_31"
+global = "D_808006B0_chlensflare+124"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_0"
+global = "D_80800730_chlensflare+0"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_1"
+global = "D_80800730_chlensflare+4"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_2"
+global = "D_80800730_chlensflare+8"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_3"
+global = "D_80800730_chlensflare+12"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_4"
+global = "D_80800730_chlensflare+16"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_5"
+global = "D_80800730_chlensflare+20"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_6"
+global = "D_80800730_chlensflare+24"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_7"
+global = "D_80800730_chlensflare+28"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_8"
+global = "D_80800730_chlensflare+32"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_9"
+global = "D_80800730_chlensflare+36"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_10"
+global = "D_80800730_chlensflare+40"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_11"
+global = "D_80800730_chlensflare+44"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_12"
+global = "D_80800730_chlensflare+48"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_13"
+global = "D_80800730_chlensflare+52"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_14"
+global = "D_80800730_chlensflare+56"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_15"
+global = "D_80800730_chlensflare+60"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_16"
+global = "D_80800730_chlensflare+64"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_17"
+global = "D_80800730_chlensflare+68"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_18"
+global = "D_80800730_chlensflare+72"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_19"
+global = "D_80800730_chlensflare+76"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_20"
+global = "D_80800730_chlensflare+80"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_21"
+global = "D_80800730_chlensflare+84"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_22"
+global = "D_80800730_chlensflare+88"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_23"
+global = "D_80800730_chlensflare+92"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_24"
+global = "D_80800730_chlensflare+96"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_25"
+global = "D_80800730_chlensflare+100"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_26"
+global = "D_80800730_chlensflare+104"
+type = "u32"
+
+[[rom]]
+name = "80800730_c_27"
+global = "D_80800730_chlensflare+108"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_0"
+global = "D_808007A0_chlensflare+0"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_1"
+global = "D_808007A0_chlensflare+4"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_2"
+global = "D_808007A0_chlensflare+8"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_3"
+global = "D_808007A0_chlensflare+12"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_4"
+global = "D_808007A0_chlensflare+16"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_5"
+global = "D_808007A0_chlensflare+20"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_6"
+global = "D_808007A0_chlensflare+24"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_7"
+global = "D_808007A0_chlensflare+28"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_8"
+global = "D_808007A0_chlensflare+32"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_9"
+global = "D_808007A0_chlensflare+36"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_10"
+global = "D_808007A0_chlensflare+40"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_11"
+global = "D_808007A0_chlensflare+44"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_12"
+global = "D_808007A0_chlensflare+48"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_13"
+global = "D_808007A0_chlensflare+52"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_14"
+global = "D_808007A0_chlensflare+56"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_15"
+global = "D_808007A0_chlensflare+60"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_16"
+global = "D_808007A0_chlensflare+64"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_17"
+global = "D_808007A0_chlensflare+68"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_18"
+global = "D_808007A0_chlensflare+72"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_19"
+global = "D_808007A0_chlensflare+76"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_20"
+global = "D_808007A0_chlensflare+80"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_21"
+global = "D_808007A0_chlensflare+84"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_22"
+global = "D_808007A0_chlensflare+88"
+type = "u32"
+
+[[rom]]
+name = "808007a0_c_23"
+global = "D_808007A0_chlensflare+92"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_0"
+global = "D_80800800_chlensflare+0"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_1"
+global = "D_80800800_chlensflare+4"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_2"
+global = "D_80800800_chlensflare+8"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_3"
+global = "D_80800800_chlensflare+12"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_4"
+global = "D_80800800_chlensflare+16"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_5"
+global = "D_80800800_chlensflare+20"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_6"
+global = "D_80800800_chlensflare+24"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_7"
+global = "D_80800800_chlensflare+28"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_8"
+global = "D_80800800_chlensflare+32"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_9"
+global = "D_80800800_chlensflare+36"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_10"
+global = "D_80800800_chlensflare+40"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_11"
+global = "D_80800800_chlensflare+44"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_12"
+global = "D_80800800_chlensflare+48"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_13"
+global = "D_80800800_chlensflare+52"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_14"
+global = "D_80800800_chlensflare+56"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_15"
+global = "D_80800800_chlensflare+60"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_16"
+global = "D_80800800_chlensflare+64"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_17"
+global = "D_80800800_chlensflare+68"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_18"
+global = "D_80800800_chlensflare+72"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_19"
+global = "D_80800800_chlensflare+76"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_20"
+global = "D_80800800_chlensflare+80"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_21"
+global = "D_80800800_chlensflare+84"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_22"
+global = "D_80800800_chlensflare+88"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_23"
+global = "D_80800800_chlensflare+92"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_24"
+global = "D_80800800_chlensflare+96"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_25"
+global = "D_80800800_chlensflare+100"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_26"
+global = "D_80800800_chlensflare+104"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_27"
+global = "D_80800800_chlensflare+108"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_28"
+global = "D_80800800_chlensflare+112"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_29"
+global = "D_80800800_chlensflare+116"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_30"
+global = "D_80800800_chlensflare+120"
+type = "u32"
+
+[[rom]]
+name = "80800800_c_31"
+global = "D_80800800_chlensflare+124"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_0"
+global = "D_80800880_chlensflare+0"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_1"
+global = "D_80800880_chlensflare+4"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_2"
+global = "D_80800880_chlensflare+8"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_3"
+global = "D_80800880_chlensflare+12"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_4"
+global = "D_80800880_chlensflare+16"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_5"
+global = "D_80800880_chlensflare+20"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_6"
+global = "D_80800880_chlensflare+24"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_7"
+global = "D_80800880_chlensflare+28"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_8"
+global = "D_80800880_chlensflare+32"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_9"
+global = "D_80800880_chlensflare+36"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_10"
+global = "D_80800880_chlensflare+40"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_11"
+global = "D_80800880_chlensflare+44"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_12"
+global = "D_80800880_chlensflare+48"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_13"
+global = "D_80800880_chlensflare+52"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_14"
+global = "D_80800880_chlensflare+56"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_15"
+global = "D_80800880_chlensflare+60"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_16"
+global = "D_80800880_chlensflare+64"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_17"
+global = "D_80800880_chlensflare+68"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_18"
+global = "D_80800880_chlensflare+72"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_19"
+global = "D_80800880_chlensflare+76"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_20"
+global = "D_80800880_chlensflare+80"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_21"
+global = "D_80800880_chlensflare+84"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_22"
+global = "D_80800880_chlensflare+88"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_23"
+global = "D_80800880_chlensflare+92"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_24"
+global = "D_80800880_chlensflare+96"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_25"
+global = "D_80800880_chlensflare+100"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_26"
+global = "D_80800880_chlensflare+104"
+type = "u32"
+
+[[rom]]
+name = "80800880_c_27"
+global = "D_80800880_chlensflare+108"
+type = "u32"
+
+[[function]]
+original = "chlensflare_entrypoint_0"
+rust = "map_has_lens_flare"
+returns = "i32"
+inputs = [
+  { name = "state", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = "random" },
+  { callee = "_gcskyDll_entrypoint_3", returns = "i32", value = "random_bool" },
+]
+notes = "The current map comes from the populate step. The original takes no argument: a pointer is passed in an unused register so that the driver runs the populate step (it skips entries without inputs); the adapter ignores it."
+
+[[function]]
+original = "func_80800084_chlensflare"
+rust = "flare_first_update"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800EA05C", returns = "i32", value = "random" },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+]
+notes = "A map without a row marks the actor for deletion and writes nothing."
+
+[[function]]
+original = "func_808000FC_chlensflare"
+rust = "flare_draw"
+traps = "float_to_int"
+allow = ["mlAbsF", "func_800EFA88", "func_800EFB24", "func_800EFA4C", "func_800EE7F8", "func_800EF174", "func_800EEFD4", "func_800EFA98", "func_800EE780", "func_800EFA20", "sqrtf"]
+inputs = [
+  { name = "flare", type = "Actor*" },
+  { name = "gfx", type = "Cursor*" },
+]
+stubs = [
+  { callee = "func_800BFFB4", args = ["i32", "i32", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0, 30000.0, -30000.0, 100000.0, -100000.0, 1000000000.0] }], returns = "i32", value = "random_bool" },
+  { callee = "func_800E8830", args = ["i32", "f32[3]"] },
+  { callee = "func_800E88AC", args = ["i32", { out = "f32[2]", range = [-100.0, 400.0], special = [152.0, 114.0, 251.0, 53.0, 213.0, 15.0, 0.0, 304.0, 228.0, 100000.0, -100000.0] }], returns = "i32", value = "random" },
+  { callee = "func_800E40DC", args = ["f32", "f32", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0, 30000.0, -30000.0, 100000.0, -100000.0, 1000000000.0] }, { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0, 30000.0, -30000.0, 100000.0, -100000.0, 1000000000.0] }] },
+  { callee = "func_800B99CC", args = ["ptr", "i32", "i32[3]"] },
+  { callee = "func_800E2588", args = ["i32"] },
+  { callee = "func_800E24F8", args = ["i32", "i32", "i32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", value = "random" },
+  { callee = "func_800E2594", args = ["ptr", "ptr"] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0, 30000.0, -30000.0, 100000.0, -100000.0, 1000000000.0] }], per_call = 8 },
+  { callee = "func_800E2530", args = ["f32"] },
+  { callee = "func_800E2720", args = ["ptr", "i32", "i32", "f32[3]", "f32[3]", "i32"] },
+  { callee = "func_800E2A14", args = ["ptr"] },
+]
+notes = "The draw's early returns, the fade's three branches, the glare tint and the element loop (kinds 1 to 3, the anti-repeat alpha, the far pull-in) are reached by the populate step (the probe's answer and sample, the index inside the table, the fade near its thresholds)."
+
+[[function]]
+original = "func_80800634_chlensflare"
+rust = "flare_on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "message", type = "i32", range = [0.0, 300.0], special = [0x95, 0x94, 0x96, 0, 0x4F, -1] },
+  { name = "argument", type = "i32" },
+]
+stubs = [
+  { callee = "func_800E8714", args = ["i32"], returns = "i32", value = "random" },
+]
+notes = "Message 0x95 registers the probe; the byte is stored in the actor's word at +0x50."

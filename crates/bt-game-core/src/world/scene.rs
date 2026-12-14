@@ -49,6 +49,7 @@ pub mod props;
 pub mod sky;
 pub mod sky_layers;
 
+pub use lens_flare::FlareTable;
 pub use sky::SkyTable;
 
 /// T1 \[fixed, 4b T18; the constants preferred\]. One of the seven lists a
@@ -108,12 +109,6 @@ pub enum MapLayer {
 impl MapLayer {
     pub const ALL: [MapLayer; 2] = [MapLayer::Opaque, MapLayer::Translucent];
 }
-
-/// L7's lens-flare table (`ch/lensflare`, `lens_flare.md`). **Provisional
-/// declaration of wave 4b's step K0-D** (R-leaf, P4-04: Q-4dL7-7): the owner
-/// is 4d's leaf.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct FlareTable {}
 
 /// S2 \[fixed, 4b\]. The state of `world::scene`.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -212,7 +207,7 @@ pub trait SceneWorld {
     fn play_bounds(&mut self) -> (IntVec3, IntVec3);
     /// `func_800BEAAC`.
     fn section_value_at(&mut self, point: &Vec3, value: &mut f32) -> i32;
-    /// `_chlensflare_entrypoint_0`.
+    /// `_chlensflare_entrypoint_0` ([`lens_flare::map_has_lens_flare`], which the world's implementation calls).
     fn map_has_lens_flare(&mut self) -> bool;
     // 4d F11
     /// `_gcmapDll_entrypoint_3`.

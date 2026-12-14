@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 707, anonymous = 187, canonical = 453, cast_view = 18, kind_state = 7, layout = 3, local_data = 33, private = 1929, shared = 178 }
+counts = { alias = 706, anonymous = 187, canonical = 456, cast_view = 18, kind_state = 7, layout = 3, local_data = 33, private = 1927, shared = 178 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2392,9 +2392,9 @@ local = [
   { file = "src/overlays/ch/lava/hand.c", line = 45, name = "Mass64LavaHandEvent", kind = "union", size = 0x4, class = "private", module = "bt_game::actors::enemies::lava_hand", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/lava/hand.c", line = 49, name = "ActorFlags78", kind = "struct", size = 0x4, class = "alias", of = "Actor", module = "bt_game::actors::enemies::lava_hand", basis = "types.toml" },
   { file = "src/overlays/ch/lensflare.c", line = 5, name = "LensFlareMap59", kind = "struct", size = 0x8, class = "private", module = "bt_game::world::scene::lens_flare", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/lensflare.c", line = 12, name = "FlareElem", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::scene::lens_flare", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/lensflare.c", line = 22, name = "FlareDef", kind = "struct", size = 0x8, class = "private", module = "bt_game::world::scene::lens_flare", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/lensflare.c", line = 48, name = "LensFlare", kind = "struct", size = 0x68, class = "alias", of = "Actor", module = "bt_game::world::scene::lens_flare", basis = "types.toml" },
+  { file = "src/overlays/ch/lensflare.c", line = 12, name = "FlareElem", kind = "struct", size = 0x10, class = "canonical", of = "FlareElement", module = "bt_game::world::scene::lens_flare", basis = "types.toml" },
+  { file = "src/overlays/ch/lensflare.c", line = 22, name = "FlareDef", kind = "struct", size = 0x8, class = "canonical", of = "FlareMap", module = "bt_game::world::scene::lens_flare", basis = "types.toml" },
+  { file = "src/overlays/ch/lensflare.c", line = 48, name = "LensFlare", kind = "struct", size = 0x68, class = "canonical", of = "FlareLocal", module = "bt_game::world::scene::lens_flare", basis = "types.toml" },
   { file = "src/overlays/ch/light/demon.c", line = 6, name = "LightDemonEvent", kind = "union", size = 0x4, class = "private", module = "bt_game::subsystems::effects::lights::demon", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/light/fader.c", line = 10, name = "LightFadeSample", kind = "struct", size = 0x14, class = "private", module = "bt_game::subsystems::effects::lights::fader", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/light/fader.c", line = 15, name = "LightFadeState", kind = "struct", size = 0x3C, class = "private", module = "bt_game::subsystems::effects::lights::fader", basis = "no evidence that it views a shared type" },
