@@ -1,0 +1,425 @@
+# Harness specification for overlays/id/bounce.c (docs/VERIFICATION.md section 4): the bouncy floor,
+# bt_game_core::world::mesh_fx::bounce (wave 4d, unit l6/bounce).
+#
+#   func_80800000_idbounce      launch_factor      the factor by the main player's transformation
+#   idbounce_entrypoint_0       bounce_run         the in-place kernel of a map's floor (MapInPlace)
+#   idbounce_entrypoint_1       bounce_run         the in-place kernel of an actor's floor (ActorInPlace)
+#   idbounce_entrypoint_2       bounce_run         the kernel from the other list (FromOtherList)
+#   func_80800874_idbounce      BounceTable::find  runs for real inside the init (its row is what the init copies)
+#   func_808008B4_idbounce      on_bouncy_floor    stable on a bouncy floor
+#   idbounce_entrypoint_3       release_bounce     frees the velocities, one effect less
+#   idbounce_entrypoint_4       init_bounce        starts the effect from the row of the mesh id
+#   idbounce_entrypoint_5       update_bounce      the frame: the player's position, the sag, the kernel of the mode (a stub)
+#   idbounce_entrypoint_6       begin_bounce_frame the frame's contact state
+#   idbounce_entrypoint_7       end_bounce_frame   the hold-down after the actors
+#
+# The state is the 0x60-byte effect data (`BounceState`) with its block of velocities (the pointer fields +0x24 to +0x2C; the
+# test points the cursor and the end into the block). The kernels are called directly with vertex buffers; the update runs a
+# kernel through `_glid_entrypoint_0` or `_1` (stubs, logged with the callback's address and the state: they do not call back).
+# The table of settings D_80800E50_idbounce is the state block `settings` (15 rows of 0x20 bytes of ROM content), set in every
+# case; its values are never written in this repository; its last row has the end mesh id -1 (a table without it is read past its end: G23, a unit test). The flags
+# D_80135480 (the three frame flags and the count of effects) and the frame time D_8012C760 are state words.
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::bounce"
+tu = "overlays/id/bounce.c"
+overlay = "idbounce"
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[layout]]
+name = "BounceVelocities"
+size = 0x80
+fields = [
+  { offset = 0x0, type = "f32", name = "v0", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x4, type = "f32", name = "v1", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x8, type = "f32", name = "v2", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0xc, type = "f32", name = "v3", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x10, type = "f32", name = "v4", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x14, type = "f32", name = "v5", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x18, type = "f32", name = "v6", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x1c, type = "f32", name = "v7", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x20, type = "f32", name = "v8", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x24, type = "f32", name = "v9", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x28, type = "f32", name = "v10", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x2c, type = "f32", name = "v11", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x30, type = "f32", name = "v12", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x34, type = "f32", name = "v13", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x38, type = "f32", name = "v14", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x3c, type = "f32", name = "v15", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x40, type = "f32", name = "v16", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x44, type = "f32", name = "v17", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x48, type = "f32", name = "v18", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x4c, type = "f32", name = "v19", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x50, type = "f32", name = "v20", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x54, type = "f32", name = "v21", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x58, type = "f32", name = "v22", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x5c, type = "f32", name = "v23", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x60, type = "f32", name = "v24", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x64, type = "f32", name = "v25", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x68, type = "f32", name = "v26", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x6c, type = "f32", name = "v27", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x70, type = "f32", name = "v28", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x74, type = "f32", name = "v29", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x78, type = "f32", name = "v30", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+  { offset = 0x7c, type = "f32", name = "v31", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, -1.0, 2000.0] },
+]
+
+[[layout]]
+name = "BounceCursor"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "f32", name = "v", range = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "BounceState"
+size = 0x60
+fields = [
+  { offset = 0x0, type = "u8", name = "mode", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x4, type = "f32", name = "player_x", range = [-300.0, 300.0], special = [0.0, -0.0, 8.0, -8.0] },
+  { offset = 0x8, type = "f32", name = "player_y", range = [-300.0, 300.0], special = [0.0] },
+  { offset = 0xc, type = "f32", name = "player_z", range = [-300.0, 300.0], special = [0.0, -0.0, 8.0, -8.0] },
+  { offset = 0x1c, type = "f32", name = "frame_time", range = [0.0, 0.05], special = [0.0, 0.016666668, 0.033333335, 0.05] },
+  { offset = 0x20, type = "f32", name = "sag", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0, 2700.0] },
+  { offset = 0x24, type = "ptr", name = "velocities", points_to = "BounceVelocities" },
+  { offset = 0x28, type = "ptr", name = "cursor", points_to = "BounceCursor" },
+  { offset = 0x2c, type = "ptr", name = "end", points_to = "BounceCursor" },
+  { offset = 0x30, type = "f32", name = "strength", range = [-3.0, 3.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x34, type = "f32", name = "inner_radius", range = [0.0, 200.0], special = [0.0, 1.0, 8.0, 100.0] },
+  { offset = 0x38, type = "f32", name = "outer_radius", range = [0.0, 400.0], special = [0.0, 1.0, 8.0, 100.0, 200.0] },
+  { offset = 0x3c, type = "f32", name = "falloff", range = [0.0, 1.0], special = [0.0, 0.01, 1.0] },
+  { offset = 0x40, type = "f32", name = "spring", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x44, type = "f32", name = "damping", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x48, type = "f32", name = "launch_threshold", range = [-100.0, 3000.0], special = [0.0, 10.0, 100.0] },
+  { offset = 0x4c, type = "f32", name = "launch_scale", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x50, type = "f32", name = "inverse_scale", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.0] },
+  { offset = 0x54, type = "f32", name = "origin_x", range = [-300.0, 300.0], special = [0.0, -0.0] },
+  { offset = 0x58, type = "f32", name = "origin_y", range = [-300.0, 300.0], special = [0.0, -0.0] },
+  { offset = 0x5c, type = "f32", name = "origin_z", range = [-300.0, 300.0], special = [0.0, -0.0] },
+]
+
+# The actor func_80106790 hands out: the position, the scale and the word with the actor id (bits 20 to 9).
+[[layout]]
+name = "BounceActor"
+size = 0x70
+fields = [
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-300.0, 300.0], special = [0.0, -0.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.25, 4.0], special = [1.0, 0.5, 2.0, 0.0] },
+  { offset = 0x6c, type = "u32", name = "ids", range = "any", special = [0x69800, 0x69600, 0x69a00, 0x8fc00, 0x8fa00, 0x8fe00, 0x98600, 0x98800, 0x98a00, 0x98c00, 0x98e00, 0x99000, 0xa1400, 0xa1600, 0xa1800, 0xa1a00, 0xa6000, 0xa6200, 0xa6400, 0x0, 0x1ffe00, 0x200] },
+]
+
+[[layout]]
+name = "BounceFlags"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "u8", name = "landed", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x1, type = "u8", name = "on_bouncy_floor", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2, type = "u8", name = "launched", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x3, type = "u8", name = "count", range = [0.0, 255.0], special = [0, 1, 255, 254] },
+]
+
+[[layout]]
+name = "BounceRows"
+size = 0x1e0
+fields = [
+  { offset = 0x0, type = "i32", name = "mesh_id_0", range = [0.0, 6.0], special = [-1, 0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x4, type = "f32", name = "strength_0", range = [-5000.0, 5000.0], special = [0.0, 2700.0, -2700.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "inner_0", range = [0.0, 400.0], special = [0.0, 1.0, 100.0] },
+  { offset = 0xc, type = "f32", name = "outer_0", range = [0.0, 800.0], special = [0.0, 1.0, 100.0, 400.0] },
+  { offset = 0x10, type = "f32", name = "spring_0", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x14, type = "f32", name = "damping_0", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x18, type = "f32", name = "threshold_0", range = [-100.0, 3000.0], special = [0.0, 10.0, 100.0] },
+  { offset = 0x1c, type = "f32", name = "scale_0", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x20, type = "i32", name = "mesh_id_1", range = [0.0, 6.0], special = [-1, 0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x24, type = "f32", name = "strength_1", range = [-5000.0, 5000.0], special = [0.0, 2700.0, -2700.0, 1.0] },
+  { offset = 0x28, type = "f32", name = "inner_1", range = [0.0, 400.0], special = [0.0, 1.0, 100.0] },
+  { offset = 0x2c, type = "f32", name = "outer_1", range = [0.0, 800.0], special = [0.0, 1.0, 100.0, 400.0] },
+  { offset = 0x30, type = "f32", name = "spring_1", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x34, type = "f32", name = "damping_1", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x38, type = "f32", name = "threshold_1", range = [-100.0, 3000.0], special = [0.0, 10.0, 100.0] },
+  { offset = 0x3c, type = "f32", name = "scale_1", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x40, type = "i32", name = "mesh_id_2", range = [0.0, 6.0], special = [-1, 0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x44, type = "f32", name = "strength_2", range = [-5000.0, 5000.0], special = [0.0, 2700.0, -2700.0, 1.0] },
+  { offset = 0x48, type = "f32", name = "inner_2", range = [0.0, 400.0], special = [0.0, 1.0, 100.0] },
+  { offset = 0x4c, type = "f32", name = "outer_2", range = [0.0, 800.0], special = [0.0, 1.0, 100.0, 400.0] },
+  { offset = 0x50, type = "f32", name = "spring_2", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x54, type = "f32", name = "damping_2", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x58, type = "f32", name = "threshold_2", range = [-100.0, 3000.0], special = [0.0, 10.0, 100.0] },
+  { offset = 0x5c, type = "f32", name = "scale_2", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x60, type = "i32", name = "mesh_id_3", range = [0.0, 6.0], special = [-1, 0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x64, type = "f32", name = "strength_3", range = [-5000.0, 5000.0], special = [0.0, 2700.0, -2700.0, 1.0] },
+  { offset = 0x68, type = "f32", name = "inner_3", range = [0.0, 400.0], special = [0.0, 1.0, 100.0] },
+  { offset = 0x6c, type = "f32", name = "outer_3", range = [0.0, 800.0], special = [0.0, 1.0, 100.0, 400.0] },
+  { offset = 0x70, type = "f32", name = "spring_3", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x74, type = "f32", name = "damping_3", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x78, type = "f32", name = "threshold_3", range = [-100.0, 3000.0], special = [0.0, 10.0, 100.0] },
+  { offset = 0x7c, type = "f32", name = "scale_3", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x80, type = "i32", name = "mesh_id_4", range = [0.0, 6.0], special = [-1, 0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x84, type = "f32", name = "strength_4", range = [-5000.0, 5000.0], special = [0.0, 2700.0, -2700.0, 1.0] },
+  { offset = 0x88, type = "f32", name = "inner_4", range = [0.0, 400.0], special = [0.0, 1.0, 100.0] },
+  { offset = 0x8c, type = "f32", name = "outer_4", range = [0.0, 800.0], special = [0.0, 1.0, 100.0, 400.0] },
+  { offset = 0x90, type = "f32", name = "spring_4", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x94, type = "f32", name = "damping_4", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x98, type = "f32", name = "threshold_4", range = [-100.0, 3000.0], special = [0.0, 10.0, 100.0] },
+  { offset = 0x9c, type = "f32", name = "scale_4", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xa0, type = "i32", name = "mesh_id_5", range = [0.0, 6.0], special = [-1, 0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0xa4, type = "f32", name = "strength_5", range = [-5000.0, 5000.0], special = [0.0, 2700.0, -2700.0, 1.0] },
+  { offset = 0xa8, type = "f32", name = "inner_5", range = [0.0, 400.0], special = [0.0, 1.0, 100.0] },
+  { offset = 0xac, type = "f32", name = "outer_5", range = [0.0, 800.0], special = [0.0, 1.0, 100.0, 400.0] },
+  { offset = 0xb0, type = "f32", name = "spring_5", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xb4, type = "f32", name = "damping_5", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xb8, type = "f32", name = "threshold_5", range = [-100.0, 3000.0], special = [0.0, 10.0, 100.0] },
+  { offset = 0xbc, type = "f32", name = "scale_5", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xc0, type = "i32", name = "mesh_id_6", range = [0.0, 6.0], special = [-1, 0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0xc4, type = "f32", name = "strength_6", range = [-5000.0, 5000.0], special = [0.0, 2700.0, -2700.0, 1.0] },
+  { offset = 0xc8, type = "f32", name = "inner_6", range = [0.0, 400.0], special = [0.0, 1.0, 100.0] },
+  { offset = 0xcc, type = "f32", name = "outer_6", range = [0.0, 800.0], special = [0.0, 1.0, 100.0, 400.0] },
+  { offset = 0xd0, type = "f32", name = "spring_6", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xd4, type = "f32", name = "damping_6", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xd8, type = "f32", name = "threshold_6", range = [-100.0, 3000.0], special = [0.0, 10.0, 100.0] },
+  { offset = 0xdc, type = "f32", name = "scale_6", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xe0, type = "i32", name = "mesh_id_7", range = [0.0, 6.0], special = [-1, 0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0xe4, type = "f32", name = "strength_7", range = [-5000.0, 5000.0], special = [0.0, 2700.0, -2700.0, 1.0] },
+  { offset = 0xe8, type = "f32", name = "inner_7", range = [0.0, 400.0], special = [0.0, 1.0, 100.0] },
+  { offset = 0xec, type = "f32", name = "outer_7", range = [0.0, 800.0], special = [0.0, 1.0, 100.0, 400.0] },
+  { offset = 0xf0, type = "f32", name = "spring_7", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xf4, type = "f32", name = "damping_7", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0xf8, type = "f32", name = "threshold_7", range = [-100.0, 3000.0], special = [0.0, 10.0, 100.0] },
+  { offset = 0xfc, type = "f32", name = "scale_7", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x100, type = "i32", name = "mesh_id_8", range = [0.0, 6.0], special = [-1, 0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x104, type = "f32", name = "strength_8", range = [-5000.0, 5000.0], special = [0.0, 2700.0, -2700.0, 1.0] },
+  { offset = 0x108, type = "f32", name = "inner_8", range = [0.0, 400.0], special = [0.0, 1.0, 100.0] },
+  { offset = 0x10c, type = "f32", name = "outer_8", range = [0.0, 800.0], special = [0.0, 1.0, 100.0, 400.0] },
+  { offset = 0x110, type = "f32", name = "spring_8", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x114, type = "f32", name = "damping_8", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x118, type = "f32", name = "threshold_8", range = [-100.0, 3000.0], special = [0.0, 10.0, 100.0] },
+  { offset = 0x11c, type = "f32", name = "scale_8", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x120, type = "i32", name = "mesh_id_9", range = [0.0, 6.0], special = [-1, 0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x124, type = "f32", name = "strength_9", range = [-5000.0, 5000.0], special = [0.0, 2700.0, -2700.0, 1.0] },
+  { offset = 0x128, type = "f32", name = "inner_9", range = [0.0, 400.0], special = [0.0, 1.0, 100.0] },
+  { offset = 0x12c, type = "f32", name = "outer_9", range = [0.0, 800.0], special = [0.0, 1.0, 100.0, 400.0] },
+  { offset = 0x130, type = "f32", name = "spring_9", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x134, type = "f32", name = "damping_9", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x138, type = "f32", name = "threshold_9", range = [-100.0, 3000.0], special = [0.0, 10.0, 100.0] },
+  { offset = 0x13c, type = "f32", name = "scale_9", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x140, type = "i32", name = "mesh_id_10", range = [0.0, 6.0], special = [-1, 0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x144, type = "f32", name = "strength_10", range = [-5000.0, 5000.0], special = [0.0, 2700.0, -2700.0, 1.0] },
+  { offset = 0x148, type = "f32", name = "inner_10", range = [0.0, 400.0], special = [0.0, 1.0, 100.0] },
+  { offset = 0x14c, type = "f32", name = "outer_10", range = [0.0, 800.0], special = [0.0, 1.0, 100.0, 400.0] },
+  { offset = 0x150, type = "f32", name = "spring_10", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x154, type = "f32", name = "damping_10", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x158, type = "f32", name = "threshold_10", range = [-100.0, 3000.0], special = [0.0, 10.0, 100.0] },
+  { offset = 0x15c, type = "f32", name = "scale_10", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x160, type = "i32", name = "mesh_id_11", range = [0.0, 6.0], special = [-1, 0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x164, type = "f32", name = "strength_11", range = [-5000.0, 5000.0], special = [0.0, 2700.0, -2700.0, 1.0] },
+  { offset = 0x168, type = "f32", name = "inner_11", range = [0.0, 400.0], special = [0.0, 1.0, 100.0] },
+  { offset = 0x16c, type = "f32", name = "outer_11", range = [0.0, 800.0], special = [0.0, 1.0, 100.0, 400.0] },
+  { offset = 0x170, type = "f32", name = "spring_11", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x174, type = "f32", name = "damping_11", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x178, type = "f32", name = "threshold_11", range = [-100.0, 3000.0], special = [0.0, 10.0, 100.0] },
+  { offset = 0x17c, type = "f32", name = "scale_11", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x180, type = "i32", name = "mesh_id_12", range = [0.0, 6.0], special = [-1, 0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x184, type = "f32", name = "strength_12", range = [-5000.0, 5000.0], special = [0.0, 2700.0, -2700.0, 1.0] },
+  { offset = 0x188, type = "f32", name = "inner_12", range = [0.0, 400.0], special = [0.0, 1.0, 100.0] },
+  { offset = 0x18c, type = "f32", name = "outer_12", range = [0.0, 800.0], special = [0.0, 1.0, 100.0, 400.0] },
+  { offset = 0x190, type = "f32", name = "spring_12", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x194, type = "f32", name = "damping_12", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x198, type = "f32", name = "threshold_12", range = [-100.0, 3000.0], special = [0.0, 10.0, 100.0] },
+  { offset = 0x19c, type = "f32", name = "scale_12", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x1a0, type = "i32", name = "mesh_id_13", range = [0.0, 6.0], special = [-1, 0, 1, 2, 3, 4, 5, 6] },
+  { offset = 0x1a4, type = "f32", name = "strength_13", range = [-5000.0, 5000.0], special = [0.0, 2700.0, -2700.0, 1.0] },
+  { offset = 0x1a8, type = "f32", name = "inner_13", range = [0.0, 400.0], special = [0.0, 1.0, 100.0] },
+  { offset = 0x1ac, type = "f32", name = "outer_13", range = [0.0, 800.0], special = [0.0, 1.0, 100.0, 400.0] },
+  { offset = 0x1b0, type = "f32", name = "spring_13", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x1b4, type = "f32", name = "damping_13", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x1b8, type = "f32", name = "threshold_13", range = [-100.0, 3000.0], special = [0.0, 10.0, 100.0] },
+  { offset = 0x1bc, type = "f32", name = "scale_13", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x1c0, type = "i32", name = "mesh_id_14", range = [-1.0, -1.0], special = [-1] },
+  { offset = 0x1c4, type = "f32", name = "strength_14", range = [-5000.0, 5000.0], special = [0.0, 2700.0, -2700.0, 1.0] },
+  { offset = 0x1c8, type = "f32", name = "inner_14", range = [0.0, 400.0], special = [0.0, 1.0, 100.0] },
+  { offset = 0x1cc, type = "f32", name = "outer_14", range = [0.0, 800.0], special = [0.0, 1.0, 100.0, 400.0] },
+  { offset = 0x1d0, type = "f32", name = "spring_14", range = [-50.0, 50.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x1d4, type = "f32", name = "damping_14", range = [-10.0, 10.0], special = [0.0, 1.0, -1.0] },
+  { offset = 0x1d8, type = "f32", name = "threshold_14", range = [-100.0, 3000.0], special = [0.0, 10.0, 100.0] },
+  { offset = 0x1dc, type = "f32", name = "scale_14", range = [-5.0, 5.0], special = [0.0, 1.0, -1.0] },
+]
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[state]]
+name = "flags"
+global = "D_80135480"
+layout = "BounceFlags"
+
+[[state]]
+name = "settings"
+global = "D_80800E50_idbounce"
+layout = "BounceRows"
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05]
+
+
+[[function]]
+original = "func_80800000_idbounce"
+rust = "launch_factor"
+traps = "float_to_int"
+returns = "f32"
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_8008FD48", args = [], returns = "i32", value = "random" },
+]
+notes = "The factor by the main player's transformation. The unused input makes the harness draw the stub's answer."
+
+[[function]]
+original = "idbounce_entrypoint_0"
+rust = "bounce_run"
+traps = "float_to_int"
+allow = ["sqrtf"]
+inputs = [
+  { name = "group", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "rest", type = "buffer", size = 128 },
+  { name = "vertices", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "bounce", type = "BounceState*" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F83E4", args = ["i32", "f32"] },
+]
+notes = "The in-place kernel of a map's floor."
+
+[[function]]
+original = "idbounce_entrypoint_1"
+rust = "bounce_run"
+traps = "float_to_int"
+allow = ["sqrtf"]
+inputs = [
+  { name = "group", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "rest", type = "buffer", size = 128 },
+  { name = "vertices", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "bounce", type = "BounceState*" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F83E4", args = ["i32", "f32"] },
+]
+notes = "The in-place kernel of an actor's floor."
+
+[[function]]
+original = "idbounce_entrypoint_2"
+rust = "bounce_run"
+traps = "float_to_int"
+allow = ["sqrtf"]
+inputs = [
+  { name = "rest", type = "buffer", size = 128 },
+  { name = "out", type = "buffer", size = 128 },
+  { name = "src", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "bounce", type = "BounceState*" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F83E4", args = ["i32", "f32"] },
+]
+notes = "The kernel from the other list."
+
+[[function]]
+original = "func_808008B4_idbounce"
+rust = "on_bouncy_floor"
+returns = "i32"
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F55FC", args = ["i32"], returns = "u32", value = "random" },
+]
+notes = "Stable on a floor with the bouncy flag 0x8000; the flag is read only when stable."
+
+[[function]]
+original = "idbounce_entrypoint_3"
+rust = "release_bounce"
+inputs = [
+  { name = "bounce", type = "BounceState*" },
+]
+notes = "Frees the velocities, one effect less."
+
+[[function]]
+original = "idbounce_entrypoint_4"
+rust = "init_bounce"
+traps = "float_to_int"
+allow = ["func_80800874_idbounce", "func_800EE7F8"]
+inputs = [
+  { name = "bounce", type = "BounceState*" },
+  { name = "mesh_id", type = "i32", range = [0.0, 6.0], special = [-1, 0, 1, 2, 3, 4, 5, 6] },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+  { name = "host", type = "i32", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+]
+stubs = [
+  { callee = "_glidmake_entrypoint_3", args = ["u32", "i32"], returns = "i16", value = "random" },
+  { callee = "func_80106314", args = [], returns = "i32", value = "random" },
+  { callee = "func_80106790", args = ["i32"], returns = "ptr", object = { type = "BounceActor*", name = "actor" } },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+]
+notes = "Starts the effect from the row of the mesh id; the host 4 is an actor's."
+
+[[function]]
+original = "idbounce_entrypoint_5"
+rust = "update_bounce"
+traps = "float_to_int"
+allow = ["func_800D8FF8", "func_800EF3DC", "func_800EF334", "func_80800000_idbounce"]
+inputs = [
+  { name = "bounce", type = "BounceState*" },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-300.0, 300.0], special = [0.0, -0.0, 8.0] }] },
+  { callee = "func_800F5D70", args = ["i32", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0, -1.0] }] },
+  { callee = "func_8008FD48", args = [], returns = "i32", value = "random" },
+  { callee = "_glid_entrypoint_0", args = ["u32", "i32", "u32", "BounceState*"] },
+  { callee = "_glid_entrypoint_1", args = ["u32", "i32", "u32", "BounceState*"] },
+]
+notes = "The frame: the player's position, the sag by the weight and the landing, the cursor reset, the kernel of the mode."
+
+[[function]]
+original = "idbounce_entrypoint_6"
+rust = "begin_bounce_frame"
+allow = ["func_808008B4_idbounce"]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F55FC", args = ["i32"], returns = "u32", value = "random" },
+]
+notes = "The frame's contact state, before the actors."
+
+[[function]]
+original = "idbounce_entrypoint_7"
+rust = "end_bounce_frame"
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F83E4", args = ["i32", "f32"] },
+]
+notes = "The hold-down on a bouncy floor without a launch, after the actors."

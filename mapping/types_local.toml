@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 706, anonymous = 187, canonical = 459, cast_view = 18, kind_state = 7, layout = 3, local_data = 33, private = 1924, shared = 178 }
+counts = { alias = 708, anonymous = 187, canonical = 461, cast_view = 18, kind_state = 7, layout = 3, local_data = 33, private = 1920, shared = 178 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3120,10 +3120,10 @@ local = [
   { file = "src/overlays/gz/trace.c", line = 5, name = "TraceHeader1459", kind = "struct", size = 0x34, class = "private", module = "none::replaced_by_std", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gz/trace.c", line = 13, name = "TraceState1459", kind = "struct", size = 0x34, class = "private", module = "none::replaced_by_std", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/overlays/id/bounce.c", line = 6, name = "BouncePt", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::mesh_fx::bounce", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/bounce.c", line = 12, name = "BounceCtx", kind = "struct", size = 0x48, class = "private", module = "bt_game::world::mesh_fx::bounce", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/bounce.c", line = 31, name = "IdBounceData", kind = "struct", size = 0x60, class = "private", module = "bt_game::world::mesh_fx::bounce", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/bounce.c", line = 53, name = "BounceLookupRecord", kind = "struct", size = 0x20, class = "private", module = "bt_game::world::mesh_fx::bounce", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/bounce.c", line = 62, name = "IdBounceInitData", kind = "struct", size = 0x60, class = "private", module = "bt_game::world::mesh_fx::bounce", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/id/bounce.c", line = 12, name = "BounceCtx", kind = "struct", size = 0x48, class = "alias", of = "BounceEffect", module = "bt_game::world::mesh_fx::bounce", basis = "types.toml" },
+  { file = "src/overlays/id/bounce.c", line = 31, name = "IdBounceData", kind = "struct", size = 0x60, class = "canonical", of = "BounceEffect", module = "bt_game::world::mesh_fx::bounce", basis = "types.toml" },
+  { file = "src/overlays/id/bounce.c", line = 53, name = "BounceLookupRecord", kind = "struct", size = 0x20, class = "canonical", of = "BounceSettings", module = "bt_game::world::mesh_fx::bounce", basis = "types.toml" },
+  { file = "src/overlays/id/bounce.c", line = 62, name = "IdBounceInitData", kind = "struct", size = 0x60, class = "alias", of = "BounceEffect", module = "bt_game::world::mesh_fx::bounce", basis = "types.toml" },
   { file = "src/overlays/id/flame.c", line = 6, name = "FlameModifier", kind = "struct", size = 0x9C, class = "alias", of = "FlameEffect", module = "bt_game::world::mesh_fx::flame", basis = "types.toml" },
   { file = "src/overlays/id/flame.c", line = 16, name = "FlameScrollState", kind = "struct", size = 0x9C, class = "alias", of = "FlameEffect", module = "bt_game::world::mesh_fx::flame", basis = "types.toml" },
   { file = "src/overlays/id/flame.c", line = 27, name = "IdFlame", kind = "struct", size = 0x9C, class = "canonical", of = "FlameEffect", module = "bt_game::world::mesh_fx::flame", basis = "types.toml" },

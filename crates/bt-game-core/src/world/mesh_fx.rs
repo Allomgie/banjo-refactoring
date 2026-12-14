@@ -165,19 +165,13 @@ pub use flame::FlameEffect;
 /// `world::mesh_fx::twinkle` (K0-D's stand-ins were provisional); re-exported here.
 pub use twinkle::{TwinkleAlphaEffect, TwinkleColourEffect, TwinkleEffect};
 
-/// The effect data of a mesh effect of the kind `BounceEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct BounceEffect {}
+/// The effect data of the kind `BounceEffect` and the frame's contact state `MeshBounce`: 4d L6's unit `bounce` completed the types in
+/// `world::mesh_fx::bounce` (K0-D's stand-ins were provisional); re-exported here.
+pub use bounce::{BounceEffect, MeshBounce};
 
 /// The map's mesh effects (`D_80127EF8`): 4d L6's unit `registry` moved the type to `world::mesh_fx::registry` (K0-D's stand-in
 /// was provisional); re-exported here.
 pub use registry::MapMeshEffects;
-
-/// The effect data of a mesh effect of the kind `MeshBounce`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct MeshBounce {}
 
 /// The bounds of one mesh group: two corners in whole units, the pair of
 /// `s16` triples `_glidmake_entrypoint_2` writes (`g4/progress.md`: declared by

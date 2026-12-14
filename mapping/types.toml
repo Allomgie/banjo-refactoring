@@ -22909,26 +22909,6 @@ confidence = "medium"
 summary = "The effect data of a mesh effect of the kind `FlashAlphaEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
 
 [[type]]
-name = "BounceEffect"
-module = "bt_game::world::mesh_fx"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The effect data of a mesh effect of the kind `BounceEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
-
-[[type]]
-name = "MeshBounce"
-module = "bt_game::world::mesh_fx"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The effect data of a mesh effect of the kind `MeshBounce`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
-
-[[type]]
 name = "MeshFx"
 module = "bt_game::world::mesh_fx"
 kind = "struct"
@@ -35162,3 +35142,68 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The camera's response in a frame (the original's move_dir: 0, 1, -1): Still, Plus or Minus."
+
+# l6/bounce (wave 4d): the bouncy floor, bt_game::world::mesh_fx::bounce.
+
+# Completes K0-D's provisional entry (its owner is this unit); the type moved from `bt_game::world::mesh_fx` to its leaf module.
+[[type]]
+name = "BounceEffect"
+module = "bt_game::world::mesh_fx::bounce"
+kind = "struct"
+size = 0x60
+origin = ["src/overlays/id/bounce.c:IdBounceData"]
+aliases = ["src/overlays/id/bounce.c:BounceCtx", "src/overlays/id/bounce.c:IdBounceInitData"]
+source = "decomp"
+confidence = "medium"
+summary = "The state of a bounce effect, in offset order: the mode (u8 at +0), the main player's position relative to the origin and scaled (+4), the frame time (+0x1C), the sag the player's weight gives (+0x20), the block of one velocity per vertex (+0x24; the port's `Vec<f32>`), the cursor into it (+0x28; an index), its end (+0x2C; derived), the row's strength, radii, falloff, spring, damping, launch threshold and launch factor, scaled for an actor (+0x30 to +0x4C), one over the actor's scale (+0x50; 0 for a map that is not one of the five) and the actor's position (+0x54). Models `IdBounceData`; `BounceCtx` and `IdBounceInitData` are the kernels' and the init's views of the same 0x60 bytes."
+
+# Completes K0-D's provisional entry (its owner is this unit); the type moved from `bt_game::world::mesh_fx` to its leaf module.
+[[type]]
+name = "MeshBounce"
+module = "bt_game::world::mesh_fx::bounce"
+kind = "struct"
+size = 0x3
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The main player's contact with a bouncy floor this frame (`D_80135480` to `D_80135482`, a field of the root's `MeshFx`): the contact began this frame (+0, also read as `D_8013546C + 0x14`), the player is stable on a bouncy floor (+1) and a launch was sent this frame (+2). `D_80135483` is the root's count of bounce effects."
+
+[[type]]
+name = "BounceMode"
+module = "bt_game::world::mesh_fx::bounce"
+kind = "enum"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "How a bounce moves its vertices (the effect's byte at +0, written only with 0 to 3): 0 a map's floor in place, 1 an actor's in place (kept above 0, the launch scaled), 2 an actor's (id 0x34C) from the other list, kept above 0, 3 the listed actors' and the five maps' from the other list."
+
+[[type]]
+name = "BounceSettings"
+module = "bt_game::world::mesh_fx::bounce"
+kind = "struct"
+size = 0x20
+origin = ["src/overlays/id/bounce.c:BounceLookupRecord"]
+source = "decomp"
+confidence = "medium"
+summary = "A row of the table of settings (`D_80800E50_idbounce`, ROM content), in offset order: the mesh id (s32 at +0; -1 in the end row), the strength (+4), the inner radius (+8), the outer radius (+0xC), the spring (+0x10), the damping (+0x14), the launch threshold (+0x18) and the launch factor (+0x1C)."
+
+[[type]]
+name = "BounceTable"
+module = "bt_game::world::mesh_fx::bounce"
+kind = "struct"
+size = 0x1E0
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The 15 rows of `D_80800E50_idbounce` (ROM content, held by the world); `find` gives the row of a mesh id, else the end row (mesh id -1)."
+
+[[type]]
+name = "BounceKernel"
+module = "bt_game::world::mesh_fx::bounce"
+kind = "enum"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The three kernels the update hands to `_glid_entrypoint_0` and `_1`: `idbounce_entrypoint_0` (mode 0, in place), `_1` (mode 1, in place) and `_2` (modes 2 and 3, from the other list)."
