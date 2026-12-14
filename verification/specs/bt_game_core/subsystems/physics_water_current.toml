@@ -1,0 +1,174 @@
+# Harness specification for bt_game_core::subsystems::physics::water_current (docs/VERIFICATION.md §4; plan
+# `l9/water_current.md`, wave 4d), the overlay chbanjocurrent (overlays/ch/banjocurrent.c): the two water-current actor kinds.
+#
+#   func_80800000_chbanjocurrent  feels_current         whether the main player may be moved by a current ([D]: the callee's result)
+#   func_80800050_chbanjocurrent  read_flow_triangle    a triangle's vertices and U from the map model, ordered by U (with func_80800034,
+#                                                       the three-word left rotation, which runs for real inside it: F3, std)
+#   func_808001D0_chbanjocurrent  flow_update           the flow kind's update (flow_direction runs inside it)
+#   func_80800514_chbanjocurrent  radial_push           the wave's height and horizontal push
+#   func_808005F4_chbanjocurrent  wave_update           the wave kind's update
+#
+# The descriptor getters chbanjocurrent_entrypoint_0 and _1 return the address of a descriptor: they are in the _descriptor
+# file (overlay relocated, I20). The player's and the map's services, the frame's time step and the model's vertex list
+# (func_800B2840) are stubs whose calls are compared; the vector maths, the sine and the arcsine run for real (the driver
+# installs the build's tables). The water triangle func_800F5E50 returns is an object of the case (never NULL: 4c answers a
+# triangle while the player is in water); the map's models func_800BEB28 hands out are an object per layer (the test makes
+# sure one layer has a model: G19, a map without a model, is a unit test), the vertex list func_800B2840 returns an object of
+# eight vertices (a vertex index past the list, G20, is a unit test). The triangle's three vertex indices are drawn inside
+# the list; the flags word has the current id in bits 30..27, the actor's yaw is drawn at the id, at 0 and at other values by
+# the test; the medium class and the heights are the test's draws (the thresholds 1000 and 2000, 0 and just below).
+#
+# The state is none (no global of the unit is read or written; bt_core's stored sine/cosine pair is a hidden intermediate the
+# port returns instead).
+#
+# Verification kind: snapshot (R-6.5); confirmed: the functions read the actor, the triangle and the model, write the actor's
+# phase and call stubs.
+
+module = "bt_game_core::subsystems::physics::water_current"
+tu = "overlays/ch/banjocurrent.c"
+overlay = "chbanjocurrent"
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+# ---- layouts ----
+
+# The actor: the yaw is the rotation's y (+0x48), the phase the timer (+0x58), the strength bits 15..7 of the word +0x74.
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-2.0, 18.0], special = [0.0, -0.0, 1.0, 2.0, 15.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-100.0, 100.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x80, 0xFF80, 0x7F80, 0x100] },
+]
+
+# The water triangle (0xC bytes): the three vertex indices (inside the list of eight), the flags word with the current id in
+# bits 30..27.
+[[layout]]
+name = "CollisionTriangle"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "u16[3]", name = "vertices", range = [0.0, 7.0], special = [0, 7] },
+  { offset = 0x8, type = "u32", name = "flags", special = [0, 0x08000000, 0x10000000, 0x18000000, 0x78000000, 0x7FFFFFFF, 0x80000000] },
+]
+
+# A map model: only its address is used (it is passed to func_800B2840, whose stub returns the vertex list).
+[[layout]]
+name = "MapModel"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "u32", name = "header" },
+]
+
+# The model's vertex list: a header of 0x18 bytes and eight vertices of 0x10: the position (three i16), the texture
+# coordinates at +8 and +10 (small, so that ties and equal differences occur).
+[[layout]]
+name = "VertexList"
+size = 0x98
+fields = [
+  { offset = 0x18, type = "i16[3]", name = "position0", range = [-3000.0, 3000.0], special = [0, -0, 1, -1] },
+  { offset = 0x20, type = "i16[2]", name = "uv0", range = [-3.0, 3.0], special = [0, 1, -1] },
+  { offset = 0x28, type = "i16[3]", name = "position1", range = [-3000.0, 3000.0], special = [0, -0, 1, -1] },
+  { offset = 0x30, type = "i16[2]", name = "uv1", range = [-3.0, 3.0], special = [0, 1, -1] },
+  { offset = 0x38, type = "i16[3]", name = "position2", range = [-3000.0, 3000.0], special = [0, -0, 1, -1] },
+  { offset = 0x40, type = "i16[2]", name = "uv2", range = [-3.0, 3.0], special = [0, 1, -1] },
+  { offset = 0x48, type = "i16[3]", name = "position3", range = [-3000.0, 3000.0], special = [0, -0, 1, -1] },
+  { offset = 0x50, type = "i16[2]", name = "uv3", range = [-3.0, 3.0], special = [0, 1, -1] },
+  { offset = 0x58, type = "i16[3]", name = "position4", range = [-3000.0, 3000.0], special = [0, -0, 1, -1] },
+  { offset = 0x60, type = "i16[2]", name = "uv4", range = [-3.0, 3.0], special = [0, 1, -1] },
+  { offset = 0x68, type = "i16[3]", name = "position5", range = [-3000.0, 3000.0], special = [0, -0, 1, -1] },
+  { offset = 0x70, type = "i16[2]", name = "uv5", range = [-3.0, 3.0], special = [0, 1, -1] },
+  { offset = 0x78, type = "i16[3]", name = "position6", range = [-3000.0, 3000.0], special = [0, -0, 1, -1] },
+  { offset = 0x80, type = "i16[2]", name = "uv6", range = [-3.0, 3.0], special = [0, 1, -1] },
+  { offset = 0x88, type = "i16[3]", name = "position7", range = [-3000.0, 3000.0], special = [0, -0, 1, -1] },
+  { offset = 0x90, type = "i16[2]", name = "uv7", range = [-3.0, 3.0], special = [0, 1, -1] },
+]
+
+[[function]]
+original = "func_80800000_chbanjocurrent"
+rust = "feels_current"
+traps = "float_to_int"
+returns = "i32"
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F4C24", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Whether the main player may be moved by a current: func_800F4C24 of func_800F54E4's player. The unused input makes the harness draw the stubs' answers."
+
+[[function]]
+original = "func_80800050_chbanjocurrent"
+rust = "read_flow_triangle"
+allow = ["func_800EFB24", "func_800EF2A0", "func_800EFD24", "func_800EF3DC", "func_800EE97C", "func_800EF334", "func_800EF174", "func_800EEF94", "func_800EE88C", "func_80013A7C", "func_80013788", "func_800137C4", "func_800137D4", "func_800136D0", "func_80013798", "func_800137AC", "func_800137F4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013728", "func_800138BC", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+inputs = [
+  { name = "indices", type = "u16[3]", range = [0.0, 7.0], special = [0, 7] },
+  { name = "positions", type = "f32[9]" },
+  { name = "uvs", type = "f32[6]" },
+  { name = "order", type = "i32[3]" },
+]
+stubs = [
+  { callee = "func_800BEB28", args = ["i32"], returns = "ptr", object = { type = "MapModel*", per_arg = 0, count = 2, nullable = true } },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = { type = "VertexList*", name = "vertices" } },
+]
+notes = "A triangle's three vertices (positions, U and V) from the translucent layer's model, else the opaque one's, and the order by U."
+
+[[function]]
+original = "func_808001D0_chbanjocurrent"
+rust = "flow_update"
+allow = ["func_800EFB24", "func_800EF2A0", "func_800EFD24", "func_800EF3DC", "func_800EE97C", "func_800EF334", "func_800EF174", "func_800EEF94", "func_800EE88C", "func_80013A7C", "func_80013788", "func_800137C4", "func_800137D4", "func_800136D0", "func_80013798", "func_800137AC", "func_800137F4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013728", "func_800138BC", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F4C24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FF94", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F5E7C", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800F5F7C", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800F5E50", args = ["i32"], returns = "ptr", object = { type = "CollisionTriangle*", name = "triangle" } },
+  { callee = "func_800BEB28", args = ["i32"], returns = "ptr", object = { type = "MapModel*", per_arg = 0, count = 2, nullable = true } },
+  { callee = "func_800B2840", args = ["ptr"], returns = "ptr", object = { type = "VertexList*", name = "vertices" } },
+  { callee = "func_80090794", args = [{ out = "f32[3]", range = [-4000.0, 4000.0], special = [0.0, -0.0, 1.0, -1.0] }] },
+  { callee = "func_800907C0", args = ["f32[3]"] },
+  { callee = "func_800D8FF8", args = [], returns = "f32", value = "random" },
+]
+notes = "The flow kind's update."
+
+[[function]]
+original = "func_80800514_chbanjocurrent"
+rust = "radial_push"
+allow = ["func_800EFB24", "func_800EF2A0", "func_800EFD24", "func_800EF3DC", "func_800EE97C", "func_800EF334", "func_800EF174", "func_800EEF94", "func_800EE88C", "func_80013A7C", "func_80013788", "func_800137C4", "func_800137D4", "func_800136D0", "func_80013798", "func_800137AC", "func_800137F4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013728", "func_800138BC", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+returns = "f32"
+inputs = [
+  { name = "offset", type = "f32[3]", range = [-4000.0, 4000.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { name = "push", type = "f32[2]" },
+  { name = "phase", type = "f32", range = [-100.0, 6000.0], special = [0.0, -0.0, 1.0, 5.0] },
+]
+notes = "The wave's height (returned) and horizontal push (written) at an offset from the origin."
+
+[[function]]
+original = "func_808005F4_chbanjocurrent"
+rust = "wave_update"
+allow = ["func_800EFB24", "func_800EF2A0", "func_800EFD24", "func_800EF3DC", "func_800EE97C", "func_800EF334", "func_800EF174", "func_800EEF94", "func_800EE88C", "func_80013A7C", "func_80013788", "func_800137C4", "func_800137D4", "func_800136D0", "func_80013798", "func_800137AC", "func_800137F4", "func_80013818", "func_80013B70", "func_80013ABC", "func_80013728", "func_800138BC", "mlAbsF", "sqrtf"]
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F4C24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FF94", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F5E7C", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800F5F7C", args = ["i32"], returns = "f32", value = "random" },
+  { callee = "func_800F5E50", args = ["i32"], returns = "ptr", object = { type = "CollisionTriangle*", name = "triangle" } },
+  { callee = "func_80090794", args = [{ out = "f32[3]", range = [-4000.0, 4000.0], special = [0.0, -0.0, 1.0, -1.0] }] },
+  { callee = "func_800907C0", args = ["f32[3]"] },
+  { callee = "func_800D8FF8", args = [], returns = "f32", value = "random" },
+]
+notes = "The wave kind's update."

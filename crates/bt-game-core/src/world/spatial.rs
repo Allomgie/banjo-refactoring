@@ -161,6 +161,13 @@ pub struct CollisionTriangle {
     pub flags: SurfaceFlags,
 }
 
+impl CollisionTriangle {
+    /// The water current's id: bits 30..27 of the flags (0 for none).
+    pub const fn current_id(&self) -> u32 {
+        (self.flags.0 & 0x7800_0000) >> 27
+    }
+}
+
 /// T3 \[fixed, 4b T13; O14\]. What a query hit: the triangle and its place in its list.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TriangleHit {

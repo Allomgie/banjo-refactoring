@@ -34992,3 +34992,42 @@ rust_type = "[i8; 2]"
 meaning = "The two exits of that map that count."
 confidence = "high"
 evidence = "overlays/gc/level.c: the entered exit is compared with both."
+
+# wave 4d, unit l9/water_current (overlays/ch/banjocurrent.c)
+
+[[type]]
+name = "FlowTriangle"
+module = "bt_game::subsystems::physics::water_current"
+kind = "struct"
+size = 0x48
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "T33. What the flow current reads of a water triangle: the three vertices' positions and texture coordinates and their order by U. The original keeps them in three locals of `func_808001D0_chbanjocurrent` and fills them through `func_80800050_chbanjocurrent`; the offsets lay the three side by side."
+
+[[type.field]]
+offset = 0x00
+name = "positions"
+c_name = "verts"
+c_type = "f32[3][3]"
+rust_type = "[Vec3; 3]"
+meaning = "The three vertices' positions, in the triangle's stored order."
+confidence = "high"
+
+[[type.field]]
+offset = 0x24
+name = "uvs"
+c_name = "uvs"
+c_type = "f32[3][2]"
+rust_type = "[[f32; 2]; 3]"
+meaning = "The three vertices' texture coordinates, U then V."
+confidence = "high"
+
+[[type.field]]
+offset = 0x3C
+name = "order"
+c_name = "order"
+c_type = "s32[3]"
+rust_type = "[usize; 3]"
+meaning = "The vertices by U (an index into the other two arrays), after the original's two left rotations."
+confidence = "high"

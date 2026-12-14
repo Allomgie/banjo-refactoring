@@ -1,0 +1,24 @@
+# Harness specification for the descriptors of overlays/ch/banjocurrent.c (docs/VERIFICATION.md §4): the getters
+# chbanjocurrent_entrypoint_0 and _1 return the addresses of the two kinds' descriptors. This file lists the overlay in
+# `overlays` (relocated, I20) and the candidate names each address from the relocated overlay's start. Verification kind:
+# snapshot (R-6.5).
+module = "bt_game_core::subsystems::physics::water_current"
+tu = "overlays/ch/banjocurrent.c"
+overlays = ["chbanjocurrent"]
+verification = "snapshot"
+callees = "tu"
+cases = 20
+
+[[function]]
+original = "chbanjocurrent_entrypoint_0"
+rust = "flow_entry"
+returns = "ptr"
+inputs = []
+notes = "The flow kind's descriptor address (the adapter checks the port's id and hook)."
+
+[[function]]
+original = "chbanjocurrent_entrypoint_1"
+rust = "wave_entry"
+returns = "ptr"
+inputs = []
+notes = "The wave kind's descriptor address (the adapter checks the port's id and hook)."

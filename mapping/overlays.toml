@@ -4952,11 +4952,11 @@ summary = "Water-current actor ('banjocurrent', two ActorInfo kinds). Both act o
 confidence = "medium"
 evidence = "func_80800050 reads the map model (func_800BEB28 layer 1 or 0 from 1E97EF0, func_800B2840 model header 1E8BFE0) and three vertices (+0x18 base, 16-byte vertices, s16 UVs at +8/+10), sorts them by U. func_80800514 computes a sine-based magnitude and a horizontal direction. func_80800000 asks func_800F4C24 (1ECE0B0: player not in a protected state, not states 0xED/0x157)."
 merge_with = []
-rust_notes = "Map-mesh vertex reads become a query on the world::scene / world::spatial map model. The push is a force applied through the player API, not a direct position write."
+rust_notes = "Map-mesh vertex reads become a query on the world::scene / world::spatial map model. The push is a force applied through the player API, not a direct position write. Ported by wave 4d l9/water_current: the two kinds (`flow_info`/`wave_info`, `flow_update`/`wave_update`), the triangle read (`read_flow_triangle`), the radial push (`radial_push`) and `feels_current` in `subsystems::physics::water_current`, specified in `physics_water_current.toml` and `physics_water_current_descriptor.toml`."
 asm_only = []
 open_questions = "Which world/maps place these actors (overlay neighbours do not settle it); kind 2's radial waves around the origin suggest a map built around a central point."
 asm_review_note = "Both asm-only update functions read; the mechanism is now known (position push, surface current id, depth fade), so confidence goes from low to medium. Module unchanged."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
