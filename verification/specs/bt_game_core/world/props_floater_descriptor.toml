@@ -1,0 +1,23 @@
+# Harness specification for the descriptor of overlays/ch/floater.c (docs/VERIFICATION.md §4): the getter
+# chfloater_entrypoint_0 returns the address of the kind's descriptor (D_808002A0_chfloater).
+#
+# The runner's overlay sweep (i20) runs every function of a file that names its overlay once at the link address
+# and once relocated and compares the observations as they are; an address that moves with the overlay differs
+# by design. So this file lists the overlay in `overlays` (relocated, I20) and the candidate names the address
+# from the relocated overlay's start; it also checks that the port's descriptor holds the hooks the original's
+# names (the update, the first update; the alternative update, the draw and the spawn hook are the framework's).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::world::props::floater"
+tu = "overlays/ch/floater.c"
+overlays = ["chfloater"]
+verification = "snapshot"
+callees = "tu"
+cases = 20
+
+[[function]]
+original = "chfloater_entrypoint_0"
+rust = "floater_kind"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."

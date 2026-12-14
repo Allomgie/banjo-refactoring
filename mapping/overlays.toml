@@ -9220,10 +9220,10 @@ summary = "A generic floating prop. It snaps to the nearest cube node prop (with
 confidence = "medium"
 evidence = "Uses _gccubesearch_entrypoint_16 (nearest node prop) and _gsproplookup_entrypoint_0 (model id from the prop). Waves: _mlwave_entrypoint_0/1/2/5 (overlays/ml/wave.c → bt_core::math). Calls func_80103140 (model), func_80102FDC (scale), func_8010A800 (marker class) and func_80104E78 (floor tint). No map id or flags."
 merge_with = []
-rust_notes = "This is pure decoration: three `Wave` oscillators (ml/wave → bt_core::math) driving rotation[0], rotation[2] and position.y. Placement from a node prop becomes a spawn-from-prop helper."
+rust_notes = "This is pure decoration: three `Wave` oscillators (ml/wave → bt_core::math) driving rotation[0], rotation[2] and position.y. Placement from a node prop becomes a spawn-from-prop helper. Ported as bt_game_core::world::props::floater (wave 4d, l8/floater): floater_kind, floater_update and floater_first_update over the narrow service trait FloaterServices (the block, the frame time), the FloaterWaves block view, specs props_floater.toml and props_floater_descriptor.toml."
 asm_only = []
 open_questions = "Which maps place it? Probably JRL or other water levels."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

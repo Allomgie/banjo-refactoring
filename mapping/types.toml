@@ -35031,3 +35031,42 @@ c_type = "s32[3]"
 rust_type = "[usize; 3]"
 meaning = "The vertices by U (an index into the other two arrays), after the original's two left rotations."
 confidence = "high"
+
+# wave 4d, unit l8/floater (overlays/ch/floater.c)
+
+[[type]]
+name = "FloaterWaves"
+module = "bt_game::world::props::floater"
+kind = "struct"
+size = 0x54
+origin = []
+source = "porter"
+confidence = "high"
+summary = "T1. The floater's data block 0 (func_80100094(actor, 0)): three waves of seven words each, in the layout of bt_core's `Wave` (phase, radians per unit, period, speed, target speed, acceleration, fraction). The original has no struct for it: the update and the first update pass pointers into the block (`waves`, `waves + 0x1C`, `waves + 0x38`) to the wave functions of overlays/ml/wave.c. Zeroed until the first update has found a prop."
+
+[[type.field]]
+offset = 0x00
+name = "pitch"
+c_name = "waves"
+c_type = "u8[0x1C]"
+rust_type = "Wave"
+meaning = "Rocks the nose up and down: ±3 degrees on the base pitch (rotation[0])."
+confidence = "high"
+
+[[type.field]]
+offset = 0x1C
+name = "roll"
+c_name = "waves + 0x1C"
+c_type = "u8[0x1C]"
+rust_type = "Wave"
+meaning = "Rocks the actor sideways: ±7.5 degrees on the base roll (rotation[2])."
+confidence = "high"
+
+[[type.field]]
+offset = 0x38
+name = "height"
+c_name = "waves + 0x38"
+c_type = "u8[0x1C]"
+rust_type = "Wave"
+meaning = "Lifts and sinks the actor: ±20 units on the base height (position[1])."
+confidence = "high"
