@@ -15398,10 +15398,10 @@ summary = "The Submarine's torpedo projectile: a homing missile (su/missilehome)
 confidence = "high"
 evidence = "Only caller: overlays/ba/sub.c -> _chtorpedo_entrypoint_0 (spawns actor 0x168, stores the owner callback and argument used on message 0x78/5). Uses _sumissilehome_entrypoint_0..6 (shared homing logic), special target id 0x1C7 when func_800EA05C() == 0x181 (MAP_181_JRL_SEA_BOTTOM_CAVERN). Explosion: light via func_800C8A98/_chlightfader_entrypoint_1, area hit func_80109BEC(150, ...), player knock via func_800F7A7C; trail via _fxairbub_entrypoint_1 underwater and _fxdlsmoke_entrypoint_0 above the water line (field 0x24)."
 merge_with = ["overlays/ba/sub.c"]
-rust_notes = "The raw owner callback (function pointer + argument) becomes an owner ActorHandle plus a TorpedoEvent message (Exploded/Despawned). Homing parameters (turn rate 4000/1200, target id) become a HomingConfig struct shared with other su/missilehome users."
+rust_notes = "The raw owner callback (function pointer + argument) becomes an owner ActorHandle plus a TorpedoEvent message (Exploded/Despawned). Homing parameters (turn rate 4000/1200, target id) become a HomingConfig struct shared with other su/missilehome users. Ported as bt_game_core::actors::transformations::submarine::torpedo (wave 4d, t3/submarine_torpedo): the nine functions (trail, blast effects, phase change with the explosion, facing, removal hook, update, spawn, message hook and the descriptor getter torpedo_entry) over the narrow service trait TorpedoServices; the owner callback stays a TorpedoOwnerHook with its argument in the block (TorpedoLife), the homing is the shared Homing record, and the particle scripts and the light colour are named by symbol."
 asm_only = []
 open_questions = "Which other actor kinds the special homing target 0x1C7 in the Sea Bottom Cavern is (probably the cavern's breakable target)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

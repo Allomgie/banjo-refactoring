@@ -1,0 +1,438 @@
+# Harness specification for bt_game_core::actors::transformations::submarine::torpedo (docs/VERIFICATION.md section 4;
+# wave 4d unit t3/submarine_torpedo, plan t3/submarine_torpedo.md C1 to C9): the submarine's torpedo,
+# overlays/ch/torpedo.c (overlay chtorpedo): the trail, the blast's effects, the phase change with the explosion, the
+# facing, the removal hook, the update, the spawn and the message hook.
+#
+# The torpedo is an actor: its marker (+0x00, an object of its own: the packed word's two halves at +0x24 and +0x28,
+# whose bit 9 is the collidable bit), position (+0x04), local block (+0x18 to +0x37: the anchor, the speed, the
+# velocity and the vertical speed of the move steps), rotation (+0x44), lifecycle word (+0x64: bit 17 marked for
+# deletion, the low halfword the ignored hit sources) and territory word (+0x70: the phase in bits 15 to 10) are what
+# the functions read. Its data block 0 (TorpedoBlock, 0x34 bytes: the homing's twenty bytes, the last position, the age,
+# the water's height, the quiet word, the owner's callback and its argument) is the object the stub of func_80100094
+# hands out (the same for every call of a case). The spawn's actor is the object the stub of func_80108474 hands out.
+#
+# The marker's collidable bit (func_8010A570, func_8010A590 run for real), the deletion mark (func_800FFAB0 over the
+# state D_80135A50), the message hook's hit source (func_80109EEC), the homing's setters (_sumissilehome_entrypoint_0 to
+# _4: pure writes of the block), the vector and angle helpers, the frame's time step (func_800D8FF8 over the state
+# `frame_delta`) and the overlay's own functions run for real. Everything else the torpedo asks of the rest of the game
+# is a stub: the homing's search and steering, the map (func_800EA05C, func_800EA068), the collision segment
+# (func_800C6A7C), the phase start (func_80101FDC, which changes nothing: the stinger's precedent, so an explosion is
+# reached by the phase change and the spawn of an actor that is in phase 3 already), the querier, the area hit, the
+# move steps (func_8010B990, whose result the test draws from 0, 0x20 and other words), the wall test's end
+# (func_8010AA78), the marker sweep (func_800CD820), the crossing test of the players (func_8010D350), the players found
+# (func_8010CC10, func_8010CCE0, func_8010CCEC), the shot (func_800F7A7C), the light (func_800C8A98, func_800C8E84,
+# func_800C8CB8, func_800C8E54, _chlightfader_entrypoint_1), the shake (func_800E1610), the particles
+# (_fxairbub_entrypoint_1, _fxdlsmoke_entrypoint_0, func_800BABB8) and the actor spawn.
+#
+# The overlay's particle scripts (D_808008F4, D_80800918, D_808008B4, D_80800840) and the light's colour (D_80800950)
+# are ROM content: the functions pass their addresses on by symbol only.
+#
+# Domains [O5]: the positions lie within 100 of the origin; the phase of the kind state is 0 to 4; the owner's
+# callback is never NULL at the spawn (the submarine always hands its hook; the original stores any word). The players
+# the blast finds are three (values 2, 0, 5) or none. The update is listed twice: once where the crossing test finds no
+# player (-1) and once where it finds one (0); the phase change twice, with three players and with none. Two glitch
+# candidates are not drawn: the original writes through a NULL pointer where the spawn finds no actor (the stub always
+# hands one out), and reads the marker through NULL for an actor without one (every actor has a marker).
+#
+# This file lists the overlays under `overlays` (plural); the descriptor's getter is in chtorpedo_descriptor.toml.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::actors::transformations::submarine::torpedo"
+tu = "overlays/ch/torpedo.c"
+overlays = ["chtorpedo", "sumissilehome", "subaddielink"]
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+# ---- layouts ----
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x200, 0xFFFFFDFF, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "TorpedoActor"
+size = 0x9C
+fields = [
+  { offset = 0x00, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x18, type = "f32[3]", name = "anchor", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x24, type = "f32", name = "speed", range = [-10.0, 10.0], special = [0.0] },
+  { offset = 0x28, type = "f32[3]", name = "velocity", range = [-2000.0, 2000.0], special = [0.0, -0.0] },
+  { offset = 0x34, type = "f32", name = "vertical", range = [-100.0, 100.0], special = [0.0] },
+  { offset = 0x40, type = "u32", name = "link", range = [0.0, 0.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [0.0, 360.0], special = [0.0, 90.0, 180.0, 359.9] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x20000, 0xFFFDFFFF, 0xFFFFFFFF, 0xFFFF, 0xFFFF0000] },
+  { offset = 0x70, type = "u32", name = "territory", range = [0.0, 5119.0], special = [0, 0x800, 0xC00, 0x400, 0x1000, 0x13FF, 0xFFFFFFFF, 0xFFFFC3FF] },
+]
+
+[[layout]]
+name = "TorpedoBlock"
+size = 0x34
+fields = [
+  { offset = 0x00, type = "i8", name = "searcher", range = [-1.0, 7.0], special = [-1, 0, 1, 7] },
+  { offset = 0x01, type = "i8", name = "target_player", range = [-1.0, 7.0], special = [-1, 0] },
+  { offset = 0x02, type = "i16", name = "tracked_kind", range = [-1.0, 600.0], special = [-1, 0, 455] },
+  { offset = 0x04, type = "f32", name = "turn_rate", range = [0.0, 10000.0], special = [0.0, 4000.0] },
+  { offset = 0x08, type = "u8", name = "track_actor", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x09, type = "u8", name = "track_player", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x0A, type = "u8", name = "turn_mode", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x10, type = "i32", name = "link_number", special = [0, 1, -1] },
+  { offset = 0x14, type = "f32[3]", name = "last_position", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x20, type = "f32", name = "age", range = [0.0, 5.0], special = [0.0, 2.9999998, 3.0, 3.0000002, 1.0] },
+  { offset = 0x24, type = "f32", name = "water_height", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x28, type = "i32", name = "quiet", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2C, type = "callback", name = "owner", callee = "owner", nullable = true },
+  { offset = 0x30, type = "i32", name = "argument", special = [0, 1, -1, 7] },
+]
+
+[[layout]]
+name = "TorpedoSpawnBlock"
+size = 0x34
+fields = [
+  { offset = 0x00, type = "i8", name = "searcher", range = [-1.0, 7.0], special = [-1, 0, 1, 7] },
+  { offset = 0x01, type = "i8", name = "target_player", range = [-1.0, 7.0], special = [-1, 0] },
+  { offset = 0x02, type = "i16", name = "tracked_kind", range = [-1.0, 600.0], special = [-1, 0, 455] },
+  { offset = 0x04, type = "f32", name = "turn_rate", range = [0.0, 10000.0], special = [0.0, 4000.0] },
+  { offset = 0x08, type = "u8", name = "track_actor", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x09, type = "u8", name = "track_player", range = [0.0, 2.0], special = [0, 1, 2] },
+  { offset = 0x0A, type = "u8", name = "turn_mode", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x10, type = "i32", name = "link_number", special = [0, 1, -1] },
+  { offset = 0x14, type = "f32[3]", name = "last_position", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x20, type = "f32", name = "age", range = [0.0, 5.0], special = [0.0, 2.9999998, 3.0, 3.0000002, 1.0] },
+  { offset = 0x24, type = "f32", name = "water_height", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x28, type = "i32", name = "quiet", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x2C, type = "fn", name = "owner", one_of = ["func_80800394_chtorpedo"], nullable = true },
+  { offset = 0x30, type = "i32", name = "argument", special = [0, 1, -1, 7] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [-3.0, 20.0]
+special = [-1, 0, 1, 2]
+
+# ---- functions ----
+
+[[function]]
+original = "func_80800000_chtorpedo"
+rust = "spawn_trail"
+inputs = [
+  { name = "actor", type = "TorpedoActor*" },
+  { name = "local", type = "TorpedoBlock*" },
+]
+allow = ["func_800EFA98", "func_800EE780", "func_800EF04C", "sqrtf", "func_800EFA20", "func_800EF334", "func_800EFE50", "func_800EE7F8", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A570", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_2", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_sumissilehome_entrypoint_0", "_sumissilehome_entrypoint_1", "_sumissilehome_entrypoint_2", "_sumissilehome_entrypoint_3", "_sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+  { callee = "_fxairbub_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32"], returns = "u32", value = "random" },
+  { callee = "_fxdlsmoke_entrypoint_0", args = ["f32[3]"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+notes = "A bubble trail under the block's water height, smoke above it."
+
+[[function]]
+original = "func_808000B8_chtorpedo"
+rust = "spawn_blast_effects"
+inputs = [
+  { name = "actor", type = "TorpedoActor*" },
+]
+allow = ["func_800EFA98", "func_800EE780", "func_800EF04C", "sqrtf", "func_800EFA20", "func_800EF334", "func_800EFE50", "func_800EE7F8", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A570", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_2", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_sumissilehome_entrypoint_0", "_sumissilehome_entrypoint_1", "_sumissilehome_entrypoint_2", "_sumissilehome_entrypoint_3", "_sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "TorpedoBlock*" },
+  { callee = "func_800E1610", args = ["i32", "f32", "f32", "f32[3]"] },
+  { callee = "_fxairbub_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+b10 = "The vector helpers scale, add and normalise the positions and directions: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (B-10, docs/DEVIATIONS.md section 5). The positions and directions are world values."
+notes = "Unless quiet: a camera shake, a flash behind the torpedo and, in water, bubbles."
+
+[[function]]
+original = "func_808001E0_chtorpedo"
+rust = "set_torpedo_phase"
+inputs = [
+  { name = "actor", type = "TorpedoActor*" },
+  { name = "new_state", type = "i32", range = [0.0, 5.0], special = [2, 3] },
+]
+allow = ["func_808000B8_chtorpedo", "func_800EFA98", "func_800EE780", "func_800EF04C", "sqrtf", "func_800EFA20", "func_800EF334", "func_800EFE50", "func_800EE7F8", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A570", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_2", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_sumissilehome_entrypoint_0", "_sumissilehome_entrypoint_1", "_sumissilehome_entrypoint_2", "_sumissilehome_entrypoint_3", "_sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "TorpedoBlock*" },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800C8E84", args = ["i32", "ptr"] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8E54", args = ["i32", "f32", "f32"] },
+  { callee = "func_800CB840", args = ["i32", "ptr"] },
+  { callee = "func_80109BEC", args = ["f32[3]", "f32", "i32", "i32", "i32", "ptr"] },
+  { callee = "func_8010CC10", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010CCE0", args = [] },
+  { callee = "func_8010CCEC", args = [], returns = "i32", values = [2, 0, 5, -1] },
+  { callee = "func_800F7A7C", args = ["i32", "i32", "i32", "i32", "f32[3]"] },
+  { callee = "_chlightfader_entrypoint_1", args = ["i32", "f32", "i32"] },
+  { callee = "func_800CB870", args = [] },
+  { callee = "func_800E1610", args = ["i32", "f32", "f32", "f32[3]"] },
+  { callee = "_fxairbub_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+b10 = "The vector helpers scale, add and normalise the positions and directions: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (B-10, docs/DEVIATIONS.md section 5). The positions and directions are world values."
+notes = "A new phase starts the kind's table; the explosion (state 3 after it) flashes a light, hits the markers, shoots the players within 150 and plays the effects."
+
+[[function]]
+original = "func_808001E0_chtorpedo"
+rust = "set_torpedo_phase"
+inputs = [
+  { name = "actor", type = "TorpedoActor*" },
+  { name = "new_state", type = "i32", range = [0.0, 5.0], special = [2, 3] },
+]
+allow = ["func_808000B8_chtorpedo", "func_800EFA98", "func_800EE780", "func_800EF04C", "sqrtf", "func_800EFA20", "func_800EF334", "func_800EFE50", "func_800EE7F8", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A570", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_2", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_sumissilehome_entrypoint_0", "_sumissilehome_entrypoint_1", "_sumissilehome_entrypoint_2", "_sumissilehome_entrypoint_3", "_sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "TorpedoBlock*" },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800C8E84", args = ["i32", "ptr"] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8E54", args = ["i32", "f32", "f32"] },
+  { callee = "func_800CB840", args = ["i32", "ptr"] },
+  { callee = "func_80109BEC", args = ["f32[3]", "f32", "i32", "i32", "i32", "ptr"] },
+  { callee = "func_8010CC10", args = ["f32[3]", "f32"], returns = "i32", value = 0 },
+  { callee = "func_8010CCE0", args = [] },
+  { callee = "func_8010CCEC", args = [], returns = "i32", values = [-1] },
+  { callee = "func_800F7A7C", args = ["i32", "i32", "i32", "i32", "f32[3]"] },
+  { callee = "_chlightfader_entrypoint_1", args = ["i32", "f32", "i32"] },
+  { callee = "func_800CB870", args = [] },
+  { callee = "func_800E1610", args = ["i32", "f32", "f32", "f32[3]"] },
+  { callee = "_fxairbub_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+b10 = "The vector helpers scale, add and normalise the positions and directions: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (B-10, docs/DEVIATIONS.md section 5). The positions and directions are world values."
+notes = "A new phase starts the kind's table; the explosion (state 3 after it) flashes a light, hits the markers, shoots the players within 150 and plays the effects. without players"
+
+[[function]]
+original = "func_80800350_chtorpedo"
+rust = "face_velocity"
+inputs = [
+  { name = "actor", type = "TorpedoActor*" },
+]
+allow = ["func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EFA98", "func_800EE780", "func_800EF04C", "sqrtf", "func_800EFA20", "func_800EF334", "func_800EFE50", "func_800EE7F8", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A570", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_2", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_sumissilehome_entrypoint_0", "_sumissilehome_entrypoint_1", "_sumissilehome_entrypoint_2", "_sumissilehome_entrypoint_3", "_sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+
+]
+traps = "float_to_int"
+b10 = "The vector helpers scale, add and normalise the positions and directions: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (B-10, docs/DEVIATIONS.md section 5). The positions and directions are world values."
+notes = "Pitch against the climb, yaw with the heading."
+
+[[function]]
+original = "func_80800394_chtorpedo"
+rust = "torpedo_on_remove"
+inputs = [
+  { name = "actor", type = "TorpedoActor*" },
+]
+allow = ["func_800EFA98", "func_800EE780", "func_800EF04C", "sqrtf", "func_800EFA20", "func_800EF334", "func_800EFE50", "func_800EE7F8", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A570", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_2", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_sumissilehome_entrypoint_0", "_sumissilehome_entrypoint_1", "_sumissilehome_entrypoint_2", "_sumissilehome_entrypoint_3", "_sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "TorpedoBlock*" },
+  { callee = "owner", args = ["ptr", "i32", "i32"], callback = true },
+]
+notes = "Calls the owner back with the message 5 and its argument, if there is one."
+
+[[function]]
+original = "func_808003DC_chtorpedo"
+rust = "torpedo_update"
+inputs = [
+  { name = "actor", type = "TorpedoActor*" },
+]
+allow = ["func_800D8FF8", "func_800FFAB0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_80800350_chtorpedo", "func_80800000_chtorpedo", "func_808001E0_chtorpedo", "func_808000B8_chtorpedo", "func_800EFA98", "func_800EE780", "func_800EF04C", "sqrtf", "func_800EFA20", "func_800EF334", "func_800EFE50", "func_800EE7F8", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A570", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_2", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_sumissilehome_entrypoint_0", "_sumissilehome_entrypoint_1", "_sumissilehome_entrypoint_2", "_sumissilehome_entrypoint_3", "_sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "TorpedoBlock*" },
+  { callee = "sumissilehome_entrypoint_6", args = ["ptr", "ptr"] },
+  { callee = "func_8010B990", args = ["ptr", "i32"], returns = "i32", value = "random" },
+  { callee = "func_8010AA78", args = [{ out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800CB840", args = ["i32", "ptr"] },
+  { callee = "func_800CD820", args = ["ptr", "f32[3]", "f32[3]", "f32"], returns = "ptr", object = { type = "Marker*", nullable = true } },
+  { callee = "func_800CB870" },
+  { callee = "func_8010D350", args = ["f32[3]", "f32[3]", "f32", "i32"], returns = "i32", values = [-1] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800C8E84", args = ["i32", "ptr"] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8E54", args = ["i32", "f32", "f32"] },
+  { callee = "func_800CB840", args = ["i32", "ptr"] },
+  { callee = "func_80109BEC", args = ["f32[3]", "f32", "i32", "i32", "i32", "ptr"] },
+  { callee = "func_8010CC10", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010CCE0", args = [] },
+  { callee = "func_8010CCEC", args = [], returns = "i32", values = [2, 0, 5, -1] },
+  { callee = "func_800F7A7C", args = ["i32", "i32", "i32", "i32", "f32[3]"] },
+  { callee = "_chlightfader_entrypoint_1", args = ["i32", "f32", "i32"] },
+  { callee = "func_800CB870", args = [] },
+  { callee = "func_800E1610", args = ["i32", "f32", "f32", "f32[3]"] },
+  { callee = "_fxairbub_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32"], returns = "u32", value = "random" },
+  { callee = "_fxdlsmoke_entrypoint_0", args = ["f32[3]"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+traps = "float_to_int"
+b10 = "The vector helpers scale, add and normalise the positions and directions: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (B-10, docs/DEVIATIONS.md section 5). The positions and directions are world values."
+notes = "A flying torpedo homes, moves, turns, spins, leaves its trail and sweeps for markers and players; a wall, a marker, a player or 3 s end it with an explosion; an exploded one is removed; then the age and the last position are brought up."
+
+[[function]]
+original = "func_808003DC_chtorpedo"
+rust = "torpedo_update"
+inputs = [
+  { name = "actor", type = "TorpedoActor*" },
+]
+allow = ["func_800D8FF8", "func_800FFAB0", "func_800F1A88", "func_80013B70", "func_80013ABC", "func_80800350_chtorpedo", "func_80800000_chtorpedo", "func_808001E0_chtorpedo", "func_808000B8_chtorpedo", "func_800EFA98", "func_800EE780", "func_800EF04C", "sqrtf", "func_800EFA20", "func_800EF334", "func_800EFE50", "func_800EE7F8", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A570", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_2", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_sumissilehome_entrypoint_0", "_sumissilehome_entrypoint_1", "_sumissilehome_entrypoint_2", "_sumissilehome_entrypoint_3", "_sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "TorpedoBlock*" },
+  { callee = "sumissilehome_entrypoint_6", args = ["ptr", "ptr"] },
+  { callee = "func_8010B990", args = ["ptr", "i32"], returns = "i32", value = "random" },
+  { callee = "func_8010AA78", args = [{ out = "f32[3]", range = [-100.0, 100.0], special = [0.0] }] },
+  { callee = "func_800CB840", args = ["i32", "ptr"] },
+  { callee = "func_800CD820", args = ["ptr", "f32[3]", "f32[3]", "f32"], returns = "ptr", object = { type = "Marker*", nullable = true } },
+  { callee = "func_800CB870" },
+  { callee = "func_8010D350", args = ["f32[3]", "f32[3]", "f32", "i32"], returns = "i32", values = [0] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800C8E84", args = ["i32", "ptr"] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8E54", args = ["i32", "f32", "f32"] },
+  { callee = "func_800CB840", args = ["i32", "ptr"] },
+  { callee = "func_80109BEC", args = ["f32[3]", "f32", "i32", "i32", "i32", "ptr"] },
+  { callee = "func_8010CC10", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010CCE0", args = [] },
+  { callee = "func_8010CCEC", args = [], returns = "i32", values = [2, 0, 5, -1] },
+  { callee = "func_800F7A7C", args = ["i32", "i32", "i32", "i32", "f32[3]"] },
+  { callee = "_chlightfader_entrypoint_1", args = ["i32", "f32", "i32"] },
+  { callee = "func_800CB870", args = [] },
+  { callee = "func_800E1610", args = ["i32", "f32", "f32", "f32[3]"] },
+  { callee = "_fxairbub_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32"], returns = "u32", value = "random" },
+  { callee = "_fxdlsmoke_entrypoint_0", args = ["f32[3]"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+traps = "float_to_int"
+b10 = "The vector helpers scale, add and normalise the positions and directions: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (B-10, docs/DEVIATIONS.md section 5). The positions and directions are world values."
+notes = "A flying torpedo homes, moves, turns, spins, leaves its trail and sweeps for markers and players; a wall, a marker, a player or 3 s end it with an explosion; an exploded one is removed; then the age and the last position are brought up. with a player crossed"
+
+[[function]]
+original = "chtorpedo_entrypoint_0"
+rust = "spawn_torpedo"
+returns = "ptr"
+inputs = [
+  { name = "spawn_pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { name = "aim", type = "f32[3]", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { name = "rotation", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0, -0.0] },
+  { name = "callback", type = "fn", one_of = ["func_80800394_chtorpedo"] },
+  { name = "argument", type = "i32", range = [-1.0, 8.0], special = [-1, 0, 1, 7, 8, 255, 256] },
+  { name = "water_level", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0] },
+]
+allow = ["func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EFB24", "func_800EF368", "func_80800350_chtorpedo", "func_808001E0_chtorpedo", "func_808000B8_chtorpedo", "func_800EFA98", "func_800EE780", "func_800EF04C", "sqrtf", "func_800EFA20", "func_800EF334", "func_800EFE50", "func_800EE7F8", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A570", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_2", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_sumissilehome_entrypoint_0", "_sumissilehome_entrypoint_1", "_sumissilehome_entrypoint_2", "_sumissilehome_entrypoint_3", "_sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-100.0, 100.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80108474", args = ["i32", "f32[3]", "i32"], returns = "ptr", object = "TorpedoActor*" },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "TorpedoSpawnBlock*" },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 385 },
+  { callee = "func_800EA068", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "sumissilehome_entrypoint_5", args = ["ptr", "ptr", "f32", "f32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800C8E84", args = ["i32", "ptr"] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8E54", args = ["i32", "f32", "f32"] },
+  { callee = "func_800CB840", args = ["i32", "ptr"] },
+  { callee = "func_80109BEC", args = ["f32[3]", "f32", "i32", "i32", "i32", "ptr"] },
+  { callee = "func_8010CC10", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010CCE0", args = [] },
+  { callee = "func_8010CCEC", args = [], returns = "i32", values = [2, 0, 5, -1] },
+  { callee = "func_800F7A7C", args = ["i32", "i32", "i32", "i32", "f32[3]"] },
+  { callee = "_chlightfader_entrypoint_1", args = ["i32", "f32", "i32"] },
+  { callee = "func_800CB870", args = [] },
+  { callee = "func_800E1610", args = ["i32", "f32", "f32", "f32[3]"] },
+  { callee = "_fxairbub_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+traps = "float_to_int"
+b10 = "The vector helpers scale, add and normalise the positions and directions: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (B-10, docs/DEVIATIONS.md section 5). The positions and directions are world values."
+notes = "Spawns a torpedo at the muzzle (a step off a wall), flying along the rotation, homing for the player and owned by the callback; returns its marker. on the minisub map"
+
+[[function]]
+original = "chtorpedo_entrypoint_0"
+rust = "spawn_torpedo"
+returns = "ptr"
+inputs = [
+  { name = "spawn_pos", type = "f32[3]", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { name = "aim", type = "f32[3]", range = [-100.0, 100.0], special = [0.0, -0.0] },
+  { name = "rotation", type = "f32[3]", range = [-2000.0, 2000.0], special = [0.0, -0.0] },
+  { name = "callback", type = "fn", one_of = ["func_80800394_chtorpedo"] },
+  { name = "argument", type = "i32", range = [-1.0, 8.0], special = [-1, 0, 1, 7, 8, 255, 256] },
+  { name = "water_level", type = "f32", range = [-100.0, 100.0], special = [0.0, -0.0] },
+]
+allow = ["func_800F1A88", "func_80013B70", "func_80013ABC", "func_800EFB24", "func_800EF368", "func_80800350_chtorpedo", "func_808001E0_chtorpedo", "func_808000B8_chtorpedo", "func_800EFA98", "func_800EE780", "func_800EF04C", "sqrtf", "func_800EFA20", "func_800EF334", "func_800EFE50", "func_800EE7F8", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A570", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_2", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_sumissilehome_entrypoint_0", "_sumissilehome_entrypoint_1", "_sumissilehome_entrypoint_2", "_sumissilehome_entrypoint_3", "_sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-100.0, 100.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80108474", args = ["i32", "f32[3]", "i32"], returns = "ptr", object = "TorpedoActor*" },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "TorpedoSpawnBlock*" },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 0 },
+  { callee = "func_800EA068", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "sumissilehome_entrypoint_5", args = ["ptr", "ptr", "f32", "f32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800C8E84", args = ["i32", "ptr"] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8E54", args = ["i32", "f32", "f32"] },
+  { callee = "func_800CB840", args = ["i32", "ptr"] },
+  { callee = "func_80109BEC", args = ["f32[3]", "f32", "i32", "i32", "i32", "ptr"] },
+  { callee = "func_8010CC10", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010CCE0", args = [] },
+  { callee = "func_8010CCEC", args = [], returns = "i32", values = [2, 0, 5, -1] },
+  { callee = "func_800F7A7C", args = ["i32", "i32", "i32", "i32", "f32[3]"] },
+  { callee = "_chlightfader_entrypoint_1", args = ["i32", "f32", "i32"] },
+  { callee = "func_800CB870", args = [] },
+  { callee = "func_800E1610", args = ["i32", "f32", "f32", "f32[3]"] },
+  { callee = "_fxairbub_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+traps = "float_to_int"
+b10 = "The vector helpers scale, add and normalise the positions and directions: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (B-10, docs/DEVIATIONS.md section 5). The positions and directions are world values."
+notes = "Spawns a torpedo at the muzzle (a step off a wall), flying along the rotation, homing for the player and owned by the callback; returns its marker. on another map"
+
+[[function]]
+original = "func_80800720_chtorpedo"
+rust = "torpedo_on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "TorpedoActor*" },
+  { name = "msg", type = "i32", range = [0.0, 300.0], special = [0, 5, 0x2C, 0x78, 0x95, 0x98, 4, 6, -1] },
+  { name = "param_2", type = "i32", special = [0, 1, -1] },
+]
+allow = ["func_80109EEC", "func_800FFAB0", "func_808001E0_chtorpedo", "func_808000B8_chtorpedo", "func_800EFA98", "func_800EE780", "func_800EF04C", "sqrtf", "func_800EFA20", "func_800EF334", "func_800EFE50", "func_800EE7F8", "func_800EFD24", "func_8010A5B0", "func_800EF214", "vector_at", "func_8010A570", "func_8010A590", "func_8010A610", "func_80106790", "sumissilehome_entrypoint_0", "sumissilehome_entrypoint_1", "sumissilehome_entrypoint_2", "sumissilehome_entrypoint_3", "sumissilehome_entrypoint_4", "_sumissilehome_entrypoint_0", "_sumissilehome_entrypoint_1", "_sumissilehome_entrypoint_2", "_sumissilehome_entrypoint_3", "_sumissilehome_entrypoint_4", "_subaddielink_entrypoint_0", "_subaddielink_entrypoint_2", "_subaddielink_entrypoint_4", "subaddielink_entrypoint_0", "subaddielink_entrypoint_2", "subaddielink_entrypoint_4"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "TorpedoBlock*" },
+  { callee = "owner", args = ["ptr", "i32", "i32"], callback = true },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800C8E84", args = ["i32", "ptr"] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8E54", args = ["i32", "f32", "f32"] },
+  { callee = "func_800CB840", args = ["i32", "ptr"] },
+  { callee = "func_80109BEC", args = ["f32[3]", "f32", "i32", "i32", "i32", "ptr"] },
+  { callee = "func_8010CC10", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010CCE0", args = [] },
+  { callee = "func_8010CCEC", args = [], returns = "i32", values = [2, 0, 5, -1] },
+  { callee = "func_800F7A7C", args = ["i32", "i32", "i32", "i32", "f32[3]"] },
+  { callee = "_chlightfader_entrypoint_1", args = ["i32", "f32", "i32"] },
+  { callee = "func_800CB870", args = [] },
+  { callee = "func_800E1610", args = ["i32", "f32", "f32", "f32[3]"] },
+  { callee = "_fxairbub_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+b10 = "The vector helpers scale, add and normalise the positions and directions: a component just above the smallest normal float gives a subnormal intermediate, which the console flushes and the port keeps (B-10, docs/DEVIATIONS.md section 5). The positions and directions are world values."
+notes = "The owner's end removes the torpedo without a callback, a detonation explodes it, the activation ignores a hit source, a recall calls the owner back and removes it, a quiet blast silences it."

@@ -1,0 +1,19 @@
+# Harness specification for bt_game_core::actors::transformations::submarine::torpedo (docs/VERIFICATION.md section 4;
+# wave 4d unit t3/submarine_torpedo, plan C9): the torpedo's descriptor getter (its overlay relocated: the address
+# moves with it). The adapter checks the descriptor's hooks against the port's.
+#
+# Verification kind: snapshot (R-6.5).
+module = "bt_game_core::actors::transformations::submarine::torpedo"
+tu = "overlays/ch/torpedo.c"
+overlays = ["chtorpedo"]
+verification = "snapshot"
+callees = "function"
+cases = 20
+
+[[function]]
+original = "chtorpedo_entrypoint_1"
+rust = "torpedo_entry"
+returns = "ptr"
+inputs = [
+]
+notes = "The descriptor's address."

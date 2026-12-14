@@ -35207,3 +35207,98 @@ origin = []
 source = "porter"
 confidence = "medium"
 summary = "The three kernels the update hands to `_glid_entrypoint_0` and `_1`: `idbounce_entrypoint_0` (mode 0, in place), `_1` (mode 1, in place) and `_2` (modes 2 and 3, from the other list)."
+
+# wave 4d, unit t3/submarine_torpedo (overlays/ch/torpedo.c)
+
+[[type]]
+name = "TorpedoLife"
+module = "bt_game::actors::transformations::submarine::torpedo"
+kind = "struct"
+size = 0x34
+origin = ["src/overlays/ch/torpedo.c:ActorLocal_Torpedo", "src/overlays/ch/torpedo.c:TorpedoEvents"]
+source = "porter"
+confidence = "high"
+summary = "T2. The torpedo's data block 0 (func_80100094(actor, 0)): the homing record, where the torpedo was, how long it has flown, the water's height, the quiet word, the owner's callback and its argument. The C declares two overlapping typedefs for it (ActorLocal_Torpedo for the first 0x28 bytes and TorpedoEvents for the tail)."
+
+[[type.field]]
+offset = 0x00
+name = "homing"
+c_name = "unk_0 .. +0x13"
+c_type = "u8[0x14]"
+rust_type = "Homing"
+meaning = "The homing record of su/missilehome (the searcher is the s8 at +0: the player who fired)."
+confidence = "high"
+
+[[type.field]]
+offset = 0x14
+name = "last_position"
+c_name = "last_pos"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "Where the torpedo was at the end of the last update: the start of the sweep and of the crossing test."
+confidence = "high"
+
+[[type.field]]
+offset = 0x20
+name = "age"
+c_name = "age"
+c_type = "f32"
+rust_type = "f32"
+meaning = "Seconds flown; the torpedo explodes when it passes 3."
+confidence = "high"
+
+[[type.field]]
+offset = 0x24
+name = "water_height"
+c_name = "*(f32 *) (local + 0x24)"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The height of the water the torpedo was fired in: below it the trail is bubbles, above it smoke."
+confidence = "high"
+
+[[type.field]]
+offset = 0x28
+name = "quiet"
+c_name = "active"
+c_type = "s32"
+rust_type = "bool"
+meaning = "Set by the message 0x98: the blast has no camera shake, flash or bubbles (0 at the spawn)."
+confidence = "high"
+
+[[type.field]]
+offset = 0x2C
+name = "owner"
+c_name = "callback"
+c_type = "void (*)(Unk80132ED0 *, s32, s32)"
+rust_type = "Option<TorpedoOwnerHook<W>>"
+meaning = "The owner's callback (the submarine's torpedo_gone), called with the marker, 5 or 0x78 and the argument; cleared when the owner ends first."
+confidence = "high"
+
+[[type.field]]
+offset = 0x30
+name = "argument"
+c_name = "argument"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The owner's argument (the player's slot word)."
+confidence = "high"
+
+[[type]]
+name = "TorpedoPhase"
+module = "bt_game::actors::transformations::submarine::torpedo"
+kind = "newtype"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "T1. The torpedo's phase: the six state bits at +0x70 (the territory's kind state): 2 flying, 3 exploded (removed on the next update)."
+
+[[type]]
+name = "TorpedoLightColour"
+module = "bt_game::actors::transformations::submarine::torpedo"
+kind = "newtype"
+size = 0x2
+origin = []
+source = "porter"
+confidence = "high"
+summary = "A place in the table of the light colours the world loads (the original passes the address of D_80800950_chtorpedo, three words); only the explosion's flash uses it."

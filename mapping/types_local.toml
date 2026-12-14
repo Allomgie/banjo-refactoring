@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 708, anonymous = 187, canonical = 461, cast_view = 18, kind_state = 7, layout = 3, local_data = 33, private = 1920, shared = 178 }
+counts = { alias = 708, anonymous = 187, canonical = 463, cast_view = 18, kind_state = 7, layout = 3, local_data = 32, private = 1919, shared = 178 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2707,8 +2707,8 @@ local = [
   { file = "src/overlays/ch/toothyfish.c", line = 44, name = "ToothyData_808004A4_chtoothyfish", kind = "struct", size = 0x39, class = "private", module = "bt_game::world::environments::jolly_rogers_lagoon::big_fish", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/toothyfish.c", line = 71, name = "ToothyData_80800B68_chtoothyfish", kind = "struct", size = 0x39, class = "private", module = "bt_game::world::environments::jolly_rogers_lagoon::big_fish", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/toothyfish.c", line = 94, name = "ToothyBits", kind = "struct", size = 0x80, class = "shared", group = "swappy.c:SwappyFlags31", module = "bt_game::world::environments::jolly_rogers_lagoon::big_fish", basis = "same layout in 2 TUs" },
-  { file = "src/overlays/ch/torpedo.c", line = 21, name = "ActorLocal_Torpedo", kind = "struct", size = 0x24, class = "private", module = "bt_game::actors::transformations::submarine::torpedo", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/torpedo.c", line = 42, name = "TorpedoEvents", kind = "struct", size = 0x34, class = "local_data", module = "bt_game::actors::transformations::submarine::torpedo", basis = "assigned from func_80100094/func_801000D8" },
+  { file = "src/overlays/ch/torpedo.c", line = 21, name = "ActorLocal_Torpedo", kind = "struct", size = 0x24, class = "canonical", of = "TorpedoLife", module = "bt_game::actors::transformations::submarine::torpedo", basis = "types.toml" },
+  { file = "src/overlays/ch/torpedo.c", line = 42, name = "TorpedoEvents", kind = "struct", size = 0x34, class = "canonical", of = "TorpedoLife", module = "bt_game::actors::transformations::submarine::torpedo", basis = "types.toml" },
   { file = "src/overlays/ch/toxicroombits.c", line = 5, name = "Mass43ToxicVector_80800000_chtoxicroombits", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::environments::grunty_industries::quality_control", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/toxicroombits.c", line = 35, name = "Mass43ToxicVector_80800A2C_chtoxicroombits", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::environments::grunty_industries::quality_control", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/toxicroomprops.c", line = 9, name = "chtoxicroomprops", kind = "struct", size = 0x4C, class = "private", module = "bt_game::world::environments::grunty_industries::quality_control", basis = "no evidence that it views a shared type" },
