@@ -21364,10 +21364,10 @@ summary = "First-time explanation texts: a table maps a game flag to a dialog te
 confidence = "high"
 evidence = "Callers: ba/duo, bs/splitup (split-up pads), ch/bigtopticket, ch/doubloon, ch/factory/robot, ch/footwear, ch/glowbo, ch/nests: all first pickups/encounters. Calls func_800DA298/func_800DA544 (game flags 1EB3750) and func_800C05B8 (start dialog, 1E99980 dialog front-end). Table D_808000E0 of {s16 flag, s16 text} terminated by a negative id."
 merge_with = ["core2/1E99980.c"]
-rust_notes = "A const table `&[(Flag, TextId)]` and one fn `show_once(flag)`; returns bool instead of the K&R missing return."
+rust_notes = "A const table `&[(Flag, TextId)]` and one fn `show_once(flag)`; returns bool instead of the K&R missing return. Ported as `FirstTimeTexts::find` and `show_first_time_text` in `subsystems::dialog::first_time` (the result is the flag read last, as the assembly leaves it; spec `dialog_first_time.toml`)."
 asm_only = []
 open_questions = "The table contents (which flags/texts) are in data, not checked."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

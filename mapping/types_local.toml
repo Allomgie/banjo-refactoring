@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 707, anonymous = 187, canonical = 452, cast_view = 18, kind_state = 7, layout = 3, local_data = 33, private = 1930, shared = 178 }
+counts = { alias = 707, anonymous = 187, canonical = 453, cast_view = 18, kind_state = 7, layout = 3, local_data = 33, private = 1929, shared = 178 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3385,7 +3385,7 @@ local = [
   { file = "src/overlays/su/coaster/player.c", line = 26, name = "CoasterController441", kind = "struct", size = 0x68, class = "alias", of = "Actor", module = "bt_game::actors::enemies::ai::walker::input_control", basis = "types.toml" },
   { file = "src/overlays/su/deflect.c", line = 9, name = "DeflectItem31", kind = "struct", size = 0xC, class = "alias", of = "CubeMarkerEntry", module = "bt_game::subsystems::physics::deflect", basis = "types.toml" },
   { file = "src/overlays/su/deflect.c", line = 19, name = "DeflectRecord32", kind = "struct", size = 0xC, class = "alias", of = "CubeMarkerEntry", module = "bt_game::subsystems::physics::deflect", basis = "types.toml" },
-  { file = "src/overlays/su/dialog.c", line = 5, name = "DialogEntry", kind = "struct", size = 0x4, class = "private", module = "bt_game::subsystems::dialog::first_time", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/su/dialog.c", line = 5, name = "DialogEntry", kind = "struct", size = 0x4, class = "canonical", of = "FirstTimeText", module = "bt_game::subsystems::dialog::first_time", basis = "types.toml" },
   { file = "src/overlays/su/egg.c", line = 6, name = "EggSpriteClock", kind = "struct", size = 0xC, class = "canonical", of = "EggSprite", module = "bt_game::actors::player::abilities::eggs::common", basis = "types.toml" },
   { file = "src/overlays/su/egg.c", line = 11, name = "EggSpriteFlags", kind = "struct", size = 0xB, class = "alias", of = "SpritePropFrame", module = "bt_game::actors::player::abilities::eggs::common", basis = "types.toml" },
   { file = "src/overlays/su/egg.c", line = 19, name = "EggLightState", kind = "struct", size = 0x40, class = "alias", of = "EggState", module = "bt_game::actors::player::abilities::eggs::common", basis = "types.toml" },

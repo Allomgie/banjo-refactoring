@@ -1,0 +1,177 @@
+# Harness specification for bt_game_core::subsystems::dialog::first_time (overlays/su/dialog.c; docs/VERIFICATION.md §4; wave 4d unit l3/first_time,
+# plan l3/first_time.md). Written by hand.
+#
+# The first-time texts (overlay `sudialog`): both functions of the TU. The table `D_808000E0_sudialog` (20 words: pairs of a
+# flag and a dialog, ended by a negative flag) is the cases' STATE and ROM content: the cases draw it and no value of it is
+# written anywhere; the last row's flag is fixed at -1 (range and special) so that the walk ends inside the 80 bytes the table has. The progress
+# flag reads and writes (`func_800DA298`, `func_800DA544`) and the plain dialog start (`func_800C05B8`) are stubs; the lookup
+# runs for real (allow). The flag read is asked twice on the path that starts a text: its entries repeat with fixed
+# per-call answers (the first answer, then the second).
+#
+# Domains [A]: a flag is 0 to 24 (the rows' flags are -1 to 24, so the lookups meet the table), or 32767 (a row special too);
+# the callers pass literals. The flag reads answer 0 or 1 (a flag's value).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::dialog::first_time"
+tu = "overlays/su/dialog.c"
+overlays = ["sudialog"]
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[state]]
+name = "texts"
+global = "D_808000E0_sudialog"
+layout = "Rows"
+
+[[layout]]
+name = "Rows"
+size = 0x50
+fields = [
+  { offset = 0x0, type = "i16", name = "flag0", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x2, type = "i16", name = "dialog0", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x4, type = "i16", name = "flag1", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x6, type = "i16", name = "dialog1", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x8, type = "i16", name = "flag2", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0xa, type = "i16", name = "dialog2", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0xc, type = "i16", name = "flag3", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0xe, type = "i16", name = "dialog3", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x10, type = "i16", name = "flag4", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x12, type = "i16", name = "dialog4", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x14, type = "i16", name = "flag5", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x16, type = "i16", name = "dialog5", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x18, type = "i16", name = "flag6", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x1a, type = "i16", name = "dialog6", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x1c, type = "i16", name = "flag7", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x1e, type = "i16", name = "dialog7", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x20, type = "i16", name = "flag8", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x22, type = "i16", name = "dialog8", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x24, type = "i16", name = "flag9", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x26, type = "i16", name = "dialog9", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x28, type = "i16", name = "flag10", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x2a, type = "i16", name = "dialog10", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x2c, type = "i16", name = "flag11", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x2e, type = "i16", name = "dialog11", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x30, type = "i16", name = "flag12", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x32, type = "i16", name = "dialog12", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x34, type = "i16", name = "flag13", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x36, type = "i16", name = "dialog13", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x38, type = "i16", name = "flag14", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x3a, type = "i16", name = "dialog14", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x3c, type = "i16", name = "flag15", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x3e, type = "i16", name = "dialog15", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x40, type = "i16", name = "flag16", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x42, type = "i16", name = "dialog16", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x44, type = "i16", name = "flag17", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x46, type = "i16", name = "dialog17", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x48, type = "i16", name = "flag18", range = [-1, 24], special = [-1, 0, 1, 24, 32767] },
+  { offset = 0x4a, type = "i16", name = "dialog18", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x4c, type = "i16", name = "flag19", range = [-1, -1], special = [-1] },
+  { offset = 0x4e, type = "i16", name = "dialog19", range = [-2, 4000], special = [-1, 0, 1, 32767, -32768] },
+]
+
+[[function]]
+original = "func_80800000_sudialog"
+rust = "FirstTimeTexts::find"
+returns = "i32"
+inputs = [
+  { name = "entries", type = "Rows*" },
+  { name = "flag", type = "i32", range = [0, 24], special = [0, 1, 24, 32767] },
+]
+notes = "The index of the first row of the flag, or -1."
+
+[[function]]
+original = "sudialog_entrypoint_0"
+rust = "show_first_time_text"
+returns = "i32"
+allow = ["sudialog:func_80800000_sudialog"]
+inputs = [
+  { name = "flag", type = "i32", range = [0, 24], special = [0, 1, 24, 32767] },
+  { name = "options", type = "i32", range = [-2, 8], special = [0, 4, -1] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", values = [1] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800C05B8", args = ["i32", "i32", "i32", "i32", "i32", "i32", "i32"], returns = "i32", value = 0 },
+]
+notes = "The flag is set: nothing happens."
+
+[[function]]
+original = "sudialog_entrypoint_0"
+rust = "show_first_time_text"
+returns = "i32"
+allow = ["sudialog:func_80800000_sudialog"]
+inputs = [
+  { name = "flag", type = "i32", range = [0, 24], special = [0, 1, 24, 32767] },
+  { name = "options", type = "i32", range = [-2, 8], special = [0, 4, -1] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", values = [0, 0] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800C05B8", args = ["i32", "i32", "i32", "i32", "i32", "i32", "i32"], returns = "i32", value = 0 },
+]
+notes = "The text does not start; the flag read last is clear."
+
+[[function]]
+original = "sudialog_entrypoint_0"
+rust = "show_first_time_text"
+returns = "i32"
+allow = ["sudialog:func_80800000_sudialog"]
+inputs = [
+  { name = "flag", type = "i32", range = [0, 24], special = [0, 1, 24, 32767] },
+  { name = "options", type = "i32", range = [-2, 8], special = [0, 4, -1] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", values = [0, 1] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800C05B8", args = ["i32", "i32", "i32", "i32", "i32", "i32", "i32"], returns = "i32", value = 1 },
+]
+notes = "The text starts: the flag is set and read last as set."
+
+[[function]]
+original = "sudialog_entrypoint_0"
+rust = "show_first_time_text"
+returns = "i32"
+allow = ["sudialog:func_80800000_sudialog"]
+inputs = [
+  { name = "flag", type = "i32", range = [0, 24], special = [0, 1, 24, 32767] },
+  { name = "options", type = "i32", range = [-2, 8], special = [0, 4, -1] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", values = [0, 0] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800C05B8", args = ["i32", "i32", "i32", "i32", "i32", "i32", "i32"], returns = "i32", value = 1 },
+]
+notes = "The text starts but the flag read last is clear."
+
+[[function]]
+original = "sudialog_entrypoint_0"
+rust = "show_first_time_text"
+returns = "i32"
+allow = ["sudialog:func_80800000_sudialog"]
+inputs = [
+  { name = "flag", type = "i32", range = [0, 24], special = [0, 1, 24, 32767] },
+  { name = "options", type = "i32", range = [-2, 8], special = [0, 4, -1] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", values = [0, 1] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800C05B8", args = ["i32", "i32", "i32", "i32", "i32", "i32", "i32"], returns = "i32", value = 0 },
+]
+notes = "The text does not start but the flag read last is set."
+
+[[function]]
+original = "sudialog_entrypoint_0"
+rust = "show_first_time_text"
+returns = "i32"
+allow = ["sudialog:func_80800000_sudialog"]
+inputs = [
+  { name = "flag", type = "i32", range = [0, 24], special = [0, 1, 24, 32767] },
+  { name = "options", type = "i32", range = [-2, 8], special = [0, 4, -1] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800C05B8", args = ["i32", "i32", "i32", "i32", "i32", "i32", "i32"], returns = "i32", value = "random_bool" },
+]
+notes = "Every answer drawn."

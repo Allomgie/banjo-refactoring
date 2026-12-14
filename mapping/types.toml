@@ -34593,3 +34593,51 @@ origin = ["src/overlays/gc/skyDll.c:SkyDef"]
 source = "decomp"
 confidence = "high"
 summary = "T1 fixed. One sky layer of a table row: the model id, the scale, the turn rate and the word that says whether the layer gets a second vertex set."
+
+[[type]]
+name = "FirstTimeText"
+module = "bt_game::subsystems::dialog::first_time"
+kind = "struct"
+size = 0x4
+origin = ["src/overlays/su/dialog.c:DialogEntry"]
+source = "porter"
+confidence = "high"
+summary = "One row of the first-time table: a progress flag and the dialog that explains it."
+
+[[type.field]]
+offset = 0x0
+name = "flag"
+c_name = "flag"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The progress flag (never negative in a row; a negative flag ends the table)."
+confidence = "high"
+
+[[type.field]]
+offset = 0x2
+name = "dialog"
+c_name = "text"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The dialog that is shown the first time."
+confidence = "high"
+
+[[type]]
+name = "FirstTimeTexts"
+module = "bt_game::subsystems::dialog::first_time"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["D_808000E0_sudialog"]
+source = "porter"
+confidence = "medium"
+summary = "T1 fixed R-1.10. The first-time table (`D_808000E0_sudialog`, pairs of a flag and a dialog ended by a negative flag), read from the ROM by `bt_game`'s loader, which stops at the terminator."
+
+[[type.field]]
+offset = 0x0
+name = "rows"
+c_name = "D_808000E0_sudialog"
+c_type = "DialogEntry[]"
+rust_type = "Vec<FirstTimeText>"
+meaning = "The rows before the terminator, in table order."
+confidence = "medium"
