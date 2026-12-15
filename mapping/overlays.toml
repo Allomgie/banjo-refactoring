@@ -2105,10 +2105,10 @@ summary = "Generic 'drone' state dispatcher: while the game drives the player (c
 confidence = "high"
 evidence = "_bsdrone_entrypoint_0..2 are called from 33 bs overlays (babykaz, ban/sack, ban/shack, ban/snooze, beemain, bfly, blongleg, btrot, bwhirl, carry (also _3), firstp, kaz/*, mum, mum/swim, snowball, stand, statue, stonehead, sub, swim, tnt, tntswim, trexlarge/small, van, vanswim, washer, wim). Enter calls _badrone_entrypoint_4 (copy pending mode into current mode). The table D_80800180 holds the sub-state callbacks as data (the bs/drone/* TUs have no call-site users, so they are reached only through this table)."
 merge_with = []
-rust_notes = "The mode table -> `enum DroneMode { Goto, Jump, Look, Slide, Bitten, Bubbled, Fired, FallDie, SuckUnder, Vanish, WaitClockworkKazooie, Transform, ... }` with a `match` dispatching to the sub-state structs in states::drone::*; mode 0 fallback = first entry. Each family's drone wrapper becomes a generic wrapper type around this state. The badrone data block (player+0x54: mode, pending mode, target pos +0x10/+0x34, speed +8/+C, arrival callback +0x1C/+0x20) -> typed DroneRequest owned by the player (ba/drone.c)."
+rust_notes = "The mode table D_80800180 (16 rows, mode byte -> row, unlisted modes -> row 0) is `DroneModeEntry` (`DroneModeEntry::of`) and `drone_mode_hook`, which builds the row's `StateHook` from its four functions (`hook_of`); the four entrypoints are `drone_enter` (takes the pending request first), `drone_update`, `drone_exit` and `drone_interrupt` in `states::drone`. The mode 5 row has NULL hooks: enter, update and exit panic, the interrupt does nothing. Bound `DroneModesBounds` = the walk, transform, vanish and small-mode bounds. Ported by wave 4d's s1/drone; specification `drone_dispatch.toml` (domain narrowed to the six small modes; the other rows by unit tests and their own units)."
 asm_only = []
 open_questions = "Exact mode id -> sub-state mapping lives in the data table D_80800180 (not in the C) and still has to be read from the data section."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2174,10 +2174,10 @@ summary = "Drone mode 'fall death': the player has fallen out of the world (bott
 confidence = "high"
 evidence = "Core mapping entry of core2/1E72180.c (player_lifecycle_and_world_bounds): 'func_80098B4C is used by overlays/bs/drone/falldie.c to disable it' (map bounds -> respawn/death check). _badata_entrypoint_6 (anim + subrange), _badata_entrypoint_16 + func_800FCCD4 (wait for sound slot), _basudie_entrypoint_1/0, func_800A0180, func_80092880, func_800961AC(p,6); interrupt 0x91 swallowed."
 merge_with = []
-rust_notes = "Sub-state of states::drone. Note the deliberate fall-through from case 1 into case 2 in entrypoint_3 (returns either way)."
+rust_notes = "Ported by wave 4d's s1/drone as `states::drone::fall_die`: `FallStage`, `set_fall_stage` (death triggered on the dead stage), `drone_fall_die_exit`, `drone_fall_die_enter`, `drone_fall_die_interrupt`, `drone_fall_die_update`; specification `drone_fall_die.toml`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2197,10 +2197,10 @@ summary = "Drone mode 'fired': the player is launched on a bounce trajectory (ba
 confidence = "medium"
 evidence = "_babounce_entrypoint_3/4/10 (ba/bounce.c trajectory), _badata_entrypoint_7 (anim), _badata_entrypoint_24 (next state after landing), func_800A3274 transformation id switch (1/10, 11, 13)."
 merge_with = []
-rust_notes = "Sub-state of states::drone. Per-form sound -> lookup in the form data table (ba/data) instead of a switch here."
+rust_notes = "Ported by wave 4d's s1/drone as `states::drone::fired`: `drone_fired_exit`, `drone_fired_enter` (knockback, half turn, the form's yelp), `drone_fired_update`; the interrupt hook is the shared `drone_answer_interrupt_later`; specification `drone_fired.toml`."
 asm_only = []
 open_questions = "'Fired' may mean shot out of something (cannon, geyser) or set on fire; the launching source was not traced."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2243,10 +2243,10 @@ summary = "Drone mode 'jump': a scripted jump of the player to a target point (f
 confidence = "high"
 evidence = "_badata_entrypoint_8 (anim id + anim start/end), func_800EEAD4 distance -> duration 0.4..4.5 s, func_800F1DF4 yaw to target, _bamovegoto_entrypoint_0/3/4/7/11/12/13 with _bsdronejump_entrypoint_0 as height callback (sin(t*180) * height * 0.5), func_8008C990 sets anim position; leaves via _badata_entrypoint_34."
 merge_with = []
-rust_notes = "Sub-state of states::drone. Shares the arc formula with drone/bitten.c entrypoint_5 -> one helper in the goto movement code."
+rust_notes = "Ported by wave 4d's s1/drone as `states::drone::jump`: `drone_jump_arc` (the goto movement's step hook, passed as a function), `drone_jump_enter`, `drone_jump_update`; `bsdronejump_entrypoint_1` is the shared `drone_release_position`, `_3` the shared `drone_answer_interrupt_later`; specification `drone_jump.toml`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2266,10 +2266,10 @@ summary = "Drone mode 'look': forced first-person look (the game puts the player
 confidence = "high"
 evidence = "_bsdronelook_entrypoint_2 is called from overlays/ba/egg/aim.c and overlays/ba/fpctrl.c; _bafpctrl_entrypoint_4/6/11/13/16/17, func_800A4E94/A4EC8 (camera), _badata_entrypoint_3, func_800A3274 form list 2/8/10/13..19 enables a first-person option, func_800A3404 still-in-first-person test."
 merge_with = []
-rust_notes = "Sub-state of states::drone. Move the pitch clamp into the first-person controller module (player first-person/camera code) as a pure fn; it is not state logic."
+rust_notes = "Ported by wave 4d's s1/drone as `states::drone::look`: `drone_look_exit`, `drone_look_enter`, `clamp_look_pitch`, `drone_look_update` over the narrow trait `DroneModeServices`; the interrupt hook is the shared `drone_answer_interrupt`; specification `drone_look.toml`."
 asm_only = []
 open_questions = "Should bsdronelook_entrypoint_2 live with ba/fpctrl (first-person controller) instead? It is the only function here with outside callers."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2312,10 +2312,10 @@ summary = "Drone mode 'suck under': the player is pulled down (velocity -333 for
 confidence = "medium"
 evidence = "func_8009BA9C(p, {0,-333.33,0}) (set velocity, core2 physics), _badata_entrypoint_4 anim, timer 10 = 0.3 s, func_800961A0(p,1/0) (collision off/on)."
 merge_with = []
-rust_notes = "Sub-state of states::drone."
+rust_notes = "Ported by wave 4d's s1/drone as `states::drone::suck_under`: `pull_under`, `drone_suck_under_enter`, `drone_suck_under_interrupt`, `drone_suck_under_update` (step timer 10); the exit hook is the shared `drone_release_position`; specification `drone_suck_under.toml`."
 asm_only = []
 open_questions = "What sucks the player under (quicksand, a whirlpool, a mouth)? The calling actor was not traced."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2358,10 +2358,10 @@ summary = "Drone mode 'wait for Clockwork Kazooie': Banjo-Kazooie stand still wi
 confidence = "high"
 evidence = "_plsu_entrypoint_1(0x11) finds the player slot of transformation 0x11 (TRANSFORM_11_CLOCKWORK in transformations.h); func_800F7B9C(slot, 0x87) (player api, core2/1ECE0B0) sends the message; bs/babykaz.c (the clockwork state) calls _cheggclockwork_entrypoint_3 and ba/bykaz.c, so 'babykaz' = Clockwork Kazooie; damage-type interrupts 0x20..0x5C listed, 0x15/0x1C-0x1E ignored."
 merge_with = []
-rust_notes = "Sub-state of states::drone. Party lookup -> `party.find(Form::Clockwork)`; message -> typed event to that player."
+rust_notes = "Ported by wave 4d's s1/drone as `states::drone::wait_clockwork_kazooie`: `drone_wait_clockwork_enter`, `drone_wait_clockwork_interrupt` (forwards the hits to the clockwork Kazooie), `drone_wait_clockwork_update`; `bsdronewaitbabykaz_entrypoint_0` is the shared `drone_do_nothing`; specification `drone_wait_clockwork.toml`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

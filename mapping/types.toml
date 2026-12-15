@@ -35735,3 +35735,26 @@ globals = ["src/overlays/bs/swim.c:D_80800B90_bsswim"]
 source = "porter"
 confidence = "high"
 summary = "The ROM table of the treading's ten animations (`D_80800B90_bsswim`, ten halfwords): the world supplies it through `SwimTablesWorld`, no value is in the code (D-11, R-1.10)."
+
+# Wave 4d, unit s1/drone (bt_game::actors::player::states::drone and ::fall_die).
+
+[[type]]
+name = "DroneModeEntry"
+module = "bt_game::actors::player::states::drone"
+kind = "enum"
+size = "unknown"
+origin = []
+globals = ["src/overlays/bs/drone.c:D_80800180_bsdrone"]
+source = "porter"
+confidence = "high"
+summary = "The row of the drone's mode table (`D_80800180_bsdrone`, 16 rows of {mode, exit, enter, update, interrupt}) a mode byte selects: `DroneModeEntry::of` maps the byte to the row (unlisted modes to the first row, mode 5's row has no hooks) and `drone_mode_hook` gives the row's hook for a script."
+
+[[type]]
+name = "FallStage"
+module = "bt_game::actors::player::states::drone::fall_die"
+kind = "struct"
+size = 4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The stage word of the drone's fall to death (scratch word 0 at +0x190): 0 start, 1 falling, 2 dead (the death is triggered when the stage is set to dead)."
