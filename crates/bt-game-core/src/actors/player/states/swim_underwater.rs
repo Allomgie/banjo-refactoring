@@ -333,6 +333,7 @@ impl SurfaceDive {
 
 /// The modes every state of the family sets (`func_80800000`, `func_8009FFD8` with 1, 3, 3, 9).
 #[doc(alias = "func_80800000_bsbswim")]
+#[doc(alias = "func_80800000_bsbanswim")]
 pub fn set_swim_modes<W: DiveBounds>(world: &mut W, player: PlayerSlot) {
     world.set_modes(
         player,
@@ -348,6 +349,7 @@ pub fn set_swim_modes<W: DiveBounds>(world: &mut W, player: PlayerSlot) {
 /// party swaps), the collision's mode, the model's height, the approach rate, the first person's
 /// aim and the air bar (except in the plunge).
 #[doc(alias = "func_80800030_bsbswim")]
+#[doc(alias = "func_80800030_bsbanswim")]
 pub fn enter_dive_session<W: DiveBounds>(world: &mut W, player: PlayerSlot) {
     let table = &world.players().state_table;
     if world.player(player).state.previous_is(table, DIVE_CLASS) {
@@ -373,6 +375,7 @@ pub fn enter_dive_session<W: DiveBounds>(world: &mut W, player: PlayerSlot) {
 
 /// The dive session's end, unless the next state is of the class (`func_80800104`).
 #[doc(alias = "func_80800104_bsbswim")]
+#[doc(alias = "func_80800104_bsbanswim")]
 pub fn leave_dive_session<W: DiveBounds>(world: &mut W, player: PlayerSlot) {
     let table = &world.players().state_table;
     if world.player(player).state.next_is(table, DIVE_CLASS) {
@@ -395,6 +398,7 @@ pub fn leave_dive_session<W: DiveBounds>(world: &mut W, player: PlayerSlot) {
 /// The exits that only end the session: the idle's, the dive's, the plunge's and the pose's
 /// (`func_808001A8`, `func_80801084`, `func_808017F8`, `func_80801D30`).
 #[doc(alias = "func_808001A8_bsbswim")]
+#[doc(alias = "func_808001A8_bsbanswim")]
 #[doc(alias = "func_80801084_bsbswim")]
 #[doc(alias = "func_808017F8_bsbswim")]
 #[doc(alias = "func_80801D30_bsbswim")]

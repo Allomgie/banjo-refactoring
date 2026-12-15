@@ -1532,10 +1532,10 @@ summary = "Banjo-solo underwater swim state family: dive from surface, idle trea
 confidence = "high"
 evidence = "Four BsScript tables D_80800A30..D_80800A60; heavy use of _baswim_entrypoint_1..13 (overlays/ba/swim.c), _baairbar_entrypoint_0 (air meter), _bapackctrl_entrypoint_5, func_800C6DA0(0x3F) (move-used flag 'dive'), anim 0x27D; leaves to state 1 when !player_inWater, 0x2B when dive anim ends, 0x4C landing-in-water check."
 merge_with = []
-rust_notes = "PlayerState impls over the shared SwimControl (player::movement::swim). The three paddle states differ only in parameters -> one impl with a PaddleMode."
+rust_notes = "PlayerState impls over the shared SwimControl (player::movement::swim). The three paddle states differ only in parameters -> one impl with a PaddleMode. Ported in wave 4d (unit s3/banjo_swim): `actors::player::states::banjo::swim::{dive_enter, dive_update, is_paddle_state, leave_paddle_session, enter_paddle_session, paddle_exit, paddle_enter, paddle_update, paddle_faster_*, paddle_fastest_*}` and the four getters `dive_hook`, `paddle_hook`, `paddle_faster_hook`, `paddle_fastest_hook` (specs `banjo_swim_{session,paddles,dive}.toml`); the three paddles share `paddle_step` and `BanjoPaddle`, and the TU's copies of the dive session (modes, start, end, exit wrapper) carry their aliases on `swim_underwater::{set_swim_modes, enter_dive_session, leave_dive_session, session_exit}`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
