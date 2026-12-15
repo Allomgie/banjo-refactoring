@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 710, anonymous = 187, canonical = 468, cast_view = 18, kind_state = 7, layout = 3, local_data = 32, private = 1912, shared = 178 }
+counts = { alias = 710, anonymous = 187, canonical = 471, cast_view = 18, kind_state = 7, layout = 3, local_data = 32, private = 1911, shared = 176 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2325,7 +2325,7 @@ local = [
   { file = "src/overlays/ch/jigsaw/bitcont.c", line = 17, name = "JigsawActor", kind = "struct", size = 0x78, class = "shared", group = "bitcont.c:JigsawActor", module = "bt_game::collectibles::jiggy::bits", basis = "same layout in 4 TUs" },
   { file = "src/overlays/ch/jigsaw/bitcont.c", line = 26, name = "JigsawBitCounter", kind = "struct", size = 0x26, class = "private", module = "bt_game::collectibles::jiggy::bits", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/jigsaw/bitcont.c", line = 30, name = "JigsawBitThreshold", kind = "struct", size = 0x10, class = "private", module = "bt_game::collectibles::jiggy::bits", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/jigsaw/bitcont.c", line = 37, name = "JigsawBitSettings", kind = "struct", size = 0x10, class = "shared", group = "bitcont.c:JigsawBitSettings", module = "bt_game::collectibles::jiggy::bits", basis = "same layout in 2 TUs" },
+  { file = "src/overlays/ch/jigsaw/bitcont.c", line = 37, name = "JigsawBitSettings", kind = "struct", size = 0x10, class = "private", module = "bt_game::collectibles::jiggy::bits", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/jigsaw/collect.c", line = 6, name = "JigsawCollectionState", kind = "struct", size = 0x14, class = "private", module = "bt_game::collectibles::jiggy::collect", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/jigsaw/collect.c", line = 15, name = "JiggyCollectFlags", kind = "struct", size = 0x74, class = "private", module = "bt_game::collectibles::jiggy::collect", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/jigsaw/collect.c", line = 20, name = "JigState", kind = "struct", size = 0x74, class = "alias", of = "Actor", module = "bt_game::collectibles::jiggy::collect", basis = "types.toml" },
@@ -2820,9 +2820,9 @@ local = [
   { file = "src/overlays/fx/rain.c", line = 25, name = "RainSystem", kind = "struct", size = 0x28, class = "alias", of = "RainSystem", module = "bt_render::particles::weather::rain", basis = "types.toml" },
   { file = "src/overlays/fx/rain.c", line = 44, name = "RainState61", kind = "struct", size = 0x48, class = "alias", of = "RainSystem", module = "bt_render::particles::weather::rain", basis = "types.toml" },
   { file = "src/overlays/fx/rain.c", line = 58, name = "FxRain", kind = "struct", size = 0x34, class = "canonical", of = "RainSystem", module = "bt_render::particles::weather::rain", basis = "types.toml" },
-  { file = "src/overlays/fx/step.c", line = 11, name = "FxStepState", kind = "struct", size = 0x27, class = "private", module = "bt_game::subsystems::effects::footsteps", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/fx/step.c", line = 20, name = "StepEffect", kind = "struct", size = 0x18, class = "private", module = "bt_game::subsystems::effects::footsteps", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/fx/step.c", line = 32, name = "StepSoundRecord", kind = "struct", size = 0x10, class = "shared", group = "bitcont.c:JigsawBitSettings", module = "bt_game::subsystems::effects::footsteps", basis = "same layout in 2 TUs" },
+  { file = "src/overlays/fx/step.c", line = 11, name = "FxStepState", kind = "struct", size = 0x27, class = "canonical", of = "StepSounds", module = "bt_game::subsystems::effects::footsteps", basis = "types.toml" },
+  { file = "src/overlays/fx/step.c", line = 20, name = "StepEffect", kind = "struct", size = 0x18, class = "canonical", of = "PairedStepRow", module = "bt_game::subsystems::effects::footsteps", basis = "types.toml" },
+  { file = "src/overlays/fx/step.c", line = 32, name = "StepSoundRecord", kind = "struct", size = 0x10, class = "canonical", of = "SingleStepRow", module = "bt_game::subsystems::effects::footsteps", basis = "types.toml" },
   { file = "src/overlays/gc/boundDll.c", line = 5, name = "BoundS", kind = "struct", size = 0xE4, class = "private", module = "bt_game::world::spatial::zone_bounds", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/boundDll.c", line = 11, name = "BoundItemProperties", kind = "struct", size = 0x16, class = "private", module = "bt_game::world::spatial::zone_bounds", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/boundDll.c", line = 22, name = "BoundNewRecord", kind = "struct", size = 0x1C, class = "private", module = "bt_game::world::spatial::zone_bounds", basis = "no evidence that it views a shared type" },

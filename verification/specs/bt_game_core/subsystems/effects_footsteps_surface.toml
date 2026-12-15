@@ -1,0 +1,169 @@
+# Harness specification for overlays/fx/step.c (docs/VERIFICATION.md section 4): the footstep sounds,
+# bt_game_core::subsystems::effects::footsteps (wave 4d, unit l5/footsteps, plan l5/footsteps.md).
+#
+# The surface lookup answers any value (the second specification of the unit): what the steps pass to the hook and what the tables lack.
+#
+# The record (0x28 bytes, StepSounds) is the object the entries take; its two hooks are callback stubs (I19: `hook_step` at
+# +0x14 and `hook_splash` at +0x1C, logged with the record, the surface and the hook's argument). Entries that run no hook take a
+# layout whose hook words are plain words; the two setters take one whose hooks are functions (I21). The sources, the sound
+# calls, the surface lookup and the random draw are stubs. The two tables (D_80800830_fxstep, 26 rows of 0x18 bytes, and
+# D_80800AA0_fxstep, 23 rows of 0x10 bytes) are ROM content of the overlay: state blocks set in every case; their values are never
+# written in this repository. The vector copy and clear (func_800EE7F8, func_800EFD24) run for real. The record of entry 1 is a
+# block of the served heap.
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::subsystems::effects::footsteps"
+tu = "overlays/fx/step.c"
+overlay = "fxstep"
+verification = "snapshot"
+callees = "tu"
+cases = 1500
+
+[[layout]]
+name = "StepRecord"
+size = 0x28
+fields = [
+  { offset = 0x0, type = "u32", name = "ground", range = "any", special = [0, 1, 0x21, 0x400, 0xffffffff, 0x80000000] },
+  { offset = 0x4, type = "f32", name = "position_x", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "position_y", range = [0.0, 100.0], special = [0.0, -0.0, 100.0, 40.0, 1.0] },
+  { offset = 0xc, type = "f32", name = "position_z", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "water_level", range = [0.0, 200.0], special = [0.0, -0.0, 100.0, 100.5, 159.5, 160.0, 160.5, 40.0, 40.5, 99.5, 1.0, 59.5, 60.0, 61.0, 0.5] },
+  { offset = 0x14, type = "callback", name = "on_step", callee = "hook_step", nullable = true },
+  { offset = 0x18, type = "i32", name = "step_argument", range = "any", special = [0, 1, -1, 7] },
+  { offset = 0x1c, type = "callback", name = "on_splash", callee = "hook_splash", nullable = true },
+  { offset = 0x20, type = "i32", name = "splash_argument", range = "any", special = [0, 1, -1, 7] },
+  { offset = 0x24, type = "u8", name = "source_a", special = [0, 1, 5, 127, 128, 255] },
+  { offset = 0x25, type = "u8", name = "source_b", special = [0, 1, 6, 127, 128, 255] },
+  { offset = 0x26, type = "u8", name = "foot", special = [0, 1, 2, 3, 255] },
+  { offset = 0x27, type = "u8", name = "enabled", special = [0, 1, 2, 255] },
+]
+
+[[layout]]
+name = "StepRecordPlain"
+size = 0x28
+fields = [
+  { offset = 0x0, type = "u32", name = "ground", range = "any", special = [0, 1, 0x21, 0x400, 0xffffffff, 0x80000000] },
+  { offset = 0x4, type = "f32", name = "position_x", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "position_y", range = [0.0, 100.0], special = [0.0, -0.0, 100.0, 40.0, 1.0] },
+  { offset = 0xc, type = "f32", name = "position_z", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x10, type = "f32", name = "water_level", range = [0.0, 200.0], special = [0.0, -0.0, 100.0, 100.5, 159.5, 160.0, 160.5, 40.0, 40.5, 99.5, 1.0, 59.5, 60.0, 61.0, 0.5] },
+  { offset = 0x14, type = "u32", name = "on_step_word", range = "any", special = [0, 1] },
+  { offset = 0x18, type = "i32", name = "step_argument", range = "any", special = [0, 1, -1, 7] },
+  { offset = 0x1c, type = "u32", name = "on_splash_word", range = "any", special = [0, 1] },
+  { offset = 0x20, type = "i32", name = "splash_argument", range = "any", special = [0, 1, -1, 7] },
+  { offset = 0x24, type = "u8", name = "source_a", special = [0, 1, 5, 127, 128, 255] },
+  { offset = 0x25, type = "u8", name = "source_b", special = [0, 1, 6, 127, 128, 255] },
+  { offset = 0x26, type = "u8", name = "foot", special = [0, 1, 2, 3, 255] },
+  { offset = 0x27, type = "u8", name = "enabled", special = [0, 1, 2, 255] },
+]
+
+# The position entry 14 takes (a pointer to three floats).
+[[layout]]
+name = "PositionBlock"
+size = 0xc
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+]
+
+# D_80800830_fxstep: 26 rows of 0x18 bytes (ROM content, never written here), set in every case.
+[[layout]]
+name = "PairedRow"
+size = 0x18
+fields = [
+  { offset = 0x0, type = "i16", name = "surface", range = [-2.0, 7.0], special = [0, 1, 2, 3, 4, 5, 6, -1] },
+  { offset = 0x2, type = "i16", name = "first", range = [-100.0, 3000.0], special = [0, 1, -1, 32767, -32768, 300] },
+  { offset = 0x4, type = "i16", name = "second", range = [-100.0, 3000.0], special = [0, 1, -1, 32767, -32768, 301] },
+  { offset = 0x8, type = "f32", name = "low", range = [0.25, 2.5], special = [0.0, -0.0, 1.0, 0.5] },
+  { offset = 0xc, type = "f32", name = "high", range = [0.25, 2.5], special = [0.0, -0.0, 1.0, 2.0] },
+  { offset = 0x10, type = "f32", name = "range", range = [0.0, 1.0], special = [0.0, -0.0, 0.5, 0.25] },
+  { offset = 0x14, type = "i16", name = "volume", range = [-100.0, 30000.0], special = [0, 1, -1, 1000, 32767, -32768, 255, 2000] },
+]
+
+# D_80800AA0_fxstep: 23 rows of 0x10 bytes (ROM content, never written here), set in every case.
+[[layout]]
+name = "SingleRow"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "i16", name = "surface", range = [-2.0, 7.0], special = [0, 1, 2, 3, 4, 5, 6, -1] },
+  { offset = 0x2, type = "i16", name = "sound", range = [-100.0, 3000.0], special = [0, 1, -1, 32767, -32768, 300] },
+  { offset = 0x4, type = "f32", name = "pitch", range = [0.25, 2.5], special = [0.0, -0.0, 1.0, 0.5] },
+  { offset = 0x8, type = "f32", name = "pitch_range", range = [0.0, 1.0], special = [0.0, -0.0, 0.5, 0.25] },
+  { offset = 0xc, type = "i16", name = "volume", range = [-100.0, 30000.0], special = [0, 1, -1, 1000, 32767, -32768, 255, 2000] },
+]
+
+[heap]
+alloc = "heap_alloc"
+free = "heap_free"
+
+[[state]]
+name = "paired"
+global = "D_80800830_fxstep"
+layout = "PairedRow"
+count = 26
+
+[[state]]
+name = "single"
+global = "D_80800AA0_fxstep"
+layout = "SingleRow"
+count = 23
+
+[[function]]
+original = "func_80800000_fxstep"
+rust = "step_surface"
+returns = "i32"
+stubs = [
+  { callee = "func_800C84B0", args = ["i32", "i32"], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "sounds", type = "StepRecordPlain*" },
+]
+notes = "The surface: 4 for water just above the feet, 0 without ground, else the surface lookup's answer (any value)."
+
+[[function]]
+original = "func_80800344_fxstep"
+rust = "step_first"
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800C35E8", args = ["u8", "f32[3]"] },
+  { callee = "func_800C301C", args = ["u8", "i32"] },
+  { callee = "func_800C31DC", args = ["u8", "f32"] },
+  { callee = "func_800C3058", args = ["u8", "u32"] },
+  { callee = "func_800C3BDC", args = ["u8"] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", values = [0.015, -0.0375, 0.0625, 0.5] },
+  { callee = "func_800C84B0", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "hook_step", args = ["ptr", "i32", "i32"], callback = true },
+  { callee = "hook_splash", args = ["ptr", "i32", "i32"], callback = true },
+]
+inputs = [
+  { name = "sounds", type = "StepRecord*" },
+  { name = "pitch_offset", type = "f32", range = [-3.0, 3.0], special = [0.0, -0.0, 1.0, 0.5, -0.5, 2.0, 0.25] },
+  { name = "volume_scale", type = "f32", range = [-3.0, 3.0], special = [0.0, -0.0, 1.0, 0.5, 2.0, 0.001, 1000000.0, 3000000.0, 100000.0, -1.0, -2.5, 1.0e30, -3000000.0, 0.0001, 70000.0] },
+  { name = "play", type = "i32", range = [0, 2], special = [0, 1, 2, -1] },
+]
+notes = "The surface (any value), the table's sound when asked to play, then the hook with the record, the surface and its argument."
+
+[[function]]
+original = "func_808003B4_fxstep"
+rust = "step_second"
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800C35E8", args = ["u8", "f32[3]"] },
+  { callee = "func_800C301C", args = ["u8", "i32"] },
+  { callee = "func_800C31DC", args = ["u8", "f32"] },
+  { callee = "func_800C3058", args = ["u8", "u32"] },
+  { callee = "func_800C3BDC", args = ["u8"] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", values = [0.015, -0.0375, 0.0625, 0.5] },
+  { callee = "func_800C84B0", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "hook_step", args = ["ptr", "i32", "i32"], callback = true },
+  { callee = "hook_splash", args = ["ptr", "i32", "i32"], callback = true },
+]
+inputs = [
+  { name = "sounds", type = "StepRecord*" },
+  { name = "pitch_offset", type = "f32", range = [-3.0, 3.0], special = [0.0, -0.0, 1.0, 0.5, -0.5, 2.0, 0.25] },
+  { name = "volume_scale", type = "f32", range = [-3.0, 3.0], special = [0.0, -0.0, 1.0, 0.5, 2.0, 0.001, 1000000.0, 3000000.0, 100000.0, -1.0, -2.5, 1.0e30, -3000000.0, 0.0001, 70000.0] },
+  { name = "play", type = "i32", range = [0, 2], special = [0, 1, 2, -1] },
+]
+notes = "The surface (any value), the table's sound when asked to play, then the hook with the record, the surface and its argument."

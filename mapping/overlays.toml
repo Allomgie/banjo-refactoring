@@ -16969,10 +16969,10 @@ summary = "Footstep sound object: allocates two alternating sound sources (left/
 confidence = "high"
 evidence = "Callers core2/1E7BFA0.c (player footsteps: ep0-5, 10-13), core2/1EDDC40.c (actor floor info, ep15), ch/intro/char.c (ep15). Callees sfx sources core2/1E9A960 (C2E04 alloc, C330C, C3418, C301C id, C31DC pitch, C3058 volume, C35E8 position, C3584 range, C3BDC play, C2FDC free), func_800C84B0 surface type (core2/1EA1DA0), RNG 1EB5980. Tables D_80800830 (two sounds per surface, pitch range, volume) and D_80800AA0."
 merge_with = ["core2/1E7BFA0.c", "core2/1EDDC40.c"]
-rust_notes = "Surface type -> enum Surface; tables -> const [(Surface, SfxId, SfxId, pitch_lo, pitch_hi, spread, volume)]. Two voices + toggle -> struct Footsteps { voices: [SfxSource;2], next: usize }. Callbacks at +0x14/+0x1C -> Option<Box<dyn FnMut(Surface)>>."
+rust_notes = "Surface type -> enum Surface; tables -> const [(Surface, SfxId, SfxId, pitch_lo, pitch_hi, spread, volume)]. Two voices + toggle -> struct Footsteps { voices: [SfxSource;2], next: usize }. Callbacks at +0x14/+0x1C -> Option<Box<dyn FnMut(Surface)>>. Ported (wave 4d, l5/footsteps) as bt_game::subsystems::effects::footsteps: the record is StepSounds<W> (0x28 bytes: ground flags, position, water level, two hooks with arguments, two sources, foot, switch; the hooks are plain fn pointers taking the world and the record), the steps are free functions over the narrow StepServices (one method per original callee, the two ROM tables handed out as rows), the EffectsWorld methods of the root forward to them."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

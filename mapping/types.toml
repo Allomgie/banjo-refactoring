@@ -35758,3 +35758,125 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "The stage word of the drone's fall to death (scratch word 0 at +0x190): 0 start, 1 falling, 2 dead (the death is triggered when the stage is set to dead)."
+
+# l5/footsteps (wave 4d): the footstep sounds, bt_game::subsystems::effects::footsteps.
+
+[[type]]
+name = "StepSounds"
+module = "bt_game::subsystems::effects::footsteps"
+kind = "struct"
+size = 0x28
+origin = ["src/overlays/fx/step.c:FxStepState"]
+source = "porter"
+confidence = "medium"
+summary = "The footstep sounds of one walker (the record of fx/step, 0x28 bytes on the heap), generic over the world: the ground's collision flags (+0), the position (+4, three floats), the water's level (+0x10), the first hook and its argument (+0x14, +0x18), the second hook and its argument (+0x1C, +0x20), the two sound sources (+0x24, +0x25, the first for the first foot), the foot (+0x26, not 0: the first foot) and the switch that lets the steps play (+0x27). The decomp's FxStepState ends at +0x27 and views the same bytes."
+
+[[type.field]]
+name = "ground"
+offset = 0x0
+
+[[type.field]]
+name = "position"
+offset = 0x4
+
+[[type.field]]
+name = "water_level"
+offset = 0x10
+
+[[type.field]]
+name = "on_step"
+offset = 0x14
+
+[[type.field]]
+name = "on_step_argument"
+offset = 0x18
+
+[[type.field]]
+name = "on_splash"
+offset = 0x1C
+
+[[type.field]]
+name = "on_splash_argument"
+offset = 0x20
+
+[[type.field]]
+name = "sources"
+offset = 0x24
+
+[[type.field]]
+name = "foot"
+offset = 0x26
+
+[[type.field]]
+name = "enabled"
+offset = 0x27
+
+[[type]]
+name = "PairedStepRow"
+module = "bt_game::subsystems::effects::footsteps"
+kind = "struct"
+size = 0x18
+origin = ["src/overlays/fx/step.c:StepEffect"]
+source = "porter"
+confidence = "medium"
+summary = "A row of the paired step table (D_80800830_fxstep, ROM content, 0x18 bytes; the last row has surface 0): the surface (+0), the sound of the first and of the second foot (+2, +4), the pitch of each (+8, +0xC), the pitch range (+0x10) and the volume (+0x14)."
+
+[[type.field]]
+name = "surface"
+offset = 0x0
+
+[[type.field]]
+name = "sounds"
+offset = 0x2
+
+[[type.field]]
+name = "pitches"
+offset = 0x8
+
+[[type.field]]
+name = "pitch_range"
+offset = 0x10
+
+[[type.field]]
+name = "volume"
+offset = 0x14
+
+[[type]]
+name = "SingleStepRow"
+module = "bt_game::subsystems::effects::footsteps"
+kind = "struct"
+size = 0x10
+origin = ["src/overlays/fx/step.c:StepSoundRecord"]
+source = "porter"
+confidence = "medium"
+summary = "A row of the single step table (D_80800AA0_fxstep, ROM content, 0x10 bytes; the last row has surface 0): the surface (+0), the sound (+2), the pitch (+4), the pitch range (+8) and the volume (+0xC)."
+
+[[type.field]]
+name = "surface"
+offset = 0x0
+
+[[type.field]]
+name = "sound"
+offset = 0x2
+
+[[type.field]]
+name = "pitch"
+offset = 0x4
+
+[[type.field]]
+name = "pitch_range"
+offset = 0x8
+
+[[type.field]]
+name = "volume"
+offset = 0xC
+
+[[type]]
+name = "StepSurface"
+module = "bt_game::subsystems::effects::footsteps"
+kind = "struct"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The surface a step lands on, as the original's integer: 0 for none, 4 for water, any other value a surface type of the collision flags (func_800C84B0)."
