@@ -35724,3 +35724,14 @@ origin = []
 source = "porter"
 confidence = "medium"
 summary = "The pointer func_80100094(actor, 0) hands out for the gold hoard's block 0, as the world names it."
+
+[[type]]
+name = "TreadAnimations"
+module = "bt_game::actors::player::states::swim"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/bs/swim.c:D_80800B90_bsswim"]
+source = "porter"
+confidence = "high"
+summary = "The ROM table of the treading's ten animations (`D_80800B90_bsswim`, ten halfwords): the world supplies it through `SwimTablesWorld`, no value is in the code (D-11, R-1.10)."
