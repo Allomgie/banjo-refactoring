@@ -1,0 +1,113 @@
+# Harness specification for overlays/idgoldhorde.c (docs/VERIFICATION.md section 4): the gold hoard,
+# bt_game_core::world::mesh_fx::gold_hoard (wave 4d, unit l6/furnace_fire, plan l6/furnace_fire.md).
+#
+# The hoard's block 0 (0xC bytes: the mesh id, the vertex count, the counter, the target and the chance) is the object
+# `func_80100094` hands out (a stub). The update draws from the primary random stream (D_8012C7F0; func_800DC0C0 and func_800DC128
+# run for real) and walks the mesh group through `_glid_entrypoint_3` (a stub, logged with the callback's address and the marker; it
+# does not call back: the callback is its own entry). The chance is drawn around the first draw by the seed's specials.
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::gold_hoard"
+tu = "overlays/idgoldhorde.c"
+overlays = ["chidgoldhorde"]
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[layout]]
+name = "HoardBlock"
+size = 0xc
+fields = [
+  { offset = 0x0, type = "i16", name = "mesh", range = [0.0, 100.0], special = [0, 1, 18, -1] },
+  { offset = 0x2, type = "i16", name = "vertex_count", range = [0.0, 40.0], special = [0, 1, 2, 40] },
+  { offset = 0x4, type = "i16", name = "counter", range = [-2.0, 5.0], special = [0, 1, -1, 0x7fff, -32768] },
+  { offset = 0x6, type = "i16", name = "target", range = [-2.0, 5.0], special = [0, 1, -1, 0x7fff, -32768] },
+  { offset = 0x8, type = "f32", name = "chance", range = [0.0, 1.0], special = [0.0, 1.0, 0.5, 0.25, 0.75, 0.999, 0.001] },
+]
+
+[[layout]]
+name = "HoardActor"
+size = 0xa0
+fields = [
+  { offset = 0x0, type = "u32", name = "marker", range = "any", special = [0, 1, 0x80132ed0, 0xffffffff] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, -0.0, 360.0, 180.0, 90.0, 720.0] },
+  { offset = 0x64, type = "u32", name = "flags", range = "any", special = [0, 0x10000, 0xffffffff, 0xfffeffff] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = "any", special = [0, 0x80, 0xff80, 0x4000, 0x7f80, 0xffffffff, 0x1234] },
+]
+
+[[layout]]
+name = "HoardOther"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u32", name = "marker", range = "any", special = [0, 1, 0x80132ed0] },
+]
+
+[[state]]
+name = "primary.seed"
+global = "D_8012C7F0"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[rom]]
+name = "ONE_BITS"
+global = "D_8011B9A0"
+type = "u32"
+
+[[rom]]
+name = "MANTISSA_MASK"
+global = "D_8011B9A4"
+type = "u32"
+
+[[function]]
+original = "chidgoldhorde_entrypoint_0"
+rust = "gold_hoard_entry"
+returns = "ptr"
+inputs = [
+]
+notes = "The descriptor's address."
+
+[[function]]
+original = "func_8080000C_chidgoldhorde"
+rust = "gold_hoard_first_update"
+b10 = "the yaw times 1/360 is subnormal for a yaw just above the smallest normal float (a draw of the oracle); the console flushes it to zero, the host keeps it (B-10, docs/DEVIATIONS.md section 5). Unreachable in the game: the yaw of a placed actor is a multiple of a degree."
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "HoardBlock*" },
+  { callee = "func_800BEA88", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "_glidmake_entrypoint_3", args = ["u32", "i32"], returns = "i16", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "HoardActor*" },
+]
+notes = "The first update: the mesh id is the instance number, its vertices are counted, the chance is the yaw over 360 and the actor is hidden."
+
+[[function]]
+original = "chidgoldhorde_entrypoint_1"
+rust = "gold_hoard_vertex"
+allow = ["func_800EE88C", "func_800EF04C"]
+stubs = [
+  { callee = "func_80106790", args = ["u32"], returns = "ptr", object = "HoardOther*" },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "HoardBlock*" },
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "i32"] },
+]
+inputs = [
+  { name = "vertex", type = "buffer", size = 16 },
+  { name = "unused", type = "i32", special = [0, 1] },
+  { name = "marker", type = "u32", range = "any", special = [0, 1, 0x80132ed0, 0xffffffff] },
+  { name = "normal", type = "buffer", size = 4 },
+]
+notes = "The callback of the walk: the counter of the marker's actor goes up (a halfword); at the target a sparkle of kind 9 appears at the vertex, moved along its normal."
+
+[[function]]
+original = "func_8080015C_chidgoldhorde"
+rust = "gold_hoard_update"
+allow = ["func_800DC0C0", "func_800DC128", "func_800DC090", "func_800F13C4", "func_800F10B4"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "HoardBlock*" },
+  { callee = "func_800BEA88", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "_glid_entrypoint_3", args = ["u32", "i32", "u32", "u32"] },
+]
+inputs = [
+  { name = "actor", type = "HoardActor*" },
+]
+notes = "A walk starts when the draw is below the chance: the counter is reset, a random vertex is the target, and the mesh group is walked (a stub)."

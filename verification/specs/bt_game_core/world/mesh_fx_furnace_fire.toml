@@ -1,0 +1,446 @@
+# Harness specification for overlays/ch/boiler/id.c (docs/VERIFICATION.md section 4): the furnace fire,
+# bt_game_core::world::mesh_fx::furnace_fire (wave 4d, unit l6/furnace_fire, plan l6/furnace_fire.md).
+#
+# The descriptor getter, the update, the message and removal hooks, the three wave advances, the four kernels with their per-vertex functions, the boss's heat and cool, the idle function, the link to the boss and the row of settings.
+#
+# The furnace's block 0 (0x68 bytes: three waves, the heat, three amounts, the map and the link) is the object `func_80100094` hands
+# out (a stub); the link functions are stubs logged with the address inside it. The rows of settings (D_80800D00_chboilerid, three
+# rows of 15 halfwords) and the fire colour (D_80800DFC_chboilerid) are ROM content of the overlay: state blocks set in every case;
+# their values are never written in this repository. The waves (mlwave), the colour, vector and trigonometry functions, the frame
+# time (D_8012C760) and the countdown run for real. The kernels run over a mesh group through `_glid_entrypoint_0` (a stub, logged
+# with the kernel's address and the marker; it does not call back).
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::furnace_fire"
+tu = "overlays/ch/boiler/id.c"
+overlays = ["chboilerid", "mlwave"]
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[layout]]
+name = "FurnaceBlock"
+size = 0x68
+fields = [
+  { offset = 0x0, type = "f32", name = "glow_phase", range = [-1200.0, 1200.0], special = [0.0, -0.0, 25.0, 75.0, -25.0, -75.0, 100.0] },
+  { offset = 0x4, type = "f32", name = "glow_radians_per_unit", range = [0.0, 0.2], special = [0.0, 0.062831853, 0.012566371] },
+  { offset = 0x8, type = "f32", name = "glow_period", range = [1.0, 600.0], special = [100.0, 200.0, 500.0, 300.0, 0.0] },
+  { offset = 0xc, type = "f32", name = "glow_speed", range = [-300.0, 300.0], special = [0.0, -0.0, 15.0, 30.0] },
+  { offset = 0x10, type = "f32", name = "glow_target_speed", range = [-300.0, 300.0], special = [0.0, 15.0, 30.0, 300.0] },
+  { offset = 0x14, type = "f32", name = "glow_acceleration", range = [0.0, 500.0], special = [100.0, 0.0] },
+  { offset = 0x18, type = "f32", name = "glow_fraction", range = [0.0, 1.0], special = [0.0, 1.0, 0.25, 0.75, 0.5] },
+  { offset = 0x1c, type = "f32", name = "heat", range = [0.0, 1.6], special = [0.0, 1.5, 1.45, 1.4, 1.0, 0.5, 0.75, 1.49, 0.25, 0.0001] },
+  { offset = 0x20, type = "f32", name = "ripple_phase", range = [-1200.0, 1200.0], special = [0.0, -0.0, 25.0, 75.0, -25.0, -75.0, 100.0] },
+  { offset = 0x24, type = "f32", name = "ripple_radians_per_unit", range = [0.0, 0.2], special = [0.0, 0.062831853, 0.012566371] },
+  { offset = 0x28, type = "f32", name = "ripple_period", range = [1.0, 600.0], special = [100.0, 200.0, 500.0, 300.0, 0.0] },
+  { offset = 0x2c, type = "f32", name = "ripple_speed", range = [-300.0, 300.0], special = [0.0, -0.0, 15.0, 30.0] },
+  { offset = 0x30, type = "f32", name = "ripple_target_speed", range = [-300.0, 300.0], special = [0.0, 15.0, 30.0, 300.0] },
+  { offset = 0x34, type = "f32", name = "ripple_acceleration", range = [0.0, 500.0], special = [100.0, 0.0] },
+  { offset = 0x38, type = "f32", name = "ripple_fraction", range = [0.0, 1.0], special = [0.0, 1.0, 0.25, 0.75, 0.5] },
+  { offset = 0x3c, type = "f32", name = "height_phase", range = [-1200.0, 1200.0], special = [0.0, -0.0, 25.0, 75.0, -25.0, -75.0, 100.0] },
+  { offset = 0x40, type = "f32", name = "height_radians_per_unit", range = [0.0, 0.2], special = [0.0, 0.062831853, 0.012566371] },
+  { offset = 0x44, type = "f32", name = "height_period", range = [1.0, 600.0], special = [100.0, 200.0, 500.0, 300.0, 0.0] },
+  { offset = 0x48, type = "f32", name = "height_speed", range = [-300.0, 300.0], special = [0.0, -0.0, 15.0, 30.0] },
+  { offset = 0x4c, type = "f32", name = "height_target_speed", range = [-300.0, 300.0], special = [0.0, 15.0, 30.0, 300.0] },
+  { offset = 0x50, type = "f32", name = "height_acceleration", range = [0.0, 500.0], special = [100.0, 0.0] },
+  { offset = 0x54, type = "f32", name = "height_fraction", range = [0.0, 1.0], special = [0.0, 1.0, 0.25, 0.75, 0.5] },
+  { offset = 0x58, type = "i16", name = "texture_shift", range = [-200.0, 200.0], special = [0, 1, -1, 2, 100] },
+  { offset = 0x5a, type = "i16", name = "ripple_amplitude", range = [-300.0, 300.0], special = [0, 1, -1, 4, 100] },
+  { offset = 0x5c, type = "i16", name = "height_amplitude", range = [-300.0, 300.0], special = [0, 1, -1, 50, 100] },
+  { offset = 0x5e, type = "i16", name = "map", range = [-2.0, 400.0], special = [0xd1, 0xe7, 0, 1, -1, 0xd0, 0xd2, 0xe6, 0xe8, 0x7fff, -32768] },
+]
+
+# The actor the furnace fire runs on: the marker word, the position, the countdown, the loop sound's source, the territory word
+# (its bits 15 to 10 are the kind state: 1 off, 2 heating, 3 hot, 4 cooling).
+[[layout]]
+name = "FurnaceActor"
+size = 0xa0
+fields = [
+  { offset = 0x0, type = "u32", name = "marker", range = "any", special = [0, 1, 0x80132ed0, 0xffffffff] },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 3.0], special = [0.0, 0.01, 0.0166667, 0.5, 1.0, 0.25, 0.033333335, 0.05] },
+  { offset = 0x5f, type = "u8", name = "loop_sound", special = [0, 1, 5, 255] },
+  { offset = 0x70, type = "u32", name = "territory", range = "any", special = [0x0, 0x400, 0x800, 0xc00, 0x1000, 0x1400, 0x7c00, 0xfc00, 0x4ff, 0x8ff, 0xcff, 0x10ff, 0x400, 0x800, 0xc00, 0x1000, 0xffffffff, 0xffff03ff] },
+]
+
+# What `_subaddiefind_entrypoint_0` and `func_80106790` hand out: the first word is the marker.
+[[layout]]
+name = "FoundActor"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u32", name = "marker", range = "any", special = [0, 1, 0x80132ed0, 0xffffffff, 5] },
+]
+
+# D_80800D00_chboilerid: three rows of 15 halfwords of ROM content (never written here), set in every case.
+[[layout]]
+name = "FurnaceRows"
+size = 0x5a
+fields = [
+  { offset = 0x0, type = "i16", name = "r0_c0", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x2, type = "i16", name = "r0_c1", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x4, type = "i16", name = "r0_c2", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x6, type = "i16", name = "r0_c3", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x8, type = "i16", name = "r0_c4", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0xa, type = "i16", name = "r0_c5", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0xc, type = "i16", name = "r0_c6", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0xe, type = "i16", name = "r0_c7", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x10, type = "i16", name = "r0_c8", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x12, type = "i16", name = "r0_c9", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x14, type = "i16", name = "r0_c10", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x16, type = "i16", name = "r0_c11", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x18, type = "i16", name = "r0_c12", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x1a, type = "i16", name = "r0_c13", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x1c, type = "i16", name = "r0_c14", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x1e, type = "i16", name = "r1_c0", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x20, type = "i16", name = "r1_c1", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x22, type = "i16", name = "r1_c2", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x24, type = "i16", name = "r1_c3", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x26, type = "i16", name = "r1_c4", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x28, type = "i16", name = "r1_c5", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x2a, type = "i16", name = "r1_c6", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x2c, type = "i16", name = "r1_c7", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x2e, type = "i16", name = "r1_c8", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x30, type = "i16", name = "r1_c9", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x32, type = "i16", name = "r1_c10", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x34, type = "i16", name = "r1_c11", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x36, type = "i16", name = "r1_c12", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x38, type = "i16", name = "r1_c13", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x3a, type = "i16", name = "r1_c14", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x3c, type = "i16", name = "r2_c0", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x3e, type = "i16", name = "r2_c1", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x40, type = "i16", name = "r2_c2", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x42, type = "i16", name = "r2_c3", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x44, type = "i16", name = "r2_c4", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x46, type = "i16", name = "r2_c5", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x48, type = "i16", name = "r2_c6", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x4a, type = "i16", name = "r2_c7", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x4c, type = "i16", name = "r2_c8", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x4e, type = "i16", name = "r2_c9", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x50, type = "i16", name = "r2_c10", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x52, type = "i16", name = "r2_c11", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x54, type = "i16", name = "r2_c12", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x56, type = "i16", name = "r2_c13", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+  { offset = 0x58, type = "i16", name = "r2_c14", range = [-300.0, 600.0], special = [0, 1, -1, 100, 300] },
+
+]
+
+# D_80800DFC_chboilerid: the fire colour, ROM content.
+[[layout]]
+name = "FireColor"
+size = 4
+fields = [
+  { offset = 0, type = "u8", name = "r", special = [0, 255, 1] },
+  { offset = 1, type = "u8", name = "g", special = [0, 255, 1, 170] },
+  { offset = 2, type = "u8", name = "b", special = [0, 255, 1] },
+]
+
+[[state]]
+name = "settings"
+global = "D_80800D00_chboilerid"
+layout = "FurnaceRows"
+
+[[state]]
+name = "fire_color"
+global = "D_80800DFC_chboilerid"
+layout = "FireColor"
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.04, 0.5, 1.0, 6.5]
+
+[[function]]
+original = "chboilerid_entrypoint_0"
+rust = "furnace_fire_entry"
+returns = "ptr"
+inputs = [
+]
+notes = "The descriptor's address."
+
+[[function]]
+original = "func_80800128_chboilerid"
+rust = "furnace_update"
+traps = "float_to_int"
+allow = ["mlwave:*", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F15F8", "func_800F13F0", "func_800F0E00", "func_800F13C4", "func_800F10B4", "func_8001395C", "chboilerid_entrypoint_5", "func_80800CB0_chboilerid", "func_80800418_chboilerid", "func_80800440_chboilerid", "func_80800468_chboilerid", "func_80800998_chboilerid"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "FurnaceBlock*" },
+  { callee = "func_8010D254", args = [{ out = "f32[3]", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] }] },
+  { callee = "_subaddieaudioloop_entrypoint_4", args = ["ptr", "i32", "i32", "ptr"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6478", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F55FC", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"], returns = "i32", value = 2 },
+  { callee = "func_800BBCB8", args = ["f32[3]", "i32", "f32", "i32", "ptr"] },
+  { callee = "func_800C4AF0", args = ["f32[3]", "ptr"] },
+  { callee = "func_800DA3B8", args = ["i32", "i32"] },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "func_800CF494", args = [] },
+  { callee = "func_800BEA88", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "_glid_entrypoint_0", args = ["u32", "i32", "u32", "u32"] },
+]
+inputs = [
+  { name = "actor", type = "FurnaceActor*" },
+]
+notes = "The frame: the loop sound, the state's step (heating, hot with the burn, cooling), the three waves, the idle call and the four kernels over the mesh groups 0x3C to 0x3F (the groups asked again for each). The interrupt always answers 2 here (the burn); the variant specification draws the answer."
+
+[[function]]
+original = "func_808003AC_chboilerid"
+rust = "furnace_on_message"
+traps = "float_to_int"
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "FurnaceBlock*" },
+  { callee = "_subaddielink_entrypoint_3", args = ["ptr"] },
+]
+returns = "i32"
+inputs = [
+  { name = "actor", type = "FurnaceActor*" },
+  { name = "message", type = "i32", special = [0x95, 0, 0x94, 0x96, -1, 0x7fffffff] },
+  { name = "argument", type = "i32", special = [0, 1] },
+]
+notes = "The message 0x95 refreshes the link and answers 1; any other answers 0."
+
+[[function]]
+original = "func_808003EC_chboilerid"
+rust = "furnace_on_remove"
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "func_800CF494", args = [] },
+]
+inputs = [
+  { name = "actor", type = "u32", special = [0, 1] },
+]
+notes = "The heat's flag is cleared and the player leaves the water."
+
+[[function]]
+original = "func_80800418_chboilerid"
+rust = "advance_wave"
+traps = "float_to_int"
+b10 = "a wave field or a product of a wave field with a drawn amplitude or position near 1e-37 or smaller (the oracle's draws reach them): the product or the sum is subnormal, the console flushes it to zero, the host keeps it, so the stored phase or the ripple offset differs (B-10, docs/DEVIATIONS.md section 5). Unreachable in the game: the waves start at the settings' speeds and their fields stay far from the smallest normal float."
+allow = ["mlwave:*", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F15F8", "func_800F13F0", "func_800F0E00", "func_800F13C4", "func_800F10B4", "func_8001395C"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "FurnaceBlock*" },
+]
+inputs = [
+  { name = "actor", type = "FurnaceActor*" },
+]
+notes = "Advances the glow wave of the block by the frame's time step."
+
+[[function]]
+original = "func_80800440_chboilerid"
+rust = "advance_wave"
+traps = "float_to_int"
+b10 = "a wave field or a product of a wave field with a drawn amplitude or position near 1e-37 or smaller (the oracle's draws reach them): the product or the sum is subnormal, the console flushes it to zero, the host keeps it, so the stored phase or the ripple offset differs (B-10, docs/DEVIATIONS.md section 5). Unreachable in the game: the waves start at the settings' speeds and their fields stay far from the smallest normal float."
+allow = ["mlwave:*", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F15F8", "func_800F13F0", "func_800F0E00", "func_800F13C4", "func_800F10B4", "func_8001395C"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "FurnaceBlock*" },
+]
+inputs = [
+  { name = "actor", type = "FurnaceActor*" },
+]
+notes = "Advances the ripple wave of the block by the frame's time step."
+
+[[function]]
+original = "func_80800468_chboilerid"
+rust = "advance_wave"
+traps = "float_to_int"
+b10 = "a wave field or a product of a wave field with a drawn amplitude or position near 1e-37 or smaller (the oracle's draws reach them): the product or the sum is subnormal, the console flushes it to zero, the host keeps it, so the stored phase or the ripple offset differs (B-10, docs/DEVIATIONS.md section 5). Unreachable in the game: the waves start at the settings' speeds and their fields stay far from the smallest normal float."
+allow = ["mlwave:*", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F15F8", "func_800F13F0", "func_800F0E00", "func_800F13C4", "func_800F10B4", "func_8001395C"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "FurnaceBlock*" },
+]
+inputs = [
+  { name = "actor", type = "FurnaceActor*" },
+]
+notes = "Advances the height wave of the block by the frame's time step."
+
+[[function]]
+original = "chboilerid_entrypoint_1"
+rust = "furnace_run"
+allow = ["mlwave:*", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F15F8", "func_800F13F0", "func_800F0E00", "func_800F13C4", "func_800F10B4", "func_8001395C", "func_800EE88C", "func_800EEF94", "func_800F3320", "func_800F2FD0", "func_800136D0", "func_800138BC", "func_80013ABC", "func_80013AAC", "func_80013A7C", "sqrtf", "mlAbsF", "func_80800700_chboilerid", "func_8080079C_chboilerid", "func_8080084C_chboilerid", "func_80800918_chboilerid"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_80106790", args = ["u32"], returns = "ptr", object = "FoundActor*" },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "FurnaceBlock*" },
+]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+  { name = "src", type = "buffer", size = 128 },
+  { name = "dst", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "marker", type = "u32", range = "any", special = [0, 1, 0x80132ed0, 0xffffffff] },
+]
+notes = "The glow's kernel over a run of vertices: the actor of the marker, its block, the glow per vertex."
+
+[[function]]
+original = "chboilerid_entrypoint_2"
+rust = "furnace_run"
+allow = ["mlwave:*", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F15F8", "func_800F13F0", "func_800F0E00", "func_800F13C4", "func_800F10B4", "func_8001395C", "func_800EE88C", "func_800EEF94", "func_800F3320", "func_800F2FD0", "func_800136D0", "func_800138BC", "func_80013ABC", "func_80013AAC", "func_80013A7C", "sqrtf", "mlAbsF", "func_80800700_chboilerid", "func_8080079C_chboilerid", "func_8080084C_chboilerid", "func_80800918_chboilerid"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_80106790", args = ["u32"], returns = "ptr", object = "FoundActor*" },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "FurnaceBlock*" },
+]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+  { name = "src", type = "buffer", size = 128 },
+  { name = "dst", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "marker", type = "u32", range = "any", special = [0, 1, 0x80132ed0, 0xffffffff] },
+]
+notes = "The glow and the ripple per vertex."
+
+[[function]]
+original = "chboilerid_entrypoint_3"
+rust = "furnace_run"
+allow = ["mlwave:*", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F15F8", "func_800F13F0", "func_800F0E00", "func_800F13C4", "func_800F10B4", "func_8001395C", "func_800EE88C", "func_800EEF94", "func_800F3320", "func_800F2FD0", "func_800136D0", "func_800138BC", "func_80013ABC", "func_80013AAC", "func_80013A7C", "sqrtf", "mlAbsF", "func_80800700_chboilerid", "func_8080079C_chboilerid", "func_8080084C_chboilerid", "func_80800918_chboilerid"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_80106790", args = ["u32"], returns = "ptr", object = "FoundActor*" },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "FurnaceBlock*" },
+]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+  { name = "src", type = "buffer", size = 128 },
+  { name = "dst", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "marker", type = "u32", range = "any", special = [0, 1, 0x80132ed0, 0xffffffff] },
+]
+notes = "The ripple per vertex."
+
+[[function]]
+original = "chboilerid_entrypoint_4"
+rust = "furnace_run"
+allow = ["mlwave:*", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F15F8", "func_800F13F0", "func_800F0E00", "func_800F13C4", "func_800F10B4", "func_8001395C", "func_800EE88C", "func_800EEF94", "func_800F3320", "func_800F2FD0", "func_800136D0", "func_800138BC", "func_80013ABC", "func_80013AAC", "func_80013A7C", "sqrtf", "mlAbsF", "func_80800700_chboilerid", "func_8080079C_chboilerid", "func_8080084C_chboilerid", "func_80800918_chboilerid"]
+traps = "float_to_int"
+stubs = [
+  { callee = "func_80106790", args = ["u32"], returns = "ptr", object = "FoundActor*" },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "FurnaceBlock*" },
+]
+inputs = [
+  { name = "unused", type = "i32", special = [0, 1] },
+  { name = "src", type = "buffer", size = 128 },
+  { name = "dst", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "marker", type = "u32", range = "any", special = [0, 1, 0x80132ed0, 0xffffffff] },
+]
+notes = "The glow, the ripple and the height per vertex."
+
+[[function]]
+original = "func_80800700_chboilerid"
+rust = "glow_vertex"
+allow = ["mlwave:*", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F15F8", "func_800F13F0", "func_800F0E00", "func_800F13C4", "func_800F10B4", "func_8001395C", "func_800EE88C", "func_800EEF94", "func_800F3320", "func_800F2FD0", "func_800136D0", "func_800138BC", "func_80013ABC", "func_80013AAC", "func_80013A7C", "sqrtf", "mlAbsF"]
+traps = "float_to_int"
+inputs = [
+  { name = "src", type = "buffer", size = 16 },
+  { name = "dst", type = "buffer", size = 16 },
+  { name = "data", type = "FurnaceBlock*" },
+]
+notes = "The glow of one vertex: the colour blended towards the fire colour by the heat, scaled by the wave's pulse; the alpha stays."
+
+[[function]]
+original = "func_8080079C_chboilerid"
+rust = "ripple_vertex"
+allow = ["mlwave:*", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F15F8", "func_800F13F0", "func_800F0E00", "func_800F13C4", "func_800F10B4", "func_8001395C", "func_800EE88C", "func_800EEF94", "func_800F3320", "func_800F2FD0", "func_800136D0", "func_800138BC", "func_80013ABC", "func_80013AAC", "func_80013A7C", "sqrtf", "mlAbsF", "func_8080084C_chboilerid"]
+traps = "float_to_int"
+inputs = [
+  { name = "src", type = "buffer", size = 16 },
+  { name = "dst", type = "buffer", size = 16 },
+  { name = "data", type = "FurnaceBlock*" },
+]
+notes = "The ripple of one vertex: both texture coordinates move by the shift times the ripple."
+
+[[function]]
+original = "func_8080084C_chboilerid"
+rust = "ripple_at"
+b10 = "a wave field or a product of a wave field with a drawn amplitude or position near 1e-37 or smaller (the oracle's draws reach them): the product or the sum is subnormal, the console flushes it to zero, the host keeps it, so the stored phase or the ripple offset differs (B-10, docs/DEVIATIONS.md section 5). Unreachable in the game: the waves start at the settings' speeds and their fields stay far from the smallest normal float."
+allow = ["mlwave:*", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F15F8", "func_800F13F0", "func_800F0E00", "func_800F13C4", "func_800F10B4", "func_8001395C", "func_800EE88C", "func_800EEF94", "func_800F3320", "func_800F2FD0", "func_800136D0", "func_800138BC", "func_80013ABC", "func_80013AAC", "func_80013A7C", "sqrtf", "mlAbsF"]
+traps = "float_to_int"
+inputs = [
+  { name = "data", type = "FurnaceBlock*" },
+  { name = "src", type = "buffer", size = 16 },
+  { name = "offset", type = "buffer", size = 8 },
+]
+notes = "How far the ripple moves a vertex along x and z (two floats out)."
+
+[[function]]
+original = "func_80800918_chboilerid"
+rust = "height_vertex"
+allow = ["mlwave:*", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F15F8", "func_800F13F0", "func_800F0E00", "func_800F13C4", "func_800F10B4", "func_8001395C", "func_800EE88C", "func_800EEF94", "func_800F3320", "func_800F2FD0", "func_800136D0", "func_800138BC", "func_80013ABC", "func_80013AAC", "func_80013A7C", "sqrtf", "mlAbsF"]
+traps = "float_to_int"
+inputs = [
+  { name = "src", type = "buffer", size = 16 },
+  { name = "dst", type = "buffer", size = 16 },
+  { name = "data", type = "FurnaceBlock*" },
+]
+notes = "The height of one vertex: the height wave sampled at its distance, added to its height."
+
+[[function]]
+original = "func_80800998_chboilerid"
+rust = "furnace_idle"
+inputs = [
+  { name = "actor", type = "u32", special = [0, 1] },
+]
+notes = "Nothing."
+
+[[function]]
+original = "chboilerid_entrypoint_5"
+rust = "cool_furnace"
+traps = "float_to_int"
+allow = ["func_80800CB0_chboilerid", "mlwave:*"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "FurnaceBlock*" },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "FurnaceActor*" },
+]
+notes = "The boss cools the furnace: unless off or cooling, the three waves aim at their cooling targets."
+
+[[function]]
+original = "chboilerid_entrypoint_6"
+rust = "heat_furnace"
+traps = "float_to_int"
+allow = ["func_80800CB0_chboilerid", "mlwave:*"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "FurnaceBlock*" },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800DA3B8", args = ["i32", "i32"] },
+  { callee = "func_800CF2D4", args = ["i32"] },
+]
+inputs = [
+  { name = "actor", type = "FurnaceActor*" },
+  { name = "duration", type = "f32", range = [0.0, 60.0], special = [0.0, 1.0, 12.5] },
+]
+notes = "The boss heats the furnace for a duration: the timer is set; unless heating or hot, the waves aim at their heating targets."
+
+[[function]]
+original = "func_80800C48_chboilerid"
+rust = "link_boss"
+traps = "float_to_int"
+returns = "i32"
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "FurnaceBlock*" },
+  { callee = "_subaddiefind_entrypoint_0", args = ["f32[3]", "i32", "i32", "i32"], returns = "ptr", object = { type = "FoundActor*", nullable = true } },
+  { callee = "_subaddielink_entrypoint_0", args = ["ptr"] },
+  { callee = "_subaddielink_entrypoint_1", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "actor", type = "FurnaceActor*" },
+]
+notes = "Links the furnace to the boiler boss (actor 0x118 near it) when there is one, else clears the link; answers whether it found one."
+
+[[function]]
+original = "func_80800CB0_chboilerid"
+rust = "settings_row"
+returns = "i32"
+inputs = [
+  { name = "data", type = "FurnaceBlock*" },
+]
+notes = "The row of the settings by the map: 0xD1 is 0, 0xE7 is 1, any other is 2."

@@ -35568,3 +35568,159 @@ rust_type = "f32"
 meaning = "the pause countdown in seconds; set to 1.0 when the pause starts"
 confidence = "high"
 evidence = "id/glowa.c func_808000E8_idglowa and idglowa_entrypoint_4; compared against the original in the runner"
+
+# l6/furnace_fire (wave 4d): the furnace fire and the gold hoard, bt_game::world::mesh_fx::{furnace_fire, gold_hoard}.
+
+[[type]]
+name = "FurnaceFire"
+module = "bt_game::world::mesh_fx::furnace_fire"
+kind = "struct"
+size = 0x68
+origin = ["src/overlays/ch/boiler/id.c:BoilerWave1472"]
+aliases = ["src/overlays/ch/boiler/id.c:BoilerMotion1312"]
+source = "decomp"
+confidence = "medium"
+summary = "The block 0 of the furnace fire (0x68 bytes with the link at +0x60), in offset order: the glow wave (+0, a bt_core::math::wave::Wave of 0x1C bytes), the heat (+0x1C, 0 to 1.5), the ripple wave (+0x20), the height wave (+0x3C), the texture shift (s16 at +0x58), the ripple's amplitude (+0x5A), the height's amplitude (+0x5C) and the map (+0x5E, the low half of the word at +0x5C that the settings row reads). The link (+0x60, the kit's TrackedActor) stays the world's. The decomp's two views BoilerWave1472 (the height wave and its amplitude) and BoilerMotion1312 (the ripple's wave fields and amplitude) are parts of it."
+
+[[type.field]]
+name = "glow_wave"
+offset = 0x0
+
+[[type.field]]
+name = "heat"
+offset = 0x1C
+
+[[type.field]]
+name = "ripple_wave"
+offset = 0x20
+
+[[type.field]]
+name = "height_wave"
+offset = 0x3C
+
+[[type.field]]
+name = "texture_shift"
+offset = 0x58
+
+[[type.field]]
+name = "ripple_amplitude"
+offset = 0x5A
+
+[[type.field]]
+name = "height_amplitude"
+offset = 0x5C
+
+[[type.field]]
+name = "map"
+offset = 0x5E
+
+[[type]]
+name = "FurnaceSettings"
+module = "bt_game::world::mesh_fx::furnace_fire"
+kind = "struct"
+size = 0x1E
+origin = ["src/overlays/ch/boiler/id.c:BoilerSettings29"]
+source = "decomp"
+confidence = "medium"
+summary = "A row of the furnace's settings (D_80800D00_chboilerid, ROM content, three rows: the boiler's map, the Inferno's, any other), 15 halfwords: for each of the glow, height and ripple waves four (the first speed, the cooling target and acceleration, the heating target and acceleration), then the ripple's amplitude, the texture shift and the height's amplitude."
+
+[[type]]
+name = "FurnaceTables"
+module = "bt_game::world::mesh_fx::furnace_fire"
+kind = "struct"
+size = 0x5E
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The ROM content of ch/boiler/id.c the world holds: the three rows of settings (D_80800D00_chboilerid) and the fire colour (D_80800DFC_chboilerid). No C struct groups them."
+
+[[type]]
+name = "FurnaceState"
+module = "bt_game::world::mesh_fx::furnace_fire"
+kind = "struct"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The furnace's kind state (six bits of the actor's territory word, as an AnimationIndex): 1 off, 2 heating, 3 hot, 4 cooling; other values have no branch in the update."
+
+[[type]]
+name = "FurnaceKernel"
+module = "bt_game::world::mesh_fx::furnace_fire"
+kind = "enum"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The four kernels the furnace runs over the map's mesh groups 0x3C to 0x3F (chboilerid_entrypoint_1 to _4): the glow; the glow and the ripple; the ripple; the glow, the ripple and the height."
+
+[[type]]
+name = "FurnaceWave"
+module = "bt_game::world::mesh_fx::furnace_fire"
+kind = "enum"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "One of the three waves of the furnace's block: the glow (+0), the ripple (+0x20) or the height (+0x3C) wave."
+
+[[type]]
+name = "FurnacePhase"
+module = "bt_game::world::mesh_fx::furnace_fire"
+kind = "enum"
+size = 0x1
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "Which columns of a settings row the furnace takes: the start's first speeds, the heating targets or the cooling targets."
+
+[[type]]
+name = "FurnaceBlock"
+module = "bt_game::world::mesh_fx::furnace_fire"
+kind = "struct"
+size = 0x8
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The pointer func_80100094(actor, 0) hands out for the furnace's block 0, as the world names it."
+
+[[type]]
+name = "GoldHoard"
+module = "bt_game::world::mesh_fx::gold_hoard"
+kind = "struct"
+size = 0xC
+origin = ["src/overlays/ch/idgoldhorde.c:GoldHordeState"]
+aliases = ["src/overlays/ch/idgoldhorde.c:GoldHordeSparkles"]
+source = "decomp"
+confidence = "medium"
+summary = "The block 0 of the gold hoard (0xC bytes): the mesh group's id (s16 at +0, the actor's instance number), the number of its vertices (+2), the counter of the walk (+4), the target vertex (+6) and the chance each frame that a walk starts (f32 at +8, the actor's yaw over 360)."
+
+[[type.field]]
+name = "mesh"
+offset = 0x0
+
+[[type.field]]
+name = "vertex_count"
+offset = 0x2
+
+[[type.field]]
+name = "counter"
+offset = 0x4
+
+[[type.field]]
+name = "target"
+offset = 0x6
+
+[[type.field]]
+name = "chance"
+offset = 0x8
+
+[[type]]
+name = "GoldHoardBlock"
+module = "bt_game::world::mesh_fx::gold_hoard"
+kind = "struct"
+size = 0x8
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The pointer func_80100094(actor, 0) hands out for the gold hoard's block 0, as the world names it."

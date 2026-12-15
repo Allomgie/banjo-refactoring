@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 708, anonymous = 187, canonical = 465, cast_view = 18, kind_state = 7, layout = 3, local_data = 32, private = 1917, shared = 178 }
+counts = { alias = 710, anonymous = 187, canonical = 468, cast_view = 18, kind_state = 7, layout = 3, local_data = 32, private = 1912, shared = 178 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1685,9 +1685,9 @@ local = [
   { file = "src/overlays/ch/boiler/boss.c", line = 186, name = "BoilerMorph61", kind = "struct", size = 0x14, class = "private", module = "bt_game::actors::bosses::old_king_coal", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/boiler/boss.c", line = 193, name = "BoilerThresholdFlags_80801628_chboilerboss", kind = "struct", size = 0x2C, class = "private", module = "bt_game::actors::bosses::old_king_coal", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/boiler/boss.c", line = 201, name = "BoilerSpawnWord1506", kind = "union", size = 0x4, class = "private", module = "bt_game::actors::bosses::old_king_coal", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/boiler/id.c", line = 7, name = "BoilerSettings29", kind = "struct", size = 0x1E, class = "private", module = "bt_game::world::mesh_fx::furnace_fire", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/boiler/id.c", line = 24, name = "BoilerMotion1312", kind = "struct", size = 0x5C, class = "private", module = "bt_game::world::mesh_fx::furnace_fire", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/boiler/id.c", line = 34, name = "BoilerWave1472", kind = "struct", size = 0x5E, class = "private", module = "bt_game::world::mesh_fx::furnace_fire", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/boiler/id.c", line = 7, name = "BoilerSettings29", kind = "struct", size = 0x1E, class = "canonical", of = "FurnaceSettings", module = "bt_game::world::mesh_fx::furnace_fire", basis = "types.toml" },
+  { file = "src/overlays/ch/boiler/id.c", line = 24, name = "BoilerMotion1312", kind = "struct", size = 0x5C, class = "alias", of = "FurnaceFire", module = "bt_game::world::mesh_fx::furnace_fire", basis = "types.toml" },
+  { file = "src/overlays/ch/boiler/id.c", line = 34, name = "BoilerWave1472", kind = "struct", size = 0x5E, class = "canonical", of = "FurnaceFire", module = "bt_game::world::mesh_fx::furnace_fire", basis = "types.toml" },
   { file = "src/overlays/ch/bonfirecavern.c", line = 10, name = "BonfireEvent", kind = "union", size = 0x4, class = "private", module = "bt_game::world::environments::terrydactyland::bonfire", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/bosskogsdoor.c", line = 6, name = "BossKogsDoor", kind = "struct", size = 0x75, class = "alias", of = "Actor", module = "bt_game::interactables::boss_kogs_door", basis = "types.toml" },
   { file = "src/overlays/ch/bottles/family.c", line = 8, name = "BottlesS", kind = "struct", size = 0x66, class = "alias", of = "Actor", module = "bt_game::actors::npc::bottles::family", basis = "types.toml" },
@@ -2259,8 +2259,8 @@ local = [
   { file = "src/overlays/ch/humba.c", line = 48, name = "Mass64HumbaEvent", kind = "union", size = 0x4, class = "private", module = "bt_game::actors::npc::humba_wumba", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/iciclebits.c", line = 6, name = "IciclePlacement", kind = "struct", size = 0xA, class = "private", module = "bt_game::world::environments::hailfire_peaks::icicles", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/idgoldhorde.c", line = 6, name = "GoldHordeState59", kind = "struct", size = 0xC, class = "shared", group = "idgoldhorde.c:GoldHordeState59", module = "bt_game::world::mesh_fx::gold_hoard", basis = "same layout in 2 TUs" },
-  { file = "src/overlays/ch/idgoldhorde.c", line = 16, name = "GoldHordeState", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::mesh_fx::gold_hoard", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/idgoldhorde.c", line = 23, name = "GoldHordeSparkles", kind = "struct", size = 0x8, class = "private", module = "bt_game::world::mesh_fx::gold_hoard", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/idgoldhorde.c", line = 16, name = "GoldHordeState", kind = "struct", size = 0xC, class = "canonical", of = "GoldHoard", module = "bt_game::world::mesh_fx::gold_hoard", basis = "types.toml" },
+  { file = "src/overlays/ch/idgoldhorde.c", line = 23, name = "GoldHordeSparkles", kind = "struct", size = 0x8, class = "alias", of = "GoldHoard", module = "bt_game::world::mesh_fx::gold_hoard", basis = "types.toml" },
   { file = "src/overlays/ch/inflatableboss.c", line = 12, name = "InflatableBossMarker", kind = "struct", size = 0x1C, class = "shared", group = "inflatableboss.c:InflatableBossMarker", module = "bt_game::actors::bosses::mr_patch", basis = "same layout in 2 TUs" },
   { file = "src/overlays/ch/inflatableboss.c", line = 19, name = "InflatableBossDestination", kind = "struct", size = 0x498, class = "private", module = "bt_game::actors::bosses::mr_patch", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/inflatableboss.c", line = 41, name = "InflatableSpawnAnchor", kind = "struct", size = 0x268, class = "private", module = "bt_game::actors::bosses::mr_patch", basis = "no evidence that it views a shared type" },

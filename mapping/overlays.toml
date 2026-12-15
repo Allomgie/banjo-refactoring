@@ -5560,10 +5560,10 @@ summary = "Furnace fire map-mesh effect: an actor that registers vertex callback
 confidence = "medium"
 evidence = "func_800EA05C map id switch: 0xD1 MAP_D1_GGM_INSIDE_CHUFFY_BOILER -> 0, 0xE7 MAP_E7_WW_INFERNO -> 1, else 2; _glid_entrypoint_0 with layer ids 0x3C..0x3F and callbacks chboilerid_entrypoint_1..4 (Vtx loops); _mlwave_entrypoint_0/1/3/4; flag FLAG2_66F; su/baddie/link to actor 0x118; entrypoints 5/6 called only from boiler/boss.c."
 merge_with = ["overlays/ch/boiler/boss.c"]
-rust_notes = "Vertex callbacks become a MeshEffect trait object the scene calls per layer (colour, uv, height variants = bitflags). Wave oscillators -> a small Wave struct in bt_core::math. The per-map settings table becomes a const array indexed by an enum."
+rust_notes = "Vertex callbacks become a MeshEffect trait object the scene calls per layer (colour, uv, height variants = bitflags). Wave oscillators -> a small Wave struct in bt_core::math. The per-map settings table becomes a const array indexed by an enum. Ported by wave 4d's l6/furnace_fire in bt_game_core::world::mesh_fx::furnace_fire: the actor kind (furnace_fire_entry with furnace_first_update, furnace_update, furnace_on_message, furnace_on_remove), the boss's heat and cool calls (heat_furnace, cool_furnace), the four kernels as furnace_run over a FurnaceKernel that the world runs over the mesh groups (FurnaceEnv::run_furnace_kernel), the per-vertex functions, and the block 0 as FurnaceFire with Wave from bt_core::math::wave; the settings rows and the fire colour are ROM content the world holds (FurnaceTables); specifications mesh_fx_furnace_fire*.toml."
 asm_only = []
 open_questions = "World is 'global' because the table also covers WW Inferno and a default; whether other maps really use it is unverified. Meaning of the player test in state 3 (item 0x51 == 2 spawns particles) is unclear."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -10420,10 +10420,10 @@ summary = "Gold hoard sparkle effect: it registers a gl/idmake vertex group on t
 confidence = "medium"
 evidence = "It uses func_800BEA88(0) (map model layer, 1E97EF0), _glidmake_entrypoint_3 (vertex group from marker id unk74_7), the _glid_entrypoint_3 vertex iterator with callback chidgoldhorde_entrypoint_1, and _fxsparkle_entrypoint_1(...,9). The chance per frame comes from the actor's yaw/360. No map id is checked."
 merge_with = []
-rust_notes = "It belongs with the other map-mesh effects (overlays/id/*, gl/id*, see ARCHITECTURE Q-5). In Rust: a mesh-effect component that gets a vertex-group iterator instead of a callback with an actor handle."
+rust_notes = "It belongs with the other map-mesh effects (overlays/id/*, gl/id*, see ARCHITECTURE Q-5). In Rust: a mesh-effect component that gets a vertex-group iterator instead of a callback with an actor handle. Ported by wave 4d's l6/furnace_fire in bt_game_core::world::mesh_fx::gold_hoard: the actor kind (gold_hoard_entry with gold_hoard_first_update and gold_hoard_update), the vertex callback as gold_hoard_vertex that the world calls for each vertex of the walk (GoldHoardEnv::visit_vertices), and the block 0 as GoldHoard; specification mesh_fx_gold_hoard.toml."
 asm_only = []
 open_questions = "Which map uses it (a treasure room)? The world is unknown until the setup data is checked."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
