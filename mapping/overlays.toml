@@ -2762,10 +2762,10 @@ summary = "Solo Kazooie glide state family: gliding (target speed 600, gravity -
 confidence = "high"
 evidence = "Common enter func_80800090 (guarded by func_8009E6C4(self, 0x200)) calls _bskaz_entrypoint_1, _bafly_entrypoint_5/7, gravity -300 and terminal velocity -50, and clears BA_FLAG_12_HAS_FLAPPED and BA_FLAG_5_HAS_PECKED. Glide update calls _bafly_entrypoint_8(…,600,…) and goes to 0x15C (feathery flap), 0xC4 (func_80097FB8), 0xDF (land or Z release) and 0x160 (water). The ow state uses anim 0x11C and velocity 800 away from the attacker. The flap state uses anim 0x13E, sfx 0x3FF/0x4431 and _bskazmove_entrypoint_0. The interrupt filters turn interrupt 0x23 into state 0x15B. Five handler-table getters (entrypoints 0-4)."
 merge_with = []
-rust_notes = "Five PlayerState impls sharing a 'glide session' enter/exit guard (flag 0x200). The two-byte buffered inputs in unk15C.bytes become typed fields."
+rust_notes = "Five PlayerState impls sharing a 'glide session' enter/exit guard (flag 0x200). The two-byte buffered inputs in unk15C.bytes become typed fields. Wave 4d s3/kazooie_glide (worker w3): `actors::player::states::kazooie::glide` (free hook functions per state and the five state-table getters `glide_hook`, `knockback_hook`, `feathery_flap_hook`, `glide_locked_hook`, `glide_drone_hook`; the session is two functions keyed on `StateTraits::KAZOOIE_GLIDE`; the two queued bytes are read and written through `flap_queued`, `wing_whack_queued`, `set_queued`; the callees outside the player blocks are the narrow trait `KazooieGlideServices`); spec kazooie_glide.toml."
 asm_only = []
 open_questions = "State 0x15C is assumed to be the flap descent group (func_808006EC/80800780), because glide routes feathery-flap input there."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
