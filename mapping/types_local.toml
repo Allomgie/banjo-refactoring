@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 708, anonymous = 187, canonical = 464, cast_view = 18, kind_state = 7, layout = 3, local_data = 32, private = 1918, shared = 178 }
+counts = { alias = 708, anonymous = 187, canonical = 465, cast_view = 18, kind_state = 7, layout = 3, local_data = 32, private = 1917, shared = 178 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -3130,7 +3130,7 @@ local = [
   { file = "src/overlays/id/flasha.c", line = 6, name = "FlashCycleState", kind = "struct", size = 0x18, class = "canonical", of = "FlashAlphaEffect", module = "bt_game::world::mesh_fx::flash", basis = "types.toml" },
   { file = "src/overlays/id/scroll.c", line = 5, name = "ScrollVertex", kind = "struct", size = 0x10, class = "private", module = "bt_game::world::mesh_fx::scroll", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/id/scroll.c", line = 10, name = "ScrollRenderState", kind = "struct", size = 0x6, class = "private", module = "bt_game::world::mesh_fx::scroll", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/id/scroll.c", line = 14, name = "ScrollState", kind = "struct", size = 0xC, class = "private", module = "bt_game::world::mesh_fx::scroll", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/id/scroll.c", line = 14, name = "ScrollState", kind = "struct", size = 0xC, class = "canonical", of = "ScrollEffect", module = "bt_game::world::mesh_fx::scroll", basis = "types.toml" },
   { file = "src/overlays/id/twinkle.c", line = 5, name = "TwinklePoint", kind = "struct", size = 0x10, class = "alias", of = "TwinklePoint", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
   { file = "src/overlays/id/twinkle.c", line = 10, name = "TwinkleContext", kind = "struct", size = 0x30, class = "alias", of = "TwinkleEffect", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },
   { file = "src/overlays/id/twinkle.c", line = 19, name = "TwinkleVertex88", kind = "struct", size = 0x10, class = "alias", of = "N64Vertex", module = "bt_game::world::mesh_fx::twinkle", basis = "types.toml" },

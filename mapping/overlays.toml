@@ -18914,11 +18914,11 @@ summary = "Flame map-mesh effect: scrolls the texture V coordinate and sways ver
 confidence = "high"
 evidence = "idflame_entrypoint_0 writes v.tc[1] (+scroll) and v.ob[0] (+amp[band]*sin((phase[band]-y)*freq[band])) via func_8001395C (sin); func_80800000 finds the band of a vertex from a sorted s16 table; idflame_entrypoint_1 is a vertex callback that insertion-sorts distinct values into B_80800560 (used while initialising). idflame_entrypoint_4 advances scroll (speed*64*dt, wrapped at 8192) and per-band phases, then runs the kernel via _glid_entrypoint_0. No external callers (only via the type table)."
 merge_with = []
-rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). The global sorted scratch list B_80800560 used during init becomes a local Vec in init(). Ported in `world::mesh_fx::flame` (wave 4d, unit l6/water): `FlameEffect::band_of`, `sway_flame`, `insert_sorted_x`, `init_flame`, `update_flame` (the band loops to `band_count` inclusive are G-2, reproduced with one table and views). The release hook (idflame_entrypoint_2) is merged into light::release_nothing and gets its alias with l6/light."
+rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). The global sorted scratch list B_80800560 used during init becomes a local Vec in init(). Ported in `world::mesh_fx::flame` (wave 4d, unit l6/water): `FlameEffect::band_of`, `sway_flame`, `insert_sorted_x`, `init_flame`, `update_flame` (the band loops to `band_count` inclusive are G-2, reproduced with one table and views). The release hook (idflame_entrypoint_2) is merged into light::release_nothing and gets its alias with l6/light. With wave 4d's unit l6/light the release hook has its alias on `world::mesh_fx::light::release_nothing`, so every function of the TU is ported."
 asm_only = []
 open_questions = "The init loop writes count+1 bands into 8-slot arrays, so a mesh with 8 band breaks overflows by one slot. Does any mesh in the ROM trigger it?"
 asm_review_note = "idflame_entrypoint_3 is confirmed as the init. It splits the sorted distinct X values at gaps over 11% of the width (up to 8 breaks) and randomises frequency, phase speed and amplitude per band from the mesh height/width and the scroll speed (mesh id % 100)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -18946,10 +18946,10 @@ summary = "Flash map-mesh effect: brightens a mesh's vertex colours (+50*level, 
 confidence = "medium"
 evidence = "idflash_entrypoint_3 calls _idworld_entrypoint_1(mesh id - 0x64) (type 8 lookup), reads _idflasha_entrypoint_1 (s16 level) * 1/255 and runs kernel _0 (cn[0..2] + level*50) through _glid_entrypoint_0; _2 init sets level 0; _1 is the empty free. Mesh id range 1000-1099 (type 7) versus flasha 900-999 (type 8) in idworldmake."
 merge_with = ["overlays/id/flasha.c", "overlays/id/flashbaddie.c"]
-rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Reading another entry's state is a registry lookup -> in Rust pass the source level in via the registry (two-phase update: flasha first, then flash) to avoid aliasing. Ported by 4d L6 `flash`: `brighten_colors`, `init_flash` and `update_flash` (with `FlashSource::Map`) in `world::mesh_fx::flash`, specified by `mesh_fx_flash.toml`; the release hook (`idflash_entrypoint_1`) is the unit `l6/light`'s `release_nothing`."
+rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Reading another entry's state is a registry lookup -> in Rust pass the source level in via the registry (two-phase update: flasha first, then flash) to avoid aliasing. Ported by 4d L6 `flash`: `brighten_colors`, `init_flash` and `update_flash` (with `FlashSource::Map`) in `world::mesh_fx::flash`, specified by `mesh_fx_flash.toml`; the release hook (`idflash_entrypoint_1`) is the unit `l6/light`'s `release_nothing`. With wave 4d's unit l6/light the release hook has its alias on `world::mesh_fx::light::release_nothing`, so every function of the TU is ported."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -18969,10 +18969,10 @@ summary = "Flash source ('flash A') map-mesh effect: a random lightning-flash ti
 confidence = "medium"
 evidence = "func_80800038 (state change) uses RNG func_800DC214/func_800DC264 (core2/1EB5980) for peak 200..255, burst count 1..4 and timers 0.08-0.12 / 0.1-0.2 / 4-6 s; entrypoint_4 counts down with func_800F1574 (1ECA640 timer) and frame delta func_800D8FF8; kernel _0 writes byte 15 (alpha) of each 16-byte Vtx. _1 (level getter) is called by id/flash.c and id/flashbaddie.c."
 merge_with = ["overlays/id/flash.c", "overlays/id/flashbaddie.c"]
-rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Two-state machine (idle / flashing) -> enum FlashPhase. RNG must use the gameplay RNG stream to stay equivalent. Ported by 4d L6 `flash`: `set_alpha`, `FlashAlphaEffect::level`, `init_flash_alpha`, the private `enter_phase` and `update_flash_alpha` in `world::mesh_fx::flash`, specified by `mesh_fx_flasha.toml`; the release hook (`idflasha_entrypoint_2`) is the unit `l6/light`'s `release_nothing`."
+rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Two-state machine (idle / flashing) -> enum FlashPhase. RNG must use the gameplay RNG stream to stay equivalent. Ported by 4d L6 `flash`: `set_alpha`, `FlashAlphaEffect::level`, `init_flash_alpha`, the private `enter_phase` and `update_flash_alpha` in `world::mesh_fx::flash`, specified by `mesh_fx_flasha.toml`; the release hook (`idflasha_entrypoint_2`) is the unit `l6/light`'s `release_nothing`. With wave 4d's unit l6/light the release hook has its alias on `world::mesh_fx::light::release_nothing`, so every function of the TU is ported."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -18992,10 +18992,10 @@ summary = "Actor-model version of the flash effect: brightens an actor model's v
 confidence = "medium"
 evidence = "Identical kernel to id/flash.c; entrypoint_3 differs only in using func_80106520 (core2/1EDED00.c: lookup in the current actor's vertex-group effect list D_80136ED4, type 7) instead of _idworld_entrypoint_1. core2/1EDED00.c is the actor-side host (D_80124440 callback table, 11 types) and is mapped to bt_render::model in core.toml."
 merge_with = ["overlays/id/flash.c", "overlays/id/flasha.c"]
-rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Should be the same Rust type as Flash, parameterised by where the source level comes from (map registry vs. actor effect list). Ported by 4d L6 `flash`: the kernel and the init are `brighten_colors` and `init_flash`, the update is `update_flash` with `FlashSource::RunningActor` (the TU has no caller in the game), specified by `mesh_fx_flashbaddie.toml`; the release hook (`idflashbaddie_entrypoint_1`) is the unit `l6/light`'s `release_nothing`."
+rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Should be the same Rust type as Flash, parameterised by where the source level comes from (map registry vs. actor effect list). Ported by 4d L6 `flash`: the kernel and the init are `brighten_colors` and `init_flash`, the update is `update_flash` with `FlashSource::RunningActor` (the TU has no caller in the game), specified by `mesh_fx_flashbaddie.toml`; the release hook (`idflashbaddie_entrypoint_1`) is the unit `l6/light`'s `release_nothing`. With wave 4d's unit l6/light the release hook has its alias on `world::mesh_fx::light::release_nothing`, so every function of the TU is ported."
 asm_only = []
 open_questions = "core2/1EDED00.c's vertex-group part sits in bt_render::model while the map side goes to world::mesh_fx; the two hosts should share one MeshFx enum, so either move that part of 1EDED00 to mesh_fx or put the effect kernels in a shared module."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -19015,10 +19015,10 @@ summary = "Glow map-mesh effect: pulses a mesh's vertex RGB brightness up and do
 confidence = "high"
 evidence = "Kernel _0 multiplies cn[0..2] by the level; _2 init sets level 0.5 and speed (param+1)*0.01; _3 update bounces the level between 0.3 and 1.0 with func_800D8FF8 and runs the kernel via _glid_entrypoint_0. No direct callers."
 merge_with = ["overlays/id/glowa.c"]
-rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time)."
+rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Ported in wave 4d (unit l6/light): `world::mesh_fx::glow::{init_glow, update_glow}` and `GlowEffect` (spec `mesh_fx_glow.toml`); the kernel is `light::scale_colors` (a duplicate) and the release hook `light::release_nothing`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -19038,10 +19038,10 @@ summary = "Alpha glow ('glow A') map-mesh effect: fades a mesh's vertex alpha up
 confidence = "high"
 evidence = "Kernel _0 scales cn[3]; _3 init (level 0.5, speed (n+1)*0.01, state 1); _4 update with states 1 (pulsing) and 2 (pause timer via func_800F1574); _1 level getter used by overlays/ch/boggy.c through _idworld_entrypoint_0(0x35C) (type 6, mesh 860) to play sfx 0xA2E at certain levels."
 merge_with = ["overlays/id/glow.c"]
-rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). States 1/2 -> enum GlowPhase { Pulsing, Paused }."
+rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). States 1/2 -> enum GlowPhase { Pulsing, Paused }. Ported in wave 4d (unit l6/light): `world::mesh_fx::glow::{scale_alpha, GlowAlphaEffect::level, GlowAlphaEffect::enter, init_glow_alpha, update_glow_alpha}` with `GlowAlphaEffect` and `GlowAlphaPhase` (spec `mesh_fx_glowa.toml`); the release hook is `light::release_nothing`."
 asm_only = []
 open_questions = "The pause length (field +0xC) is set to 1.0 in func_808000E8 but there is no init of a longer pause; check whether the pause timer counts down from 1 s every time."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -19061,10 +19061,10 @@ summary = "Flickering light map-mesh effect: every frame the mesh's vertex RGB b
 confidence = "high"
 evidence = "Kernel _0 multiplies cn[0..2] by the level (same as glow); _2 init level 1.0; _3 update adds func_800DC264(-0.04, 0.04) (core2/1EB5980 RNG) and clamps to [0.8, 1.0]. No direct callers."
 merge_with = []
-rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). The random walk is frame-rate dependent (no dt); keep that for equivalence or note it as a deviation."
+rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). The random walk is frame-rate dependent (no dt); keep that for equivalence or note it as a deviation. Ported in wave 4d (unit l6/light): `world::mesh_fx::light::{scale_colors, init_light, update_light, release_nothing}` and `LightEffect` (spec `mesh_fx_light.toml`); `release_nothing` carries the aliases of the twelve empty release hooks (G7), and the kernel is the glow's as well."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -19084,10 +19084,10 @@ summary = "Texture-scroll map-mesh effect: scrolls the V texture coordinate of a
 confidence = "high"
 evidence = "Kernel _0 writes tc[1] = src.tc[1] + offset - 0x2000; _2 init offset 0 and speed = mesh param; _3 update offset += speed*64*dt with wrap at 8192 (same arithmetic as idflame_entrypoint_4). No direct callers."
 merge_with = []
-rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Pure UV animation; on PC it could be a shader uniform, but keep the CPU kernel for equivalence of the 8192 wrap."
+rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Pure UV animation; on PC it could be a shader uniform, but keep the CPU kernel for equivalence of the 8192 wrap. Ported in wave 4d (unit l6/light): `world::mesh_fx::scroll::{scroll_texture, init_scroll, update_scroll}` and `ScrollEffect` (spec `mesh_fx_scroll.toml`); the release hook is `light::release_nothing`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -19130,10 +19130,10 @@ summary = "Alpha companion of the twinkle effect ('twinkle A'): makes the vertic
 confidence = "medium"
 evidence = "entrypoint_2 calls _idworld_entrypoint_2(mesh id - 0xC8) (type 12 = twinkle), gets the point range with _idtwinkle_entrypoint_6 and runs kernel _3, which sets vertex alpha (byte 15) to 255 for vertices whose position matches a point, else 0. _0 init clears the range, _1 empty free. Mesh range 2000-2099 (type 14)."
 merge_with = ["overlays/id/twinkle.c", "overlays/id/twinklecolour.c"]
-rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Cross-entry read like flash -> resolve in a second pass of the registry update. Ported in wave 4d (unit l6/twinkle): `world::mesh_fx::twinkle::{init_twinkle_alpha, update_twinkle_alpha, show_points}`; the state is a unit struct (its two words are the twinkle's range, which the port hands the kernel as the points). The release hook (idtwinklea_entrypoint_1) is merged into light::release_nothing and gets its alias with l6/light."
+rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Cross-entry read like flash -> resolve in a second pass of the registry update. Ported in wave 4d (unit l6/twinkle): `world::mesh_fx::twinkle::{init_twinkle_alpha, update_twinkle_alpha, show_points}`; the state is a unit struct (its two words are the twinkle's range, which the port hands the kernel as the points). The release hook (idtwinklea_entrypoint_1) is merged into light::release_nothing and gets its alias with l6/light. With wave 4d's unit l6/light the release hook has its alias on `world::mesh_fx::light::release_nothing`, so every function of the TU is ported."
 asm_only = []
 open_questions = "The fade level of the twinkle points is not used (alpha is 0 or 255, the 'if > 1' clamp is dead code); confirm this is the intended behaviour."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -19176,10 +19176,10 @@ summary = "Water-surface map-mesh effect: scrolls the texture UVs with two overl
 confidence = "high"
 evidence = "entrypoint_4 update: t += dt; UV offsets = (150 sin(0.2t*180) + 100 cos(0.08t*180))*0.8 and (50 cos(0.5t*180) + 100 sin(0.22t*180))*0.8 (func_800138D0/func_80013970 sin/cos of degrees), level = lerp(lo, hi, cur/max) + amp bob, rounded to s16; kernel _0 adds level to ob[1] and UV offsets to tc. _3 init (random phase, amp = mesh param). _1 returns the height (+0x10) and is called by core2/1E8DFA0.c (particle emitter 'optional water-height source'). Same UV formula as id/wave.c (BK code_C7CC0 ancestor)."
 merge_with = []
-rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). The height getter is a world query used by bt_render::particles (Q-3): expose it through the world-query trait rather than letting particles call into the effect. Ported in `world::mesh_fx::water` (wave 4d, unit l6/water): `shift_water_vertex`, `WaterEffect::height`, `init_water`, `update_water`. The release hook (idwater_entrypoint_2) is merged into light::release_nothing and gets its alias with l6/light."
+rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). The height getter is a world query used by bt_render::particles (Q-3): expose it through the world-query trait rather than letting particles call into the effect. Ported in `world::mesh_fx::water` (wave 4d, unit l6/water): `shift_water_vertex`, `WaterEffect::height`, `init_water`, `update_water`. The release hook (idwater_entrypoint_2) is merged into light::release_nothing and gets its alias with l6/light. With wave 4d's unit l6/light the release hook has its alias on `world::mesh_fx::light::release_nothing`, so every function of the TU is ported."
 asm_only = []
 open_questions = "Who sets lo/hi/max (fields +0xC/+0xE/+0x1C) is not in this TU; probably a level actor through the registry (raw field writes)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -19199,10 +19199,10 @@ summary = "Wave map-mesh effect: animates a water mesh with travelling sine/cosi
 confidence = "high"
 evidence = "Kernel _0: y = base + amp*(sin(phaseX + (x-cx)*200) + cos(phaseZ + (z-cz)*200)) (func_800136D0/func_8001395C/func_800138BC), colour scale 50*y/diameter + 205, tc += UV offset. _2 init from the mesh bbox (_glidmake_entrypoint_2): centre, amplitude = height/4, strength = param*0.1 for params 0..10. _3 update advances phases and computes the same UV offsets as id/water.c. The source comment names the BK ancestor func_8034EF60 (code_C7CC0.c)."
 merge_with = []
-rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Shares the UV-wobble formula with water: one helper fn uv_wobble(t) -> (i16, i16). BK used double, Tooie float: port with f32. Ported in `world::mesh_fx::wave` (wave 4d, unit l6/water): `wave_vertices`, `init_wave`, `update_wave`. The release hook (idwave_entrypoint_1) is merged into light::release_nothing and gets its alias with l6/light."
+rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Shares the UV-wobble formula with water: one helper fn uv_wobble(t) -> (i16, i16). BK used double, Tooie float: port with f32. Ported in `world::mesh_fx::wave` (wave 4d, unit l6/water): `wave_vertices`, `init_wave`, `update_wave`. The release hook (idwave_entrypoint_1) is merged into light::release_nothing and gets its alias with l6/light. With wave 4d's unit l6/light the release hook has its alias on `world::mesh_fx::light::release_nothing`, so every function of the TU is ported."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -19222,10 +19222,10 @@ summary = "Wibble (ripple) map-mesh effect: radial sine ripples from the mesh ce
 confidence = "high"
 evidence = "func_80800000 computes sin((dist - phase)*k) via func_800EEF94 (vec length) and trig helpers; kernel _0 writes ob[1] (mode 1 absolute around mid height, mode 2 relative), cn (mode 1 brightness), tc (UV distortion). func_80800324 picks settings from D_80800770 by (id - id%100); _2 init from bbox (_glidmake_entrypoint_2, func_800EE88C). _3 update gated by frustum test func_800E3D0C (core2/1EBCFC0) unless always-on; _4 ungated update; _5 sets the Y offset (+0x34) and is called by overlays/ch/dippy.c, ch/factory/toxicpools.c, ch/fantasy/lakebits.c after _idworld_entrypoint_4 (type 10)."
 merge_with = []
-rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Mode bytes -> small enums (HeightMode { None, Absolute, Relative }). The external water-level setter becomes a method on the registry entry (`registry.get_mut::<Wibble>(owner, mesh).set_level(y)`). Ported in `world::mesh_fx::wibble` (wave 4d, unit l6/water): `WibbleSettingsTable::find`, `WibbleWave::ripple_at` (each also the alias of vp's duplicate), `wibble_vertices`, `init_wibble`, `update_wibble`, `update_wibble_unculled`, `WibbleEffect::set_height_offset`. The release hook (idwibble_entrypoint_1) is merged into light::release_nothing and gets its alias with l6/light."
+rust_notes = "Per-type entry points follow one pattern: _0 per-vertex kernel (src Vtx, dst Vtx, count, state) run through _glid_entrypoint_0/2, an empty free, an init(state, param = mesh id % 100, model, mesh id, owner kind) and an update(state, model, mesh id). In Rust: one `impl MeshEffect for X` with init/update/kernel over &[Vtx] -> &mut [Vtx]; the 0xA0-byte state blob becomes a typed struct inside an enum MeshFx variant. Uses frame delta func_800D8FF8 (bt_core::time). Mode bytes -> small enums (HeightMode { None, Absolute, Relative }). The external water-level setter becomes a method on the registry entry (`registry.get_mut::<Wibble>(owner, mesh).set_level(y)`). Ported in `world::mesh_fx::wibble` (wave 4d, unit l6/water): `WibbleSettingsTable::find`, `WibbleWave::ripple_at` (each also the alias of vp's duplicate), `wibble_vertices`, `init_wibble`, `update_wibble`, `update_wibble_unculled`, `WibbleEffect::set_height_offset`. The release hook (idwibble_entrypoint_1) is merged into light::release_nothing and gets its alias with l6/light. With wave 4d's unit l6/light the release hook has its alias on `world::mesh_fx::light::release_nothing`, so every function of the TU is ported."
 asm_only = []
 open_questions = "Why there are two updates (_3 gated, _4 ungated) in one TU: probably map mesh vs. actor/other owner; confirm with the type tables."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

@@ -1,0 +1,79 @@
+# Harness specification for overlays/id/glow.c (docs/VERIFICATION.md section 4): the glow, a mesh effect whose brightness bounces between 0.3 and 1.0,
+# bt_game_core::world::mesh_fx::glow (wave 4d, unit l6/light).
+#
+# The state is the 8-byte effect data (`GlowState`: the level and the speed, both f32). The kernel (idglow_entrypoint_0, the
+# duplicate of the light's) is called directly with a pair of vertex buffers and a count. The frame time is the word D_8012C760
+# (func_800D8FF8 runs for real). The update runs the kernel through `_glid_entrypoint_0`, a stub logged with the kernel's symbol
+# address (I19) and the state.
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::glow"
+tu = "overlays/id/glow.c"
+overlay = "idglow"
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[layout]]
+name = "GlowState"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "f32", name = "level", range = [0.2, 1.1], special = [0.0, 1.0, 0.3, 0.3000000119, 0.29, 0.31, 0.99, 1.01, 0.5, -1.0, 1.0e30, -1.0e30, 1.0e9, 8421504.0, 8421505.0, 2.0] },
+  { offset = 0x4, type = "f32", name = "speed", range = [-1.0, 1.0], special = [0.0, 0.01, -0.01, 1.0, -1.0, 0.5, -0.5, 0.7, -0.7] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.04, 0.5, 1.0, 6.5]
+
+[[function]]
+original = "idglow_entrypoint_0"
+rust = "scale_colors"
+b10 = "a subnormal product (a speed, a level or a frame time near 1e-36 or smaller, the oracle's draws reach them): the console flushes it to zero, the host keeps it, so the stored value or the float-to-integer stop differs (DEVIATIONS §5); unreachable in the game: the levels are 0.3 to 1, the speeds 0.01 or more, the frame time at least 1/60"
+traps = "float_to_int"
+inputs = [
+  { name = "group", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "src", type = "buffer", size = 128 },
+  { name = "dst", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "state", type = "GlowState*" },
+]
+notes = "The kernel for a run of vertices (the light's, duplicated): each colour channel is the source's times the level, truncated, as a byte."
+
+[[function]]
+original = "idglow_entrypoint_1"
+rust = "release_nothing"
+inputs = [
+  { name = "unused", type = "i32", range = "any", special = [0] },
+]
+notes = "The release hook: an empty function (G7)."
+
+[[function]]
+original = "idglow_entrypoint_2"
+rust = "init_glow"
+inputs = [
+  { name = "state", type = "GlowState*" },
+  { name = "local_id", type = "i32", range = [0.0, 99.0], special = [0, 1, 99, 100, -1, 16777215, 16777216, 2147483647, -2147483648] },
+  { name = "unused_2", type = "i32", range = "any", special = [0] },
+  { name = "unused_3", type = "i32", range = "any", special = [0] },
+]
+notes = "Starts the glow: the level 0.5, the speed the local id plus one, times 0.01."
+
+[[function]]
+original = "idglow_entrypoint_3"
+rust = "update_glow"
+b10 = "a subnormal product (a speed, a level or a frame time near 1e-36 or smaller, the oracle's draws reach them): the console flushes it to zero, the host keeps it, so the stored value or the float-to-integer stop differs (DEVIATIONS §5); unreachable in the game: the levels are 0.3 to 1, the speeds 0.01 or more, the frame time at least 1/60"
+allow = ["func_800D8FF8"]
+stubs = [
+  { callee = "_glid_entrypoint_0", args = ["u32", "i32", "u32", "GlowState*"] },
+]
+inputs = [
+  { name = "state", type = "GlowState*" },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "The frame: the level moves by the speed times the frame time; at 1.0 or above it is 1.0 and the speed turns, below 0.3 it is 0.3 and the speed turns; then the kernel (a stub)."

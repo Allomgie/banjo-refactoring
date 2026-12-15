@@ -273,6 +273,10 @@ pub(crate) mod test_support {
                 | LeafKernel::TwinkleColourTint(_) => "twinkle",
                 // The flashes' kernels have a world of their own (`flash::tests`).
                 LeafKernel::FlashBrighten(..) | LeafKernel::FlashAlpha(_) => "flash",
+                LeafKernel::LightScale(_)
+                | LeafKernel::ScrollTexture(_)
+                | LeafKernel::GlowScale(_)
+                | LeafKernel::GlowAlpha(_) => "light",
             });
         }
 

@@ -121,33 +121,29 @@ use bt_core::math::float::{float_trap, truncate_to_i32};
 use bt_core::math::vec3::Vec3;
 use bt_render::model::mesh_kernels::{Axis, ColorBlend, Easing, Offset, Rotation, Translation};
 
-/// The effect data of a mesh effect of the kind `LightEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct LightEffect {}
+/// The effect data of the kind `LightEffect`: 4d L6's unit `light` moved the type to `world::mesh_fx::light` (K0-D's stand-in was
+/// provisional); re-exported here.
+pub use light::LightEffect;
 
-/// The effect data of a mesh effect of the kind `ScrollEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ScrollEffect {}
+/// The effect data of the kind `ScrollEffect`: 4d L6's unit `light` moved the type to `world::mesh_fx::scroll` (K0-D's stand-in was
+/// provisional); re-exported here.
+pub use scroll::ScrollEffect;
 
 /// The effect data of the kind `WaterEffect`: 4d L6's unit `water` moved the type to `world::mesh_fx::water` (K0-D's stand-in was
 /// provisional); re-exported here.
 pub use water::WaterEffect;
 
-/// The effect data of a mesh effect of the kind `GlowEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct GlowEffect {}
+/// The effect data of the kind `GlowEffect`: 4d L6's unit `light` moved the type to `world::mesh_fx::glow` (K0-D's stand-in was
+/// provisional); re-exported here.
+pub use glow::GlowEffect;
 
 /// The effect data of the kind `WaveEffect`: 4d L6's unit `water` moved the type to `world::mesh_fx::wave` (K0-D's stand-in was
 /// provisional); re-exported here.
 pub use wave::WaveEffect;
 
-/// The effect data of a mesh effect of the kind `GlowAlphaEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves);
-/// it completes it).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct GlowAlphaEffect {}
+/// The effect data of the kind `GlowAlphaEffect`: 4d L6's unit `light` moved the type to `world::mesh_fx::glow` (K0-D's stand-in was
+/// provisional); re-exported here.
+pub use glow::GlowAlphaEffect;
 
 /// The effect data of a mesh effect of the kind `FlashAlphaEffect`: 4d L6's unit `flash` moved the type to `world::mesh_fx::flash`
 /// (K0-D's stand-in was provisional); re-exported here.

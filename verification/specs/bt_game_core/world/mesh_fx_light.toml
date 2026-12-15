@@ -1,0 +1,83 @@
+# Harness specification for overlays/id/light.c (docs/VERIFICATION.md section 4): the flickering light, a mesh effect whose brightness takes a random step each frame,
+# bt_game_core::world::mesh_fx::light (wave 4d, unit l6/light).
+#
+# The state is one word (`LightState`: the brightness, an f32). The kernel (idlight_entrypoint_0) is called directly with a pair of
+# vertex buffers (eight vertices of 16 bytes) and a count. The update draws a step from the secondary stream (the word
+# D_8012C7F4; func_800DC264 runs for real) and runs the kernel through `_glid_entrypoint_0`, a stub logged with the kernel's
+# symbol address (I19) and the state. The level draws sit around the clamps 0.8 and 1.0 (the step is at most 0.04).
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::light"
+tu = "overlays/id/light.c"
+overlay = "idlight"
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[layout]]
+name = "LightState"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "f32", name = "level", range = [0.6, 1.2], special = [0.0, 1.0, 0.8, 0.79, 0.81, 0.99, 1.01, 0.76, 0.84, 0.96, 1.04, 0.5, -1.0, 5.0, 1.0e30, -1.0e30, 1.0e9, 8421504.0, 8421505.0] },
+]
+
+[[state]]
+name = "secondary.seed"
+global = "D_8012C7F4"
+type = "u32"
+special = [0, 1, 0xFFFFFFFF, 0x80000000, 0x8975B720, 0x25D60FE5]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.04, 0.5, 1.0, 6.5]
+
+[[function]]
+original = "idlight_entrypoint_0"
+rust = "scale_colors"
+b10 = "a subnormal product (a speed, a level or a frame time near 1e-36 or smaller, the oracle's draws reach them): the console flushes it to zero, the host keeps it, so the stored value or the float-to-integer stop differs (DEVIATIONS §5); unreachable in the game: the levels are 0.3 to 1, the speeds 0.01 or more, the frame time at least 1/60"
+traps = "float_to_int"
+inputs = [
+  { name = "group", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "src", type = "buffer", size = 128 },
+  { name = "dst", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "state", type = "LightState*" },
+]
+notes = "The kernel for a run of vertices: each colour channel is the source's times the level, truncated, as a byte; the stop is a product outside the integers, the earlier channels and vertices stored."
+
+[[function]]
+original = "idlight_entrypoint_1"
+rust = "release_nothing"
+inputs = [
+  { name = "unused", type = "i32", range = "any", special = [0] },
+]
+notes = "The release hook: an empty function (G7)."
+
+[[function]]
+original = "idlight_entrypoint_2"
+rust = "init_light"
+inputs = [
+  { name = "state", type = "LightState*" },
+  { name = "unused_1", type = "i32", range = "any", special = [0] },
+  { name = "unused_2", type = "i32", range = "any", special = [0] },
+  { name = "unused_3", type = "i32", range = "any", special = [0] },
+]
+notes = "Starts the light: the level is 1.0."
+
+[[function]]
+original = "idlight_entrypoint_3"
+rust = "update_light"
+allow = ["func_800DC264", "func_800DC1AC"]
+stubs = [
+  { callee = "_glid_entrypoint_0", args = ["u32", "i32", "u32", "LightState*"] },
+]
+inputs = [
+  { name = "state", type = "LightState*" },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "The frame: a random step of up to 0.04, at most 1.0 and then at least 0.8, then the kernel (a stub)."

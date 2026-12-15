@@ -1,0 +1,80 @@
+# Harness specification for overlays/id/scroll.c (docs/VERIFICATION.md section 4): the texture scroll, a mesh effect that moves a mesh's texture coordinate t,
+# bt_game_core::world::mesh_fx::scroll (wave 4d, unit l6/light).
+#
+# The state is the 0xC-byte effect data (`ScrollState`: the offset f32, the texture offset s16, two bytes nobody reads, the speed
+# f32). The kernel (idscroll_entrypoint_0) is called directly with a pair of vertex buffers and a count; its state is the effect
+# (the texture offset at +4). The frame time is the word D_8012C760 (func_800D8FF8 runs for real). The update runs the kernel
+# through `_glid_entrypoint_0`, a stub logged with the kernel's symbol address (I19) and the state.
+#
+# Verification kind: snapshot (R-6.5).
+
+module = "bt_game_core::world::mesh_fx::scroll"
+tu = "overlays/id/scroll.c"
+overlay = "idscroll"
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[layout]]
+name = "ScrollState"
+size = 0xc
+fields = [
+  { offset = 0x0, type = "f32", name = "offset", range = [-200.0, 9000.0], special = [0.0, -1.0, 1.0, 8192.0, 8191.0, 8193.0, 8192.5, 8191.9, 8000.0, 8100.0, 3.0e9, -3.0e9, 2147483520.0, 2147483648.0, -2147483648.0, -2147483904.0, 30000.0, 40000.0, -0.5] },
+  { offset = 0x4, type = "i16", name = "texture_offset", range = "any", special = [0, 1, -1, 8192, 32767, -32768] },
+  { offset = 0x6, type = "i16", name = "pad", range = "any", special = [0] },
+  { offset = 0x8, type = "f32", name = "speed", range = [-3.0, 100.0], special = [0.0, 1.0, 99.0, -1.0, 50.0, 0.25] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.04, 0.5, 1.0, 6.5]
+
+[[function]]
+original = "idscroll_entrypoint_0"
+rust = "scroll_texture"
+inputs = [
+  { name = "group", type = "i32", range = "any", special = [0, 1, -1] },
+  { name = "src", type = "buffer", size = 128 },
+  { name = "dst", type = "buffer", size = 128 },
+  { name = "count", type = "i32", range = [0.0, 8.0], special = [0, 1, 8] },
+  { name = "state", type = "ScrollState*" },
+]
+notes = "The kernel for a run of vertices: the t coordinate is the source's plus the texture offset less 8192, in 16 bits."
+
+[[function]]
+original = "idscroll_entrypoint_1"
+rust = "release_nothing"
+inputs = [
+  { name = "unused", type = "i32", range = "any", special = [0] },
+]
+notes = "The release hook: an empty function (G7)."
+
+[[function]]
+original = "idscroll_entrypoint_2"
+rust = "init_scroll"
+inputs = [
+  { name = "state", type = "ScrollState*" },
+  { name = "local_id", type = "i32", range = [1.0, 99.0], special = [0, 1, 99, 100, -1, 16777217, 2147483647, -2147483648] },
+  { name = "unused_2", type = "i32", range = "any", special = [0] },
+  { name = "unused_3", type = "i32", range = "any", special = [0] },
+]
+notes = "Starts the scroll: the offset 0 and the speed the local id (converted to a float)."
+
+[[function]]
+original = "idscroll_entrypoint_3"
+rust = "update_scroll"
+b10 = "a subnormal product (a speed, a level or a frame time near 1e-36 or smaller, the oracle's draws reach them): the console flushes it to zero, the host keeps it, so the stored value or the float-to-integer stop differs (DEVIATIONS §5); unreachable in the game: the levels are 0.3 to 1, the speeds 0.01 or more, the frame time at least 1/60"
+traps = "float_to_int"
+allow = ["func_800D8FF8"]
+stubs = [
+  { callee = "_glid_entrypoint_0", args = ["u32", "i32", "u32", "ScrollState*"] },
+]
+inputs = [
+  { name = "state", type = "ScrollState*" },
+  { name = "groups", type = "u32", range = "any", special = [0, 1, 0xFFFFFFFF] },
+  { name = "mesh", type = "i32", range = [0.0, 0.0], special = [0, 1, 0x514, 0x7FFF, -1] },
+]
+notes = "The frame: the offset grows by the speed times 64 times the frame time, loses 8192 once above 8192, the texture offset is its truncation, then the kernel (a stub); the stop is an offset outside the integers, stored first."

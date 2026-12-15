@@ -22859,46 +22859,6 @@ confidence = "medium"
 summary = "T12 fixed. The environment markers' state."
 
 [[type]]
-name = "LightEffect"
-module = "bt_game::world::mesh_fx"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The effect data of a mesh effect of the kind `LightEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
-
-[[type]]
-name = "ScrollEffect"
-module = "bt_game::world::mesh_fx"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The effect data of a mesh effect of the kind `ScrollEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
-
-[[type]]
-name = "GlowEffect"
-module = "bt_game::world::mesh_fx"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The effect data of a mesh effect of the kind `GlowEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
-
-[[type]]
-name = "GlowAlphaEffect"
-module = "bt_game::world::mesh_fx"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The effect data of a mesh effect of the kind `GlowAlphaEffect`. **Provisional declaration of wave 4b's step K0-D** (owner: 4d L6 (`world::mesh_fx` leaves); it completes it)."
-
-[[type]]
 name = "MeshFx"
 module = "bt_game::world::mesh_fx"
 kind = "struct"
@@ -35458,3 +35418,153 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "A flash alpha in either holder: the pointer the original's two lookups return (a `MapEffectIndex` in the map's registry, a `MeshEffectSlot` in the running actor's mesh effects)."
+
+[[type]]
+name = "LightEffect"
+module = "bt_game::world::mesh_fx::light"
+kind = "struct"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The state of a flickering light effect (4 bytes): the brightness the kernel scales the vertex colours by (f32 at +0), 0.8 to 1.0 in the game. The TU defines no struct for it (`id/light.c` passes an `f32 *`)."
+
+[[type.field]]
+offset = 0x0
+name = "level"
+c_name = "level"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the brightness the kernel multiplies the colour channels by; a random step of up to 0.04 each frame, kept between 0.8 and 1.0"
+confidence = "high"
+evidence = "id/light.c idlight_entrypoint_0, _2 and _3; compared against the original in the runner"
+
+[[type]]
+name = "ScrollEffect"
+module = "bt_game::world::mesh_fx::scroll"
+kind = "struct"
+size = 0xC
+origin = ["src/overlays/id/scroll.c:ScrollState"]
+source = "decomp"
+confidence = "medium"
+summary = "The state of a texture scroll effect (0xC bytes): how far the texture has scrolled (f32 at +0), the offset as the kernel adds it (s16 at +4, two padding bytes at +6 that nothing reads) and the speed (f32 at +8, the effect's local id). Models `ScrollState`."
+
+[[type.field]]
+offset = 0x0
+name = "offset"
+c_name = "offset"
+c_type = "f32"
+rust_type = "f32"
+meaning = "how far the texture has scrolled; grows by speed times 64 times the frame time and loses 8192 once above 8192"
+confidence = "high"
+evidence = "id/scroll.c idscroll_entrypoint_3; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "texture_offset"
+c_name = "wrapped"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the truncated offset, which the kernel adds to every vertex t coordinate less 8192"
+confidence = "high"
+evidence = "id/scroll.c idscroll_entrypoint_0 and _3; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "speed"
+c_name = "speed"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the scroll speed: the effect local id (1 to 99), set by the init"
+confidence = "high"
+evidence = "id/scroll.c idscroll_entrypoint_2; compared against the original in the runner"
+
+[[type]]
+name = "GlowEffect"
+module = "bt_game::world::mesh_fx::glow"
+kind = "struct"
+size = 0x8
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The state of a glow effect (8 bytes): the brightness the kernel scales the vertex colours by (f32 at +0, between 0.3 and 1.0) and the change of the brightness per second (f32 at +4; its sign turns at each limit). The TU defines no struct for it (`id/glow.c` passes an `f32 *`)."
+
+[[type.field]]
+offset = 0x0
+name = "level"
+c_name = "state[0]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the brightness the kernel multiplies the colour channels by; bounces between 0.3 and 1.0"
+confidence = "high"
+evidence = "id/glow.c idglow_entrypoint_0 and _3; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "speed"
+c_name = "state[1]"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the change of the level per second, (local id + 1) times 0.01; its sign turns at each limit"
+confidence = "high"
+evidence = "id/glow.c idglow_entrypoint_2 and _3; compared against the original in the runner"
+
+[[type]]
+name = "GlowAlphaPhase"
+module = "bt_game::world::mesh_fx::glow"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The phase word of a glow alpha effect (`#[repr(i32)]`): 0 unset (the made effect before its init, the update runs the kernel only), 1 pulsing, 2 paused (the pause between two pulses). The original writes only these three values."
+
+[[type]]
+name = "GlowAlphaEffect"
+module = "bt_game::world::mesh_fx::glow"
+kind = "struct"
+size = 0x10
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The state of a glow alpha effect (0x10 bytes): the phase (+0, `GlowAlphaPhase`), the alpha factor the kernel scales by (f32 at +4; the boggy's effect reads it), the change of the level per second (f32 at +8) and the pause countdown (f32 at +0xC). The TU defines no struct for it (`id/glowa.c` passes a `u8 *`)."
+
+[[type.field]]
+offset = 0x0
+name = "phase"
+c_name = "state[0]"
+c_type = "s32"
+rust_type = "GlowAlphaPhase"
+meaning = "the phase: 0 unset, 1 pulsing, 2 paused"
+confidence = "high"
+evidence = "id/glowa.c func_808000E8_idglowa and idglowa_entrypoint_4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x4
+name = "level"
+c_name = "state+4"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the alpha factor the kernel multiplies the vertex alpha by; pulses between 0 and 1"
+confidence = "high"
+evidence = "id/glowa.c idglowa_entrypoint_0, _1 and _4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0x8
+name = "speed"
+c_name = "state+8"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the change of the level per second, (local id + 1) times 0.01; its sign turns at the top and at the end of a pulse"
+confidence = "high"
+evidence = "id/glowa.c idglowa_entrypoint_3 and _4; compared against the original in the runner"
+
+[[type.field]]
+offset = 0xC
+name = "pause"
+c_name = "state+0xC"
+c_type = "f32"
+rust_type = "f32"
+meaning = "the pause countdown in seconds; set to 1.0 when the pause starts"
+confidence = "high"
+evidence = "id/glowa.c func_808000E8_idglowa and idglowa_entrypoint_4; compared against the original in the runner"

@@ -726,6 +726,17 @@ pub enum LeafKernel<'a> {
     FlashBrighten(&'a super::flash::FlashEffect, super::flash::FlashSource),
     /// `idflasha_entrypoint_0` ([`set_alpha`](super::flash::set_alpha)), once per run (`_glid_entrypoint_0`).
     FlashAlpha(&'a super::flash::FlashAlphaEffect),
+    /// `idlight_entrypoint_0` ([`scale_colors`](super::light::scale_colors) with the light's level), once per run (`_glid_entrypoint_0`).
+    LightScale(&'a super::light::LightEffect),
+    /// `idscroll_entrypoint_0` ([`scroll_texture`](super::scroll::scroll_texture) with the scroll's texture offset), once per run
+    /// (`_glid_entrypoint_0`).
+    ScrollTexture(&'a super::scroll::ScrollEffect),
+    /// `idglow_entrypoint_0` ([`scale_colors`](super::light::scale_colors) with the glow's level, a duplicate of the light's kernel),
+    /// once per run (`_glid_entrypoint_0`).
+    GlowScale(&'a super::glow::GlowEffect),
+    /// `idglowa_entrypoint_0` ([`scale_alpha`](super::glow::scale_alpha) with the glow alpha's level), once per run
+    /// (`_glid_entrypoint_0`).
+    GlowAlpha(&'a super::glow::GlowAlphaEffect),
 }
 
 #[cfg(test)]
