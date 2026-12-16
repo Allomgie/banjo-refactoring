@@ -36087,3 +36087,60 @@ rust_type = "f32"
 meaning = "The sine's phase in degrees."
 confidence = "high"
 evidence = "The update."
+
+# s2/crouch_cluster (wave 4d): port-only types of the crouch, egg and fire-breath states.
+
+[[type]]
+name = "Rider"
+module = "bt_game::actors::player::states::crouch"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "Which of the pair or Kazooie alone a shared body of the crouch, the egg states and the fire breath serves (port-only): Pair or Kazooie; chooses the animation ids, marks, states and services of the rider."
+fields_note = "Port-only; no C struct matches."
+
+[[type]]
+name = "CrouchPhase"
+module = "bt_game::actors::player::states::crouch"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The phase of the crouch kept in scratch word 0 of the player (Slide, Idle, Fidget, TurnEnd, Turning; the words 0 to 4); read through from_word, the scratch keeps the raw word."
+fields_note = "Port-only; no C struct matches."
+
+[[type]]
+name = "EggEnd"
+module = "bt_game::actors::player::states::egg_fire"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "Which end of the player the egg leaves from (Rear or Beak): the two pairs of egg states differ in it."
+fields_note = "Port-only; no C struct matches."
+
+[[type]]
+name = "EggFire"
+module = "bt_game::actors::player::states::egg_fire"
+kind = "struct"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The four egg states as data (port-only): a rider and an end, with the animation, duration, intents, states and marks that differ among the four; consts PAIR_REAR, PAIR_BEAK, KAZOOIE_REAR and KAZOOIE_BEAK."
+fields_note = "Port-only; no C struct matches."
+
+[[type]]
+name = "FlamePhase"
+module = "bt_game::actors::player::states::flamethrower"
+kind = "enum"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The phase of the fire breath kept in scratch word 0 (Stop, WindUp, Hold, Release, WindDown; the words 0 to 4)."
+fields_note = "Port-only; no C struct matches."

@@ -1693,15 +1693,15 @@ summary = "Banjo-Kazooie Egg Firing (backwards, 'egg ass') state: crouched poop-
 confidence = "high"
 evidence = "bsbeggass_entrypoint_0/1/2 = init/update/end, ASSET_2B_ANIM_BSEGGASS, _baeggsetup_entrypoint_9 and _baeggsetup_entrypoint_2(self, egg type +0x164, 60, -18) (overlays/ba/egg/setup.c), func_800C6DA0(0x43) move-used flag, _bscrouch_entrypoint_4, egg selection func_80094510 (core2/1E6B900 egg ammo). Ability FLAG_0F3_ABILITY_BK_USE_EGGS."
 merge_with = ["overlays/bs/begghead.c"]
-rust_notes = "egg_ass and egg_head are near-identical and could share one EggFire state parameterised by direction."
+rust_notes = "egg_ass and egg_head are near-identical and could share one EggFire state parameterised by direction. Ported (wave 4d, s2/crouch_cluster) as bt_game::actors::player::states::egg_fire (the module replaces the planned egg_ass and egg_head): enter/update/exit of the rear egg are thin entries over one body shared by all four egg states (EggFire says rider and end). The mapping target modules egg_ass and egg_head name egg_fire now."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::actors::player::states::egg_ass"
+module = "bt_game::actors::player::states::egg_fire"
 functions = "all"
 what = "fire egg backwards state"
 
@@ -1716,15 +1716,15 @@ summary = "Banjo-Kazooie Egg Firing (forwards, 'egg head') state: Kazooie shoots
 confidence = "high"
 evidence = "bsbegghead_entrypoint_0/1/2 = init/update/end, ASSET_2A_ANIM_BSEGGHEAD, _baeggsetup_entrypoint_10/8/5(self, egg type, 80, 120), func_800C6DA0(0x43), _bscrouch_entrypoint_4. Mirror of bs/beggass.c."
 merge_with = ["overlays/bs/beggass.c"]
-rust_notes = "See beggass; one shared EggFire state with Direction::{Forward, Backward}."
+rust_notes = "See beggass; one shared EggFire state with Direction::{Forward, Backward}. Ported (wave 4d, s2/crouch_cluster) as bt_game::actors::player::states::egg_fire (the module replaces the planned egg_ass and egg_head): the beak egg's entries over the same shared body as the rear egg. The mapping target modules egg_ass and egg_head name egg_fire now."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::actors::player::states::egg_head"
+module = "bt_game::actors::player::states::egg_fire"
 functions = "all"
 what = "fire egg forwards state"
 
@@ -1808,10 +1808,10 @@ summary = "Banjo-Kazooie fire-breath state (Dragon Kazooie): Kazooie breathes a 
 confidence = "medium"
 evidence = "Uses overlays/ba/flamethrower.c (_baflamethrower_entrypoint_1..5), which drives ba/flameline.c (flame line segments); entrypoint_0 computes the flame origin and direction from pitch (func_8009BFCC) and yaw; anim 0xE0, sfx 0x459F; _bsstand_entrypoint_8 for the exit; batimer slots 0/1/2. The Kazooie-solo counterpart is overlays/bs/kaz/flamethrower.c, which uses the same ba/flamethrower API. Dragon Kazooie is FLAG_3EC_ABILITY_DRAGON_KAZOOIE (Heggy's egg, usable everywhere)."
 merge_with = []
-rust_notes = "PlayerState impl; the flame emitter becomes a component (Option<Flamethrower>) under player::abilities, shared with the Kazooie-solo state."
+rust_notes = "PlayerState impl; the flame emitter becomes a component (Option<Flamethrower>) under player::abilities, shared with the Kazooie-solo state. Ported (wave 4d, s2/crouch_cluster) as bt_game::actors::player::states::flamethrower: the pair's fire breath (ray, phases, update, hooks, state row) over FlamethrowerBounds; the phases and the update are shared with Kazooie's through Rider."
 asm_only = []
 open_questions = "func_800C6E38(0x32) gates the B re-press window; 0xED+0x32 = 0x11F FLAG_11F_ABILITY_BREEGULL_BASH, which does not fit fire breath - check the ability index. Is the 'bk' prefix really Banjo+Kazooie paired (vs. bs/kaz/flamethrower for solo)?"
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2059,10 +2059,10 @@ summary = "Crouch (Z held) for Banjo-Kazooie and solo Banjo: slide-to-stop with 
 confidence = "high"
 evidence = "Comments name the BK twin crouch.c (bscrouch_update, func_802ADCD4). bscrouch_entrypoint_4 is called by overlays/bs/beggass.c and begghead.c (egg aiming). bainput_should_wonderwing/trot/poop_egg/shoot_egg/flap_flip/beak_barge (core2/bainput.c), _suinv_entrypoint_0 for feather check, func_800C6E38(ability), _bapackctrl_entrypoint_1 + func_800CB7C4 pick the taxi/sack target (result 1/2 -> 0x129/0x128)."
 merge_with = []
-rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. The move selection is the same priority cascade as BK -> one `fn crouch_transition(&Player) -> Option<StateId>` exported for the egg-aim states; keep the 'last assignment wins' order."
+rust_notes = "Entrypoints come in groups of four per state (enter / update / exit / D_ table lookup = the state's interrupt/flag descriptor read by core2/1E76360 func_8009CA70..CBDC) -> one `impl PlayerState` per group. `bs_setState(p, 0)` means 'stay' -> return Option<StateId>. unk15C/unk160/unk16C/unk170 are per-state scratch fields of PlayerState -> typed fields of the state struct. The move selection is the same priority cascade as BK -> one `fn crouch_transition(&Player) -> Option<StateId>` exported for the egg-aim states; keep the 'last assignment wins' order. Ported (wave 4d, s2/crouch_cluster) as bt_game::actors::player::states::crouch: the pair's crouch over CrouchBounds (the family's bound, the Kazooie session and the move table's services), the five helpers, the enter/update/exit hooks, the state row and the move table crouch_next_state; the helpers and the update are shared with Kazooie's crouch through a Rider argument."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2625,10 +2625,10 @@ summary = "Solo Kazooie crouch state (Z held): slides to a stop from running spe
 confidence = "high"
 evidence = "bskazcrouch_entrypoint_0 is also called by bs/kaz/eggass.c and egghead.c. It uses BUTTON_Z/A/B, func_800C6E38(0x28) for B (0xC5), and bainput_should_poop_egg/shoot_egg with func_80094B14 (egg available) for 0x68/0x67. Entrypoint_2 decays speed with func_800F10B4 over 0.3 s from unk16C, spawns _badust_entrypoint_9 above 220, and enters state 0x15D in water. Anims ASSET_A8/141/28F_ANIM_BSKAZCROUCH and footsteps func_800A2CE8."
 merge_with = []
-rust_notes = "Substates 0-4 in unk15C become an enum. Expose the transition helper as `crouch_transitions(&Player, StateId) -> StateId` so the egg states can reuse it."
+rust_notes = "Substates 0-4 in unk15C become an enum. Expose the transition helper as `crouch_transitions(&Player, StateId) -> StateId` so the egg states can reuse it. Ported (wave 4d, s2/crouch_cluster) as bt_game::actors::player::states::kazooie::crouch: thin entries over the pair module's helpers with Rider::Kazooie plus Kazooie's own move table (kazooie_crouch_next_state) and her session enter/exit."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2671,10 +2671,10 @@ summary = "Solo Kazooie 'egg from behind' state (poop egg while crouched): plays
 confidence = "high"
 evidence = "It uses bainput_should_poop_egg + func_80094B14 (egg available), egg type func_80094510 and the count limit func_800944E0, func_80094BC0 (has ammo), _baeggsetup_entrypoint_9/2(self, type, 45, 25), and func_800C6DA0(0x43) (first egg use). It disables input 5 during the state and reuses _bskazcrouch_entrypoint_0 for transitions. Next states are 0xDD (crouch), 0xBB (idle) and 0xDF."
 merge_with = ["overlays/bs/kaz/egghead.c"]
-rust_notes = "It mirrors kaz/egghead.c (forward eggs) almost line by line. Port both as one parameterised `KazooieEggFire { direction }` state, or share a helper."
+rust_notes = "It mirrors kaz/egghead.c (forward eggs) almost line by line. Port both as one parameterised `KazooieEggFire { direction }` state, or share a helper. Ported (wave 4d, s2/crouch_cluster) as bt_game::actors::player::states::kazooie::egg_fire: Kazooie's rear egg, thin entries over the shared body in states::egg_fire with EggFire::KAZOOIE_REAR."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2694,10 +2694,10 @@ summary = "Solo Kazooie 'egg from the mouth' state (shoot egg forward while crou
 confidence = "high"
 evidence = "It uses bainput_should_shoot_egg + func_80094B14, _baeggsetup_entrypoint_10/8/5(self, type, 33, 80) and func_800C6DA0(0x43). It disables input 2 during the state, uses func_800A0CF4 (appearance flag) and _bskazcrouch_entrypoint_0. Next states are 0xDD/0xBB/0xDF."
 merge_with = ["overlays/bs/kaz/eggass.c"]
-rust_notes = "Same structure as eggass.c. Port both as one parameterised egg-fire state with a forward/rear variant (different anim, spawn timing and offsets)."
+rust_notes = "Same structure as eggass.c. Port both as one parameterised egg-fire state with a forward/rear variant (different anim, spawn timing and offsets). Ported (wave 4d, s2/crouch_cluster) as bt_game::actors::player::states::kazooie::egg_fire: Kazooie's beak egg, thin entries over the shared body in states::egg_fire with EggFire::KAZOOIE_BEAK."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -2717,10 +2717,10 @@ summary = "Solo Kazooie fire-breath state (Dragon Kazooie flamethrower): wind-up
 confidence = "medium"
 evidence = "func_80800094 drives _baflamethrower_entrypoint_1..4 and passes _bskazflamethrower_entrypoint_0 (mouth position: player position + 17 units forward along pitch/yaw, +57 up) as the emitter callback. Entrypoint_3 calls _baflamethrower_entrypoint_5 every frame, plays sfx 0x459F, stops on bakey_released(9) after a 0.14 s minimum, and exits via _bskazstill_entrypoint_4 or to 0xBB."
 merge_with = []
-rust_notes = "Substates 0-4 become an enum. The emitter-origin callback becomes a closure or trait method passed to the flamethrower subsystem (player::abilities)."
+rust_notes = "Substates 0-4 become an enum. The emitter-origin callback becomes a closure or trait method passed to the flamethrower subsystem (player::abilities). Ported (wave 4d, s2/crouch_cluster) as bt_game::actors::player::states::kazooie::flamethrower: thin entries over the pair module's phase and update bodies with Rider::Kazooie; the ray (flame_ray_of) is the pair module's, both originals being its two arms."
 asm_only = []
 open_questions = "The link to the Dragon Kazooie upgrade (Hailfire Peaks) is inferred from the name and from Banjo-Tooie. No ability flag is checked in this TU, so the gating is elsewhere (input or ba/flamethrower). Compare with bs/bkflamethrower.c (the Banjo+Kazooie variant)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
