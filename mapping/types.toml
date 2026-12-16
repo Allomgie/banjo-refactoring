@@ -36266,3 +36266,16 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "T3 fixed. The flags of a fade, an open set of bits that callers pass as literals: 1 resizes the radii, 2 dims the colour, 4 flickers it."
+
+# Wave 4d unit s5/first_person part 1: the type the states add
+# (`bt_game_core::actors::player::states::first_person`).
+
+[[type]]
+name = "EggImpact"
+module = "bt_game::actors::player::states::first_person"
+kind = "struct"
+size = 20
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What an egg's marker carries for the hit (`_suegg_entrypoint_6`): the value it returns, the position and the kind it writes through its two pointers. The original has no struct for it: the caller's two locals."

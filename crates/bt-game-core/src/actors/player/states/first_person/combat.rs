@@ -25,9 +25,9 @@
 //! - The knockback's variant is read from the memory ([`super::FirstPersonMemory::knockback_variant`]);
 //!   no function of the unit stores it (the assembly of `func_80808F38` has no store to +0x104),
 //!   so it stays at the memory's initial value.
-//! - The three animation pairs the fire, the hit and the two deaths play are read by
-//!   [`FirstPersonTables::animation_pair`]; the core unit's two pairs join it when that unit is
-//!   ported.
+//! - The five animation pairs the fire states, the hit, the two deaths and the dash play are read by
+//!   [`FirstPersonTables::animation_pair`], the fire's single animation by
+//!   [`FirstPersonTables::fire_animation`] (the core unit's pairs joined them with part 1).
 
 use super::movement::set_walk_targets;
 use super::viewmodel::{ViewModelBounds, ViewModelServices, play_view_model_animation};
@@ -86,6 +86,10 @@ pub enum AnimationPairKind {
     FirstDeath,
     /// The second death's pair (`func_80802754`: `D_8080B168` and `D_8080B190`).
     SecondDeath,
+    /// The dash's pair (`func_808025C8`: `D_8080B1B8` and `D_8080B1E0`).
+    Dash,
+    /// The heavy fire's pair (`func_8080261C`: `D_8080B208` and `D_8080B230`).
+    HeavyFire,
 }
 
 /// The combat's ROM tables: `D_8080AC24` (the shot per egg), `D_8080ACF8`, `D_8080AD4C`,
@@ -106,7 +110,9 @@ pub struct CombatTables {
     pub freeze_sound: Vec<u8>,
     pub sphere_points: [Vec3; 3],
     /// Per pair kind: the first and the second animation of each character 1 to 5.
-    pub animation_pairs: [Vec<(PairAnimation, PairAnimation)>; 3],
+    pub animation_pairs: [Vec<(PairAnimation, PairAnimation)>; 5],
+    /// `D_8080B258`: the fire animation of each character 1 to 5.
+    pub fire_animations: Vec<PairAnimation>,
 }
 
 impl FirstPersonTables {
@@ -170,7 +176,7 @@ impl FirstPersonTables {
     }
 
     /// The first and the second animation of a pair for the character (`func_808026AC`,
-    /// `func_80802700`, `func_80802754`).
+    /// `func_80802700`, `func_80802754`, `func_808025C8`, `func_8080261C`).
     ///
     /// # Panics
     ///
@@ -179,6 +185,8 @@ impl FirstPersonTables {
     #[doc(alias = "func_808026AC_bsfirstp")]
     #[doc(alias = "func_80802700_bsfirstp")]
     #[doc(alias = "func_80802754_bsfirstp")]
+    #[doc(alias = "func_808025C8_bsfirstp")]
+    #[doc(alias = "func_8080261C_bsfirstp")]
     pub fn animation_pair(
         &self,
         kind: AnimationPairKind,
@@ -192,6 +200,26 @@ impl FirstPersonTables {
             .unwrap_or_else(|| {
                 panic!(
                     "first_person: character {} is outside the animation pair table",
+                    character.0
+                )
+            })
+    }
+
+    /// The animation the fire plays on the view model for the character (`func_80802670`).
+    ///
+    /// # Panics
+    ///
+    /// For character 0 and for one beyond 5, where the original reads outside the table (G-2).
+    #[must_use]
+    #[doc(alias = "func_80802670_bsfirstp")]
+    pub fn fire_animation(&self, character: super::FirstPersonCharacter) -> PairAnimation {
+        usize::try_from(character.0 - 1)
+            .ok()
+            .and_then(|row| self.combat.fire_animations.get(row))
+            .copied()
+            .unwrap_or_else(|| {
+                panic!(
+                    "first_person: character {} is outside the fire animation table",
                     character.0
                 )
             })
@@ -1085,9 +1113,15 @@ mod tests {
                 },
             )
         };
-        for (kind, base) in [(0, 10), (1, 20), (2, 30)] {
+        for (kind, base) in [(0, 10), (1, 20), (2, 30), (3, 50), (4, 70)] {
             tables.combat.animation_pairs[kind] = (0..5).map(|i| pair(base + 2 * i)).collect();
         }
+        tables.combat.fire_animations = (0..5i16)
+            .map(|i| PairAnimation {
+                animation: 90 + i,
+                duration: 0.5 + f32::from(i),
+            })
+            .collect();
         tables
     }
 
@@ -1165,6 +1199,38 @@ mod tests {
         let (_, second) =
             tables.animation_pair(AnimationPairKind::SecondDeath, FirstPersonCharacter(5));
         assert_eq!(second.animation, 39);
+    }
+
+    #[test]
+    fn the_dash_and_the_heavy_fire_have_pair_tables_of_their_own() {
+        let tables = tables_with_rows();
+        let (first, second) =
+            tables.animation_pair(AnimationPairKind::Dash, FirstPersonCharacter(2));
+        assert_eq!((first.animation, second.animation), (52, 53));
+        let (first, second) =
+            tables.animation_pair(AnimationPairKind::HeavyFire, FirstPersonCharacter(5));
+        assert_eq!((first.animation, second.animation), (78, 79));
+    }
+
+    #[test]
+    fn the_fire_animation_is_the_characters_row_from_one() {
+        let tables = tables_with_rows();
+        let first = tables.fire_animation(FirstPersonCharacter(1));
+        assert_eq!((first.animation, first.duration), (90, 0.5));
+        let last = tables.fire_animation(FirstPersonCharacter(5));
+        assert_eq!((last.animation, last.duration), (94, 4.5));
+    }
+
+    #[test]
+    #[should_panic(expected = "character 0 is outside the fire animation table")]
+    fn character_zero_has_no_fire_animation() {
+        let _ = tables_with_rows().fire_animation(FirstPersonCharacter(0));
+    }
+
+    #[test]
+    #[should_panic(expected = "character 6 is outside the fire animation table")]
+    fn character_six_has_no_fire_animation() {
+        let _ = tables_with_rows().fire_animation(FirstPersonCharacter(6));
     }
 
     #[test]
