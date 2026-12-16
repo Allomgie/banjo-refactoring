@@ -35880,3 +35880,14 @@ origin = []
 source = "porter"
 confidence = "medium"
 summary = "The surface a step lands on, as the original's integer: 0 for none, 4 for water, any other value a surface type of the collision flags (func_800C84B0)."
+
+[[type]]
+name = "RippleSize"
+module = "bt_game::subsystems::effects::water::ripple"
+kind = "newtype"
+size = 0x4
+origin = []
+source = "porter"
+confidence = "medium"
+summary = "The size of a ripple (fx/ripple): an index into the table of five ripple scripts (0 the smallest to 4 the largest), an int in the original. The callers pass small constants; the original reads a wild pointer for any other value (the port panics). Port-only newtype."
+fields_note = "The one field is the index; no C struct matches."

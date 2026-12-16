@@ -16620,10 +16620,10 @@ summary = "Air-bubble particle preset: spawns bubbles from shared emitter slot 2
 confidence = "high"
 evidence = "Callers core2/1E78BF0.c and 1E79FD0.c (player water effects), bs/sub.c, ch/fantasy/lakebits.c, ch/fishshootgame.c, ch/gold/fish.c, ch/poolkids.c, ch/pufferfish.c, ch/torpedo.c. Callees func_800B5BE4(2) (shared emitter slot, core2/1E8F430), func_800BA568/BA6B0/BA544/BABB8 (emitter params/spawn, core2/1E93440 -> bt_render::particles), ep0 -> fx/ripple."
 merge_with = ["overlays/fx/ripple.c", "overlays/fx/splash.c", "overlays/fx/splash25d.c"]
-rust_notes = "Particle preset = const EmitterConfig table (D_80800100) + a spawn function; the per-particle callback becomes a closure/enum `OnParticleDeath::Ripple`."
+rust_notes = "Particle preset = const EmitterConfig table (D_80800100) + a spawn function; the per-particle callback becomes a closure/enum `OnParticleDeath::Ripple`. Ported (wave 4d, l5/water_presets) as bt_game::subsystems::effects::water::air_bubbles: a free function over the narrow WaterServices (the emitter's setters and the surface lookups, one method per original callee; the script is named by symbol, ROM content), and the pop hook is the plain function pointer ripple_where_landed, shared with the splash."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -16666,10 +16666,10 @@ summary = "Dust/smoke puff preset: spawns one puff from shared emitter slot 8 at
 confidence = "high"
 evidence = "Callers overlays/ba/dust.c, bs/bbilldrill.c, ch/torpedo.c, fx/egg.c (ep5). Callees func_800B5BE4(8) (core2/1E8F430 shared emitter slots), func_800BABB8 (core2/1E93440 spawn)."
 merge_with = ["overlays/fx/egg.c"]
-rust_notes = "One const EmitterConfig + spawn fn; scale passed as raw 0x3F800000 (1.0f) through an int in the decomp."
+rust_notes = "One const EmitterConfig + spawn fn; scale passed as raw 0x3F800000 (1.0f) through an int in the decomp. Ported (wave 4d, l5/water_presets) as bt_game::subsystems::effects::smoke_puff::spawn_smoke_puff, a free function over ParticleWorld and WaterServices (the script is named by symbol, ROM content; the scale is 1.0)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -16854,10 +16854,10 @@ summary = "Water-ripple particle preset: finds the water surface near a position
 confidence = "high"
 evidence = "Callers core2/1E78BF0.c (ep1), core2/1E79FD0.c (ep0), ch/drips.c, ch/gold/fish.c, ch/lakemonster.c, ch/poolkids.c, fx/airbub.c, fx/splash.c. Callees func_800FB2AC/FB338 (water/collision helpers, core2/1ED4440 -> subsystems::collision), func_800B5BE4(3), func_800BA660/BABB8/BA22C/BA5D0 (core2/1E93440)."
 merge_with = ["overlays/fx/airbub.c", "overlays/fx/splash.c", "overlays/fx/splash25d.c"]
-rust_notes = "Size presets D_80800320[kind] -> enum RippleSize. Several entrypoints are the same call with K&R-dropped arguments (ep1, ep3); read the asm for their real signatures."
+rust_notes = "Size presets D_80800320[kind] -> enum RippleSize. Several entrypoints are the same call with K&R-dropped arguments (ep1, ep3); read the asm for their real signatures. Ported (wave 4d, l5/water_presets) as bt_game::subsystems::effects::water::ripple: RippleSize is an index (an i32 newtype) into five scripts named by symbol, entries 1 and 3 pass their three registers on to func_80800094 (confirmed from the assembly), and a size past the table panics where the original reads a wild pointer."
 asm_only = []
 open_questions = "fxripple_entrypoint_1/3 call func_80800094 with fewer arguments than it takes (K&R artefact); their real parameters must be checked in the asm."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -16923,10 +16923,10 @@ summary = "Water-splash particle preset: spawns a splash (emitter slot 1) in a b
 confidence = "high"
 evidence = "Callers core2/1E78BF0.c, 1E79FD0.c, 1E7BFA0.c (ep2), ch/gold/fish.c, ch/poolkids.c (ep2), ch/humba.c (ep1). Callees func_800B5BE4(1), func_800BA6B0 (spawn box), func_800BA4D0 (water height), func_800BA544 (callback), func_800BABB8; ep0 -> fx/ripple."
 merge_with = ["overlays/fx/ripple.c", "overlays/fx/airbub.c", "overlays/fx/splash25d.c"]
-rust_notes = "Callback -> enum particle hook (Ripple). Shares the shape with fx/airbub (box + ripple callback); one parametrised preset."
+rust_notes = "Callback -> enum particle hook (Ripple). Shares the shape with fx/airbub (box + ripple callback); one parametrised preset. Ported (wave 4d, l5/water_presets) as bt_game::subsystems::effects::water::splash: spawn_splash and spawn_double_splash over WaterServices; the hook is the plain function pointer ripple_where_landed, the same one the air bubbles set."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -16946,10 +16946,10 @@ summary = "'2.5D' water splash preset: snaps a position to the water surface (fu
 confidence = "high"
 evidence = "Callers core2/1E79FD0.c, ch/gold/fish.c, ch/humba.c, ch/poolkids.c (ep0). Callees func_800FB350 (water surface, core2/1ED4440), func_800E3980 (camera position, 1EBCFC0), vector maths (1EC8070), func_800B5BE4(4), func_800BA660, func_800BABB8, func_800BA22C."
 merge_with = ["overlays/fx/splash.c", "overlays/fx/ripple.c"]
-rust_notes = "ep0 calls func_8080002C without its position argument (K&R artefact); the position is passed through in a register. Make it explicit."
+rust_notes = "ep0 calls func_8080002C without its position argument (K&R artefact); the position is passed through in a register. Make it explicit. Ported (wave 4d, l5/water_presets) as bt_game::subsystems::effects::water::splash_25d: spawn_flat_splash takes the position and passes it on to flat_splash_emitter, as the register passes it in the original."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

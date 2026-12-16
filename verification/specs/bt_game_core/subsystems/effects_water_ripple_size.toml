@@ -1,0 +1,54 @@
+# Harness specification for overlays/fx/ripple.c (docs/VERIFICATION.md section 4): a size outside the table of five ripple scripts
+# bt_game_core::subsystems::effects::water (wave 4d, unit l5/water_presets, plan l5/water_presets.md).
+#
+# The presets are short sequences of calls into the particle system: every callee is a stub, called in the order the port asks.
+# The particle scripts are ROM content of the overlay, named by symbol (the adapter hands the original's address of the script it
+# runs), and the hook the pop sets is the loader's entry of the ripple (its address does not move with the overlay). The scripts'
+# addresses move with the overlay, so the file loads it in `overlays` (relocated, I20). The vector copy, difference, length and
+# sum run for real.
+#
+# The original reads a pointer past the table (the data that follows it) and runs it as a script; the port stops (a G row of the
+# plan) once the surface is found: those cases are undefined in the port, counted, not compared; where no surface is found the
+# original returns before the table and both agree. The test asserts that no case mismatches and that some are undefined.
+#
+# Verification kind: snapshot (R-6.5).
+module = "bt_game_core::subsystems::effects::water::ripple"
+tu = "overlays/fx/ripple.c"
+overlays = ["fxripple"]
+verification = "snapshot"
+callees = "tu"
+cases = 200
+
+[[layout]]
+name = "Vec3Block"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-300.0, 300.0], special = [32767.0, 32767.5, 32768.0, 32768.5, -32767.5, -32768.0, -32768.5, 2147483520.0, -2147483648.0, 2147483648.0, -2147483904.0, 0.5, -0.5, 0.0, -0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[layout]]
+name = "SurfaceWord"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "i32", name = "surface", range = [-3.0, 3.0], special = [0, 1, -1, 7] },
+]
+
+[[function]]
+original = "fxripple_entrypoint_2"
+rust = "place_ripple"
+traps = "float_to_int"
+allow = ["func_800EE7F8"]
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA660", args = ["u32", "i32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "ptr", "f32", "ptr"], returns = "u32", value = "random" },
+  { callee = "func_800FB2AC", args = [{ inout = "f32[3]", range = [-300.0, 300.0], special = [32767.0, 32767.5, 32768.0, 32768.5, -32767.5, -32768.0, -32768.5, 2147483520.0, -2147483648.0, 2147483648.0, -2147483904.0, 0.5, -0.5, 0.0, -0.0, 1.0] }, "f32"], returns = "u32", value = "random_bool" },
+  { callee = "func_800FB338", args = ["f32[3]", "u32", { out = "i32", range = [-3.0, 3.0], special = [0, 1, -1, 7] }, { out = "f32", range = [-300.0, 300.0], special = [32767.0, 32767.5, 32768.0, 32768.5, -32767.5, -32768.0, -32768.5, 2147483520.0, -2147483648.0, 2147483648.0, -2147483904.0, 0.5, -0.5, 0.0, -0.0, 1.0] }], returns = "bool", value = "random_bool" },
+]
+inputs = [
+  { name = "size", type = "i32", range = [5, 40], special = [5, 6, 40] },
+  { name = "position", type = "Vec3Block*" },
+]
+notes = "A size past the table: the original reads past it, the port panics."

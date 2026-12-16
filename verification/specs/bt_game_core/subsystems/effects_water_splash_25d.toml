@@ -1,0 +1,63 @@
+# Harness specification for overlays/fx/splash25d.c (docs/VERIFICATION.md section 4): the flat splash
+# bt_game_core::subsystems::effects::water (wave 4d, unit l5/water_presets, plan l5/water_presets.md).
+#
+# The presets are short sequences of calls into the particle system: every callee is a stub, called in the order the port asks.
+# The particle scripts are ROM content of the overlay, named by symbol (the adapter hands the original's address of the script it
+# runs), and the hook the pop sets is the loader's entry of the ripple (its address does not move with the overlay). The scripts'
+# addresses move with the overlay, so the file loads it in `overlays` (relocated, I20). The vector copy, difference, length and
+# sum run for real.
+#
+# Verification kind: snapshot (R-6.5).
+module = "bt_game_core::subsystems::effects::water::splash_25d"
+tu = "overlays/fx/splash25d.c"
+overlays = ["fxsplash25d"]
+verification = "snapshot"
+callees = "tu"
+cases = 600
+
+[[layout]]
+name = "Vec3Block"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-300.0, 300.0], special = [32767.0, 32767.5, 32768.0, 32768.5, -32767.5, -32768.0, -32768.5, 2147483520.0, -2147483648.0, 2147483648.0, -2147483904.0, 0.5, -0.5, 0.0, -0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "func_8080002C_fxsplash25d"
+rust = "flat_splash_emitter"
+b10 = "the camera's direction to the point is scaled to a length of 20: a difference just above the smallest normal float, or a product or sum of that size, is subnormal; the console flushes it to zero, the host keeps it"
+returns = "u32"
+traps = "float_to_int"
+allow = ["func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF334", "sqrtf"]
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA660", args = ["u32", "i32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "ptr", "f32", "ptr"], returns = "u32", value = "random" },
+  { callee = "func_800FB350", args = ["f32[3]", { out = "i32", range = [-3.0, 3.0], special = [0, 1, -1, 7] }, { out = "f32", range = [-300.0, 300.0], special = [32767.0, 32767.5, 32768.0, 32768.5, -32767.5, -32768.0, -32768.5, 2147483520.0, -2147483648.0, 2147483648.0, -2147483904.0, 0.5, -0.5, 0.0, -0.0, 1.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, 20.0, 34.0] }] },
+]
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+]
+notes = "The splash at the surface plus 14, moved 20 towards the camera along the flat direction; slot 4, the water source for a surface, the script."
+
+[[function]]
+original = "fxsplash25d_entrypoint_0"
+rust = "spawn_flat_splash"
+b10 = "the camera's direction to the point is scaled to a length of 20: a difference just above the smallest normal float, or a product or sum of that size, is subnormal; the console flushes it to zero, the host keeps it"
+traps = "float_to_int"
+allow = ["func_800EE7F8", "func_800EFB24", "func_800EF368", "func_800EF04C", "func_800EF334", "sqrtf"]
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA660", args = ["u32", "i32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "ptr", "f32", "ptr"], returns = "u32", value = "random" },
+  { callee = "func_800FB350", args = ["f32[3]", { out = "i32", range = [-3.0, 3.0], special = [0, 1, -1, 7] }, { out = "f32", range = [-300.0, 300.0], special = [32767.0, 32767.5, 32768.0, 32768.5, -32767.5, -32768.0, -32768.5, 2147483520.0, -2147483648.0, 2147483648.0, -2147483904.0, 0.5, -0.5, 0.0, -0.0, 1.0] }] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, 20.0, 34.0] }] },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+]
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+]
+notes = "The flat splash with one particle spawned."
