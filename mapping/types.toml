@@ -21747,16 +21747,6 @@ confidence = "medium"
 summary = "T10 fixed. Component 1, the sway L1: the bytes +0x00 to +0x27 that this unit touches are named by their stores; O3: +0x04 is both the second word of the vector the reset clears and the amount."
 
 [[type]]
-name = "FixedView"
-module = "bt_game::subsystems::camera::controller"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "L1's fixed view (`player_camera.md`, `Camera::fixed`, P4-06: Q-4dL1-39). **Provisional declaration of wave 4b's step K0-D**: the owner is 4d's L1."
-
-[[type]]
 name = "ControllerMode"
 module = "bt_game::subsystems::camera::controller"
 kind = "newtype"
@@ -36014,3 +36004,86 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "A particle script of the egg effects, named by the symbol of its overlay's data (ROM content: the burst, the trail, the flame, the smoke, the golden egg's trail, the moving trail)."
+
+# l1/player_camera (wave 4d): FixedView supersedes the provisional entry of wave 4b (module moves from controller to
+# modes::fixed_pos_rot, where controller re-exports it); Wibble is new.
+
+[[type]]
+name = "FixedView"
+module = "bt_game::subsystems::camera::modes::fixed_pos_rot"
+kind = "struct"
+size = 0x1C
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The fixed view of controller mode 3 (heap_alloc 0x1C in ncfixposrot_entrypoint_0), held by the camera as `Camera::fixed` while its mode is 3: the pose the camera is posed with every frame and the letterbox flag that the exit undoes."
+
+[[type.field]]
+offset = 0x00
+name = "position"
+c_name = ""
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "Where the camera stands."
+confidence = "high"
+evidence = "ncfixposrot_entrypoint_5/12 and the pose of entrypoint_6."
+
+[[type.field]]
+offset = 0x0C
+name = "rotation"
+c_name = ""
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "Pitch, yaw, roll in degrees."
+confidence = "high"
+evidence = "ncfixposrot_entrypoint_2/3/4/13."
+
+[[type.field]]
+offset = 0x18
+name = "letterbox"
+c_name = ""
+c_type = "s16"
+rust_type = "bool"
+meaning = "The letterbox was started here (only 0 and 1 are stored, only tested)."
+confidence = "high"
+evidence = "ncfixposrot_entrypoint_9 and 14."
+
+[[type]]
+name = "Wibble"
+module = "bt_game::subsystems::camera::wibble"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The camera wibble's three words as one view of its actor: speed, amplitude and phase. A port-only view (R-4.8); the C reads them through WibbleState."
+
+[[type.field]]
+offset = 0x24
+name = "speed"
+c_name = "f24"
+c_type = "f32"
+rust_type = "f32"
+meaning = "How fast the phase advances per unit of frame time (the instance number times 10)."
+confidence = "high"
+evidence = "func_8080000C_chcamerawibble and the update."
+
+[[type.field]]
+offset = 0x54
+name = "amplitude"
+c_name = "f54"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The shake's amplitude (the actor's scale)."
+confidence = "high"
+evidence = "func_8080000C_chcamerawibble and the update."
+
+[[type.field]]
+offset = 0x58
+name = "phase"
+c_name = ""
+c_type = "f32"
+rust_type = "f32"
+meaning = "The sine's phase in degrees."
+confidence = "high"
+evidence = "The update."

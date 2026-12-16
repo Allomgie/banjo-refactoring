@@ -86,10 +86,9 @@ use bt_render::effects::underwater::UnderwaterView;
 use bt_render::gfx::display_list::DisplayList;
 use bt_render::gfx::split_screen::ViewHandle;
 
-/// L1's fixed view (`player_camera.md`, `Camera::fixed`, P4-06: Q-4dL1-39).
-/// **Provisional declaration of wave 4b's step K0-D**: the owner is 4d's L1.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct FixedView {}
+/// L1's fixed view (`player_camera.md`, `Camera::fixed`, P4-06: Q-4dL1-39): declared by L1's unit `player_camera` in
+/// [`crate::subsystems::camera::modes::fixed_pos_rot`].
+pub use crate::subsystems::camera::modes::fixed_pos_rot::FixedView;
 
 /// L1's pod (`pod.md`, `Camera::pod`, P2-44: Q-4dL1-20): declared by L1's step K-pod in
 /// [`crate::subsystems::camera::pod`].
@@ -778,7 +777,7 @@ mod tests {
         assert_eq!(camera.view(), ViewHandle(0x8000_1230));
         assert!(camera.dynamic().is_none());
         assert!(camera.fixed().is_none());
-        camera.fixed = Some(Box::new(FixedView {}));
+        camera.fixed = Some(Box::new(FixedView::default()));
         assert!(camera.fixed().is_some());
         camera.updating_now = 7;
         assert_eq!(camera.updating_now(), 7);

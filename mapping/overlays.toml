@@ -5953,10 +5953,10 @@ summary = "A placed actor that makes the camera wobble: applies a sine-driven ro
 confidence = "medium"
 evidence = "func_800C4B90(0, a, -a) on view 0 (core2/1E9E480 view_lens_letterbox, bt_render::camera); sine func_80013970; frame delta func_800D8FF8; no map checks."
 merge_with = []
-rust_notes = "Becomes a CameraEffect source (amplitude, phase, speed) consumed by the camera system instead of an actor writing the view directly."
+rust_notes = "Becomes a CameraEffect source (amplitude, phase, speed) consumed by the camera system instead of an actor writing the view directly. Ported (wave 4d, l1/player_camera) as wibble_kind (the hooks only; the descriptor's other words are the build's) and the two hooks; func_8080004C and func_8080006C are one Rust function."
 asm_only = []
 open_questions = "Which maps place it (ship decks?) is not known from the code."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -19570,10 +19570,10 @@ summary = "Camera deflection helpers: push the camera position out of a vertical
 confidence = "high"
 evidence = "Both functions read/write the camera position (func_80111094/801110C4, 1EE9AB0), use sqrtf, func_800F13F0 (min), func_800D8FF8 (frame delta) and func_800DC0C0 (rng). Only caller: overlays/pl/camera.c ep6/ep7, which core2/1E7EAB0 (plcamera_facade) wraps."
 merge_with = []
-rust_notes = "Two free functions on the camera (push_out_of_cylinder, push_out_of_sphere) taking dt and Rng. Not a camera mode despite the nc/ba prefix."
+rust_notes = "Two free functions on the camera (push_out_of_cylinder, push_out_of_sphere) taking dt and Rng. Not a camera mode despite the nc/ba prefix. Ported (wave 4d, l1/player_camera) as push_out_of_cylinder and push_out_of_sphere over DeflectServices (next position, velocity, frame time and the primary random stream are services)."
 asm_only = []
 open_questions = "Which actors call the plcamera ep6/ep7 wrappers (through 1E7EAB0) is not in this fact sheet."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -20029,10 +20029,10 @@ summary = "Fixed position + rotation camera (controller mode 3): a 0x1C-byte obj
 confidence = "high"
 evidence = "core2/1EE92B0 (camera_controller) calls ep0/1 (alloc/free with heap_alloc 0x1C) and ep6 (apply: func_8010FE14), core2/1E7EDB0 (fixposrot_camera_facade) calls ep2/8/9, su/baddie/multi calls ep8. ep8/10/11 switch the controller with func_8010F9C0(cam, 3), ep9 back to 2; ep7 reads node data via func_800A5800 + _cadbfunc_entrypoint_0/2; ep14/ep9 start/stop the letterbox (func_800C52F4/func_800C53EC, 1E9E480)."
 merge_with = ["core2/1E7EDB0.c"]
-rust_notes = "A CameraController::FixedPosRot { pos, rot, letterbox } variant; heap alloc/free disappear. Setters become methods; look-at uses the shared look_at angles helper (func_800F18FC)."
+rust_notes = "A CameraController::FixedPosRot { pos, rot, letterbox } variant; heap alloc/free disappear. Setters become methods; look-at uses the shared look_at angles helper (func_800F18FC). Ported (wave 4d, l1/player_camera) as FixedView (T2) plus the free functions over FixedViewServices; ncfixposrot_entrypoint_1 (free) is dropped by D-20 (the view is a Box on the camera)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -20203,10 +20203,10 @@ summary = "Start-camera lookup: given an entrance index, finds the matching came
 confidence = "medium"
 evidence = "Only caller: core2/1EE92B0 (camera_controller). Calls _gccubesearch_entrypoint_14, _gspropctrl_entrypoint_11/12 (prop position/yaw) and func_800A9C98 (core2/1E831D0 special_sequence_mode) to choose the id range."
 merge_with = []
-rust_notes = "One function used by the camera controller (core2/1EE92B0): start_pose(entrance) -> Option<(Vec3, Vec3)> using the world prop query."
+rust_notes = "One function used by the camera controller (core2/1EE92B0): start_pose(entrance) -> Option<(Vec3, Vec3)> using the world prop query. Ported (wave 4d, l1/player_camera) as find_camera_start over StartServices; the prop yaw is an integer (the C declares no return type and converts it)."
 asm_only = []
 open_questions = "func_800A9C98 is assumed to be \"special sequence (challenge/demo) active\"; confirm the marker ranges 0x2A..0x51 and 0xAE..0xB5."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -20226,10 +20226,10 @@ summary = "Player-indexed camera API ('pl' = per-player): 15 entrypoints that lo
 confidence = "high"
 evidence = "Every function starts with func_800F5EF8(player) (camera controller of player i, core2/1ECE0B0) and mostly func_80110014 (its dynamic camera, 1EE92B0). Callees: func_801108A0 (reset from view + _ncba1p_entrypoint_1), func_80110928 (yaw = player yaw + 180), func_801106A8/801106A0 (set/get camera mode at +0x6C), func_80110770/80110790/80110848 (vectors +0x74/+0x80), func_801110EC (only in mode 0x14 -> _ncbatarget_entrypoint_4/5), func_8010FDA8/8010FDEC (request codes 0x28/0x29), _ncbadeflect_entrypoint_0/1 (with 1000.0f). entrypoint_11 uses _gccubesearch_entrypoint_6 + _gspropctrl_entrypoint_11 and a 2000-unit (4e6 squared) range. Callers: core2/1E7EAB0 (the plcamera_facade, entrypoints 0..7), core2/1ED2190 (party, 12/14), ba/fpctrl, ba/setup, gc/goto (11), nc/ba/1p (1), nc/pod/dialog (14), and many bosses/minigames (anglerboss, klungo, weldarboss, digger boss, boiler boss: 8/9/10), su/baddie/multi (8)."
 merge_with = ["core2/1E7EAB0.c"]
-rust_notes = "Becomes methods on a per-player CameraHandle (players[i].camera()), e.g. reset_behind(), snap_behind(), set_mode(CameraMode), deflect(...), request(CameraRequest::PosRot | LookAt). The core facade 1E7EAB0 (current-player wrappers) collapses into the same impl. Several 'int' wrappers have no return statement (K&R artefact); entrypoint_10 is a getter whose value comes from func_801106A0."
+rust_notes = "Becomes methods on a per-player CameraHandle (players[i].camera()), e.g. reset_behind(), snap_behind(), set_mode(CameraMode), deflect(...), request(CameraRequest::PosRot | LookAt). The core facade 1E7EAB0 (current-player wrappers) collapses into the same impl. Several 'int' wrappers have no return statement (K&R artefact); entrypoint_10 is a getter whose value comes from func_801106A0. Ported (wave 4d, l1/player_camera) as free functions over the narrow service traits PlayerCameraServices and DeflectServices (the wiring into the concrete World is a follow-up); the probe ids come through PlayerCameraServices::probe_ids."
 asm_only = []
 open_questions = "Exact semantic of func_80110720 (entrypoint_3, called with 0 before the goto look-at) and of the scene check func_800EA068(8) in entrypoint_1 are not confirmed. Answers the core open question of 1E7EAB0 ('what plcamera controls'): it is the per-player camera command layer, not a separate camera."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
