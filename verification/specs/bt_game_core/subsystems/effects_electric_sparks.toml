@@ -1,0 +1,73 @@
+# Harness specification for bt_game_core::subsystems::effects::electric_sparks (docs/VERIFICATION.md §4; wave 4d, unit l5/lights, plan
+# l5/lights.md F18 and F19): the two entries of overlays/ch/electricfence.c that other actors use: the zap (two particle bursts, a sound
+# and a point light that fades out) and the arc (one spark between two random points of a box).
+#
+# The actor is an object the input points to (its position at +0x04 and yaw at +0x48), the position of the zap and the box's corners
+# are vectors of the case. Every callee outside the TU is a stub, and the order of its calls is behaviour. The particle scripts, the
+# sound and the light's colour are ROM content of the overlay, named by their symbols only (the world hands the original's address of
+# the symbol to the stub); the file lists the overlay in `overlays` (relocated, I20). The vector maths run for real.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::effects::electric_sparks"
+tu = "overlays/ch/electricfence.c"
+overlays = ["chelectricfence"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0, 90.0, -90.0, 180.0] },
+]
+
+[[layout]]
+name = "Vec3Block"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "chelectricfence_entrypoint_1"
+rust = "electric_zap"
+stubs = [
+  { callee = "func_800BBCB8", args = ["f32[3]", "f32[3]", "f32", "i32", "ptr"], returns = "i32", value = "random" },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8E84", args = ["i32", "ptr"] },
+  { callee = "func_800C8E54", args = ["i32", "f32", "f32"] },
+  { callee = "_chlightfader_entrypoint_1", args = ["i32", "f32", "i32"], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "position", type = "Vec3Block*" },
+]
+notes = "Two bursts at the position (3 and 12 particles), the sound, a point light of the fence's colour with the radii 300 and 600 that the fader fades out in 0.8 seconds (flags 5)."
+
+[[function]]
+original = "chelectricfence_entrypoint_2"
+rust = "electric_arc"
+b10 = "a component of the direction (scaled to the length 400) is subnormal: the console flushes it to zero and converts, the host keeps it and the conversion to an integer stops"
+allow = ["func_800EFA4C", "func_800EF934", "func_800EF04C", "func_800EFB24", "func_800EF368", "func_800EEAD4", "func_800EF334", "func_800EEF94", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "sqrtf"]
+stubs = [
+  { callee = "func_800DC298", args = ["f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 4 },
+  { callee = "func_800B5BE4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "i32", value = "random" },
+  { callee = "func_800BA930", args = ["i32", "i16", "i16", "i16", "i16", "i16", "i16"] },
+  { callee = "func_800BA8F8", args = ["i32", "f32", "f32"] },
+  { callee = "func_800BA22C", args = ["i32", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "box_min", type = "Vec3Block*" },
+  { name = "box_max", type = "Vec3Block*" },
+]
+traps = "float_to_int"
+notes = "The arc between two random points on one z side of the box (the near side with the chance 0.5), turned by the actor's yaw and moved to its position: the spark of the emitter of slot 0x12 flies along the direction (length 400) and lives distance / 500 seconds."

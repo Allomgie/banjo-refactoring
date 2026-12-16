@@ -1,0 +1,209 @@
+# Harness specification for bt_game_core::subsystems::effects::lights::fader (docs/VERIFICATION.md §4; wave 4d, unit l5/lights, plan
+# l5/lights.md F7 to F11): the light fader of overlays/ch/light/fader.c (actor 0x33C): the descriptor getter, the empty first update,
+# the update (the fade of a light's radii and colour while it is in some player's view), the entry that fades a light out (at once
+# during a screen transition, else through the deferred queue) and its deferred spawn of the helper actor.
+#
+# The helper is an actor object the input points to: its marker (+0x00), position (+0x04), timer (+0x58) and the handle of its data
+# block (+0x82). The block (0x3C bytes: the light, the duration, the flags, the light's flags, the cull radius and two samples of five
+# words, the start and the current radii and colour) is behind the resident handle table (D_8007BF10): func_80100094 runs for real; the
+# test lays the block out. The frame's time step (state `frame_delta`) and the maths run for real. Every other callee is a stub, and the
+# order of its calls is behaviour. The hook of the deferred call is named by its symbol only; the file lists the overlay in `overlays`
+# (relocated, I20).
+#
+# The views: the number of views, per player whether a player is present, its view is in use, the view's object (NULL for none) and
+# whether the view sees the sphere are stubs that answer per call (the loop asks eight times at most).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::effects::lights::fader"
+tu = "overlays/ch/light/fader.c"
+overlays = ["chlightfader"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# ---- layouts ----
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 2, 3] },
+]
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 8.0], special = [0.0, 0.25, 0.01, 4.9999995, 5.0] },
+  { offset = 0x82, type = "i16", name = "handle_0", range = [1.0, 11.0] },
+]
+
+# The helper's block behind a handle of the resident handle table.
+[[layout]]
+name = "FadeBlock"
+size = 0x3C
+fields = [
+  { offset = 0x0, type = "i32", name = "light", special = [0, 1, 5, -1, 2147483647] },
+  { offset = 0x4, type = "f32", name = "duration", range = [0.0, 6.0], special = [0.0, 0.01, 0.5, 1.0, 5.0] },
+  { offset = 0x8, type = "u32", name = "flags", special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 0xFFFFFFFF] },
+  { offset = 0xC, type = "i32", name = "light_flags", special = [0, 5] },
+  { offset = 0x10, type = "f32", name = "cull_radius", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x14, type = "f32[2]", name = "radius_start", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x1C, type = "i32[3]", name = "color_start", range = [0, 255], special = [0, 255, 1] },
+  { offset = 0x28, type = "f32[2]", name = "radius", range = [0.0, 1000.0], special = [0.0, 1.0] },
+  { offset = 0x30, type = "i32[3]", name = "color", range = [0, 255], special = [0, 255, 1] },
+]
+
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "FadeBlock" },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+# A view of a player (the object only stands for the pointer).
+[[layout]]
+name = "View"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u32", name = "word_0" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 12
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.5, 3.0]
+
+# ---- functions ----
+
+[[function]]
+original = "chlightfader_entrypoint_0"
+rust = "light_fader_entry"
+returns = "ptr"
+inputs = [
+]
+notes = "The descriptor's address."
+
+[[function]]
+original = "func_8080000C_chlightfader"
+rust = "light_fader_first_update"
+inputs = [
+  { name = "actor", type = "u32", special = [0] },
+]
+notes = "Nothing."
+
+[[function]]
+original = "func_80800014_chlightfader"
+rust = "fade_light"
+b10 = "each radius falls to its start times (1 - fade): a small start gives a subnormal product; the console flushes it to zero, the host keeps it"
+allow = ["func_80100094", "func_8001B798", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F10B4", "func_800F2E60", "func_800F2F60"]
+stubs = [
+  { callee = "func_8001210C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A946C", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800A9420", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800A93F8", args = ["i32"], returns = "ptr", object = { type = "View*", per_arg = 0, count = 8, nullable = true } },
+  { callee = "func_800CACEC", args = ["ptr", "f32[3]", "f32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C8E84", args = ["i32", "i32[3]"] },
+  { callee = "func_800C8D4C", args = ["i32", "f32[2]"] },
+  { callee = "func_800C8B84", args = ["i32"] },
+  { callee = "func_800FFA88", args = ["ptr"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "A frame: the timer counts down, the radii and colour fall from their start by the fade (1 down to 0.1 of the duration), a flicker halves the colour on every second frame; a light some view sees gets the colour (and the radii) and the cull radius of the new radii; at the end the light is freed and the helper deleted."
+
+[[function]]
+original = "func_80800014_chlightfader"
+rust = "fade_light (one view)"
+b10 = "each radius falls to its start times (1 - fade): a small start gives a subnormal product; the console flushes it to zero, the host keeps it"
+allow = ["func_80100094", "func_8001B798", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F10B4", "func_800F2E60", "func_800F2F60"]
+stubs = [
+  { callee = "func_8001210C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A946C", args = [], returns = "i32", values = [1] },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800A9420", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800A93F8", args = ["i32"], returns = "ptr", object = { type = "View*", per_arg = 0, count = 8, nullable = true } },
+  { callee = "func_800CACEC", args = ["ptr", "f32[3]", "f32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C8E84", args = ["i32", "i32[3]"] },
+  { callee = "func_800C8D4C", args = ["i32", "f32[2]"] },
+  { callee = "func_800C8B84", args = ["i32"] },
+  { callee = "func_800FFA88", args = ["ptr"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "A frame: the timer counts down, the radii and colour fall from their start by the fade (1 down to 0.1 of the duration), a flicker halves the colour on every second frame; a light some view sees gets the colour (and the radii) and the cull radius of the new radii; at the end the light is freed and the helper deleted."
+
+[[function]]
+original = "func_80800014_chlightfader"
+rust = "fade_light (two views)"
+b10 = "each radius falls to its start times (1 - fade): a small start gives a subnormal product; the console flushes it to zero, the host keeps it"
+allow = ["func_80100094", "func_8001B798", "func_800D8FF8", "func_800D9078", "func_800F1574", "func_800F10B4", "func_800F2E60", "func_800F2F60"]
+stubs = [
+  { callee = "func_8001210C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800A946C", args = [], returns = "i32", values = [2] },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800A9420", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800A93F8", args = ["i32"], returns = "ptr", object = { type = "View*", per_arg = 0, count = 8, nullable = true } },
+  { callee = "func_800CACEC", args = ["ptr", "f32[3]", "f32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C8E84", args = ["i32", "i32[3]"] },
+  { callee = "func_800C8D4C", args = ["i32", "f32[2]"] },
+  { callee = "func_800C8B84", args = ["i32"] },
+  { callee = "func_800FFA88", args = ["ptr"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "A frame: the timer counts down, the radii and colour fall from their start by the fade (1 down to 0.1 of the duration), a flicker halves the colour on every second frame; a light some view sees gets the colour (and the radii) and the cull radius of the new radii; at the end the light is freed and the helper deleted."
+
+[[function]]
+original = "chlightfader_entrypoint_1"
+rust = "fade_out_light"
+returns = "i32"
+stubs = [
+  { callee = "func_800C954C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "_chbaddiesetup_entrypoint_3", args = ["ptr", "i32", "i32", "i32"] },
+  { callee = "func_800C8B84", args = ["i32"] },
+]
+inputs = [
+  { name = "light", type = "i32", special = [0, 1, 5, -1] },
+  { name = "duration", type = "i32", special = [0, 0x3F4CCCCD, 0x3F800000, 0x40000000, -1082130432, 0x7FC00000] },
+  { name = "flags", type = "i32", special = [0, 1, 2, 4, 5, 7, -1] },
+]
+notes = "During a screen transition the light is freed at once, else the fade is queued (the hook, the light, the duration's bits and the flags); the answer is 0."
+
+[[function]]
+original = "chlightfader_entrypoint_2"
+rust = "fade_out_light_later"
+allow = ["func_80100094", "func_8001B798"]
+stubs = [
+  { callee = "func_800C8800", args = ["i32", { out = "f32[3]", range = [-500.0, 500.0], special = [0.0] }] },
+  { callee = "func_80108474", args = ["u32", "f32[3]", "i32"], returns = "ptr", object = "Actor*" },
+  { callee = "func_800C89A8", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800C8900", args = ["i32", { out = "i32[3]", range = [0, 255], special = [0, 255] }], per_call = 2 },
+  { callee = "func_800C883C", args = ["i32", { out = "f32[2]", range = [0.0, 1000.0], special = [0.0, 1.0] }], per_call = 2 },
+]
+inputs = [
+  { name = "light", type = "i32", special = [0, 1, 5, -1] },
+  { name = "duration", type = "f32", range = [0.0, 6.0], special = [0.0, 0.8, 1.0, 5.0] },
+  { name = "flags", type = "i32", special = [0, 1, 2, 4, 5, 7, -1] },
+]
+notes = "The helper actor is spawned at the light's position and copies the light's flags, colour and radii twice, its duration, flags and cull radius; its timer is the duration."

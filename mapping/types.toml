@@ -36144,3 +36144,125 @@ source = "porter"
 confidence = "medium"
 summary = "The phase of the fire breath kept in scratch word 0 (Stop, WindUp, Hold, Release, WindDown; the words 0 to 4)."
 fields_note = "Port-only; no C struct matches."
+
+# Types of the unit l5/lights (wave 4d): the light fader helper's data block.
+
+[[type]]
+name = "LightFade"
+module = "bt_game::subsystems::effects::lights::fader"
+kind = "struct"
+size = 0x3C
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "T1 fixed. The light fader helper's data block 0 (handle 0 of the helper actor): the light being faded, the duration, the flags, the light's flags (stored, never read), the cull radius, the start sample and the current sample."
+
+[[type.field]]
+offset = 0x0
+name = "light"
+c_name = "-"
+c_type = "s32"
+rust_type = "LightId"
+meaning = "The light that is faded out."
+confidence = "high"
+evidence = "ch/light/fader.c, the fade function and the deferred spawn."
+
+[[type.field]]
+offset = 0x4
+name = "duration"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The fade's duration in seconds (also the helper's timer at the start)."
+confidence = "high"
+evidence = "ch/light/fader.c, the fade function and the deferred spawn."
+
+[[type.field]]
+offset = 0x8
+name = "flags"
+c_name = "-"
+c_type = "s32"
+rust_type = "FadeFlags"
+meaning = "1 resize, 2 dim, 4 flicker."
+confidence = "high"
+evidence = "ch/light/fader.c, the fade function and the deferred spawn."
+
+[[type.field]]
+offset = 0xC
+name = "light_flags"
+c_name = "-"
+c_type = "s32"
+rust_type = "i32"
+meaning = "The light's flags, copied and never read."
+confidence = "high"
+evidence = "ch/light/fader.c, the fade function and the deferred spawn."
+
+[[type.field]]
+offset = 0x10
+name = "cull_radius"
+c_name = "-"
+c_type = "f32"
+rust_type = "f32"
+meaning = "The radius of the sphere tested against the views; after a frame in view the current outer radius."
+confidence = "high"
+evidence = "ch/light/fader.c, the fade function and the deferred spawn."
+
+[[type.field]]
+offset = 0x14
+name = "start"
+c_name = "-"
+c_type = "FadeSample"
+rust_type = "FadeSample"
+meaning = "The light's radii and colour when the fade began."
+confidence = "high"
+evidence = "ch/light/fader.c, the fade function and the deferred spawn."
+
+[[type.field]]
+offset = 0x28
+name = "current"
+c_name = "-"
+c_type = "FadeSample"
+rust_type = "FadeSample"
+meaning = "The radii and colour of the last frame."
+confidence = "high"
+evidence = "ch/light/fader.c, the fade function and the deferred spawn."
+
+[[type]]
+name = "FadeSample"
+module = "bt_game::subsystems::effects::lights::fader"
+kind = "struct"
+size = 0x14
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "T2 fixed. A sample of a light inside the fade block: the inner and outer radius, then the colour as three 32-bit integers."
+
+[[type.field]]
+offset = 0x0
+name = "radii"
+c_name = "-"
+c_type = "f32[2]"
+rust_type = "[f32; 2]"
+meaning = "The inner and the outer radius."
+confidence = "high"
+evidence = "ch/light/fader.c, the fade function and the deferred spawn."
+
+[[type.field]]
+offset = 0x8
+name = "colour"
+c_name = "-"
+c_type = "s32[3]"
+rust_type = "IntRgb"
+meaning = "Red, green and blue as 32-bit integers."
+confidence = "high"
+evidence = "ch/light/fader.c, the fade function and the deferred spawn."
+
+[[type]]
+name = "FadeFlags"
+module = "bt_game::subsystems::effects::lights::fader"
+kind = "struct"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "T3 fixed. The flags of a fade, an open set of bits that callers pass as literals: 1 resizes the radii, 2 dims the colour, 4 flickers it."

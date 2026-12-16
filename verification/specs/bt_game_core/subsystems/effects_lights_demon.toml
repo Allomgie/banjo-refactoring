@@ -1,0 +1,94 @@
+# Harness specification for bt_game_core::subsystems::effects::lights::demon (docs/VERIFICATION.md §4; wave 4d, unit l5/lights, plan
+# l5/lights.md F1 to F6): the two light demons of overlays/ch/light/demon.c: the descriptor getters, the path step with the light that
+# follows, the first update (the path speed), the message hook that makes the light, and the update that sends the player the
+# interrupt 3.
+#
+# The demon is an actor object the input points to: its position (+0x04) and the point light's id (+0x28, the fifth word of its data
+# words). Every callee is a stub, and the order of its calls is behaviour. The light's radii (D_80800194_chlightdemon) and colour
+# (D_80800188_chlightdemon) are ROM content of the overlay, named by their symbols only: the port's world hands the original's address
+# of the symbol to the stub, so the file lists the overlay in `overlays` (relocated, I20).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_core::subsystems::effects::lights::demon"
+tu = "overlays/ch/light/demon.c"
+overlays = ["chlightdemon"]
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x28, type = "i32", name = "light", special = [0, 1, 5, -1, 2147483647] },
+]
+
+[[function]]
+original = "chlightdemon_entrypoint_0"
+rust = "light_demon_entry"
+returns = "ptr"
+inputs = [
+]
+notes = "The descriptor's address."
+
+[[function]]
+original = "func_8080000C_chlightdemon"
+rust = "follow_path_with_light"
+stubs = [
+  { callee = "func_80105834", args = ["ptr"] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The path step, then the point light moves to the actor's position."
+
+[[function]]
+original = "func_8080003C_chlightdemon"
+rust = "light_demon_first_update"
+stubs = [
+  { callee = "func_80105A9C", args = ["ptr", "f32"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The path speed is 650."
+
+[[function]]
+original = "func_80800060_chlightdemon"
+rust = "light_demon_on_message"
+returns = "i32"
+stubs = [
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800C8D4C", args = ["i32", "ptr"] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8E84", args = ["i32", "ptr"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "message", type = "i32", special = [0x95, 0, 0x94, 0x96, -1] },
+  { name = "event", type = "i32", special = [0, 1] },
+]
+notes = "The activation takes a point light, sets its radii and colour from the overlay's tables and its position, and keeps its id (answer 1); any other message is not answered (0)."
+
+[[function]]
+original = "func_808000D8_chlightdemon"
+rust = "interrupt_player_on_state"
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F581C", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F796C", args = ["i32", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "u32", special = [0] },
+]
+notes = "Bit 27 of the main player's contact flags sends the player the interrupt 3."
+
+[[function]]
+original = "chlightdemon_entrypoint_1"
+rust = "player_interrupt_entry"
+returns = "ptr"
+inputs = [
+]
+notes = "The descriptor's address."
