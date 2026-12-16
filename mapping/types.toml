@@ -35891,3 +35891,24 @@ source = "porter"
 confidence = "medium"
 summary = "The size of a ripple (fx/ripple): an index into the table of five ripple scripts (0 the smallest to 4 the largest), an int in the original. The callers pass small constants; the original reads a wild pointer for any other value (the port panics). Port-only newtype."
 fields_note = "The one field is the index; no C struct matches."
+
+[[type]]
+name = "FlipStep"
+module = "bt_game::actors::player::states::banjo::flip"
+kind = "struct"
+size = 4
+origin = []
+source = "porter"
+confidence = "high"
+summary = "The step word of Banjo's own flip (scratch word 0 at +0x15C): 0 leaves, 1 the crouch, 2 the high jump, 3 the landing (no caller sets it); the setter stores any value."
+
+[[type]]
+name = "PackWhackTables"
+module = "bt_game::actors::player::states::banjo::pack_whack"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/bs/ban/packwhack.c:D_808004D0_bsbanpackwhack"]
+source = "porter"
+confidence = "medium"
+summary = "The initialised ROM data of bs/ban/packwhack.c: the impact's particle script (15 words, read through the world's PackWhackTablesWorld)."

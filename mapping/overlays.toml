@@ -1417,10 +1417,10 @@ summary = "Banjo-solo (split-up) backflip state: crouch-in, launch (800 up, 200 
 confidence = "high"
 evidence = "Named functions bsbanbflip_init/update/end and __bsbanbflip_set_substate; BsScript table D_80800510 {end, init, update, func_80099B94 (default interrupt)}. Animations ASSET_27B_ANIM_BANBFLIP and ASSET_4B_ANIM_BSBFLIP_ENTER, sfx 0x5A6, move-used flag func_800C6DA0(0x3E) (same as bs/bflip.c). States BS_STATE_2F_FALL, BS_STATE_A8, BS_STATE_4C_LANDING_IN_WATER."
 merge_with = []
-rust_notes = "BsScript -> impl PlayerState for BanjoFlip; sub-state int at PlayerState+0x15C -> enum. Very close to bs/bflip.c; consider a shared Flip implementation parameterised by form."
+rust_notes = "BsScript -> impl PlayerState for BanjoFlip; sub-state int at PlayerState+0x15C -> enum. Very close to bs/bflip.c; consider a shared Flip implementation parameterised by form. Ported (wave 4d s4/banjo_flip_pack_whack): `actors::player::states::banjo::flip` (the steer, the step setter with `FlipStep`, the enter, update and exit hooks and the state table, over `AttackServices` and `FlightServices`); it shares no code with the flap flip of bs/bflip.c, whose states differ."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -1440,10 +1440,10 @@ summary = "Banjo-solo Pack Whack attack state: swings the backpack (babackpack s
 confidence = "high"
 evidence = "Anim 0xAF, sfx 0x587/0x3FF; _babackpack_set_state / _babackpack_entrypoint_5/6 (overlays/ba/ckpack.c); collision sphere slot 2 via func_8009E55C/func_8009E4E0/func_8009E5A4 (core2/1E77A20 collision spheres); particles func_800B5BE4(0xA) + func_800BA77C/BABB8/BA22C (1E8F430/1E93440); baflag BA_FLAG_5_HAS_PECKED and BA_FLAG_28. Ability FLAG_116_ABILITY_PACK_WHACK."
 merge_with = []
-rust_notes = "PlayerState impl with anim-time window checks (0.1649..0.8247) -> keep exact anim-time thresholds; attack sphere callback becomes a typed hit handler."
+rust_notes = "PlayerState impl with anim-time window checks (0.1649..0.8247) -> keep exact anim-time thresholds; attack sphere callback becomes a typed hit handler. Ported (wave 4d s4/banjo_flip_pack_whack): `actors::player::states::banjo::pack_whack` (the impact emitter and particles, the enter, update and exit hooks and the state table, over `BeakBargeBounds`, `BashServices` and the new `PackWhackServices`; the ROM particle record is read through `PackWhackTablesWorld`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
