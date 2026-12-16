@@ -1,0 +1,192 @@
+# Harness specification for overlays/fx/sparkle.c (docs/VERIFICATION.md section 4): a sparkle of a kind (the gold sparkle, then the kind's script) and the two entries the particle cache calls.
+# bt_game_core::subsystems::effects (wave 4d, unit l5/sparkle_presets, plan l5/sparkle_presets.md).
+#
+# Every callee outside the TU is a stub, called in the order the port asks. The particle scripts and the tables are ROM content of the
+# overlays, named by symbol (the adapter hands the original's address of the script it runs, or reads the table's word through a `rom`
+# entry); the addresses move with the overlay, so the file loads it in `overlays` (relocated, I20).
+#
+# Verification kind: snapshot (R-6.5).
+module = "bt_game_core::subsystems::effects::sparkle"
+tu = "overlays/fx/sparkle.c"
+overlays = ["fxsparkle", "fxspgold"]
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[[layout]]
+name = "Vec3Block"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-300.0, 300.0], special = [32767.0, 32767.5, 32768.0, 32768.5, -32767.5, -32768.0, -32768.5, 2147483520.0, -2147483648.0, 2147483648.0, -2147483904.0, 0.5, -0.5, 0.0, -0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[layout]]
+name = "ShortVec3Block"
+size = 0x6
+fields = [
+  { offset = 0x0, type = "i16", name = "x", range = [-1000.0, 1000.0], special = [0, -1, 1, 32767, -32768] },
+  { offset = 0x2, type = "i16", name = "y", range = [-1000.0, 1000.0], special = [0, -1, 1, 32767, -32768] },
+  { offset = 0x4, type = "i16", name = "z", range = [-1000.0, 1000.0], special = [0, -1, 1, 32767, -32768] },
+]
+
+[[state]]
+name = "gold_slot"
+global = "D_80127115+0xB"
+type = "u8"
+special = [0, 1, 0x2B, 0x2C, 0xFF]
+
+[[rom]]
+name = "preset_0"
+global = "D_808003AC_fxsparkle+0"
+type = "u32"
+
+[[rom]]
+name = "preset_1"
+global = "D_808003AC_fxsparkle+4"
+type = "u32"
+
+[[rom]]
+name = "preset_2"
+global = "D_808003AC_fxsparkle+8"
+type = "u32"
+
+[[rom]]
+name = "preset_3"
+global = "D_808003AC_fxsparkle+12"
+type = "u32"
+
+[[rom]]
+name = "preset_4"
+global = "D_808003AC_fxsparkle+16"
+type = "u32"
+
+[[rom]]
+name = "preset_5"
+global = "D_808003AC_fxsparkle+20"
+type = "u32"
+
+[[rom]]
+name = "preset_6"
+global = "D_808003AC_fxsparkle+24"
+type = "u32"
+
+[[rom]]
+name = "preset_7"
+global = "D_808003AC_fxsparkle+28"
+type = "u32"
+
+[[rom]]
+name = "preset_8"
+global = "D_808003AC_fxsparkle+32"
+type = "u32"
+
+[[rom]]
+name = "preset_9"
+global = "D_808003AC_fxsparkle+36"
+type = "u32"
+
+[[rom]]
+name = "preset_10"
+global = "D_808003AC_fxsparkle+40"
+type = "u32"
+
+[[rom]]
+name = "preset_11"
+global = "D_808003AC_fxsparkle+44"
+type = "u32"
+
+[[rom]]
+name = "preset_12"
+global = "D_808003AC_fxsparkle+48"
+type = "u32"
+
+[[rom]]
+name = "preset_13"
+global = "D_808003AC_fxsparkle+52"
+type = "u32"
+
+[[rom]]
+name = "preset_14"
+global = "D_808003AC_fxsparkle+56"
+type = "u32"
+
+[[rom]]
+name = "preset_15"
+global = "D_808003AC_fxsparkle+60"
+type = "u32"
+
+[[rom]]
+name = "preset_16"
+global = "D_808003AC_fxsparkle+64"
+type = "u32"
+
+[[rom]]
+name = "preset_17"
+global = "D_808003AC_fxsparkle+68"
+type = "u32"
+
+[[rom]]
+name = "preset_18"
+global = "D_808003AC_fxsparkle+72"
+type = "u32"
+
+[[rom]]
+name = "preset_19"
+global = "D_808003AC_fxsparkle+76"
+type = "u32"
+
+[[rom]]
+name = "preset_20"
+global = "D_808003AC_fxsparkle+80"
+type = "u32"
+
+[[function]]
+original = "fxsparkle_entrypoint_0"
+rust = "spawn_sparkle_at_short"
+allow = ["func_800EE88C", "fxspgold_entrypoint_2"]
+stubs = [
+  { callee = "func_800B56D0", args = ["u8"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "position", type = "ShortVec3Block*" },
+  { name = "kind", type = "i32", range = [0.0, 20.0], special = [0, 1, 20, 21, -1, 10] },
+]
+notes = "The position (shorts) as floats, then the sparkle; a kind past the table is undefined in the port."
+
+[[function]]
+original = "fxsparkle_entrypoint_1"
+rust = "spawn_sparkle"
+allow = ["fxspgold_entrypoint_2"]
+stubs = [
+  { callee = "func_800B56D0", args = ["u8"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+  { name = "kind", type = "i32", range = [0.0, 20.0], special = [0, 1, 20, 21, -1, 10] },
+]
+notes = "The gold sparkle on the slot's emitter, then the kind's script on the same emitter."
+
+[[function]]
+original = "fxsparkle_entrypoint_2"
+rust = "release_gold_sparkle_slot"
+allow = ["fxspgold_entrypoint_0"]
+stubs = [
+  { callee = "func_800B58D4", args = ["u8"] },
+]
+inputs = []
+notes = "Releases the gold slot (the cache's sparkle_init)."
+
+[[function]]
+original = "fxsparkle_entrypoint_3"
+rust = "reserve_gold_sparkle_slot"
+allow = ["fxspgold_entrypoint_1"]
+stubs = [
+  { callee = "func_800B5758", args = ["i32"], returns = "i32", value = "random" },
+]
+inputs = []
+notes = "Reserves the gold slot (the cache's sparkle_free); the original's four arguments are not read."
+

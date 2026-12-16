@@ -1,0 +1,368 @@
+# Harness specification for overlays/fx/egg.c (docs/VERIFICATION.md section 4): the egg effects: the burst per egg kind and the trails.
+# bt_game_core::subsystems::effects (wave 4d, unit l5/sparkle_presets, plan l5/sparkle_presets.md).
+#
+# Every callee outside the TU is a stub, called in the order the port asks. The particle scripts and the tables are ROM content of the
+# overlays, named by symbol (the adapter hands the original's address of the script it runs, or reads the table's word through a `rom`
+# entry); the addresses move with the overlay, so the file loads it in `overlays` (relocated, I20).
+#
+# Verification kind: snapshot (R-6.5).
+module = "bt_game_core::subsystems::effects::egg_effects"
+tu = "overlays/fx/egg.c"
+overlays = ["fxegg", "fxdlsmoke"]
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[[layout]]
+name = "Vec3Block"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-300.0, 300.0], special = [32767.0, 32767.5, 32768.0, 32768.5, -32767.5, -32768.0, -32768.5, 2147483520.0, -2147483648.0, 2147483648.0, -2147483904.0, 0.5, -0.5, 0.0, -0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[layout]]
+name = "VelocityBlock"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-300.0, 300.0], special = [32767.0, 32767.5, 32768.0, 32768.5, -32767.5, -32768.0, -32768.5, 2147483520.0, -2147483648.0, 2147483648.0, -2147483904.0, 0.5, -0.5, 0.0, -0.0, 1.0, 65536.0, 40000.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-300.0, 300.0], special = [32767.0, 32767.5, 32768.0, 32768.5, -32767.5, -32768.0, -32768.5, 2147483520.0, -2147483648.0, 2147483648.0, -2147483904.0, 0.5, -0.5, 0.0, -0.0, 1.0, 65536.0, 40000.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-300.0, 300.0], special = [32767.0, 32767.5, 32768.0, 32768.5, -32767.5, -32768.0, -32768.5, 2147483520.0, -2147483648.0, 2147483648.0, -2147483904.0, 0.5, -0.5, 0.0, -0.0, 1.0, 65536.0, 40000.0] },
+]
+
+[[layout]]
+name = "SmokeVelocityBlock"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-300.0, 300.0], special = [218053.0, 217786.0, 218453.0, -218453.0, -218454.0, 14316557000.0, 14316556000.0, -14316557000.0, 0.0, -0.0, 1.0, 400.0, -400.0, 100.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-300.0, 300.0], special = [218053.0, 217786.0, 218453.0, -218453.0, -218454.0, 14316557000.0, 14316556000.0, -14316557000.0, 0.0, -0.0, 1.0, 400.0, -400.0, 100.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-300.0, 300.0], special = [218053.0, 217786.0, 218453.0, -218453.0, -218454.0, 14316557000.0, 14316556000.0, -14316557000.0, 0.0, -0.0, 1.0, 400.0, -400.0, 100.0] },
+]
+
+[[rom]]
+name = "burst_0_kind"
+global = "D_80800550_fxegg+0"
+type = "i16"
+
+[[rom]]
+name = "burst_0_sprite"
+global = "D_80800550_fxegg+2"
+type = "i16"
+
+[[rom]]
+name = "burst_0_slot"
+global = "D_80800550_fxegg+4"
+type = "i16"
+
+[[rom]]
+name = "burst_1_kind"
+global = "D_80800550_fxegg+6"
+type = "i16"
+
+[[rom]]
+name = "burst_1_sprite"
+global = "D_80800550_fxegg+8"
+type = "i16"
+
+[[rom]]
+name = "burst_1_slot"
+global = "D_80800550_fxegg+10"
+type = "i16"
+
+[[rom]]
+name = "burst_2_kind"
+global = "D_80800550_fxegg+12"
+type = "i16"
+
+[[rom]]
+name = "burst_2_sprite"
+global = "D_80800550_fxegg+14"
+type = "i16"
+
+[[rom]]
+name = "burst_2_slot"
+global = "D_80800550_fxegg+16"
+type = "i16"
+
+[[rom]]
+name = "burst_3_kind"
+global = "D_80800550_fxegg+18"
+type = "i16"
+
+[[rom]]
+name = "burst_3_sprite"
+global = "D_80800550_fxegg+20"
+type = "i16"
+
+[[rom]]
+name = "burst_3_slot"
+global = "D_80800550_fxegg+22"
+type = "i16"
+
+[[rom]]
+name = "burst_4_kind"
+global = "D_80800550_fxegg+24"
+type = "i16"
+
+[[rom]]
+name = "burst_4_sprite"
+global = "D_80800550_fxegg+26"
+type = "i16"
+
+[[rom]]
+name = "burst_4_slot"
+global = "D_80800550_fxegg+28"
+type = "i16"
+
+[[rom]]
+name = "burst_5_kind"
+global = "D_80800550_fxegg+30"
+type = "i16"
+
+[[rom]]
+name = "burst_5_sprite"
+global = "D_80800550_fxegg+32"
+type = "i16"
+
+[[rom]]
+name = "burst_5_slot"
+global = "D_80800550_fxegg+34"
+type = "i16"
+
+[[function]]
+original = "func_80800000_fxegg"
+rust = "burst_row"
+returns = "ptr"
+inputs = [
+  { name = "kind", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, -1, 100, 0x10000, 2147483647, -2147483648] },
+]
+notes = "The row of the burst table for a kind; kind 1's for a kind the table lacks."
+
+[[function]]
+original = "fxegg_entrypoint_0"
+rust = "spawn_egg_burst"
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA670", args = ["u32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+  { callee = "func_800BA75C", args = ["u32", "f32[3]"] },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+]
+inputs = [
+  { name = "kind", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, -1, 100, 0x10000, 2147483647, -2147483648] },
+  { name = "position", type = "Vec3Block*" },
+  { name = "scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.5, 0.0001] },
+]
+notes = "The row's sprite and slot, the burst script at the position, the origin, five particles."
+
+[[function]]
+original = "func_8080009C_fxegg"
+rust = "burst_emitter"
+returns = "u32"
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA670", args = ["u32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "sprite", type = "i16", range = [0.0, 32767.0], special = [0x611, 0x71B, 0, 0x7FFF, -1] },
+  { name = "slot", type = "i16", range = [0.0, 43.0], special = [0, 5, 0x26, 43] },
+  { name = "position", type = "Vec3Block*" },
+  { name = "scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.5, 0.0001] },
+]
+notes = "The sprite's asset type on the slot's emitter, the burst script at the position to the position; the script call's result."
+
+[[function]]
+original = "func_808000F8_fxegg"
+rust = "trail_on"
+stubs = [
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "emitter", type = "u32", special = [0, 1, 0x1000] },
+  { name = "position", type = "Vec3Block*" },
+  { name = "sprite", type = "i16", range = [0.0, 32767.0], special = [0x9E5, 0x9E0, 0x9E4, 0x9E2, 0, 0x7FFF] },
+  { name = "scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.5, 0.0001] },
+]
+notes = "The sprite, then the trail script at the position."
+
+[[function]]
+original = "fxegg_entrypoint_1"
+rust = "spawn_egg_trail_slot12"
+returns = "u32"
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+  { name = "scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.5, 0.0001] },
+]
+notes = "A trail on its slot; the slot's emitter."
+
+[[function]]
+original = "fxegg_entrypoint_2"
+rust = "spawn_egg_trail_slot11"
+returns = "u32"
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+  { name = "scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.5, 0.0001] },
+]
+notes = "A trail on its slot; the slot's emitter."
+
+[[function]]
+original = "fxegg_entrypoint_4"
+rust = "spawn_clockwork_egg_trail"
+returns = "u32"
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+  { name = "scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.5, 0.0001] },
+]
+notes = "A trail on its slot; the slot's emitter."
+
+[[function]]
+original = "func_808001CC_fxegg"
+rust = "flame_on"
+stubs = [
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "emitter", type = "u32", special = [0, 1, 0x1000] },
+  { name = "position", type = "Vec3Block*" },
+  { name = "scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.5, 0.0001] },
+]
+notes = "The flame script at the position."
+
+[[function]]
+original = "fxegg_entrypoint_3"
+rust = "spawn_fire_egg_flame"
+returns = "u32"
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+  { name = "scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.5, 0.0001] },
+]
+notes = "The flame on slot 0x13; the slot's emitter."
+
+[[function]]
+original = "fxegg_entrypoint_5"
+rust = "spawn_egg_smoke"
+b10 = "the velocity is scaled by 0.15: a component just above the smallest normal float gives a subnormal product; the console flushes it to zero, the host keeps it and the conversion to an integer stops"
+returns = "u32"
+traps = "float_to_int"
+allow = ["fxdlsmoke_entrypoint_0", "func_800EFA20"]
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+  { callee = "func_800BA930", args = ["u32", "i16", "i16", "i16", "i16", "i16", "i16"] },
+]
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+  { name = "velocity", type = "SmokeVelocityBlock*" },
+  { name = "scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.5, 0.0001] },
+]
+notes = "A smoke puff and, with a velocity, its box (0.15 of the velocity, y + 60 and y + 100); the smoke script."
+
+[[function]]
+original = "fxegg_entrypoint_5"
+rust = "spawn_egg_smoke"
+returns = "u32"
+allow = ["fxdlsmoke_entrypoint_0", "func_800EFA20"]
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+  { callee = "func_800BA930", args = ["u32", "i16", "i16", "i16", "i16", "i16", "i16"] },
+]
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+  { name = "velocity", type = "u32", range = [0.0, 0.0] },
+  { name = "scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.5, 0.0001] },
+]
+notes = "The same without a velocity (a NULL pointer)."
+
+[[function]]
+original = "fxegg_entrypoint_6"
+rust = "spawn_golden_egg_trail"
+returns = "u32"
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA930", args = ["u32", "i16", "i16", "i16", "i16", "i16", "i16"] },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+  { name = "scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.5, 0.0001] },
+  { name = "velocity", type = "VelocityBlock*" },
+]
+notes = "The golden egg's trail on slot 0x17; the slot's emitter."
+
+[[function]]
+original = "func_80800410_fxegg"
+rust = "moving_trail_on"
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800BA930", args = ["u32", "i16", "i16", "i16", "i16", "i16", "i16"] },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "emitter", type = "u32", special = [0, 1, 0x1000] },
+  { name = "position", type = "Vec3Block*" },
+  { name = "velocity", type = "VelocityBlock*" },
+  { name = "sprite", type = "i16", range = [0.0, 32767.0], special = [0x9E5, 0x9E0, 0x9E4, 0x9E2, 0, 0x7FFF] },
+  { name = "scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.5, 0.0001] },
+]
+notes = "The velocity as a box, the sprite, the moving trail script."
+
+[[function]]
+original = "fxegg_entrypoint_7"
+rust = "spawn_moving_egg_trail_slot11"
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA930", args = ["u32", "i16", "i16", "i16", "i16", "i16", "i16"] },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+  { name = "velocity", type = "VelocityBlock*" },
+  { name = "scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.5, 0.0001] },
+]
+notes = "A moving trail on its slot."
+
+[[function]]
+original = "fxegg_entrypoint_8"
+rust = "spawn_moving_egg_trail_slot12"
+traps = "float_to_int"
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA930", args = ["u32", "i16", "i16", "i16", "i16", "i16", "i16"] },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+  { name = "velocity", type = "VelocityBlock*" },
+  { name = "scale", type = "f32", range = [0.0, 4.0], special = [0.0, 1.0, 0.5, 2.5, 0.0001] },
+]
+notes = "A moving trail on its slot."
+

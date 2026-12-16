@@ -35912,3 +35912,105 @@ globals = ["src/overlays/bs/ban/packwhack.c:D_808004D0_bsbanpackwhack"]
 source = "porter"
 confidence = "medium"
 summary = "The initialised ROM data of bs/ban/packwhack.c: the impact's particle script (15 words, read through the world's PackWhackTablesWorld)."
+
+# Wave 4d, unit l5/sparkle_presets (plan l5/sparkle_presets.md).
+
+[[type]]
+name = "SparkleState"
+module = "bt_game::subsystems::effects::sparkle"
+kind = "struct"
+size = 1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T1 fixed. The sparkle presets' state, a field of the root's `Effects`: the gold sparkle's slot in the shared emitter cache (the byte at `D_80127115 + 0xB`, written only by `fx/spgold`). The default is `SlotId::NONE`, the zero of the `.bss`."
+
+[[type.field]]
+offset = 0x0
+name = "gold_slot"
+c_name = "D_80127115[0xB]"
+c_type = "u8"
+rust_type = "SlotId"
+meaning = "The shared emitter slot reserved for the gold sparkle (0 before a reservation and after a full cache)."
+confidence = "high"
+evidence = "fxspgold_entrypoint_1 stores the cache's answer; entries 0 and 2 read it."
+
+[[type]]
+name = "SparkleKind"
+module = "bt_game::subsystems::effects::sparkle"
+kind = "newtype"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "T2 preferred. A kind of sparkle: the index into the table of 21 presets of `fx/sparkle`. An index outside 0 to 20 panics \"sparkle kind outside the table\" (the original reads beside the table)."
+
+[[type]]
+name = "SparkleScript"
+module = "bt_game::subsystems::effects::sparkle"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A particle script of the sparkle presets, named by the symbol of its overlay's data (ROM content: the gold sparkle, the two twinkles, the ambient sparkle)."
+
+[[type]]
+name = "GenericScript"
+module = "bt_game::subsystems::effects::generic_presets"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A generic particle script of `fx/genlist`, named by the symbol of its overlay's data (ROM content); the four getters hand them out."
+
+[[type]]
+name = "EggBurstRow"
+module = "bt_game::subsystems::effects::egg_effects"
+kind = "struct"
+size = 6
+origin = ["src/overlays/fx/egg.c:EggEffectRecord"]
+source = "decomp"
+confidence = "high"
+summary = "T3 fixed. A row of the burst table of `fx/egg` (ROM content, read by row at run time): the egg kind, the burst's sprite and its shared emitter slot; a row of kind 0 ends the table."
+
+[[type.field]]
+offset = 0x0
+name = "kind"
+c_name = "kind"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The egg kind; 0 ends the table."
+confidence = "high"
+evidence = "The record's first member."
+
+[[type.field]]
+offset = 0x2
+name = "sprite"
+c_name = "sprite"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The burst's sprite."
+confidence = "high"
+evidence = "The record's second member."
+
+[[type.field]]
+offset = 0x4
+name = "slot"
+c_name = "slot"
+c_type = "s16"
+rust_type = "i16"
+meaning = "The shared emitter slot the burst runs on."
+confidence = "high"
+evidence = "The record's third member."
+
+[[type]]
+name = "EggScript"
+module = "bt_game::subsystems::effects::egg_effects"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "A particle script of the egg effects, named by the symbol of its overlay's data (ROM content: the burst, the trail, the flame, the smoke, the golden egg's trail, the moving trail)."

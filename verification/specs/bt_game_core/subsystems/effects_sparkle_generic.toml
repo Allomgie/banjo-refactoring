@@ -1,0 +1,43 @@
+# Harness specification for overlays/fx/genlist.c (docs/VERIFICATION.md section 4): four getters of generic particle scripts.
+# bt_game_core::subsystems::effects (wave 4d, unit l5/sparkle_presets, plan l5/sparkle_presets.md).
+#
+# Every callee outside the TU is a stub, called in the order the port asks. The particle scripts and the tables are ROM content of the
+# overlays, named by symbol (the adapter hands the original's address of the script it runs, or reads the table's word through a `rom`
+# entry); the addresses move with the overlay, so the file loads it in `overlays` (relocated, I20).
+#
+# Verification kind: snapshot (R-6.5).
+module = "bt_game_core::subsystems::effects::generic_presets"
+tu = "overlays/fx/genlist.c"
+overlays = ["fxgenlist"]
+verification = "snapshot"
+callees = "tu"
+cases = 20
+
+[[function]]
+original = "fxgenlist_entrypoint_0"
+rust = "pillar_debris_script"
+returns = "ptr"
+inputs = []
+notes = "The address of the overlay's script (the adapter names its symbol)."
+
+[[function]]
+original = "fxgenlist_entrypoint_1"
+rust = "jiggy_script"
+returns = "ptr"
+inputs = []
+notes = "The address of the overlay's script (the adapter names its symbol)."
+
+[[function]]
+original = "fxgenlist_entrypoint_2"
+rust = "explosion_script"
+returns = "ptr"
+inputs = []
+notes = "The address of the overlay's script (the adapter names its symbol)."
+
+[[function]]
+original = "fxgenlist_entrypoint_3"
+rust = "unused_preset_script"
+returns = "ptr"
+inputs = []
+notes = "The address of the overlay's script (the adapter names its symbol)."
+

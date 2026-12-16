@@ -1,0 +1,68 @@
+# Harness specification for overlays/fx/twinkle.c (docs/VERIFICATION.md section 4): the twinkles: one particle of a sprite.
+# bt_game_core::subsystems::effects (wave 4d, unit l5/sparkle_presets, plan l5/sparkle_presets.md).
+#
+# Every callee outside the TU is a stub, called in the order the port asks. The particle scripts and the tables are ROM content of the
+# overlays, named by symbol (the adapter hands the original's address of the script it runs, or reads the table's word through a `rom`
+# entry); the addresses move with the overlay, so the file loads it in `overlays` (relocated, I20).
+#
+# Verification kind: snapshot (R-6.5).
+module = "bt_game_core::subsystems::effects::sparkle"
+tu = "overlays/fx/twinkle.c"
+overlays = ["fxtwinkle"]
+verification = "snapshot"
+callees = "tu"
+cases = 300
+
+[[layout]]
+name = "Vec3Block"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32", name = "x", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x4, type = "f32", name = "y", range = [-300.0, 300.0], special = [32767.0, 32767.5, 32768.0, 32768.5, -32767.5, -32768.0, -32768.5, 2147483520.0, -2147483648.0, 2147483648.0, -2147483904.0, 0.5, -0.5, 0.0, -0.0, 1.0] },
+  { offset = 0x8, type = "f32", name = "z", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "fxtwinkle_entrypoint_0"
+rust = "spawn_gold_twinkle"
+stubs = [
+  { callee = "func_800B53A4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+]
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+]
+notes = "A twinkle of the gold sparkle's sprite."
+
+[[function]]
+original = "fxtwinkle_entrypoint_1"
+rust = "spawn_twinkle"
+stubs = [
+  { callee = "func_800B53A4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+]
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+  { name = "sprite", type = "i32", range = [0.0, 32767.0], special = [0x9E2, 0x9E5, 0, 0x7FFF, 0x8000, 0xFFFF, 0x10000, -1, 0x12345, -32768] },
+]
+notes = "One twinkle: add, script, sprite (its low 16 bits), one particle."
+
+[[function]]
+original = "fxtwinkle_entrypoint_2"
+rust = "spawn_slow_twinkle"
+stubs = [
+  { callee = "func_800B53A4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+]
+inputs = [
+  { name = "position", type = "Vec3Block*" },
+  { name = "sprite", type = "i16", range = [-32768.0, 32767.0], special = [0x9E2, 0, -1, 32767, -32768] },
+]
+notes = "As the first twinkle with the second script."
+

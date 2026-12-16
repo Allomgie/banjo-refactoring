@@ -1,0 +1,72 @@
+# Harness specification for overlays/ch/sparkle.c (docs/VERIFICATION.md section 4): the ambient sparkle: its update and its descriptor.
+# bt_game_core::subsystems::effects (wave 4d, unit l5/sparkle_presets, plan l5/sparkle_presets.md).
+#
+# Every callee outside the TU is a stub, called in the order the port asks. The particle scripts and the tables are ROM content of the
+# overlays, named by symbol (the adapter hands the original's address of the script it runs, or reads the table's word through a `rom`
+# entry); the addresses move with the overlay, so the file loads it in `overlays` (relocated, I20).
+#
+# Verification kind: snapshot (R-6.5).
+module = "bt_game_core::subsystems::effects::sparkle"
+tu = "overlays/ch/sparkle.c"
+overlays = ["chsparkle"]
+verification = "snapshot"
+callees = "tu"
+cases = 400
+
+[[rom]]
+name = "sprite_row_0"
+global = "D_80800120_chsparkle+0"
+type = "i16"
+
+[[rom]]
+name = "sprite_row_1"
+global = "D_80800120_chsparkle+2"
+type = "i16"
+
+[[rom]]
+name = "sprite_row_2"
+global = "D_80800120_chsparkle+4"
+type = "i16"
+
+[[rom]]
+name = "sprite_row_3"
+global = "D_80800120_chsparkle+6"
+type = "i16"
+
+[[rom]]
+name = "sprite_row_4"
+global = "D_80800120_chsparkle+8"
+type = "i16"
+
+[[layout]]
+name = "ActorBlock"
+size = 0x10
+fields = [
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, 100.0] },
+]
+
+[[function]]
+original = "func_80800000_chsparkle"
+rust = "update_ambient_sparkle"
+traps = "float_to_int"
+allow = ["func_800EE7F8", "func_800F18FC", "func_800EEB9C", "func_800EF04C", "func_80013B70", "func_80013ABC", "func_800136D0", "func_80013728", "func_80013818", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "sqrtf"]
+stubs = [
+  { callee = "func_800DC128", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800B53A4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-300.0, 300.0], special = [0.0, -0.0, 1.0, 100.0, 40.0] }] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 2 },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ActorBlock*" },
+]
+notes = "A sparkle 40 away on the camera's side, falling to 200 below the actor; the three draws are set by the test."
+
+[[function]]
+original = "chsparkle_entrypoint_0"
+rust = "ambient_sparkle_entry"
+returns = "ptr"
+inputs = []
+notes = "The descriptor's address (the adapter checks the port's hooks)."
+

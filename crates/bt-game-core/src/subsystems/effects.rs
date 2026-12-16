@@ -92,7 +92,10 @@ use bt_render::particles::manager::EmitterId;
 /// global (the debris slots are `bt_render::particles`' `SharedEmitterCache`);
 /// the leaves (4d L5) add theirs (R-leaf).
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Effects {}
+pub struct Effects {
+    /// The gold sparkle's slot (4d L5, `l5/sparkle_presets`).
+    pub sparkle: sparkle::SparkleState,
+}
 
 /// The state trait \[fixed 4b F15\].
 pub trait EffectsState {
