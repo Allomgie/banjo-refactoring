@@ -9,7 +9,7 @@
     clippy::needless_pass_by_value
 )]
 
-use super::{SwimSurfaceServices, SwimTablesWorld, TreadAnimations};
+use super::{BreathWaterServices, SwimSurfaceServices, SwimTablesWorld, TreadAnimations};
 use crate::actors::player::appearance::face::BlinkSequence;
 use crate::actors::player::input::{Intent, MoveCheck};
 use crate::actors::player::state_machine::DroneRequest;
@@ -429,6 +429,12 @@ impl KazooieSwimServices for SwimWorld {
     }
 }
 
+impl BreathWaterServices for SwimWorld {
+    fn surface_water_found(&mut self, _: PlayerSlot) -> bool {
+        self.water_found
+    }
+}
+
 impl SwimSurfaceServices for SwimWorld {
     fn surface_pair_apart(&mut self, _: PlayerSlot) -> bool {
         self.apart
@@ -447,9 +453,6 @@ impl SwimSurfaceServices for SwimWorld {
     }
     fn wants_dive(&mut self, _: PlayerSlot) -> bool {
         self.wants_dive
-    }
-    fn surface_water_found(&mut self, _: PlayerSlot) -> bool {
-        self.water_found
     }
     fn surface_has_contact(&mut self, _: PlayerSlot) -> bool {
         self.has_contact

@@ -11,10 +11,10 @@
 //! speed, the entry's exit, set-up and frame. They take what differs as parameters; Mumbo's states
 //! call them and add the session.
 //!
-//! Deferred: `func_80800000_bsmumswim` (the breath bubble, 176 bytes) is the code of `swim`'s
-//! second function (unit `s3/swim`, not on main yet): the idle's update reaches it through the
-//! narrow trait [`MumboBreathServices`]; the unit that ports `swim` replaces the method by a direct
-//! name.
+//! `func_80800000_bsmumswim` (the breath bubble, 176 bytes) is the code of `swim`'s second
+//! function: the idle's update calls
+//! [`spawn_breath_bubble`] directly,
+//! under the narrow bound [`BreathBubbleBounds`].
 //!
 //! Equivalence decisions:
 //! - The original's `PlayerState *` argument is a [`PlayerSlot`]; a hook takes the world and the
@@ -31,6 +31,7 @@ use crate::actors::player::state_machine::drone::DroneRequest;
 use crate::actors::player::states::kazooie::swim::{
     KazooieSwimServices, begin_entry, entry_exit, entry_step, set_paddle_speed,
 };
+use crate::actors::player::states::swim::{BreathBubbleBounds, spawn_breath_bubble};
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, StateHook, StateScript,
     StateTraits, TurnMode, YawUpdateMode,
@@ -51,17 +52,10 @@ const ENTRY_ANIMATION: i32 = IDLE_ANIMATION as i32;
 const WATER_GRAVITY: f32 = 100.0;
 const WATER_TERMINAL_VELOCITY: f32 = 133.33;
 
-/// The one call of the unit that is another unit's function: Mumbo's breath bubble.
-pub trait MumboBreathServices {
-    /// `func_80800000_bsmumswim` (unit `s3/swim`, not on main). Spawns a breath bubble at the
-    /// mouth or the beak when the water was found.
-    fn spawn_breath_bubble(&mut self, player: PlayerSlot);
-}
-
 /// The bound of the water's states of Mumbo.
-pub trait MumboSwimBounds: MumboBounds + KazooieSwimServices + MumboBreathServices {}
+pub trait MumboSwimBounds: MumboBounds + KazooieSwimServices + BreathBubbleBounds {}
 
-impl<W> MumboSwimBounds for W where W: MumboBounds + KazooieSwimServices + MumboBreathServices {}
+impl<W> MumboSwimBounds for W where W: MumboBounds + KazooieSwimServices + BreathBubbleBounds {}
 
 /// The water's exit (`func_80800198_bsmumswim`): unless the next state is one of the water's,
 /// gravity and terminal velocity are put back, the collision mode and the stick's wide zones too;
@@ -176,7 +170,7 @@ pub fn idle_update<W: MumboSwimBounds>(world: &mut W, player: PlayerSlot) {
         world.spawn_player_ripple(player, 1);
     }
     if world.swim_masked_frames(7) == 0 && world.swim_rng_mut().next_unit() < 0.5 {
-        world.spawn_breath_bubble(player);
+        spawn_breath_bubble(world, player);
     }
     let at_voice_point = [0.01, 0.2, 0.4, 0.6, 0.8].into_iter().any(|point| {
         world

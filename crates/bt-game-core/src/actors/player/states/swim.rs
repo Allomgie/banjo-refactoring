@@ -27,11 +27,11 @@
 //!   stubs each at its address); the `surface_*` names keep a world that implements other units'
 //!   traits free of ambiguity.
 //! - The breath bubble ([`spawn_breath_bubble`]) is also the code of `func_80800000_bsmumswim`
-//!   (Mumbo's idle); Mumbo's module reaches it through its own seam.
+//!   (Mumbo's idle), which calls it directly under the narrow bound [`BreathBubbleBounds`].
 //! - The paddle's speed ([`set_paddle_speed`]) is not Kazooie's: its upper limit is another one.
 
 use super::banjo::swim::ids::BANJO_DIVE;
-use super::kazooie::swim::KazooieSwimBounds;
+use super::kazooie::swim::{KazooieSwimBounds, KazooieSwimServices};
 use super::kazooie::{KazooieServices, hook_of, pressed, scratch_word, set_scratch_word, wants};
 use super::swim_underwater::ids::{DIVE_PLUNGE, OUT_OF_WATER};
 use crate::actors::player::input::Intent;
@@ -115,8 +115,6 @@ pub trait SwimSurfaceServices {
     fn surface_can_dive(&mut self, player: PlayerSlot) -> bool;
     /// `bainput_should_dive`. Whether the intent asks for the dive.
     fn wants_dive(&mut self, player: PlayerSlot) -> bool;
-    /// `func_80096544`. Whether water was found at the player.
-    fn surface_water_found(&mut self, player: PlayerSlot) -> bool;
     /// `func_8009650C`. Whether the sweep hit something (the count is not zero).
     fn surface_has_contact(&mut self, player: PlayerSlot) -> bool;
     /// `func_80096440`. The normal of the contact.
@@ -130,10 +128,29 @@ pub trait SwimSurfaceServices {
     fn surface_set_dive_cooldown(&mut self, player: PlayerSlot, seconds: f32);
 }
 
-/// The bound of the four states.
-pub trait SwimBounds: KazooieSwimBounds + SwimSurfaceServices + SwimTablesWorld {}
+/// What the breath bubble asks beyond the swim's own services: the one callee that is also the
+/// water search of the surface states.
+pub trait BreathWaterServices {
+    /// `func_80096544`. Whether water was found at the player.
+    fn surface_water_found(&mut self, player: PlayerSlot) -> bool;
+}
 
-impl<W> SwimBounds for W where W: KazooieSwimBounds + SwimSurfaceServices + SwimTablesWorld {}
+/// The bound of the breath bubble ([`spawn_breath_bubble`]): exactly what it calls. Mumbo's swim
+/// states ask for it too, the bubble being the code of their `func_80800000_bsmumswim`.
+pub trait BreathBubbleBounds: KazooieSwimServices + BreathWaterServices {}
+
+impl<W> BreathBubbleBounds for W where W: KazooieSwimServices + BreathWaterServices {}
+
+/// The bound of the four states.
+pub trait SwimBounds:
+    KazooieSwimBounds + SwimSurfaceServices + SwimTablesWorld + BreathBubbleBounds
+{
+}
+
+impl<W> SwimBounds for W where
+    W: KazooieSwimBounds + SwimSurfaceServices + SwimTablesWorld + BreathBubbleBounds
+{
+}
 
 /// The dive the surface leads to (`func_80800000_bsswim`): Banjo's when the pair is split up, else
 /// the pair's.
@@ -153,7 +170,7 @@ pub fn dive_state<W: SwimBounds>(world: &mut W, player: PlayerSlot) -> PlayerSta
 /// particle.
 #[doc(alias = "func_80800030_bsswim")]
 #[doc(alias = "func_80800000_bsmumswim")]
-pub fn spawn_breath_bubble<W: SwimBounds>(world: &mut W, player: PlayerSlot) {
+pub fn spawn_breath_bubble<W: BreathBubbleBounds>(world: &mut W, player: PlayerSlot) {
     if !world.surface_water_found(player) {
         return;
     }
