@@ -22,7 +22,8 @@ Oracle: two specifications (`verification/specs/bt_game_core/subsystems/dialog_e
 (plural: gcdialogexec, gczoombox, gldialog and the fonts are loaded together), a heap, the block as a global, the
 layouts of the line, the table and the block). Adapter `port_tests/src/subsystems_dialog_exec.rs`; the module
 `subsystems_dialog_state` re-exports the second spec and the same candidate. Test `port_tests/tests/subsystems_dialog_exec.rs`
-(`exec_matches_the_original` and `state_matches_the_original`; `EXEC_ONLY=<original>[,...]` runs entries only,
+(`exec_matches_the_original_1` to `_4`, the entries of `exec` dealt to four parts by their cost so that the gate
+runs them side by side, and `state_matches_the_original`; `EXEC_ONLY=<original>[,...]` runs entries only,
 `EXEC_CASES=<n>` sets the cases, `EXEC_VERBOSE=1|all|trace|unchecked` prints more): 32 entries, 0 mismatches, 12
 entries with some undefined cases. The numbers of oracle and gate runs and the mutation result are in the final message
 to the coordinator (a result written here would change the hashed tree after the mutation job).
