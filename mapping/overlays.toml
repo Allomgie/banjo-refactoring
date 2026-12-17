@@ -2408,7 +2408,7 @@ rust_notes = "Split the 306 functions into the six leaves above. Make the 0x2A8 
 asm_only = []
 open_questions = "Exact state ids per handler group; the meaning of func_800A3404/func_800A3544 (blaster raised vs plain first-person look?); the B-button broadcast in func_80808EF0 (message 0x6F); the purpose of the dash state (ability 0x1A + Z, state 0xD2); whether plain C-up first-person look also uses this overlay. The semantics of the auto-pitch terrain classes (+0x26C/+0x2A4, from floor-flag bits 27/28 and 0x10000000)."
 asm_review_note = "All 10 asm-only functions read from the asm; all stay in their planned leaves (viewmodel: sway input, floor-colour tint; aim: cursor movement, pitch input, three auto-pitch steps; movement: trapezoid helper, aim-mode mover 3; root: default interrupt handler). func_80809EF8 is called by func_8080A03C. func_80808148 duplicates the floor-tint idea of bt_render::lighting."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
