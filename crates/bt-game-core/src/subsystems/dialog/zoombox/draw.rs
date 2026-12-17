@@ -69,7 +69,7 @@ pub trait ZoomboxDrawWorld {
 ///
 /// "zoombox: line without terminator".
 #[doc(alias = "func_80800E44_gczoombox")]
-fn expand_icons<W: ZoomboxWorld + ZoomboxDrawWorld>(
+pub(super) fn expand_icons<W: ZoomboxWorld + ZoomboxDrawWorld>(
     world: &mut W,
     zoombox: &mut Zoombox,
     index: usize,

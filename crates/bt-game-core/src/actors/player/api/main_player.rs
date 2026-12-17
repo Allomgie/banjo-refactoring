@@ -315,18 +315,18 @@ pub fn main_player_can_talk_on_button<W: PartyWorld + PlayerWorld>(
     world.can_talk_on_button(main, transformations, classes)
 }
 
-/// Pushes the main player out of a box.
+/// Pushes the main player out of a box; whether it pushed.
 #[doc(alias = "func_8008FA94")]
 pub fn main_player_push_out_of_box<W: PartyWorld + PlayerWorld>(
     world: &mut W,
     min: &Vec3,
     max: &Vec3,
-) {
+) -> bool {
     let main = world.main_player();
-    world.push_out_of_box(main, min, max);
+    world.push_out_of_box(main, min, max)
 }
 
-/// Pushes the main player out of a box given by its centre and half extents.
+/// Pushes the main player out of a box given by its centre and half extents; whether it pushed.
 #[doc(alias = "func_8008FAC8")]
 pub fn main_player_push_out_of_centred_box<W: PartyWorld + PlayerWorld>(
     world: &mut W,
@@ -334,12 +334,12 @@ pub fn main_player_push_out_of_centred_box<W: PartyWorld + PlayerWorld>(
     half_x: f32,
     half_y: f32,
     half_z: f32,
-) {
+) -> bool {
     let main = world.main_player();
-    world.push_out_of_centred_box(main, centre, half_x, half_y, half_z);
+    world.push_out_of_centred_box(main, centre, half_x, half_y, half_z)
 }
 
-/// Pushes the main player out of a cylinder.
+/// Pushes the main player out of a cylinder; whether it pushed.
 #[doc(alias = "func_8008FB10")]
 pub fn main_player_push_out_of_cylinder<W: PartyWorld + PlayerWorld>(
     world: &mut W,
@@ -347,21 +347,21 @@ pub fn main_player_push_out_of_cylinder<W: PartyWorld + PlayerWorld>(
     top: f32,
     bottom: f32,
     radius: f32,
-) {
+) -> bool {
     let main = world.main_player();
-    world.push_out_of_cylinder(main, centre, top, bottom, radius);
+    world.push_out_of_cylinder(main, centre, top, bottom, radius)
 }
 
-/// Pushes the main player out of a sphere.
+/// Pushes the main player out of a sphere; whether it pushed.
 #[doc(alias = "func_8008FB58")]
 pub fn push_main_player_out_of_sphere<W: PartyWorld + PlayerWorld>(
     world: &mut W,
     centre: &Vec3,
     height: f32,
     radius: f32,
-) {
+) -> bool {
     let main = world.main_player();
-    world.push_out_of_sphere(main, centre, height, radius);
+    world.push_out_of_sphere(main, centre, height, radius)
 }
 
 /// Changes the main player's health by an amount (negative: damage).

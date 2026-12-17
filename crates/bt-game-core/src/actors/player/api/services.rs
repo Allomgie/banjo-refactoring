@@ -24,9 +24,15 @@ pub trait BySlotServices {
     fn form_walks_on_ground(&mut self, player: PlayerSlot) -> i32;
     /// `func_800A3048`. The player's size factor.
     fn size_factor(&mut self, player: PlayerSlot) -> f32;
-    /// `func_8009F678`. Pushes the player out of the box between `min` and `max`.
-    fn push_out_of_box_at(&mut self, player: PlayerSlot, min: &Vec3, max: &Vec3, speed: f32);
-    /// `func_8009F440`. Pushes the player out of a box turned by `rotation` about `position`.
+    /// `func_8009F678`. Pushes the player out of the box between `min` and `max`; whether it pushed.
+    fn push_out_of_box_at(
+        &mut self,
+        player: PlayerSlot,
+        min: &Vec3,
+        max: &Vec3,
+        speed: f32,
+    ) -> bool;
+    /// `func_8009F440`. Pushes the player out of a box turned by `rotation` about `position`; whether it pushed.
     fn push_out_of_turned_box_at(
         &mut self,
         player: PlayerSlot,
@@ -35,8 +41,8 @@ pub trait BySlotServices {
         min: &Vec3,
         max: &Vec3,
         speed: f32,
-    );
-    /// `func_8009F860`. Pushes the player out of a cylinder.
+    ) -> bool;
+    /// `func_8009F860`. Pushes the player out of a cylinder; whether it pushed.
     fn push_out_of_cylinder_at(
         &mut self,
         player: PlayerSlot,
@@ -45,8 +51,8 @@ pub trait BySlotServices {
         bottom: f32,
         radius: f32,
         speed: f32,
-    );
-    /// `func_8009FA20`. Pushes the player out of a sphere.
+    ) -> bool;
+    /// `func_8009FA20`. Pushes the player out of a sphere; whether it pushed.
     fn push_out_of_sphere_at(
         &mut self,
         player: PlayerSlot,
@@ -54,7 +60,7 @@ pub trait BySlotServices {
         lift: f32,
         radius: f32,
         speed: f32,
-    );
+    ) -> bool;
     /// `_bsbabykaz_entrypoint_14` (4d's overlay): whether the clockwork Kazooie fits at a point.
     fn clockwork_fits(&mut self, position: &Vec3) -> bool;
     /// `func_800A1718`. The player's health.

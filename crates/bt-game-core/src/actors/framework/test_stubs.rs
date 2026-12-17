@@ -1860,7 +1860,7 @@ macro_rules! unreached_player_push_outs {
             top: f32,
             bottom: f32,
             radius: f32,
-        ) {
+        ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::push_out_of_cylinder is not called by ",
                 $who
@@ -1873,7 +1873,7 @@ macro_rules! unreached_player_push_outs {
             centre: &bt_core::math::vec3::Vec3,
             height: f32,
             radius: f32,
-        ) {
+        ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::push_out_of_sphere is not called by ",
                 $who
@@ -1885,7 +1885,7 @@ macro_rules! unreached_player_push_outs {
             centre: &bt_core::math::vec3::Vec3,
             height: f32,
             radius: f32,
-        ) {
+        ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::push_main_player_out_of_sphere is not called by ",
                 $who
@@ -8447,7 +8447,7 @@ macro_rules! k0d_player_world_stubs {
             player: crate::actors::player::PlayerSlot,
             min: &bt_core::math::vec3::Vec3,
             max: &bt_core::math::vec3::Vec3,
-        ) {
+        ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::push_out_of_box is not called by ",
                 $who
@@ -8461,7 +8461,7 @@ macro_rules! k0d_player_world_stubs {
             half_x: f32,
             half_y: f32,
             half_z: f32,
-        ) {
+        ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::push_out_of_centred_box is not called by ",
                 $who
@@ -8475,7 +8475,7 @@ macro_rules! k0d_player_world_stubs {
             rotation: &bt_core::math::vec3::Vec3,
             min: &bt_core::math::vec3::Vec3,
             max: &bt_core::math::vec3::Vec3,
-        ) {
+        ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::push_out_of_turned_box is not called by ",
                 $who
@@ -9140,7 +9140,7 @@ macro_rules! k0d_player_world_stubs {
             &mut self,
             min: &bt_core::math::vec3::Vec3,
             max: &bt_core::math::vec3::Vec3,
-        ) {
+        ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::main_player_push_out_of_box is not called by ",
                 $who
@@ -9153,7 +9153,7 @@ macro_rules! k0d_player_world_stubs {
             half_x: f32,
             half_y: f32,
             half_z: f32,
-        ) {
+        ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::main_player_push_out_of_centred_box is not called by ",
                 $who
@@ -9166,7 +9166,7 @@ macro_rules! k0d_player_world_stubs {
             top: f32,
             bottom: f32,
             radius: f32,
-        ) {
+        ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::main_player_push_out_of_cylinder is not called by ",
                 $who

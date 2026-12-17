@@ -76,19 +76,19 @@ fn push_speed<W: BySlotServices>(world: &mut W, player: PlayerSlot) -> f32 {
     world.size_factor(player) * 1000.0
 }
 
-/// Pushes the player out of the box between `min` and `max`.
+/// Pushes the player out of the box between `min` and `max`; whether it pushed.
 #[doc(alias = "func_800F4D18")]
 pub fn push_out_of_box<W: PlayersState + BySlotServices>(
     world: &mut W,
     player: PlayerSlot,
     min: &Vec3,
     max: &Vec3,
-) {
+) -> bool {
     let speed = push_speed(world, player);
-    world.push_out_of_box_at(player, min, max, speed);
+    world.push_out_of_box_at(player, min, max, speed)
 }
 
-/// Pushes the player out of the box about `centre` with the half sizes.
+/// Pushes the player out of the box about `centre` with the half sizes; whether it pushed.
 #[doc(alias = "func_800F4D74")]
 pub fn push_out_of_centred_box<W: PlayersState + BySlotServices>(
     world: &mut W,
@@ -97,7 +97,7 @@ pub fn push_out_of_centred_box<W: PlayersState + BySlotServices>(
     half_x: f32,
     half_y: f32,
     half_z: f32,
-) {
+) -> bool {
     let mut min = Vec3::ZERO;
     let mut max = Vec3::ZERO;
     vec3::set(
@@ -113,10 +113,10 @@ pub fn push_out_of_centred_box<W: PlayersState + BySlotServices>(
         centre.z + half_z,
     );
     let speed = push_speed(world, player);
-    world.push_out_of_box_at(player, &min, &max, speed);
+    world.push_out_of_box_at(player, &min, &max, speed)
 }
 
-/// Pushes the player out of the box at `position`, turned by `rotation`.
+/// Pushes the player out of the box at `position`, turned by `rotation`; whether it pushed.
 #[doc(alias = "func_800F4E5C")]
 pub fn push_out_of_turned_box<W: PlayersState + BySlotServices>(
     world: &mut W,
@@ -125,12 +125,12 @@ pub fn push_out_of_turned_box<W: PlayersState + BySlotServices>(
     rotation: &Vec3,
     min: &Vec3,
     max: &Vec3,
-) {
+) -> bool {
     let speed = push_speed(world, player);
-    world.push_out_of_turned_box_at(player, position, rotation, min, max, speed);
+    world.push_out_of_turned_box_at(player, position, rotation, min, max, speed)
 }
 
-/// Pushes the player out of a cylinder: the centre, the top and the bottom above it, the radius.
+/// Pushes the player out of a cylinder: the centre, the top and the bottom above it, the radius; whether it pushed.
 #[doc(alias = "func_800F4EC8")]
 pub fn push_out_of_cylinder<W: PlayersState + BySlotServices>(
     world: &mut W,
@@ -139,12 +139,12 @@ pub fn push_out_of_cylinder<W: PlayersState + BySlotServices>(
     top: f32,
     bottom: f32,
     radius: f32,
-) {
+) -> bool {
     let speed = push_speed(world, player);
-    world.push_out_of_cylinder_at(player, centre, top, bottom, radius, speed);
+    world.push_out_of_cylinder_at(player, centre, top, bottom, radius, speed)
 }
 
-/// Pushes the player out of a sphere about the centre raised by `height`.
+/// Pushes the player out of a sphere about the centre raised by `height`; whether it pushed.
 #[doc(alias = "func_800F4F34")]
 pub fn push_out_of_sphere<W: PlayersState + BySlotServices>(
     world: &mut W,
@@ -152,9 +152,9 @@ pub fn push_out_of_sphere<W: PlayersState + BySlotServices>(
     centre: &Vec3,
     height: f32,
     radius: f32,
-) {
+) -> bool {
     let speed = push_speed(world, player);
-    world.push_out_of_sphere_at(player, centre, height, radius, speed);
+    world.push_out_of_sphere_at(player, centre, height, radius, speed)
 }
 
 /// Releases the player's talk button (the B button). The original returns 1 and no caller reads it.

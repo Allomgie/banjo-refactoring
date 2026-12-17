@@ -52,7 +52,7 @@
 //!   for an actor without a pose". G13 a piece's model outside the three: "freeze: a piece's
 //!   model outside the three". A bone without a matrix: "freeze: a piece's bone has no matrix".
 
-use super::{FreezeEnv, finish_toucher, pass_hit_to_frozen, release_frozen};
+use super::{FreezeEnv, IceEffectServices, finish_toucher, pass_hit_to_frozen, release_frozen};
 use super::{restart_thaw_timer, restore_target_classes, shatter, start_thaw_timer};
 use crate::actors::framework::array::{Actor, ActorIndex};
 use crate::actors::framework::components::BoneMatricesId;
@@ -276,19 +276,13 @@ impl LifecycleFlags {
 
 /// What the chunk ice asks of the rest of the game, one method per original callee that the oracle
 /// replaces by a stub (R-reach).
-pub trait ChunkIceEnv: FreezeEnv + IceChunksWorld {
+pub trait ChunkIceEnv: FreezeEnv + IceChunksWorld + IceEffectServices {
     /// `func_80100094(ice, 0)`: the ice's data block 0.
     fn ice_pieces(&mut self, ice: ActorIndex) -> &mut IcePieces;
 
     /// `func_80100074(ice, 0, count * 0x60)`: gives the ice a data block 0 of `count` zeroed
     /// pieces (the size is the count's nine bits times 0x60).
     fn resize_ice_pieces(&mut self, ice: ActorIndex, count: usize);
-
-    /// `func_800D8FF8`: the frame's time step in seconds.
-    fn frame_delta(&mut self) -> f32;
-
-    /// `func_80103DFC`: the centre of the actor's model in the world.
-    fn frozen_model_centre(&mut self, actor: ActorIndex) -> Vec3;
 
     /// `func_800DC128`: a random integer between the bounds (the primary stream; the float draws
     /// are [`FreezeEnv::random_in`], the same stream).
@@ -297,22 +291,10 @@ pub trait ChunkIceEnv: FreezeEnv + IceChunksWorld {
     /// `func_8010D254`: where the main player was at the sense's refresh.
     fn player_position(&mut self) -> Vec3;
 
-    /// `_sudeflect_entrypoint_0`: pushes what comes near a point away from it.
-    fn deflect_around(&mut self, point: &Vec3, inner: f32, outer: f32, mode: i32);
-
-    /// `func_800E3980`: where the view is.
-    fn view_position(&mut self) -> Vec3;
-
-    /// `_fxtwinkle_entrypoint_1`: a twinkle of a sprite at a point.
-    fn spawn_twinkle(&mut self, position: &Vec3, sprite: i32);
-
     /// `func_800BEF00`: whether the map is hit between two points; the end point moves to the
     /// hit, the normal is the surface's.
     fn map_segment_hit(&mut self, from: &Vec3, to: &mut Vec3, normal: &mut Vec3, mask: i32)
     -> bool;
-
-    /// `func_800EC708`: a marker's radius.
-    fn marker_radius(&mut self, marker: MarkerId) -> f32;
 
     /// `func_801084B0(0x2FF, &frozen)`: spawns the chunk ice at an actor; `None` when none could
     /// be made.

@@ -27,8 +27,8 @@
 //! - **The saved classes keep four bits (G9)**, as in the parent module.
 
 use super::{
-    FreezeEnv, finish_toucher, pass_hit_to_frozen, release_frozen, restart_thaw_timer,
-    restore_target_classes, shatter, start_thaw_timer,
+    FreezeEnv, IceEffectServices, finish_toucher, pass_hit_to_frozen, release_frozen,
+    restart_thaw_timer, restore_target_classes, shatter, start_thaw_timer,
 };
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::deferred::word_marker;
@@ -67,9 +67,8 @@ const SPARKLE_REACH: f32 = 100.0;
 /// What the ice block asks of the rest of the game, one method per original callee that the
 /// oracle replaces by a stub (R-reach): the queue of deferred calls (the encasing is pushed by
 /// [`freeze`](super::freeze)), the spawns of the two ice kinds, and the block's own space and
-/// effect services (the ones the chunk ice's [`ChunkIceEnv`](super::chunks::ChunkIceEnv) has too: a world that is both
-/// answers them in one place).
-pub trait BlockIceEnv: FreezeEnv + DeferredWorld {
+/// effect services ([`IceEffectServices`], which the chunk ice has too).
+pub trait BlockIceEnv: FreezeEnv + DeferredWorld + IceEffectServices {
     /// `_chnewfreezy_entrypoint_0`: puts chunk ice on the frozen actor's marker at a point
     /// ([`spawn_chunk_ice`](super::chunks::spawn_chunk_ice) for a world that has the chunk ice);
     /// `None` when the actor's kind lists no chunks.
@@ -78,24 +77,6 @@ pub trait BlockIceEnv: FreezeEnv + DeferredWorld {
     /// `func_801084B0(0x363, &frozen)`: spawns the block at an actor; `None` when none could be
     /// made.
     fn spawn_block_actor(&mut self, frozen: ActorIndex) -> Option<ActorIndex>;
-
-    /// `func_800D8FF8`: the frame's time step in seconds.
-    fn frame_delta(&mut self) -> f32;
-
-    /// `func_80103DFC`: the centre of the actor's model in the world.
-    fn frozen_model_centre(&mut self, actor: ActorIndex) -> Vec3;
-
-    /// `func_800EC708`: a marker's radius.
-    fn marker_radius(&mut self, marker: MarkerId) -> f32;
-
-    /// `_sudeflect_entrypoint_0`: pushes what comes near a point away from it.
-    fn deflect_around(&mut self, point: &Vec3, inner: f32, outer: f32, mode: i32);
-
-    /// `func_800E3980`: where the view is.
-    fn view_position(&mut self) -> Vec3;
-
-    /// `_fxtwinkle_entrypoint_1`: a twinkle of a sprite at a point.
-    fn spawn_twinkle(&mut self, position: &Vec3, sprite: i32);
 }
 
 impl ActorIds {

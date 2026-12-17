@@ -563,6 +563,11 @@ fn string_at(zoombox: &Zoombox, index: u8) -> TextRef {
 
 /// State 1: cuts the next segment of the string (its first, or the rest of the one cut before), sets the page
 /// flags, plans the mouth and starts typing.
+///
+/// # Panics
+///
+/// "zoombox: segment byte N beside the box's 48" for a segment of 48 bytes (the original writes the
+/// terminator behind the segment).
 fn next_segment<W: ZoomboxWorld>(world: &mut W, zoombox: &mut Zoombox) {
     if zoombox.string_continues {
         let cursor = zoombox
@@ -589,7 +594,11 @@ fn next_segment<W: ZoomboxWorld>(world: &mut W, zoombox: &mut Zoombox) {
     zoombox.string_continues = cursor.byte(usize::from(zoombox.break_index)) != 0;
     let bytes = cursor.slice(0, usize::from(zoombox.break_index));
     copy_text(&bytes, &mut zoombox.segment, 0, bytes.len());
-    zoombox.segment[usize::from(zoombox.break_index)] = 0;
+    let end = usize::from(zoombox.break_index);
+    *zoombox
+        .segment
+        .get_mut(end)
+        .unwrap_or_else(|| panic!("zoombox: segment byte {end} beside the box's 48")) = 0;
     if !zoombox.string_continues {
         zoombox.string_index += 1;
     }

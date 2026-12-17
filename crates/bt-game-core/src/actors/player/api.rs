@@ -136,7 +136,7 @@ pub trait PlayerWorld {
     fn move_to(&mut self, player: PlayerSlot, position: &Vec3);
     /// `func_800F4924`, `func_800A17A8`. Changes the player's health by a (negative: damage) amount.
     fn change_health(&mut self, player: PlayerSlot, delta: i32);
-    /// `func_800F4EC8`. Pushes the player out of a cylinder (the centre, the top and bottom above it, the radius), at a speed scaled by the player's size. The push itself (`func_8009F860`) is 4b-2's item, which this method calls (P2-39).
+    /// `func_800F4EC8`. Pushes the player out of a cylinder (the centre, the top and bottom above it, the radius), at a speed scaled by the player's size. The push itself (`func_8009F860`) is 4b-2's item, which this method calls (P2-39); whether it pushed.
     fn push_out_of_cylinder(
         &mut self,
         player: PlayerSlot,
@@ -144,11 +144,17 @@ pub trait PlayerWorld {
         top: f32,
         bottom: f32,
         radius: f32,
-    );
-    /// `func_800F4F34`. Pushes the player out of a sphere (the centre raised by `height`, the radius). The push itself (`func_8009FA20`) is 4b-2's item, which this method calls; 4c-2's `sphere_extent` (P) names the radius (P2-39).
-    fn push_out_of_sphere(&mut self, player: PlayerSlot, centre: &Vec3, height: f32, radius: f32);
-    /// `func_8008FB58`. `push_out_of_sphere` of the main player.
-    fn push_main_player_out_of_sphere(&mut self, centre: &Vec3, height: f32, radius: f32);
+    ) -> bool;
+    /// `func_800F4F34`. Pushes the player out of a sphere (the centre raised by `height`, the radius). The push itself (`func_8009FA20`) is 4b-2's item, which this method calls; 4c-2's `sphere_extent` (P) names the radius (P2-39); whether it pushed.
+    fn push_out_of_sphere(
+        &mut self,
+        player: PlayerSlot,
+        centre: &Vec3,
+        height: f32,
+        radius: f32,
+    ) -> bool;
+    /// `func_8008FB58`. `push_out_of_sphere` of the main player; whether it pushed.
+    fn push_main_player_out_of_sphere(&mut self, centre: &Vec3, height: f32, radius: f32) -> bool;
     /// `func_800F5EF8`. The player's camera.
     fn camera_of(&mut self, player: PlayerSlot) -> Option<CameraRef>;
     /// `func_8008FFE8`. The main player's camera.
@@ -182,7 +188,7 @@ pub trait PlayerWorld {
     fn advance_by_velocity(&mut self, player: PlayerSlot, velocity: &Vec3);
     fn state_lacks_trait_20000(&mut self, player: PlayerSlot) -> bool;
     fn can_use_current(&mut self, player: PlayerSlot) -> bool;
-    fn push_out_of_box(&mut self, player: PlayerSlot, min: &Vec3, max: &Vec3);
+    fn push_out_of_box(&mut self, player: PlayerSlot, min: &Vec3, max: &Vec3) -> bool;
     fn push_out_of_centred_box(
         &mut self,
         player: PlayerSlot,
@@ -190,7 +196,7 @@ pub trait PlayerWorld {
         half_x: f32,
         half_y: f32,
         half_z: f32,
-    );
+    ) -> bool;
     fn push_out_of_turned_box(
         &mut self,
         player: PlayerSlot,
@@ -198,7 +204,7 @@ pub trait PlayerWorld {
         rotation: &Vec3,
         min: &Vec3,
         max: &Vec3,
-    );
+    ) -> bool;
     fn first_person_view(&mut self, player: PlayerSlot) -> i32;
     fn transformation_mask_of(&mut self, player: PlayerSlot) -> TransformationMask;
     fn state_timer_of(&mut self, player: PlayerSlot, timer: PlayerStateTimerId) -> f32;
@@ -349,22 +355,22 @@ pub trait PlayerWorld {
         transformations: TransformationMask,
         classes: u32,
     ) -> bool;
-    /// `func_8008FA94`, `func_8008FAC8`, `func_8008FB10`.
-    fn main_player_push_out_of_box(&mut self, min: &Vec3, max: &Vec3);
+    /// `func_8008FA94`, `func_8008FAC8`, `func_8008FB10`; whether it pushed.
+    fn main_player_push_out_of_box(&mut self, min: &Vec3, max: &Vec3) -> bool;
     fn main_player_push_out_of_centred_box(
         &mut self,
         centre: &Vec3,
         half_x: f32,
         half_y: f32,
         half_z: f32,
-    );
+    ) -> bool;
     fn main_player_push_out_of_cylinder(
         &mut self,
         centre: &Vec3,
         top: f32,
         bottom: f32,
         radius: f32,
-    );
+    ) -> bool;
     /// `func_8008FC9C`, `func_8008FCC8`, `func_8008FCF4`, `func_8008FD20`.
     fn main_player_rest_and_lock(&mut self, lock: ControlLock);
     fn main_player_attack_on(&mut self, target: Option<MarkerId>) -> AttackKind;

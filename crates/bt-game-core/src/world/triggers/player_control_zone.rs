@@ -390,7 +390,13 @@ pub trait ControlZoneServices {
     /// `func_800F798C`: hits the player from a side; whether the state accepted it.
     fn hit(&mut self, player: PlayerSlot, kind: i32, side: i32) -> bool;
     /// `func_800F4F34`: pushes the player out of a sphere.
-    fn push_out_of_sphere(&mut self, player: PlayerSlot, centre: &Vec3, height: f32, radius: f32);
+    fn push_out_of_sphere(
+        &mut self,
+        player: PlayerSlot,
+        centre: &Vec3,
+        height: f32,
+        radius: f32,
+    ) -> bool;
     /// `func_800F7620`: the player's motor: rumble from a strength to another over a time.
     fn rumble(&mut self, player: PlayerSlot, start: f32, end: f32, duration: f32);
     /// `func_800C696C`: the floor height between two heights above a position, where there is one.

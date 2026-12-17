@@ -3,13 +3,15 @@
 
 use bt_audio::sfx::{ListenerMode, ReleasePolicy, SourceId};
 use bt_core::math::vec3::ShortVec3;
+use bt_render::gfx::display_list::DisplayList;
 
+use super::draw::{ZoomboxDrawWorld, expand_icons};
 use super::frame::{
     TYPED_OVERFLOW, ZoomboxButtons, ZoomboxListenerWorld, ZoomboxWorld, animate_mouth,
     close_zoombox, new_zoombox, plan_mouth, segment_break, type_characters,
     update_conversation_zoombox,
 };
-use super::record::{TextRef, copy_text, pauses_after};
+use super::record::{TextLine, TextRef, copy_text, pauses_after};
 use super::record::{Zoombox, ZoomboxFlags, ZoomboxRequests, ZoomboxState};
 use super::tables::ZoomboxTables;
 use super::{VoiceMode, ZoomboxListener};
@@ -204,6 +206,32 @@ impl ZoomboxWorld for World {
 }
 
 /// A box that is opening and about to finish, whose listener is the conversation's.
+/// The draw world of the tests of the line expansion: the printer and the icons are not reached.
+impl ZoomboxDrawWorld for World {
+    fn reset_dialog_picture_placement(&mut self) {}
+    fn set_dialog_picture_origin(&mut self, _x: i32, _y: i32) {}
+    fn set_dialog_picture_scale(&mut self, _scale: f32) {}
+    fn draw_dialog_model(&mut self, _gfx: &mut DisplayList, _w: f32, _mirror: i32, _alpha: i32) {}
+    fn draw_dialog_sprite(
+        &mut self,
+        _gfx: &mut DisplayList,
+        _portrait: i32,
+        _frame: i32,
+        _dx: f32,
+        _dy: f32,
+        _alpha: i32,
+        _mirror: i32,
+    ) {
+    }
+    fn printer_reset(&mut self) {}
+    fn printer_color(&mut self, _r: i32, _g: i32, _b: i32) {}
+    fn printer_alpha(&mut self, _alpha: i32) {}
+    fn printer_font(&mut self, _font: i32) {}
+    fn printer_clip(&mut self, _clip: i32) {}
+    fn print_line(&mut self, _x: i32, _y: i32, _slot: usize, _line: &TextLine) {}
+    fn append_icon(&mut self, _line: &mut TextLine, _sprite: i16, _size: i32) {}
+}
+
 fn opening_box(world: &mut World) -> Box<Zoombox> {
     let mut zoombox = new_zoombox(
         world,
@@ -289,6 +317,25 @@ fn a_segment_of_thirty_two_open_marks_runs_out_of_mouth_frames() {
         bt_assets::cache::AssetData::from_vec(b"abcdefghijklmnopqrstuvwxyz abcdefgh\0".to_vec());
     zoombox.strings[0] = Some(super::record::TextRef {
         block: text,
+        offset: 0,
+    });
+    world.dialog.conversation.zoomboxes[0] = Some(zoombox);
+    update_conversation_zoombox(&mut world, ConversationBox::Side(0));
+}
+
+#[test]
+#[should_panic(expected = "zoombox: segment byte 48 beside the box's 48")]
+fn a_segment_of_forty_eight_bytes_has_no_room_for_its_terminator() {
+    let mut world = World::new();
+    let mut zoombox = opening_box(&mut world);
+    zoombox.state = ZoomboxState::NextSegment;
+    zoombox.requests = ZoomboxRequests(ZoomboxRequests::STRINGS_SET);
+    zoombox.string_count = 1;
+    zoombox.string_index = 0;
+    let mut bytes = vec![b'a'; 48];
+    bytes.push(0);
+    zoombox.strings[0] = Some(super::record::TextRef {
+        block: bt_assets::cache::AssetData::from_vec(bytes),
         offset: 0,
     });
     world.dialog.conversation.zoomboxes[0] = Some(zoombox);
@@ -653,4 +700,24 @@ fn a_closing_box_whose_open_value_reaches_zero_is_closed() {
     world.dialog.conversation.zoomboxes[0] = Some(zoombox);
     update_conversation_zoombox(&mut world, ConversationBox::Side(0));
     assert_eq!(world.told, vec![(Portrait(1), ZoomboxStatus::CLOSED)]);
+}
+
+#[test]
+#[should_panic(expected = "zoombox: line without terminator")]
+fn a_line_of_forty_eight_characters_has_no_terminator_to_expand() {
+    let mut world = World::new();
+    let mut zoombox = opening_box(&mut world);
+    zoombox.lines[0] = [b'a'; 48];
+    expand_icons(&mut world, &mut zoombox, 0);
+}
+
+#[test]
+fn a_line_of_forty_seven_characters_is_expanded_whole() {
+    let mut world = World::new();
+    let mut zoombox = opening_box(&mut world);
+    zoombox.lines[0] = [b'a'; 48];
+    zoombox.lines[0][47] = 0;
+    expand_icons(&mut world, &mut zoombox, 0);
+    assert_eq!(&zoombox.draw_lines[0][..47], &[b'a'; 47][..]);
+    assert_eq!(zoombox.draw_lines[0][47], 0);
 }

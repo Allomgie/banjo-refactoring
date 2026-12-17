@@ -151,19 +151,21 @@ notes = "The main player's slot, then the by-slot original func_800F4BB8."
 [[function]]
 original = "func_8008FA94"
 rust = "main_player_push_out_of_box"
+returns = "i32"
 inputs = [
   { name = "min", type = "Vec3Block*" },
   { name = "max", type = "Vec3Block*" },
 ]
 stubs = [
   { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
-  { callee = "func_800F4D18", args = ["i32", "f32[3]", "f32[3]"] },
+  { callee = "func_800F4D18", args = ["i32", "f32[3]", "f32[3]"], returns = "i32", value = "random_bool", per_call = 4 },
 ]
 notes = "The main player's slot, then the by-slot original func_800F4D18."
 
 [[function]]
 original = "func_8008FAC8"
 rust = "main_player_push_out_of_centred_box"
+returns = "i32"
 inputs = [
   { name = "centre", type = "Vec3Block*" },
   { name = "half_x", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
@@ -172,13 +174,14 @@ inputs = [
 ]
 stubs = [
   { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
-  { callee = "func_800F4D74", args = ["i32", "f32[3]", "i32", "i32", "i32"] },
+  { callee = "func_800F4D74", args = ["i32", "f32[3]", "i32", "i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
 ]
 notes = "The main player's slot, then the by-slot original func_800F4D74."
 
 [[function]]
 original = "func_8008FB10"
 rust = "main_player_push_out_of_cylinder"
+returns = "i32"
 inputs = [
   { name = "centre", type = "Vec3Block*" },
   { name = "top", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
@@ -187,7 +190,7 @@ inputs = [
 ]
 stubs = [
   { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
-  { callee = "func_800F4EC8", args = ["i32", "f32[3]", "i32", "i32", "i32"] },
+  { callee = "func_800F4EC8", args = ["i32", "f32[3]", "i32", "i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
 ]
 notes = "The main player's slot, then the by-slot original func_800F4EC8."
 
@@ -762,6 +765,7 @@ notes = "The main player's slot, then the by-slot original func_800F8150."
 [[function]]
 original = "func_8008FB58"
 rust = "push_main_player_out_of_sphere"
+returns = "i32"
 inputs = [
   { name = "centre", type = "Vec3Block*" },
   { name = "height", type = "f32", range = [-1000.0, 1000.0], special = [0.0, -0.0, 1.0, -1.0] },
@@ -769,7 +773,7 @@ inputs = [
 ]
 stubs = [
   { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
-  { callee = "func_800F4F34", args = ["i32", "f32[3]", "i32", "i32"] },
+  { callee = "func_800F4F34", args = ["i32", "f32[3]", "i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
 ]
 notes = "The main player's slot, then the by-slot original func_800F4F34."
 

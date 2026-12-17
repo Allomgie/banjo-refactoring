@@ -129,6 +129,29 @@ pub trait FreezeEnv: ActorWorld + CombatState {
     fn dispatch_contact(&mut self, marker: MarkerId, other: Option<MarkerId>, slot: ContactSlot);
 }
 
+/// The space and effect services the ice block ([`block::BlockIceEnv`]) and the chunk ice
+/// ([`chunks::ChunkIceEnv`]) both call: the same callees with the same signatures, so a world that
+/// is both answers them in one place.
+pub trait IceEffectServices {
+    /// `func_800D8FF8`: the frame's time step in seconds.
+    fn frame_delta(&mut self) -> f32;
+
+    /// `func_80103DFC`: the centre of the actor's model in the world.
+    fn frozen_model_centre(&mut self, actor: ActorIndex) -> Vec3;
+
+    /// `func_800EC708`: a marker's radius.
+    fn marker_radius(&mut self, marker: MarkerId) -> f32;
+
+    /// `_sudeflect_entrypoint_0`: pushes what comes near a point away from it.
+    fn deflect_around(&mut self, point: &Vec3, inner: f32, outer: f32, mode: i32);
+
+    /// `func_800E3980`: where the view is.
+    fn view_position(&mut self) -> Vec3;
+
+    /// `_fxtwinkle_entrypoint_1`: a twinkle of a sprite at a point.
+    fn spawn_twinkle(&mut self, position: &Vec3, sprite: i32);
+}
+
 impl BehaviourFlags {
     /// Bit 24 (the original's byte +0x74, bit 0): the actor resists the next freeze (N19).
     pub fn resists_freeze(self) -> bool {
@@ -444,21 +467,29 @@ mod tests {
         fn spawn_block_actor(&mut self, _: ActorIndex) -> Option<ActorIndex> {
             unreachable!()
         }
+    }
+
+    impl super::IceEffectServices for Probe {
         fn frame_delta(&mut self) -> f32 {
             unreachable!()
         }
+
         fn frozen_model_centre(&mut self, _: ActorIndex) -> Vec3 {
             unreachable!()
         }
+
         fn marker_radius(&mut self, _: MarkerId) -> f32 {
             unreachable!()
         }
+
         fn deflect_around(&mut self, _: &Vec3, _: f32, _: f32, _: i32) {
             unreachable!()
         }
+
         fn view_position(&mut self) -> Vec3 {
             unreachable!()
         }
+
         fn spawn_twinkle(&mut self, _: &Vec3, _: i32) {
             unreachable!()
         }

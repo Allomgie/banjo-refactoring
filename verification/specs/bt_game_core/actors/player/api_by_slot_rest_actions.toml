@@ -354,6 +354,7 @@ notes = "Sets the pending displacement: the next position plus the velocity scal
 [[function]]
 original = "func_800F4D18"
 rust = "push_out_of_box"
+returns = "i32"
 inputs = [
   { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
   { name = "min", type = "PointBlock*" },
@@ -361,13 +362,14 @@ inputs = [
 ]
 stubs = [
   { callee = "func_800A3048", args = ["ptr"], returns = "f32", value = "random" },
-  { callee = "func_8009F678", args = ["ptr", "f32[3]", "f32[3]", "f32"] },
+  { callee = "func_8009F678", args = ["ptr", "f32[3]", "f32[3]", "f32"], returns = "i32", value = "random_bool" },
 ]
 notes = "Pushes the player out of the box at the speed of its size factor times 1000."
 
 [[function]]
 original = "func_800F4D74"
 rust = "push_out_of_centred_box"
+returns = "i32"
 allow = ["func_800EFA4C"]
 inputs = [
   { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
@@ -378,13 +380,14 @@ inputs = [
 ]
 stubs = [
   { callee = "func_800A3048", args = ["ptr"], returns = "f32", value = "random" },
-  { callee = "func_8009F678", args = ["ptr", "f32[3]", "f32[3]", "f32"] },
+  { callee = "func_8009F678", args = ["ptr", "f32[3]", "f32[3]", "f32"], returns = "i32", value = "random_bool" },
 ]
 notes = "The box about the centre with the half sizes."
 
 [[function]]
 original = "func_800F4E5C"
 rust = "push_out_of_turned_box"
+returns = "i32"
 inputs = [
   { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
   { name = "position", type = "PointBlock*" },
@@ -394,13 +397,14 @@ inputs = [
 ]
 stubs = [
   { callee = "func_800A3048", args = ["ptr"], returns = "f32", value = "random" },
-  { callee = "func_8009F440", args = ["ptr", "f32[3]", "f32[3]", "f32[3]", "f32[3]", "f32"] },
+  { callee = "func_8009F440", args = ["ptr", "f32[3]", "f32[3]", "f32[3]", "f32[3]", "f32"], returns = "i32", value = "random_bool" },
 ]
 notes = "The turned box."
 
 [[function]]
 original = "func_800F4EC8"
 rust = "push_out_of_cylinder"
+returns = "i32"
 inputs = [
   { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
   { name = "centre", type = "PointBlock*" },
@@ -410,13 +414,14 @@ inputs = [
 ]
 stubs = [
   { callee = "func_800A3048", args = ["ptr"], returns = "f32", value = "random" },
-  { callee = "func_8009F860", args = ["ptr", "f32[3]", "f32", "f32", "f32", "f32"] },
+  { callee = "func_8009F860", args = ["ptr", "f32[3]", "f32", "f32", "f32", "f32"], returns = "i32", value = "random_bool" },
 ]
 notes = "The cylinder."
 
 [[function]]
 original = "func_800F4F34"
 rust = "push_out_of_sphere"
+returns = "i32"
 inputs = [
   { name = "slot", type = "i32", range = [0.0, 7.0], special = [0, 1, 6, 7] },
   { name = "centre", type = "PointBlock*" },
@@ -425,7 +430,7 @@ inputs = [
 ]
 stubs = [
   { callee = "func_800A3048", args = ["ptr"], returns = "f32", value = "random" },
-  { callee = "func_8009FA20", args = ["ptr", "f32[3]", "f32", "f32", "f32"] },
+  { callee = "func_8009FA20", args = ["ptr", "f32[3]", "f32", "f32", "f32"], returns = "i32", value = "random_bool" },
 ]
 notes = "The sphere about the centre raised by the height."
 

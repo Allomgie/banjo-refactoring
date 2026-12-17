@@ -234,11 +234,18 @@ impl ControlZoneServices for World {
         self.log.push(format!("hit({}, {kind}, {side})", player.0));
         self.yes.contains("hit")
     }
-    fn push_out_of_sphere(&mut self, player: PlayerSlot, centre: &Vec3, height: f32, radius: f32) {
+    fn push_out_of_sphere(
+        &mut self,
+        player: PlayerSlot,
+        centre: &Vec3,
+        height: f32,
+        radius: f32,
+    ) -> bool {
         self.log.push(format!(
             "sphere({}, {centre:?}, {height}, {radius})",
             player.0
         ));
+        false
     }
     fn rumble(&mut self, player: PlayerSlot, start: f32, end: f32, duration: f32) {
         self.log

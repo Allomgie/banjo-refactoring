@@ -1477,7 +1477,7 @@ mod tests {
             _: f32,
             _: f32,
             _: f32,
-        ) {
+        ) -> bool {
             unreachable!("push_out_of_cylinder is not called by dialog")
         }
         fn push_out_of_sphere(
@@ -1486,7 +1486,7 @@ mod tests {
             _: &bt_core::math::vec3::Vec3,
             _: f32,
             _: f32,
-        ) {
+        ) -> bool {
             unreachable!("push_out_of_sphere is not called by dialog")
         }
         fn push_main_player_out_of_sphere(
@@ -1494,7 +1494,7 @@ mod tests {
             _: &bt_core::math::vec3::Vec3,
             _: f32,
             _: f32,
-        ) {
+        ) -> bool {
             unreachable!("push_main_player_out_of_sphere is not called by dialog")
         }
         fn can_be_interrupted(&mut self, _: crate::actors::player::PlayerSlot) -> bool {
@@ -1599,7 +1599,7 @@ mod tests {
             player: crate::actors::player::PlayerSlot,
             min: &bt_core::math::vec3::Vec3,
             max: &bt_core::math::vec3::Vec3,
-        ) {
+        ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::push_out_of_box is not called by ",
                 "the adapter of World"
@@ -1613,7 +1613,7 @@ mod tests {
             half_x: f32,
             half_y: f32,
             half_z: f32,
-        ) {
+        ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::push_out_of_centred_box is not called by ",
                 "the adapter of World"
@@ -1627,7 +1627,7 @@ mod tests {
             rotation: &bt_core::math::vec3::Vec3,
             min: &bt_core::math::vec3::Vec3,
             max: &bt_core::math::vec3::Vec3,
-        ) {
+        ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::push_out_of_turned_box is not called by ",
                 "the adapter of World"
@@ -2352,7 +2352,7 @@ mod tests {
             &mut self,
             min: &bt_core::math::vec3::Vec3,
             max: &bt_core::math::vec3::Vec3,
-        ) {
+        ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::main_player_push_out_of_box is not called by ",
                 "the adapter of World"
@@ -2365,7 +2365,7 @@ mod tests {
             half_x: f32,
             half_y: f32,
             half_z: f32,
-        ) {
+        ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::main_player_push_out_of_centred_box is not called by ",
                 "the adapter of World"
@@ -2378,7 +2378,7 @@ mod tests {
             top: f32,
             bottom: f32,
             radius: f32,
-        ) {
+        ) -> bool {
             unreachable!(concat!(
                 "PlayerWorld::main_player_push_out_of_cylinder is not called by ",
                 "the adapter of World"
