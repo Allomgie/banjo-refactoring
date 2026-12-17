@@ -12,9 +12,11 @@
 //! - The two near copies `func_80800000_bsdronexform` and `func_8080019C_bsdronevanish` differ
 //!   in the script only: [`start_emitter`] takes it as an argument (4d §6.1's form).
 
+use super::answers::StateAnswers;
 use super::kazooie::hook_of;
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::messages::Message;
+use crate::actors::player::collision::CollisionMode;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::movement::physics::{GotoEasing, GotoStepHook};
 use crate::actors::player::state_machine::form_data::{
@@ -121,8 +123,6 @@ pub trait DroneSparkleTablesWorld {
 /// What the drone's two particle modes ask of other owners' code, one method per original
 /// callee (the verification adapter answers each by a stub at the callee's address).
 pub trait DroneSparkleServices {
-    /// `func_800D8FF8`. The frame's time in seconds.
-    fn frame_delta(&mut self) -> f32;
     /// `func_800B53A4`. Adds an emitter of a capacity.
     fn add_emitter(&mut self, capacity: i32) -> EmitterId;
     /// `func_800B5450`. Removes an emitter.
@@ -160,12 +160,9 @@ pub fn start_emitter<W: DroneSparkleServices>(
 /// What the family's thin hooks ask of 4c's interrupt answers (one method per original callee; the
 /// verification of the hooks is the unit drone's: they stand here because 4d's T8 places them in
 /// `states::drone`).
-pub trait DroneInterruptServices {
-    /// `func_80099B94`. The answer most states give to an interrupt.
-    fn answer_interrupt(&mut self, player: PlayerSlot);
-    /// `func_80099AA8`. The answer of the states that take none now.
-    fn answer_interrupt_later(&mut self, player: PlayerSlot);
-}
+pub trait DroneInterruptServices: StateAnswers {}
+
+impl<W> DroneInterruptServices for W where W: StateAnswers {}
 
 /// T8. The family's interrupt hook for 4c's default answer (the table's `func_80099B94`; the
 /// original's `bsdronelook_entrypoint_4` and `bsdronebubbled_entrypoint_6` are the same hook).
@@ -187,16 +184,13 @@ pub fn drone_answer_interrupt_later<W: DroneInterruptServices>(world: &mut W, pl
     world.answer_interrupt_later(player);
 }
 
-/// What the four walking modes (goto, bitten and dragged, slide, bubbled) ask of other owners'
-/// code, one method per original callee (the verification adapter answers each by a stub at the
-/// callee's address). The player's own blocks (the drone block, the flags, the step timers and
-/// the scratch) are used directly.
-pub trait DroneWalkServices: PlayersState {
-    // -- shared by several modes
+/// What every drone mode asks of other owners' code, one method per original callee (the verification
+/// adapter answers each by a stub at the callee's address): the services the walking modes, the
+/// small modes, the transform and the vanish share. A supertrait of [`DroneWalkServices`],
+/// [`DroneModeServices`] and [`DroneTransformServices`](transform::DroneTransformServices); the vanish mode bounds it itself.
+pub trait DroneSharedServices {
     /// `func_800A3274`. What the player is at the moment.
     fn transformation(&mut self, player: PlayerSlot) -> TransformationId;
-    /// `player_inWater`. Whether the player is in water.
-    fn in_water(&mut self, player: PlayerSlot) -> bool;
     /// `_badata_entrypoint_0` ([`AnimationTable::Bubbled`]), `_badata_entrypoint_1`
     /// ([`AnimationTable::Walk`]) and `_badata_entrypoint_4` ([`AnimationTable::Bitten`]): the
     /// animation and its duration of a table (the original writes them through two pointers).
@@ -218,20 +212,57 @@ pub trait DroneWalkServices: PlayersState {
     fn resting_state(&mut self, player: PlayerSlot) -> PlayerStateId;
     /// `_badata_entrypoint_24`. The state in which the player's transformation falls.
     fn falling_state(&mut self, player: PlayerSlot) -> PlayerStateId;
-    /// `func_8009D9D4`. Plays the step sound.
-    fn play_step_sound(&mut self, player: PlayerSlot);
-    /// `baphysics_set_target_horizontal_velocity`. Sets the speed the player aims at.
-    fn set_target_speed(&mut self, player: PlayerSlot, speed: f32);
-    /// `func_800961A0`. Sets whether the player keeps its position on the ground.
-    fn set_keep_position(&mut self, player: PlayerSlot, value: i32);
     /// `func_800D8FF8`. The frame's time in seconds.
     fn frame_delta(&mut self) -> f32;
+    /// `func_800961A0`. Sets whether the player keeps its position on the ground.
+    fn set_keep_position(&mut self, player: PlayerSlot, value: i32);
+    /// `baphysics_set_target_horizontal_velocity`. Sets the speed the player aims at.
+    fn set_target_speed(&mut self, player: PlayerSlot, speed: f32);
     /// `yaw_setIdeal`. Sets the yaw the player turns to.
     fn set_ideal_yaw(&mut self, player: PlayerSlot, yaw: f32);
     /// `func_8009E6EC`. The code of the interrupt that is answered.
     fn interrupt_code(&mut self, player: PlayerSlot) -> InterruptId;
     /// `func_8009E830`. Sets the reply to the interrupt.
     fn set_reply(&mut self, player: PlayerSlot, reply: InterruptReply);
+    /// `_bamovegoto_entrypoint_0`. Resets the goto movement.
+    fn goto_reset(&mut self, player: PlayerSlot);
+    /// `_bamovegoto_entrypoint_12`. Sets the point the goto movement goes to.
+    fn goto_set_destination(&mut self, player: PlayerSlot, point: &Vec3);
+    /// `_bamovegoto_entrypoint_7`. Sets the duration of the timed goto movement.
+    fn goto_set_duration(&mut self, player: PlayerSlot, duration: f32);
+    /// `_bamovegoto_entrypoint_11`. Sets the easing and the step hook of the goto movement (the
+    /// hooks are `bitten::drag_easing` and `bitten::drag_arc`, passed as addresses).
+    fn goto_set_hooks(
+        &mut self,
+        player: PlayerSlot,
+        easing: Option<GotoEasing<Self>>,
+        on_step: Option<GotoStepHook<Self>>,
+    );
+    /// `_bamovegoto_entrypoint_13`. Starts the goto movement.
+    fn goto_start(&mut self, player: PlayerSlot);
+    /// `_bamovegoto_entrypoint_4`. Whether the goto movement has arrived.
+    fn goto_arrived(&mut self, player: PlayerSlot) -> bool;
+    /// `_bamovegoto_entrypoint_3`. How far the goto movement has still to go.
+    fn goto_distance_left(&mut self, player: PlayerSlot) -> f32;
+    /// `func_8009DF18`. Plays a voice with a pitch and a volume.
+    fn play_voice_with_volume(&mut self, player: PlayerSlot, sound: i32, pitch: f32, volume: i32);
+    /// `func_800961AC`. Sets the collision mode.
+    fn set_collision_mode(&mut self, player: PlayerSlot, mode: CollisionMode);
+    /// `func_80092778`. Reloads the player's model.
+    fn reload_model(&mut self, player: PlayerSlot);
+}
+
+/// What the four walking modes (goto, bitten and dragged, slide, bubbled) ask of other owners'
+/// code, one method per original callee (the verification adapter answers each by a stub at the
+/// callee's address). The player's own blocks (the drone block, the flags, the step timers and
+/// the scratch) are used directly.
+pub trait DroneWalkServices: PlayersState + DroneSharedServices {
+    /// `player_inWater`. Whether the player is in water.
+    fn in_water(&mut self, player: PlayerSlot) -> bool;
+
+    /// `func_8009D9D4`. Plays the step sound.
+    fn play_step_sound(&mut self, player: PlayerSlot);
+
     /// `func_8008E124`. Whether the player is under a control lock.
     fn is_locked(&mut self, player: PlayerSlot) -> bool;
     /// `_badata_entrypoint_32`. The state the player rests in under a control lock.
@@ -262,34 +293,17 @@ pub trait DroneWalkServices: PlayersState {
     fn pop_control_mask(&mut self, player: PlayerSlot);
     /// `_badrone_entrypoint_6`. Calls the hook of the arrival.
     fn call_on_arrival(&mut self, player: PlayerSlot);
-    /// `_bamovegoto_entrypoint_0`. Resets the goto movement.
-    fn goto_reset(&mut self, player: PlayerSlot);
-    /// `_bamovegoto_entrypoint_12`. Sets the point the goto movement goes to.
-    fn goto_set_destination(&mut self, player: PlayerSlot, point: &Vec3);
+
     /// `_bamovegoto_entrypoint_9`. Sets whether the goto movement is timed (1) or at speed (2).
     fn goto_set_timed(&mut self, player: PlayerSlot, timed: u8);
-    /// `_bamovegoto_entrypoint_7`. Sets the duration of the timed goto movement.
-    fn goto_set_duration(&mut self, player: PlayerSlot, duration: f32);
+
     /// `_bamovegoto_entrypoint_8`. Sets the speed of the goto movement.
     fn goto_set_speed(&mut self, player: PlayerSlot, speed: f32);
     /// `_bamovegoto_entrypoint_10`. Sets whether the goto movement has gravity.
     fn goto_set_gravity(&mut self, player: PlayerSlot, gravity: u8);
-    /// `_bamovegoto_entrypoint_13`. Starts the goto movement.
-    fn goto_start(&mut self, player: PlayerSlot);
+
     /// `_bamovegoto_entrypoint_1`. Puts the player at the destination (the walk has arrived).
     fn goto_arrive(&mut self, player: PlayerSlot);
-    /// `_bamovegoto_entrypoint_4`. Whether the goto movement has arrived.
-    fn goto_arrived(&mut self, player: PlayerSlot) -> bool;
-    /// `_bamovegoto_entrypoint_3`. How far the goto movement has still to go.
-    fn goto_distance_left(&mut self, player: PlayerSlot) -> f32;
-    /// `_bamovegoto_entrypoint_11`. Sets the easing and the step hook of the goto movement (the
-    /// hooks are `bitten::drag_easing` and `bitten::drag_arc`, passed as addresses).
-    fn goto_set_hooks(
-        &mut self,
-        player: PlayerSlot,
-        easing: Option<GotoEasing<Self>>,
-        on_step: Option<GotoStepHook<Self>>,
-    );
 
     // -- the bitten and the dragged mode
     /// `bastick_getZonePosition`. How far the stick is pushed inside its zone.
@@ -394,45 +408,10 @@ pub fn drone_do_nothing<W>(_world: &mut W, _player: PlayerSlot) {}
 /// death and jump) ask of other owners' code, one method per original callee (the verification
 /// adapter answers each by a stub at the callee's address). The player's own blocks (the drone
 /// block, the step timers, the yaw, the animation controller, the scratch) are used directly.
-pub trait DroneModeServices {
-    // -- shared by several modes
-    /// `func_800A3274`. What the player is at the moment.
-    fn transformation(&mut self, player: PlayerSlot) -> TransformationId;
-    /// `_badata_entrypoint_3` ([`AnimationTable::Look`]), `_badata_entrypoint_4`
-    /// ([`AnimationTable::Bitten`]) and `_badata_entrypoint_7` ([`AnimationTable::Fired`]): the
-    /// animation and its duration of a table.
-    fn state_animation(&mut self, player: PlayerSlot, table: AnimationTable) -> StateAnimation;
-    /// `baanim_playForDuration_loopSmooth`. Plays an animation in a loop.
-    fn play_loop_smooth(&mut self, player: PlayerSlot, animation: i32, duration: f32);
-    /// `func_8009FFD8`. Sets the modes of the update.
-    fn set_modes(
-        &mut self,
-        player: PlayerSlot,
-        animation: PlayerAnimUpdateMode,
-        yaw: YawUpdateMode,
-        turn: TurnMode,
-        physics: PlayerPhysicsMode,
-    );
-    /// `bs_setState`. Changes the state (the state 0 changes nothing).
-    fn set_state(&mut self, player: PlayerSlot, state: PlayerStateId);
-    /// `_badata_entrypoint_34`. The state the player rests in.
-    fn resting_state(&mut self, player: PlayerSlot) -> PlayerStateId;
-    /// `_badata_entrypoint_24`. The state in which the player's transformation falls.
-    fn falling_state(&mut self, player: PlayerSlot) -> PlayerStateId;
-    /// `func_800961A0`. Sets whether the player keeps its position on the ground.
-    fn set_keep_position(&mut self, player: PlayerSlot, value: i32);
+pub trait DroneModeServices: DroneSharedServices {
     /// `func_8009BA9C`. Sets the player's velocity; `None` stops it.
     fn set_velocity(&mut self, player: PlayerSlot, velocity: Option<Vec3>);
-    /// `func_8009E6EC`. The code of the interrupt that is answered.
-    fn interrupt_code(&mut self, player: PlayerSlot) -> InterruptId;
-    /// `func_800D8FF8`. The frame's time in seconds.
-    fn frame_delta(&mut self) -> f32;
-    /// `yaw_setIdeal`. Sets the facing the player turns to.
-    fn set_ideal_yaw(&mut self, player: PlayerSlot, yaw: f32);
 
-    // -- the look mode
-    /// `baphysics_set_target_horizontal_velocity`. Sets the speed the player aims at.
-    fn set_target_speed(&mut self, player: PlayerSlot, speed: f32);
     /// `_bafpctrl_entrypoint_4`. The first-person control's mode.
     fn first_person_mode(&mut self, player: PlayerSlot) -> FirstPersonMode;
     /// `_bafpctrl_entrypoint_13`. Allows or forbids the first person.
@@ -465,12 +444,7 @@ pub trait DroneModeServices {
     fn knockback_landed(&mut self, player: PlayerSlot) -> bool;
     /// `_badata_entrypoint_18`. The pitch offset of the player's steps.
     fn step_pitch_offset(&mut self, player: PlayerSlot) -> f32;
-    /// `func_8009DF18`. Plays a voice with a pitch and a volume.
-    fn play_voice_with_volume(&mut self, player: PlayerSlot, sound: i32, pitch: f32, volume: i32);
 
-    // -- the clockwork wait mode
-    /// `func_8009E830`. Sets the reply to the interrupt.
-    fn set_reply(&mut self, player: PlayerSlot, reply: InterruptReply);
     /// `_plsu_entrypoint_1` with the clockwork Kazooie (0x11). The slot of the player that is
     /// the clockwork, `PlayerSlot::NONE` if there is none.
     fn clockwork_slot(&mut self) -> PlayerSlot;
@@ -506,8 +480,7 @@ pub trait DroneModeServices {
         start: f32,
         end: f32,
     );
-    /// `func_800961AC`. Sets the collision mode.
-    fn set_collision_mode(&mut self, player: PlayerSlot, mode: i32);
+
     /// `func_800A0180`. Starts the death music.
     fn play_death_music(&mut self, player: PlayerSlot);
     /// `func_800A4DFC`. Sets the camera's mode for the state.
@@ -534,25 +507,6 @@ pub trait DroneModeServices {
     );
     /// `func_8009C128`. The player's position.
     fn player_position(&mut self, player: PlayerSlot) -> Vec3;
-    /// `_bamovegoto_entrypoint_0`. Resets the goto movement.
-    fn goto_reset(&mut self, player: PlayerSlot);
-    /// `_bamovegoto_entrypoint_7`. Sets the duration of the goto movement.
-    fn goto_set_duration(&mut self, player: PlayerSlot, duration: f32);
-    /// `_bamovegoto_entrypoint_12`. Sets the point the goto movement goes to.
-    fn goto_set_destination(&mut self, player: PlayerSlot, point: &Vec3);
-    /// `_bamovegoto_entrypoint_11`. Sets the easing and the step hook of the goto movement.
-    fn goto_set_hooks(
-        &mut self,
-        player: PlayerSlot,
-        easing: Option<GotoEasing<Self>>,
-        on_step: Option<GotoStepHook<Self>>,
-    );
-    /// `_bamovegoto_entrypoint_13`. Starts the goto movement.
-    fn goto_start(&mut self, player: PlayerSlot);
-    /// `_bamovegoto_entrypoint_4`. Whether the goto movement has arrived.
-    fn goto_arrived(&mut self, player: PlayerSlot) -> bool;
-    /// `_bamovegoto_entrypoint_3`. How far the goto movement has still to go.
-    fn goto_distance_left(&mut self, player: PlayerSlot) -> f32;
 }
 
 /// The bound of the six small modes.

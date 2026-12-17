@@ -1,11 +1,14 @@
 //! A world for the unit tests of the six small modes and the dispatcher: a roster with two
 //! players, a log of every service call and scripted answers (test support, not part of the port).
 
-use super::{DroneInterruptServices, DroneModeServices};
+use super::{DroneModeServices, DroneSharedServices};
+use crate::actors::player::collision::CollisionMode;
 use crate::actors::player::movement::physics::{GotoEasing, GotoStepHook};
+use crate::actors::player::state_machine::DroneRequest;
 use crate::actors::player::state_machine::form_data::{
     AnimationTable, FallDieProfile, JumpProfile, StateAnimation,
 };
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     FirstPersonMode, InterruptId, InterruptReply, Player, PlayerAnimUpdateMode, PlayerPhysicsMode,
     PlayerSlot, PlayerStateId, Players, PlayersState, TransformationId, TurnMode, YawUpdateMode,
@@ -154,15 +157,6 @@ impl PlayersState for ModeProbe {
     }
 }
 
-impl DroneInterruptServices for ModeProbe {
-    fn answer_interrupt(&mut self, _: PlayerSlot) {
-        self.log("answer_interrupt".to_string());
-    }
-    fn answer_interrupt_later(&mut self, _: PlayerSlot) {
-        self.log("answer_interrupt_later".to_string());
-    }
-}
-
 /// A method that logs its arguments and answers nothing.
 macro_rules! logged {
     ($name:ident($($arg:ident: $ty:ty),*)) => {
@@ -212,6 +206,83 @@ macro_rules! call {
 }
 
 impl DroneModeServices for ModeProbe {
+    fn set_velocity(&mut self, _: PlayerSlot, velocity: Option<Vec3>) {
+        self.log(format!("set_velocity{:?}", (velocity,)));
+        self.velocity = Some(velocity);
+    }
+
+    fn first_person_mode(&mut self, _: PlayerSlot) -> FirstPersonMode {
+        self.log("first_person_mode".to_string());
+        FirstPersonMode(self.int("first_person_mode") as u8)
+    }
+    logged!(allow_first_person(allowed: i32));
+    flag!(first_person_allowed);
+    call!(leave_first_person_camera);
+    call!(leave_first_person);
+    call!(enter_first_person_camera);
+    logged!(set_first_person_options(first: i32, second: i32));
+    logged!(set_first_person_mode(mode: FirstPersonMode));
+    flag!(first_person_by_interrupt);
+
+    float!(ideal_yaw);
+    call!(apply_ideal_yaw);
+    logged!(start_knockback(mode: i32));
+    call!(end_knockback);
+    flag!(knockback_landed);
+    float!(step_pitch_offset);
+
+    fn clockwork_slot(&mut self) -> PlayerSlot {
+        self.log("clockwork_slot".to_string());
+        PlayerSlot(self.int("clockwork_slot") as _)
+    }
+    fn send_interrupt(&mut self, player: PlayerSlot, interrupt: InterruptId) {
+        self.log(format!("send_interrupt{:?}", (player, interrupt)));
+    }
+
+    call!(trigger_death);
+    call!(announce_death);
+    fn fall_die_profile(&mut self, _: PlayerSlot) -> FallDieProfile {
+        self.log("fall_die_profile".to_string());
+        FallDieProfile {
+            state: 0,
+            animation: self.int("animation") as i16,
+            values: [
+                self.float("duration"),
+                self.float("range_start"),
+                self.float("range_end"),
+            ],
+        }
+    }
+    logged!(play_range_once(animation: i32, duration: f32, start: f32, end: f32));
+    logged!(play_range_loop(animation: i32, duration: f32, start: f32, end: f32));
+
+    call!(play_death_music);
+    logged!(set_state_camera(mode: i32));
+    logged!(set_bounds_check(enabled: i32));
+    logged!(set_shadow_enabled(enabled: i32));
+    fn track_is_playing(&mut self, track: i32) -> bool {
+        self.log(format!("track_is_playing{:?}", (track,)));
+        self.flag("track_is_playing")
+    }
+
+    fn jump_profile(&mut self, _: PlayerSlot) -> JumpProfile {
+        self.log("jump_profile".to_string());
+        JumpProfile {
+            animation: self.int("animation") as i16,
+            values: [self.float("range_start"), self.float("range_end")],
+        }
+    }
+    logged!(set_animation_timer(timer: f32));
+    logged!(play_loop_starting_at(animation: i32, duration: f32, start: f32));
+    fn player_position(&mut self, _: PlayerSlot) -> Vec3 {
+        self.log("player_position".to_string());
+        self.vecs
+            .get("player_position")
+            .copied()
+            .unwrap_or(Vec3::ZERO)
+    }
+}
+impl DroneSharedServices for ModeProbe {
     fn transformation(&mut self, _: PlayerSlot) -> TransformationId {
         self.log("transformation".to_string());
         TransformationId(self.int("transformation") as u8)
@@ -238,99 +309,23 @@ impl DroneModeServices for ModeProbe {
     logged!(set_state(state: PlayerStateId));
     state!(resting_state);
     state!(falling_state);
-    logged!(set_keep_position(value: i32));
-    fn set_velocity(&mut self, _: PlayerSlot, velocity: Option<Vec3>) {
-        self.log(format!("set_velocity{:?}", (velocity,)));
-        self.velocity = Some(velocity);
-    }
-    fn interrupt_code(&mut self, _: PlayerSlot) -> InterruptId {
-        self.log("interrupt_code".to_string());
-        InterruptId(self.int("interrupt_code") as i32)
-    }
     fn frame_delta(&mut self) -> f32 {
         self.log("frame_delta".to_string());
         self.float("frame_delta")
     }
-    logged!(set_ideal_yaw(yaw: f32));
-
+    logged!(set_keep_position(value: i32));
     logged!(set_target_speed(speed: f32));
-    fn first_person_mode(&mut self, _: PlayerSlot) -> FirstPersonMode {
-        self.log("first_person_mode".to_string());
-        FirstPersonMode(self.int("first_person_mode") as u8)
+    logged!(set_ideal_yaw(yaw: f32));
+    fn interrupt_code(&mut self, _: PlayerSlot) -> InterruptId {
+        self.log("interrupt_code".to_string());
+        InterruptId(self.int("interrupt_code") as i32)
     }
-    logged!(allow_first_person(allowed: i32));
-    flag!(first_person_allowed);
-    call!(leave_first_person_camera);
-    call!(leave_first_person);
-    call!(enter_first_person_camera);
-    logged!(set_first_person_options(first: i32, second: i32));
-    logged!(set_first_person_mode(mode: FirstPersonMode));
-    flag!(first_person_by_interrupt);
-
-    float!(ideal_yaw);
-    call!(apply_ideal_yaw);
-    logged!(start_knockback(mode: i32));
-    call!(end_knockback);
-    flag!(knockback_landed);
-    float!(step_pitch_offset);
-    logged!(play_voice_with_volume(sound: i32, pitch: f32, volume: i32));
-
     logged!(set_reply(reply: InterruptReply));
-    fn clockwork_slot(&mut self) -> PlayerSlot {
-        self.log("clockwork_slot".to_string());
-        PlayerSlot(self.int("clockwork_slot") as _)
-    }
-    fn send_interrupt(&mut self, player: PlayerSlot, interrupt: InterruptId) {
-        self.log(format!("send_interrupt{:?}", (player, interrupt)));
-    }
-
-    call!(trigger_death);
-    call!(announce_death);
-    fn fall_die_profile(&mut self, _: PlayerSlot) -> FallDieProfile {
-        self.log("fall_die_profile".to_string());
-        FallDieProfile {
-            state: 0,
-            animation: self.int("animation") as i16,
-            values: [
-                self.float("duration"),
-                self.float("range_start"),
-                self.float("range_end"),
-            ],
-        }
-    }
-    logged!(play_range_once(animation: i32, duration: f32, start: f32, end: f32));
-    logged!(play_range_loop(animation: i32, duration: f32, start: f32, end: f32));
-    logged!(set_collision_mode(mode: i32));
-    call!(play_death_music);
-    logged!(set_state_camera(mode: i32));
-    logged!(set_bounds_check(enabled: i32));
-    logged!(set_shadow_enabled(enabled: i32));
-    fn track_is_playing(&mut self, track: i32) -> bool {
-        self.log(format!("track_is_playing{:?}", (track,)));
-        self.flag("track_is_playing")
-    }
-
-    fn jump_profile(&mut self, _: PlayerSlot) -> JumpProfile {
-        self.log("jump_profile".to_string());
-        JumpProfile {
-            animation: self.int("animation") as i16,
-            values: [self.float("range_start"), self.float("range_end")],
-        }
-    }
-    logged!(set_animation_timer(timer: f32));
-    logged!(play_loop_starting_at(animation: i32, duration: f32, start: f32));
-    fn player_position(&mut self, _: PlayerSlot) -> Vec3 {
-        self.log("player_position".to_string());
-        self.vecs
-            .get("player_position")
-            .copied()
-            .unwrap_or(Vec3::ZERO)
-    }
     call!(goto_reset);
-    logged!(goto_set_duration(duration: f32));
     fn goto_set_destination(&mut self, _: PlayerSlot, point: &Vec3) {
         self.log(format!("goto_set_destination{:?}", (point,)));
     }
+    logged!(goto_set_duration(duration: f32));
     fn goto_set_hooks(
         &mut self,
         _: PlayerSlot,
@@ -346,4 +341,30 @@ impl DroneModeServices for ModeProbe {
     call!(goto_start);
     flag!(goto_arrived);
     float!(goto_distance_left);
+    logged!(play_voice_with_volume(sound: i32, pitch: f32, volume: i32));
+    logged!(set_collision_mode(mode: CollisionMode));
+    fn reload_model(&mut self, _: PlayerSlot) {
+        unreachable!("DroneSharedServices::reload_model is not reached by this file's tests")
+    }
+}
+
+impl StateAnswers for ModeProbe {
+    fn answer_interrupt(&mut self, _: PlayerSlot) {
+        self.log("answer_interrupt".to_string());
+    }
+    fn answer_interrupt_later(&mut self, _: PlayerSlot) {
+        self.log("answer_interrupt_later".to_string());
+    }
+    fn answer_interrupt_carrying(&mut self, _: PlayerSlot) {
+        unreachable!("StateAnswers::answer_interrupt_carrying is not reached by this file's tests")
+    }
+    fn drone_state(&mut self, _: PlayerSlot, _: DroneRequest<'_>) -> PlayerStateId {
+        unreachable!("StateAnswers::drone_state is not reached by this file's tests")
+    }
+    fn state_from_flags(&mut self, _: PlayerSlot, _: PlayerStateId) -> PlayerStateId {
+        unreachable!("StateAnswers::state_from_flags is not reached by this file's tests")
+    }
+    fn attack_state(&mut self, _: PlayerSlot, _: PlayerStateId, _: bool) -> PlayerStateId {
+        unreachable!("StateAnswers::attack_state is not reached by this file's tests")
+    }
 }

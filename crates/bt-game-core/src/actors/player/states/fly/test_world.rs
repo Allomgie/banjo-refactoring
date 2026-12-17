@@ -13,6 +13,7 @@ use crate::actors::player::input::Intent;
 use crate::actors::player::input::RumbleRequest;
 use crate::actors::player::movement::flight::SfxHandle;
 use crate::actors::player::state_machine::drone::DroneRequest;
+use crate::actors::player::states::feathery_flap::FlightCalls;
 use crate::actors::player::{
     AbilityId, PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, Players,
     PlayersState, TurnMode, YawUpdateMode,
@@ -442,22 +443,6 @@ impl crate::actors::player::states::beak_barge::AttackServices for TestWorld {
 }
 
 impl crate::actors::player::states::feathery_flap::FlightServices for TestWorld {
-    fn stick_angle_in_view(&mut self, _player: PlayerSlot) -> f32 {
-        self.visit("stick_angle_in_view");
-        self.delta
-    }
-    fn will_take_fall_damage(&mut self, _player: PlayerSlot) -> bool {
-        self.visit("will_take_fall_damage");
-        self.answer_bool
-    }
-    fn wants(&mut self, _player: PlayerSlot, _intent: Intent) -> bool {
-        self.visit("wants");
-        self.answer_bool
-    }
-    fn can_grip_grab(&mut self, _player: PlayerSlot) -> bool {
-        self.visit("can_grip_grab");
-        self.answer_bool
-    }
     fn reset_fall_height(&mut self, _player: PlayerSlot) {
         self.visit("reset_fall_height");
     }
@@ -470,9 +455,7 @@ impl crate::actors::player::states::feathery_flap::FlightServices for TestWorld 
     fn set_leg_pose(&mut self, _player: PlayerSlot, _pose: i32) {
         self.visit("set_leg_pose");
     }
-    fn play_sound(&mut self, _player: PlayerSlot, _sound: i32, _pitch: f32, _volume: i32) {
-        self.visit("play_sound");
-    }
+
     fn play_sound_plain(&mut self, _player: PlayerSlot, _sound: i32, _pitch: f32) {
         self.visit("play_sound_plain");
     }
@@ -497,9 +480,7 @@ impl crate::actors::player::states::feathery_flap::FlightServices for TestWorld 
     fn add_y(&mut self, _player: PlayerSlot, _dy: f32) {
         self.visit("add_y");
     }
-    fn spawn_player_sparkle(&mut self, _player: PlayerSlot) {
-        self.visit("spawn_player_sparkle");
-    }
+
     fn frame_number(&mut self) -> i32 {
         self.visit("frame_number");
         self.integer
@@ -528,6 +509,30 @@ impl crate::actors::player::states::feathery_flap::FlightServices for TestWorld 
     }
     fn finish_source(&mut self, _source: SourceId) {
         self.visit("finish_source");
+    }
+}
+impl FlightCalls for TestWorld {
+    fn stick_angle_in_view(&mut self, _player: PlayerSlot) -> f32 {
+        self.visit("stick_angle_in_view");
+        self.delta
+    }
+    fn will_take_fall_damage(&mut self, _player: PlayerSlot) -> bool {
+        self.visit("will_take_fall_damage");
+        self.answer_bool
+    }
+    fn wants(&mut self, _player: PlayerSlot, _intent: Intent) -> bool {
+        self.visit("wants");
+        self.answer_bool
+    }
+    fn can_grip_grab(&mut self, _player: PlayerSlot) -> bool {
+        self.visit("can_grip_grab");
+        self.answer_bool
+    }
+    fn play_sound(&mut self, _player: PlayerSlot, _sound: i32, _pitch: f32, _volume: i32) {
+        self.visit("play_sound");
+    }
+    fn spawn_player_sparkle(&mut self, _player: PlayerSlot) {
+        self.visit("spawn_player_sparkle");
     }
 }
 

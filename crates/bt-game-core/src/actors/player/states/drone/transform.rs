@@ -23,13 +23,13 @@
 //! - Truncations to a halfword and to a word are `truncate_to_i32`, which panics where the console
 //!   stops the game (a NaN direction or progress: the stop points of the plan's contract).
 
-use super::{DroneSparkleServices, DroneSparkleTablesWorld};
+use super::{DroneSharedServices, DroneSparkleServices, DroneSparkleTablesWorld};
 use crate::actors::player::collision::CollisionMode;
-use crate::actors::player::state_machine::form_data::{AnimationTable, StateAnimation};
+use crate::actors::player::state_machine::form_data::AnimationTable;
 use crate::actors::player::states::memory::{DroneMemory, TransformPhase};
 use crate::actors::player::{
-    PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId, PlayersState,
-    StepTimerId, TransformationId, TurnMode, YawUpdateMode,
+    PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayersState, StepTimerId,
+    TransformationId, TurnMode, YawUpdateMode,
 };
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::scalar::{fmod, fraction_of_period, lerp, remap_clamped, sine_wave};
@@ -59,7 +59,7 @@ pub type DronePoseHook<W> = crate::actors::player::appearance::animation::PoseHo
 
 /// What the transform mode asks of other owners' code besides the sparkle services: one method per
 /// original callee (the verification adapter answers each by a stub at the callee's address).
-pub trait DroneTransformServices: PlayersState {
+pub trait DroneTransformServices: PlayersState + DroneSharedServices {
     /// `func_8009C128`. Where the player is.
     /// Stands for `MovementWorld::player_own_position` on main: the unit drone folds it in.
     fn player_own_position(&mut self, player: PlayerSlot) -> Vec3;
@@ -84,20 +84,7 @@ pub trait DroneTransformServices: PlayersState {
     fn set_bone_scale(&mut self, pose: <Self as PoseBuffers>::Buffer, bone: i32, scale: &Vec3);
     /// `func_8008C9D8`. Sets the hook the animation's post-process calls last.
     fn set_pose_hook(&mut self, player: PlayerSlot, hook: Option<DronePoseHook<Self>>);
-    /// `_badata_entrypoint_2`, `_badata_entrypoint_5`. The animation and its duration of a table.
-    fn state_animation(&mut self, player: PlayerSlot, table: AnimationTable) -> StateAnimation;
-    /// `baanim_playForDuration_loopSmooth`. Plays an animation in a loop.
-    fn play_loop_smooth(&mut self, player: PlayerSlot, animation: i32, duration: f32);
-    /// `func_8009FFD8`. Sets the modes of the update.
-    /// Stands for `StateMachineWorld::set_modes` on main: the unit drone folds it in.
-    fn set_modes(
-        &mut self,
-        player: PlayerSlot,
-        animation: PlayerAnimUpdateMode,
-        yaw: YawUpdateMode,
-        turn: TurnMode,
-        physics: PlayerPhysicsMode,
-    );
+
     /// `func_8009BA9C` with none. Clears the velocity.
     fn clear_velocity(&mut self, player: PlayerSlot);
     /// `func_8009B94C` with none. Clears the velocity the walk aims at.
@@ -106,13 +93,11 @@ pub trait DroneTransformServices: PlayersState {
     fn set_pitch_ideal(&mut self, player: PlayerSlot, angle: f32);
     /// `baroll_setIdeal`. Sets the roll the player turns to.
     fn set_roll_ideal(&mut self, player: PlayerSlot, angle: f32);
-    /// `func_800961AC`. Sets the collision mode.
-    fn set_collision_mode(&mut self, player: PlayerSlot, mode: CollisionMode);
+
     /// `baphysics_set_type`. Sets the physics integrator.
     /// Stands for `MovementWorld::set_physics_mode` on main: the unit drone folds it in.
     fn set_physics_mode(&mut self, player: PlayerSlot, mode: PlayerPhysicsMode);
-    /// `func_800A3274`. What the player is at the moment.
-    fn transformation(&mut self, player: PlayerSlot) -> TransformationId;
+
     /// `func_800A33F8`. The transformation the mode changes to.
     fn wanted_transformation(&mut self, player: PlayerSlot) -> u8;
     /// `func_800A3410`. Makes the player a transformation.
@@ -120,13 +105,10 @@ pub trait DroneTransformServices: PlayersState {
     fn set_transformation(&mut self, player: PlayerSlot, transformation: TransformationId);
     /// `func_800D5034`. Refills the health on a change of transformation.
     fn refill_on_change(&mut self, from: TransformationId, to: TransformationId);
-    /// `func_80092778`. Reloads the player's model.
-    /// Stands for `AppearanceWorld::reload_model` on main: the unit drone folds it in.
-    fn reload_model(&mut self, player: PlayerSlot);
+
     /// `func_8009DE38`. Plays a voice.
     fn play_voice(&mut self, player: PlayerSlot, sound: i32, pitch: f32);
-    /// `func_8009DF18`. Plays a voice with a volume.
-    fn play_voice_with_volume(&mut self, player: PlayerSlot, sound: i32, pitch: f32, volume: i32);
+
     /// `func_800A4C48`. The player's camera view.
     fn player_view(&mut self, player: PlayerSlot) -> Option<ViewHandle>;
     /// `func_800CA3F4`. Moves a point towards a view's position by a distance (the point is read
@@ -136,11 +118,6 @@ pub trait DroneTransformServices: PlayersState {
     fn start_shake_at(&mut self, axis: i32, amplitude: f32, decay: f32, position: &Vec3);
     /// `func_8009CEE8`. Lets the control locks announce themselves again.
     fn announce_again(&mut self, player: PlayerSlot);
-    /// `_badata_entrypoint_34`. The state the player rests in.
-    fn resting_state(&mut self, player: PlayerSlot) -> PlayerStateId;
-    /// `bs_setState`. Changes the state.
-    /// Stands for `StateMachineWorld::set_state` on main: the unit drone folds it in.
-    fn set_state(&mut self, player: PlayerSlot, state: PlayerStateId);
 }
 
 /// The bound of the transform mode's functions.
@@ -561,7 +538,13 @@ pub fn drone_transform_update<W: DroneTransformBounds>(world: &mut W, player: Pl
 pub(crate) mod probe {
     use super::super::vanish::DroneVanishServices;
     use super::*;
+    use crate::actors::player::collision::CollisionMode;
+    use crate::actors::player::movement::physics::{GotoEasing, GotoStepHook};
+    use crate::actors::player::state_machine::DroneRequest;
+    use crate::actors::player::state_machine::form_data::StateAnimation;
+    use crate::actors::player::states::answers::StateAnswers;
     use crate::actors::player::states::drone::DroneSparkleScripts;
+    use crate::actors::player::{InterruptId, InterruptReply, PlayerStateId};
     use crate::actors::player::{Player, Players};
     use bt_assets::anim::AnimationSettings;
     use bt_render::animation::controller::AnimationController;
@@ -700,9 +683,6 @@ pub(crate) mod probe {
     }
 
     impl DroneSparkleServices for DroneProbe {
-        fn frame_delta(&mut self) -> f32 {
-            self.floats["frame_delta"]
-        }
         fn add_emitter(&mut self, capacity: i32) -> EmitterId {
             self.next_emitter += 1;
             let emitter = EmitterId(self.next_emitter);
@@ -727,15 +707,6 @@ pub(crate) mod probe {
         }
         fn set_emitter_asset(&mut self, emitter: EmitterId, asset: i32) {
             self.log(format!("set_emitter_asset{:?}", (emitter, asset)));
-        }
-    }
-
-    impl super::super::DroneInterruptServices for DroneProbe {
-        fn answer_interrupt(&mut self, _: PlayerSlot) {
-            self.log("answer_interrupt".to_string());
-        }
-        fn answer_interrupt_later(&mut self, _: PlayerSlot) {
-            self.log("answer_interrupt_later".to_string());
         }
     }
 
@@ -796,27 +767,7 @@ pub(crate) mod probe {
             self.log(format!("set_pose_hook{:?}", (hook.is_some(),)));
             self.hook = hook;
         }
-        fn state_animation(&mut self, _: PlayerSlot, table: AnimationTable) -> StateAnimation {
-            self.log(format!("state_animation{:?}", (table,)));
-            StateAnimation {
-                state: 0,
-                animation: 7,
-                duration: 1.5,
-            }
-        }
-        fn play_loop_smooth(&mut self, _: PlayerSlot, animation: i32, duration: f32) {
-            self.log(format!("play_loop_smooth{:?}", (animation, duration)));
-        }
-        fn set_modes(
-            &mut self,
-            _: PlayerSlot,
-            animation: PlayerAnimUpdateMode,
-            yaw: YawUpdateMode,
-            turn: TurnMode,
-            physics: PlayerPhysicsMode,
-        ) {
-            self.log(format!("set_modes{:?}", (animation, yaw, turn, physics)));
-        }
+
         fn clear_velocity(&mut self, _: PlayerSlot) {
             self.log("clear_velocity".to_string());
         }
@@ -829,15 +780,11 @@ pub(crate) mod probe {
         fn set_roll_ideal(&mut self, _: PlayerSlot, angle: f32) {
             self.log(format!("set_roll_ideal{:?}", (angle,)));
         }
-        fn set_collision_mode(&mut self, _: PlayerSlot, mode: CollisionMode) {
-            self.log(format!("set_collision_mode{:?}", (mode,)));
-        }
+
         fn set_physics_mode(&mut self, _: PlayerSlot, mode: PlayerPhysicsMode) {
             self.log(format!("set_physics_mode{:?}", (mode,)));
         }
-        fn transformation(&mut self, _: PlayerSlot) -> TransformationId {
-            TransformationId(self.int("transformation") as u8)
-        }
+
         fn wanted_transformation(&mut self, _: PlayerSlot) -> u8 {
             self.int("wanted") as u8
         }
@@ -850,18 +797,11 @@ pub(crate) mod probe {
         fn refill_on_change(&mut self, from: TransformationId, to: TransformationId) {
             self.log(format!("refill_on_change{:?}", (from, to)));
         }
-        fn reload_model(&mut self, _: PlayerSlot) {
-            self.log("reload_model".to_string());
-        }
+
         fn play_voice(&mut self, _: PlayerSlot, sound: i32, pitch: f32) {
             self.log(format!("play_voice{:?}", (sound, pitch)));
         }
-        fn play_voice_with_volume(&mut self, _: PlayerSlot, sound: i32, pitch: f32, volume: i32) {
-            self.log(format!(
-                "play_voice_with_volume{:?}",
-                (sound, pitch, volume)
-            ));
-        }
+
         fn player_view(&mut self, _: PlayerSlot) -> Option<ViewHandle> {
             Some(ViewHandle(5))
         }
@@ -886,11 +826,129 @@ pub(crate) mod probe {
         fn announce_again(&mut self, _: PlayerSlot) {
             self.log("announce_again".to_string());
         }
-        fn resting_state(&mut self, _: PlayerSlot) -> PlayerStateId {
-            PlayerStateId(self.int("resting") as i32)
+    }
+    impl DroneSharedServices for DroneProbe {
+        fn transformation(&mut self, _: PlayerSlot) -> TransformationId {
+            TransformationId(self.int("transformation") as u8)
+        }
+        fn state_animation(&mut self, _: PlayerSlot, table: AnimationTable) -> StateAnimation {
+            self.log(format!("state_animation{:?}", (table,)));
+            StateAnimation {
+                state: 0,
+                animation: 7,
+                duration: 1.5,
+            }
+        }
+        fn play_loop_smooth(&mut self, _: PlayerSlot, animation: i32, duration: f32) {
+            self.log(format!("play_loop_smooth{:?}", (animation, duration)));
+        }
+        fn set_modes(
+            &mut self,
+            _: PlayerSlot,
+            animation: PlayerAnimUpdateMode,
+            yaw: YawUpdateMode,
+            turn: TurnMode,
+            physics: PlayerPhysicsMode,
+        ) {
+            self.log(format!("set_modes{:?}", (animation, yaw, turn, physics)));
         }
         fn set_state(&mut self, _: PlayerSlot, state: PlayerStateId) {
             self.log(format!("set_state{:?}", (state,)));
+        }
+        fn resting_state(&mut self, _: PlayerSlot) -> PlayerStateId {
+            PlayerStateId(self.int("resting") as i32)
+        }
+        fn falling_state(&mut self, _: PlayerSlot) -> PlayerStateId {
+            unreachable!("DroneSharedServices::falling_state is not reached by this file's tests")
+        }
+        fn frame_delta(&mut self) -> f32 {
+            self.floats["frame_delta"]
+        }
+        fn set_keep_position(&mut self, _: PlayerSlot, _: i32) {
+            unreachable!(
+                "DroneSharedServices::set_keep_position is not reached by this file's tests"
+            )
+        }
+        fn set_target_speed(&mut self, _: PlayerSlot, _: f32) {
+            unreachable!(
+                "DroneSharedServices::set_target_speed is not reached by this file's tests"
+            )
+        }
+        fn set_ideal_yaw(&mut self, _: PlayerSlot, _: f32) {
+            unreachable!("DroneSharedServices::set_ideal_yaw is not reached by this file's tests")
+        }
+        fn interrupt_code(&mut self, _: PlayerSlot) -> InterruptId {
+            unreachable!("DroneSharedServices::interrupt_code is not reached by this file's tests")
+        }
+        fn set_reply(&mut self, _: PlayerSlot, _: InterruptReply) {
+            unreachable!("DroneSharedServices::set_reply is not reached by this file's tests")
+        }
+        fn goto_reset(&mut self, _: PlayerSlot) {
+            unreachable!("DroneSharedServices::goto_reset is not reached by this file's tests")
+        }
+        fn goto_set_destination(&mut self, _: PlayerSlot, _: &Vec3) {
+            unreachable!(
+                "DroneSharedServices::goto_set_destination is not reached by this file's tests"
+            )
+        }
+        fn goto_set_duration(&mut self, _: PlayerSlot, _: f32) {
+            unreachable!(
+                "DroneSharedServices::goto_set_duration is not reached by this file's tests"
+            )
+        }
+        fn goto_set_hooks(
+            &mut self,
+            _: PlayerSlot,
+            _: Option<GotoEasing<Self>>,
+            _: Option<GotoStepHook<Self>>,
+        ) {
+            unreachable!("DroneSharedServices::goto_set_hooks is not reached by this file's tests")
+        }
+        fn goto_start(&mut self, _: PlayerSlot) {
+            unreachable!("DroneSharedServices::goto_start is not reached by this file's tests")
+        }
+        fn goto_arrived(&mut self, _: PlayerSlot) -> bool {
+            unreachable!("DroneSharedServices::goto_arrived is not reached by this file's tests")
+        }
+        fn goto_distance_left(&mut self, _: PlayerSlot) -> f32 {
+            unreachable!(
+                "DroneSharedServices::goto_distance_left is not reached by this file's tests"
+            )
+        }
+        fn play_voice_with_volume(&mut self, _: PlayerSlot, sound: i32, pitch: f32, volume: i32) {
+            self.log(format!(
+                "play_voice_with_volume{:?}",
+                (sound, pitch, volume)
+            ));
+        }
+        fn set_collision_mode(&mut self, _: PlayerSlot, mode: CollisionMode) {
+            self.log(format!("set_collision_mode{:?}", (mode,)));
+        }
+        fn reload_model(&mut self, _: PlayerSlot) {
+            self.log("reload_model".to_string());
+        }
+    }
+
+    impl StateAnswers for DroneProbe {
+        fn answer_interrupt(&mut self, _: PlayerSlot) {
+            self.log("answer_interrupt".to_string());
+        }
+        fn answer_interrupt_later(&mut self, _: PlayerSlot) {
+            self.log("answer_interrupt_later".to_string());
+        }
+        fn answer_interrupt_carrying(&mut self, _: PlayerSlot) {
+            unreachable!(
+                "StateAnswers::answer_interrupt_carrying is not reached by this file's tests"
+            )
+        }
+        fn drone_state(&mut self, _: PlayerSlot, _: DroneRequest<'_>) -> PlayerStateId {
+            unreachable!("StateAnswers::drone_state is not reached by this file's tests")
+        }
+        fn state_from_flags(&mut self, _: PlayerSlot, _: PlayerStateId) -> PlayerStateId {
+            unreachable!("StateAnswers::state_from_flags is not reached by this file's tests")
+        }
+        fn attack_state(&mut self, _: PlayerSlot, _: PlayerStateId, _: bool) -> PlayerStateId {
+            unreachable!("StateAnswers::attack_state is not reached by this file's tests")
         }
     }
 }

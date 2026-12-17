@@ -12,6 +12,7 @@
 //!   integer, \[O9\]); the port's yaw setter stops in the same place.
 //! - The state table (`D_80800360_bsturn`) is the getter [`turn_hook`].
 
+use super::answers::StateAnswers;
 use super::beak_barge::AttackServices;
 use super::kazooie::hook_of;
 use super::walk::WalkServices;
@@ -164,7 +165,7 @@ pub fn turn_hook<W: TurnBounds>(script: StateScript) -> StateHook<W> {
         turn_exit::<W>,
         turn_enter::<W>,
         turn_update::<W>,
-        <W as WalkServices>::answer_interrupt_carrying,
+        <W as StateAnswers>::answer_interrupt_carrying,
     )
 }
 
@@ -308,7 +309,7 @@ mod tests {
     fn the_turn_hook_hands_out_its_four_functions() {
         type P = AttackProbe;
         let is = |got: StateHook<P>, expected: StateHook<P>| std::ptr::fn_addr_eq(got, expected);
-        let carrying: StateHook<P> = <P as WalkServices>::answer_interrupt_carrying;
+        let carrying: StateHook<P> = <P as StateAnswers>::answer_interrupt_carrying;
         assert!(is(turn_hook::<P>(StateScript::Exit), turn_exit::<P>));
         assert!(is(turn_hook::<P>(StateScript::Enter), turn_enter::<P>));
         assert!(is(turn_hook::<P>(StateScript::Update), turn_update::<P>));

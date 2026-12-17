@@ -1,12 +1,15 @@
 //! A world for the unit tests of the four walking modes: a roster with two players, a log of every
 //! service call and scripted answers (test support, not part of the port).
 
-use super::{DroneInterruptServices, DroneWalkServices};
+use super::{DroneSharedServices, DroneWalkServices};
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::messages::Message;
+use crate::actors::player::collision::CollisionMode;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::movement::physics::{GotoEasing, GotoStepHook};
+use crate::actors::player::state_machine::DroneRequest;
 use crate::actors::player::state_machine::form_data::{AnimationTable, StateAnimation};
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     ControlMask, InterruptId, InterruptReply, Player, PlayerAnimUpdateMode, PlayerPhysicsMode,
     PlayerSlot, PlayerStateId, Players, PlayersState, TransformationId, TransformationMask,
@@ -155,15 +158,6 @@ impl PlayersState for WalkProbe {
     }
 }
 
-impl DroneInterruptServices for WalkProbe {
-    fn answer_interrupt(&mut self, _: PlayerSlot) {
-        self.log("answer_interrupt".to_string());
-    }
-    fn answer_interrupt_later(&mut self, _: PlayerSlot) {
-        self.log("answer_interrupt_later".to_string());
-    }
-}
-
 /// A method that logs its arguments and answers nothing.
 macro_rules! logged {
     ($name:ident($($arg:ident: $ty:ty),*)) => {
@@ -213,46 +207,10 @@ macro_rules! call {
 }
 
 impl DroneWalkServices for WalkProbe {
-    fn transformation(&mut self, _: PlayerSlot) -> TransformationId {
-        self.log("transformation".to_string());
-        TransformationId(self.int("transformation") as u8)
-    }
     flag!(in_water);
-    fn state_animation(&mut self, _: PlayerSlot, table: AnimationTable) -> StateAnimation {
-        self.log(format!("state_animation{:?}", (table,)));
-        StateAnimation {
-            state: 0,
-            animation: self.int("animation") as i16,
-            duration: self.float("duration"),
-        }
-    }
-    logged!(play_loop_smooth(animation: i32, duration: f32));
-    fn set_modes(
-        &mut self,
-        _: PlayerSlot,
-        animation: PlayerAnimUpdateMode,
-        yaw: YawUpdateMode,
-        turn: TurnMode,
-        physics: PlayerPhysicsMode,
-    ) {
-        self.log(format!("set_modes{:?}", (animation, yaw, turn, physics)));
-    }
-    logged!(set_state(state: PlayerStateId));
-    state!(resting_state);
-    state!(falling_state);
+
     call!(play_step_sound);
-    logged!(set_target_speed(speed: f32));
-    logged!(set_keep_position(value: i32));
-    fn frame_delta(&mut self) -> f32 {
-        self.log("frame_delta".to_string());
-        self.float("frame_delta")
-    }
-    logged!(set_ideal_yaw(yaw: f32));
-    fn interrupt_code(&mut self, _: PlayerSlot) -> InterruptId {
-        self.log("interrupt_code".to_string());
-        InterruptId(self.int("interrupt_code") as i32)
-    }
-    logged!(set_reply(reply: InterruptReply));
+
     flag!(is_locked);
     state!(locked_rest_state);
     call!(disable_marker_collision);
@@ -276,31 +234,13 @@ impl DroneWalkServices for WalkProbe {
     logged!(push_control_mask(mask: ControlMask));
     call!(pop_control_mask);
     call!(call_on_arrival);
-    call!(goto_reset);
-    fn goto_set_destination(&mut self, _: PlayerSlot, point: &Vec3) {
-        self.log(format!("goto_set_destination{:?}", (point,)));
-    }
+
     logged!(goto_set_timed(timed: u8));
-    logged!(goto_set_duration(duration: f32));
+
     logged!(goto_set_speed(speed: f32));
     logged!(goto_set_gravity(gravity: u8));
-    call!(goto_start);
+
     call!(goto_arrive);
-    flag!(goto_arrived);
-    float!(goto_distance_left);
-    fn goto_set_hooks(
-        &mut self,
-        _: PlayerSlot,
-        easing: Option<GotoEasing<Self>>,
-        on_step: Option<GotoStepHook<Self>>,
-    ) {
-        self.log(format!(
-            "goto_set_hooks{:?}",
-            (easing.is_some(), on_step.is_some())
-        ));
-        self.easing = easing;
-        self.on_step = on_step;
-    }
 
     float!(stick_zone_position);
     fn stick_zone(&mut self, _: PlayerSlot) -> StickZone {
@@ -379,4 +319,97 @@ impl DroneWalkServices for WalkProbe {
         self.log(format!("send_to_marker{:?}", (marker, message, argument)));
     }
     logged!(set_animation_duration(duration: f32));
+}
+impl DroneSharedServices for WalkProbe {
+    fn transformation(&mut self, _: PlayerSlot) -> TransformationId {
+        self.log("transformation".to_string());
+        TransformationId(self.int("transformation") as u8)
+    }
+    fn state_animation(&mut self, _: PlayerSlot, table: AnimationTable) -> StateAnimation {
+        self.log(format!("state_animation{:?}", (table,)));
+        StateAnimation {
+            state: 0,
+            animation: self.int("animation") as i16,
+            duration: self.float("duration"),
+        }
+    }
+    logged!(play_loop_smooth(animation: i32, duration: f32));
+    fn set_modes(
+        &mut self,
+        _: PlayerSlot,
+        animation: PlayerAnimUpdateMode,
+        yaw: YawUpdateMode,
+        turn: TurnMode,
+        physics: PlayerPhysicsMode,
+    ) {
+        self.log(format!("set_modes{:?}", (animation, yaw, turn, physics)));
+    }
+    logged!(set_state(state: PlayerStateId));
+    state!(resting_state);
+    state!(falling_state);
+    fn frame_delta(&mut self) -> f32 {
+        self.log("frame_delta".to_string());
+        self.float("frame_delta")
+    }
+    logged!(set_keep_position(value: i32));
+    logged!(set_target_speed(speed: f32));
+    logged!(set_ideal_yaw(yaw: f32));
+    fn interrupt_code(&mut self, _: PlayerSlot) -> InterruptId {
+        self.log("interrupt_code".to_string());
+        InterruptId(self.int("interrupt_code") as i32)
+    }
+    logged!(set_reply(reply: InterruptReply));
+    call!(goto_reset);
+    fn goto_set_destination(&mut self, _: PlayerSlot, point: &Vec3) {
+        self.log(format!("goto_set_destination{:?}", (point,)));
+    }
+    logged!(goto_set_duration(duration: f32));
+    fn goto_set_hooks(
+        &mut self,
+        _: PlayerSlot,
+        easing: Option<GotoEasing<Self>>,
+        on_step: Option<GotoStepHook<Self>>,
+    ) {
+        self.log(format!(
+            "goto_set_hooks{:?}",
+            (easing.is_some(), on_step.is_some())
+        ));
+        self.easing = easing;
+        self.on_step = on_step;
+    }
+    call!(goto_start);
+    flag!(goto_arrived);
+    float!(goto_distance_left);
+    fn play_voice_with_volume(&mut self, _: PlayerSlot, _: i32, _: f32, _: i32) {
+        unreachable!(
+            "DroneSharedServices::play_voice_with_volume is not reached by this file's tests"
+        )
+    }
+    fn set_collision_mode(&mut self, _: PlayerSlot, _: CollisionMode) {
+        unreachable!("DroneSharedServices::set_collision_mode is not reached by this file's tests")
+    }
+    fn reload_model(&mut self, _: PlayerSlot) {
+        unreachable!("DroneSharedServices::reload_model is not reached by this file's tests")
+    }
+}
+
+impl StateAnswers for WalkProbe {
+    fn answer_interrupt(&mut self, _: PlayerSlot) {
+        self.log("answer_interrupt".to_string());
+    }
+    fn answer_interrupt_later(&mut self, _: PlayerSlot) {
+        self.log("answer_interrupt_later".to_string());
+    }
+    fn answer_interrupt_carrying(&mut self, _: PlayerSlot) {
+        unreachable!("StateAnswers::answer_interrupt_carrying is not reached by this file's tests")
+    }
+    fn drone_state(&mut self, _: PlayerSlot, _: DroneRequest<'_>) -> PlayerStateId {
+        unreachable!("StateAnswers::drone_state is not reached by this file's tests")
+    }
+    fn state_from_flags(&mut self, _: PlayerSlot, _: PlayerStateId) -> PlayerStateId {
+        unreachable!("StateAnswers::state_from_flags is not reached by this file's tests")
+    }
+    fn attack_state(&mut self, _: PlayerSlot, _: PlayerStateId, _: bool) -> PlayerStateId {
+        unreachable!("StateAnswers::attack_state is not reached by this file's tests")
+    }
 }

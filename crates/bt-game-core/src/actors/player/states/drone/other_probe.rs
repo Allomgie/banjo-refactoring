@@ -6,63 +6,18 @@ use super::transform::DronePoseHook;
 use super::transform::DroneTransformServices;
 use super::vanish::DroneVanishServices;
 use super::*;
-use crate::actors::player::collision::CollisionMode;
 use bt_render::animation::PoseBuffers;
 use bt_render::gfx::split_screen::ViewHandle;
 
 impl DroneWalkServices for ModeProbe {
-    fn transformation(&mut self, _: PlayerSlot) -> TransformationId {
-        unreachable!("DroneWalkServices::transformation is not reached by the mode tests")
-    }
     fn in_water(&mut self, _: PlayerSlot) -> bool {
         unreachable!("DroneWalkServices::in_water is not reached by the mode tests")
     }
-    fn state_animation(&mut self, _: PlayerSlot, _: AnimationTable) -> StateAnimation {
-        unreachable!("DroneWalkServices::state_animation is not reached by the mode tests")
-    }
-    fn play_loop_smooth(&mut self, _: PlayerSlot, _: i32, _: f32) {
-        unreachable!("DroneWalkServices::play_loop_smooth is not reached by the mode tests")
-    }
-    fn set_modes(
-        &mut self,
-        _: PlayerSlot,
-        _: PlayerAnimUpdateMode,
-        _: YawUpdateMode,
-        _: TurnMode,
-        _: PlayerPhysicsMode,
-    ) {
-        unreachable!("DroneWalkServices::set_modes is not reached by the mode tests")
-    }
-    fn set_state(&mut self, _: PlayerSlot, _: PlayerStateId) {
-        unreachable!("DroneWalkServices::set_state is not reached by the mode tests")
-    }
-    fn resting_state(&mut self, _: PlayerSlot) -> PlayerStateId {
-        unreachable!("DroneWalkServices::resting_state is not reached by the mode tests")
-    }
-    fn falling_state(&mut self, _: PlayerSlot) -> PlayerStateId {
-        unreachable!("DroneWalkServices::falling_state is not reached by the mode tests")
-    }
+
     fn play_step_sound(&mut self, _: PlayerSlot) {
         unreachable!("DroneWalkServices::play_step_sound is not reached by the mode tests")
     }
-    fn set_target_speed(&mut self, _: PlayerSlot, _: f32) {
-        unreachable!("DroneWalkServices::set_target_speed is not reached by the mode tests")
-    }
-    fn set_keep_position(&mut self, _: PlayerSlot, _: i32) {
-        unreachable!("DroneWalkServices::set_keep_position is not reached by the mode tests")
-    }
-    fn frame_delta(&mut self) -> f32 {
-        unreachable!("DroneWalkServices::frame_delta is not reached by the mode tests")
-    }
-    fn set_ideal_yaw(&mut self, _: PlayerSlot, _: f32) {
-        unreachable!("DroneWalkServices::set_ideal_yaw is not reached by the mode tests")
-    }
-    fn interrupt_code(&mut self, _: PlayerSlot) -> InterruptId {
-        unreachable!("DroneWalkServices::interrupt_code is not reached by the mode tests")
-    }
-    fn set_reply(&mut self, _: PlayerSlot, _: InterruptReply) {
-        unreachable!("DroneWalkServices::set_reply is not reached by the mode tests")
-    }
+
     fn is_locked(&mut self, _: PlayerSlot) -> bool {
         unreachable!("DroneWalkServices::is_locked is not reached by the mode tests")
     }
@@ -105,44 +60,22 @@ impl DroneWalkServices for ModeProbe {
     fn call_on_arrival(&mut self, _: PlayerSlot) {
         unreachable!("DroneWalkServices::call_on_arrival is not reached by the mode tests")
     }
-    fn goto_reset(&mut self, _: PlayerSlot) {
-        unreachable!("DroneWalkServices::goto_reset is not reached by the mode tests")
-    }
-    fn goto_set_destination(&mut self, _: PlayerSlot, _: &Vec3) {
-        unreachable!("DroneWalkServices::goto_set_destination is not reached by the mode tests")
-    }
+
     fn goto_set_timed(&mut self, _: PlayerSlot, _: u8) {
         unreachable!("DroneWalkServices::goto_set_timed is not reached by the mode tests")
     }
-    fn goto_set_duration(&mut self, _: PlayerSlot, _: f32) {
-        unreachable!("DroneWalkServices::goto_set_duration is not reached by the mode tests")
-    }
+
     fn goto_set_speed(&mut self, _: PlayerSlot, _: f32) {
         unreachable!("DroneWalkServices::goto_set_speed is not reached by the mode tests")
     }
     fn goto_set_gravity(&mut self, _: PlayerSlot, _: u8) {
         unreachable!("DroneWalkServices::goto_set_gravity is not reached by the mode tests")
     }
-    fn goto_start(&mut self, _: PlayerSlot) {
-        unreachable!("DroneWalkServices::goto_start is not reached by the mode tests")
-    }
+
     fn goto_arrive(&mut self, _: PlayerSlot) {
         unreachable!("DroneWalkServices::goto_arrive is not reached by the mode tests")
     }
-    fn goto_arrived(&mut self, _: PlayerSlot) -> bool {
-        unreachable!("DroneWalkServices::goto_arrived is not reached by the mode tests")
-    }
-    fn goto_distance_left(&mut self, _: PlayerSlot) -> f32 {
-        unreachable!("DroneWalkServices::goto_distance_left is not reached by the mode tests")
-    }
-    fn goto_set_hooks(
-        &mut self,
-        _: PlayerSlot,
-        _: Option<GotoEasing<Self>>,
-        _: Option<GotoStepHook<Self>>,
-    ) {
-        unreachable!("DroneWalkServices::goto_set_hooks is not reached by the mode tests")
-    }
+
     fn stick_zone_position(&mut self, _: PlayerSlot) -> f32 {
         unreachable!("DroneWalkServices::stick_zone_position is not reached by the mode tests")
     }
@@ -262,9 +195,6 @@ impl DroneWalkServices for ModeProbe {
 }
 
 impl DroneSparkleServices for ModeProbe {
-    fn frame_delta(&mut self) -> f32 {
-        unreachable!("DroneSparkleServices::frame_delta is not reached by the mode tests")
-    }
     fn add_emitter(&mut self, _: i32) -> EmitterId {
         unreachable!("DroneSparkleServices::add_emitter is not reached by the mode tests")
     }
@@ -329,22 +259,7 @@ impl DroneTransformServices for ModeProbe {
     fn set_pose_hook(&mut self, _: PlayerSlot, _: Option<DronePoseHook<Self>>) {
         unreachable!("DroneTransformServices::set_pose_hook is not reached by the mode tests")
     }
-    fn state_animation(&mut self, _: PlayerSlot, _: AnimationTable) -> StateAnimation {
-        unreachable!("DroneTransformServices::state_animation is not reached by the mode tests")
-    }
-    fn play_loop_smooth(&mut self, _: PlayerSlot, _: i32, _: f32) {
-        unreachable!("DroneTransformServices::play_loop_smooth is not reached by the mode tests")
-    }
-    fn set_modes(
-        &mut self,
-        _: PlayerSlot,
-        _: PlayerAnimUpdateMode,
-        _: YawUpdateMode,
-        _: TurnMode,
-        _: PlayerPhysicsMode,
-    ) {
-        unreachable!("DroneTransformServices::set_modes is not reached by the mode tests")
-    }
+
     fn clear_velocity(&mut self, _: PlayerSlot) {
         unreachable!("DroneTransformServices::clear_velocity is not reached by the mode tests")
     }
@@ -359,15 +274,11 @@ impl DroneTransformServices for ModeProbe {
     fn set_roll_ideal(&mut self, _: PlayerSlot, _: f32) {
         unreachable!("DroneTransformServices::set_roll_ideal is not reached by the mode tests")
     }
-    fn set_collision_mode(&mut self, _: PlayerSlot, _: CollisionMode) {
-        unreachable!("DroneTransformServices::set_collision_mode is not reached by the mode tests")
-    }
+
     fn set_physics_mode(&mut self, _: PlayerSlot, _: PlayerPhysicsMode) {
         unreachable!("DroneTransformServices::set_physics_mode is not reached by the mode tests")
     }
-    fn transformation(&mut self, _: PlayerSlot) -> TransformationId {
-        unreachable!("DroneTransformServices::transformation is not reached by the mode tests")
-    }
+
     fn wanted_transformation(&mut self, _: PlayerSlot) -> u8 {
         unreachable!(
             "DroneTransformServices::wanted_transformation is not reached by the mode tests"
@@ -379,17 +290,11 @@ impl DroneTransformServices for ModeProbe {
     fn refill_on_change(&mut self, _: TransformationId, _: TransformationId) {
         unreachable!("DroneTransformServices::refill_on_change is not reached by the mode tests")
     }
-    fn reload_model(&mut self, _: PlayerSlot) {
-        unreachable!("DroneTransformServices::reload_model is not reached by the mode tests")
-    }
+
     fn play_voice(&mut self, _: PlayerSlot, _: i32, _: f32) {
         unreachable!("DroneTransformServices::play_voice is not reached by the mode tests")
     }
-    fn play_voice_with_volume(&mut self, _: PlayerSlot, _: i32, _: f32, _: i32) {
-        unreachable!(
-            "DroneTransformServices::play_voice_with_volume is not reached by the mode tests"
-        )
-    }
+
     fn player_view(&mut self, _: PlayerSlot) -> Option<ViewHandle> {
         unreachable!("DroneTransformServices::player_view is not reached by the mode tests")
     }
@@ -402,14 +307,7 @@ impl DroneTransformServices for ModeProbe {
     fn announce_again(&mut self, _: PlayerSlot) {
         unreachable!("DroneTransformServices::announce_again is not reached by the mode tests")
     }
-    fn resting_state(&mut self, _: PlayerSlot) -> PlayerStateId {
-        unreachable!("DroneTransformServices::resting_state is not reached by the mode tests")
-    }
-    fn set_state(&mut self, _: PlayerSlot, _: PlayerStateId) {
-        unreachable!("DroneTransformServices::set_state is not reached by the mode tests")
-    }
 }
-
 impl DroneVanishServices for ModeProbe {
     fn player_position_of(&mut self, _: PlayerSlot) -> Vec3 {
         unreachable!("DroneVanishServices::player_position_of is not reached by the mode tests")

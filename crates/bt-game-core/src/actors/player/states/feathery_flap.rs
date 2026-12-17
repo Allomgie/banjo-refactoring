@@ -26,20 +26,32 @@ use bt_audio::sfx::{ListenerMode, ReleasePolicy, SourceId};
 use bt_input::mapping::ControllerButton;
 use bt_render::animation::controller::PlaybackType;
 
-/// What the flap, the flip and the shock jump ask of other owners' code besides what the six attack
-/// states ask ([`AttackServices`]): one method per original callee (the verification adapter answers
-/// each by a stub at the callee's address). A narrow trait of this group (note 12); the player's own
-/// blocks are used directly.
-pub trait FlightServices {
+/// The calls of [`FlightServices`] that the jump family makes too (follow-up N2): one method per
+/// original callee, a narrow supertrait so that the jump's bound takes these six and not the
+/// whole of the flight's services.
+pub trait FlightCalls {
     /// `bastick_getAngleRelativeToBanjo`. The stick's angle turned by the view of the player's camera.
     fn stick_angle_in_view(&mut self, player: PlayerSlot) -> f32;
     /// `func_8008E260`. Whether the fall ahead does damage.
     fn will_take_fall_damage(&mut self, player: PlayerSlot) -> bool;
-    /// `bainput_should_beak_bust` ([`Intent::BeakBuster`]) and `bainput_func_80097DF4`
-    /// ([`Intent::AirFlap`]): whether the intent is wanted.
+    /// `bainput_should_beak_bust` ([`Intent::BeakBuster`]), `bainput_func_80097DF4`
+    /// ([`Intent::AirFlap`]), `bainput_func_80097F08` ([`Intent::RatATatRap`]) and
+    /// `bainput_func_80097EC8` ([`Intent::PackWhack`]): whether the intent is wanted. The flight
+    /// states ask for the first two; the jump family asks for all four.
     fn wants(&mut self, player: PlayerSlot, intent: Intent) -> bool;
     /// `func_8008DA24`. Whether the player may grip a ledge.
     fn can_grip_grab(&mut self, player: PlayerSlot) -> bool;
+    /// `func_8009DB04`. A sound at the player with a pitch and a volume.
+    fn play_sound(&mut self, player: PlayerSlot, sound: i32, pitch: f32, volume: i32);
+    /// `func_8009FC80`. One sparkle at the player.
+    fn spawn_player_sparkle(&mut self, player: PlayerSlot);
+}
+
+/// What the flap, the flip and the shock jump ask of other owners' code besides what the six attack
+/// states ask ([`AttackServices`]): one method per original callee (the verification adapter answers
+/// each by a stub at the callee's address). A narrow trait of this group (note 12); the player's own
+/// blocks are used directly.
+pub trait FlightServices: FlightCalls {
     /// `func_800956B8`. Restarts the fall from the player's position.
     fn reset_fall_height(&mut self, player: PlayerSlot);
     /// `func_800A0D14`. The face's expression after some seconds.
@@ -48,8 +60,7 @@ pub trait FlightServices {
     fn set_expression_soon(&mut self, player: PlayerSlot, expression: i32);
     /// `func_800A0CE8`. The leg pose.
     fn set_leg_pose(&mut self, player: PlayerSlot, pose: i32);
-    /// `func_8009DB04`. A sound at the player with a pitch and a volume.
-    fn play_sound(&mut self, player: PlayerSlot, sound: i32, pitch: f32, volume: i32);
+
     /// `func_8009DBF0`. A sound at the player at the standard volume.
     fn play_sound_plain(&mut self, player: PlayerSlot, sound: i32, pitch: f32);
     /// `func_8009DF58`. A sound on the effect source.
@@ -64,8 +75,7 @@ pub trait FlightServices {
     fn set_pivot_height(&mut self, player: PlayerSlot, height: f32);
     /// `func_8009C1B4`. Raises the player's position by `dy`.
     fn add_y(&mut self, player: PlayerSlot, dy: f32);
-    /// `func_8009FC80`. One sparkle at the player.
-    fn spawn_player_sparkle(&mut self, player: PlayerSlot);
+
     /// `func_8001211C`. The frame counter.
     fn frame_number(&mut self) -> i32;
     /// `func_800C2E04`. Takes a sound source of the pool.
@@ -363,22 +373,6 @@ pub(super) mod probe_services {
     use crate::actors::player::states::beak_barge::probe::AttackProbe;
 
     impl FlightServices for AttackProbe {
-        fn stick_angle_in_view(&mut self, _: PlayerSlot) -> f32 {
-            self.log.push("stick_angle_in_view".to_string());
-            0.0
-        }
-        fn will_take_fall_damage(&mut self, _: PlayerSlot) -> bool {
-            self.log.push("will_take_fall_damage".to_string());
-            false
-        }
-        fn wants(&mut self, _: PlayerSlot, intent: Intent) -> bool {
-            self.log.push(format!("wants{:?}", (intent,)));
-            false
-        }
-        fn can_grip_grab(&mut self, _: PlayerSlot) -> bool {
-            self.log.push("can_grip_grab".to_string());
-            false
-        }
         fn reset_fall_height(&mut self, _: PlayerSlot) {
             self.log.push("reset_fall_height".to_string());
         }
@@ -393,10 +387,7 @@ pub(super) mod probe_services {
         fn set_leg_pose(&mut self, _: PlayerSlot, pose: i32) {
             self.log.push(format!("set_leg_pose{:?}", (pose,)));
         }
-        fn play_sound(&mut self, _: PlayerSlot, sound: i32, pitch: f32, volume: i32) {
-            self.log
-                .push(format!("play_sound{:?}", (sound, pitch, volume)));
-        }
+
         fn play_sound_plain(&mut self, _: PlayerSlot, sound: i32, pitch: f32) {
             self.log
                 .push(format!("play_sound_plain{:?}", (sound, pitch)));
@@ -422,9 +413,7 @@ pub(super) mod probe_services {
         fn add_y(&mut self, _: PlayerSlot, dy: f32) {
             self.log.push(format!("add_y{:?}", (dy,)));
         }
-        fn spawn_player_sparkle(&mut self, _: PlayerSlot) {
-            self.log.push("spawn_player_sparkle".to_string());
-        }
+
         fn frame_number(&mut self) -> i32 {
             self.log.push("frame_number".to_string());
             0

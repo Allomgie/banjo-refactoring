@@ -12,9 +12,10 @@
 //!   `AttackServices::fall_damage`'s answer), negated with the wrap of a 32-bit store
 //!   (the plan's \[A\]: the damage is a small number).
 //! - The state table (`D_808002B0_bssplat`) is the getter [`splat_hook`]; its interrupt entry is
-//!   `func_80099AA8` ([`JumpServices::answer_interrupt_later`]).
+//!   `func_80099AA8` ([`StateAnswers::answer_interrupt_later`]).
 
-use super::jump::{JumpBounds, JumpServices};
+use super::answers::StateAnswers;
+use super::jump::JumpBounds;
 use super::kazooie::hook_of;
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, PlayersState, StateHook,
@@ -166,7 +167,7 @@ pub fn splat_hook<W: SplatBounds>(script: StateScript) -> StateHook<W> {
         splat_exit::<W>,
         splat_enter::<W>,
         splat_update::<W>,
-        <W as JumpServices>::answer_interrupt_later,
+        <W as StateAnswers>::answer_interrupt_later,
     )
 }
 
@@ -296,7 +297,7 @@ mod tests {
         assert!(is(StateScript::Update, splat_update::<P>));
         assert!(is(
             StateScript::Interrupt,
-            <P as JumpServices>::answer_interrupt_later
+            <P as StateAnswers>::answer_interrupt_later
         ));
     }
 }

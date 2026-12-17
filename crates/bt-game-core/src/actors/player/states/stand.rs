@@ -25,6 +25,7 @@
 //! - The drone's hooks and the first person's block of eggs are services, one method per original
 //!   callee ([`StandServices`], as every unit that wraps the drone redeclares them).
 
+use super::answers::StateAnswers;
 use super::beak_barge::AttackServices;
 use super::kazooie::hook_of;
 use super::walk::WalkServices;
@@ -744,7 +745,7 @@ pub fn stand_hook<W: StandBounds>(script: StateScript) -> StateHook<W> {
         stand_exit::<W>,
         stand_enter::<W>,
         stand_update::<W>,
-        <W as WalkServices>::answer_interrupt_carrying,
+        <W as StateAnswers>::answer_interrupt_carrying,
     )
 }
 
@@ -793,7 +794,7 @@ pub fn landing_hook<W: StandBounds>(script: StateScript) -> StateHook<W> {
         landing_exit::<W>,
         landing_enter::<W>,
         landing_update::<W>,
-        <W as WalkServices>::answer_interrupt_carrying,
+        <W as StateAnswers>::answer_interrupt_carrying,
     )
 }
 

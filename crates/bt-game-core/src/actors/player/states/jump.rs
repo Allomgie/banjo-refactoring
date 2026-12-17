@@ -22,15 +22,18 @@
 //!   `D_80801140_bsjump`, `D_80801150_bsjump`) is a getter: [`jump_hook`], [`fall_hook`],
 //!   [`forced_jump_hook`], [`drop_hook`], [`tumble_hook`]. The interrupt entry of four of them is
 //!   the default answer `func_80099B94` ([`AttackServices::answer_interrupt`]), the drop's is
-//!   `func_80099AA8` ([`JumpServices::answer_interrupt_later`]).
+//!   `func_80099AA8` ([`StateAnswers::answer_interrupt_later`]).
 //! - The services of the original's other owners that [`AttackServices`] does not name are the
 //!   methods of [`JumpServices`], one per original callee; the doc of each names the original
 //!   and, where one is on main in another trait, that trait's method. The methods the flight
-//!   states' `FlightServices` also names (`func_8008E260`, `func_8008DA24`, the intents,
-//!   `func_8009DB04`, `func_8009FC80`, `bastick_getAngleRelativeToBanjo`) are redeclared here,
-//!   because that trait's adapter answers three of the four intents only.
+//!   states also call (`func_8008E260`, `func_8008DA24`, the intents, `func_8009DB04`,
+//!   `func_8009FC80`, `bastick_getAngleRelativeToBanjo`) are [`FlightCalls`], a supertrait that
+//!   the flight family declares; the interrupt answers are [`StateAnswers`]. `func_8009CBDC` stays
+//!   a method here: it returns the raw halfword of the row, not the `StateTraits` of `state_has`.
 
+use super::answers::StateAnswers;
 use super::beak_barge::AttackServices;
+use super::feathery_flap::FlightCalls;
 use super::kazooie::hook_of;
 use crate::actors::player::collision::CollisionMode;
 use crate::actors::player::input::Intent;
@@ -45,27 +48,7 @@ use bt_render::animation::controller::PlaybackType;
 /// What the jump family (the jump, the splat, the knockbacks) asks of other owners' code beside
 /// [`AttackServices`] (one method per original callee; the verification adapter answers each by a
 /// stub at the callee's address).
-pub trait JumpServices {
-    /// `bastick_getAngleRelativeToBanjo`. The stick's angle turned by the view of the camera.
-    /// Redeclares `FlightServices::stick_angle_in_view`.
-    fn stick_angle_in_view(&mut self, player: PlayerSlot) -> f32;
-    /// `func_8008E260`. Whether the fall ahead does damage. Redeclares
-    /// `FlightServices::will_take_fall_damage`.
-    fn will_take_fall_damage(&mut self, player: PlayerSlot) -> bool;
-    /// `bainput_func_80097DF4` ([`Intent::AirFlap`]), `bainput_func_80097F08`
-    /// ([`Intent::RatATatRap`]), `bainput_should_beak_bust` ([`Intent::BeakBuster`]) and
-    /// `bainput_func_80097EC8` ([`Intent::PackWhack`]): whether the intent is wanted. Redeclares
-    /// `FlightServices::wants`.
-    fn wants(&mut self, player: PlayerSlot, intent: Intent) -> bool;
-    /// `func_8008DA24`. Whether the player may grip a ledge. Redeclares
-    /// `FlightServices::can_grip_grab`.
-    fn can_grip_grab(&mut self, player: PlayerSlot) -> bool;
-    /// `func_8009DB04`. A sound at the player with a pitch and a volume. Redeclares
-    /// `FlightServices::play_sound`.
-    fn play_sound(&mut self, player: PlayerSlot, sound: i32, pitch: f32, volume: i32);
-    /// `func_8009FC80`. One sparkle (the air bubbles) at the player. Redeclares
-    /// `FlightServices::spawn_player_sparkle`.
-    fn spawn_player_sparkle(&mut self, player: PlayerSlot);
+pub trait JumpServices: StateAnswers + FlightCalls {
     /// `func_8008E23C`. Whether the pair is split up. Stands for `PartyWorld::is_split_up`.
     fn is_split_up(&mut self, player: PlayerSlot) -> bool;
     /// `func_8009CBDC`. The class of a state (the raw halfword of its row). Stands for
@@ -74,7 +57,8 @@ pub trait JumpServices {
     /// `func_80098840`. Lets go of what the player holds on (the climb's release).
     fn release(&mut self, player: PlayerSlot);
     /// `func_8009CA70`. The bits of a state's traits that are set among `traits`, as the
-    /// original returns them (raw). Stands for `StateMachineWorld::state_has`.
+    /// original returns them (raw). Narrower than `StateMachineWorld::state_has`, which takes
+    /// `StateTraits` and answers a `bool`: the jump reads the word, so the two stay apart.
     fn state_has_bits(&mut self, player: PlayerSlot, state: PlayerStateId, traits: u32) -> u32;
     /// `bs_getNextState`. The state the player is about to enter.
     fn next_state(&mut self, player: PlayerSlot) -> PlayerStateId;
@@ -111,14 +95,12 @@ pub trait JumpServices {
     fn set_offset_height(&mut self, player: PlayerSlot, height: f32);
     /// `func_8008DD04`. Whether the player is falling far.
     fn is_falling_far(&mut self, player: PlayerSlot) -> bool;
-    /// `func_80099AA8`. The answer of an interrupt that is put off.
-    fn answer_interrupt_later(&mut self, player: PlayerSlot);
 }
 
 /// The bound of the jump family's functions.
 pub trait JumpBounds: PlayersState + AttackServices + JumpServices {}
 
-impl<W> JumpBounds for W where W: PlayersState + AttackServices + JumpServices {}
+impl<W> JumpBounds for W where W: PlayersState + AttackServices + JumpServices + StateAnswers {}
 
 /// Which of the three air-move tests a jump state runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -725,7 +707,7 @@ pub fn drop_hook<W: JumpBounds>(script: StateScript) -> StateHook<W> {
         drop_exit::<W>,
         drop_enter::<W>,
         drop_update::<W>,
-        <W as JumpServices>::answer_interrupt_later,
+        <W as StateAnswers>::answer_interrupt_later,
     )
 }
 
@@ -864,28 +846,6 @@ pub(crate) mod probe {
     }
 
     impl JumpServices for AttackProbe {
-        fn stick_angle_in_view(&mut self, _: PlayerSlot) -> f32 {
-            log(self, "stick_angle_in_view".to_string());
-            answer("stick_angle_in_view") as f32
-        }
-        fn will_take_fall_damage(&mut self, _: PlayerSlot) -> bool {
-            log(self, "will_take_fall_damage".to_string());
-            answer("will_take_fall_damage") != 0
-        }
-        fn wants(&mut self, _: PlayerSlot, intent: Intent) -> bool {
-            log(self, format!("wants{:?}", (intent,)));
-            answer(intent_key(intent)) != 0
-        }
-        fn can_grip_grab(&mut self, _: PlayerSlot) -> bool {
-            log(self, "can_grip_grab".to_string());
-            answer("can_grip_grab") != 0
-        }
-        fn play_sound(&mut self, _: PlayerSlot, sound: i32, pitch: f32, volume: i32) {
-            log(self, format!("play_sound{:?}", (sound, pitch, volume)));
-        }
-        fn spawn_player_sparkle(&mut self, _: PlayerSlot) {
-            log(self, "spawn_player_sparkle".to_string());
-        }
         fn is_split_up(&mut self, _: PlayerSlot) -> bool {
             log(self, "is_split_up".to_string());
             answer("is_split_up") != 0
@@ -966,8 +926,29 @@ pub(crate) mod probe {
             log(self, "is_falling_far".to_string());
             answer("is_falling_far") != 0
         }
-        fn answer_interrupt_later(&mut self, _: PlayerSlot) {
-            log(self, "answer_interrupt_later".to_string());
+    }
+    impl FlightCalls for AttackProbe {
+        fn stick_angle_in_view(&mut self, _: PlayerSlot) -> f32 {
+            log(self, "stick_angle_in_view".to_string());
+            answer("stick_angle_in_view") as f32
+        }
+        fn will_take_fall_damage(&mut self, _: PlayerSlot) -> bool {
+            log(self, "will_take_fall_damage".to_string());
+            answer("will_take_fall_damage") != 0
+        }
+        fn wants(&mut self, _: PlayerSlot, intent: Intent) -> bool {
+            log(self, format!("wants{:?}", (intent,)));
+            answer(intent_key(intent)) != 0
+        }
+        fn can_grip_grab(&mut self, _: PlayerSlot) -> bool {
+            log(self, "can_grip_grab".to_string());
+            answer("can_grip_grab") != 0
+        }
+        fn play_sound(&mut self, _: PlayerSlot, sound: i32, pitch: f32, volume: i32) {
+            log(self, format!("play_sound{:?}", (sound, pitch, volume)));
+        }
+        fn spawn_player_sparkle(&mut self, _: PlayerSlot) {
+            log(self, "spawn_player_sparkle".to_string());
         }
     }
 }
@@ -1160,7 +1141,7 @@ mod tests {
     fn each_jump_hook_hands_out_its_four_functions() {
         type P = AttackProbe;
         let is = |got: StateHook<P>, expected: StateHook<P>| std::ptr::fn_addr_eq(got, expected);
-        let later: StateHook<P> = <P as JumpServices>::answer_interrupt_later;
+        let later: StateHook<P> = <P as StateAnswers>::answer_interrupt_later;
         let answer: StateHook<P> = <P as AttackServices>::answer_interrupt;
         assert!(is(jump_hook::<P>(StateScript::Exit), jump_exit::<P>));
         assert!(is(jump_hook::<P>(StateScript::Enter), jump_enter::<P>));
@@ -1199,7 +1180,7 @@ mod tests {
     #[test]
     fn the_two_interrupt_answers_are_two_functions() {
         type P = AttackProbe;
-        let later: StateHook<P> = <P as JumpServices>::answer_interrupt_later;
+        let later: StateHook<P> = <P as StateAnswers>::answer_interrupt_later;
         let answer: StateHook<P> = <P as AttackServices>::answer_interrupt;
         assert!(!std::ptr::fn_addr_eq(later, answer));
     }

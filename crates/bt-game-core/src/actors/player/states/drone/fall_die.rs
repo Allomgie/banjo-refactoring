@@ -15,6 +15,7 @@
 //!   deferring answer.
 
 use super::{DroneModeBounds, drone_answer_interrupt_later};
+use crate::actors::player::collision::CollisionMode;
 use crate::actors::player::state_machine::form_data::death_track;
 use crate::actors::player::{
     InterruptId, PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, TurnMode, YawUpdateMode,
@@ -25,8 +26,8 @@ const STAGE_WORD: usize = 0;
 /// The interrupt that is swallowed.
 const CODE_91: InterruptId = InterruptId(0x91);
 /// The collision mode the exit gives back and the one the fall runs in.
-const NORMAL_COLLISION: i32 = 1;
-const FALL_COLLISION: i32 = 6;
+const NORMAL_COLLISION: CollisionMode = CollisionMode(1);
+const FALL_COLLISION: CollisionMode = CollisionMode(6);
 /// The camera's mode of the fall.
 const FALL_CAMERA: i32 = 5;
 
@@ -158,7 +159,10 @@ mod tests {
         drone_fall_die_exit(&mut probe, SLOT);
         assert_eq!(
             probe.log,
-            ["set_collision_mode(1,)", "set_shadow_enabled(1,)"]
+            [
+                "set_collision_mode(CollisionMode(1),)",
+                "set_shadow_enabled(1,)"
+            ]
         );
     }
 
@@ -177,7 +181,7 @@ mod tests {
                 "fall_die_profile",
                 "play_range_loop(12, 2.0, 0.25, 0.75)",
                 "set_modes(PlayerAnimUpdateMode(1), YawUpdateMode(1), TurnMode(3), PlayerPhysicsMode(2))",
-                "set_collision_mode(6,)",
+                "set_collision_mode(CollisionMode(6),)",
                 "play_death_music",
                 "set_state_camera(5,)",
                 "set_bounds_check(0,)",

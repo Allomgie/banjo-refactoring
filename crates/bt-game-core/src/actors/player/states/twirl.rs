@@ -8,6 +8,7 @@
 //! - The voice of the enter is one of two clips, chosen by a random number below 0.5.
 //! - The state table (`D_808002C0_bstwirl`) is the getter [`twirl_hook`].
 
+use super::answers::StateAnswers;
 use super::beak_barge::AttackServices;
 use super::kazooie::hook_of;
 use super::walk::WalkServices;
@@ -148,7 +149,7 @@ pub fn twirl_hook<W: TwirlBounds>(script: StateScript) -> StateHook<W> {
         twirl_exit::<W>,
         twirl_enter::<W>,
         twirl_update::<W>,
-        <W as WalkServices>::answer_interrupt_carrying,
+        <W as StateAnswers>::answer_interrupt_carrying,
     )
 }
 
@@ -254,7 +255,7 @@ mod tests {
     fn the_twirl_hook_hands_out_its_four_functions() {
         type P = AttackProbe;
         let is = |got: StateHook<P>, expected: StateHook<P>| std::ptr::fn_addr_eq(got, expected);
-        let carrying: StateHook<P> = <P as WalkServices>::answer_interrupt_carrying;
+        let carrying: StateHook<P> = <P as StateAnswers>::answer_interrupt_carrying;
         assert!(is(twirl_hook::<P>(StateScript::Exit), twirl_exit::<P>));
         assert!(is(twirl_hook::<P>(StateScript::Enter), twirl_enter::<P>));
         assert!(is(twirl_hook::<P>(StateScript::Update), twirl_update::<P>));

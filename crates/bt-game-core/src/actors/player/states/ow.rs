@@ -7,9 +7,10 @@
 //! - The knockback is the bounce of `ba/bounce` (4c-4): its entries are the methods of
 //!   [`BounceServices`], one per original callee, with the original named in each doc.
 //! - The state table (`D_80800150_bsow`) is the getter [`ow_hook`]; its interrupt entry is
-//!   `func_80099AA8` ([`JumpServices::answer_interrupt_later`]).
+//!   `func_80099AA8` ([`StateAnswers::answer_interrupt_later`]).
 
-use super::jump::{JumpBounds, JumpServices};
+use super::answers::StateAnswers;
+use super::jump::JumpBounds;
 use super::kazooie::hook_of;
 use crate::actors::player::{PlayerSlot, PlayerStateId, StateHook, StateScript};
 
@@ -96,7 +97,7 @@ pub fn ow_hook<W: BounceBounds>(script: StateScript) -> StateHook<W> {
         ow_exit::<W>,
         ow_enter::<W>,
         ow_update::<W>,
-        <W as JumpServices>::answer_interrupt_later,
+        <W as StateAnswers>::answer_interrupt_later,
     )
 }
 
@@ -203,7 +204,7 @@ mod tests {
         assert!(is(StateScript::Update, ow_update::<P>));
         assert!(is(
             StateScript::Interrupt,
-            <P as JumpServices>::answer_interrupt_later
+            <P as StateAnswers>::answer_interrupt_later
         ));
     }
 }

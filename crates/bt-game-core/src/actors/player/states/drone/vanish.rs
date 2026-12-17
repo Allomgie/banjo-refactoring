@@ -16,8 +16,7 @@
 //! - The exit hook's original has no `return` although it is an `int` function: the result is not
 //!   used.
 
-use super::transform::DroneTransformServices;
-use super::{DroneSparkleServices, DroneSparkleTablesWorld, start_emitter};
+use super::{DroneSharedServices, DroneSparkleServices, DroneSparkleTablesWorld, start_emitter};
 use crate::actors::player::collision::CollisionMode;
 use crate::actors::player::state_machine::form_data::AnimationTable;
 use crate::actors::player::states::memory::{StateMemory, VanishMemory, VanishPhase};
@@ -68,7 +67,7 @@ pub trait DroneVanishBounds:
     PlayersState
     + DroneSparkleServices
     + DroneSparkleTablesWorld
-    + DroneTransformServices
+    + DroneSharedServices
     + DroneVanishServices
 {
 }
@@ -77,7 +76,7 @@ impl<W> DroneVanishBounds for W where
     W: PlayersState
         + DroneSparkleServices
         + DroneSparkleTablesWorld
-        + DroneTransformServices
+        + DroneSharedServices
         + DroneVanishServices
 {
 }

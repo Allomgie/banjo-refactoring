@@ -516,7 +516,7 @@ pub fn climb_interrupt<W: ClimbBounds>(world: &mut W, player: PlayerSlot) {
     if world.interrupt_id(player) == InterruptId::CLIMB {
         world.player_mut(player).scratch.words[HELD_WORD] = 1;
     } else {
-        world.answer_interrupt(player);
+        <W as AttackServices>::answer_interrupt(world, player);
         return;
     }
     world.set_reply(player, InterruptReply(1));

@@ -5,6 +5,7 @@
 //! `bt_game::actors::player::states` in `docs/TU_MAP.md` and
 //! `docs/TU_MAP_OVERLAYS.md`.
 
+pub mod answers;
 pub mod banjo;
 pub mod beak_barge;
 pub mod beak_buster;

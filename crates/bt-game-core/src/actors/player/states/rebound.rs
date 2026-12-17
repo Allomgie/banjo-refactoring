@@ -7,9 +7,9 @@
 //! - `ow`'s and the rebound's exits are two functions of two families; the getter of one does
 //!   not name the other's function (the plan's §10).
 //! - The state table (`D_80800120_bsrebound`) is the getter [`rebound_hook`]; its interrupt
-//!   entry is `func_80099AA8` ([`JumpServices::answer_interrupt_later`]).
+//!   entry is `func_80099AA8` ([`StateAnswers::answer_interrupt_later`]).
 
-use super::jump::JumpServices;
+use super::answers::StateAnswers;
 use super::kazooie::hook_of;
 use super::ow::BounceBounds;
 use crate::actors::player::{PlayerSlot, PlayerStateId, StateHook, StateScript};
@@ -69,7 +69,7 @@ pub fn rebound_hook<W: BounceBounds>(script: StateScript) -> StateHook<W> {
         rebound_exit::<W>,
         rebound_enter::<W>,
         rebound_update::<W>,
-        <W as JumpServices>::answer_interrupt_later,
+        <W as StateAnswers>::answer_interrupt_later,
     )
 }
 
@@ -133,7 +133,7 @@ mod tests {
         assert!(is(StateScript::Update, rebound_update::<P>));
         assert!(is(
             StateScript::Interrupt,
-            <P as JumpServices>::answer_interrupt_later
+            <P as StateAnswers>::answer_interrupt_later
         ));
     }
 }

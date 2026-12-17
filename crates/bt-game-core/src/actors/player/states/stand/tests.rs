@@ -2,6 +2,7 @@
 //! turn in place, the fidget helpers, the landing, the drone's wrappers and the four state tables.
 
 use super::*;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::beak_barge::probe::{AttackProbe, SLOT};
 use crate::actors::player::states::walk::probe::{clear_answers, set_answer};
 
@@ -393,7 +394,7 @@ fn the_drone_wrappers_forward_one_service_each_and_the_exit_lifts_the_egg_block_
 fn each_stand_hook_hands_out_its_four_functions() {
     type P = AttackProbe;
     let is = |got: StateHook<P>, expected: StateHook<P>| std::ptr::fn_addr_eq(got, expected);
-    let carrying: StateHook<P> = <P as WalkServices>::answer_interrupt_carrying;
+    let carrying: StateHook<P> = <P as StateAnswers>::answer_interrupt_carrying;
     assert!(is(stand_hook::<P>(StateScript::Exit), stand_exit::<P>));
     assert!(is(stand_hook::<P>(StateScript::Enter), stand_enter::<P>));
     assert!(is(stand_hook::<P>(StateScript::Update), stand_update::<P>));

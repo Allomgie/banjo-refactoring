@@ -32,7 +32,7 @@
 //!   effect.
 
 use super::beak_barge::AttackServices;
-use super::feathery_flap::FlightServices;
+use super::feathery_flap::{FlightCalls, FlightServices};
 use super::kazooie::hook_of;
 use super::memory::{FlightMemory, StateMemory};
 use crate::actors::framework::world::ParticleScriptRef;
@@ -594,7 +594,7 @@ pub fn begin_take_off<W: FlightBounds>(world: &mut W, player: PlayerSlot, profil
     );
     set_modes(world, player, 1, 1, 3, 6);
     if world.player(player).stick.distance() != 0.0 {
-        let angle = <W as FlightServices>::stick_angle_in_view(world, player);
+        let angle = <W as FlightCalls>::stick_angle_in_view(world, player);
         world.player_mut(player).yaw.set_ideal(angle);
     }
     let this = world.player_mut(player);
@@ -1019,7 +1019,7 @@ pub fn begin_recovery<W: FlightBounds>(world: &mut W, player: PlayerSlot, profil
         1.0,
         0x7FFF,
     );
-    <W as FlightServices>::play_sound(world, player, 0x444, 1.0, 0x7FFF);
+    <W as FlightCalls>::play_sound(world, player, 0x444, 1.0, 0x7FFF);
     memory(world, player).countdown = 0.35;
     set_phase(world, player, RecoveryPhase::Falling as u32);
 }
@@ -1288,7 +1288,7 @@ pub fn fly_update<W: FlightBounds>(world: &mut W, player: PlayerSlot) {
     let boost = use_queued_flap(world, player);
     climb_and_fly(world, player, boost, &profile.tuning);
     if world.player(player).first_person.mode() != FirstPersonMode(3)
-        && <W as FlightServices>::wants(world, player, Intent::BeakBuster)
+        && <W as FlightCalls>::wants(world, player, Intent::BeakBuster)
     {
         next = ids::BEAK_BUSTER;
     }
@@ -1380,7 +1380,7 @@ pub fn recovery_update<W: FlightBounds>(world: &mut W, player: PlayerSlot) {
         set_boost_pending(&mut world.player_mut(player).scratch, 1);
         next = PlayerStateId::FLY;
     }
-    if <W as FlightServices>::wants(world, player, Intent::BeakBuster) {
+    if <W as FlightCalls>::wants(world, player, Intent::BeakBuster) {
         next = BEAK_BUSTER;
     }
     if world.player(player).is_stable() {

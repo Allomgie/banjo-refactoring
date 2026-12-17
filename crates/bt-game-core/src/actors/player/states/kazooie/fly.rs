@@ -57,7 +57,7 @@ use crate::actors::player::movement::flight::{
     update_wing_sound,
 };
 use crate::actors::player::states::beak_barge::AttackServices;
-use crate::actors::player::states::feathery_flap::FlightServices;
+use crate::actors::player::states::feathery_flap::FlightCalls;
 use crate::actors::player::{PlayerSlot, PlayerStateId, StateHook, StateScript};
 use bt_core::math::scalar::max_f32;
 
@@ -250,7 +250,7 @@ pub fn recovery_update<W: KazooieFlightBounds>(world: &mut W, player: PlayerSlot
         set_boost_pending(&mut world.player_mut(player).scratch, 1);
         next = KAZOOIE_FLY;
     }
-    if <W as FlightServices>::wants(world, player, Intent::Glide) {
+    if <W as FlightCalls>::wants(world, player, Intent::Glide) {
         next = KAZOOIE_GLIDE;
     }
     if world.player(player).is_stable() {

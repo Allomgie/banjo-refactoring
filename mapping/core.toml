@@ -1950,6 +1950,11 @@ module = "bt_game::actors::player::state_machine::answers"
 functions = ["func_80099B94", "func_8009AB78", "func_80099AA8", "func_800995B8", "func_800996E0", "func_80099730", "func_800997BC", "func_80099840", "func_80099B54"]
 what = "default interrupt->state answers (4c g3 answers.md F1 to F9; families in answers/*.rs)"
 
+[[tu.target]]
+module = "bt_game::actors::player::states::answers"
+functions = []
+what = "the narrow cut of StateMachineWorld's answers that walk, jump and the drone take (StateAnswers, follow-up N2; no function of its own)"
+
 [[tu]]
 path = "core2/baphysics.c"
 segment = "core2"

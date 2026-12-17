@@ -20,7 +20,7 @@
 //!   ([`start_walk_grace`], [`count_down_walk_grace`], [`walk_grace_over`]).
 //! - Every state table (`D_80801520_bswalk` to `D_80801560_bswalk`) is a getter: [`creep_hook`],
 //!   [`walk_hook`], [`walk_fast_hook`], [`run_hook`], [`walk_sticky_hook`]. The interrupt entry of
-//!   the first four is `func_8009AB78` ([`WalkServices::answer_interrupt_carrying`]), the sticky
+//!   the first four is `func_8009AB78` ([`StateAnswers::answer_interrupt_carrying`]), the sticky
 //!   walk's the default answer `func_80099B94` ([`AttackServices::answer_interrupt`]).
 //! - `_bswalk_entrypoint_8` and `_12` (the walk's and the fast walk's exits) are equal and are
 //!   one item, [`walk_exit`].
@@ -29,6 +29,7 @@
 //!   own blocks (the stick, the physics, the yaw, the pitch, the roll, the animation, the
 //!   scratch floats and the state machine's previous state) are used directly.
 
+use super::answers::StateAnswers;
 use super::beak_barge::AttackServices;
 use super::kazooie::hook_of;
 use crate::actors::player::input::stick::StickZone;
@@ -43,7 +44,7 @@ use bt_render::animation::controller::PlaybackType;
 
 /// What the walking states ask of other owners' code beside [`AttackServices`] (one method per
 /// original callee; the verification adapter answers each by a stub at the callee's address).
-pub trait WalkServices {
+pub trait WalkServices: StateAnswers {
     /// `func_800A2EDC`. The volume of the footsteps.
     fn set_footsteps_volume(&mut self, player: PlayerSlot, volume: f32);
     /// `func_800A2CE8`. A step of a kind at an animation frame.
@@ -72,28 +73,12 @@ pub trait WalkServices {
     fn ready_for_duo(&mut self, player: PlayerSlot) -> bool;
     /// `_baduo_entrypoint_12`. The shoes off and the swap of the pair.
     fn take_off_shoes_and_swap(&mut self, player: PlayerSlot);
-    /// `func_800A02DC`. The state the player's flags ask for instead of `state`.
-    fn state_from_flags(&mut self, player: PlayerSlot, state: PlayerStateId) -> PlayerStateId;
-    /// `func_800A04F4` (`in_air`) and `func_800A055C` (not): the state a press of the attack
-    /// button starts; `state` where none.
-    fn attack_state(
-        &mut self,
-        player: PlayerSlot,
-        state: PlayerStateId,
-        in_air: bool,
-    ) -> PlayerStateId;
-    /// `_badrone_entrypoint_24` ([`DroneRequest::Look`]) and `_badrone_entrypoint_25`
-    /// ([`DroneRequest::Slide`]): the drone state for a request. Redeclares
-    /// `StateMachineWorld::drone_state`.
-    fn drone_state(&mut self, player: PlayerSlot, request: DroneRequest<'_>) -> PlayerStateId;
-    /// `func_8009AB78`. The answer of an interrupt of a state that can carry.
-    fn answer_interrupt_carrying(&mut self, player: PlayerSlot);
 }
 
 /// The bound of the walking states' functions.
 pub trait WalkBounds: PlayersState + AttackServices + WalkServices {}
 
-impl<W> WalkBounds for W where W: PlayersState + AttackServices + WalkServices {}
+impl<W> WalkBounds for W where W: PlayersState + AttackServices + WalkServices + StateAnswers {}
 
 /// What the shared tail of an update decided.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -387,7 +372,7 @@ pub fn creep_hook<W: WalkBounds>(script: StateScript) -> StateHook<W> {
         creep_exit::<W>,
         creep_enter::<W>,
         creep_update::<W>,
-        <W as WalkServices>::answer_interrupt_carrying,
+        <W as StateAnswers>::answer_interrupt_carrying,
     )
 }
 
@@ -459,7 +444,7 @@ pub fn walk_hook<W: WalkBounds>(script: StateScript) -> StateHook<W> {
         walk_exit::<W>,
         walk_enter::<W>,
         walk_update::<W>,
-        <W as WalkServices>::answer_interrupt_carrying,
+        <W as StateAnswers>::answer_interrupt_carrying,
     )
 }
 
@@ -531,7 +516,7 @@ pub fn walk_fast_hook<W: WalkBounds>(script: StateScript) -> StateHook<W> {
         walk_exit::<W>,
         walk_fast_enter::<W>,
         walk_fast_update::<W>,
-        <W as WalkServices>::answer_interrupt_carrying,
+        <W as StateAnswers>::answer_interrupt_carrying,
     )
 }
 
@@ -644,7 +629,7 @@ pub fn run_hook<W: WalkBounds>(script: StateScript) -> StateHook<W> {
         run_exit::<W>,
         run_enter::<W>,
         run_update::<W>,
-        <W as WalkServices>::answer_interrupt_carrying,
+        <W as StateAnswers>::answer_interrupt_carrying,
     )
 }
 
@@ -793,6 +778,21 @@ pub(crate) mod probe {
         fn take_off_shoes_and_swap(&mut self, _: PlayerSlot) {
             log(self, "take_off_shoes_and_swap".to_string());
         }
+    }
+    impl StateAnswers for AttackProbe {
+        fn answer_interrupt(&mut self, _: PlayerSlot) {
+            unreachable!("StateAnswers::answer_interrupt is not reached by this file's tests")
+        }
+        fn answer_interrupt_later(&mut self, _: PlayerSlot) {
+            log(self, "answer_interrupt_later".to_string());
+        }
+        fn answer_interrupt_carrying(&mut self, _: PlayerSlot) {
+            log(self, "answer_interrupt_carrying".to_string());
+        }
+        fn drone_state(&mut self, _: PlayerSlot, request: DroneRequest<'_>) -> PlayerStateId {
+            log(self, format!("drone_state{request:?}"));
+            PlayerStateId(answer("drone_state") as i32)
+        }
         fn state_from_flags(&mut self, _: PlayerSlot, state: PlayerStateId) -> PlayerStateId {
             log(self, format!("state_from_flags{:?}", (state,)));
             if answer("state_from_flags") != 0 {
@@ -809,13 +809,6 @@ pub(crate) mod probe {
         ) -> PlayerStateId {
             log(self, format!("attack_state{:?}", (state, in_air)));
             PlayerStateId(answer("attack_state") as i32)
-        }
-        fn drone_state(&mut self, _: PlayerSlot, request: DroneRequest<'_>) -> PlayerStateId {
-            log(self, format!("drone_state{request:?}"));
-            PlayerStateId(answer("drone_state") as i32)
-        }
-        fn answer_interrupt_carrying(&mut self, _: PlayerSlot) {
-            log(self, "answer_interrupt_carrying".to_string());
         }
     }
 }
@@ -1275,7 +1268,7 @@ mod tests {
     fn each_walk_hook_hands_out_its_four_functions() {
         type P = AttackProbe;
         let is = |got: StateHook<P>, expected: StateHook<P>| std::ptr::fn_addr_eq(got, expected);
-        let carrying: StateHook<P> = <P as WalkServices>::answer_interrupt_carrying;
+        let carrying: StateHook<P> = <P as StateAnswers>::answer_interrupt_carrying;
         let answer: StateHook<P> = <P as AttackServices>::answer_interrupt;
         assert!(is(creep_hook::<P>(StateScript::Exit), creep_exit::<P>));
         assert!(is(creep_hook::<P>(StateScript::Enter), creep_enter::<P>));
