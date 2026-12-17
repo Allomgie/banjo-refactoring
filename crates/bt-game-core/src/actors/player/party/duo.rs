@@ -164,9 +164,6 @@ pub trait DuoWorld {
 const SPLIT_UP: PartyMode = PartyMode(2);
 /// The actor id the rejoin and the split-up tell (`func_80101180`'s first argument).
 const PAIR_LISTENER: i32 = 0x158;
-/// The messages those tell.
-const MESSAGE_REJOINED: Message = Message(0x17);
-const MESSAGE_SPLIT_UP: Message = Message(0x16);
 /// The distance squared beyond which a clockwork Kazooie's camera is stepped to its place.
 const FAR_CAMERA: f32 = 1_000_000.0;
 /// The camera steps taken for a far partner.
@@ -413,7 +410,7 @@ where
         player,
         PlayerStateId(if turned > 90.0 { 0x69 } else { 0x6A }),
     );
-    world.send_to_actor_id(PAIR_LISTENER, MESSAGE_REJOINED, 0);
+    world.send_to_actor_id(PAIR_LISTENER, Message::DUO_REJOINED, 0);
 }
 
 /// Restarts the world as the transformation and tells the health display
@@ -515,7 +512,7 @@ where
     world.refill_health_on_change(TransformationId(1), TransformationId(11));
     world.park_member(partner);
     world.set_main_player(world.player(player).slot);
-    world.send_to_actor_id(PAIR_LISTENER, MESSAGE_SPLIT_UP, 0);
+    world.send_to_actor_id(PAIR_LISTENER, Message::DUO_SPLIT_UP, 0);
 }
 
 /// Mumbo's rejoining: the player gets control back, Mumbo is removed and the player restarts as

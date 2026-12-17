@@ -728,7 +728,7 @@ fn the_activation_ignores_a_hit_source() {
 #[test]
 fn a_recall_calls_the_owner_and_removes() {
     let mut w = world(2);
-    assert_eq!(torpedo_on_message(&mut w, ACTOR, RECALLED, 0), 1);
+    assert_eq!(torpedo_on_message(&mut w, ACTOR, Message::RECALLED, 0), 1);
     assert!(has(&w, "owner 3 120 4"));
     assert!(w.life.owner.is_none());
     assert!(deleted(&w));
@@ -738,7 +738,7 @@ fn a_recall_calls_the_owner_and_removes() {
 fn a_recall_without_an_owner_still_removes() {
     let mut w = world(2);
     w.life.owner = None;
-    assert_eq!(torpedo_on_message(&mut w, ACTOR, RECALLED, 0), 1);
+    assert_eq!(torpedo_on_message(&mut w, ACTOR, Message::RECALLED, 0), 1);
     assert!(!has(&w, "owner"));
     assert!(deleted(&w));
 }
@@ -746,7 +746,10 @@ fn a_recall_without_an_owner_still_removes() {
 #[test]
 fn the_quiet_blast_message_silences() {
     let mut w = world(2);
-    assert_eq!(torpedo_on_message(&mut w, ACTOR, QUIET_BLAST, 0), 1);
+    assert_eq!(
+        torpedo_on_message(&mut w, ACTOR, Message::QUIET_BLAST, 0),
+        1
+    );
     assert!(w.life.quiet);
 }
 

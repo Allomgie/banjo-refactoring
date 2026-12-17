@@ -262,7 +262,7 @@ pub fn on_message<W: FreezeBounds>(
     message: Message,
     _argument: i32,
 ) -> i32 {
-    if message != Message(4) {
+    if message != Message::STAND_TO {
         return 0;
     }
     enter_state(world, actor, FreezeState::SHATTERING);

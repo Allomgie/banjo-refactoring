@@ -69,8 +69,6 @@ const FAR_SQUARED: f32 = 400_000_000.0;
 const FAR: f32 = 20_000.0;
 /// The sprite asset of the flare's elements.
 pub const FLARE_SPRITE: i32 = 0x9D2;
-/// The message that registers the occlusion probe.
-pub const PROBE_MESSAGE: Message = Message(0x95);
 /// The layer and the point of the sky model that is the sun.
 const SUN_LAYER: i32 = 0;
 const SUN_POINT: i32 = 4;
@@ -483,7 +481,7 @@ pub fn flare_on_message<W: FlareWorld>(
     message: Message,
     _argument: i32,
 ) -> i32 {
-    if message == PROBE_MESSAGE {
+    if message == Message::ACTIVATED {
         let probe = world.register_probe();
         set_probe(world.actors_mut().get_mut(actor), probe);
         1

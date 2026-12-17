@@ -27,8 +27,6 @@ use bt_core::math::vec3::Vec3;
 
 /// The horn's sound.
 pub const HORN_SOUND: i32 = 0x505;
-/// The message the horn sends to the props near the van (the argument is the player's slot).
-pub const HORN_MESSAGE: Message = Message(0x19);
 /// The engine's sound script (`D_808002F0_bavan`): a place in the table of sound scripts the
 /// world loads (O14, G10).
 pub const ENGINE_SOUND: SoundScriptRef = SoundScriptRef(0);
@@ -98,7 +96,7 @@ impl VanForm {
 pub fn honk<W: VanBounds>(world: &mut W, player: PlayerSlot) {
     world.play_voice(player, HORN_SOUND, 1.0);
     let position = world.player(player).position.get();
-    world.send_message_around(&position, HORN_MESSAGE, player.0);
+    world.send_message_around(&position, Message::HORN, player.0);
 }
 
 /// Ends the engine's sound and forgets the source (`bavan_entrypoint_2`; the source is finished

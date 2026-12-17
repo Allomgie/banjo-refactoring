@@ -9,6 +9,7 @@ use super::test_world::{ACTOR, OTHER, THIRD, TestWorld, flame};
 use super::*;
 use crate::actors::framework::draw::DrawHook;
 use crate::actors::framework::kind::{ActorHook, MessageHook};
+use crate::actors::framework::messages::Message;
 use bt_audio::sfx::SourceId;
 use bt_core::math::vec3::Vec3;
 use std::ptr::fn_addr_eq;
@@ -467,11 +468,17 @@ fn the_messages_answer_only_to_the_reload() {
     assert_eq!(fire::fire_on_message(&mut world, ACTOR, Message(1), 0), 0);
     assert!(world.log.is_empty());
     assert_eq!(
-        static_torch::torch_on_message(&mut world, ACTOR, RELOAD, 0),
+        static_torch::torch_on_message(&mut world, ACTOR, Message::ACTIVATED, 0),
         1
     );
-    assert_eq!(flamer::flamer_on_message(&mut world, ACTOR, RELOAD, 0), 1);
-    assert_eq!(fire::fire_on_message(&mut world, ACTOR, RELOAD, 0), 1);
+    assert_eq!(
+        flamer::flamer_on_message(&mut world, ACTOR, Message::ACTIVATED, 0),
+        1
+    );
+    assert_eq!(
+        fire::fire_on_message(&mut world, ACTOR, Message::ACTIVATED, 0),
+        1
+    );
     assert!(world.log[0].starts_with("create_flame(0, 1, 15, 0x9eb)"));
 }
 

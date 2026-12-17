@@ -806,10 +806,6 @@ pub fn probe_height<W: StepsEnv>(world: &mut W, actor: ActorIndex) -> f32 {
     if height < 60.0 { 60.0 } else { height }
 }
 
-/// The message the kind is asked when its actor has fallen far below the
-/// map's floor: a reply above 0 keeps the actor (`func_8010C3E8`).
-const FELL_BELOW_MAP: Message = Message(0x4D);
-
 /// F30 \[fixed\]. The actor fell: below 1000 under the map's floor level
 /// ([`SceneWorld::map_floor_level`]) its height is set to that limit, and it
 /// is marked for deletion unless its kind answers message 0x4D with more than
@@ -826,7 +822,7 @@ pub fn delete_if_fallen<W: StepsEnv>(world: &mut W, actor: ActorIndex) -> bool {
     let limit = floor - 1000.0;
     if world.actors().get(actor).position.y < limit {
         world.actors_mut().get_mut(actor).position.y = limit;
-        if send_message(world, actor, FELL_BELOW_MAP, 1) > 0 {
+        if send_message(world, actor, Message::FELL_OUT, 1) > 0 {
             return false;
         }
         world.framework_mut().mark_for_deletion(actor);

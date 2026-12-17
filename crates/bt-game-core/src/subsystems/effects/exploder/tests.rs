@@ -12,7 +12,6 @@ use super::kind::{
     DustKind, ExploderLocal, ExploderOptions, ExploderPiece, ExploderSections, ImpactSound,
     exploder_on_message, exploder_update, release_model_instance,
 };
-use super::messages;
 use super::pieces::{
     activate_piece, apply_options, impact_dust, impact_sound, mark_model_options, move_pieces,
     pieces_from_pose, pieces_from_skeleton, pose_exploder, set_defaults, throw_pieces,
@@ -552,7 +551,7 @@ fn the_exploder_answers_three_messages() {
     let mut world = world_with(vec![]);
     world.head.models = [3, 4];
     assert_eq!(
-        exploder_on_message(&mut world, ACTOR, messages::DRAW_NOW, 0),
+        exploder_on_message(&mut world, ACTOR, Message::DRAW_NOW, 0),
         1
     );
     assert_eq!(world.log, ["draw_with_message_list()"]);

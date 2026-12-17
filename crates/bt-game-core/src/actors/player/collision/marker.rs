@@ -216,8 +216,6 @@ const FIRST_PERSON_MAP_OPTION_2: MapOptions = MapOptions(0x4000);
 const FIRST_PERSON_FLAG: PlayerFlagId = PlayerFlagId(0x3B);
 /// The player flag the marker's test clears and a hit sets (`baflag_clear(player, 8)`).
 const HIT_FLAG: PlayerFlagId = PlayerFlagId(8);
-/// The message the hit handler sends the hitter: the reply picks the kind of push or hit.
-const HIT_REPLY_MESSAGE: Message = Message(0x50);
 /// The interrupt of the unnoticed hit (an interrupt without a push or a hit).
 const HIT_INTERRUPT: InterruptId = InterruptId(0x72);
 /// The kind flags (bits 24 and 25) of a hitter that flashes when it hits the player.
@@ -569,7 +567,7 @@ fn reply_reaction<W: ContactWorld>(
     slot: PlayerSlot,
 ) -> i32 {
     let argument = (reaction << 16) | (slot.0 & 0xFFFF);
-    let reply = world.send_actor_message(hitter, HIT_REPLY_MESSAGE, argument);
+    let reply = world.send_actor_message(hitter, Message::HIT_REPLY, argument);
     if reply > 0 {
         clamp_i32(reply - 1, 0, 4)
     } else {

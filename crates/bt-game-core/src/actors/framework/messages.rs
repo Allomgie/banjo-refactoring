@@ -37,14 +37,18 @@ impl Message {
     pub const DISMISS: Message = Message(0x4F);
     /// Sent to every actor before the framework removes them all.
     pub const REMOVING_ALL: Message = Message(0x93);
-    /// Sent to an actor when the update first asks whether it is active.
+    /// Sent to an actor when the update first asks whether it is active (`func_8010038C`). The kinds
+    /// that keep links or settings answer it by (re)loading them: the lens flare registers its
+    /// occlusion probe, the furnace fire and the fire kinds find the actors they link to again, the
+    /// screen adjustment reloads the offset.
     pub const ACTIVATED: Message = Message(0x95);
     /// Sent when the actor's resources have been acquired (group 1 of wave
     /// 4a, `func_80103508`).
     pub const RESOURCES_ACQUIRED: Message = Message(0x29);
     /// Sent when the actor's resources have been released (group 1).
     pub const RESOURCES_RELEASED: Message = Message(0x2A);
-    /// Asks the actor to run its pre-draw step (group 1).
+    /// Asks the actor to run its pre-draw step (group 1; `core2/1EDAEA0.c`). The credits' lunch
+    /// scene draws its actor on it.
     pub const PRE_DRAW: Message = Message(0x1F);
     /// Asks a kind with a pose for it (group 1).
     pub const POSE: Message = Message(0x9C);
@@ -54,7 +58,7 @@ impl Message {
     /// Tells the actor its respawn state (group 2, `func_801073AC`).
     pub const RESPAWN_STATE: Message = Message(0x8F);
     /// Tells the actors the map has been loaded, with the cutscene's id
-    /// (group 2, `suautobaddies_entrypoint_1`).
+    /// (group 2, `suautobaddies_entrypoint_1`). The Mumbo heal spell's beam reads the id on it.
     pub const MAP_LOADED: Message = Message(0x49);
     /// The message of the deferred send (group 2, `chbaddiesetup`).
     pub const AFTER_LOOP: Message = Message(0x3D);
@@ -115,12 +119,15 @@ impl Message {
     /// (`bs/tnt.c`; T1's protocol, P2-18; the receivers are wave 5's actors).
     pub const TARGET_STAND_POINT: Message = Message(6);
     /// The detonator tells a target to go off; the argument is the player's slot (`bs/tnt.c`;
-    /// P2-18).
+    /// P2-18). The keep-out of `subsystems::physics::deflect` sends it to what it deflects, and the
+    /// ice to a toucher that is finished (an egg that touched it): the value means "the toucher is
+    /// done", and the one name serves the three senders.
     pub const TARGET_DETONATE: Message = Message(5);
 
     /// Sent to an actor an ice holds when it is frozen (message 3; `ch/freezy.c`, the plan's N22).
     pub const STAND_DOWN: Message = Message(3);
-    /// Sent to an actor when its ice lets it go (message 4; `su/freezy.c`).
+    /// Sent to an actor when its ice lets it go (message 4; `su/freezy.c`); the player's code sends it
+    /// the same way to a frozen player's egg to let it go (`bs/firstp.c`).
     pub const STAND_TO: Message = Message(4);
     /// Told to the actors a player owns when the player leaves the form that owns them; the
     /// argument is the player's slot (message 0x2C; `ba/sub.c`'s leave). The drone's bubbled mode
@@ -128,6 +135,68 @@ impl Message {
     pub const OWNER_GONE: Message = Message(0x2C);
     // Message 5 is also what the ice sends a toucher that is finished (an egg that touched it):
     // the freeze items use `TARGET_DETONATE` for it, the one name of the value.
+
+    /// Sent to an object that fell out of the world: from the bounce (`ba/bounce`'s objects, argument 0)
+    /// and, with argument 1, from the steps when the actor has fallen 1000 below the map's floor
+    /// (`func_8010C3E8`, `core2/1EE4270.c`). A reply above 0 means it stopped itself and the actor
+    /// stays; many kinds share the branch (`core2/1E72EA0.c`).
+    pub const FELL_OUT: Message = Message(0x4D);
+    /// Asks an actor whether it aims the dialog's camera itself (`gc/dialog/camera.c`); a positive reply
+    /// keeps the framing from the radius away. The timetable board of the train answers it too.
+    pub const DIALOG_AIM_YOURSELF: Message = Message(0x52);
+    /// The pod's message that asks the target to frame the shot (`gc/dialog/camera.c`, \[F13\]); the
+    /// kinds that frame it themselves (the monster's interior, Mumbo's hut ...) answer it.
+    pub const DIALOG_FRAME_SHOT: Message = Message(0x57);
+    /// An option menu's event to its owner (`gcnewoption_entrypoint_35`, `gc/newoption.c`): the row and
+    /// the event travel packed in the argument. The cheats menu and the train's controls own one.
+    pub const OPTION_EVENT: Message = Message(0x20);
+    /// Sent to the actor the player stands on when the player talks (`core2/1E6F080.c`; the argument is
+    /// the player's slot). The name follows the sender; the train's controls answer it by talking.
+    pub const STOOD_ON_TALK: Message = Message(0x91);
+
+    /// The exploder's message that draws the model with the frame's list (`ch/exploder.c`; the gas fog
+    /// answers it too).
+    pub const DRAW_NOW: Message = Message(0xAB);
+    /// The question to the source for its model id (`ch/exploder.c`; a reply above 0 is the answer).
+    pub const ASK_MODEL: Message = Message(0x8D);
+    /// Tells the source it has been exploded (`ch/exploder.c`; the argument is the model). The walls,
+    /// plates and blockages that break, and the submarine's torpedo, answer it.
+    pub const EXPLODED: Message = Message(0x90);
+    /// Tells the marker's actor a skeleton explosion happened (`ch/skeletonexplode.c`).
+    pub const SKELETON_EXPLODED: Message = Message(0xF);
+
+    /// Tells an actor it burns (argument 1) or no longer burns (argument 0) (`ch/flamer.c`).
+    pub const BURNING: Message = Message(0x2B);
+    /// Tells the source of a fire that it set another actor alight (`ch/flamer.c`, `ch/bonfirecavern.c`,
+    /// `ch/nicecavemen.c`; the egg answers it, `su/egg.c`).
+    pub const IGNITED_BY: Message = Message(0x92);
+
+    /// Asks the torpedo to be recalled (the submarine's torpedo kind, `ch/torpedo.c`; `ba/sub.c` and the
+    /// eggs' proximity code are its other receivers).
+    pub const RECALLED: Message = Message(0x78);
+    /// The quiet blast: sent to the torpedo or egg that a shooter's shot ended (`ch/flysaucer.c`,
+    /// `ch/minisubgame.c`, `ch/monsterinterior.c`, `ch/balloonburst.c`).
+    pub const QUIET_BLAST: Message = Message(0x98);
+
+    /// The horn of the van, sent to the props near it (`ba/van.c`; the argument is the player's slot).
+    pub const HORN: Message = Message(0x19);
+    /// Tells the actors an ability has been learned; the argument is the ability.
+    pub const ABILITY_LEARNED: Message = Message(0x1A);
+    /// Tells the actors the duo has split up (`ba/duo.c`, to the duo's actor).
+    pub const DUO_SPLIT_UP: Message = Message(0x16);
+    /// Tells the actors the duo has rejoined (`ba/duo.c`).
+    pub const DUO_REJOINED: Message = Message(0x17);
+    /// The hit handler's message to the hitter (`core2/1E67DA0.c`): the reply picks the kind of push or
+    /// hit; the argument packs the hit type and the player's id. Torpedoes, coasters and the antab
+    /// answer it.
+    pub const HIT_REPLY: Message = Message(0x50);
+    /// Sent to the cutscene prop (actor 0x2B0) with the state it is to show (`ch/gold/statue.c` sends 2
+    /// when the statue wakes, `ch/rainbow.c`, `ch/wumbawigwam.c` and `ch/factory/empspell.c` other
+    /// values). Named from its senders' use; the prop's kinds answer it.
+    pub const CUTSCENE_PROP_STATE: Message = Message(0xBB);
+    /// Every actor gets it when the player's death fires, with the player's slot as the argument
+    /// (the original's literal 0x96, `subsystems::..::death_trigger`); if no actor answers, the death goes on.
+    pub const PLAYER_DIED: Message = Message(0x96);
 }
 
 /// What the pointer register holds: what the replying kind chooses.

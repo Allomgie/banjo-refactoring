@@ -106,10 +106,6 @@ const CLASSES_MENU: u32 = 10;
 const CONTROLS_SCALE: f32 = 0.5;
 /// The talk request: the controls' lifecycle bit 19 (the message 0x91 sets it, the update clears it).
 const TALK_REQUEST: u32 = 1 << 19;
-/// The message that asks the controls to talk.
-const MESSAGE_TALK: Message = Message(0x91);
-/// The message of an option menu's event.
-const MESSAGE_OPTION: Message = Message(0x20);
 
 /// T1 \[fixed; R-1.10\]. A station of the controls' table (`D_80800B20_chchuffycont`, ten bytes, seven rows).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -545,8 +541,8 @@ pub fn controls_message<W: ChuffyServices>(
     argument: i32,
 ) -> i32 {
     match message {
-        MESSAGE_TALK => world.actors_mut().get_mut(actor).lifecycle.0 |= TALK_REQUEST,
-        MESSAGE_OPTION => {
+        Message::STOOD_ON_TALK => world.actors_mut().get_mut(actor).lifecycle.0 |= TALK_REQUEST,
+        Message::OPTION_EVENT => {
             let menu = world.reply_menu();
             let option = i32::from((argument >> 16) as i16);
             match OptionEvent::from_number(i32::from(argument as i16)) {

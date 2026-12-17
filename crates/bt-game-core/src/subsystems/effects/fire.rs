@@ -52,20 +52,12 @@ mod tests;
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::kit::link::TrackedActor;
 use crate::actors::framework::markers::MarkerId;
-use crate::actors::framework::messages::Message;
 use crate::actors::framework::world::{ActorWorld, DeferredWorld};
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::rng::Rng;
 use bt_core::math::vec3::{self, ShortVec3, Vec3};
 use bt_core::time::FrameTime;
 use bt_render::gfx::display_list::DisplayList;
-
-/// The message that makes a kind find the actors it keeps links to again (the original's 0x95).
-pub const RELOAD: Message = Message(0x95);
-/// The message that tells an actor it burns (`0x2B`: 1) or no longer burns (0).
-pub const BURNING: Message = Message(0x2B);
-/// The message that tells the source of a fire that it set another actor alight (`0x92`).
-pub const IGNITED_BY: Message = Message(0x92);
 
 /// The message of a panic where the original writes beside the limiter's links (a glitch candidate).
 pub const LIMITER_FULL: &str = "fire sound limiter holds 16 fires";

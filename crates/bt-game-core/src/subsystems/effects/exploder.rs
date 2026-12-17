@@ -46,21 +46,6 @@ use bt_render::particles::manager::EmitterId;
 use kind::{ExploderHead, ExploderPieces, ImpactSound};
 use skeleton::{SkeletonExplosion, SkeletonPieces};
 
-/// The messages the two kinds send and answer (the codes are the original's; `0x1F` is
-/// [`Message::PRE_DRAW`], `0x95` [`Message::ACTIVATED`]).
-pub mod messages {
-    use super::Message;
-
-    /// The exploder's message that draws the model with the frame's list.
-    pub const DRAW_NOW: Message = Message(0xAB);
-    /// The question to the source for its model id (the reply above 0 is the answer).
-    pub const ASK_MODEL: Message = Message(0x8D);
-    /// The message that tells the source it has been exploded (the argument is the model).
-    pub const EXPLODED: Message = Message(0x90);
-    /// The message that tells the marker's actor a skeleton explosion happened.
-    pub const SKELETON_EXPLODED: Message = Message(0xF);
-}
-
 /// A pose of an animation controller (`func_8008AEDC`'s answer, opaque to the port).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct PoseRef(pub u32);

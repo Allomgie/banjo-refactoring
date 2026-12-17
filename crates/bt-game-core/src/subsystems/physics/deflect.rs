@@ -52,8 +52,6 @@ pub const PROJECTILE_MARKER_KIND: u32 = 0x27A;
 pub const EGG_MARGIN: f32 = 38.0;
 /// The margin of the 0x27A actors' test.
 pub const PROJECTILE_MARGIN: f32 = 40.0;
-/// The message the keep-out sends to what it deflects.
-const DEFLECTED: Message = Message(5);
 /// The transformation whose player may be pushed at once (the clockwork Kazooie's).
 const PUSHABLE_TRANSFORMATION: TransformationId = TransformationId(0x11);
 
@@ -426,7 +424,7 @@ fn deflect_in_cubes<W: DeflectWorld>(
             let position = world.actor_position(actor);
             if volume.holds(&position, margin) {
                 count += 1;
-                world.send_message(actor, DEFLECTED, argument);
+                world.send_message(actor, Message::TARGET_DETONATE, argument);
             }
         }
     }

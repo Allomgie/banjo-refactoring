@@ -1,7 +1,6 @@
 //! The static torch (`ch/statictor.c`, overlay `chstatictorch`, actor 0x2AE; plan `4d/l5/fire.md` C26 to C32): a
 //! model with a flame at its bone 5 and a loop sound.
 
-use super::RELOAD;
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::kind::{ActorId, ActorInfo};
 use crate::actors::framework::messages::Message;
@@ -159,7 +158,7 @@ pub fn torch_on_message<W: TorchBounds>(
     message: Message,
     _argument: i32,
 ) -> i32 {
-    if message != RELOAD {
+    if message != Message::ACTIVATED {
         return 0;
     }
     world.create_flame(actor, FLAME_BLOCK, FLAME_PARTICLES, FLAME_SPRITE);

@@ -44,12 +44,6 @@ use crate::subsystems::camera::pod::{PodCameraKind, PodReply};
 use crate::subsystems::dialog::{DialogState, MarkerQuery, ShotCode};
 use bt_core::math::vec3::Vec3;
 
-/// The pod's message that asks the target to frame the shot (0x57) \[F13\].
-pub const FRAME_SHOT_MESSAGE: Message = Message(0x57);
-/// The message that asks an actor whether it aims the camera itself (0x52): a positive answer keeps the framing from
-/// the radius away \[F6\].
-pub const AIM_YOURSELF_MESSAGE: Message = Message(0x52);
-
 /// The mode of the pod's dialog (`_capod_entrypoint_2`'s kind argument).
 const POD_DIALOG_MODE: i32 = 6;
 /// The pod's owner of no camera.
@@ -211,7 +205,7 @@ pub fn refresh_dialog_camera<W: DialogCameraBounds>(world: &mut W) {
         return;
     }
     let reply = owner_reply(world);
-    world.message_pod_target(FRAME_SHOT_MESSAGE, 0x10000, reply);
+    world.message_pod_target(Message::DIALOG_FRAME_SHOT, 0x10000, reply);
 }
 
 /// What a pod message hands the receiver: the conversation's marker, or nothing.
@@ -241,7 +235,7 @@ pub fn frame_by_radius<W: DialogCameraBounds>(world: &mut W, actor: MarkerId) {
 /// (it aims the camera itself).
 #[doc(alias = "func_8080026C_gcdialogcamera")]
 pub fn frame_actor<W: DialogCameraBounds>(world: &mut W, actor: MarkerId) {
-    if world.send_actor_message(actor, AIM_YOURSELF_MESSAGE, 0) <= 0 {
+    if world.send_actor_message(actor, Message::DIALOG_AIM_YOURSELF, 0) <= 0 {
         frame_by_radius(world, actor);
     }
 }
@@ -435,7 +429,7 @@ pub fn switch_dialog_shot<W: DialogCameraBounds>(world: &mut W, code: ShotCode, 
             _ => {
                 let argument = (shot.variant << 16) | shot.shot;
                 let reply = owner_reply(world);
-                if world.message_pod_target(FRAME_SHOT_MESSAGE, argument, reply) == 2 {
+                if world.message_pod_target(Message::DIALOG_FRAME_SHOT, argument, reply) == 2 {
                     show_shot(world, owner, shot);
                 }
             }

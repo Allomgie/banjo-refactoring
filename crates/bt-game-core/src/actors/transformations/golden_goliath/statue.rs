@@ -63,8 +63,6 @@ const SPELL_CAST: GameFlag = GameFlag(0x9DE);
 const SPELL_DONE: GameFlag = GameFlag(0x9DF);
 /// The actor id the awake statue tells (`func_80101180`'s first argument).
 const CUTSCENE_PROP: i32 = 0x2B0;
-/// The message it sends.
-const AWAKE_MESSAGE: Message = Message(0xBB);
 /// The transformation that is the Golden Goliath.
 const GOLDEN_GOLIATH_TRANSFORMATION: i32 = 0xE;
 /// The control lock the awake statue puts on the main player.
@@ -349,7 +347,7 @@ pub fn set_statue_state<W: StatueBounds>(world: &mut W, actor: ActorIndex, state
                 2
             };
             world.enter_node_camera(marker, node, PodFlags::HOLD_AT_END);
-            world.send_to_actor_id(CUTSCENE_PROP, AWAKE_MESSAGE, 2);
+            world.send_to_actor_id(CUTSCENE_PROP, Message::CUTSCENE_PROP_STATE, 2);
             wrap_in_magic(world, actor);
             let position = world.actors().get(actor).position;
             world.lock_main_player_at(CONTROL_LOCK, &position);

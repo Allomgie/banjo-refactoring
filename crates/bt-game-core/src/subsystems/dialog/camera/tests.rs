@@ -325,7 +325,11 @@ fn the_refresh_sets_the_shot_of_the_owner_six_and_asks_the_others_target() {
         world.log,
         [
             Call::Owner,
-            Call::Message(FRAME_SHOT_MESSAGE, 0x10000, PodReply::Marker(MarkerId(3)))
+            Call::Message(
+                Message::DIALOG_FRAME_SHOT,
+                0x10000,
+                PodReply::Marker(MarkerId(3))
+            )
         ]
     );
     world.log.clear();
@@ -333,7 +337,7 @@ fn the_refresh_sets_the_shot_of_the_owner_six_and_asks_the_others_target() {
     refresh_dialog_camera(&mut world);
     assert_eq!(
         world.log[1],
-        Call::Message(FRAME_SHOT_MESSAGE, 0x10000, PodReply::None)
+        Call::Message(Message::DIALOG_FRAME_SHOT, 0x10000, PodReply::None)
     );
 }
 
@@ -357,7 +361,7 @@ fn an_actor_that_aims_the_camera_itself_is_not_framed() {
     frame_actor(&mut world, MarkerId(3));
     assert_eq!(
         world.log,
-        [Call::Send(MarkerId(3), AIM_YOURSELF_MESSAGE, 0)]
+        [Call::Send(MarkerId(3), Message::DIALOG_AIM_YOURSELF, 0)]
     );
     for answer in [0, -1] {
         let mut world = World::new();
@@ -393,7 +397,7 @@ fn aiming_at_an_actor_places_it_and_then_frames_it() {
             Call::Pose(MarkerId(3)),
             Call::Position(0, POSITION),
             Call::Rotation(0, ROTATION),
-            Call::Send(MarkerId(3), AIM_YOURSELF_MESSAGE, 0),
+            Call::Send(MarkerId(3), Message::DIALOG_AIM_YOURSELF, 0),
             Call::Bounds(MarkerId(3)),
             Call::Box(0, [20.0, 20.0, 20.0, 10.0]),
         ]
@@ -628,7 +632,7 @@ fn another_mode_asks_the_target_and_shows_only_for_the_answer_two() {
         assert_eq!(
             world.log[1],
             Call::Message(
-                FRAME_SHOT_MESSAGE,
+                Message::DIALOG_FRAME_SHOT,
                 (0x32 << 16) | 5,
                 PodReply::Marker(MarkerId(3))
             )
@@ -645,7 +649,7 @@ fn the_asked_word_carries_the_shot_in_the_low_half_and_the_variant_above() {
     assert_eq!(
         world.log[1],
         Call::Message(
-            FRAME_SHOT_MESSAGE,
+            Message::DIALOG_FRAME_SHOT,
             (1 << 16) | 9,
             PodReply::Marker(MarkerId(3))
         )
@@ -713,7 +717,11 @@ fn the_asked_word_ors_the_variant_into_a_shot_that_reaches_its_bits() {
     switch_dialog_shot(&mut world, ShotCode(0x10000 + 100), 0);
     assert_eq!(
         world.log[1],
-        Call::Message(FRAME_SHOT_MESSAGE, 0x10000, PodReply::Marker(MarkerId(3)))
+        Call::Message(
+            Message::DIALOG_FRAME_SHOT,
+            0x10000,
+            PodReply::Marker(MarkerId(3))
+        )
     );
 }
 

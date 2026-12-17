@@ -33,7 +33,6 @@
 //!   explosion: a piece's bone has no matrix"; a failed spawn "skeleton explosion: the spawn failed".
 
 use super::kind::release_model_instance;
-use super::messages::SKELETON_EXPLODED;
 use super::pieces::piece_matrix;
 use super::{ExploderBounds, ExploderServices};
 use crate::actors::framework::array::{Actor, ActorIndex};
@@ -545,7 +544,7 @@ pub fn explode_skeleton_later<W: ExploderBounds>(world: &mut W, words: &[u32]) {
     state.light_group = 0;
     if world.markers().get(source_marker).flags & 1 != 0 {
         world.set_reply_marker(actor);
-        world.send_message_to_marker(source_marker, SKELETON_EXPLODED, 0);
+        world.send_message_to_marker(source_marker, Message::SKELETON_EXPLODED, 0);
     }
     throw_skeleton_pieces(world, actor);
 }

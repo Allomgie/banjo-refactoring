@@ -62,8 +62,6 @@ const STATE_FADING: i32 = 2;
 const FADE_SECONDS: f32 = 1.2;
 /// The time the effect lives before its fade.
 const LIFE_SECONDS: f32 = 3.0;
-/// The message that refreshes the link.
-const REFRESH_LINK: Message = Message::ACTIVATED;
 /// The number of rows of the kinds' table.
 const KINDS: usize = 4;
 
@@ -375,7 +373,7 @@ pub fn appear_fx_on_message<W: AppearBounds>(
     message: Message,
     _data: i32,
 ) -> i32 {
-    if message == REFRESH_LINK {
+    if message == Message::ACTIVATED {
         world.link_refresh(actor);
         return 1;
     }

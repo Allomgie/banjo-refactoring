@@ -72,9 +72,6 @@ pub const FURNACE_FIRE: ActorId = ActorId(0x321);
 /// The actor id of the boiler boss the furnace links itself to (`_subaddiefind_entrypoint_0(.., 0x118, -1, 0)`).
 const BOILER_BOSS: i32 = 0x118;
 
-/// The message that refreshes the link.
-const REFRESH_LINK: Message = Message(0x95);
-
 /// The progress flag the furnace's heat sets and clears (0x66F).
 const HEAT_FLAG: GameFlag = GameFlag(0x66F);
 
@@ -456,7 +453,7 @@ pub fn furnace_on_message<W: FurnaceEnv>(
     message: Message,
     _argument: i32,
 ) -> i32 {
-    if message == REFRESH_LINK {
+    if message == Message::ACTIVATED {
         let block = world.furnace_block(actor);
         world.link_refresh(block);
         return 1;

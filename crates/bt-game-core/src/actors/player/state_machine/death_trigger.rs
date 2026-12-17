@@ -46,9 +46,6 @@ pub enum DeathTriggerState {
     Fired = 3,
 }
 
-/// The message every actor gets when the player's death fires (the original's literal 0x96).
-const PLAYER_DIED: Message = Message(0x96);
-
 /// What the death trigger asks of the world, in the original's own calls.
 pub trait DeathWorld {
     /// `func_800DB9B0`. Whether a cutscene runs.
@@ -65,7 +62,7 @@ impl<W: ActorWorld + CutsceneWorld + TransitWorld> DeathWorld for W {
         CutsceneWorld::in_cutscene(self)
     }
     fn broadcast_player_died(&mut self, player: PlayerSlot) -> i32 {
-        broadcast(self, PLAYER_DIED, player.0)
+        broadcast(self, Message::PLAYER_DIED, player.0)
     }
     fn return_after_death(&mut self, player: PlayerSlot) {
         TransitWorld::return_to_map(self, player);
@@ -148,7 +145,7 @@ mod tests {
 
     #[test]
     fn the_message_of_a_death_is_0x96() {
-        assert_eq!(PLAYER_DIED, Message(0x96));
+        assert_eq!(Message::PLAYER_DIED, Message(0x96));
     }
 
     #[test]

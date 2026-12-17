@@ -1,9 +1,7 @@
 //! The flamer (`ch/flamer.c`, overlay `chflamer`, actor 0x3A2; plan `4d/l5/fire.md` C14 to C25): the flames of an
 //! actor that was set on fire, on its hit volumes, with a light that follows it.
 
-use super::{
-    BURNING, FLAMER_FLAMES, FireBounds, FireFlame, IGNITED_BY, RELOAD, age_flames, marker_of,
-};
+use super::{FLAMER_FLAMES, FireBounds, FireFlame, age_flames, marker_of};
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::kind::{ActorId, ActorInfo};
 use crate::actors::framework::markers::MarkerId;
@@ -209,7 +207,7 @@ pub fn extinguish<W: FlamerBounds>(world: &mut W, actor: ActorIndex) {
     world.flamer_state(actor).victim = link;
     if let Some(found) = victim {
         world.actors_mut().get_mut(found).behaviour.0 &= !BURNING_BIT;
-        world.send_message(found, BURNING, 0);
+        world.send_message(found, Message::BURNING, 0);
     }
     world.flamer_state(actor).victim.clear();
     world
@@ -327,7 +325,7 @@ pub fn flamer_on_message<W: FlamerBounds>(
     message: Message,
     _argument: i32,
 ) -> i32 {
-    if message != RELOAD {
+    if message != Message::ACTIVATED {
         return 0;
     }
     let mut link = world.flamer_state(actor).victim;
@@ -398,10 +396,10 @@ pub fn set_on_fire<W: FlamerBounds>(world: &mut W, victim: ActorIndex, source: O
         return;
     }
     if let Some(marker) = source.filter(|&marker| world.markers().get(marker).has_actor()) {
-        world.send_message_to_marker(marker, IGNITED_BY, 0);
+        world.send_message_to_marker(marker, Message::IGNITED_BY, 0);
     }
     world.actors_mut().get_mut(victim).behaviour.0 |= BURNING_BIT;
-    world.send_message(victim, BURNING, 1);
+    world.send_message(victim, Message::BURNING, 1);
     let marker = marker_of(world, victim);
     world
         .deferred_mut()

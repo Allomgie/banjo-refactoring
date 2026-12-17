@@ -232,7 +232,7 @@ pub fn proximity_update<W: ProximityBounds>(world: &mut W, actor: ActorIndex) {
     if flags.0 & EggFlags::FINISHED.0 != 0 && flags.0 & EggFlags::QUIET.0 == 0 {
         let marker = marker_of(world, actor);
         if world.zones(actor).dialog {
-            world.send_to_actor_id(DIALOG_ACTOR, Message(0x74), marker);
+            world.send_to_actor_id(DIALOG_ACTOR, EGG_GONE, marker);
         }
         if state_of(world, actor) == ProximityState::ARMED.0 {
             world
@@ -327,6 +327,13 @@ pub fn armed<W: ProximityBounds>(world: &mut W, actor: ActorIndex) {
 
 /// The dialog's actor id.
 const DIALOG_ACTOR: u32 = 0x2C4;
+/// The message an egg that has landed sends the dialog actor (`ch/egg/proximity.c`: the sender's
+/// own landing branch; the argument is the egg's marker). Named from the sender; the receivers
+/// (`bs/firstp.c`, `ch/fpsgame.c`) are not read.
+const EGG_LANDED: Message = Message(0x73);
+/// The message an egg that is finished, or that the player picks up, sends the dialog actor
+/// (`ch/egg/proximity.c`; the argument is the egg's marker). Named from the sender.
+const EGG_GONE: Message = Message(0x74);
 /// The fall the egg starts falling with.
 const FALL: (f32, f32) = (-3000.0, -22_000.0);
 /// The timer of a landed egg (age): a second; the timer of an arming egg: 3.5 seconds.
@@ -348,7 +355,7 @@ pub fn enter<W: ProximityBounds>(world: &mut W, actor: ActorIndex, state: Proxim
             world.zones_mut(actor).dialog = true;
             bounce_sound(world, actor);
             world.egg_state_mut(actor).age = LANDED_TIME;
-            world.send_to_actor_id(DIALOG_ACTOR, Message(0x73), marker);
+            world.send_to_actor_id(DIALOG_ACTOR, EGG_LANDED, marker);
         }
         ProximityState::ARMING => world.egg_state_mut(actor).age = ARMING_TIME,
         ProximityState::FADING => {
@@ -487,7 +494,7 @@ pub fn pick_up<W: ProximityBounds>(world: &mut W, actor: ActorIndex) -> bool {
     }
     let marker = marker_of(world, actor);
     if world.zones(actor).dialog {
-        world.send_to_actor_id(DIALOG_ACTOR, Message(0x74), marker);
+        world.send_to_actor_id(DIALOG_ACTOR, EGG_GONE, marker);
     }
     world.give_item(best, PICKUP_ITEM, 1);
     let at = world.actors().get(actor).position;

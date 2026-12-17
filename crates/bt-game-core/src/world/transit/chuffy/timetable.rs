@@ -82,8 +82,6 @@ const BOARD_LISTENING: i32 = 1;
 const IN_BOX_ONE: u32 = 1 << 20;
 /// The lifecycle bit set while the player is in box two.
 const IN_BOX_TWO: u32 = 1 << 19;
-/// The messages of a board.
-const MESSAGE_DIALOG_CAMERA: Message = Message(0x52);
 
 /// The corners of the boxes around the markers, relative to the marker.
 const BOX_ONE: ([f32; 3], [f32; 3]) = ([-500.0, 0.0, -700.0], [0.0, 1500.0, 700.0]);
@@ -341,7 +339,7 @@ pub fn board_message<W: ChuffyServices>(
                 _ => {}
             }
         }
-        MESSAGE_DIALOG_CAMERA => {
+        Message::DIALOG_AIM_YOURSELF => {
             let shot = world.transit().chuffy_tables.board_camera;
             let scale = world.actors().get(actor).scale;
             world.set_dialog_camera(&shot, scale);

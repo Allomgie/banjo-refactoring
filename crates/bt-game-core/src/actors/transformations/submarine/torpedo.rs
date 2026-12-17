@@ -55,8 +55,6 @@ pub const MINISUB_TARGET: i32 = 0x1C7;
 /// N3. The messages the kind answers (the framework names 5 and 0x2C and 0x95; 0x78 and 0x98 are the kind's).
 pub const DETONATE: Message = Message::TARGET_DETONATE;
 pub const OWNER_GONE: Message = Message::OWNER_GONE;
-pub const RECALLED: Message = Message(0x78);
-pub const QUIET_BLAST: Message = Message(0x98);
 
 /// The hit source a torpedo ignores once it is activated (a literal of the code).
 const IGNORED_SOURCE: u32 = 0x10;
@@ -156,7 +154,7 @@ pub struct TorpedoLife<W> {
     pub age: f32,
     /// +0x24: the height of the water the torpedo was fired in.
     pub water_height: f32,
-    /// +0x28: set by the message [`QUIET_BLAST`]: the blast has no effects \[O1: 0 at the spawn, 1 on the
+    /// +0x28: set by the message [`Message::QUIET_BLAST`]: the blast has no effects \[O1: 0 at the spawn, 1 on the
     /// message\].
     pub quiet: bool,
     /// +0x2C: the owner's callback, called when the torpedo ends \[O4: both callers test it\].
@@ -684,17 +682,17 @@ pub fn torpedo_on_message<W: TorpedoServices>(
                 .set_ignored_hit_sources(IGNORED_SOURCE);
             1
         }
-        RECALLED => {
+        Message::RECALLED => {
             if let Some(hook) = life.owner {
                 let marker = marker_of(world, actor);
-                hook(world, marker, RECALLED, life.argument);
+                hook(world, marker, Message::RECALLED, life.argument);
                 life.owner = None;
                 world.store_torpedo_life(actor, &life);
             }
             world.framework_mut().mark_for_deletion(actor);
             1
         }
-        QUIET_BLAST => {
+        Message::QUIET_BLAST => {
             life.quiet = true;
             world.store_torpedo_life(actor, &life);
             1

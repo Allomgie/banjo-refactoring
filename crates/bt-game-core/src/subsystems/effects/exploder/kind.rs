@@ -18,8 +18,8 @@
 //! - **\[D\]** The head's options are a halfword in the original (`(s16) options`); the head keeps
 //!   them as the unsigned halfword's value.
 
+use super::ExploderBounds;
 use super::pieces::pose_exploder;
-use super::{ExploderBounds, messages};
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::kind::{ActorId, ActorInfo};
 use crate::actors::framework::messages::Message;
@@ -235,7 +235,7 @@ pub fn exploder_on_message<W: ExploderBounds>(
     data: i32,
 ) -> i32 {
     match message {
-        messages::DRAW_NOW => world.draw_with_message_list(actor),
+        Message::DRAW_NOW => world.draw_with_message_list(actor),
         Message::PRE_DRAW => pose_exploder(world, actor, data),
         Message::ACTIVATED => {
             let models = world.exploder_head(actor).models;

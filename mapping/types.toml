@@ -2396,129 +2396,6 @@ confidence = "medium"
 evidence = "agent pass S3b, from the usages"
 
 [[type]]
-name = "WorldUnlockEntry"
-naming = "provisional"
-module = "bt_game::subsystems::progress::world_unlocks"
-kind = "struct"
-size = 0x18
-origin = ["include/su/jiggy.h:JiggyData"]
-source = "decomp"
-confidence = "low"
-summary = "One of the eleven per-world records of the world-opening table. It holds the jiggy cost of the world (WorldCost), with further fields for the puzzle picture, the time limit, the opening cutscene and door data, as the TU summary describes. The Jiggywiggy challenge logic reads the same table. Per-field use is inferred from the summary only. Evidence: src/overlays/su/jiggy.c: extern table of eleven entries (line 3) and the TU summary (world table with jiggy cost, puzzle picture, time limit, opening cutscene, door data; challenge start, retry and finish logic). The only function body shown does not read individual fields. (agent pass S3b). Checked by the verifier (confirmed)."
-
-[[type.field]]
-offset = 0x00
-name = "WorldCost"
-meaning = "Jiggies needed to open this world."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x01
-name = "unk1"
-meaning = "Possibly the puzzle picture index, per the TU summary; not confirmed."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x02
-name = "unk2"
-meaning = "Not explained by the excerpt."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x03
-name = "unk3"
-meaning = "Not explained by the excerpt."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x04
-name = "unk4"
-meaning = "32-bit signed value; possibly the challenge time limit, per the TU summary; not confirmed."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x08
-name = "unk8"
-meaning = "Byte; possibly part of the opening cutscene data, not confirmed."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x09
-name = "unk9"
-meaning = "Byte; possibly part of the opening cutscene data, not confirmed."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x0A
-name = "unkA"
-meaning = "Byte; possibly part of the door data, not confirmed."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x0B
-name = "unkB"
-meaning = "Byte; possibly part of the door data, not confirmed."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x0C
-name = "unkC"
-meaning = "32-bit signed value not explained by the excerpt."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x10
-name = "unk10"
-meaning = "Byte not explained by the excerpt."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x11
-name = "unk11"
-meaning = "Byte not explained by the excerpt."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x12
-name = "unk12"
-meaning = "Byte not explained by the excerpt."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x13
-name = "unk13"
-meaning = "Byte not explained by the excerpt."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x14
-name = "unk14"
-meaning = "16-bit value not explained by the excerpt."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type.field]]
-offset = 0x16
-name = "unk16"
-meaning = "16-bit value not explained by the excerpt."
-confidence = "medium"
-evidence = "agent pass S3b, from the usages"
-
-[[type]]
 name = "MoleActorState"
 naming = "provisional"
 module = "bt_game::actors::npc::jamjars"
@@ -34550,7 +34427,7 @@ size = 0x18
 origin = ["include/su/jiggy.h:JiggyData"]
 source = "porter"
 confidence = "medium"
-summary = "T1. One row of the world table (`D_808008E0_sujiggy`, eleven rows): the jiggy cost, the hidden picture and cutscene values, the challenge fields and the door data. The catalogue's provisional `WorldUnlockEntry` names the same record."
+summary = "T1. One row of the world table (`D_808008E0_sujiggy`, eleven rows): the jiggy cost, the hidden picture and cutscene values, the challenge fields and the door data."
 
 [[type.field]]
 offset = 0x00

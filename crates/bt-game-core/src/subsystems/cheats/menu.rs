@@ -60,8 +60,6 @@ use bt_render::gfx::display_list::DisplayList;
 /// The podium's actor id.
 pub const CHEAT_MENU: ActorId = ActorId(0x18A);
 
-/// The option menu's message to its owner (`gcnewoption_entrypoint_35`): the row and the event in the argument.
-const OPTION_EVENT: Message = Message(0x20);
 /// The block of the actor that holds the menu.
 const MENU_BLOCK: i16 = 0;
 /// The cheats the menu knows: the ids 1 to 12.
@@ -311,7 +309,7 @@ pub fn on_message<W: MenuBounds>(
             world.start_state(actor, CheatMenuState::Waiting);
             stop_pod_camera(world, actor);
         }
-        OPTION_EVENT => {
+        Message::OPTION_EVENT => {
             let menu = world.reply_menu();
             on_menu_event(
                 world,

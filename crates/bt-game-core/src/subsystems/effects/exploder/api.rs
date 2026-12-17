@@ -23,7 +23,6 @@
 
 use super::ExploderBounds;
 use super::kind::{DustKind, EXPLODER, ExploderLocal, ExploderOptions};
-use super::messages::{ASK_MODEL, EXPLODED};
 use super::pieces::{
     apply_options, mark_model_options, pieces_from_pose, pieces_from_skeleton, set_defaults,
     throw_pieces,
@@ -32,6 +31,7 @@ use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::deferred::{
     DeferredHook, float_word, marker_word, word_float, word_marker,
 };
+use crate::actors::framework::messages::Message;
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::vec3::{ShortVec3, Vec3, short_to_float};
 
@@ -197,7 +197,7 @@ pub fn explode_later<W: ExploderBounds>(world: &mut W, words: &[u32]) {
         pieces_from_skeleton(world, actor, &centre, options);
     }
     world.set_reply_marker(actor);
-    world.send_message(source, EXPLODED, i32::from(model));
+    world.send_message(source, Message::EXPLODED, i32::from(model));
     throw_pieces(world, actor);
     apply_options(world, actor, Some(source), options);
 }
@@ -242,7 +242,7 @@ pub fn explode_model_later<W: ExploderBounds>(world: &mut W, words: &[u32]) {
     .write(world.actors_mut().get_mut(actor));
     if let Some(source) = source {
         world.set_reply_marker(actor);
-        if world.send_message(source, ASK_MODEL, id) > 0 {
+        if world.send_message(source, Message::ASK_MODEL, id) > 0 {
             let centre = world.reply_vector();
             ExploderLocal { centre }.write(world.actors_mut().get_mut(actor));
         }
@@ -273,7 +273,7 @@ pub fn explode_model_later<W: ExploderBounds>(world: &mut W, words: &[u32]) {
     }
     if let Some(source) = source {
         world.set_reply_marker(actor);
-        world.send_message(source, EXPLODED, id as u16 as i32);
+        world.send_message(source, Message::EXPLODED, id as u16 as i32);
     }
     throw_pieces(world, actor);
     apply_options(world, actor, source, options);

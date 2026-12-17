@@ -88,9 +88,6 @@ pub const LEVEL_12_DROP: ActorId = ActorId(0x196);
 
 /// The size of the record in data block 2.
 const RECORD_BYTES: u32 = 0x34;
-/// The message an object that fell out of the world is sent (5b-1's `FELL_OUT`); an answer above zero
-/// means it stopped itself.
-const FELL_OUT: Message = Message(0x4D);
 /// The seconds an object is young: below them it does not touch the world (with
 /// [`BounceFlags::GRACE`]) and is not ready.
 const GRACE_SECONDS: f32 = 1.2;
@@ -688,7 +685,7 @@ pub fn update_bounce<W: BounceEnv>(world: &mut W, actor: ActorIndex) {
     }
     let floor = world.map_floor_level();
     if world.actors().get(actor).position.y < floor - FALL_LIMIT {
-        if world.deliver_message(actor, FELL_OUT, 0) > 0 {
+        if world.deliver_message(actor, Message::FELL_OUT, 0) > 0 {
             stop_bounce(world, actor);
         } else {
             world.framework_mut().mark_for_deletion(actor);

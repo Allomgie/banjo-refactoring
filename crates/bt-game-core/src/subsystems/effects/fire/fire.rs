@@ -3,7 +3,7 @@
 //! [`super::limiter`].
 
 use super::limiter::LIMITER_ID;
-use super::{FireBounds, FireFlags, FireFlame, RELOAD, age_flames, halfword, unsigned_halfword};
+use super::{FireBounds, FireFlags, FireFlame, age_flames, halfword, unsigned_halfword};
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::kind::{ActorId, ActorInfo};
 use crate::actors::framework::messages::Message;
@@ -233,7 +233,7 @@ pub fn fire_on_message<W: FireBounds>(
     message: Message,
     _argument: i32,
 ) -> i32 {
-    if message != RELOAD {
+    if message != Message::ACTIVATED {
         return 0;
     }
     let mut link = world.fire_state(actor).limiter;

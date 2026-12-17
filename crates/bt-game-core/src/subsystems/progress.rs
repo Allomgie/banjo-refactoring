@@ -769,9 +769,6 @@ const FIRST_USE_JINGLE_TRACK: i32 = 0xE;
 /// the one case that clears the flag of the music).
 const SILENT_FIRST_USE: AbilityId = AbilityId(0x42);
 
-/// The message that tells the actors an ability has been learned.
-const ABILITY_LEARNED: Message = Message(0x1A);
-
 /// F1 \[fixed\]. Unless the ability has been used, plays the first-use
 /// jingle (music track 0xE, started only if the music is free; not for the
 /// ability 0x42) and marks the ability used. The original's debug call is
@@ -797,7 +794,7 @@ pub fn learn_ability_announced<W: ProgressState + FrameworkWorld>(
 ) {
     world.progress_mut().set_ability_learned(ability, learned);
     if learned != 0 {
-        world.broadcast_message(ABILITY_LEARNED, ability.0);
+        world.broadcast_message(Message::ABILITY_LEARNED, ability.0);
     }
 }
 

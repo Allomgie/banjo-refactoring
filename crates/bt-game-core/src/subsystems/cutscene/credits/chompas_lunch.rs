@@ -46,8 +46,6 @@ const PITCH_SPREAD: f32 = 0.02;
 const BITING: u32 = 1;
 const CHEWING: u32 = 2;
 const DONE: u32 = 3;
-/// The message that draws the actor (the draw's preparation).
-const DRAW_MESSAGE: Message = Message(0x1F);
 /// The message that removes the actor.
 const REMOVE_MESSAGE: Message = Message(0xBC);
 /// The part selectors the draw sets.
@@ -216,7 +214,7 @@ pub fn lunch_on_message<W: LunchBounds>(
     _argument: i32,
 ) -> bool {
     match message {
-        DRAW_MESSAGE => apply_variant(world, actor),
+        Message::PRE_DRAW => apply_variant(world, actor),
         REMOVE_MESSAGE => world.remove_actor(actor),
         _ => return false,
     }

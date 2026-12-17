@@ -142,7 +142,6 @@ const BEAM_CAMERA: (i32, i32) = (0, 0x2900);
 /// The messages the actor handles.
 const ASK_TO_CAST: Message = Message(0x4B);
 const CANCEL: Message = Message(0xB);
-const BEAM_MESSAGE: Message = Message(0x49);
 /// The message argument of the pad's cancel and of the beam.
 const CANCEL_ARGUMENT: i32 = HEAL_PAD;
 const BEAM_ARGUMENT: i32 = 0x71;
@@ -451,7 +450,7 @@ pub fn heal_on_message<W: HealBounds>(
                 ANSWER_OTHER_CANCEL
             }
         }
-        BEAM_MESSAGE => {
+        Message::MAP_LOADED => {
             if argument == BEAM_ARGUMENT {
                 set_heal_phase(world, actor, HealPhase::BEAM);
                 ANSWER_HANDLED

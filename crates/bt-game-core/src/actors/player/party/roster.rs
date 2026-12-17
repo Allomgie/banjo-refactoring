@@ -289,7 +289,9 @@ const CLOCKWORK_OUT: InterruptId = InterruptId(0x1F);
 const EVERY_PLAYER: InterruptId = InterruptId(0x99);
 /// The actors of this id are told when the clockwork Kazooie is recalled (`func_800F4FC4`).
 const CLOCKWORK_ACTORS: i32 = 0x15E;
-/// The message they get.
+/// The message they get. It has the value of [`Message::OWNER_GONE`] but stays a local constant:
+/// the argument differs (0 here, the player's slot there) and the receiver (the clockwork Kazooie's
+/// actor) is not verified to be the one that message names.
 const CLOCKWORK_RECALLED: Message = Message(0x2C);
 /// The party's mode "split up" (`func_800F73C4` compares the byte with 2).
 const SPLIT_UP: PartyMode = PartyMode(2);

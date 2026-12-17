@@ -49,7 +49,6 @@ use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::messages::Message;
 use crate::actors::framework::world::ActorWorld;
 use crate::actors::player::PlayerSlot;
-use crate::subsystems::effects::exploder::messages::DRAW_NOW;
 use crate::world::manager::MapId;
 use crate::world::transit::map_exits::CK_CAULDRON_KEEP_HAG_1;
 use bt_core::math::scalar::remap_clamped;
@@ -336,7 +335,7 @@ fn draw_companion<W: FogWorld>(world: &mut W, gfx: &mut DisplayList) -> i32 {
         if let Some(companion) = world.first_of_id(CANARY_CAVE_COMPANION) {
             let marker = world.actors().get(companion).marker;
             world.set_message_pointer(gfx);
-            world.send_to_marker(marker, DRAW_NOW, 0);
+            world.send_to_marker(marker, Message::DRAW_NOW, 0);
         }
         1
     } else if map == CHEESE_WEDGE || map == CLINKERS_CAVERN {

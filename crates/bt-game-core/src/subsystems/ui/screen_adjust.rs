@@ -28,8 +28,6 @@ use bt_render::gfx::display_list::DisplayList;
 
 /// The kind's actor id.
 pub const SCREEN_ADJUST_ACTOR: ActorId = ActorId(0x1E8);
-/// The message that asks the actor to reload the settings' offset.
-pub const RELOAD_OFFSET: Message = Message(0x95);
 /// The stick's dead zone: an axis at or below it does not move the picture.
 const DEAD_ZONE: f32 = 0.05;
 /// Pixels per second at full stick.
@@ -172,7 +170,7 @@ pub fn on_message<W: ScreenAdjustBounds>(
     message: Message,
     _argument: i32,
 ) -> i32 {
-    if message != RELOAD_OFFSET {
+    if message != Message::ACTIVATED {
         return 0;
     }
     let (x, y) = world.screen_offset();
