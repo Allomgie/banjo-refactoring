@@ -24,9 +24,9 @@
 //! - `bstaxi_entrypoint_0`, `_7`, `_19` and `_23` are one item, [`leave_taxi_pack_session`].
 //! - The matching artefacts (`| 0` in [`taxi_button_state`], the masked zero of `_12`) are not
 //!   ported; the pick-up's pad local and the idle's extra temporaries neither.
-//! - The ROM records (the three drop sound scripts, the hover's particle script) are
-//!   [`TaxiPackTables`], reached through [`TaxiPackTablesWorld`]; the plan's `SoloStateTables` is not
-//!   on main (the bill drill and Kazooie do the same). No value of them is written here.
+//! - The ROM records (the three drop sound scripts, the hover's particle script) are fields of
+//!   [`SoloStateTables`](super::solo_tables::SoloStateTables), reached through
+//!   [`SoloStateTablesWorld`]. No value of them is written here.
 //! - A hover time from interrupt 0x6E of 2^31 or more (or a NaN) stops the console at the
 //!   conversion of the HUD counter (O9): the port's `truncate_to_i32` panics.
 //! - The pick-up hands the passenger of word 1 on as it is, also when there is none (the original
@@ -34,6 +34,7 @@
 
 use super::beak_barge::AttackServices;
 use super::kazooie::hook_of;
+use super::solo_tables::SoloStateTablesWorld;
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::world::SoundScriptRef;
 use crate::actors::player::input::stick::StickZone;
@@ -156,22 +157,6 @@ impl TaxiPickUpStep {
             _ => return None,
         })
     }
-}
-
-/// The ROM records of the overlay (initialised data of `bs/taxi.c`).
-#[derive(Clone, Debug, PartialEq)]
-pub struct TaxiPackTables {
-    /// `D_808020D0_bstaxi`, `D_808020F0_bstaxi`, `D_80802110_bstaxi`: the drop-off's three sound
-    /// scripts.
-    pub drop_sounds: [SoundScriptRef; 3],
-    /// `D_80802140_bstaxi`: the hover's particle script.
-    pub hover_particles: [i16; 36],
-}
-
-/// The world's taxi pack tables.
-pub trait TaxiPackTablesWorld {
-    /// The tables read from the overlay's data.
-    fn taxi_pack_tables(&self) -> &TaxiPackTables;
 }
 
 /// What the taxi pack states ask of other owners' code besides [`AttackServices`]: one method per
@@ -305,12 +290,12 @@ pub trait TaxiPackServices {
 
 /// The bound of the taxi pack's functions.
 pub trait TaxiPackBounds:
-    PlayersState + AttackServices + TaxiPackServices + TaxiPackTablesWorld
+    PlayersState + AttackServices + TaxiPackServices + SoloStateTablesWorld
 {
 }
 
 impl<W> TaxiPackBounds for W where
-    W: PlayersState + AttackServices + TaxiPackServices + TaxiPackTablesWorld
+    W: PlayersState + AttackServices + TaxiPackServices + SoloStateTablesWorld
 {
 }
 
@@ -513,7 +498,7 @@ pub fn taxi_pack_drop_off_update<W: TaxiPackBounds>(world: &mut W, player: Playe
     if world.player(player).animation.is_at(0.0161) {
         open_backpack(world, player);
     }
-    let sounds = world.taxi_pack_tables().drop_sounds;
+    let sounds = world.solo_state_tables().taxi_drop_sounds;
     for (frame, script) in [0.33, 0.435, 0.545].into_iter().zip(sounds) {
         if world.player(player).animation.is_at(frame) {
             world.start_sound_script(player, script);
@@ -654,7 +639,7 @@ pub fn taxi_pack_hover_update<W: TaxiPackBounds>(world: &mut W, player: PlayerSl
     if world.frame_masked(1) != 0 {
         let emitter = world.slot_emitter(0x1C);
         let point = world.object_position(player);
-        let script = world.taxi_pack_tables().hover_particles;
+        let script = world.solo_state_tables().taxi_hover_particles;
         world.run_particle_script(emitter, &point, 1.0, &script);
         world.spawn_particles(emitter, 1);
     }
@@ -1384,6 +1369,7 @@ pub fn taxi_pack_idle_hook<W: TaxiPackBounds>(script: StateScript) -> StateHook<
 mod tests {
     use super::*;
     use crate::actors::player::states::beak_barge::probe::{AttackProbe, SLOT};
+    use crate::actors::player::states::solo_tables::SoloStateTables;
     use crate::actors::player::{StateRow, StateTraits};
     use bt_core::math::trig::{SINE_TABLE_LEN, SineTable};
     use std::cell::RefCell;
@@ -1402,14 +1388,15 @@ mod tests {
         ANSWERS.with(|answers| answers.borrow().get(key).copied().unwrap_or(0.0))
     }
 
-    static TABLES: TaxiPackTables = TaxiPackTables {
-        drop_sounds: [SoundScriptRef(1), SoundScriptRef(2), SoundScriptRef(3)],
-        hover_particles: [7; 36],
-    };
+    static TABLES: std::sync::OnceLock<SoloStateTables> = std::sync::OnceLock::new();
 
-    impl TaxiPackTablesWorld for AttackProbe {
-        fn taxi_pack_tables(&self) -> &TaxiPackTables {
-            &TABLES
+    impl SoloStateTablesWorld for AttackProbe {
+        fn solo_state_tables(&self) -> &SoloStateTables {
+            TABLES.get_or_init(|| SoloStateTables {
+                taxi_drop_sounds: [SoundScriptRef(1), SoundScriptRef(2), SoundScriptRef(3)],
+                taxi_hover_particles: [7; 36],
+                ..SoloStateTables::default()
+            })
         }
     }
 

@@ -37,6 +37,7 @@ pub mod rest;
 pub mod ride;
 pub mod shock_jump;
 pub mod silo_wait;
+pub mod solo_tables;
 pub mod splat;
 pub mod split_up;
 pub mod stand;

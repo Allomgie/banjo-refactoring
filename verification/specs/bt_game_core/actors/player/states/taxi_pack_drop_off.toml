@@ -335,6 +335,186 @@ fields = [
   { offset = 0x16c, type = "f32", name = "hover_time", range = [0.0, 20.0], special = [0.0, 0.0001, 1.0, 5.0, 2147483520.0, 2147483648.0, -1.0] },
 ]
 
+[[rom]]
+name = "hover_0"
+global = "D_80802140_bstaxi"
+type = "i16"
+
+[[rom]]
+name = "hover_1"
+global = "D_80802140_bstaxi+2"
+type = "i16"
+
+[[rom]]
+name = "hover_2"
+global = "D_80802140_bstaxi+4"
+type = "i16"
+
+[[rom]]
+name = "hover_3"
+global = "D_80802140_bstaxi+6"
+type = "i16"
+
+[[rom]]
+name = "hover_4"
+global = "D_80802140_bstaxi+8"
+type = "i16"
+
+[[rom]]
+name = "hover_5"
+global = "D_80802140_bstaxi+10"
+type = "i16"
+
+[[rom]]
+name = "hover_6"
+global = "D_80802140_bstaxi+12"
+type = "i16"
+
+[[rom]]
+name = "hover_7"
+global = "D_80802140_bstaxi+14"
+type = "i16"
+
+[[rom]]
+name = "hover_8"
+global = "D_80802140_bstaxi+16"
+type = "i16"
+
+[[rom]]
+name = "hover_9"
+global = "D_80802140_bstaxi+18"
+type = "i16"
+
+[[rom]]
+name = "hover_10"
+global = "D_80802140_bstaxi+20"
+type = "i16"
+
+[[rom]]
+name = "hover_11"
+global = "D_80802140_bstaxi+22"
+type = "i16"
+
+[[rom]]
+name = "hover_12"
+global = "D_80802140_bstaxi+24"
+type = "i16"
+
+[[rom]]
+name = "hover_13"
+global = "D_80802140_bstaxi+26"
+type = "i16"
+
+[[rom]]
+name = "hover_14"
+global = "D_80802140_bstaxi+28"
+type = "i16"
+
+[[rom]]
+name = "hover_15"
+global = "D_80802140_bstaxi+30"
+type = "i16"
+
+[[rom]]
+name = "hover_16"
+global = "D_80802140_bstaxi+32"
+type = "i16"
+
+[[rom]]
+name = "hover_17"
+global = "D_80802140_bstaxi+34"
+type = "i16"
+
+[[rom]]
+name = "hover_18"
+global = "D_80802140_bstaxi+36"
+type = "i16"
+
+[[rom]]
+name = "hover_19"
+global = "D_80802140_bstaxi+38"
+type = "i16"
+
+[[rom]]
+name = "hover_20"
+global = "D_80802140_bstaxi+40"
+type = "i16"
+
+[[rom]]
+name = "hover_21"
+global = "D_80802140_bstaxi+42"
+type = "i16"
+
+[[rom]]
+name = "hover_22"
+global = "D_80802140_bstaxi+44"
+type = "i16"
+
+[[rom]]
+name = "hover_23"
+global = "D_80802140_bstaxi+46"
+type = "i16"
+
+[[rom]]
+name = "hover_24"
+global = "D_80802140_bstaxi+48"
+type = "i16"
+
+[[rom]]
+name = "hover_25"
+global = "D_80802140_bstaxi+50"
+type = "i16"
+
+[[rom]]
+name = "hover_26"
+global = "D_80802140_bstaxi+52"
+type = "i16"
+
+[[rom]]
+name = "hover_27"
+global = "D_80802140_bstaxi+54"
+type = "i16"
+
+[[rom]]
+name = "hover_28"
+global = "D_80802140_bstaxi+56"
+type = "i16"
+
+[[rom]]
+name = "hover_29"
+global = "D_80802140_bstaxi+58"
+type = "i16"
+
+[[rom]]
+name = "hover_30"
+global = "D_80802140_bstaxi+60"
+type = "i16"
+
+[[rom]]
+name = "hover_31"
+global = "D_80802140_bstaxi+62"
+type = "i16"
+
+[[rom]]
+name = "hover_32"
+global = "D_80802140_bstaxi+64"
+type = "i16"
+
+[[rom]]
+name = "hover_33"
+global = "D_80802140_bstaxi+66"
+type = "i16"
+
+[[rom]]
+name = "hover_34"
+global = "D_80802140_bstaxi+68"
+type = "i16"
+
+[[rom]]
+name = "hover_35"
+global = "D_80802140_bstaxi+70"
+type = "i16"
+
 [[function]]
 original = "bstaxi_entrypoint_2"
 rust = "taxi_pack_drop_off_exit"

@@ -3003,8 +3003,13 @@ verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::states::kazooie::idle"
-functions = "all"
+functions = ["func_80800000_bskazstill", "func_80800030_bskazstill", "bskazstill_entrypoint_0", "bskazstill_entrypoint_1", "bskazstill_entrypoint_2", "bskazstill_entrypoint_3", "bskazstill_entrypoint_4", "func_808001A4_bskazstill", "bskazstill_entrypoint_5", "bskazstill_entrypoint_6", "bskazstill_entrypoint_7", "bskazstill_entrypoint_8", "func_80800758_bskazstill", "func_80800780_bskazstill", "func_808007A8_bskazstill", "bskazstill_entrypoint_9", "func_808007DC_bskazstill", "func_80800804_bskazstill", "func_8080082C_bskazstill", "bskazstill_entrypoint_10"]
 what = "Kazooie idle, landing, drone and rest states plus the shared standing-transition function"
+
+[[tu.target]]
+module = "bt_game::actors::player::states::solo_tables"
+functions = []
+what = "The solo states' ROM tables (T3: Kazooie's fidgets, the snooze, taxi, torpedo, shock and wing-whack data), shared; follow-up N3"
 
 [[tu]]
 path = "overlays/bs/kaz/stilt.c"

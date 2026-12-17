@@ -14,9 +14,8 @@ use crate::actors::player::appearance::face::BlinkSequence;
 use crate::actors::player::input::{Intent, MoveCheck};
 use crate::actors::player::state_machine::DroneRequest;
 use crate::actors::player::states::kazooie::swim::KazooieSwimServices;
-use crate::actors::player::states::kazooie::{
-    KazooieMovesWorld, KazooieServices, KazooieTables, KazooieTablesWorld,
-};
+use crate::actors::player::states::kazooie::{KazooieMovesWorld, KazooieServices};
+use crate::actors::player::states::solo_tables::{SoloStateTables, SoloStateTablesWorld};
 use crate::actors::player::{
     AbilityId, Player, PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, Players,
     PlayersState, ShoesMode, TurnMode, YawUpdateMode,
@@ -133,8 +132,8 @@ impl PlayersState for SwimWorld {
     }
 }
 
-impl KazooieTablesWorld for SwimWorld {
-    fn kazooie_tables(&self) -> &KazooieTables {
+impl SoloStateTablesWorld for SwimWorld {
+    fn solo_state_tables(&self) -> &SoloStateTables {
         unreachable!()
     }
 }

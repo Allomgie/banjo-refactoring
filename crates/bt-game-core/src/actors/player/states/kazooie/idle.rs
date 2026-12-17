@@ -6,8 +6,11 @@
 //! Equivalence decisions:
 //! - The idle's four scratch words are views: the mode (word 0, [`IdleMode`]), the fidget cursor
 //!   (word 1), the turning flag (word 2) and the shoes mode its animation is for (word 3).
-//! - The fidget cycle's order is ROM content ([`KazooieTables::fidgets`](super::KazooieTables),
-//!   four bytes read through [`super::KazooieTablesWorld`]); the cursor wraps at 4.
+//! - The fidget cycle's order is ROM content ([`SoloStateTables::kazooie_fidgets`], four bytes
+//!   read through [`SoloStateTablesWorld`]); the cursor wraps at 4.
+//!
+//! [`SoloStateTables::kazooie_fidgets`]: super::super::solo_tables::SoloStateTables::kazooie_fidgets
+//! [`SoloStateTablesWorld`]: super::super::solo_tables::SoloStateTablesWorld
 //! - `bskazstill_entrypoint_4` lacks its `return` in the C; the assembly leaves the callee's result
 //!   in place, so it and `func_808001A4_bskazstill` are one function, [`kazooie_stand_next_state`]
 //!   (F24, both aliases).
@@ -57,7 +60,7 @@ pub fn next_fidget<W: KazooieBounds>(world: &mut W, player: PlayerSlot) -> IdleM
         set_scratch_word(world, player, FIDGET_CURSOR, 0);
     }
     let cursor = scratch_word(world, player, FIDGET_CURSOR);
-    let mode = world.kazooie_tables().fidgets[cursor as usize];
+    let mode = world.solo_state_tables().kazooie_fidgets[cursor as usize];
     set_scratch_word(world, player, FIDGET_CURSOR, cursor + 1);
     IdleMode(u32::from(mode))
 }

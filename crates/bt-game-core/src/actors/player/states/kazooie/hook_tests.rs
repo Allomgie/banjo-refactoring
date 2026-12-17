@@ -26,6 +26,7 @@ use crate::actors::player::abilities::talon_torpedo::TorpedoWorld;
 use crate::actors::player::collision::CollisionMode;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::answers::HitOrigin;
+use crate::actors::player::states::solo_tables::{SoloStateTables, SoloStateTablesWorld};
 use crate::actors::player::{DuoState, FirstPersonMode, PartyMode};
 use crate::actors::player::{InterruptId, InterruptReply, PlayersState as _};
 use crate::actors::player::{Player, Players, PlayersState};
@@ -106,9 +107,10 @@ impl PlayersState for TestWorld {
     }
 }
 
-impl KazooieTablesWorld for TestWorld {
-    fn kazooie_tables(&self) -> &KazooieTables {
-        unreachable!()
+impl SoloStateTablesWorld for TestWorld {
+    fn solo_state_tables(&self) -> &SoloStateTables {
+        static TABLES: std::sync::OnceLock<SoloStateTables> = std::sync::OnceLock::new();
+        TABLES.get_or_init(SoloStateTables::default)
     }
 }
 
@@ -402,7 +404,7 @@ impl KazooieMovesServices for TestWorld {
     fn model_point(&mut self, _player: PlayerSlot) -> Vec3 {
         unreachable!()
     }
-    fn spawn_shock_sparks(&mut self, _point: &Vec3) {
+    fn spawn_shock_sparks(&mut self, _point: &Vec3, _script: &[i32]) {
         unreachable!()
     }
     fn frame_number(&mut self) -> i32 {
@@ -498,13 +500,10 @@ impl KazooieMovesServices for TestWorld {
     fn set_emitter_asset(&mut self, _emitter: EmitterId, _asset: u16) {
         unreachable!()
     }
-    fn run_wing_trail_script(&mut self, _emitter: EmitterId, _point: &Vec3) {
+    fn run_wing_trail_script(&mut self, _emitter: EmitterId, _point: &Vec3, _script: &[i32]) {
         unreachable!()
     }
     fn bone_position(&mut self, _player: PlayerSlot, _bone: i32) -> Vec3 {
-        unreachable!()
-    }
-    fn wing_whack_speed(&mut self, _time: f32) -> f32 {
         unreachable!()
     }
 }
@@ -907,11 +906,22 @@ impl TalonTorpedoServices for TestWorld {
         self.log.push("bubbles".into());
         EmitterId::default()
     }
-    fn run_rejoin_script(&mut self, _emitter: EmitterId, _from: &Vec3, _to: &Vec3) -> EmitterId {
+    fn run_rejoin_script(
+        &mut self,
+        _emitter: EmitterId,
+        _from: &Vec3,
+        _to: &Vec3,
+        _script: &[i32],
+    ) -> EmitterId {
         self.log.push("rejoin_script".into());
         EmitterId::default()
     }
-    fn run_boost_script(&mut self, _emitter: EmitterId, _point: &Vec3, _which: usize) -> EmitterId {
+    fn run_boost_script(
+        &mut self,
+        _emitter: EmitterId,
+        _point: &Vec3,
+        _script: &[i32],
+    ) -> EmitterId {
         unreachable!()
     }
     fn hit_sphere_position(&mut self, _player: PlayerSlot) -> Vec3 {

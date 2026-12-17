@@ -197,13 +197,21 @@ pub trait TalonTorpedoServices {
         point: &Vec3,
         half_size: f32,
     ) -> EmitterId;
-    /// `func_800BABB8` with `D_80801770_bskaztorpedo` (a ROM table the concrete world names): the
-    /// burst of bubbles where the return ends.
-    fn run_rejoin_script(&mut self, emitter: EmitterId, from: &Vec3, to: &Vec3) -> EmitterId;
+    /// `func_800BABB8` with `D_80801770_bskaztorpedo`: the burst of bubbles where the return ends.
+    /// The script is the table's words
+    /// ([`SoloStateTables::torpedo_rejoin_particles`](super::super::solo_tables::SoloStateTables)).
+    fn run_rejoin_script(
+        &mut self,
+        emitter: EmitterId,
+        from: &Vec3,
+        to: &Vec3,
+        script: &[i32],
+    ) -> EmitterId;
     /// `func_800BABB8` with one of the boost's three scripts (`D_808017F4_bskaztorpedo`,
-    /// `D_80801824_bskaztorpedo`, `D_80801854_bskaztorpedo`, ROM tables the concrete world names;
-    /// `which` counts them 0 to 2).
-    fn run_boost_script(&mut self, emitter: EmitterId, point: &Vec3, which: usize) -> EmitterId;
+    /// `D_80801824_bskaztorpedo`, `D_80801854_bskaztorpedo`): one burst of the boost. The script is
+    /// the words of one row of
+    /// [`SoloStateTables::torpedo_boost_particles`](super::super::solo_tables::SoloStateTables).
+    fn run_boost_script(&mut self, emitter: EmitterId, point: &Vec3, script: &[i32]) -> EmitterId;
     /// `func_8009E154`. The position of the player's first hit sphere.
     fn hit_sphere_position(&mut self, player: PlayerSlot) -> Vec3;
     /// `_bareact_entrypoint_1` (the reaction table is ROM content). Selects the hit reaction of the
@@ -781,7 +789,8 @@ pub(super) fn rejoin_banjo<W: TalonTorpedoBounds>(world: &mut W, player: PlayerS
     let position = world.player(player).position();
     let below = Vec3::new(position.x, position.y - 50.0, position.z);
     let emitter = world.spawn_player_air_bubbles(player, &position, 80.0);
-    world.run_rejoin_script(emitter, &position, &below);
+    let script = world.solo_state_tables().torpedo_rejoin_particles;
+    world.run_rejoin_script(emitter, &position, &below, &script);
     world.mark_leaving(player);
     world.set_party_mode(PartyMode(1));
     let banjo = banjo_slot(world, "talon torpedo return: no Banjo");
@@ -818,9 +827,10 @@ pub fn talon_torpedo_return_hook<W: TalonTorpedoBounds>(script: StateScript) -> 
 pub fn boost_particles<W: TalonTorpedoBounds>(world: &mut W, player: PlayerSlot) {
     let point = world.hit_sphere_position(player);
     let emitter = world.slot_emitter(0x24);
-    let emitter = world.run_boost_script(emitter, &point, 0);
-    let emitter = world.run_boost_script(emitter, &point, 1);
-    world.run_boost_script(emitter, &point, 2);
+    let scripts = world.solo_state_tables().torpedo_boost_particles;
+    let emitter = world.run_boost_script(emitter, &point, &scripts[0]);
+    let emitter = world.run_boost_script(emitter, &point, &scripts[1]);
+    world.run_boost_script(emitter, &point, &scripts[2]);
 }
 
 /// The boost's exit (`func_8080123C_bskaztorpedo`).

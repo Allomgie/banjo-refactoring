@@ -12,9 +12,8 @@ use crate::actors::player::appearance::face::BlinkSequence;
 use crate::actors::player::input::MoveCheck;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::DroneRequest;
-use crate::actors::player::states::kazooie::{
-    KazooieMovesWorld, KazooieTables, KazooieTablesWorld,
-};
+use crate::actors::player::states::kazooie::KazooieMovesWorld;
+use crate::actors::player::states::solo_tables::{SoloStateTables, SoloStateTablesWorld};
 use crate::actors::player::{
     AbilityId, ControlLock, Player, Players, PlayersState, ShoesMode, StateClass, StateRow,
 };
@@ -82,8 +81,8 @@ impl PlayersState for GlideWorld {
     }
 }
 
-impl KazooieTablesWorld for GlideWorld {
-    fn kazooie_tables(&self) -> &KazooieTables {
+impl SoloStateTablesWorld for GlideWorld {
+    fn solo_state_tables(&self) -> &SoloStateTables {
         unreachable!()
     }
 }

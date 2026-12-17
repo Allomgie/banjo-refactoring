@@ -9,8 +9,10 @@
 //!   (its test always holds, plan C10).
 //! - The bounce's `frames() % -2 != 0` is written `% 2 != 0` (the same test for either sign).
 //! - The exit's `pivot_height` call is a getter whose result is not read: dropped (plan §10).
-//! - The sparks' script is a ROM table of the overlay: the concrete world supplies it
-//!   ([`spawn_shock_sparks`](super::die::KazooieMovesServices::spawn_shock_sparks)); no value of it is here.
+//! - The sparks' script is a ROM table of the overlay ([`SoloStateTables::shock_sparks`], handed to
+//!   [`spawn_shock_sparks`](super::die::KazooieMovesServices::spawn_shock_sparks)); no value of it is here.
+//!
+//! [`SoloStateTables::shock_sparks`]: super::super::solo_tables::SoloStateTables::shock_sparks
 //! - The state tables (`D_808007A4_bskazshock`, `D_808007B4_bskazshock`; the second has three
 //!   trailing zero words, padding) are the getters [`kazooie_shock_bounce_hook`] and
 //!   [`kazooie_shock_jump_hook`].
@@ -72,7 +74,8 @@ fn shock_source<W: KazooieMovesBounds>(world: &W, player: PlayerSlot) -> SourceI
 #[doc(alias = "bskazshock_entrypoint_0")]
 pub fn shock_sparks<W: KazooieMovesBounds>(world: &mut W, player: PlayerSlot) {
     let point = world.model_point(player);
-    world.spawn_shock_sparks(&point);
+    let script = world.solo_state_tables().shock_sparks;
+    world.spawn_shock_sparks(&point, &script);
 }
 
 /// The yaw the stick asks for, the speed of the walk and the horizontal velocity along the ideal:

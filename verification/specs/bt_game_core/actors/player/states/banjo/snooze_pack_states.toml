@@ -323,10 +323,40 @@ fields = [
   { offset = 0x15d, type = "u8", name = "inside", range = [0, 1], special = [0, 1, 2] },
 ]
 
+[[rom]]
+name = "crawl_curve_0"
+global = "D_80800A60_bsbansnooze"
+type = "f32"
+
+[[rom]]
+name = "crawl_curve_1"
+global = "D_80800A60_bsbansnooze+4"
+type = "f32"
+
+[[rom]]
+name = "crawl_curve_2"
+global = "D_80800A60_bsbansnooze+8"
+type = "f32"
+
+[[rom]]
+name = "crawl_curve_3"
+global = "D_80800A60_bsbansnooze+12"
+type = "f32"
+
+[[rom]]
+name = "crawl_curve_4"
+global = "D_80800A60_bsbansnooze+16"
+type = "f32"
+
+[[rom]]
+name = "crawl_curve_5"
+global = "D_80800A60_bsbansnooze+20"
+type = "f32"
+
 [[function]]
 original = "func_808001FC_bsbansnooze"
 rust = "snooze_pack_enter_enter"
-allow = ["anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setSubrange", "anctrl_start", "baanim_playForDuration_onceSmooth", "baphysics_set_target_horizontal_velocity", "func_8008AFCC", "func_8008B188", "func_8008B1C8", "func_8008B2E8", "func_8008C0AC", "func_8008C0C0", "func_8008C0C8", "func_8008C1B8", "func_8008C1C0", "func_8008C1E4", "func_8008C270", "func_800E6A00"]
+allow = ["anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setSubrange", "anctrl_start", "baanim_playForDuration_onceSmooth", "baphysics_set_target_horizontal_velocity", "func_8008AFCC", "func_8008B188", "func_8008B1C8", "func_8008B2E8", "func_8008C0AC", "func_8008C0C0", "func_8008C0C8", "func_8008C1B8", "func_8008C1C0", "func_8008C1E4", "func_8008C270", "func_800E6A00", "func_800F3780", "func_800F10B4"]
 inputs = [
   { name = "player", type = "SnoozePlayer*" },
 ]
@@ -339,7 +369,7 @@ stubs = [
 [[function]]
 original = "func_80800278_bsbansnooze"
 rust = "snooze_pack_enter_update"
-allow = ["__bastick_zoneCopy", "aligned4_memcpy", "anctrl_getAnimTimer", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "baanim_getAnimCtrlPtr", "baanim_isAt", "baanim_isStopped", "bastick_pushZone", "bastick_setZoneMax", "func_8008C0C8", "func_8009CBDC", "func_8009E77C", "func_80800098_bsbansnooze"]
+allow = ["__bastick_zoneCopy", "aligned4_memcpy", "anctrl_getAnimTimer", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "baanim_getAnimCtrlPtr", "baanim_isAt", "baanim_isStopped", "bastick_pushZone", "bastick_setZoneMax", "func_8008C0C8", "func_8009CBDC", "func_8009E77C", "func_80800098_bsbansnooze", "func_800F3780", "func_800F10B4"]
 inputs = [
   { name = "player", type = "SnoozePlayer*" },
 ]
@@ -357,7 +387,7 @@ stubs = [
 [[function]]
 original = "func_8080039C_bsbansnooze"
 rust = "snooze_pack_leave_enter"
-allow = ["__bastick_zoneCopy", "aligned4_memcpy", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setSubrange", "anctrl_start", "baanim_playForDuration_onceSmooth", "baphysics_set_target_horizontal_velocity", "bastick_pushZone", "bastick_setZoneMax", "func_8008AFCC", "func_8008B188", "func_8008B1C8", "func_8008B2E8", "func_8008C0AC", "func_8008C0C0", "func_8008C0C8", "func_8008C1B8", "func_8008C1C0", "func_8008C1E4", "func_8008C270", "func_8009CBDC", "func_8009E77C", "func_800E6A00", "func_80800098_bsbansnooze"]
+allow = ["__bastick_zoneCopy", "aligned4_memcpy", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setSubrange", "anctrl_start", "baanim_playForDuration_onceSmooth", "baphysics_set_target_horizontal_velocity", "bastick_pushZone", "bastick_setZoneMax", "func_8008AFCC", "func_8008B188", "func_8008B1C8", "func_8008B2E8", "func_8008C0AC", "func_8008C0C0", "func_8008C0C8", "func_8008C1B8", "func_8008C1C0", "func_8008C1E4", "func_8008C270", "func_8009CBDC", "func_8009E77C", "func_800E6A00", "func_80800098_bsbansnooze", "func_800F3780", "func_800F10B4"]
 inputs = [
   { name = "player", type = "SnoozePlayer*" },
 ]
@@ -373,7 +403,7 @@ stubs = [
 [[function]]
 original = "func_80800414_bsbansnooze"
 rust = "snooze_pack_leave_update"
-allow = ["anctrl_getAnimTimer", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "baanim_getAnimCtrlPtr", "baanim_isAt", "baanim_isStopped", "func_8008C0C8"]
+allow = ["anctrl_getAnimTimer", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "baanim_getAnimCtrlPtr", "baanim_isAt", "baanim_isStopped", "func_8008C0C8", "func_800F3780", "func_800F10B4"]
 inputs = [
   { name = "player", type = "SnoozePlayer*" },
 ]
@@ -387,7 +417,7 @@ stubs = [
 [[function]]
 original = "func_808004E0_bsbansnooze"
 rust = "snooze_pack_crawl_enter"
-allow = ["__bastick_zoneCopy", "aligned4_memcpy", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setSubrange", "anctrl_start", "baanim_playForDuration_loopSmooth", "baanim_setDurationRange", "bastick_pushZone", "bastick_setZoneMax", "func_8008AFCC", "func_8008B188", "func_8008B1C8", "func_8008B2E8", "func_8008C0AC", "func_8008C0C0", "func_8008C0C8", "func_8008C1B8", "func_8008C1C0", "func_8008C1E4", "func_8008C270", "func_8008C9F0", "func_8008CA30", "func_8009CBDC", "func_8009E77C", "func_800E6A00", "func_80800098_bsbansnooze", "yaw_setVelocityBounded"]
+allow = ["__bastick_zoneCopy", "aligned4_memcpy", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setSubrange", "anctrl_start", "baanim_playForDuration_loopSmooth", "baanim_setDurationRange", "bastick_pushZone", "bastick_setZoneMax", "func_8008AFCC", "func_8008B188", "func_8008B1C8", "func_8008B2E8", "func_8008C0AC", "func_8008C0C0", "func_8008C0C8", "func_8008C1B8", "func_8008C1C0", "func_8008C1E4", "func_8008C270", "func_8008C9F0", "func_8008CA30", "func_8009CBDC", "func_8009E77C", "func_800E6A00", "func_80800098_bsbansnooze", "yaw_setVelocityBounded", "func_800F3780", "func_800F10B4"]
 inputs = [
   { name = "player", type = "SnoozePlayer*" },
 ]
@@ -402,21 +432,20 @@ stubs = [
 [[function]]
 original = "func_80800588_bsbansnooze"
 rust = "snooze_pack_crawl_update"
-allow = ["anctrl_getAnimTimer", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "baanim_getAnimCtrlPtr", "baanim_isAt", "baanim_isStopped", "baphysics_set_target_horizontal_velocity", "bastick_getZone", "bastick_getZonePosition", "func_8008C0C8", "func_8009BCD4", "func_800F1214", "func_80800128_bsbansnooze"]
+allow = ["anctrl_getAnimTimer", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "baanim_getAnimCtrlPtr", "baanim_isAt", "baanim_isStopped", "baphysics_set_target_horizontal_velocity", "bastick_getZone", "bastick_getZonePosition", "func_8008C0C8", "func_8009BCD4", "func_800F1214", "func_80800128_bsbansnooze", "func_800F3780", "func_800F10B4"]
 inputs = [
   { name = "player", type = "SnoozePlayer*" },
 ]
 stubs = [
   { callee = "bakey_released", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
   { callee = "bs_setState", args = ["ptr", "i32"] },
-  { callee = "func_800F3780", args = ["f32", "ptr", "i32"], returns = "f32", value = "random" },
   { callee = "player_inWater", args = ["ptr"], returns = "i32", value = "random_bool" },
 ]
 
 [[function]]
 original = "func_8080064C_bsbansnooze"
 rust = "snooze_pack_drone_exit"
-allow = ["__bastick_zoneCopy", "aligned4_memcpy", "bastick_popZone", "func_8009CBDC", "func_8009E74C", "func_80800000_bsbansnooze"]
+allow = ["__bastick_zoneCopy", "aligned4_memcpy", "bastick_popZone", "func_8009CBDC", "func_8009E74C", "func_80800000_bsbansnooze", "func_800F3780", "func_800F10B4"]
 inputs = [
   { name = "player", type = "SnoozePlayerPop*" },
 ]
@@ -432,7 +461,7 @@ stubs = [
 [[function]]
 original = "func_80800674_bsbansnooze"
 rust = "snooze_pack_drone_enter"
-allow = ["__bastick_zoneCopy", "aligned4_memcpy", "bastick_pushZone", "bastick_setZoneMax", "func_8009CBDC", "func_8009E77C", "func_80800098_bsbansnooze"]
+allow = ["__bastick_zoneCopy", "aligned4_memcpy", "bastick_pushZone", "bastick_setZoneMax", "func_8009CBDC", "func_8009E77C", "func_80800098_bsbansnooze", "func_800F3780", "func_800F10B4"]
 inputs = [
   { name = "player", type = "SnoozePlayer*" },
 ]
@@ -447,7 +476,7 @@ stubs = [
 [[function]]
 original = "func_8080069C_bsbansnooze"
 rust = "snooze_pack_drone_update"
-allow = []
+allow = ["func_800F3780", "func_800F10B4"]
 inputs = [
   { name = "player", type = "SnoozePlayer*" },
 ]
@@ -458,7 +487,7 @@ stubs = [
 [[function]]
 original = "func_808006D0_bsbansnooze"
 rust = "snooze_pack_rest_exit"
-allow = ["__bastick_zoneCopy", "aligned4_memcpy", "bastick_popZone", "func_8009CBDC", "func_8009E74C", "func_80800000_bsbansnooze"]
+allow = ["__bastick_zoneCopy", "aligned4_memcpy", "bastick_popZone", "func_8009CBDC", "func_8009E74C", "func_80800000_bsbansnooze", "func_800F3780", "func_800F10B4"]
 inputs = [
   { name = "player", type = "SnoozePlayerPop*" },
 ]
@@ -474,7 +503,7 @@ stubs = [
 [[function]]
 original = "func_808006F8_bsbansnooze"
 rust = "snooze_pack_rest_enter"
-allow = ["__bastick_zoneCopy", "aligned4_memcpy", "bastick_pushZone", "bastick_setZoneMax", "func_8009CBDC", "func_8009E77C", "func_80800098_bsbansnooze"]
+allow = ["__bastick_zoneCopy", "aligned4_memcpy", "bastick_pushZone", "bastick_setZoneMax", "func_8009CBDC", "func_8009E77C", "func_80800098_bsbansnooze", "func_800F3780", "func_800F10B4"]
 inputs = [
   { name = "player", type = "SnoozePlayer*" },
 ]
@@ -489,7 +518,7 @@ stubs = [
 [[function]]
 original = "func_80800720_bsbansnooze"
 rust = "snooze_pack_rest_update"
-allow = []
+allow = ["func_800F3780", "func_800F10B4"]
 inputs = [
   { name = "player", type = "SnoozePlayer*" },
 ]

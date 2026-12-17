@@ -96,9 +96,10 @@ pub trait KazooieMovesServices {
     fn play_effect(&mut self, player: PlayerSlot, sound: i32, pitch: f32);
     /// `func_80092C24`. The point of the model the sparks come from.
     fn model_point(&mut self, player: PlayerSlot) -> Vec3;
-    /// `func_800BBCB8` with the spark script of the shock spring pad (a ROM table of the
-    /// overlay: the concrete world names it): a spark particle at a point.
-    fn spawn_shock_sparks(&mut self, point: &Vec3);
+    /// `func_800BBCB8` with the spark script of the shock spring pad (`D_80800770_bskazshock`, the
+    /// words of [`SoloStateTables::shock_sparks`](super::super::solo_tables::SoloStateTables)): a
+    /// spark particle at a point.
+    fn spawn_shock_sparks(&mut self, point: &Vec3, script: &[i32]);
     /// `func_8001211C`. The frames counted so far.
     fn frame_number(&mut self) -> i32;
     /// `func_800C2E04`. Takes a sound source of the pool.
@@ -162,14 +163,12 @@ pub trait KazooieMovesServices {
     fn set_initial_rotation(&mut self, emitter: EmitterId, x: i16, y: i16, z: i16);
     /// `func_800BA670`. The asset the emitter's particles draw.
     fn set_emitter_asset(&mut self, emitter: EmitterId, asset: u16);
-    /// `func_800BABB8` with the wing trail's script (a ROM table of the overlay: the concrete
-    /// world names it): runs it on the emitter at a point.
-    fn run_wing_trail_script(&mut self, emitter: EmitterId, point: &Vec3);
+    /// `func_800BABB8` with the wing trail's script (`D_80800A80_bskazwingwhack`, the words of
+    /// [`SoloStateTables::wing_trail`](super::super::solo_tables::SoloStateTables)): runs it on the
+    /// emitter at a point.
+    fn run_wing_trail_script(&mut self, emitter: EmitterId, point: &Vec3, script: &[i32]);
     /// `func_800F3BD0`. The position of a bone of the player's model.
     fn bone_position(&mut self, player: PlayerSlot, bone: i32) -> Vec3;
-    /// `func_800F3780` over the ground wing whack's speed curve (a ROM table of the overlay: the
-    /// concrete world names it, 44 points): the speed at an animation time.
-    fn wing_whack_speed(&mut self, time: f32) -> f32;
 }
 
 /// The bound of the eight modules: the family's bound and the moves' services.

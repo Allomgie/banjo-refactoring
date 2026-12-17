@@ -10,9 +10,8 @@ use crate::actors::player::PlayersState;
 use crate::actors::player::appearance::face::BlinkSequence;
 use crate::actors::player::input::{Intent, MoveCheck};
 use crate::actors::player::state_machine::DroneRequest;
-use crate::actors::player::states::kazooie::{
-    KazooieMovesWorld, KazooieTables, KazooieTablesWorld,
-};
+use crate::actors::player::states::kazooie::KazooieMovesWorld;
+use crate::actors::player::states::solo_tables::{SoloStateTables, SoloStateTablesWorld};
 use crate::actors::player::{AbilityId, Players, ShoesMode};
 use bt_assets::anim::AnimationSettings;
 use bt_render::animation::{AnimationEvaluator, PoseBuffers, PoseHandle};
@@ -102,8 +101,8 @@ impl PlayersState for TestWorld {
     }
 }
 
-impl KazooieTablesWorld for TestWorld {
-    fn kazooie_tables(&self) -> &KazooieTables {
+impl SoloStateTablesWorld for TestWorld {
+    fn solo_state_tables(&self) -> &SoloStateTables {
         unreachable!()
     }
 }

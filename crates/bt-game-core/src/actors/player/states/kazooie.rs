@@ -17,13 +17,15 @@
 //!   (category D of the plan).
 //! - The state ids the family hands over to are the constants of [`ids`] (4c-3 declares only some
 //!   of them yet; the table is completed with each unit, plan §8).
-//! - The fidget table (`D_808008A0_bskazstill`) is ROM content: [`KazooieTables`], reached through
-//!   the narrow trait [`KazooieTablesWorld`] (the plan's `StateTablesWorld` of group S1 is not on
-//!   main; the first person's tables do the same). No value of it is written in the code.
+//! - The fidget table (`D_808008A0_bskazstill`) is ROM content: [`SoloStateTables::kazooie_fidgets`],
+//!   reached through the narrow trait [`SoloStateTablesWorld`] (the plan's T3). No value of it is
+//!   written in the code.
 //! - Two calls into the group's second unit (`kazooie_moves`, not on main) are the narrow trait
 //!   [`KazooieMovesWorld`]: the claw clamber's interrupt hook, which the walk, the run, the jump and
 //!   the fall name in their tables, and the shock jump's sparks (`_bskazshock_entrypoint_0`), which
 //!   the jump's update calls. The unit that ports them replaces the methods by direct names.
+//!
+//! [`SoloStateTables::kazooie_fidgets`]: super::solo_tables::SoloStateTables::kazooie_fidgets
 
 pub mod claw_clamber_boots;
 pub mod crouch;
@@ -49,6 +51,7 @@ pub mod wing_whack;
 #[cfg(test)]
 mod hook_tests;
 
+use super::solo_tables::SoloStateTablesWorld;
 use crate::actors::player::appearance::face::BlinkSequence;
 use crate::actors::player::input::{Intent, MoveCheck};
 use crate::actors::player::state_machine::DroneRequest;
@@ -173,22 +176,6 @@ impl AirPhase {
     pub fn word(self) -> u32 {
         self as u32
     }
-}
-
-/// T3. The overlay tables of the group that are data (ROM content, R-1.10): here the order of the
-/// idle's fidget modes (`D_808008A0_bskazstill`, four bytes). The loader of `bt_game` fills it
-/// from the ROM; no value is written in the code.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct KazooieTables {
-    /// `D_808008A0_bskazstill` (four bytes): the idle mode of each step of the fidget cycle.
-    pub fidgets: [u8; 4],
-}
-
-/// Where the world keeps the group's ROM tables (the plan's `StateTablesWorld` of group S1 owns
-/// them once it is ported, and this trait's one method moves there).
-pub trait KazooieTablesWorld {
-    /// The group's tables.
-    fn kazooie_tables(&self) -> &KazooieTables;
 }
 
 /// The two functions of the group's second unit that this unit's tables and the jump name
@@ -334,12 +321,12 @@ pub trait KazooieServices {
 /// The bound of the whole family of Kazooie's states (Q-4dS4-2): the roster, the services and the
 /// two groups of ROM and of the second unit.
 pub trait KazooieBounds:
-    PlayersState + KazooieServices + KazooieTablesWorld + KazooieMovesWorld
+    PlayersState + KazooieServices + SoloStateTablesWorld + KazooieMovesWorld
 {
 }
 
 impl<W> KazooieBounds for W where
-    W: PlayersState + KazooieServices + KazooieTablesWorld + KazooieMovesWorld
+    W: PlayersState + KazooieServices + SoloStateTablesWorld + KazooieMovesWorld
 {
 }
 

@@ -8,9 +8,11 @@
 //!   the update's matching artefact (an extra copy of the animation timer) is one variable.
 //! - The ground whack's three swing windows are `swing_window`, an `if … else if` chain as the C
 //!   (the first that holds wins).
-//! - The wing trail's script, the ground whack's 44-point speed curve and the trail's emitter slot
-//!   are ROM content or the world's: reached through [`KazooieMovesServices`](super::die::KazooieMovesServices) methods, no value of
-//!   them is written here.
+//! - The wing trail's script and the ground whack's 44-point speed curve are ROM content (the fields
+//!   `wing_trail` and `wing_whack_curve` of
+//!   [`SoloStateTables`](super::super::solo_tables::SoloStateTables)); the trail's emitter slot is
+//!   the world's, reached through the [`KazooieMovesServices`](super::die::KazooieMovesServices)
+//!   methods. No value of them is written here.
 //! - The state tables (`D_80800AB8_bskazwingwhack`, `D_80800AC8_bskazwingwhack`, the second with
 //!   two trailing zero words, padding) are the getters [`kazooie_air_wing_whack_hook`] and
 //!   [`kazooie_wing_whack_hook`]; both name U1's [`kazooie_interrupt`].
@@ -23,6 +25,7 @@ use crate::actors::player::{
     StateScript, TurnMode, YawUpdateMode,
 };
 use bt_core::math::angle::yaw_between_points;
+use bt_core::math::curve_lookup::evaluate;
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::scalar::{min_f32, remap_clamped};
 use bt_core::math::trig::normalize_degrees;
@@ -74,7 +77,8 @@ pub fn wing_trail<W: KazooieMovesBounds>(
         TRAIL_ASSET
     };
     world.set_emitter_asset(emitter, asset);
-    world.run_wing_trail_script(emitter, wing);
+    let script = world.solo_state_tables().wing_trail;
+    world.run_wing_trail_script(emitter, wing, &script);
 }
 
 /// The air whack's exit hook (`func_808000DC_bskazwingwhack`, F26; C17): the hit spheres back, flag
@@ -251,7 +255,7 @@ pub fn kazooie_wing_whack_update<W: KazooieMovesBounds>(world: &mut W, player: P
         this.hit_spheres.set_radius(2, 0.0);
     }
     this.flags.clear(WING_WHACK_HITS);
-    let speed = world.wing_whack_speed(timer);
+    let speed = evaluate(&world.solo_state_tables().wing_whack_curve, timer);
     world.player_mut(player).physics.start_at_speed(speed);
     // The voices and the effects alternate, as the original asks them mark by mark.
     for (mark, voice, sound, pitch) in [

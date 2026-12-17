@@ -27079,17 +27079,6 @@ source = "decomp"
 confidence = "medium"
 summary = "T2. The phase of Kazooie's jump, fall and drop (rise, fall, land); the original's switch has no arm for any other word."
 
-[[type]]
-name = "KazooieTables"
-module = "bt_game::actors::player::states::kazooie"
-kind = "struct"
-size = "unknown"
-origin = []
-globals = ["src/overlays/bs/kaz/still.c:D_808008A0_bskazstill"]
-source = "decomp"
-confidence = "medium"
-summary = "T3. The ROM table of Kazooie's idle (the order of the fidget modes, four bytes); the world supplies it, no value is in the code (D-11, R-1.10)."
-
 # Wave 4d, unit s5/aim (worker w2): the aim's tables and the cursor's toggle sound.
 
 [[type]]
@@ -30851,16 +30840,6 @@ origin = []
 source = "porter"
 confidence = "high"
 summary = "The sub-state byte (+0x15C) of the pick-up state 0x124 (the argument of func_80801600_bstaxi): leave, open, caught, missed, swallow, close; `from_byte` is `None` beyond the six."
-
-[[type]]
-name = "TaxiPackTables"
-module = "bt_game::actors::player::states::taxi_pack"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "porter"
-confidence = "high"
-summary = "The overlay's ROM records the states read: the drop-off's three sound scripts (D_808020D0/F0/110_bstaxi) and the hover's particle script (D_80802140_bstaxi)."
 
 # Wave 4d l5/fire (w6): the data blocks of the fire, the sound limiter and the flamer
 
@@ -36156,3 +36135,17 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "What an egg's marker carries for the hit (`_suegg_entrypoint_6`): the value it returns, the position and the kind it writes through its two pointers. The original has no struct for it: the caller's two locals."
+
+# Wave 4d follow-up N3 (worker w3): the solo states' shared tables (the plan's T3). Replaces
+# `KazooieTables` and `TaxiPackTables` (their entries go when this section is applied).
+
+[[type]]
+name = "SoloStateTables"
+module = "bt_game::actors::player::states::solo_tables"
+kind = "struct"
+size = "unknown"
+origin = []
+globals = ["src/overlays/bs/kaz/still.c:D_808008A0_bskazstill", "src/overlays/bs/ban/snooze.c:D_80800A60_bsbansnooze", "src/overlays/bs/taxi.c:D_808020D0_bstaxi", "src/overlays/bs/taxi.c:D_808020F0_bstaxi", "src/overlays/bs/taxi.c:D_80802110_bstaxi", "src/overlays/bs/taxi.c:D_80802140_bstaxi", "src/overlays/bs/kaz/torpedo.c:D_80801770_bskaztorpedo", "src/overlays/bs/kaz/torpedo.c:D_808017F4_bskaztorpedo", "src/overlays/bs/kaz/torpedo.c:D_80801824_bskaztorpedo", "src/overlays/bs/kaz/torpedo.c:D_80801854_bskaztorpedo", "src/overlays/bs/kaz/shock.c:D_80800770_bskazshock", "src/overlays/bs/kaz/wingwhack.c:D_80800A80_bskazwingwhack", "src/overlays/bs/kaz/wingwhack.c:D_80800920_bskazwingwhack"]
+source = "decomp"
+confidence = "medium"
+summary = "T3. The ROM tables of the solo states, one field per symbol: Kazooie's fidget order (D_808008A0_bskazstill), the snooze pack's crawl curve (D_80800A60_bsbansnooze), the taxi pack's three drop sound scripts (D_808020D0/F0/110_bstaxi) and hover particle script (D_80802140_bstaxi), the torpedo's rejoin script (D_80801770_bskaztorpedo) and three boost scripts (D_808017F4/1824/1854_bskaztorpedo), the shock pad's spark script (D_80800770_bskazshock), the wing whack's trail script (D_80800A80_bskazwingwhack) and speed curve (D_80800920_bskazwingwhack); the world supplies them through SoloStateTablesWorld, no value is in the code (D-11, R-1.10)."

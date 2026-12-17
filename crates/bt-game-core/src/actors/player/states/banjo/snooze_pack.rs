@@ -10,12 +10,12 @@
 //! Equivalence decisions:
 //! - The original's `PlayerState *` argument is a [`PlayerSlot`]; every hook takes the world and the
 //!   slot. The bound is [`SnoozePackBounds`]: the shack's ([`ShackSnoozeBounds`], with the narrow
-//!   trait [`super::shack_pack::ShackSnoozeServices`] for both packs) plus the crawl's curve ([`SnoozePackServices`]).
+//!   trait [`super::shack_pack::ShackSnoozeServices`] for both packs).
 //! - The scratch (the four words at +0x15C): byte 0 is the snore's phase ([`SnorePhase`]), byte 1
 //!   "inside" (getting in). Step timer 0 is the heal's tick.
-//! - The crawl's speed curve (`D_80800A60_bsbansnooze`, three points) is ROM content, read by the
-//!   world behind [`SnoozePackServices::crawl_speed_scale`] (the plan's `SoloStateTables` is not on
-//!   main; the wing whack's curve does the same). No value of it is written here.
+//! - The crawl's speed curve (`D_80800A60_bsbansnooze`, three points) is ROM content: the field
+//!   `snooze_crawl_curve` of [`SoloStateTables`](crate::actors::player::states::solo_tables::SoloStateTables),
+//!   evaluated by `func_800F3780`'s port ([`evaluate`]). No value of it is written here.
 //! - Twenty calls of the C have no argument (K&R: the session's two functions, the drone's, the
 //!   rest's and `func_800951B4`): the register still holds the player (asm checked), so the port
 //!   passes it (category D).
@@ -38,6 +38,7 @@ use crate::actors::player::states::kazooie::{
 use crate::actors::player::{
     PlayerIntentId, PlayerSlot, PlayerStateId, StateClass, StateHook, StateScript, StepTimerId,
 };
+use bt_core::math::curve_lookup::evaluate;
 use bt_core::math::scalar::lerp;
 use bt_input::mapping::ControllerButton;
 use bt_render::animation::controller::PlaybackType;
@@ -57,18 +58,11 @@ pub mod ids {
 }
 use ids::{SNOOZE_PACK_CRAWL, SNOOZE_PACK_LEAVE, SNOOZE_PACK_SLEEP};
 
-/// What the snooze pack's states ask of other owners' code besides [`ShackSnoozeBounds`]: one
-/// method per original callee (the oracle stubs each at its address). A new narrow trait (note 12).
-pub trait SnoozePackServices {
-    /// `func_800F3780` over the crawl's speed curve (`D_80800A60_bsbansnooze`, a ROM table of the
-    /// overlay: the concrete world names it, three points): the speed's scale at an animation time.
-    fn crawl_speed_scale(&mut self, time: f32) -> f32;
-}
+/// The bound of the snooze pack's functions: the shack's, which reaches the solo tables through the
+/// Kazooie family's bound.
+pub trait SnoozePackBounds: ShackSnoozeBounds {}
 
-/// The bound of the snooze pack's functions.
-pub trait SnoozePackBounds: ShackSnoozeBounds + SnoozePackServices {}
-
-impl<W> SnoozePackBounds for W where W: ShackSnoozeBounds + SnoozePackServices {}
+impl<W> SnoozePackBounds for W where W: ShackSnoozeBounds {}
 
 /// The class of the snooze pack's states (the original's 0x14).
 const SNOOZE_CLASS: StateClass = StateClass::SNOOZE_PACK;
@@ -279,7 +273,7 @@ pub fn snooze_pack_crawl_update<W: SnoozePackBounds>(world: &mut W, player: Play
         .animation
         .controller()
         .animation_timer();
-    let scale = world.crawl_speed_scale(time);
+    let scale = evaluate(&world.solo_state_tables().snooze_crawl_curve, time);
     snooze_walk_speed(world, player, scale);
     if !stick_out(world, player) && world.player(player).physics.slower_than(3.0) {
         next = SNOOZE_PACK_SLEEP;

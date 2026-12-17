@@ -475,6 +475,331 @@ fields = [
   { offset = 0x0, type = "u32", name = "id", range = [0, 255] },
 ]
 
+[[rom]]
+name = "rejoin_0"
+global = "D_80801770_bskaztorpedo"
+type = "i32"
+
+[[rom]]
+name = "rejoin_1"
+global = "D_80801770_bskaztorpedo+4"
+type = "i32"
+
+[[rom]]
+name = "rejoin_2"
+global = "D_80801770_bskaztorpedo+8"
+type = "i32"
+
+[[rom]]
+name = "rejoin_3"
+global = "D_80801770_bskaztorpedo+12"
+type = "i32"
+
+[[rom]]
+name = "rejoin_4"
+global = "D_80801770_bskaztorpedo+16"
+type = "i32"
+
+[[rom]]
+name = "rejoin_5"
+global = "D_80801770_bskaztorpedo+20"
+type = "i32"
+
+[[rom]]
+name = "rejoin_6"
+global = "D_80801770_bskaztorpedo+24"
+type = "i32"
+
+[[rom]]
+name = "rejoin_7"
+global = "D_80801770_bskaztorpedo+28"
+type = "i32"
+
+[[rom]]
+name = "rejoin_8"
+global = "D_80801770_bskaztorpedo+32"
+type = "i32"
+
+[[rom]]
+name = "rejoin_9"
+global = "D_80801770_bskaztorpedo+36"
+type = "i32"
+
+[[rom]]
+name = "rejoin_10"
+global = "D_80801770_bskaztorpedo+40"
+type = "i32"
+
+[[rom]]
+name = "rejoin_11"
+global = "D_80801770_bskaztorpedo+44"
+type = "i32"
+
+[[rom]]
+name = "rejoin_12"
+global = "D_80801770_bskaztorpedo+48"
+type = "i32"
+
+[[rom]]
+name = "rejoin_13"
+global = "D_80801770_bskaztorpedo+52"
+type = "i32"
+
+[[rom]]
+name = "rejoin_14"
+global = "D_80801770_bskaztorpedo+56"
+type = "i32"
+
+[[rom]]
+name = "rejoin_15"
+global = "D_80801770_bskaztorpedo+60"
+type = "i32"
+
+[[rom]]
+name = "rejoin_16"
+global = "D_80801770_bskaztorpedo+64"
+type = "i32"
+
+[[rom]]
+name = "rejoin_17"
+global = "D_80801770_bskaztorpedo+68"
+type = "i32"
+
+[[rom]]
+name = "rejoin_18"
+global = "D_80801770_bskaztorpedo+72"
+type = "i32"
+
+[[rom]]
+name = "rejoin_19"
+global = "D_80801770_bskaztorpedo+76"
+type = "i32"
+
+[[rom]]
+name = "rejoin_20"
+global = "D_80801770_bskaztorpedo+80"
+type = "i32"
+
+[[rom]]
+name = "rejoin_21"
+global = "D_80801770_bskaztorpedo+84"
+type = "i32"
+
+[[rom]]
+name = "rejoin_22"
+global = "D_80801770_bskaztorpedo+88"
+type = "i32"
+
+[[rom]]
+name = "rejoin_23"
+global = "D_80801770_bskaztorpedo+92"
+type = "i32"
+
+[[rom]]
+name = "rejoin_24"
+global = "D_80801770_bskaztorpedo+96"
+type = "i32"
+
+[[rom]]
+name = "rejoin_25"
+global = "D_80801770_bskaztorpedo+100"
+type = "i32"
+
+[[rom]]
+name = "rejoin_26"
+global = "D_80801770_bskaztorpedo+104"
+type = "i32"
+
+[[rom]]
+name = "rejoin_27"
+global = "D_80801770_bskaztorpedo+108"
+type = "i32"
+
+[[rom]]
+name = "rejoin_28"
+global = "D_80801770_bskaztorpedo+112"
+type = "i32"
+
+[[rom]]
+name = "boost_0_0"
+global = "D_808017F4_bskaztorpedo"
+type = "i32"
+
+[[rom]]
+name = "boost_0_1"
+global = "D_808017F4_bskaztorpedo+4"
+type = "i32"
+
+[[rom]]
+name = "boost_0_2"
+global = "D_808017F4_bskaztorpedo+8"
+type = "i32"
+
+[[rom]]
+name = "boost_0_3"
+global = "D_808017F4_bskaztorpedo+12"
+type = "i32"
+
+[[rom]]
+name = "boost_0_4"
+global = "D_808017F4_bskaztorpedo+16"
+type = "i32"
+
+[[rom]]
+name = "boost_0_5"
+global = "D_808017F4_bskaztorpedo+20"
+type = "i32"
+
+[[rom]]
+name = "boost_0_6"
+global = "D_808017F4_bskaztorpedo+24"
+type = "i32"
+
+[[rom]]
+name = "boost_0_7"
+global = "D_808017F4_bskaztorpedo+28"
+type = "i32"
+
+[[rom]]
+name = "boost_0_8"
+global = "D_808017F4_bskaztorpedo+32"
+type = "i32"
+
+[[rom]]
+name = "boost_0_9"
+global = "D_808017F4_bskaztorpedo+36"
+type = "i32"
+
+[[rom]]
+name = "boost_0_10"
+global = "D_808017F4_bskaztorpedo+40"
+type = "i32"
+
+[[rom]]
+name = "boost_0_11"
+global = "D_808017F4_bskaztorpedo+44"
+type = "i32"
+
+[[rom]]
+name = "boost_1_0"
+global = "D_80801824_bskaztorpedo"
+type = "i32"
+
+[[rom]]
+name = "boost_1_1"
+global = "D_80801824_bskaztorpedo+4"
+type = "i32"
+
+[[rom]]
+name = "boost_1_2"
+global = "D_80801824_bskaztorpedo+8"
+type = "i32"
+
+[[rom]]
+name = "boost_1_3"
+global = "D_80801824_bskaztorpedo+12"
+type = "i32"
+
+[[rom]]
+name = "boost_1_4"
+global = "D_80801824_bskaztorpedo+16"
+type = "i32"
+
+[[rom]]
+name = "boost_1_5"
+global = "D_80801824_bskaztorpedo+20"
+type = "i32"
+
+[[rom]]
+name = "boost_1_6"
+global = "D_80801824_bskaztorpedo+24"
+type = "i32"
+
+[[rom]]
+name = "boost_1_7"
+global = "D_80801824_bskaztorpedo+28"
+type = "i32"
+
+[[rom]]
+name = "boost_1_8"
+global = "D_80801824_bskaztorpedo+32"
+type = "i32"
+
+[[rom]]
+name = "boost_1_9"
+global = "D_80801824_bskaztorpedo+36"
+type = "i32"
+
+[[rom]]
+name = "boost_1_10"
+global = "D_80801824_bskaztorpedo+40"
+type = "i32"
+
+[[rom]]
+name = "boost_1_11"
+global = "D_80801824_bskaztorpedo+44"
+type = "i32"
+
+[[rom]]
+name = "boost_2_0"
+global = "D_80801854_bskaztorpedo"
+type = "i32"
+
+[[rom]]
+name = "boost_2_1"
+global = "D_80801854_bskaztorpedo+4"
+type = "i32"
+
+[[rom]]
+name = "boost_2_2"
+global = "D_80801854_bskaztorpedo+8"
+type = "i32"
+
+[[rom]]
+name = "boost_2_3"
+global = "D_80801854_bskaztorpedo+12"
+type = "i32"
+
+[[rom]]
+name = "boost_2_4"
+global = "D_80801854_bskaztorpedo+16"
+type = "i32"
+
+[[rom]]
+name = "boost_2_5"
+global = "D_80801854_bskaztorpedo+20"
+type = "i32"
+
+[[rom]]
+name = "boost_2_6"
+global = "D_80801854_bskaztorpedo+24"
+type = "i32"
+
+[[rom]]
+name = "boost_2_7"
+global = "D_80801854_bskaztorpedo+28"
+type = "i32"
+
+[[rom]]
+name = "boost_2_8"
+global = "D_80801854_bskaztorpedo+32"
+type = "i32"
+
+[[rom]]
+name = "boost_2_9"
+global = "D_80801854_bskaztorpedo+36"
+type = "i32"
+
+[[rom]]
+name = "boost_2_10"
+global = "D_80801854_bskaztorpedo+40"
+type = "i32"
+
+[[rom]]
+name = "boost_2_11"
+global = "D_80801854_bskaztorpedo+44"
+type = "i32"
+
 [[function]]
 original = "func_80800E98_bskaztorpedo"
 rust = "aim_at_banjo"

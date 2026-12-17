@@ -18,9 +18,8 @@ use crate::actors::player::input::{Intent, MoveCheck, RumbleRequest};
 use crate::actors::player::movement::swim::SwimStroke;
 use crate::actors::player::state_machine::DroneRequest;
 use crate::actors::player::states::kazooie::die::{KazooieMovesBounds, KazooieMovesServices};
-use crate::actors::player::states::kazooie::{
-    KazooieMovesWorld, KazooieServices, KazooieTables, KazooieTablesWorld,
-};
+use crate::actors::player::states::kazooie::{KazooieMovesWorld, KazooieServices};
+use crate::actors::player::states::solo_tables::{SoloStateTables, SoloStateTablesWorld};
 use crate::actors::player::{
     AbilityId, ControlLock, DuoState, FirstPersonMode, PartyMode, Player, PlayerAnimUpdateMode,
     PlayerIntentId, PlayerPhysicsMode, PlayerSlot, PlayerStateId, Players, PlayersState, ShoesMode,
@@ -142,8 +141,8 @@ impl PlayersState for DiveWorld {
     }
 }
 
-impl crate::actors::player::states::kazooie::KazooieTablesWorld for DiveWorld {
-    fn kazooie_tables(&self) -> &KazooieTables {
+impl SoloStateTablesWorld for DiveWorld {
+    fn solo_state_tables(&self) -> &SoloStateTables {
         unreachable!()
     }
 }
@@ -549,7 +548,7 @@ impl crate::actors::player::states::kazooie::die::KazooieMovesServices for DiveW
         self.vector("model_point")
     }
 
-    fn spawn_shock_sparks(&mut self, point: &Vec3) {
+    fn spawn_shock_sparks(&mut self, point: &Vec3, _script: &[i32]) {
         self.log(format!("spawn_shock_sparks{:?}", (point,)));
     }
 
@@ -683,18 +682,13 @@ impl crate::actors::player::states::kazooie::die::KazooieMovesServices for DiveW
         self.log(format!("set_emitter_asset{:?}", (emitter, asset,)));
     }
 
-    fn run_wing_trail_script(&mut self, emitter: EmitterId, point: &Vec3) {
+    fn run_wing_trail_script(&mut self, emitter: EmitterId, point: &Vec3, _script: &[i32]) {
         self.log(format!("run_wing_trail_script{:?}", (emitter, point,)));
     }
 
     fn bone_position(&mut self, _player: PlayerSlot, bone: i32) -> Vec3 {
         self.log(format!("bone_position{:?}", (bone,)));
         self.vector("bone_position")
-    }
-
-    fn wing_whack_speed(&mut self, time: f32) -> f32 {
-        self.log(format!("wing_whack_speed{:?}", (time,)));
-        self.float("wing_whack_speed")
     }
 }
 

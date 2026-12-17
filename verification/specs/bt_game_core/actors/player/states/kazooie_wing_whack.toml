@@ -455,11 +455,521 @@ fields = [
   { offset = 0x184, type = "u32", name = "slot", range = [0, 0], special = [0] },
 ]
 
+[[rom]]
+name = "wing_trail_0"
+global = "D_80800A80_bskazwingwhack"
+type = "i32"
+
+[[rom]]
+name = "wing_trail_1"
+global = "D_80800A80_bskazwingwhack+4"
+type = "i32"
+
+[[rom]]
+name = "wing_trail_2"
+global = "D_80800A80_bskazwingwhack+8"
+type = "i32"
+
+[[rom]]
+name = "wing_trail_3"
+global = "D_80800A80_bskazwingwhack+12"
+type = "i32"
+
+[[rom]]
+name = "wing_trail_4"
+global = "D_80800A80_bskazwingwhack+16"
+type = "i32"
+
+[[rom]]
+name = "wing_trail_5"
+global = "D_80800A80_bskazwingwhack+20"
+type = "i32"
+
+[[rom]]
+name = "wing_trail_6"
+global = "D_80800A80_bskazwingwhack+24"
+type = "i32"
+
+[[rom]]
+name = "wing_trail_7"
+global = "D_80800A80_bskazwingwhack+28"
+type = "i32"
+
+[[rom]]
+name = "wing_trail_8"
+global = "D_80800A80_bskazwingwhack+32"
+type = "i32"
+
+[[rom]]
+name = "wing_trail_9"
+global = "D_80800A80_bskazwingwhack+36"
+type = "i32"
+
+[[rom]]
+name = "wing_trail_10"
+global = "D_80800A80_bskazwingwhack+40"
+type = "i32"
+
+[[rom]]
+name = "wing_trail_11"
+global = "D_80800A80_bskazwingwhack+44"
+type = "i32"
+
+[[rom]]
+name = "wing_trail_12"
+global = "D_80800A80_bskazwingwhack+48"
+type = "i32"
+
+[[rom]]
+name = "wing_trail_13"
+global = "D_80800A80_bskazwingwhack+52"
+type = "i32"
+
+[[rom]]
+name = "wing_curve_0"
+global = "D_80800920_bskazwingwhack"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_1"
+global = "D_80800920_bskazwingwhack+4"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_2"
+global = "D_80800920_bskazwingwhack+8"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_3"
+global = "D_80800920_bskazwingwhack+12"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_4"
+global = "D_80800920_bskazwingwhack+16"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_5"
+global = "D_80800920_bskazwingwhack+20"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_6"
+global = "D_80800920_bskazwingwhack+24"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_7"
+global = "D_80800920_bskazwingwhack+28"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_8"
+global = "D_80800920_bskazwingwhack+32"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_9"
+global = "D_80800920_bskazwingwhack+36"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_10"
+global = "D_80800920_bskazwingwhack+40"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_11"
+global = "D_80800920_bskazwingwhack+44"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_12"
+global = "D_80800920_bskazwingwhack+48"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_13"
+global = "D_80800920_bskazwingwhack+52"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_14"
+global = "D_80800920_bskazwingwhack+56"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_15"
+global = "D_80800920_bskazwingwhack+60"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_16"
+global = "D_80800920_bskazwingwhack+64"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_17"
+global = "D_80800920_bskazwingwhack+68"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_18"
+global = "D_80800920_bskazwingwhack+72"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_19"
+global = "D_80800920_bskazwingwhack+76"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_20"
+global = "D_80800920_bskazwingwhack+80"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_21"
+global = "D_80800920_bskazwingwhack+84"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_22"
+global = "D_80800920_bskazwingwhack+88"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_23"
+global = "D_80800920_bskazwingwhack+92"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_24"
+global = "D_80800920_bskazwingwhack+96"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_25"
+global = "D_80800920_bskazwingwhack+100"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_26"
+global = "D_80800920_bskazwingwhack+104"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_27"
+global = "D_80800920_bskazwingwhack+108"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_28"
+global = "D_80800920_bskazwingwhack+112"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_29"
+global = "D_80800920_bskazwingwhack+116"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_30"
+global = "D_80800920_bskazwingwhack+120"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_31"
+global = "D_80800920_bskazwingwhack+124"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_32"
+global = "D_80800920_bskazwingwhack+128"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_33"
+global = "D_80800920_bskazwingwhack+132"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_34"
+global = "D_80800920_bskazwingwhack+136"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_35"
+global = "D_80800920_bskazwingwhack+140"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_36"
+global = "D_80800920_bskazwingwhack+144"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_37"
+global = "D_80800920_bskazwingwhack+148"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_38"
+global = "D_80800920_bskazwingwhack+152"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_39"
+global = "D_80800920_bskazwingwhack+156"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_40"
+global = "D_80800920_bskazwingwhack+160"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_41"
+global = "D_80800920_bskazwingwhack+164"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_42"
+global = "D_80800920_bskazwingwhack+168"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_43"
+global = "D_80800920_bskazwingwhack+172"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_44"
+global = "D_80800920_bskazwingwhack+176"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_45"
+global = "D_80800920_bskazwingwhack+180"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_46"
+global = "D_80800920_bskazwingwhack+184"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_47"
+global = "D_80800920_bskazwingwhack+188"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_48"
+global = "D_80800920_bskazwingwhack+192"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_49"
+global = "D_80800920_bskazwingwhack+196"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_50"
+global = "D_80800920_bskazwingwhack+200"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_51"
+global = "D_80800920_bskazwingwhack+204"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_52"
+global = "D_80800920_bskazwingwhack+208"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_53"
+global = "D_80800920_bskazwingwhack+212"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_54"
+global = "D_80800920_bskazwingwhack+216"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_55"
+global = "D_80800920_bskazwingwhack+220"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_56"
+global = "D_80800920_bskazwingwhack+224"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_57"
+global = "D_80800920_bskazwingwhack+228"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_58"
+global = "D_80800920_bskazwingwhack+232"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_59"
+global = "D_80800920_bskazwingwhack+236"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_60"
+global = "D_80800920_bskazwingwhack+240"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_61"
+global = "D_80800920_bskazwingwhack+244"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_62"
+global = "D_80800920_bskazwingwhack+248"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_63"
+global = "D_80800920_bskazwingwhack+252"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_64"
+global = "D_80800920_bskazwingwhack+256"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_65"
+global = "D_80800920_bskazwingwhack+260"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_66"
+global = "D_80800920_bskazwingwhack+264"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_67"
+global = "D_80800920_bskazwingwhack+268"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_68"
+global = "D_80800920_bskazwingwhack+272"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_69"
+global = "D_80800920_bskazwingwhack+276"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_70"
+global = "D_80800920_bskazwingwhack+280"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_71"
+global = "D_80800920_bskazwingwhack+284"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_72"
+global = "D_80800920_bskazwingwhack+288"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_73"
+global = "D_80800920_bskazwingwhack+292"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_74"
+global = "D_80800920_bskazwingwhack+296"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_75"
+global = "D_80800920_bskazwingwhack+300"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_76"
+global = "D_80800920_bskazwingwhack+304"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_77"
+global = "D_80800920_bskazwingwhack+308"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_78"
+global = "D_80800920_bskazwingwhack+312"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_79"
+global = "D_80800920_bskazwingwhack+316"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_80"
+global = "D_80800920_bskazwingwhack+320"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_81"
+global = "D_80800920_bskazwingwhack+324"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_82"
+global = "D_80800920_bskazwingwhack+328"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_83"
+global = "D_80800920_bskazwingwhack+332"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_84"
+global = "D_80800920_bskazwingwhack+336"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_85"
+global = "D_80800920_bskazwingwhack+340"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_86"
+global = "D_80800920_bskazwingwhack+344"
+type = "f32"
+
+[[rom]]
+name = "wing_curve_87"
+global = "D_80800920_bskazwingwhack+348"
+type = "f32"
+
 [[function]]
 original = "func_80800000_bskazwingwhack"
 rust = "wing_trail"
 traps = "float_to_int"
-allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*"]
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*", "func_800F3780"]
 inputs = [
   { name = "player", type = "KmPlayer*" },
   { name = "wing", type = "KmWing*" },
@@ -536,14 +1046,13 @@ stubs = [
   { callee = "func_8009DEC0", args = ["ptr", "i32", "f32", "f32", "i32", "i32"] },
   { callee = "func_8009DF94", args = ["ptr", "i32", "f32", "i32"] },
   { callee = "func_800F3BD0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
-  { callee = "func_800F3780", args = ["f32", "ptr", "i32"], returns = "f32", value = "random" },
 ]
 
 [[function]]
 original = "func_808000DC_bskazwingwhack"
 rust = "kazooie_air_wing_whack_exit"
 traps = "float_to_int"
-allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*"]
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*", "func_800F3780"]
 inputs = [
   { name = "player", type = "KmPlayer*" },
 ]
@@ -617,14 +1126,13 @@ stubs = [
   { callee = "func_8009DEC0", args = ["ptr", "i32", "f32", "f32", "i32", "i32"] },
   { callee = "func_8009DF94", args = ["ptr", "i32", "f32", "i32"] },
   { callee = "func_800F3BD0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
-  { callee = "func_800F3780", args = ["f32", "ptr", "i32"], returns = "f32", value = "random" },
 ]
 
 [[function]]
 original = "func_80800148_bskazwingwhack"
 rust = "kazooie_air_wing_whack_enter"
 traps = "float_to_int"
-allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*"]
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*", "func_800F3780"]
 inputs = [
   { name = "player", type = "KmPlayer*" },
 ]
@@ -698,14 +1206,13 @@ stubs = [
   { callee = "func_8009DEC0", args = ["ptr", "i32", "f32", "f32", "i32", "i32"] },
   { callee = "func_8009DF94", args = ["ptr", "i32", "f32", "i32"] },
   { callee = "func_800F3BD0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
-  { callee = "func_800F3780", args = ["f32", "ptr", "i32"], returns = "f32", value = "random" },
 ]
 
 [[function]]
 original = "func_80800278_bskazwingwhack"
 rust = "kazooie_air_wing_whack_update"
 traps = "float_to_int"
-allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*"]
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*", "func_800F3780"]
 inputs = [
   { name = "player", type = "KmPlayer*" },
 ]
@@ -779,14 +1286,13 @@ stubs = [
   { callee = "func_8009DEC0", args = ["ptr", "i32", "f32", "f32", "i32", "i32"] },
   { callee = "func_8009DF94", args = ["ptr", "i32", "f32", "i32"] },
   { callee = "func_800F3BD0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
-  { callee = "func_800F3780", args = ["f32", "ptr", "i32"], returns = "f32", value = "random" },
 ]
 
 [[function]]
 original = "bskazwingwhack_entrypoint_0"
 rust = "kazooie_air_wing_whack_hook"
 returns = "u32"
-allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*"]
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*", "func_800F3780"]
 inputs = [
   { name = "script", type = "i32", range = [0, 3], special = [0, 1, 2, 3] },
 ]
@@ -860,14 +1366,13 @@ stubs = [
   { callee = "func_8009DEC0", args = ["ptr", "i32", "f32", "f32", "i32", "i32"] },
   { callee = "func_8009DF94", args = ["ptr", "i32", "f32", "i32"] },
   { callee = "func_800F3BD0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
-  { callee = "func_800F3780", args = ["f32", "ptr", "i32"], returns = "f32", value = "random" },
 ]
 
 [[function]]
 original = "func_808004A8_bskazwingwhack"
 rust = "kazooie_wing_whack_exit"
 traps = "float_to_int"
-allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*"]
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*", "func_800F3780"]
 inputs = [
   { name = "player", type = "KmPlayer*" },
 ]
@@ -941,14 +1446,13 @@ stubs = [
   { callee = "func_8009DEC0", args = ["ptr", "i32", "f32", "f32", "i32", "i32"] },
   { callee = "func_8009DF94", args = ["ptr", "i32", "f32", "i32"] },
   { callee = "func_800F3BD0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
-  { callee = "func_800F3780", args = ["f32", "ptr", "i32"], returns = "f32", value = "random" },
 ]
 
 [[function]]
 original = "func_808004DC_bskazwingwhack"
 rust = "kazooie_wing_whack_enter"
 traps = "float_to_int"
-allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*"]
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*", "func_800F3780"]
 inputs = [
   { name = "player", type = "KmPlayer*" },
 ]
@@ -1022,14 +1526,13 @@ stubs = [
   { callee = "func_8009DEC0", args = ["ptr", "i32", "f32", "f32", "i32", "i32"] },
   { callee = "func_8009DF94", args = ["ptr", "i32", "f32", "i32"] },
   { callee = "func_800F3BD0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
-  { callee = "func_800F3780", args = ["f32", "ptr", "i32"], returns = "f32", value = "random" },
 ]
 
 [[function]]
 original = "func_80800580_bskazwingwhack"
 rust = "kazooie_wing_whack_update"
 traps = "float_to_int"
-allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*"]
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*", "func_800F3780"]
 inputs = [
   { name = "player", type = "KmPlayer*" },
 ]
@@ -1103,14 +1606,13 @@ stubs = [
   { callee = "func_8009DEC0", args = ["ptr", "i32", "f32", "f32", "i32", "i32"] },
   { callee = "func_8009DF94", args = ["ptr", "i32", "f32", "i32"] },
   { callee = "func_800F3BD0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
-  { callee = "func_800F3780", args = ["f32", "ptr", "i32"], returns = "f32", value = "random" },
 ]
 
 [[function]]
 original = "bskazwingwhack_entrypoint_1"
 rust = "kazooie_wing_whack_hook"
 returns = "u32"
-allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*"]
+allow = ["baphysics_set_type", "baphysics_set_gravity", "baphysics_set_target_horizontal_velocity", "baphysics_get_target_horizontal_velocity", "baphysics_set_target_yaw", "func_8009BB18", "func_8009BB5C", "func_8009BC08", "func_8009B98C", "func_8009B7C0", "func_8009B4FC", "func_8009BC34", "func_800EEF94", "func_800EF368", "func_800EF334", "func_800EF04C", "func_800EFB24", "sqrtf", "func_800EE7F8", "func_800EF3DC", "func_800EFA20", "func_800EFCD8", "func_800EF934", "func_800EEFFC", "func_800F0E00", "func_800F0DC0", "func_800F122C", "func_800F0D50", "func_800F10B4", "mlAbsF", "func_800FF060", "func_800F2108", "func_800F212C", "func_800136D0", "func_80013728", "func_80013798", "func_800137D4", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013AA0", "func_80013AAC", "func_80013A5C", "func_80013A7C", "func_80013B70", "func_80013C48", "func_80013818", "func_80013ABC", "func_800A3280", "func_800F5F24", "yaw_get", "func_800F3BB0", "func_800F5A00", "func_8009C128", "_bcopy", "func_800EFA4C", "func_800EFD24", "baphysics_set_terminal_velocity", "baanim_getAnimCtrlPtr", "func_8008D04C", "baanim_getTimer", "baanim_playForDuration_loopSmooth", "baanim_playForDuration_loopStartingAt", "func_800D8FF8", "func_800E6A00", "func_8008C0C8", "func_8008C1C0", "func_8008C0D0", "func_8008C1E4", "func_8008C1F0", "func_8008C0AC", "func_8008C270", "func_8008C1B8", "func_8008C0C0", "func_8008C1CC", "func_8008C1D4", "func_8008C1DC", "func_8008C124", "func_8008C038", "func_8008C0D8", "func_8008C0B8", "func_8008C27C", "func_8008BD1C", "func_8008BD3C", "func_8008BD74", "func_8008BD94", "func_8008BEB4", "func_8008BCEC", "func_8008BCB4", "func_8008BC94", "func_8008BC6C", "func_8008BC2C", "func_8008BC4C", "func_8008BBF0", "func_8008B8E0", "func_8008B90C", "func_8008B954", "func_8008B9C4", "func_8008BAC0", "func_8008BBC0", "anctrl_getAnimTimer", "anctrl_getIndex", "anctrl_getPlaybackType", "anctrl_isAt", "anctrl_isStopped", "anctrl_reset", "anctrl_setDuration", "anctrl_setIndex", "anctrl_setPlaybackType", "anctrl_setSmoothTransition", "anctrl_setStart", "anctrl_setSubrange", "anctrl_start", "func_8008A990", "func_8008AA0C", "func_8008AAC0", "func_8008AB84", "func_8008AC4C", "func_8008AD80", "func_8008ADBC", "func_8008ADE4", "func_8008AEDC", "func_8008AEE4", "func_8008AF04", "func_8008AFCC", "func_8008B10C", "func_8008B188", "func_8008B1C8", "func_8008B238", "func_8008B28C", "func_8008B29C", "func_8008B2AC", "func_8008B2D4", "func_8008B2DC", "func_8008B2E8", "func_8008B304", "func_8008B4A8", "func_8008B4C4", "func_8008B4D4", "func_8008B4F4", "func_8008B518", "func_8008B5E8", "func_8009BB24", "baphysics_get_vertical_velocity", "func_800F1198", "func_800F0F9C", "func_800F13C4", "func_8008CFF0", "__baanim_update_scaleToHorizontalVelocity", "__baanim_update_scaleToVerticalVelocity", "baroll_applyIdeal", "baroll_set", "baroll_get", "func_800EEB9C", "func_8009BFBC", "bastick_setZoneMax", "baflag_set", "baflag_clear", "baflag_isTrue", "baflag_isFalse", "bastick_func_8009F258", "func_80092864", "func_8008E430", "func_8008E39C", "func_8008E3E8", "func_8008D544", "func_8009BCD4", "func_8009BF5C", "func_8009BFD8", "func_8009BFE4", "func_8009BA9C", "func_8009D2D8", "func_80093360", "func_8009557C", "func_800A042C", "func_800F1214", "bastick_distance", "bastick_getZone", "bastick_getZonePosition", "yaw_getIdeal", "yaw_setIdeal", "yaw_setUpdateType", "yaw_setVelocityBounded", "baroll_setIdeal", "baroll_setAngularVelocity", "bs_getPreviousState", "baphysics_set_horizontal_velocity", "baphysics_set_vertical_velocity", "baanim_isStopped", "baanim_setDurationRange", "baanim_setEndAndDuration", "baanim_playForDuration_loop", "baanim_playForDuration_onceSmooth", "func_8008C9F0", "func_8008CA30", "func_8008CA4C", "bashoes_entrypoint_1", "bashoes_entrypoint_7", "bashoes_entrypoint_8", "batimer_set", "batimer_decrement", "batimer_isZero", "baanim_isAt", "func_80092BE8", "func_800931AC", "func_8009328C", "func_8009B9F0", "func_8009E138", "func_8009E474", "func_8009E4AC", "func_8009E4E0", "func_8009E55C", "func_8009E5A4", "func_800F13F0", "func_800F1DF4", "rare_memcpy", "yaw_applyIdeal", "yaw_set", "bskazwingwhack:*", "bskaz:*", "bskazmove:*", "bashoes:*", "batimer:*", "func_800F3780"]
 inputs = [
   { name = "script", type = "i32", range = [0, 3], special = [0, 1, 2, 3] },
 ]
@@ -1184,5 +1686,4 @@ stubs = [
   { callee = "func_8009DEC0", args = ["ptr", "i32", "f32", "f32", "i32", "i32"] },
   { callee = "func_8009DF94", args = ["ptr", "i32", "f32", "i32"] },
   { callee = "func_800F3BD0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
-  { callee = "func_800F3780", args = ["f32", "ptr", "i32"], returns = "f32", value = "random" },
 ]

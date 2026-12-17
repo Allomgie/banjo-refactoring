@@ -458,6 +458,71 @@ fields = [
   { offset = 0x184, type = "u32", name = "slot", range = [0, 0], special = [0] },
 ]
 
+[[rom]]
+name = "shock_sparks_0"
+global = "D_80800770_bskazshock"
+type = "i32"
+
+[[rom]]
+name = "shock_sparks_1"
+global = "D_80800770_bskazshock+4"
+type = "i32"
+
+[[rom]]
+name = "shock_sparks_2"
+global = "D_80800770_bskazshock+8"
+type = "i32"
+
+[[rom]]
+name = "shock_sparks_3"
+global = "D_80800770_bskazshock+12"
+type = "i32"
+
+[[rom]]
+name = "shock_sparks_4"
+global = "D_80800770_bskazshock+16"
+type = "i32"
+
+[[rom]]
+name = "shock_sparks_5"
+global = "D_80800770_bskazshock+20"
+type = "i32"
+
+[[rom]]
+name = "shock_sparks_6"
+global = "D_80800770_bskazshock+24"
+type = "i32"
+
+[[rom]]
+name = "shock_sparks_7"
+global = "D_80800770_bskazshock+28"
+type = "i32"
+
+[[rom]]
+name = "shock_sparks_8"
+global = "D_80800770_bskazshock+32"
+type = "i32"
+
+[[rom]]
+name = "shock_sparks_9"
+global = "D_80800770_bskazshock+36"
+type = "i32"
+
+[[rom]]
+name = "shock_sparks_10"
+global = "D_80800770_bskazshock+40"
+type = "i32"
+
+[[rom]]
+name = "shock_sparks_11"
+global = "D_80800770_bskazshock+44"
+type = "i32"
+
+[[rom]]
+name = "shock_sparks_12"
+global = "D_80800770_bskazshock+48"
+type = "i32"
+
 [[function]]
 original = "bskazshock_entrypoint_0"
 rust = "shock_sparks"

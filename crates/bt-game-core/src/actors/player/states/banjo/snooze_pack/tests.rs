@@ -5,6 +5,7 @@
 use super::super::shack_pack::world::{SLOT, ShackWorld};
 use super::*;
 use crate::actors::player::{StateRow, StateTraits};
+use bt_core::math::curve_lookup::CurvePoint;
 use bt_render::animation::controller::PlaybackType;
 
 type Hook = StateHook<ShackWorld>;
@@ -357,17 +358,18 @@ fn the_crawl_s_speed_is_scaled_by_the_curve_at_the_animation_s_time() {
         .me()
         .animation
         .controller_mut()
-        .set_animation_timer(0.37);
-    world.set_float("crawl_speed_scale", 0.5);
+        .set_animation_timer(0.5);
+    // A made-up curve: the first point's y is 0, the last's 3, so the middle of its time is 1.5.
+    world.tables.snooze_crawl_curve = [
+        CurvePoint::new(0.0, 0.0),
+        CurvePoint::new(1.0, 3.0),
+        CurvePoint::new(2.0, 3.0),
+    ];
     stick_out_to(&mut world, 0.5);
     snooze_pack_crawl_update(&mut world, SLOT);
     assert_eq!(
-        world.calls("crawl_speed_scale"),
-        ["crawl_speed_scale(0.37,)"]
-    );
-    assert_eq!(
         world.me().physics.target_speed(),
-        lerp(0.5, 50.0, 100.0) * 0.5
+        lerp(0.5, 50.0, 100.0) * 1.5
     );
 }
 
