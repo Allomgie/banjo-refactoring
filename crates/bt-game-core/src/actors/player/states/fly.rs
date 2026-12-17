@@ -249,7 +249,7 @@ pub struct FlightProfile {
 }
 
 /// The state ids of this unit's states (the table `D_80117F30` names them; 4c-3 declares only some).
-mod ids {
+pub mod ids {
     use crate::actors::player::PlayerStateId;
     pub const SLOW_WALK: PlayerStateId = PlayerStateId(1);
     pub const BOUNCE: PlayerStateId = PlayerStateId(0x18);

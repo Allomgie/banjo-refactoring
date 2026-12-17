@@ -56,7 +56,7 @@ const STAND_STATE: PlayerStateId = PlayerStateId(0x01);
 const LANDING_STATE: PlayerStateId = PlayerStateId(0x20);
 const FALL_STATE: PlayerStateId = PlayerStateId(0x2F);
 const WATER_SURFACE_STATE: PlayerStateId = PlayerStateId(0x2D);
-const DEATH_STATE: PlayerStateId = PlayerStateId(0x41);
+pub const DEATH_STATE: PlayerStateId = PlayerStateId(0x41);
 
 /// The phase (word 0, +0x15C).
 fn splat_phase<W: PlayersState>(world: &W, player: PlayerSlot) -> u32 {

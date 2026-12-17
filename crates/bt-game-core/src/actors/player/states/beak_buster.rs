@@ -40,7 +40,7 @@ const IMPACT_FLAG: PlayerFlagId = PlayerFlagId(0x27);
 /// The landed flag read into the landed byte (0x08).
 const LANDED_FLAG: PlayerFlagId = PlayerFlagId(0x08);
 /// The bill drill (row 0xB6), the damaged landing (0x72), the landing (0x20), the water landing (0x4C).
-const BILL_DRILL_STATE: PlayerStateId = PlayerStateId(0xB6);
+pub const BILL_DRILL_STATE: PlayerStateId = PlayerStateId(0xB6);
 const FALL_DAMAGE_STATE: PlayerStateId = PlayerStateId(0x72);
 const LANDING_STATE: PlayerStateId = PlayerStateId(0x20);
 const WATER_STATE: PlayerStateId = PlayerStateId(0x4C);

@@ -167,8 +167,8 @@ const SWAPPING_STATE: PlayerStateId = PlayerStateId(0xED);
 /// The arrival states of the drone's hook: Banjo-Kazooie with the switch, the first person
 /// without and with the switch.
 const ARRIVAL_STATE_SWITCH: PlayerStateId = PlayerStateId(200);
-const ARRIVAL_STATE_FIRST_PERSON: PlayerStateId = PlayerStateId(201);
-const ARRIVAL_STATE_FIRST_PERSON_SWITCH: PlayerStateId = PlayerStateId(203);
+pub const ARRIVAL_STATE_FIRST_PERSON: PlayerStateId = PlayerStateId(201);
+pub const ARRIVAL_STATE_FIRST_PERSON_SWITCH: PlayerStateId = PlayerStateId(203);
 /// The surfaces the floor probe skips (the original's literal 0x420025).
 const FLOOR_SKIP: SurfaceFlags = SurfaceFlags(0x42_0025);
 /// The probe's drop below the point.

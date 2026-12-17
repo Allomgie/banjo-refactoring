@@ -165,8 +165,8 @@ impl<W> ClimbBounds for W where
 const STAND_STATE: PlayerStateId = PlayerStateId(0x01);
 const JUMP_STATE: PlayerStateId = PlayerStateId(0x05);
 const IDLE_STATE: PlayerStateId = PlayerStateId(0x4F);
-const MOVE_STATE: PlayerStateId = PlayerStateId(0x50);
-const FORCED_JUMP_STATE: PlayerStateId = PlayerStateId(0x51);
+pub const MOVE_STATE: PlayerStateId = PlayerStateId(0x50);
+pub const FORCED_JUMP_STATE: PlayerStateId = PlayerStateId(0x51);
 
 /// The scratch words and floats.
 const PHASE_WORD: usize = 0;

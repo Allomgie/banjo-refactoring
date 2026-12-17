@@ -82,7 +82,7 @@ const BANJO: i32 = 0xA;
 /// rejoin sends him to 0x84 then.
 const BANJO_BACKPACK_STATE: PlayerStateId = PlayerStateId(0xED);
 /// The state Banjo goes on in after the rejoin.
-const BANJO_AFTER_REJOIN: PlayerStateId = PlayerStateId(0x84);
+pub const BANJO_AFTER_REJOIN: PlayerStateId = PlayerStateId(0x84);
 
 /// The animations of the states.
 const START_ANIMATION: i32 = 0x133;

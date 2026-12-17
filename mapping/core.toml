@@ -2118,16 +2118,21 @@ summary = "Accessors for the player state descriptor table (12-byte entries arou
 confidence = "high"
 evidence = "bs_setState in 1E77A20 calls func_8009CAAC (handler(0)) on the old state and func_8009CAF8 (handler(1)) on the new one; func_8009E83C calls func_8009CB90 (handler(2)) every frame; func_8009E7C8 (interrupt send) calls func_8009CB44 (handler(3)). func_8009CA70 tests flag bits of a state (e.g. 64 in 1E72EA0 before falling back to a stable state), func_8009CBDC returns the class compared against 9 in 1E72EA0 and via func_8009E71C."
 merge_with = ["core2/1E77A20.c", "core2/1E72EA0.c"]
-rust_notes = "Function-pointer table indexed by state id with an int message -> `trait PlayerState { fn enter; fn update; fn exit; fn interrupt }` or a `match` over a `StateId` enum; flags -> bitflags const per state. The table data (in ROM .data, pointing into overlays) must be rebuilt by hand, not loaded."
+rust_notes = "Function-pointer table indexed by state id with an int message -> `trait PlayerState { fn enter; fn update; fn exit; fn interrupt }` or a `match` over a `StateId` enum; flags -> bitflags const per state. The table data (in ROM .data, pointing into overlays) must be rebuilt by hand, not loaded. Wave 4d s1/state_hook ports the four table-getter callers (func_8009CAAC, func_8009CAF8, func_8009CB90, func_8009CB44) as one function over the script, `state_hook` in actors::player::states::state_hook, with one arm per row that has a getter (391 of 401) over `AllStateBounds`; the oracle spec is state_hook_a.toml and state_hook_b.toml (two parts: the runner's window holds 80 overlays and the getters live in 90), 0 mismatches. With func_8009CA70 and func_8009CBDC (state_machine) every function of the TU is ported; func_8009CBFC is empty and dropped (4c g3/machine F23)."
 open_questions = "Field at +0 of each entry is unused here; table contents are not decompiled."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::player::state_machine"
-functions = "all"
-what = "player state table lookups (flags, class, per-state handler with enter/update/exit/interrupt message)"
+functions = ["func_8009CA70", "func_8009CBDC", "func_8009CBFC"]
+what = "player state table lookups (flags and class); func_8009CBFC is empty and dropped (D-20)"
+
+[[tu.target]]
+module = "bt_game::actors::player::states::state_hook"
+functions = ["func_8009CAAC", "func_8009CAF8", "func_8009CB90", "func_8009CB44"]
+what = "the table's getter column: the hook of a state for a script (exit, enter, update, interrupt), one match over the 391 states that have a getter"
 
 [[tu]]
 path = "core2/1E76500.c"

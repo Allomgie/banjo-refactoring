@@ -106,15 +106,15 @@ enum WalkDecision {
 
 /// The states (the numbers are the original's).
 const IDLE_STATE: PlayerStateId = PlayerStateId(0x01);
-const WALK_STATE: PlayerStateId = PlayerStateId(0x02);
-const FAST_WALK_STATE: PlayerStateId = PlayerStateId(0x03);
-const RUN_STATE: PlayerStateId = PlayerStateId(0x04);
+pub const WALK_STATE: PlayerStateId = PlayerStateId(0x02);
+pub const FAST_WALK_STATE: PlayerStateId = PlayerStateId(0x03);
+pub const RUN_STATE: PlayerStateId = PlayerStateId(0x04);
 const CROUCH_STATE: PlayerStateId = PlayerStateId(0x07);
-const TURN_AROUND_STATE: PlayerStateId = PlayerStateId(0x0C);
-const CREEP_STATE: PlayerStateId = PlayerStateId(0x1F);
+pub const TURN_AROUND_STATE: PlayerStateId = PlayerStateId(0x0C);
+pub const CREEP_STATE: PlayerStateId = PlayerStateId(0x1F);
 const WATER_STATE: PlayerStateId = PlayerStateId(0x2D);
 const FALL_STATE: PlayerStateId = PlayerStateId(0x2F);
-const STICKY_STATE: PlayerStateId = PlayerStateId(0x7A);
+pub const STICKY_STATE: PlayerStateId = PlayerStateId(0x7A);
 const MEETING_STATE: PlayerStateId = PlayerStateId(0xB8);
 
 /// The walk's animations (the index of the controller).

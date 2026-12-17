@@ -18,7 +18,7 @@ use crate::actors::player::{PlayerSlot, PlayerStateId, StateHook, StateScript};
 const REBOUND_ANIMATION: i32 = 0x0F;
 
 /// The states: the stand, the fall and the tumbling fall.
-const STAND_STATE: PlayerStateId = PlayerStateId(0x01);
+pub const STAND_STATE: PlayerStateId = PlayerStateId(0x01);
 const FALL_STATE: PlayerStateId = PlayerStateId(0x2F);
 const FALL_DAMAGE_STATE: PlayerStateId = PlayerStateId(0x3D);
 

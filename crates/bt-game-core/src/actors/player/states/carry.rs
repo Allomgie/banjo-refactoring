@@ -87,10 +87,10 @@ const THROW_REQUEST: InterruptId = InterruptId(0x16);
 const THROW_TIMER: PlayerStateTimerId = PlayerStateTimerId(1);
 
 /// The carry idle (0x3A), run (0x3B) and walk (0x9F), the stand (1) and the rest's fallback (0x73).
-const CARRY_IDLE: PlayerStateId = PlayerStateId(0x3A);
-const CARRY_RUN: PlayerStateId = PlayerStateId(0x3B);
-const CARRY_WALK: PlayerStateId = PlayerStateId(0x9F);
-const THROW_STATE: PlayerStateId = PlayerStateId(0x5B);
+pub const CARRY_IDLE: PlayerStateId = PlayerStateId(0x3A);
+pub const CARRY_RUN: PlayerStateId = PlayerStateId(0x3B);
+pub const CARRY_WALK: PlayerStateId = PlayerStateId(0x9F);
+pub const THROW_STATE: PlayerStateId = PlayerStateId(0x5B);
 const STAND_STATE: PlayerStateId = PlayerStateId(1);
 const DROP_STATE: PlayerStateId = PlayerStateId(0x73);
 

@@ -39,6 +39,7 @@ pub mod silo_wait;
 pub mod splat;
 pub mod split_up;
 pub mod stand;
+pub mod state_hook;
 pub mod swim;
 pub mod swim_underwater;
 pub mod talk;

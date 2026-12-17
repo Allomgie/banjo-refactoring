@@ -40,7 +40,7 @@ use bt_input::mapping::ControllerButton;
 use bt_render::animation::controller::PlaybackType;
 
 /// The paddle's state (0xF1; the other states are `PlayerStateId`'s constants).
-const MUMBO_SWIM_PADDLE: PlayerStateId = PlayerStateId(0xF1);
+pub const MUMBO_SWIM_PADDLE: PlayerStateId = PlayerStateId(0xF1);
 
 /// The animations of the states (the numbers are the original's asset indices).
 const PADDLE_ANIMATION: i16 = 0x9C;

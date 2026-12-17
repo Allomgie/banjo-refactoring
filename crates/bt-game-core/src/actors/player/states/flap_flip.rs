@@ -46,11 +46,11 @@ const HOLD_ANIMATION: i16 = 0x4C;
 /// The slow walk (2: the original's `BS_STATE_1_SLOW_WALK`, the enum's second 1), the beak buster (0xF), the fall (0x2F), the fall that hurts (0x3D), the
 /// water's landing (0x4C) and the ledge grip (0xA8).
 const SLOW_WALK_STATE: PlayerStateId = PlayerStateId(2);
-const BEAK_BUSTER_STATE: PlayerStateId = PlayerStateId(0x0F);
+pub const BEAK_BUSTER_STATE: PlayerStateId = PlayerStateId(0x0F);
 const FALL_STATE: PlayerStateId = PlayerStateId(0x2F);
 const FALL_DAMAGE_STATE: PlayerStateId = PlayerStateId(0x3D);
 const WATER_STATE: PlayerStateId = PlayerStateId(0x4C);
-const LEDGE_GRIP_STATE: PlayerStateId = PlayerStateId(0xA8);
+pub const LEDGE_GRIP_STATE: PlayerStateId = PlayerStateId(0xA8);
 
 /// The speed of the flip's launch from the stick's zone (`func_80800000_bsbflip`): 0 in the dead zone,
 /// else between 80 and 200 by the stick's place in the zone.

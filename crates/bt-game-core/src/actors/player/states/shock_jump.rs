@@ -66,8 +66,8 @@ const SHOCK_JUMP_ABILITY: AbilityId = AbilityId(0x45);
 /// The standing state (1), the feathery flap (0x10), the rat-a-tat rap (0x11), the beak buster (0xF), the
 /// fall (0x2F), the fall that hurts (0x3D), the water's landing (0x4C) and the ledge grip (0xA8).
 const STAND_STATE: PlayerStateId = PlayerStateId(1);
-const FEATHERY_FLAP_STATE: PlayerStateId = PlayerStateId(0x10);
-const RAT_A_TAT_RAP_STATE: PlayerStateId = PlayerStateId(0x11);
+pub const FEATHERY_FLAP_STATE: PlayerStateId = PlayerStateId(0x10);
+pub const RAT_A_TAT_RAP_STATE: PlayerStateId = PlayerStateId(0x11);
 const BEAK_BUSTER_STATE: PlayerStateId = PlayerStateId(0x0F);
 const FALL_STATE: PlayerStateId = PlayerStateId(0x2F);
 const FALL_DAMAGE_STATE: PlayerStateId = PlayerStateId(0x3D);

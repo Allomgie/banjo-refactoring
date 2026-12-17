@@ -169,10 +169,10 @@ impl<W> LedgeBounds for W where
 /// The states of the session and the ones they lead to.
 const IDLE_STATE: PlayerStateId = PlayerStateId(0x01);
 const FALL_STATE: PlayerStateId = PlayerStateId(0x2F);
-const HANG_STATE: PlayerStateId = PlayerStateId(0xA6);
-const SHIMMY_STATE: PlayerStateId = PlayerStateId(0xA7);
-const ATTACK_STATE: PlayerStateId = PlayerStateId(0xA9);
-const PULL_UP_STATE: PlayerStateId = PlayerStateId(0xAA);
+pub const HANG_STATE: PlayerStateId = PlayerStateId(0xA6);
+pub const SHIMMY_STATE: PlayerStateId = PlayerStateId(0xA7);
+pub const ATTACK_STATE: PlayerStateId = PlayerStateId(0xA9);
+pub const PULL_UP_STATE: PlayerStateId = PlayerStateId(0xAA);
 
 /// The scratch words and bytes.
 const SIDE_WORD: usize = 0;
