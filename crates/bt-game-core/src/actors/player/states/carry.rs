@@ -30,11 +30,12 @@
 
 use super::beak_barge::AttackServices;
 use super::kazooie::hook_of;
+use super::rest::{RestBounds, enter_rest, leave_rest, update_rest};
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::{
     InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot,
-    PlayerStateId, PlayerStateTimerId, PlayersState, StateHook, StateScript, StateTraits, TurnMode,
+    PlayerStateId, PlayerStateTimerId, StateHook, StateScript, StateTraits, TurnMode,
     YawUpdateMode,
 };
 use bt_core::math::scalar::lerp;
@@ -53,14 +54,6 @@ pub trait CarryServices {
     fn drone_exit(&mut self, player: PlayerSlot);
     /// `_bsdrone_entrypoint_3`. The drone state's interrupt hook.
     fn drone_interrupt(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_16`. The rest state's enter.
-    fn enter_rest(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_14`. The rest state's end.
-    fn leave_rest(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_20`. The rest state's update; true once the control lock is out.
-    fn update_rest(&mut self, player: PlayerSlot) -> bool;
-    /// `func_800A2CE8`. A step of a kind when the animation has passed the frame.
-    fn step_at_frame(&mut self, player: PlayerSlot, frame: f32, kind: i8);
     /// `func_8008E9AC`. The item the player carries.
     fn carried_item(&mut self, player: PlayerSlot) -> i32;
     /// `func_8008F6B8`. Takes the carried actor in the hands again when it is the item, else queues the
@@ -74,10 +67,11 @@ pub trait CarryServices {
     fn mark_thrown(&mut self, marker: MarkerId);
 }
 
-/// The bound of the carry states' functions.
-pub trait CarryBounds: PlayersState + AttackServices + CarryServices {}
+/// The bound of the carry states' functions: the rest helpers' bound ([`RestBounds`]: the carry's
+/// rest state calls them directly) and the services above.
+pub trait CarryBounds: RestBounds + CarryServices {}
 
-impl<W> CarryBounds for W where W: PlayersState + AttackServices + CarryServices {}
+impl<W> CarryBounds for W where W: RestBounds + CarryServices {}
 
 /// The interrupt that drops the carried item (code 0x12).
 pub(super) const DROP_CARRIED: InterruptId = InterruptId(0x12);
@@ -125,7 +119,7 @@ pub fn carry_interrupt<W: CarryBounds>(world: &mut W, player: PlayerSlot) {
                     .set_reply(InterruptReply::IGNORED);
             }
         }
-        _ => world.answer_interrupt(player),
+        _ => <W as AttackServices>::answer_interrupt(world, player),
     }
 }
 
@@ -388,7 +382,7 @@ pub fn carry_drone_hook<W: CarryBounds>(script: StateScript) -> StateHook<W> {
 /// The rest's exit hook (`func_808006E0_bscarry`): the rest's end, then the session's leave.
 #[doc(alias = "func_808006E0_bscarry")]
 pub fn carry_rest_exit<W: CarryBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+    leave_rest(world, player);
     leave_carry_session(world, player);
 }
 
@@ -396,7 +390,7 @@ pub fn carry_rest_exit<W: CarryBounds>(world: &mut W, player: PlayerSlot) {
 #[doc(alias = "func_80800708_bscarry")]
 pub fn carry_rest_enter<W: CarryBounds>(world: &mut W, player: PlayerSlot) {
     enter_carry_session(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
 }
 
 /// The rest's update hook (`func_80800730_bscarry`): the idle once the rest's lock is out, the drop
@@ -404,7 +398,7 @@ pub fn carry_rest_enter<W: CarryBounds>(world: &mut W, player: PlayerSlot) {
 #[doc(alias = "func_80800730_bscarry")]
 pub fn carry_rest_update<W: CarryBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
-    if world.update_rest(player) {
+    if update_rest(world, player) {
         next = CARRY_IDLE;
     }
     if world.player(player).carry.held().is_none() {
@@ -444,19 +438,6 @@ pub(super) mod probe_services {
         }
         fn drone_interrupt(&mut self, _: PlayerSlot) {
             self.log.push("drone_interrupt".to_string());
-        }
-        fn enter_rest(&mut self, _: PlayerSlot) {
-            self.log.push("enter_rest".to_string());
-        }
-        fn leave_rest(&mut self, _: PlayerSlot) {
-            self.log.push("leave_rest".to_string());
-        }
-        fn update_rest(&mut self, _: PlayerSlot) -> bool {
-            self.log.push("update_rest".to_string());
-            false
-        }
-        fn step_at_frame(&mut self, _: PlayerSlot, frame: f32, kind: i8) {
-            self.log.push(format!("step_at_frame{:?}", (frame, kind)));
         }
         fn carried_item(&mut self, _: PlayerSlot) -> i32 {
             self.log.push("carried_item".to_string());

@@ -82,10 +82,7 @@ impl LedgeServices for AttackProbe {
     fn clear_forced_camera(&mut self, _: PlayerSlot) {
         self.log.push("clear_forced_camera".to_string());
     }
-    fn dynamic_camera(&mut self, _: PlayerSlot) -> Option<CameraRef> {
-        self.log.push("dynamic_camera".to_string());
-        (int("camera") != 0).then_some(CameraRef(1))
-    }
+
     fn set_target_mode(&mut self, _: CameraRef, mode: TargetMode) {
         self.log.push(format!("set_target_mode{:?}", (mode.0,)));
     }
@@ -98,10 +95,7 @@ impl LedgeServices for AttackProbe {
     fn set_root_motion_mode(&mut self, _: PlayerSlot, mode: i32) {
         self.log.push(format!("set_root_motion_mode{:?}", (mode,)));
     }
-    fn set_expression_after(&mut self, _: PlayerSlot, expression: i32, delay: f32) {
-        self.log
-            .push(format!("set_expression_after{:?}", (expression, delay)));
-    }
+
     fn play_voice_random(
         &mut self,
         _: PlayerSlot,
@@ -130,18 +124,6 @@ impl LedgeServices for AttackProbe {
     fn next_float_in(&mut self, low: f32, high: f32) -> f32 {
         self.log.push(format!("next_float_in{:?}", (low, high)));
         float("random_float")
-    }
-    fn leave_rest(&mut self, _: PlayerSlot) {
-        self.log.push("leave_rest".to_string());
-    }
-    fn enter_rest_with(&mut self, _: PlayerSlot, face_target: bool) {
-        self.log
-            .push(format!("enter_rest_with{:?}", (face_target,)));
-    }
-    fn update_rest_with(&mut self, _: PlayerSlot, face_target: bool) -> bool {
-        self.log
-            .push(format!("update_rest_with{:?}", (face_target,)));
-        int("rest_done") != 0
     }
 }
 
@@ -1003,12 +985,6 @@ fn the_pull_up_enter_freezes_the_physics_and_holds_the_camera_target() {
 }
 
 #[test]
-#[should_panic(expected = "ledge: pull-up without a dynamic camera")]
-fn the_pull_up_without_a_dynamic_camera_panics() {
-    let _ = run(pull_up_enter, |_| set("previous_is", 1));
-}
-
-#[test]
 fn the_pull_up_exit_sweeps_again_and_resets_the_root_motion() {
     let probe = run(pull_up_exit, |_| set("next_is", 1));
     assert_eq!(
@@ -1419,15 +1395,33 @@ fn the_rest_wraps_the_rest_family() {
             .physics
             .set_velocity(Some(&Vec3::new(1.0, 1.0, 1.0)));
     });
-    assert_eq!(probe.log[1..], ["enter_rest_with(false,)"]);
+    // The rest family runs for real (the rest's own probe answers its callees): the listening
+    // animation's row, the modes, the stand, the first-person look, and no turn to the target.
+    assert_eq!(
+        probe.log[1..],
+        [
+            "control_lock_top",
+            "rest_animation(RestListening,)",
+            "set_modes(PlayerAnimUpdateMode(1), YawUpdateMode(1), TurnMode(3), PlayerPhysicsMode(2))",
+            "is_stable",
+            "dynamic_camera",
+            "control_lock_top"
+        ]
+    );
     let mut probe = run(ledge_rest_exit, |_| set("next_is", 1));
-    assert_eq!(probe.log[0], "leave_rest");
+    assert_eq!(
+        probe.log[..2],
+        ["set_pitch_ideal(0.0,)", "set_roll_ideal(0.0,)"]
+    );
     assert_eq!(probe.me().physics.velocity(), Vec3::ZERO);
-    for done in [false, true] {
-        let probe = run(ledge_rest_update, |_| set("rest_done", i64::from(done)));
-        assert_eq!(probe.log[0], "update_rest_with(false,)");
-        assert_eq!(outcome(&probe), state_asked(if done { 0xA6 } else { 0 }));
-    }
+    // The rest's own probe holds no control lock (the lock's answer is its own, not the unit's):
+    // the update is done at once, and without a turn to the target the camera's override is 0.
+    let probe = run(ledge_rest_update, |_| {});
+    assert_eq!(
+        probe.log[..2],
+        ["dynamic_camera", "set_camera_override(7, 0)"]
+    );
+    assert_eq!(outcome(&probe), state_asked(0xA6));
 }
 
 #[test]

@@ -69,6 +69,11 @@ use crate::actors::player::{
     PlayerIntentId, PlayerSlot, PlayerStateId, PlayersState, StateClass, StateHook, StateScript,
     StepTimerId,
 };
+use crate::actors::transformations::clockwork_kazooie::states::{
+    ClockworkSessionBounds, explode_clockwork_kazooie, leave_clockwork_session,
+    update_clockwork_session,
+};
+use crate::actors::transformations::clockwork_kazooie::stop_fuse_music;
 use bt_core::math::scalar::clamp_f32;
 use bt_core::math::trig::sin_degrees;
 use bt_core::math::vec3::Vec3;
@@ -1787,14 +1792,11 @@ pub trait FirstPersonRestServices {
     fn leave_rest(&mut self, player: PlayerSlot);
     /// `_bsrest_entrypoint_20`. The rest's update; whether the rest is over.
     fn update_rest(&mut self, player: PlayerSlot) -> bool;
-    /// `_bsbabykaz_entrypoint_4`. The clockwork Kazooie's session starts.
+    /// `_bsbabykaz_entrypoint_4`. The clockwork Kazooie's session starts: the one session call that stays a
+    /// service, because its hit-sphere set-up calls `func_8009E4E0`, which the first person's own
+    /// combat code reaches through a stub (a specification stubs a callee for every caller);
+    /// follow-up A10 makes that anchor call a `HitSpheres` data call, then this one goes direct.
     fn enter_clockwork_session(&mut self, player: PlayerSlot);
-    /// `_bsbabykaz_entrypoint_5`. A frame of the clockwork Kazooie's session.
-    fn update_clockwork_session(&mut self, player: PlayerSlot);
-    /// `_bsbabykaz_entrypoint_3`. The clockwork Kazooie's session ends.
-    fn leave_clockwork_session(&mut self, player: PlayerSlot);
-    /// `_bsbabykaz_entrypoint_0`. The clockwork Kazooie explodes.
-    fn explode_clockwork_kazooie(&mut self, player: PlayerSlot);
     /// `_bababykaz_entrypoint_12`. The whole seconds left on the clockwork Kazooie's fuse (T2's
     /// [`crate::actors::transformations::clockwork_kazooie::ClockworkEggFuse::whole_seconds_left`]).
     fn clockwork_seconds_left(&mut self, player: PlayerSlot) -> i32;
@@ -1807,14 +1809,19 @@ pub trait FirstPersonRestServices {
     /// `_bsbabykaz_entrypoint_13`. Asks for the clockwork Kazooie's detonation (T2's
     /// `ClockworkInput::request_clockwork_detonation`).
     fn request_clockwork_detonation(&mut self, player: PlayerSlot);
-    /// `_bababykaz_entrypoint_9`. The fuse's music goes back to normal.
-    fn stop_clockwork_fuse_music(&mut self, player: PlayerSlot);
 }
 
-/// The bound of the first person's other states: the states' bound and the services above.
-pub trait FirstPersonRestBounds: FirstPersonStatesBounds + FirstPersonRestServices {}
+/// The bound of the first person's other states: the states' bound, the services above and the
+/// clockwork Kazooie's session functions' bound (called directly).
+pub trait FirstPersonRestBounds:
+    FirstPersonStatesBounds + FirstPersonRestServices + ClockworkSessionBounds
+{
+}
 
-impl<W> FirstPersonRestBounds for W where W: FirstPersonStatesBounds + FirstPersonRestServices {}
+impl<W> FirstPersonRestBounds for W where
+    W: FirstPersonStatesBounds + FirstPersonRestServices + ClockworkSessionBounds
+{
+}
 
 /// The view model's controller.
 ///
@@ -2370,7 +2377,7 @@ pub fn clockwork_wait_exit<W: FirstPersonRestBounds>(world: &mut W, player: Play
     aim::apply_cursor_aim_mode(world, player);
     leave_first_person_session(world, player);
     world.hold_automatic_display(false);
-    world.stop_clockwork_fuse_music(player);
+    stop_fuse_music(world, player);
 }
 
 /// The clockwork wait's update (`func_80806D64`): the walk's targets and the camera.
@@ -2436,7 +2443,7 @@ const NO_WALK_ZONE: u8 = 0xFF;
 /// The clockwork's exit (`func_80806E9C`): the clockwork Kazooie's session ends, then the session.
 #[doc(alias = "func_80806E9C_bsfirstp")]
 pub fn clockwork_exit<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_clockwork_session(player);
+    leave_clockwork_session(world, player);
     leave_first_person_session(world, player);
 }
 
@@ -2451,7 +2458,7 @@ pub fn clockwork_exit<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlo
 /// panics, not this).
 #[doc(alias = "func_80806EC4_bsfirstp")]
 pub fn clockwork_update<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) {
-    world.update_clockwork_session(player);
+    update_clockwork_session(world, player);
     viewmodel::update_tint(world, player);
     if in_match(world) {
         let owner = memory(world, player).clockwork_owner;
@@ -2569,7 +2576,7 @@ pub fn detonate_hook<W: FirstPersonRestBounds>(script: StateScript) -> Option<St
 #[doc(alias = "func_808071D8_bsfirstp")]
 pub fn detonate_exit<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) {
     world.player_mut(player).control_mask.pop();
-    world.leave_clockwork_session(player);
+    leave_clockwork_session(world, player);
     leave_first_person_session(world, player);
 }
 
@@ -2579,8 +2586,8 @@ pub fn detonate_exit<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot
 pub fn detonate_enter<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) {
     enter_first_person_session(world, player);
     world.enter_clockwork_session(player);
-    world.explode_clockwork_kazooie(player);
-    world.stop_clockwork_fuse_music(player);
+    explode_clockwork_kazooie(world, player);
+    stop_fuse_music(world, player);
     world
         .player_mut(player)
         .control_mask

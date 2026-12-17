@@ -22,7 +22,10 @@
 //!   [`detonate_interrupt`].
 //! - The services the states call on other owners' code are the narrow trait
 //!   [`ClockworkServices`] (the existing traits of those owners are far wider than the thirty-odd
-//!   calls made here) over the detonator's bundle, which holds the shared state services.
+//!   calls made here) over the detonator's bundle, which holds the shared state services. The
+//!   session functions (`bsbabykaz_entrypoint_0`, `_3`, `_4`, `_5`) need none of the detonator's
+//!   bundle: their eight calls are [`ClockworkSessionServices`] over the fuse's bound
+//!   ([`ClockworkSessionBounds`]), so the first person calls them directly.
 //!
 //! The sixteen hit codes of [`HIT_CODES`] have no names in the original; they are the codes of
 //! other owners' attacks, so they are numbers here.
@@ -36,8 +39,8 @@ use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::state_machine::drone::DroneRequest;
 use crate::actors::player::{
     ControlMask, DroneMode, InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerFlagId,
-    PlayerPhysicsMode, PlayerSlot, PlayerStateId, StateHook, StateScript, StateTraits, StepTimerId,
-    TurnMode, YawUpdateMode,
+    PlayerPhysicsMode, PlayerSlot, PlayerStateId, PlayersState, StateHook, StateScript,
+    StateTraits, StepTimerId, TurnMode, YawUpdateMode,
 };
 use crate::actors::transformations::detonator::states::DetonatorBounds;
 use crate::world::manager::MapOptions;
@@ -154,28 +157,14 @@ const JUMP_VOICE: i32 = 0x432;
 
 // ===================================================================== services
 
-/// What the clockwork Kazooie's states ask of other owners' code, beyond the detonator's bundle:
-/// one method per original function.
-pub trait ClockworkServices {
+/// What the clockwork Kazooie's session functions (`bsbabykaz_entrypoint_0`, `_3`, `_4` and `_5`) ask of
+/// other owners' code: eight calls, narrow enough for a world that is not the detonator's (the
+/// first person calls the functions directly).
+pub trait ClockworkSessionServices {
     /// `func_800A4D6C`. Sets the camera's zoom scales for the player.
     fn set_zoom_scales(&mut self, player: PlayerSlot, flat: f32, height: f32);
     /// `func_80095A74`. Skips the collision's check in the map `0xB8` or not.
     fn skip_in_map_b8(&mut self, player: PlayerSlot, on: bool);
-    /// `func_8009FE58`. Refreshes the footsteps.
-    fn refresh_footsteps(&mut self, player: PlayerSlot);
-    /// `func_8009DBB0`. A sound at a random pitch between two.
-    fn play_sound_random_pitch(
-        &mut self,
-        player: PlayerSlot,
-        sound: i32,
-        pitch_min: f32,
-        pitch_max: f32,
-        volume: i32,
-    );
-    /// `func_8009DE38`. A sound on the voice source.
-    fn play_voice(&mut self, player: PlayerSlot, sound: i32, pitch: f32);
-    /// `func_8008D544`. Whether the ability that lets the jump rise is learned.
-    fn jump_ability_learned(&mut self) -> bool;
     /// `func_80096694`. The kind of the floor under the player.
     fn floor_surface_kind(&mut self, player: PlayerSlot) -> i32;
     /// `func_80092AD8`. The list of bone overrides of the player's model.
@@ -192,6 +181,33 @@ pub trait ClockworkServices {
     );
     /// `_cheggclockwork_entrypoint_3`. The explosion of the clockwork egg at a point.
     fn explode_clockwork_egg(&mut self, at: &Vec3, yaw_bits: u32, owner: i32, hurts: i32);
+    /// `func_800F7180`. Whether the slot's player is a drone waiting for the clockwork Kazooie.
+    fn waits_for_clockwork(&mut self, slot: PlayerSlot) -> bool;
+}
+
+/// The bound of the session functions: the fuse's bound ([`FuseBounds`]) and [`ClockworkSessionServices`].
+pub trait ClockworkSessionBounds: FuseBounds + ClockworkSessionServices {}
+
+impl<W> ClockworkSessionBounds for W where W: FuseBounds + ClockworkSessionServices {}
+
+/// What the clockwork Kazooie's states ask of other owners' code, beyond the detonator's bundle:
+/// one method per original function.
+pub trait ClockworkServices {
+    /// `func_8009FE58`. Refreshes the footsteps.
+    fn refresh_footsteps(&mut self, player: PlayerSlot);
+    /// `func_8009DBB0`. A sound at a random pitch between two.
+    fn play_sound_random_pitch(
+        &mut self,
+        player: PlayerSlot,
+        sound: i32,
+        pitch_min: f32,
+        pitch_max: f32,
+        volume: i32,
+    );
+    /// `func_8009DE38`. A sound on the voice source.
+    fn play_voice(&mut self, player: PlayerSlot, sound: i32, pitch: f32);
+    /// `func_8008D544`. Whether the ability that lets the jump rise is learned.
+    fn jump_ability_learned(&mut self) -> bool;
     /// `func_801013A8`. A message to the props near a point.
     fn send_message_around(&mut self, position: &Vec3, message: Message, argument: i32) -> i32;
     /// `func_80101180`. A message to every actor with the actor id.
@@ -206,8 +222,6 @@ pub trait ClockworkServices {
     fn hand_back_from_clockwork(&mut self);
     /// `func_800F9BA4`. The party's cutscene returns to the parked clockwork Kazooie.
     fn leave_clockwork_cutscene(&mut self);
-    /// `func_800F7180`. Whether the slot's player is a drone waiting for the clockwork Kazooie.
-    fn waits_for_clockwork(&mut self, slot: PlayerSlot) -> bool;
     /// `func_800F82C0`. Marks the slot's player as leaving at the end of the update.
     fn mark_leaving(&mut self, slot: PlayerSlot);
     /// `func_800F80D8`. Makes the slot's player the main player.
@@ -230,9 +244,9 @@ pub trait ClockworkServices {
 pub use crate::actors::framework::world::BoneOverridesRef;
 
 /// What the family's hooks ask of the world (`<Family>Bounds`, §4.1).
-pub trait ClockworkBounds: DetonatorBounds + FuseBounds + ClockworkServices {}
+pub trait ClockworkBounds: DetonatorBounds + ClockworkSessionBounds + ClockworkServices {}
 
-impl<W> ClockworkBounds for W where W: DetonatorBounds + FuseBounds + ClockworkServices {}
+impl<W> ClockworkBounds for W where W: DetonatorBounds + ClockworkSessionBounds + ClockworkServices {}
 
 // ================================================================ the scratch
 
@@ -317,7 +331,10 @@ fn row<W>(
 /// back.
 #[doc(alias = "bsbabykaz_entrypoint_3")]
 #[doc(alias = "_bsbabykaz_entrypoint_3")]
-pub fn leave_clockwork_session<W: ClockworkBounds>(world: &mut W, player: PlayerSlot) {
+pub fn leave_clockwork_session<W: PlayersState + ClockworkSessionServices>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
     if world
         .player(player)
         .state
@@ -343,7 +360,10 @@ pub fn leave_clockwork_session<W: ClockworkBounds>(world: &mut W, player: Player
 /// egg option, the key's angle, the session's word, the shadow and the skip are set.
 #[doc(alias = "bsbabykaz_entrypoint_4")]
 #[doc(alias = "_bsbabykaz_entrypoint_4")]
-pub fn enter_clockwork_session<W: ClockworkBounds>(world: &mut W, player: PlayerSlot) {
+pub fn enter_clockwork_session<W: PlayersState + ClockworkSessionServices>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
     if world
         .player(player)
         .state
@@ -380,7 +400,7 @@ pub fn enter_clockwork_session<W: ClockworkBounds>(world: &mut W, player: Player
 /// the key and the fuse.
 #[doc(alias = "bsbabykaz_entrypoint_5")]
 #[doc(alias = "_bsbabykaz_entrypoint_5")]
-pub fn update_clockwork_session<W: ClockworkBounds>(world: &mut W, player: PlayerSlot) {
+pub fn update_clockwork_session<W: ClockworkSessionBounds>(world: &mut W, player: PlayerSlot) {
     if !world
         .player(player)
         .in_first_person_class(&world.players().state_table)
@@ -400,14 +420,14 @@ pub fn update_clockwork_session<W: ClockworkBounds>(world: &mut W, player: Playe
 
 /// The key's angle to 0 (`func_80800050_bsbabykaz`; K&R `unsigned int` without a return: nothing).
 #[doc(alias = "func_80800050_bsbabykaz")]
-pub fn reset_key_angle<W: ClockworkBounds>(world: &mut W, player: PlayerSlot) {
+pub fn reset_key_angle<W: PlayersState>(world: &mut W, player: PlayerSlot) {
     world.player_mut(player).scratch.floats[KEY_ANGLE_SLOT] = 0.0;
 }
 
 /// Poses the wind-up key (two bone overrides) and advances its angle by the frame
 /// (`func_8080005C_bsbabykaz`).
 #[doc(alias = "func_8080005C_bsbabykaz")]
-pub fn turn_key<W: ClockworkBounds>(world: &mut W, player: PlayerSlot) {
+pub fn turn_key<W: ClockworkSessionBounds>(world: &mut W, player: PlayerSlot) {
     let overrides = world.key_bone_overrides(player);
     world.set_bone_weight(overrides, 1.0);
     world.add_bone_rotation(overrides, KEY_BONE_A, 1.0, Vec3::new(-50.0, 0.0, 0.0));
@@ -424,7 +444,10 @@ pub fn turn_key<W: ClockworkBounds>(world: &mut W, player: PlayerSlot) {
 /// explosion with the yaw, the launcher byte and the session's `explosion_hurts` word.
 #[doc(alias = "bsbabykaz_entrypoint_0")]
 #[doc(alias = "_bsbabykaz_entrypoint_0")]
-pub fn explode_clockwork_kazooie<W: ClockworkBounds>(world: &mut W, player: PlayerSlot) {
+pub fn explode_clockwork_kazooie<W: PlayersState + ClockworkSessionServices>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
     let block = world.player(player);
     let position = block.position.get();
     let yaw_bits = block.yaw.get().to_bits();

@@ -38,7 +38,7 @@
 
 use super::beak_barge::AttackServices;
 use super::kazooie::hook_of;
-use super::walk::WalkServices;
+use super::rest::{RestBounds, enter_rest_with, leave_rest, update_rest_with};
 use crate::actors::player::collision::CollisionMode;
 use crate::actors::player::collision::ledge_grab::LedgeProbe;
 use crate::actors::player::input::RumbleRequest;
@@ -89,7 +89,8 @@ pub trait LedgeTablesWorld {
     fn ledge_tables(&self) -> &LedgeTables;
 }
 
-/// What the ledge states ask of other owners' code beside [`AttackServices`] and [`WalkServices`]
+/// What the ledge states ask of other owners' code beside [`AttackServices`] and
+/// [`WalkServices`](super::walk::WalkServices)
 /// (one method per original callee; the verification adapter answers each by a stub at the
 /// callee's address).
 pub trait LedgeServices {
@@ -115,8 +116,6 @@ pub trait LedgeServices {
     fn set_state_camera(&mut self, player: PlayerSlot, mode: DynamicMode);
     /// `func_800A4E30`. Clears the forced camera type.
     fn clear_forced_camera(&mut self, player: PlayerSlot);
-    /// `func_800A4CA8`. The player's dynamic camera; `None` for a player without one.
-    fn dynamic_camera(&mut self, player: PlayerSlot) -> Option<CameraRef>;
     /// `func_801124D0`. Sets the target mode of a dynamic camera.
     fn set_target_mode(&mut self, camera: CameraRef, mode: TargetMode);
     /// `func_800A2018`. The floor tint's mode; -1 goes back to the one before.
@@ -125,8 +124,6 @@ pub trait LedgeServices {
     fn set_shadow_enabled(&mut self, player: PlayerSlot, enabled: i32);
     /// `_batranslate_entrypoint_3`. Sets the root motion's mode.
     fn set_root_motion_mode(&mut self, player: PlayerSlot, mode: i32);
-    /// `func_800A0D14`. Sets the expression after a delay.
-    fn set_expression_after(&mut self, player: PlayerSlot, expression: i32, delay: f32);
     /// `func_8009DEC0`. A voice at a random pitch and volume.
     fn play_voice_random(
         &mut self,
@@ -145,26 +142,13 @@ pub trait LedgeServices {
     fn next_int_in(&mut self, low: i32, high: i32) -> i32;
     /// `func_800DC178`. A random float between two bounds.
     fn next_float_in(&mut self, low: f32, high: f32) -> f32;
-    /// `_bsrest_entrypoint_14`. The end of a family's rest state.
-    fn leave_rest(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_15`. The start of a family's rest state; `face_target` is its second
-    /// argument.
-    fn enter_rest_with(&mut self, player: PlayerSlot, face_target: bool);
-    /// `_bsrest_entrypoint_19`. A frame of a family's rest state; `true` once no control lock is in
-    /// force.
-    fn update_rest_with(&mut self, player: PlayerSlot, face_target: bool) -> bool;
 }
 
-/// The bound of the ledge states' functions.
-pub trait LedgeBounds:
-    PlayersState + AttackServices + WalkServices + LedgeServices + LedgeTablesWorld
-{
-}
+/// The bound of the ledge states' functions: the rest helpers' bound ([`RestBounds`]: the rest state
+/// calls them directly: the attack and the walk services are in it) and the services above.
+pub trait LedgeBounds: RestBounds + LedgeServices + LedgeTablesWorld {}
 
-impl<W> LedgeBounds for W where
-    W: PlayersState + AttackServices + WalkServices + LedgeServices + LedgeTablesWorld
-{
-}
+impl<W> LedgeBounds for W where W: RestBounds + LedgeServices + LedgeTablesWorld {}
 
 /// The states of the session and the ones they lead to.
 const IDLE_STATE: PlayerStateId = PlayerStateId(0x01);
@@ -891,7 +875,7 @@ pub fn ledge_hang_hook<W: LedgeBounds>(script: StateScript) -> StateHook<W> {
 /// The rest's exit (`bsledge_entrypoint_5`): the rest family's end, the session's end.
 #[doc(alias = "bsledge_entrypoint_5")]
 pub fn ledge_rest_exit<W: LedgeBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+    leave_rest(world, player);
     leave_ledge_session(world, player);
 }
 
@@ -901,14 +885,14 @@ pub fn ledge_rest_exit<W: LedgeBounds>(world: &mut W, player: PlayerSlot) {
 pub fn ledge_rest_enter<W: LedgeBounds>(world: &mut W, player: PlayerSlot) {
     enter_ledge_session(world, player);
     set_hang_velocity(world, player, None);
-    world.enter_rest_with(player, false);
+    enter_rest_with(world, player, false);
 }
 
 /// The rest's update (`bsledge_entrypoint_7`): the hang once the rest family is done.
 #[doc(alias = "bsledge_entrypoint_7")]
 pub fn ledge_rest_update<W: LedgeBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
-    if world.update_rest_with(player, false) {
+    if update_rest_with(world, player, false) {
         next = HANG_STATE;
     }
     world.set_state(player, next);
