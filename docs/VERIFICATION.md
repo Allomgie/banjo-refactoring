@@ -456,16 +456,14 @@ instruction writes the sign extension of its 32-bit result, which ends the
 upper word. An instruction that Unicorn would run on a wide source ends the
 call as `Exception::WideOperand` at that instruction, never with a guessed
 value, where the console's result is unpredictable (32-bit arithmetic with
-overflow trap, multiplication, division, `srl`, `sra`, the variable 32-bit
-shifts) or depends on the upper word (comparisons, branches, jumps, the
-address of a load or store, a move to a coprocessor). Only the lower word
-counts, as on the console, for `sll` and the stored register of `sb`, `sh`,
-`swl`, `sw`, `swr`; `addu`, `addiu` and `subu` compute the sign extension of
-the 32-bit result of the lower words, as before I29 (MIPS III leaves them
-unpredictable on a wide source; kept so that no earlier result changes, an
-open question for the author). A branch or jump whose delay slot the runner
-carries out, or whose slot reads a wide source, runs together with its slot
-in the branch's hook, as for `ld` and `sd`; a wide source in the slot ends
+overflow trap; `addu`, `addiu` and `subu` (decided 2026-12-17);
+multiplication, division, `srl`, `sra`, the variable 32-bit shifts) or
+depends on the upper word (comparisons, branches, jumps, the address of a
+load or store, a move to a coprocessor). Only the lower word counts, as on
+the console, for `sll` and the stored register of `sb`, `sh`, `swl`, `sw`,
+`swr`. A branch or jump whose delay slot the runner carries out, or whose
+slot reads a wide source, runs together with its slot in the branch's hook,
+as for `ld` and `sd`; a wide source in the slot ends
 the call at the branch, before the slot runs. The other 64-bit instructions
 (`ddiv`, `ddivu`, `dmult`, `dmultu`, `dadd`, `daddi`, `dsub`, `dsubu`, the
 unaligned doubleword loads and stores) end the call as a reserved
@@ -481,8 +479,10 @@ hand-chosen and seeded doublewords (both words, sign bits, shift amounts 0,
 1, 31, 32, 63) against the MIPS III semantics written out in the test;
 doubleword and logical operations in delay slots; nine 32-bit instructions
 that end the call on a wide source and run on its sign-extended twin, and a
-store in a slot that ends the call without storing; `func_801168AC` in
-chains of four steps from 45 seeded and hand-chosen states,
+store in a slot that ends the call without storing; `addu`, `addiu` and
+`subu` on a wide source (either operand), also in a delay slot, and their
+results on seeded sign-extended values; `func_801168AC` in chains of four
+steps from 45 seeded and hand-chosen states,
 `func_80116850`, `func_80116898` and the three 64-bit shifts of libultra
 (both copies) against references computed in the test from the semantics;
 the division and multiplication helpers end the call visibly; the LCG step
