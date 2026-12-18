@@ -1,5 +1,7 @@
 # Plan: `tower_of_tragedy`, the host kind and the show (from `ch/quiz.c`: `func_808005C0`, `func_8080085C` and the 13 functions from `func_80803B54`; decomp `dd255b2`)
 
+> **Erratum (2026-12-19, 6-0 N15, Q-6-12):** session methods renamed by wave 6's interface plan; the porter uses the fixed names: `replay_active` → `in_replay_mode`.
+
 The group's progress note, cut and open questions are in `minigame.md`;
 the shared types and vocabulary in `tower_of_tragedy.md` (U6); the
 host's state and parts in `tower_of_tragedy_host.md` (U7).

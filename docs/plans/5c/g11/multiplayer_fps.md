@@ -1,5 +1,7 @@
 # Plan: `subsystems::minigame::multiplayer_fps` with `::radar` and `::spawn_points` (from `ch/fpsgame.c`, `sc/radar.c`, `su/deathmatch.c`)
 
+> **Erratum (2026-12-19, 6-0 N15, Q-6-12):** session methods renamed by wave 6's interface plan; the porter uses the fixed names: `game_type` → `game_kind`; `it_player` → `designated_player`; `leave_multiplayer_round` → `leave_replay_entry`.
+
 Group 5c-11; the group's §0 is in `jiggywiggy_challenge.md`.
 
 ## 1. Summary

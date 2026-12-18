@@ -1,5 +1,7 @@
 # Plan: `bt_game_core::subsystems::minigame::scoreboard` (from `su/multiscore.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-19, 6-0 N15, Q-6-12):** session methods renamed by wave 6's interface plan; the porter uses the fixed names: `multiplayer_active` → `in_multiplayer`.
+
 The group's progress note, cut and open questions are in `minigame.md`.
 
 ## 1. Summary

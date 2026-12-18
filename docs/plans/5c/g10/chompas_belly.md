@@ -1,5 +1,7 @@
 # Plan: `subsystems::minigame::chompas_belly` with `::multiplayer` and `::ulcer` (from `ch/monsterinterior.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-19, 6-0 N15, Q-6-12):** session methods renamed by wave 6's interface plan; the porter uses the fixed names: `multiplayer_active` → `in_multiplayer`.
+
 > **Answers applied (2026-12-12):** Q-5c10-1 to Q-5c10-13 (P1-05,
 > P1-17, P1-20, P1-01, P4-01, P2-22, P4-04, P1-04, P1-06 (against the
 > planner in the name only, `chris_p_bacon.md` §10), P1-07), with

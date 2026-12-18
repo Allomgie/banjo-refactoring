@@ -1,5 +1,7 @@
 # Plan: `subsystems::minigame::clinker` (from `ch/clinker.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-19, 6-0 N15, Q-6-12):** session methods renamed by wave 6's interface plan; the porter uses the fixed names: `replay_active` → `in_replay_mode`.
+
 Group 5c-9; the group's shared sections are §0 of `balloon_burst.md`.
 
 ## 1. Summary

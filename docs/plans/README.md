@@ -21,6 +21,7 @@ are planned against it and may not redefine what it fixes.
 | 4c | [4c/INTERFACE.md](4c/INTERFACE.md) | the player's core (`actors::player`) |
 | 4d | [4d/INTERFACE.md](4d/INTERFACE.md) | the leaves of the game core (the modules below the core modules) |
 | 5-0 | [5-0/INTERFACE.md](5-0/INTERFACE.md) | wave 5, the actor kinds and the level content |
+| 6-0 | [6-0/INTERFACE.md](6-0/INTERFACE.md) | wave 6, the session (`bt_game::session`) and the concrete `World` |
 
 Each plan is final: its last section holds the author's answers to its
 open questions, and where an answer differs from the text above it, the

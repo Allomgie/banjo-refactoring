@@ -1,5 +1,7 @@
 # Plan: `bt_game_core::subsystems::minigame` (from `core2/1EAB8B0.c`, part of `core2/1E837B0.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-19, 6-0 N15, Q-6-12):** session methods renamed by wave 6's interface plan; the porter uses the fixed names: `replay_active` → `in_replay_mode`.
+
 > **PROGRESS NOTE of group 5c-6 (keep current; a resumed run starts here)**
 >
 > - **State (2026-11-16):** all nine plans are written; the declarations of

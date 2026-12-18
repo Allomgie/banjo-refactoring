@@ -1,5 +1,7 @@
 # Plan: `bt_game_content::subsystems::minigame::score_popup` (from `ch/scorepoints.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-19, 6-0 N15, Q-6-12):** session methods renamed by wave 6's interface plan; the porter uses the fixed names: `player_colour` → `player_controller`.
+
 The group's progress note, cut and open questions are in `minigame.md`.
 
 ## 1. Summary

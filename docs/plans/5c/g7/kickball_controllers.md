@@ -1,5 +1,7 @@
 # Plan: `kickball::{controller, mayan, colosseum}` (from `ch/stoneballcontrol.c`, `ch/collballcontrol.c`: the controllers; decomp `dd255b2`)
 
+> **Erratum (2026-12-19, 6-0 N15, Q-6-12):** session methods renamed by wave 6's interface plan; the porter uses the fixed names: `replay_active` → `in_replay_mode`.
+
 Group 5c-7, unit 2 of 4. The group's conventions, flag views, messages,
 the twins' comparison and the demand are §0 of `kickball.md`.
 

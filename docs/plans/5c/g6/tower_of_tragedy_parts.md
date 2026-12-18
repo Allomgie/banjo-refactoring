@@ -1,5 +1,7 @@
 # Plan: `tower_of_tragedy::{contestant, podium, drop, light, exit_door, remote_display}` (from `ch/quiz.c`: 23 functions; `ch/quizexitdoor.c`; `ch/quizremotectrl.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-19, 6-0 N15, Q-6-12):** session methods renamed by wave 6's interface plan; the porter uses the fixed names: `replay_active` → `in_replay_mode`; `multiplayer_active` → `in_multiplayer`.
+
 The group's progress note, cut and open questions are in `minigame.md`;
 the shared types and vocabulary in `tower_of_tragedy.md` (U6); the
 contestants' rows and the host's functions in U7 and U8.

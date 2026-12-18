@@ -1,5 +1,7 @@
 # Plan: `subsystems::minigame::hoop_hurry` (from `ch/hoopswoop.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-19, 6-0 N15, Q-6-12):** session methods renamed by wave 6's interface plan; the porter uses the fixed names: `multiplayer_active` → `in_multiplayer`.
+
 Group 5c-9; the group's shared sections are §0 of `balloon_burst.md`
 (conventions §0.2, flag views §0.3, messages §0.4, the shell helpers
 F-H1 to F-H3 §0.5, demand §0.6).
