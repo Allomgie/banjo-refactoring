@@ -69,3 +69,16 @@ The message consts that waited for N3/N4 in `states/first_person.rs` and `abilit
 - Files: `actors/framework/messages.rs`, `actors/player/states/first_person.rs` (consts and their five uses only), `actors/player/abilities/taxi_pack.rs` (the const and its one use). No users elsewhere, no port_tests name changed.
 - Mutants: none. Every body edit is a const name onto the same value (and `.0` on the same number); per file: `first_person.rs`, `taxi_pack.rs`, `messages.rs`: rename only.
 - Checks: unit tests 5208 passed; rustfmt, clippy `-D warnings`, `cargo doc` (0 warnings), `cargo fmt --check` in both repositories clean; oracle (`oracle.sh run`, tests only) one ticket w2-o0001 with 11 tests, all mismatches 0: actors_player_states_first_person, `_aim`, `_camera`, `_combat_rest`, `_movement`, `_part2`, `_states`, `_viewmodel_rest`, actors_player_states_taxi_pack, actors_player_taxi_pack, actors_framework_messages.
+
+## Step F2 (W4_P02, worker w2; base main 8fcd4c4, runner e9e9562)
+
+The last two message consts, read from the decomp as in N1 (senders and receivers, nothing quoted); both have other kinds on the other side, so both went into the catalogue.
+
+| local const | value | now | sender / receivers (decomp) |
+|---|---|---|---|
+| `first_person.rs` `CLOCKWORK_STATUS` (an `i32`, to the match actor 0x2C4) | 0x75 | `Message::CLOCKWORK_STATUS` (new); the call site passes `.0` because `send_message_to_actor_id` takes an `i32`, as for `MATCH_PLAYER_DIED` | sender `bs/firstp.c` (every frame while a match runs; argument: seconds left in the high half, the owner's slot in the low half); receivers `ch/fpsgame.c`, `ch/quiz.c` |
+| `clockwork_kazooie/states.rs` `END_MESSAGE` | 0x39 | `Message::CLOCKWORK_END` (new; the name N1 proposed) | sender `bs/babykaz.c` (three sends: around the player twice, once to the end-level actor 0x418, whose answer 1 means it ends the clockwork itself); receivers `ch/weldarboss.c`, `ch/fantasy/safeswitch.c`, `core2/1E66990.c`, and a `case 0x39` in `ch/crate.c` (that one sits in a switch on a spawn parameter, not checked as a message handler) |
+
+- Files: `actors/framework/messages.rs` (two entries, next to `MATCH_PLAYER_DIED`), `actors/player/states/first_person.rs` (the const and its one use), `actors/transformations/clockwork_kazooie/states.rs` (the const and its three uses). Nothing else changed; no mapping, spec or port_tests edit.
+- Mutants: none. Every edit is a const name onto the same value (and `.0` on the same number); per file: `messages.rs`, `first_person.rs`, `states.rs`: rename only.
+- Checks: unit tests 5204 passed; rustfmt, clippy `-D warnings`, `cargo doc` (0 warnings), `cargo fmt --check` in both repositories clean; oracle one ticket (w2-o0001), 12 tests, all mismatches 0: actors_player_states_first_person, `_aim`, `_camera`, `_combat_rest`, `_movement`, `_part2`, `_states`, `_viewmodel_rest`, actors_player_first_person, actors_player_first_person_rest, actors_transformations_clockwork_kazooie, actors_framework_messages.

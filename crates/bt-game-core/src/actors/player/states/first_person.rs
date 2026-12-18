@@ -1705,9 +1705,6 @@ fn answer_damage<W: FirstPersonStatesBounds>(
 
 /// The actor that counts a multiplayer match (`func_80101180`'s first argument).
 const MATCH_ACTOR: i32 = 0x2C4;
-/// The message to the match actor that carries the clockwork's seconds and the owner
-/// (`CLOCKWORK_STATUS`).
-const CLOCKWORK_STATUS: i32 = 0x75;
 /// The seconds the dying wait before the death runs.
 const DEATH_SECONDS: f32 = 3.0;
 /// The state of Banjo-Kazooie's standing (`bs_setState(player, 1)` of the lower).
@@ -2452,7 +2449,7 @@ pub fn clockwork_update<W: FirstPersonRestBounds>(world: &mut W, player: PlayerS
         let seconds = world.clockwork_seconds_left(player);
         world.send_message_to_actor_id(
             MATCH_ACTOR,
-            CLOCKWORK_STATUS,
+            Message::CLOCKWORK_STATUS.0,
             (seconds << 16) | (owner.0 & 0xFFFF),
         );
     }

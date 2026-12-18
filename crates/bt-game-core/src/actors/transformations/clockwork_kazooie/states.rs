@@ -112,8 +112,6 @@ const JUMP_BUTTON: ControllerButton = ControllerButton::A;
 /// The button that blows the egg up.
 const DETONATE_BUTTON: ControllerButton = ControllerButton::B;
 
-/// The message the clockwork Kazooie's end sends to the props around it.
-const END_MESSAGE: Message = Message(0x39);
 /// The actor id of the props that answer the end message in the clockwork level (`0x418`).
 const END_ACTOR_ID: i32 = 0x418;
 /// The level in which the end message goes to the actor id above (`D_8012762C`).
@@ -506,7 +504,7 @@ pub fn next_state_from_input<W: ClockworkBounds>(
 #[doc(alias = "func_80800214_bsbabykaz")]
 pub fn blow_up<W: ClockworkBounds>(world: &mut W, player: PlayerSlot) {
     let position = world.player(player).position.get();
-    world.send_message_around(&position, END_MESSAGE, 0);
+    world.send_message_around(&position, Message::CLOCKWORK_END, 0);
     world.set_state(player, PlayerStateId::REMOVED);
     stop_fuse_music(world, player);
     let slot = world.player(player).slot;
@@ -1170,7 +1168,7 @@ pub fn detonate_update<W: ClockworkBounds>(world: &mut W, player: PlayerSlot) {
     if stage == DetonationStage::ALONE {
         if timer_done {
             let reply = if world.current_level() == END_LEVEL {
-                world.send_to_actor_id(END_ACTOR_ID, END_MESSAGE, 0)
+                world.send_to_actor_id(END_ACTOR_ID, Message::CLOCKWORK_END, 0)
             } else {
                 0
             };
@@ -1181,7 +1179,7 @@ pub fn detonate_update<W: ClockworkBounds>(world: &mut W, player: PlayerSlot) {
         }
     } else if stage == DetonationStage::HANDED_BACK && timer_done {
         let position = world.player(player).position.get();
-        world.send_message_around(&position, END_MESSAGE, 0);
+        world.send_message_around(&position, Message::CLOCKWORK_END, 0);
         world.end_clockwork_kazooie();
         set_stage(world, player, DetonationStage::DONE);
     }

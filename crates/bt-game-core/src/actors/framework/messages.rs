@@ -194,6 +194,15 @@ impl Message {
     /// first person, `bs/firstp.c`, and the forms that can end a match, `bs/sub.c`, `bs/beemain.c`; receiver `ch/fpsgame.c`).
     /// Not [`PLAYER_DIED`](Self::PLAYER_DIED) (0x96): that one is the death trigger's message to the player's own actors.
     pub const MATCH_PLAYER_DIED: Message = Message(0x71);
+    /// The clockwork's state for the match: sent every frame while a match runs; the argument is the seconds left in the
+    /// high half and the owner's slot in the low half (message 0x75, to the match actor 0x2C4; sender the first person,
+    /// `bs/firstp.c`; receivers `ch/fpsgame.c` and `ch/quiz.c`).
+    pub const CLOCKWORK_STATUS: Message = Message(0x75);
+    /// The clockwork Kazooie's end: sent around the player's position when the egg blows up or the fuse runs out, and to
+    /// the end-level actor 0x418, whose answer 1 means that it ends the clockwork itself (message 0x39; sender
+    /// `bs/babykaz.c`, three sends; receivers `ch/weldarboss.c`, `ch/fantasy/safeswitch.c`, `ch/crate.c` and the core
+    /// module `core2/1E66990.c`).
+    pub const CLOCKWORK_END: Message = Message(0x39);
 
     /// The horn of the van, sent to the props near it (`ba/van.c`; the argument is the player's slot).
     pub const HORN: Message = Message(0x19);
