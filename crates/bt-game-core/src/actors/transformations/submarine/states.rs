@@ -38,6 +38,7 @@ use super::component::{
 };
 use crate::actors::framework::world::ParticleScriptRef;
 use crate::actors::player::abilities::egg_selection::EggOptions;
+use crate::actors::player::states::rest::{RestBounds, enter_rest, leave_rest, update_rest};
 use crate::actors::player::{
     InterruptId, PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, StateClass,
     StateHook, StateScript, StepTimerId, TurnMode, YawUpdateMode,
@@ -823,7 +824,7 @@ pub fn cruise_update<W: SubmarineBounds>(world: &mut W, player: PlayerSlot) {
     if throttle_speed(world, player) == 0.0 {
         next = PlayerStateId::SUBMARINE_IDLE;
     }
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The cruise's row of the state table (`bssub_entrypoint_2`).
@@ -870,7 +871,7 @@ pub fn spin_update<W: SubmarineBounds>(world: &mut W, player: PlayerSlot) {
     if world.spin_out_step(player) == 2 {
         next = PlayerStateId::SUBMARINE_IDLE;
     }
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The spin-out's row of the state table (`bssub_entrypoint_3`).
@@ -925,7 +926,7 @@ pub fn knockback_update<W: SubmarineBounds>(world: &mut W, player: PlayerSlot) {
     if DetonatorWorld::knockback_done(world, player) {
         next = PlayerStateId::SUBMARINE_IDLE;
     }
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The knockback's row of the state table (`bssub_entrypoint_5`).
@@ -944,18 +945,18 @@ pub fn knockback_hook<W: SubmarineBounds>(script: StateScript) -> Option<StateHo
 
 /// The rest's exit (`func_80801490_bssub`): the rest's leave, then the session's.
 #[doc(alias = "func_80801490_bssub")]
-pub fn rest_exit<W: SubmarineBounds>(world: &mut W, player: PlayerSlot) {
-    DetonatorStates::leave_rest(world, player);
+pub fn rest_exit<W: SubmarineBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_submarine_session(world, player);
 }
 
 /// The rest's enter (`func_808014B8_bssub`): the session's, the pitch level, the rest's enter,
 /// the velocities cleared and the throttle at 0.
 #[doc(alias = "func_808014B8_bssub")]
-pub fn rest_enter<W: SubmarineBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_enter<W: SubmarineBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     enter_submarine_session(world, player);
     world.player_mut(player).pitch.set_ideal(0.0);
-    DetonatorStates::enter_rest(world, player);
+    enter_rest(world, player);
     let physics = &mut world.player_mut(player).physics;
     physics.set_target_velocity(None);
     physics.set_velocity(None);
@@ -965,18 +966,18 @@ pub fn rest_enter<W: SubmarineBounds>(world: &mut W, player: PlayerSlot) {
 /// The rest's update (`func_80801518_bssub`): the block's frame; when the rest is over, the state
 /// after it.
 #[doc(alias = "func_80801518_bssub")]
-pub fn rest_update<W: SubmarineBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_update<W: SubmarineBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
     update_form(world, player);
-    if DetonatorStates::update_rest(world, player) {
-        next = world.resting_state(player);
+    if update_rest(world, player) {
+        next = SubmarineStateServices::resting_state(world, player);
     }
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The rest's row of the state table (`bssub_entrypoint_6`).
 #[doc(alias = "bssub_entrypoint_6")]
-pub fn rest_hook<W: SubmarineBounds>(script: StateScript) -> Option<StateHook<W>> {
+pub fn rest_hook<W: SubmarineBounds + RestBounds>(script: StateScript) -> Option<StateHook<W>> {
     row(
         script,
         rest_exit,
@@ -1024,7 +1025,7 @@ pub fn idle_update<W: SubmarineBounds>(world: &mut W, player: PlayerSlot) {
     if throttle_speed(world, player) != 0.0 {
         next = PlayerStateId::SUBMARINE_CRUISE;
     }
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The idle's row of the state table (`bssub_entrypoint_7`).

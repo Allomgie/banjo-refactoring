@@ -37,6 +37,7 @@ use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::lifecycle::common::height_above_water;
 use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::states::kazooie::hook_of;
+use crate::actors::player::states::rest::{RestBounds, enter_rest, leave_rest, update_rest};
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, StateHook, StateScript,
     StateTraits, TurnMode, YawUpdateMode,
@@ -548,8 +549,8 @@ pub fn swim_exit<W: SwimBounds, V: SwimVehicle<W>>(world: &mut W, player: Player
 /// the water's.
 #[doc(alias = "func_80800864_bstntswim")]
 #[doc(alias = "func_8080083C_bsvanswim")]
-pub fn rest_exit<W: SwimBounds, V: SwimVehicle<W>>(world: &mut W, player: PlayerSlot) {
-    DetonatorStates::leave_rest(world, player);
+pub fn rest_exit<W: SwimBounds + RestBounds, V: SwimVehicle<W>>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_water::<W, V>(world, player);
 }
 
@@ -557,18 +558,24 @@ pub fn rest_exit<W: SwimBounds, V: SwimVehicle<W>>(world: &mut W, player: Player
 /// then the rest's.
 #[doc(alias = "func_8080088C_bstntswim")]
 #[doc(alias = "func_80800864_bsvanswim")]
-pub fn rest_enter<W: SwimBounds, V: SwimVehicle<W>>(world: &mut W, player: PlayerSlot) {
+pub fn rest_enter<W: SwimBounds + RestBounds, V: SwimVehicle<W>>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
     enter_water::<W, V>(world, player);
-    DetonatorStates::enter_rest(world, player);
+    enter_rest(world, player);
 }
 
 /// The rest's update (`func_808008B4_bstntswim`, `func_8080088C_bsvanswim`; declared without a
 /// `return`): when the rest is over → tread water.
 #[doc(alias = "func_808008B4_bstntswim")]
 #[doc(alias = "func_8080088C_bsvanswim")]
-pub fn rest_update<W: SwimBounds, V: SwimVehicle<W>>(world: &mut W, player: PlayerSlot) {
+pub fn rest_update<W: SwimBounds + RestBounds, V: SwimVehicle<W>>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
     let mut next = PlayerStateId::NONE;
-    if DetonatorStates::update_rest(world, player) {
+    if update_rest(world, player) {
         next = V::TREAD;
     }
     V::update_session(world, player);
@@ -662,7 +669,9 @@ fn swim_row<W: SwimBounds, V: SwimVehicle<W>>(script: StateScript) -> Option<Sta
     )
 }
 
-fn rest_row<W: SwimBounds, V: SwimVehicle<W>>(script: StateScript) -> Option<StateHook<W>> {
+fn rest_row<W: SwimBounds + RestBounds, V: SwimVehicle<W>>(
+    script: StateScript,
+) -> Option<StateHook<W>> {
     row(
         script,
         rest_exit::<W, V>,
@@ -702,7 +711,9 @@ pub fn detonator_swim_hook<W: SwimBounds>(script: StateScript) -> Option<StateHo
 
 /// The detonator's rest row while swimming (`bstntswim_entrypoint_3`).
 #[doc(alias = "bstntswim_entrypoint_3")]
-pub fn detonator_swim_rest_hook<W: SwimBounds>(script: StateScript) -> Option<StateHook<W>> {
+pub fn detonator_swim_rest_hook<W: SwimBounds + RestBounds>(
+    script: StateScript,
+) -> Option<StateHook<W>> {
     rest_row::<W, DetonatorSwim>(script)
 }
 
@@ -733,7 +744,9 @@ pub fn van_swim_hook<W: SwimBounds + VanBounds>(script: StateScript) -> Option<S
 /// The van's rest row while swimming (`bsvanswim_entrypoint_3`). No caller in the game (decomp
 /// dd255b2).
 #[doc(alias = "bsvanswim_entrypoint_3")]
-pub fn van_swim_rest_hook<W: SwimBounds + VanBounds>(script: StateScript) -> Option<StateHook<W>> {
+pub fn van_swim_rest_hook<W: SwimBounds + VanBounds + RestBounds>(
+    script: StateScript,
+) -> Option<StateHook<W>> {
     rest_row::<W, VanSwim>(script)
 }
 

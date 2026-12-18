@@ -38,6 +38,9 @@ use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::lifecycle::attach::ATTACH_EVENT_RELEASE;
 use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::state_machine::drone::DroneRequest;
+use crate::actors::player::states::rest::{
+    RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
+};
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId, StateClass,
     StateHook, StateScript, StepTimerId, TurnMode, YawUpdateMode,
@@ -544,7 +547,7 @@ pub fn dash_update<W: StonyBounds>(world: &mut W, player: PlayerSlot) {
         }
         Some(StonyDashPhase::Ended) | None => {}
     }
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The dash's row of the state table (`bsstonehead_entrypoint_3`).
@@ -764,7 +767,7 @@ pub fn fall_update<W: StonyBounds>(world: &mut W, player: PlayerSlot) {
     if world.player(player).is_stable() {
         next = ground_next_state(world, player, next);
     }
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The fall's row of the state table (`bsstonehead_entrypoint_15`).
@@ -900,7 +903,7 @@ pub fn jump_update<W: StonyBounds>(world: &mut W, player: PlayerSlot) {
     if world.player(player).is_stable() {
         next = ground_next_state(world, player, next);
     }
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The jump's row of the state table (`bsstonehead_entrypoint_19`).
@@ -966,7 +969,7 @@ pub fn walk_update<W: StonyBounds>(world: &mut W, player: PlayerSlot) {
         next = PlayerStateId::STONY_DASH;
     }
     kick_ball_on_release(world, player);
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The walk's exit (`bsstonehead_entrypoint_22`): the session is left, the blink stops.
@@ -1013,7 +1016,7 @@ pub fn spin_out_update<W: StonyBounds>(world: &mut W, player: PlayerSlot) {
     if world.spin_out_step(player) == 2 {
         next = PlayerStateId::STONY_IDLE;
     }
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The spin-out's row of the state table (`bsstonehead_entrypoint_27`); its interrupt hook is
@@ -1059,7 +1062,7 @@ pub fn knockback_update<W: StonyBounds>(world: &mut W, player: PlayerSlot) {
     if world.knockback_done(player) {
         next = PlayerStateId::STONY_IDLE;
     }
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The knockback's row of the state table (`bsstonehead_entrypoint_31`).
@@ -1078,31 +1081,31 @@ pub fn knockback_hook<W: StonyBounds>(script: StateScript) -> Option<StateHook<W
 
 /// The rest's exit (`bsstonehead_entrypoint_32`): the rest's leave, the session is left.
 #[doc(alias = "bsstonehead_entrypoint_32")]
-pub fn rest_exit<W: StonyBounds>(world: &mut W, player: PlayerSlot) {
-    DetonatorStates::leave_rest(world, player);
+pub fn rest_exit<W: StonyBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_stony_session(world, player);
 }
 
 /// The rest's enter (`bsstonehead_entrypoint_33`): the session, then the rest's.
 #[doc(alias = "bsstonehead_entrypoint_33")]
-pub fn rest_enter<W: StonyBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_enter<W: StonyBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     enter_stony_session(world, player);
-    DetonatorStates::enter_rest(world, player);
+    enter_rest(world, player);
 }
 
 /// The rest's update (`bsstonehead_entrypoint_34`): when the rest is over, the state after it.
 #[doc(alias = "bsstonehead_entrypoint_34")]
-pub fn rest_update<W: StonyBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_update<W: StonyBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
-    if DetonatorStates::update_rest(world, player) {
-        next = DetonatorStates::state_after_rest(world, player);
+    if update_rest(world, player) {
+        next = state_after_rest(world, player);
     }
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The rest's row of the state table (`bsstonehead_entrypoint_35`).
 #[doc(alias = "bsstonehead_entrypoint_35")]
-pub fn rest_hook<W: StonyBounds>(script: StateScript) -> Option<StateHook<W>> {
+pub fn rest_hook<W: StonyBounds + RestBounds>(script: StateScript) -> Option<StateHook<W>> {
     row(
         script,
         rest_exit,
@@ -1162,7 +1165,7 @@ pub fn kicked_update<W: StonyBounds>(world: &mut W, player: PlayerSlot) {
     {
         next = PlayerStateId::STONY_IDLE;
     }
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The kicked spin's row of the state table (`bsstonehead_entrypoint_39`).

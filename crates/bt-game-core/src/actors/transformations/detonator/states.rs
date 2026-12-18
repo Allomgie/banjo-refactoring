@@ -41,6 +41,9 @@ use crate::actors::player::appearance::animation::AnimationBounds;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::state_machine::drone::DroneRequest;
+use crate::actors::player::states::rest::{
+    RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
+};
 use crate::actors::player::{
     InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot,
     PlayerStateId, StateClass, StateHook, StateScript, StepTimerId, TurnMode, YawUpdateMode,
@@ -156,7 +159,7 @@ const DETONATE_BUTTON: ControllerButton = ControllerButton::B;
 // ================================================================== services
 
 /// The states of other owners' code the detonator's states call (level 4): the state machine's
-/// own services, the drone's, the rest's and the death's states.
+/// own services, the drone's and the death's states (the rest's helpers are called directly, N4).
 pub trait DetonatorStates {
     /// `bakey_pressed`. The button went down since the last frame (and is not locked).
     fn button_pressed(&mut self, player: PlayerSlot, button: ControllerButton) -> bool;
@@ -193,14 +196,6 @@ pub trait DetonatorStates {
     fn drone_exit(&mut self, player: PlayerSlot);
     /// `_bsdrone_entrypoint_3`.
     fn drone_interrupt(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_14`.
-    fn leave_rest(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_16`.
-    fn enter_rest(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_20`: the rest's step; whether it is over.
-    fn update_rest(&mut self, player: PlayerSlot) -> bool;
-    /// `_bsrest_entrypoint_13`: the state after the rest.
-    fn state_after_rest(&mut self, player: PlayerSlot) -> PlayerStateId;
     /// `_basudie_entrypoint_9`: the death in place starts (with the camera's height).
     fn start_death_in_place(&mut self, player: PlayerSlot, camera_height: f32);
     /// `_basudie_entrypoint_10`.
@@ -1464,32 +1459,32 @@ pub fn bounce_hook<W: DetonatorBounds>(script: StateScript) -> Option<StateHook<
 
 /// The rest's exit (`func_8080203C_bstnt`).
 #[doc(alias = "func_8080203C_bstnt")]
-pub fn rest_exit<W: DetonatorBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+pub fn rest_exit<W: DetonatorBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_detonator_session(world, player);
 }
 
 /// The rest's enter (`func_80802064_bstnt`).
 #[doc(alias = "func_80802064_bstnt")]
-pub fn rest_enter<W: DetonatorBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_enter<W: DetonatorBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     enter_detonator_session(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
 }
 
 /// The rest's update (`func_8080208C_bstnt`).
 #[doc(alias = "func_8080208C_bstnt")]
-pub fn rest_update<W: DetonatorBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_update<W: DetonatorBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
-    if world.update_rest(player) {
-        next = world.state_after_rest(player);
+    if update_rest(world, player) {
+        next = state_after_rest(world, player);
     }
     update_detonator_session(world, player);
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The rest's row of the state table (`bstnt_entrypoint_14`).
 #[doc(alias = "bstnt_entrypoint_14")]
-pub fn rest_hook<W: DetonatorBounds>(script: StateScript) -> Option<StateHook<W>> {
+pub fn rest_hook<W: DetonatorBounds + RestBounds>(script: StateScript) -> Option<StateHook<W>> {
     row(
         script,
         rest_exit,

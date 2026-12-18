@@ -293,3 +293,66 @@ Adapter modules: `mod rest_services` for the trex adapter's `TrexWorld` (`logged
 ### Mutation
 
 Job `w4/scripts/mutants.toml` (`scratch/gen_mutants_2b1.py`, 82 mutants, frozen): per rest body statement deletions and swaps of adjacent statements, inverted/skipped/never `update_rest`, `state_after_rest` replaced by none, `align_to_floor` not reversed, and on the hook getters row swaps and the interrupt row replaced; each aimed at the test that reaches the function (`ACTORS_*_ONLY` lists the rest entries and the row). First round w4-0001: 80 caught, 2 survived, both equivalent: `ts-rest_enter-swap0` (`enter_small_trex_session` writes scratch, stick, shadow, hit spheres and collision only, `enter_rest` touches none of them) and `tl-rest_update-swap0` (`update_large_trex_session` only counts down a scratch byte, `set_state` is a logged call that does not read it). Final round w4-0002 (same tree, both with `expect = "equivalent"` and the reasons): 80 caught, 2 expected-equivalent, source hash of the result = source hash of the final tree: yes (e6dfead8e5bd). No build-error mutants.
+
+# Stage 2b-2: the seven detonator families call the rest helpers directly
+
+Worker w2 (W4_P02), author's go 2026-12-17, brief `claude-workspace/wave4/coord/4d/msg_fu-direct-calls-2b2.txt`, on main 452a525 / runner e9e9562.
+
+## What changed
+
+- `detonator/states.rs` (`rest_exit`/`rest_enter`/`rest_update`/`rest_hook`), `stony.rs`, `vehicle_swim.rs` (the generic rest bodies and the three row functions), `submarine/states.rs`, `mumbo/states/rest.rs`, `snowball/states/rest.rs`, `washing_machine/states/rest.rs`: the bodies call `states::rest::{enter_rest, leave_rest, update_rest, state_after_rest}` directly; their bounds are `<Family>Bounds + RestBounds` (on the rest bodies and the hook getters only, `DetonatorBounds` is unchanged). `set_state` (ambiguous with `AttackServices::set_state` under `RestBounds`) is `DetonatorStates::set_state(world, player, next)`; the submarine's `resting_state` (ambiguous with `RestServices`) is `SubmarineStateServices::resting_state(world, player)`.
+- `DetonatorStates` lost `leave_rest`, `enter_rest`, `update_rest` and `state_after_rest`; every impl of them is gone: the crate's test worlds (`stony/hook_tests.rs`, `submarine/states/hook_tests.rs`, `bee/states/hook_tests.rs`, `vehicle_swim/tests.rs`, `mumbo/states/idle.rs`) and the adapters (`HookWorld` in `state_hook_world`, and the worlds of detonator, stony, snowball, mumbo_states, submarine_states, van, bee_states, clockwork_kazooie, washing_machine). The test worlds of stony, submarine and vehicle_swim opt into `kazooie/rest_stubs.rs` (`UnreachableRestWorld`), their tests never reach a rest body.
+- No unit test was removed or added (5204 pass before and after: no test of the crate asserted the four removed methods).
+
+## Specs: cost per family (`merge_generic.py`, configs `scratch/cfg/*.json`; `bsrest` added to `overlays`)
+
+| spec | size before → after | function | stubs | allow |
+|---|---|---|---|---|
+| `detonator_states.toml` | 96 → 124 KB | `rest_exit` / `rest_enter` / `rest_update` | 1 → 2 / 1 → 14 / 3 → 16 | 15 → 239 / 14 → 233 / 30 → 248 |
+| `stony.toml` | 389 → 408 KB | `bsstonehead_entrypoint_32/33/34` | 2 → 3 / 2 → 15 / 3 → 16 | 292 → 408 / 408 / 410 |
+| `vanswim.toml`, `tntswim.toml` (each) | 46 → 74 KB | exit / enter / update | 5 → 6 / 3 → 16 / 3 → 14 | 3 → 230 / 5 → 228 / 0 → 225 |
+| `bssub.toml` | 434 → 453 KB | `func_80801490/808014B8/80801518_bssub` | 34 → 35 / 34 → 45 / 28 → 37 | 293 → 415 each |
+| `mumbo/bsmum.toml` | 64 → 90 KB | `func_80800DC0/DE8/E10_bsmum` | 2 → 3 / 2 → 15 / 3 → 16 | 13 → 234 / 18 → 238 / 2 → 227 |
+| `bssnowball.toml` | 285 → 309 KB | `func_80800D00/D28/D50_bssnowball` | 3 → 4 / 6 → 18 / 26 → 38 | 225 → 359 / 359 / 361 |
+| `bswasher.toml` | 240 → 264 KB | `func_8080137C/808013A4/808013CC_bswasher` | 1 → 2 / 1 → 14 / 6 → 19 | 149 → 290 / 290 / 295 |
+
+(the subs' and snowball's stub counts are after the position stub was dropped, below.)
+
+### Domain table (what differs from the plain merge)
+
+| spec | functions | change | why |
+|---|---|---|---|
+| all eight | `rest_exit` | `func_8009BF5C` and `baroll_setIdeal` stubs moved to `allow` | the shared `set_pitch_ideal`/`set_roll_ideal` of the rest bound write the member (as in stage 3); a stub would shadow the real call |
+| all eight | `rest_enter`, `rest_update` | `func_8009CC18` (lock target) `value = 1` | `rest.rs` `expect`s a lock target for the first-person look (stage 2 finding) |
+| all eight | rest functions | `func_8009CC68` and `_bafpctrl_entrypoint_4` return `u8` | the lock is a byte and `FirstPersonMode(u8)` compares the low byte (stages 2, 3); `rest_helpers.toml` already has the lock as `u8`, the mode callee was `i32` |
+| snowball, washing machine (overlays `badrone`, `bafpctrl` loaded) | `rest_update` | stub names without the underscore (`bafpctrl_entrypoint_4`, `badrone_entrypoint_24`); the adapters' `REST_DRONE_LOOK` and first-person-mode callee carry the same names | a stub of a loaded overlay's function carries the name without the underscore (stage 1) |
+| detonator, `vanswim`, `tntswim` | `rest_enter`, `rest_update` | `b10` (the standing B-10 reason of the stage-3 swim specs: the yaw ideal -0.0 against 0.0 for subnormal differences) | found by the oracle, 9 and 1 mismatches (detonator), 14 to 23 per function (swims) |
+| `bssub.toml`, `bssnowball.toml` | `rest_enter`, `rest_update` | `func_8009C128` (position) dropped from the stubs, `rest_position_is_real` true in their adapters | the family's own code runs `func_8009C128` for real (it is in the function's `allow`), the merged stub shadowed it: 500 of 500 (submarine) and 19 (snowball) mismatches, first difference "func_8009C128 (original) vs no call (candidate)" |
+
+Stony, the washing machine, mumbo and the detonator also carry `func_8009C128`/`func_8009CC68`/`player_isStable` both in `allow` and as stubs after the merge; their oracles are green with the stubs and the code never runs those calls for real there, so they are left as merged.
+
+## Shared-file edits (outside the unit, local hunks)
+
+- `actors_transformations_rest_services.inc`: the drone's stub name `_badrone_entrypoint_24` became the associated const `Self::REST_DRONE_LOOK`; the five existing includers (`actors_transformations_van.rs`, `_bee_states.rs`, `_mumbo_states.rs`, `_clockwork_kazooie.rs`, `actors_player_states_kazooie_world_rest.rs`) define it with the old value; mine define `badrone_entrypoint_24` where the overlay is loaded. Needed because a world cannot override a trait method of the included text.
+- `actors_framework_g3_support.rs`: new `run_oracle_with_tables` (`run_oracle` plus the sine table and the arcsine index installed after each reset, `run_oracle` itself unchanged), used by `tests/actors_transformations_vehicle_swim.rs`: the real rest helper takes the arcsine of a difference ("the arcsine index is not installed", D-18), which the vehicle_swim test never installed because nothing read it before.
+- Adapters: the worlds of detonator (also used by the vehicle_swim tests), stony, snowball, washing machine and submarine got the `rest_services` module of the van/bee adapters (`RestBounds` through the shared text; the position real for the submarine and the snowball).
+
+## Oracle runs
+
+6 tickets, `w2-o0001` … `w2-o0006`. `o0001` detonator: 2 mismatches in `rest_enter`/`rest_update` (b10), `o0002` green. `o0003` (six tests): stony, mumbo_states, washing_machine green; vehicle_swim (1470+ mismatches per function: arcsine index not installed in the test), submarine (500, the position stub) and snowball (19, same) failed; `o0004` a debugging run with temporary prints of the stub-call names (removed); `o0005` submarine_states, snowball and vehicle_swim green after the fixes above (vehicle_swim after the b10 switches); `o0006` van, bee_states, clockwork_kazooie, state_hook, mumbo_swim, kazooie_swim and kazooie green (the shared text and adapters changed under them). Final trees: detonator (o0002), stony and mumbo_states and washing_machine (o0003), submarine, snowball, vehicle_swim (o0005), the rest o0006: 0 mismatches. The specs were unchanged between those runs and the final tree. No ORACLE STORE ALARM.
+
+## Lints (before the final round)
+
+`cargo fmt --check` in both repositories, clippy `-D warnings` (`bt_game_core --lib --tests`, and every touched `port_tests` test target), `cargo doc -p bt_game_core --no-deps` (0 warnings), `lint_port.py` (930 files, 0 findings), `check_mapping.py tree|coverage` (0 problems), `spec_skeleton.py --check` on the eight specs (0 TODO markers). Not run: `cargo doc` of mips-runner (red before this stage in files that are not mine).
+
+## Mutation
+
+`scripts/mutants.toml`: 103 mutants (generated by `scratch/gen_mutants_b2.py`, frozen, then appended): every statement and every adjacent pair of the 21 changed rest bodies (statement deletions, swaps), plus for the three updates the done test inverted / skipped / never done and the next state NONE. Targets: the test of each family with `*_ONLY` set to the family's three originals (vehicle_swim: all six). Final round, every ticket on the final tree ("source hash of the result = source hash of the final tree: yes"):
+
+| ticket | mutants | result |
+|---|---|---|
+| `w2-0001` | 93 | 84 caught, 8 survived, 1 build-error |
+| `w2-0002` | 9 (`--only`) | 8 expected-equivalent (the survivors re-run as `-eq` copies), 1 survived (the compiling copy `sub-rest_enter-swap4-c` of the build-error) |
+| `w2-0003` | 1 (`--only`) | 1 expected-equivalent (`sub-rest_enter-swap4-c-eq`) |
+
+The eight survivors are swaps of statements on disjoint state, each with its reason in the job file (`expect = "equivalent"`): `tnt-rest_exit-swap0`, `tnt-rest_enter-swap0`, `tnt-rest_update-swap0`, `sub-rest_enter-swap0`, `sub-rest_enter-swap1`, `sub-rest_enter-swap3`, `wash-rest_exit-swap0`, `wash-rest_enter-swap0` (the washer's two exits set the pitch and roll ideals to 0 on both sides, the same value; the others write different fields and the stub calls come from one side only). The build-error `sub-rest_enter-swap4` (a borrow of `physics`) got the compiling copy, equivalent as well (the physics velocity against a scratch word). `mut.sh result w2-0003` ends with "source hash of the result = source hash of the final tree: yes".

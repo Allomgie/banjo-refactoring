@@ -345,18 +345,6 @@ mod tests {
         fn drone_interrupt(&mut self, _: PlayerSlot) {
             unreachable!()
         }
-        fn leave_rest(&mut self, _: PlayerSlot) {
-            unreachable!()
-        }
-        fn enter_rest(&mut self, _: PlayerSlot) {
-            unreachable!()
-        }
-        fn update_rest(&mut self, _: PlayerSlot) -> bool {
-            unreachable!()
-        }
-        fn state_after_rest(&mut self, _: PlayerSlot) -> PlayerStateId {
-            unreachable!()
-        }
         fn start_death_in_place(&mut self, _: PlayerSlot, _: f32) {
             unreachable!()
         }

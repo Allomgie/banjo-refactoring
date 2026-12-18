@@ -216,18 +216,6 @@ impl DetonatorStates for TestWorld {
     fn drone_interrupt(&mut self, _player: PlayerSlot) {
         unreachable!()
     }
-    fn leave_rest(&mut self, _player: PlayerSlot) {
-        unreachable!()
-    }
-    fn enter_rest(&mut self, _player: PlayerSlot) {
-        unreachable!()
-    }
-    fn update_rest(&mut self, _player: PlayerSlot) -> bool {
-        unreachable!()
-    }
-    fn state_after_rest(&mut self, _player: PlayerSlot) -> PlayerStateId {
-        unreachable!()
-    }
     fn start_death_in_place(&mut self, _player: PlayerSlot, _camera_height: f32) {
         unreachable!()
     }
