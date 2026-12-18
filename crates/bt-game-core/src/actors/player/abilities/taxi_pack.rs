@@ -298,8 +298,6 @@ const WALL_TOLERANCE: f32 = 45.0;
 const DROP_FLOOR: f32 = -30000.0;
 /// The floor filter a claimed passenger gets (`+0x14`).
 const CLAIMED_FILTER: u32 = 0x420021;
-/// The message that tells a new passenger which one it is.
-const PASSENGER_MESSAGE: Message = Message(0x44);
 
 impl TaxiPack {
     fn slot(&self, slot: usize) -> &TaxiSlot {
@@ -1054,7 +1052,7 @@ pub fn spawn_passenger<W: TaxiServices>(world: &mut W, args: &[u32]) {
         .get_mut(actor)
         .behaviour
         .set_placement_value(args[5]);
-    world.send_message(actor, PASSENGER_MESSAGE, passenger);
+    world.send_message(actor, Message::PASSENGER_ID, passenger);
 }
 
 #[cfg(test)]

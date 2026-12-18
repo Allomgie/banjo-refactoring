@@ -178,6 +178,23 @@ impl Message {
     /// `ch/minisubgame.c`, `ch/monsterinterior.c`, `ch/balloonburst.c`).
     pub const QUIET_BLAST: Message = Message(0x98);
 
+    /// The first person's call-out: tells the actors around a point (the player's position) that the player calls; the
+    /// argument is the player's slot (message 0x6F; sender `bs/firstp.c` through the around-a-point send; receiver: the
+    /// door's `on_message`, `ch/door.c`, which answers it when it is flagged to).
+    pub const CALL_OUT: Message = Message(0x6F);
+    /// The first person is raised: sent to every actor, the argument is the player (message 0x77; sender `bs/firstp.c`;
+    /// receivers: the doors and gates that wait for it, `ch/temple/lobbydoor.c`, `ch/tnt/mineshoot.c`, `ch/clinker.c`,
+    /// `ch/monsterinterior.c`).
+    pub const FIRST_PERSON_RAISED: Message = Message(0x77);
+    /// Tells a taxi passenger that has just been spawned which one it is; the argument is the passenger's id (message 0x44;
+    /// sender `su/baddie/taxi.c`, the spawn of the passenger; receivers: the passenger kinds' `on_message`, e.g. `ch/floaty.c`,
+    /// `ch/sabreman.c`, `ch/terryegg.c`, `ch/boggy/fatboy.c`).
+    pub const PASSENGER_ID: Message = Message(0x44);
+    /// A player in the match died; the argument is the player's slot (message 0x71, to the match actor 0x2C4; senders the
+    /// first person, `bs/firstp.c`, and the forms that can end a match, `bs/sub.c`, `bs/beemain.c`; receiver `ch/fpsgame.c`).
+    /// Not [`PLAYER_DIED`](Self::PLAYER_DIED) (0x96): that one is the death trigger's message to the player's own actors.
+    pub const MATCH_PLAYER_DIED: Message = Message(0x71);
+
     /// The horn of the van, sent to the props near it (`ba/van.c`; the argument is the player's slot).
     pub const HORN: Message = Message(0x19);
     /// Tells the actors an ability has been learned; the argument is the ability.

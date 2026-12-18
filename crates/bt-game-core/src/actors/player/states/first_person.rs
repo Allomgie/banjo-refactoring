@@ -535,11 +535,6 @@ mod interrupts {
     pub const REAPPLY_CAMERA: InterruptId = InterruptId(0x99);
 }
 
-/// The message to the actors around a point that a call-out sends (`CALL_OUT`, 0x6F).
-const CALL_OUT: Message = Message(0x6F);
-/// The message that releases a frozen player's egg (`FREEZE_RELEASE`, 4).
-const FREEZE_RELEASE: Message = Message(4);
-
 /// The first person's `StateTraits`-free decisions use these numbers of the original: the key of
 /// the call-out (`bakey_pressed(player, 8)`), the dash (`bakey_pressed(player, 9)`) and the dash's
 /// ability.
@@ -835,7 +830,7 @@ pub fn update_first_person_frame<W: FirstPersonStatesBounds>(world: &mut W, play
 pub fn call_out<W: FirstPersonStatesBounds>(world: &mut W, player: PlayerSlot) {
     if <W as CombatServices>::button_pressed(world, player, CALL_OUT_KEY) {
         let position = world.player(player).position.get();
-        world.send_message_around(&position, CALL_OUT, player.0);
+        world.send_message_around(&position, Message::CALL_OUT, player.0);
     }
 }
 
@@ -1085,7 +1080,7 @@ const FREEZE_SECONDS: f32 = 5.0;
 #[doc(alias = "func_80803784_bsfirstp")]
 pub fn frozen_exit<W: FirstPersonStatesBounds>(world: &mut W, player: PlayerSlot) {
     if let Some(marker) = memory(world, player).freeze_marker {
-        world.send_to_marker(marker, FREEZE_RELEASE, player.0);
+        world.send_to_marker(marker, Message::STAND_TO, player.0);
         memory_mut(world, player).freeze_marker = None;
     }
     world.player_mut(player).common.set_push_switches(1, 1);
@@ -1710,13 +1705,9 @@ fn answer_damage<W: FirstPersonStatesBounds>(
 
 /// The actor that counts a multiplayer match (`func_80101180`'s first argument).
 const MATCH_ACTOR: i32 = 0x2C4;
-/// The message to the match actor that a player died (`PLAYER_DIED`).
-const PLAYER_DIED: i32 = 0x71;
 /// The message to the match actor that carries the clockwork's seconds and the owner
 /// (`CLOCKWORK_STATUS`).
 const CLOCKWORK_STATUS: i32 = 0x75;
-/// The message to every actor that the first person is raised (`FIRST_PERSON_RAISED`).
-const FIRST_PERSON_RAISED: Message = Message(0x77);
 /// The seconds the dying wait before the death runs.
 const DEATH_SECONDS: f32 = 3.0;
 /// The state of Banjo-Kazooie's standing (`bs_setState(player, 1)` of the lower).
@@ -1976,7 +1967,11 @@ fn step_dying<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) {
                 .count_down(STATE_TIMER, delta)
             {
                 if in_match(world) {
-                    world.send_message_to_actor_id(MATCH_ACTOR, PLAYER_DIED, player.0);
+                    world.send_message_to_actor_id(
+                        MATCH_ACTOR,
+                        Message::MATCH_PLAYER_DIED.0,
+                        player.0,
+                    );
                 } else {
                     world.trigger_death(player);
                 }
@@ -2015,7 +2010,7 @@ pub fn dying_interrupt<W: FirstPersonStatesBounds>(world: &mut W, player: Player
 /// player's slot.
 #[doc(alias = "func_80804A3C_bsfirstp")]
 pub fn announce_raised<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) {
-    world.broadcast(FIRST_PERSON_RAISED, player.0);
+    world.broadcast(Message::FIRST_PERSON_RAISED, player.0);
 }
 
 /// The raise's, the raised's, the begin's and the lower's answer to an interrupt

@@ -51,3 +51,21 @@ banjo-refactoring `crates/bt-game-core/src/`: `actors/framework/messages.rs`; re
 ## Next step (waits for N3/N4 on main, as agreed)
 The users in files N3/N4 edit: `states/first_person.rs` (`CALL_OUT` 0x6F, `FIRST_PERSON_RAISED` 0x77, `FREEZE_RELEASE` 0x4 -> `STAND_TO`), `abilities/taxi_pack.rs` `PASSENGER_MESSAGE` 0x44, `clockwork_kazooie/states.rs` `END_MESSAGE` 0x39 (-> `CLOCKWORK_END`).
 Two corrections to the survey: (1) `first_person.rs` has its own `PLAYER_DIED: i32 = 0x71` (a different message, sent to the match actor); it is not the 0x96 of `death_trigger.rs`, so nothing of it joins `Message::PLAYER_DIED`. (2) `trex/states/small.rs` carries an `impl Message` with `LARGE_ROAR` (0x1B), `SMALL_ROAR_SHORT` (0x1D), `SMALL_ROAR_LONG` (0x1E): the one pattern my search for `const X: Message` could not see (associated consts in an impl). They belong to the same catalogue question; I did not touch them.
+
+## Step F (W4_P02, worker w2; base main f701856, runner 74e05d1)
+
+The message consts that waited for N3/N4 in `states/first_person.rs` and `abilities/taxi_pack.rs`. The brief said "no survey round, the decisions of N1 apply" (its last line still said "survey first"; I followed the first), so the senders and receivers were read from the decomp, as in N1 (quoting nothing), and decided here:
+
+| local const | value | now | sender / receivers (decomp) |
+|---|---|---|---|
+| `first_person.rs` `FREEZE_RELEASE` | 4 | `Message::STAND_TO` (existing; its doc already names `bs/firstp.c`) | |
+| `first_person.rs` `CALL_OUT` | 0x6F | `Message::CALL_OUT` (new) | `bs/firstp.c` sends it around a point; `ch/door.c` answers it. (`bs/kaz/torpedo.c` etc. have a `case 0x6F` too, but in the player states' interrupt namespace: not this message) |
+| `first_person.rs` `FIRST_PERSON_RAISED` | 0x77 | `Message::FIRST_PERSON_RAISED` (new) | `bs/firstp.c` to every actor; `ch/temple/lobbydoor.c`, `ch/tnt/mineshoot.c`, `ch/clinker.c`, `ch/monsterinterior.c` answer it |
+| `first_person.rs` `PLAYER_DIED` (an `i32`, to the match actor 0x2C4) | 0x71 | `Message::MATCH_PLAYER_DIED` (new); the call site passes `.0` because `send_message_to_actor_id` takes an `i32` | senders `bs/firstp.c` (twice), `bs/sub.c`, `bs/beemain.c`; receiver `ch/fpsgame.c` |
+| `taxi_pack.rs` `PASSENGER_MESSAGE` | 0x44 | `Message::PASSENGER_ID` (new) | `su/baddie/taxi.c` sends it to the spawned passenger with its id; the passenger kinds (`ch/floaty.c`, `ch/sabreman.c`, `ch/terryegg.c`, `ch/boggy/fatboy.c`) answer it |
+
+- The name `MATCH_PLAYER_DIED` cannot be confused with the catalogue's `PLAYER_DIED` (0x96, the death trigger's message to the player's own actors), and the doc of the new entry says so.
+- Left alone on purpose: first_person's `CLOCKWORK_STATUS` (0x75, also an `i32` to the match actor): not in the brief; a later pass can treat it like `MATCH_PLAYER_DIED`. `clockwork_kazooie` and `trex/states/small.rs` wait for N4 stage 3 and 2b, as the brief says.
+- Files: `actors/framework/messages.rs`, `actors/player/states/first_person.rs` (consts and their five uses only), `actors/player/abilities/taxi_pack.rs` (the const and its one use). No users elsewhere, no port_tests name changed.
+- Mutants: none. Every body edit is a const name onto the same value (and `.0` on the same number); per file: `first_person.rs`, `taxi_pack.rs`, `messages.rs`: rename only.
+- Checks: unit tests 5208 passed; rustfmt, clippy `-D warnings`, `cargo doc` (0 warnings), `cargo fmt --check` in both repositories clean; oracle (`oracle.sh run`, tests only) one ticket w2-o0001 with 11 tests, all mismatches 0: actors_player_states_first_person, `_aim`, `_camera`, `_combat_rest`, `_movement`, `_part2`, `_states`, `_viewmodel_rest`, actors_player_states_taxi_pack, actors_player_taxi_pack, actors_framework_messages.
