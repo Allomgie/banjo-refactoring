@@ -34,11 +34,11 @@ block 1 as `HoneyBBlock { game: SubGame, exchange: ItemExchange }` with
 | C-B4 | `func_8080011C` (start the count-up) | w state (animation 3), local `slide`, `shown`, `target`; timer; behaviour 30 := 0 | `set_main_player_control_lock(2)`, `main_player_max_health`, `start_track_if_free(0xA)` | none | **[D]** `int` without a return | – | – | – | the return register |
 | C-B5 | `func_80800194` (first update) | local `walk_point`; block 1 | `props_of_id(0x1C1)` first found → its position; `exchange.init(0x4B7, 0x258, 3)`; C-B3; `sub_game::start(game, 0)`; `game.set_view(ROM view)`; `reset_health_display(1)` (`func_800A16BC`) | none | – | – | – | – | – |
 | C-B6 | `func_80800240` (on remove) | block 1 | expression present → `release_expression(0)`; game open → `sub_game::close` | none | – | – | – | – | – |
-| C-B7 | `func_808002AC` (update) | state, local, timer, behaviour 29 | C-B10; `keep_out_of_cylinder(position, 400, 0, 80, 14)`; C-B13; `set_health_display(state == 1)`; 1: not in cutscene → `add_items(0x49, 0)` (show), nothing affordable and upgrades left → `show_counter(0x107, next cost, 0)`; `talk_button_facing(position, 600, 60, 0)` → all bought: frame players (3, 0, 0) + 0x1521; flag 0 set (**Q-5c1-21**) → C-B11(0x1519, 0); else frame players + 0x1519. 4: behaviour 29 → frame players + 0x1518. 5: `model_centre`, `exchange.update` → 0x1553. 3: the count-up (counter 0x119 with `shown`/`target`; slide in at twice the frame delta to 1.0, then a pitched sound (0x66C, pitch mapped over 1..10 to 0.8..1.5, volume 0x7D00); timer done → all shown: C-B9, lock 0, state 1; else next segment, slide 0, timer 0.75) | `shown` to float for the pitch (O9) | – | – | states 2 and others: nothing | – | – |
+| C-B7 | `func_808002AC` (update) | state, local, timer, behaviour 29 | C-B10; `keep_out_of_cylinder(position, 400, 0, 80, 14)`; C-B13; `set_health_display(state == 1)`; 1: not in cutscene → `add_items(0x49, 0)` (show), nothing affordable and upgrades left → `show_counter(0x107, next cost, 0)`; `talk_button_facing(position, 600, 60, 0)` → all bought: frame players (3, 0, 0) + 0x1521; `GREETED` (flag 0, P1-06) set → C-B11(0x1519, 0); else frame players + 0x1519. 4: behaviour 29 → frame players + 0x1518. 5: `model_centre`, `exchange.update` → 0x1553. 3: the count-up (counter 0x119 with `shown`/`target`; slide in at twice the frame delta to 1.0, then a pitched sound (0x66C, pitch mapped over 1..10 to 0.8..1.5, volume 0x7D00); timer done → all shown: C-B9, lock 0, state 1; else next segment, slide 0, timer 0.75) | `shown` to float for the pitch (O9) | – | – | states 2 and others: nothing | – | – |
 | C-B8 | `func_80800920`, `func_80800968` (choice, message) | behaviour 29 | 0x2E → C-B11(high, low); 0x30 → 0x1520: combs missing, 0x151B: affordable, else −1; 0x32: interrupt 0x8D, behaviour 29 := 1; 0x52: `set_shot_scaled(row, scale)`; 0x0B → 3; 0x95: expression (0, 0x9B), look limits (60, 20); flag 0x4E9 clear and not in cutscene → drone walk to `walk_point` (pace 300), `sub_game::run_shot(1, 0x60, none)`, state 4; 0x57 → `sub_game::show_intro` | none | **[D]** 0x52 passes the scale's bits in an integer register (no prototype in scope): the callee reads the scale | – | – | the replies as `i32` | – |
-| C-B9 | `func_8080062C` (apply) | – | `add_extra_health(affordable)` (E3), `func_800A1658(main player's transformation)`, C-B3, `send_to_actor_id(0x4B8, UPGRADES_BOUGHT, bought)` | none | – | – | – | – | – |
+| C-B9 | `func_8080062C` (apply) | – | `add_extra_health(affordable)` (E3), `request_health_display(main player's transformation)` (`func_800A1658`, 4b's name (P), P2-26), C-B3, `send_to_actor_id(0x4B8, messages::UPGRADES_BOUGHT, bought)` (the module's constant, P1-03) | none | – | – | – | – | – |
 | C-B10 | `func_80800680` (expression) | – | expression of the actor (**[D]** called without its argument: the register holds the actor); animation 0x4AD near its start, end or in the middle window (`animation_timer`, `in_animation_window`) → blink; `update_expression(own marker)` | none | – | – | – | – | – |
-| C-B11 | `func_80800744` (dialog ended) | – | 0x1518 → flag 0x4E9, then as 0x1519: `set_progress_flag(0)` (Q-5c1-21), the next line by `affordable` (0: missing 1 → 0x151F else 0x1520; 1: 0x151A; more: 0x151B), frame players (3, 1, 0); 0x151A/B → 0x151C; 0x151C by answer 1 → 0x151D / 0x151E (options 0x4E); 0x151D: `exchange.begin`, frame players (2, 1, 0), state 5; 0x1553: close, C-B4; others: close, state 1. Then C-B2 with the next line | none | – | – | – | – | – |
+| C-B11 | `func_80800744` (dialog ended) | – | 0x1518 → flag 0x4E9, then as 0x1519: `set_progress_flag(GREETED)` (flag 0, P1-06), the next line by `affordable` (0: missing 1 → 0x151F else 0x1520; 1: 0x151A; more: 0x151B), frame players (3, 1, 0); 0x151A/B → 0x151C; 0x151C by answer 1 → 0x151D / 0x151E (options 0x4E); 0x151D: `exchange.begin`, frame players (2, 1, 0), state 5; 0x1553: close, C-B4; others: close, state 1. Then C-B2 with the next line | none | – | – | – | – | – |
 | C-B12 | `func_80800B58`, `B78`, `B98`, `BD8`, `C0C` (arithmetic) | – | combs (`item_count(0x49)`), bought (E1), the cost of upgrade n (−1 outside 1..E2), combs missing for the next, the next cost | none | **[D]** `B58`, `B78`, `C0C` have no `return`: the callee's value stays in the register (as Q-5c1-13 (a)) | – | n ≥ 1 | `i32` | – |
 | C-B13 | `func_80800B2C` | – | `update_loop_sound(position, on, row)` | none | – | – | – | – | – |
 | C-B14 | `func_80800C34`, `func_80800C58`, `func_80800C78` (companion) | placement value | first update: `set_collision_scale(0.7)` (**[D]** the float's bits in an integer register); update: push the players out (`func_8010C964`, **[D]** without its argument); message: 0x95 → bought ≥ placement − 0x32 or in cutscene → delete; 0x29/0x2A bone matrices of slot 2 acquire/release; 0x1F skinned pre-draw (slot 2), part 3 off; 0x23 with bought ≥ placement − 0x32 → `start_fade_out_and_delete` | none | answers 1 / 0 | – | placement 0x32 + n | – | – |
@@ -97,7 +97,10 @@ Dialogs by role (`GREETING` 0x1519, `FIRST_GREETING` 0x1518, `ALL_BOUGHT`
 0x1521, `OFFER` 0x151C, `ACCEPTED` 0x151D, `TAKEN` 0x1553, …), counters
 `NEXT_COST_COUNTER` (0x107), `HEALTH_COUNTER` (0x119), items `COMBS`
 (0x49), `COMB_ITEM` (0x4B7), actor `COMPANION` (0x4B8), marker prop
-0x1C1 `WALK_POINT_PROP`, flags `MET` (0x4E9), `GREETED` (0, Q-5c1-21).
+0x1C1 `WALK_POINT_PROP`, flags `MET` (0x4E9), `GREETED` (the module's
+alias of the neutral `progress::FLAG_0`, P1-06); message 0x23 as the
+module constant `honey_b::messages::UPGRADES_BOUGHT` (P1-03, its
+sender's module).
 
 ## 9. Spec & adapter
 
@@ -120,6 +123,9 @@ block 1's first 0x18 bytes to `SubGame` and the rest to the exchange.
   the original does; (b) record it as a game bug and give Honey B a flag
   of her own. Recommendation (a), the behaviour and the save data stay;
   the plan assumes (a).
+  **Answered (2026-12-12, P1-06):** (a): flag 0 kept; `GREETED` is the
+  module's alias of the neutral `progress::FLAG_0`, whose doc lists every
+  reader (Mumbo's `NO_PAID_FLAG`, Chris P. Bacon's round flag, Jolly).
 - **Q-5c1-22** (C-B5, C-B9, against 4d L3's stand-in): `func_800A16BC`
   and `func_800A1658` are listed by 4d L3 as `UiWorld::reset_health_display`
   and an unnamed health-display request (F48: "asks for a change unless
@@ -127,6 +133,8 @@ block 1's first 0x18 bytes to `SubGame` and the rest to the exchange.
   `func_800A1658` as a method. Options: (a) demand on 4b's UI owner:
   `request_health_display(transformation)` (D12); (b) reach it by its
   alias. Recommendation (a); the plan assumes (a).
+  **Answered (2026-12-12, P2-26):** (a): `request_health_display(transformation)`
+  goes into 4b's UI block as (P) (wave-4 change: part A's work item).
 
 ## 12. Checks
 

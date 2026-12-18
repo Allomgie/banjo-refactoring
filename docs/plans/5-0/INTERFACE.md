@@ -56,6 +56,13 @@
 >   5a-1, 5b-1 and 5c-6, or noted for the later rounds. Open: none of the
 >   catalog's; Q-5-4 to Q-5-9 as before. The scratch crate is unchanged
 >   (the group crates carry the change).
+> - **Answers applied (2026-12-12):** wave 5's catalog
+>   (`wave5/QUESTIONS_W5.md`), the entries that name this plan: P1-07
+>   (§5.2 tannoy), P1-14 (N-10), P1-15 (N-13), P1-16 (N-3), P1-23 and
+>   P2-10 (K5), P1-24 and P2-01 (§5.2 collectibles), P2-04 (N-7), P2-05,
+>   P2-06, P2-07 (K6), P2-25 and P4-01 (§5.1 rows); the list is the
+>   section "Answers applied (2026-12-12)" at the end. The scratch crate
+>   follows (`shared.rs`). Open: none of the catalog's.
 > - **Scripts in `workers/p5/scratch/`** (reusable; they print names and
 >   counts, `c.sh`, `cc.sh`, `code.sh` and `fn.py` print C for reading):
 >   `inv.py [family] [cut]` (the wave's TU parts per module, from the
@@ -469,6 +476,15 @@ impl<W: SwitchWorld + PodWorld> SlabSwitchWorld for W {}
    from `EngineWorld` first, then `FrameTime`'s step function gets
    `&mut world.actors_mut().get_mut(actor).timer` (the step writes the
    field before it answers, as the original).
+8. **A `void` hook that ends in a library call** whose reply the
+   framework reads returns the callee's reply, checked against the
+   assembly at port time (P1-23; P2-01's rule for missing returns). A
+   descriptor may name the library's hook directly when the member's hook
+   only forwards (5d-4's temple door and `door::on_message`).
+9. **K&R calls** ([D], P2-10): the porter reads the assembly in
+   `oracle_build/us`; float bits passed in integer registers become the
+   `f32` they encode; an extra argument the callee does not declare is
+   dropped.
 
 The accessors (`bt_game_core::actors::framework`, beside `KindBlock`, so
 that the core's kinds use them too; `bt_game_content::kind` re-exports
@@ -515,6 +531,17 @@ fields the snapshot's `Actor` has not got.)
 - **`Framework::honey_drops`** (stage F's Q-F9) moves to
   `Content::collectibles` with the honey kind, with an up-call from the
   framework's `free`: group 5a-5.
+- **Written data outside an actor block** (P2-05): `.bss` the code writes
+  and the core block's unowned parts are content state by this rule
+  (zeroed at load, or loaded from ROM where the data starts with a
+  value).
+- **Fields nobody reads or writes** (P2-06): block fields stay (the
+  oracle compares the block's image; the adapter decides what is
+  compared, O10); a `.bss` point that is never written becomes a zero
+  constant with the symbol as its `doc(alias)`.
+- **ROM tables whose reads cross the decomp's symbols** (P2-07): the
+  table is extracted from the address range the code reads, typed by its
+  rows, with a module-doc note; the decomp's symbols are aliases only.
 
 ### 3.8 K7 Registration — fixed (the form), Q-5-7 (the rows)
 
@@ -691,7 +718,7 @@ in an earlier plan: its trait is fixed by R-up, its name is the owner's
 | `func_80107070` | 22 | `set_respawn_state` (group 2) |
 | `_subaddieaudioquick_entrypoint_2`, `_3`, `_4`; `_subaddieaudioloop_entrypoint_4`, `_2`, `_0`, `_7`, `_3` | 158, 59, 41; 83, 31, 15, 15, 14 | `kit::audio`: `play_one_shot` and its siblings, the loop sound (group 1) |
 | `_subaddiedialog_entrypoint_11`, `_8`, `_7`, `_9` | 134, 27, 26, 17 | `kit::talk` (group 3): a kind's dialog with its table of lines |
-| `_subaddieDll_entrypoint_4`, `_1` | 66, 14 | `kit::util` (group 3) |
+| `_subaddieDll_entrypoint_4`, `_1` | 66, 14 | `kit::util` (group 3; `_4` is `clear_activity_radius(actor, clear)`, P2-25) |
 | `_subaddiefade_entrypoint_3`, `_0`, `_1` | 43, 20, 19 | `Actor::start_fade_out_and_delete`, `Actor::alpha`, the alpha's setter (group 1) |
 | `_subaddiefind_entrypoint_2` | 41 | `kit::find` (group 3) |
 | `_suexpression_entrypoint_7`, `_8`, `_10`, `_12`, `_17`, `_18` | 47, 47, 47, 42, 22, 14 | `expression` (group 1); its block is a typed state in data block 1 (R-view) |
@@ -715,7 +742,7 @@ in an earlier plan: its trait is fixed by R-up, its name is the owner's
 | `func_800EA05C`, `func_800EA090` | 72, 21 | `ManagerWorld::current_map` (4b), the entrance the map was entered by (4b group 1) |
 | `func_800D395C` | 33 | `SessionWorld`: whether the game's second mode runs (the replay, by the mapping's reading; 4a group 2 uses it) |
 | `func_800DB9B0` | 21 | `CutsceneWorld::in_cutscene` (committed) |
-| `func_800CE88C`, `func_800CE8D8`, `func_800CEAD0`, `func_800CEAA8` | 29, 28, 19, 15 | `TimerWorld`, *four methods* |
+| `func_800CE88C`, `func_800CE8D8`, `func_800CEAD0`, `func_800CEAA8` | 29, 28, 19, 15 | `TimerWorld`, *four methods* (`func_800CE88C` is 4b group 2's `enable_timer`, F11; `show_timer` is `func_800CEBD8`: P4-01) |
 | `func_8010B990` | 42 | `PhysicsWorld`, *one method* |
 | `func_800BF744`, `func_800BEA88` | 18, 16 | `SceneWorld`, *the map layer's switch and one more* |
 | `func_800BEF00` | 22 | `GeometryWorld::floor_below` (4a, 4b) |
@@ -775,14 +802,14 @@ first.
 
 | Original | Home, owner | Users | Fixed here |
 |---|---|---|---|
-| `_chmrtannoy_entrypoint_0` (one function, 13 TUs) | `world::environments::grunty_industries::tannoy`, 5d-1 | 5a-1, 5a-2, 5a-4, 5b-2, 5c-9, 5c-10 | `announce<W: SoundWorld + TimerWorld>(world: &mut W)`: the jingle and its delayed second voice; no state |
+| `_chmrtannoy_entrypoint_0` (one function, 13 TUs) | `world::environments::grunty_industries::tannoy`, 5d-1 | 5a-1, 5a-2, 5a-4, 5b-2, 5c-9, 5c-10 | `announce<W: TannoyWorld>(world: &mut W)` with the bundle `TannoyWorld = SoundWorld + CutsceneWorld` (P1-07: the delayed voice is 4b-4's `CutsceneWorld::play_sound_later`; the callers' bundles name `TannoyWorld`): the jingle and its delayed second voice; no state |
 | `_chmumbopad_entrypoint_0` (10 TUs) | `interactables::mumbo_pad`, 5a-2 | 5c-2, 5c-4, 5d-1, 5d-2, 5d-4 | `MumboPadWorld::spell_target(pad: MumboPad) -> …` (P2-169: the method 4d T2 calls, R-up): the row of the pad's table a spell's target asks for; the owner fixes the result |
 | `_chglowbo_entrypoint_*` (2 entry points, 10 TUs) | `collectibles::glowbo`, 5a-5 | 5a-2, 5c-1, 5c-2, 5c-4, 5d-1, 5d-2, 5d-4 | owner; `GlowboWorld::queue_glowbo_reward()` (`_chglowbo_entrypoint_6`) as 4d T2 calls it (P2-169) |
 | `_chjigsawcollect_entrypoint_1` (3 TUs) | `collectibles::jiggy::collect`, 5a-5 | 5d-3 | `start(world, spawner: ActorIndex, jiggy: CollectibleRef, …)`; owner |
 | `_chlifeforcespell_entrypoint_*` (3 TUs) | `interactables::mumbo_pad::spells::life_force`, 5a-2 | 5c-2, 5c-4 | owner |
 | `_sucoaster*` (39 entry points; 20 TUs, three of them outside 5b-1) | `actors::enemies::ai`, 5b-1 | 5b-4 (2 TUs), 5b-8 (1 TU) | `walker::start::<W, S>(world, actor, …) -> bool` (`_sucoaster_entrypoint_0`: makes the walker's block with room for the member's `S`; `true` the first time), `walker::update`, `walker::on_message`, `walker::hit_handlers` as hooks; the rest by the owner |
 | `_susubgame_entrypoint_*` (12; 17 TUs), `_sumultiscore_entrypoint_*` (13; 8 TUs), `_chscorepoints_entrypoint_2` (9 TUs), `func_800D2054`, `func_800D211C` (15, 14 TUs), `func_800AA20C` (8 TUs) | `subsystems::minigame` and its two leaves, 5c-6 | T16 to T19's users | `MinigameWorld` (T19); the sub game's functions take `&mut SubGame`; the methods of the scratch crate's `shared.rs` are the names for the six callees this plan read |
-| the functions of `collectibles` (52 callees, 122 TUs) | `bt_game_core::collectibles`, 5a-5 | all groups, 4a, 4b | `CollectiblesWorld`: `is_collected` (`func_800D0A9C`, 39 TUs), `spawned_state` (`func_800D0B68`, 27; the value as it is: -1, 0, 1), `mark_collected` (`func_800D0BD4`, 12), `collected_count` (`func_800D035C`, 10), `spawn_collectible` (`func_800D1000`, 44; through the deferred calls), `item_count` (`func_800D1A04`, 15), `add_items` (`func_800D175C`, 9; `func_800D1844` and `func_800D1824` are its two fixed-argument forms and merge with it) |
+| the functions of `collectibles` (52 callees, 122 TUs) | `bt_game_core::collectibles`, 5a-5 | all groups, 4a, 4b | `CollectiblesWorld`: `is_spawned` (`func_800D0A9C`, 39 TUs; was `is_collected`), `collected_state` (`func_800D0B68`, 27; the value as it is: -1, 0, 1; was `spawned_state`; P1-24), `mark_collected` (`func_800D0BD4`, 12), `collected_count` (`func_800D035C`, 10), `spawn_collectible` (`func_800D1000`, 44; through the deferred calls), `item_count` (`func_800D1A04`, 15), `add_items(item, delta)` (`func_800D175C`, 9; the delta signed; `func_800D1844` and `func_800D1824` are its two fixed-argument forms and merge with it as the aliases `show_item` = `add_items(item, 0)` and `use_item` = `add_items(item, -1)`, P2-01) |
 | `_sujiggy_entrypoint_*` (9 TUs of 5a-1 and others) | `subsystems::progress::world_unlocks` (4d) and `minigame::jiggywiggy_challenge` (5c-11): one TU, two modules | 5a-1, 5a-4, 5c-5, 5d-4 | the world-unlock part is 4d's (demand); the challenge's part is 5c-11's |
 | `_chelectricfence_entrypoint_*` (10 TUs) | `subsystems::effects::electric_sparks` (4d); the fence kind is 5a-2's | 5a-1, 5b-2, 5b-4, 5b-5, 5b-7, 5d-1, 5d-2 | demand on 4d |
 
@@ -858,17 +885,17 @@ which family takes which:
 |---|---|---|---|---|
 | N-1 | **Doors on the door library** | 50 TUs call `ch/doormake` and `ch/door`: 26 in 5a-1 (the slab, the lobby doors of GGM and GI, the station doors of five worlds, the world-entry gates of JRL, MT, GI and WW, the temple's doors, the arch grill, the lift doors, …) and 24 elsewhere (the bosses' arena doors of Klungo, Lord Woo Fak Fak, Mr. Patch, Targitzan, Weldar, Terry; the dodgems' doors; the hot pool's plug, the ice station, the saucer's door, the temple's door of Jiggywiggy, …). Read in full: the slab, GGM's lobby door | the motion (`DoorMotion`) and its angle or offset, `DoorOptions`, the flag, three times, the sound preset, the two event records; the member's own conditions before the builder, its own update or message hook around the library's | R-lib. Members of one TU whose builder reads a table of the TU (the temple's internal doors, Klungo's doors, the dino switches' doors) are R-rows inside R-lib |
 | N-2 | **Switches on the switch library** | 41 TUs call `ch/swit`: 8 in 5a-2, 13 in 5a-1 (a door's switch lives in the door's module), 20 elsewhere. Read in full: the slab switch, the Witchyworld shock-pad switch | the flag, who may press, what the press does (a message to an actor id, a camera shot, a cutscene in a map), the member's own words of the local block | R-lib with R-embed |
-| N-3 | **Linked switches** (a switch whose own code is "bind the flag; on the press message send one message to one actor id and start one shot or cutscene") | the survey's pairs: the slab switch and the HFP entrance bridge's switch (0.88); the three drawbridge switches and the three arch-grill switches (0.75); the train-station switches of TDL and HFP (alike up to literals); candidates the group checks: the IoH station switch, the waterfall grill's, the perspex box's, the GGM grill's two, the rising columns', the power hut's light switch | `LinkedSwitchParams { flag: GameFlag, press: … }` with the press's target (actor id and message, or map and cutscene, or a shot) | R-param inside `interactables::switch` for the members whose message hooks are the same statements; a member that does more stays a member of N-2. The members' mapping targets keep their modules (a thin module per member that names its parameters) |
+| N-3 | **Linked switches** (a switch whose own code is "bind the flag; on the press message send one message to one actor id and start one shot or cutscene") | the survey's pairs: the slab switch and the HFP entrance bridge's switch (0.88); the three drawbridge switches and the three arch-grill switches (0.75); the train-station switches of TDL and HFP (alike up to literals); candidates the group checks: the IoH station switch, the waterfall grill's, the perspex box's, the GGM grill's two, the rising columns', the power hut's light switch | `LinkedSwitchParams { flag: GameFlag, press: … }` with the press's target (actor id and message, or map and cutscene, or a shot) | R-param inside `interactables::switch` for the members whose message hooks are the same statements (5a-2's `LinkedSwitch`, with `library_on_press: bool`, false for the slab switch, the HFP bridge switch and 5d-1's trash compactor switch: P1-16); a member that does more stays a member of N-2 (5d-3's five switches, 5d-1's two). The members' mapping targets keep their modules (a thin module per member that names its parameters) |
 | N-4 | **Shock-pad switches** | `ch/castleshockpadswit.c`, `ch/witchy/shockpadswitch.c` (one differing line of 68) | the flag and the camera shot | R-param: `interactables::shock_pad_switch`, two entries |
 | N-5 | **World-entry barriers** | `ch/lava/entrydoor.c`, `ch/mine/entrygrille.c`, `ch/terryteeth.c` (read: two of three) | the world's number, the "world opened" flag, the cutscene, the scripts of debris and sound | R-param: `interactables::world_entry_doors::barrier`, three entries. The four doormake gates of the same module are members of N-1 (JRL's and WW's, GI's and WW's share one function each) |
 | N-6 | **Landing mats** | `ch/crashmat.c`, `ch/jellycastle.c` (the same code, the same sound; two descriptors) | nothing but the descriptor's data | one kind module (`interactables::crash_mat`) with two entries and one update hook that carries both aliases; the jelly castle's mapping target moves there (52 lines from 5d-1 to 5a-2; the sums of §7 count it under 5d-1 as mapped) |
-| N-7 | **Mole spots** | the nine `ch/mole/_*.c` (read: one): a message hook, a first update and an update that pass the TU's move table to `su/mole` | the move table (ROM rows); the overworld's spot has one more case in its message hook, MT's TU also holds the intro trigger | R-param: `actors::npc::mole::spots`, nine entries over `MoleSpot { moves: … }`; the overworld's message hook is its own function |
+| N-7 | **Mole spots** | the nine `ch/mole/_*.c` (read: one): a message hook, a first update and an update that pass the TU's move table to `su/mole` | the move table (ROM rows); the overworld's spot has one more case in its message hook, MT's TU also holds the intro trigger | R-param: `actors::npc::mole::spots`, `MoleSpot` an enum key with the rows (the move tables) in `MoleSpotsData` (ROM rows cannot sit in a `const`, K6); one `mole::state` for both kinds (P2-04); the overworld's message hook is its own function |
 | N-8 | **Walkers and flyers on the shared AI** | walkers: `ch/bigfoot`, `ch/lagoon/pirate`, `ch/warriorbaddy`, `ch/factory/goblin`, `ch/fair/groundworker`, `ch/dino/coaster`, `ch/2dbaddy`, `ch/hillbilly`, `ch/digger/ground` (and one TU of 5b-8); flyers: `ch/lilterry`, `ch/zubba`, `ch/fire/imp`, `ch/digger/fly`. Read in full: Bigfoot, the pirate, the warrior, Lil Terry | the walker's or flyer's kind (a row of the library's table, found by the actor id), the scale and the collision scale the member sets, a ring of particles on one message, the member's own states (the hillbilly, the 2D baddy) | R-lib with R-embed. The members of one to three functions share one file (`actors::enemies::walkers`, `flyers`), each a kind of its own |
 | N-9 | **JRL's map sections** | `gc/mapsects/_lagoonbot.c`, `_lagoonmid.c` (1.00), `_lagoontop.c` | the sections' models, boxes and neighbours (literals of the code) | R-param: one function over a `const` list per map; not kinds |
-| N-10 | **Kickball** | `ch/collballcontrol.c` (2,375 lines), `ch/stoneballcontrol.c` (2,471), over `su/kickball.c` | nine functions are the same shape (the survey's list), the rest differs | copies that differ: `minigame::kickball::{colosseum, mayan}` over `minigame::kickball`; the nine shared functions move into the common module |
+| N-10 | **Kickball** | `ch/collballcontrol.c` (2,375 lines), `ch/stoneballcontrol.c` (2,471), over `su/kickball.c` | nine functions are the same shape (the survey's list), the rest differs | copies that differ: `minigame::kickball::{colosseum, mayan}` over `minigame::kickball`; the twins share 42 functions, not nine: every pair is one function in `kickball::{controller, ball, kicker}` with both aliases, tested against both originals; the kickers' updates are shared steps with two short heads (P1-14) |
 | N-11 | **Food stands** | `ch/burgerstand.c`, `ch/friesstand.c` | two functions the same shape | copies that differ, with `witchyworld::food_stands` as the common module |
 | N-12 | **Boggy's kids** | `ch/boggy/boy.c`, `girl.c`, `fatboy.c`, `kids.c` | one function the same shape (the expression's set-up, which a Skivvy and the fries stand repeat) | copies that differ over `boggy_kids::common` |
-| N-13 | **Canary Mary's two races** | `ch/handcart.c`, `ch/clockworkmouse.c` | five small functions the same shape | copies that differ over `minigame::canary_mary_race` |
+| N-13 | **Canary Mary's two races** | `ch/handcart.c`, `ch/clockworkmouse.c` | five small functions the same shape (5c-8 found 36) | an R-param merge over `trait Race`: the shared functions once, the differing functions per race (P1-15; the vehicle state types differ) |
 | N-14 | **Score games with a round's result** | `ch/balloonburst.c`, `ch/hoopswoop.c` (five functions the same shape), `ch/monsterinterior.c` (one of them), `ch/factory/twinklies.c` (two small ones with `monsterinterior`) | the jiggy, the record, the score to reach, the lines of the result's dialog | copies that differ; the shared functions are helpers of the shell (T20, owner 5c-6) |
 | N-15 | **Simple pickups** | `ch/doubloon.c`, `ch/bigtopticket.c` (0.62; read in full), and by their summaries the Cheato page, the empty honeycomb, the dummy jiggy, the ice key, the eggs | the item, the category, the first-time dialog, the jingle, the sparkle, the motion (spin, sink) | copies that differ over a helper of `collectibles::pickups` for the collection's steps; one group (5a-5) decides the helper |
 | N-16 | **Breakables on the exploder** | 65 TUs call `ch/exploder` or `ch/skeletonexplode`, 24 of them in 5a-3. Read in full: the Talon Torpedo wall, the cracked arch wall, the TNT hut | which message breaks it, the debris kind and the point of the explosion, the exploder's settings on the "destroyed" message, the scripts, the flag and where it comes from (a literal, the placement's value, a table), the member's extras | R-lib over 4d's exploder: separate kinds; the steps that repeat (the "destroyed" message's settings of the exploder the reply register names, the burst of particles and sound) are helpers of `interactables::breakables`, owner 5a-3. A sub-family whose message hooks turn out the same statements is R-param by 5a-3's plan |
@@ -1365,3 +1392,25 @@ declarations) is not changed by the apply run: the group crates
 `p5/g5a1`, `g5b1` and `g5c6` carry `option_menu` and the renames; unit K0
 ports the declarations from this plan (APPLY_DECISIONS #23, settled: the
 scratch crate stays as it is).
+
+## Answers applied (2026-12-12)
+
+Wave 5's catalog `wave5/QUESTIONS_W5.md` (the author's answer of
+2026-12-12: all recommendations accepted). This plan's own questions were
+answered in wave 4's apply; here only the entries that name this plan.
+
+**Applied in this plan:** P1-07 (§5.2's tannoy row: `TannoyWorld`),
+P1-14 (N-10), P1-15 (N-13), P1-16 (N-3), P1-23 and P2-10 (K5 points 8
+and 9), P1-24 and P2-01 (§5.2's collectibles row), P2-04 (N-7), P2-05,
+P2-06 and P2-07 (K6), P2-25 and P4-01 (§5.1's kit and timer rows).
+
+**Rules of the 5-0 section that live in the group plans** (as planned
+there; nothing to change here): P2-02 (dialog callbacks: 4b-4's callback
+type), P2-03 (library cuts), P2-08 (O3 views over the owner's field),
+P2-09 (narrowed domains with the O5 statement), P2-11 (dead bits and
+duplicated tests kept, O1).
+
+The scratch crate `workers/p5/scratch` follows this apply (the brief of
+wave 5's apply step): `shared.rs`'s `CollectiblesWorld` carries
+`is_spawned`, `collected_state` (P1-24, each with the old name as
+`doc(alias)`) and `add_items`'s two forms as aliases (P2-01).

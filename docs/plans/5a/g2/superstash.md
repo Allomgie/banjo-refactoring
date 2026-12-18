@@ -22,11 +22,11 @@ Planned 9 of 9; merged 0; split 0; deferred 0; dropped 0.
 |---|---|---|---|---|---|---|---|---|---|
 | C1 | `func_80800000_chfantasysafe` (first update) | w position, yaw, target_pitch (dial), target_yaw (handle), timer, local words 3, 4, 7, presentation bits 23..20 | `ending_cutscene_runs` → zeroes, yaw 228, `start_animation(6)`; `progress_flag(0x38D)` → yaw 360, handle 110, `start_animation(5)`; else the dial from `dial_angles[count of 0x389..0x38C]`, yaw 228 | none | – | – | – | – | the C's chained float stores |
 | C2 | `func_808001A0_chfantasysafe` (update, states 1..6) **asm review** | r/w as C1; ids bits 8..0 (the switch last counted) | 1: `approach_by_form` (ROM rules and texts, 5); 2: `step_timer_or_expire` → count ≥ 3: timer 1, `start_animation(3)`, `say(own, 0x13DD, 0, position, 0)`, track 0x10; else `start_animation(1)`, track 0xE; then `set_progress_flag(0x389 + index)`, `stop_loop_sound`, `start_track_if_free`, dial = word 3; running: `update_loop_sound` (ROM), dial = `remap_clamped(timer, 2, 0, word 7, word 3)`; 3: handle eases to 110, then timer 3, `start_animation(4)`, one-shot (ROM); 4: expiry → `start_animation(5)`, `set_progress_flag(0x38D)`, `stop_loop_sound`, one-shot; else loop sound; yaw from 228 to 360; 5: `set_active(false)`; 6: `count_up(timer)`, the next key past → word 4 += 1, `play_packed` (two codes when the key's blend is 0, else one), presentation bits = the key's mask; the blend `remap_cosine_eased` between the two keys; yaw, handle, dial `lerp`s; loop sound; every state: `bone_overrides_of(marker, 2)` → `override_bone(0x2A, 1.0, (0, 0, handle))`, `(0x2B, …, dial)` | none | the count is taken before the switch's own flag is set (O7) | – | state 6 ends before the table's last key (key + 1 is read) | keys ↔ `SafeKey` | the unused slot of the C's frame |
-| C3 | `func_80800630_chfantasysafe` (message) **asm review** | w timer, ids bits 8..0, dial, words 3, 7 | `CUTSCENE_STEP` with cutscene 0x51..0x54: timer 2, `start_animation(2)`, index, the dial's start and end `dial_angles[index]`, `[index + 1]`; `in_cutscene` → options 0x100 \| 0x810, else 0x810; count ≥ 3 → `start_node_camera(own, none, 0, options)`, else shot 2 → 1; outside the four: 0; `PRE_DRAW`: `standard_pre_draw`, `set_model_part(1..4, …)` from the presentation bits (during the cutscene) or the four flags → 1; others 0 | none | the argument minus 0x51 | – | – | – | the C reuses `msg` as a temporary |
+| C3 | `func_80800630_chfantasysafe` (message) **asm review** | w timer, ids bits 8..0, dial, words 3, 7 | `MAP_LOADED` (0x49, P1-02) with cutscene 0x51..0x54: timer 2, `start_animation(2)`, index, the dial's start and end `dial_angles[index]`, `[index + 1]`; `in_cutscene` → options 0x100 \| 0x810, else 0x810; count ≥ 3 → `start_node_camera(own, none, 0, options)`, else shot 2 → 1; outside the four: 0; `PRE_DRAW`: `standard_pre_draw`, `set_model_part(1..4, …)` from the presentation bits (during the cutscene) or the four flags → 1; others 0 | none | the argument minus 0x51 | – | – | – | the C reuses `msg` as a temporary |
 | C4 | `chfantasysafe_entrypoint_0`, `_1` | – | – | none | – | – | – | descriptors; `_1`'s update is 4a group 3's `push_players_out` | – |
 | C5 | `func_80800000_chfantasysafeswitch` (first update) | w lifecycle bit 20 (clear), active | `set_active(false)` | none | – | – | – | the C clears bit 4 of the byte at +0x65 (lifecycle bit 20) | – |
 | C6 | `func_8080002C_…` (update) | r state | state 2 and `is_stopped` → `play_animation(3)` | none | – | – | – | – | – |
-| C7 | `func_80800070_…` (message) | r variant; w lifecycle bit 20, local words 4..6 (the ray's normal) | `SHOT` in state 1: `first_of_id(0x2B2)` → `cast_ray(safe, own + 40 up, normal into words 4..6, 0)` blocked → 0; else `play_animation(2)`, `set_active(true)`, bit 20 → 1 (also in other states); `ANIMATION_EVENT` (0x39) with bit 20: map 0x13A → `send_to_actor_id(0x417, CUTSCENE_STEP, variant + 0x1F)`, else `start_cutscene(0x13A, variant + 0x1F)`; bit 20 clear, `play_animation(3)` → 1, without: 0; `ACTIVATED`: `progress_flag(0x357 + variant)` → animation 3, else 1 → 1; `PRE_DRAW`: `standard_pre_draw`, `set_model_part(1, variant - 0x31)` → 1; others 0 | none | – | – | variants 0x32..0x35 | – | – |
+| C7 | `func_80800070_…` (message) | r variant; w lifecycle bit 20, local words 4..6 (the ray's normal) | `SHOT` in state 1: `first_of_id(0x2B2)` → `cast_ray(safe, own + 40 up, normal into words 4..6, 0)` blocked → 0; else `play_animation(2)`, `set_active(true)`, bit 20 → 1 (also in other states); `ANIMATION_EVENT` (0x39) with bit 20: map 0x13A → `send_to_actor_id(0x417, MAP_LOADED, variant + 0x1F)`, else `start_cutscene(0x13A, variant + 0x1F)`; bit 20 clear, `play_animation(3)` → 1, without: 0; `ACTIVATED`: `progress_flag(0x357 + variant)` → animation 3, else 1 → 1; `PRE_DRAW`: `standard_pre_draw`, `set_model_part(1, variant - 0x31)` → 1; others 0 | none | – | – | variants 0x32..0x35 | – | – |
 | C8 | `chfantasysafeswitch_entrypoint_0` | – | – | none | – | – | – | descriptor | – |
 
 ## 3. State
@@ -54,10 +54,10 @@ Planned 9 of 9; merged 0; split 0; deferred 0; dropped 0.
   TalkWorld + ManagerWorld + ContentWorld`.
 - Flags 0x389..0x38C (the switches' order: 1, 9, 8, 4 by the decomp's
   names), 0x38D (open), 0x357 + variant: code literals.
-- Messages: `CUTSCENE_STEP` (its argument is the cutscene: the switch's
-  number), `SHOT`, `ACTIVATED`; **added** 0x1F `PRE_DRAW` (5a-5 names
-  0x1F `AMMO_HINT`: Q-5a2-5) and 0x39 `ANIMATION_EVENT` (the animation
-  table's event; working name).
+- Messages: `MAP_LOADED` (0x49, 4a group 2's, P1-02; its argument is
+  the cutscene: the switch's number), `SHOT`, `ACTIVATED`, 0x1F
+  `PRE_DRAW` (4a group 1's; P1-03: not `AMMO_HINT`); **added** to stage
+  F's `Message` 0x39 `ANIMATION_EVENT` (the animation table's event).
 
 ## 5. Functions
 
@@ -114,6 +114,8 @@ one file.
 ## 11. Open questions
 
 - Q-5a2-5 (0x1F, 0x39): in `switch_sets.md`.
+  **Answered (2026-12-12, P1-03):** 0x1F is 4a group 1's `PRE_DRAW`;
+  0x39 `ANIMATION_EVENT` goes into stage F's `Message`.
 
 ## 12. Checks
 

@@ -18,7 +18,7 @@ The group's progress note and group-wide questions are in `collectibles.md`.
 | Id | Original | Reads / writes | Calls | Stop points | Raw, wraps | Domain; adapter; not observable |
 |---|---|---|---|---|---|---|
 | C1 | `func_80800000_chjigsaw` (the touch arm) | r `jiggy_index` | `may_collect(actor, toucher)` (`func_8010A6B0`, the toucher from the argument's record +0x1A >> 5); `!progress_flag(0x665)` → `defer_message(0)`, `mark_collected(jiggy)`, `autobaddies_notice` (`_suautobaddies_entrypoint_3`) | none | the record's halfword | A: the touch argument is a record (4a g3's `TOUCHED`) |
-| C2 | `func_80800070_chjigsaw` (first update) | r `jiggy_index`, `timer` | `spawned_state` → `mark_for_deletion`; else `set_jiggy_marker`, `timer ≠ 0` → `play_fanfare(0x18)` (`func_800FC6B0`), `set_jiggy_position` | **the float-to-integer conversion of `target_pitch`** | `target_pitch` holds the number as a float | O9: a stored float beyond the word range (not reachable: written from the registry's numbers) |
+| C2 | `func_80800070_chjigsaw` (first update) | r `jiggy_index`, `timer` | `collected_state` (P1-24) → `mark_for_deletion`; else `set_jiggy_marker`, `timer ≠ 0` → `play_fanfare(0x18)` (`func_800FC6B0`), `set_jiggy_position` | **the float-to-integer conversion of `target_pitch`** | `target_pitch` holds the number as a float | O9: a stored float beyond the word range (not reachable: written from the registry's numbers) |
 | C3 | `func_8080011C_chjigsaw` | r/w `target_yaw` | `frame_delta` | none | – | wraps once at 360 |
 | C4 | `func_8080017C_chjigsaw` (on remove) | r `light` (ids bits 8..0) | `set_jiggy_marker(None)`; light ≠ 0 → `free_light` | as C2 | – | [D] declared `int` without a result |
 | C5 | `func_808001D0_chjigsaw` (second update) | – | `update_animation` (`func_80105834`), C3 | none | – | – |
@@ -40,13 +40,13 @@ The group's progress note and group-wide questions are in `collectibles.md`.
 | C21 | `func_80800000_chjigsawbitcont` | r the row's flag | `start_animation` [D: no arguments]; mode 2 and `!progress_flag(row.done)` → `set_progress_flag`, `defer_message(0)` | none | – | [D] the first call's arguments pass through |
 | C22 | `func_80800084_chjigsawbitcont` (container's message hook) | r/w `JiggyBits::collected` | `COLLECT` (0x3D): argument -1 → `collect::start(self, row.jiggy, false)`; else per piece: flag set → count, else C30(piece, argument). 0xA: `!` bit 21 of +0x74 → `func_80100120`; argument = variant and `!progress_flag(row.seen)` → C21(2). Reply 1; else 0 | none | – | K&R; [A] variant 0 only (one row) |
 | C23 | `func_80800214_chjigsawbitcont` (container update) | r/w local word 4 (the cue), bit 20 | cue -= dt; below 0: 0, bit 20 clear, missing pieces and `track_playing(5)` → `fade_track(5)`, `restore_track(5)` | none | – | – |
-| C24 | `func_808002E4_chjigsawbitcont` (container first update) | w the variant, `JiggyBits` | variant − 50 ≠ 0 → delete; `spawned_state(row.jiggy)` → delete; count 0; `find_markers(0x312, 3)` → the points; `progress_flag(row.seen)` → `defer_message(1)` | none | – | [D] `D0B68` gets a third argument; [A] one row |
+| C24 | `func_808002E4_chjigsawbitcont` (container first update) | w the variant, `JiggyBits` | variant − 50 ≠ 0 → delete; `collected_state(row.jiggy)` → delete; count 0; `find_markers(0x312, 3)` → the points; `progress_flag(row.seen)` → `defer_message(1)` | none | – | [D] `D0B68` gets a third argument; [A] one row |
 | C25 | `func_8080040C_chjigsawbitcont` (piece collected) | r/w the container's count, cue, bit 20 | `actor_of_marker(partner)`; `set_progress_flag(row.pieces + number)`; last: `mark_collected`, `start_track(5)`, `defer_message(container, -1)`; else the cue from the ratio, `start_track(5)` or `set_track_volume(5, max, 8000)` | none | – | – |
-| C26 | `func_80800570_chjigsawbitcont` (piece state) | w bounce count (+0x79 bits 7..4), local word 3, position | `start_animation(state)`; 2: 3 bounces, a random height, `kit::bounce::start`, bit 16; 3: home, `reset_activity_radius(false)`; 4: home, bit 16 | none | – | – |
+| C26 | `func_80800570_chjigsawbitcont` (piece state) | w bounce count (+0x79 bits 7..4), local word 3, position | `start_animation(state)`; 2: 3 bounces, a random height, `kit::bounce::start`, bit 16; 3: home, `clear_activity_radius(false)` (P2-25); 4: home, bit 16 | none | – | – |
 | C27 | `func_80800634_chjigsawbitcont` | – | in view within 50 and every fourth frame and `random < 0.1` → `emit_preset`; `player_within(position, 50)` (`func_8010C9B0`) → C25, delete | none | – | K&R |
 | C28 | `func_808006D8_chjigsawbitcont` (piece update) | r/w `timer`, +0x65 bit 0, bounce count, rotation | 1: bit clear, wait `timer`, then C26(2); 2: C27, bounces ≥ 3: `kit::bounce::landed` → 2, sound; spin; else `kit::bounce::step` → count down, at 0 C26(3); sound; 3, 4: C27 | none | – | – |
 | C29 | `func_80800868_chjigsawbitcont` (piece first update) | w scale, local words 7 and 3 (the bounce's gravity and speed) | – | none | – | – |
-| C30 | `func_80800890_chjigsawbitcont` (spawn a piece) | w the piece's number, home, partner, `timer` | `spawn_at_actor(0x17F, container)`; `random_in(row.delay)`; mode 0: `reset_activity_radius(true)`; 1: C26(4) | none | – | modes 0, 1, other (nothing) |
+| C30 | `func_80800890_chjigsawbitcont` (spawn a piece) | w the piece's number, home, partner, `timer` | `spawn_at_actor(0x17F, container)`; `random_in(row.delay)`; mode 0: `clear_activity_radius(true)`; 1: C26(4) | none | – | modes 0, 1, other (nothing) |
 | C31 | `func_80800000_chdummyjigsaw` (update) | r/w yaw | on screen: 4 twinkle draws (sprite 0x9E2); yaw += 230·dt, `normalize_degrees` | none | – | – |
 | C32 | `func_80800128_chdummyjigsaw` (message hook) | r bit 20 | `TOUCHED` and bit 20 → `delete_by_marker`; 1; else 0 | none | – | – |
 | C33 | the getters (`chjigsaw_entrypoint_0`, `_1`, `chjigsawcollect_entrypoint_0`, `chjigsawdance_entrypoint_2`, `chjigsawbitcont_entrypoint_0`, `_1`, `chdummyjigsaw_entrypoint_0`) | – | – | – | – | unit tests (K2) |
@@ -65,6 +65,7 @@ nothing else written). **O8:** none.
 | the collect sequence's block 0 (0x14) | game state | `JiggyCollect { arc, orbit, spin, jiggy: u32, light: Option<LightId> }` (T1) |
 | the container's block 0 (three points, +0x24 count) | game state | `JiggyBits { points: [Vec3; 3], collected: i16 }` (T2) |
 | the container's local word 4 | game state | `JiggyBitsCue { cue: f32 }` (T3, the actor's local block) |
+| the jiggy's local words 4..6 and 7 | game state | `JiggyLocal { travel_step: Vec3, fall_speed: f32 }` (T7, P2-17): words 4..6 the travel step that 5c-5's Ssslumber writes and reads through `local_mut` (the jiggy does not read it); word 7 the fall speed (C6) |
 | the piece's local words 0..2, 3, 7 | game state | `JiggyPiece { home: Vec3, height: f32, … }` embedding 4a's bounce state (`Embeds<Bounce>`) (T4) |
 | the descriptors, `D_808006B8`/`C4` (sound rows), `D_808006D0` (emitter preset), `D_808009A0`, `D_80800A00`, `D_808009A8` (one row) | initialised data | `JiggyData`: `collect_sounds`, `collect_sparkle`, `bits_rows: Vec<JiggyBitsRow>` (T5) |
 
@@ -74,7 +75,7 @@ T1 to T4 as above (`Clone, Debug, Default, PartialEq`, pub fields, O11).
 T5 `JiggyBitsRow { jiggy: u32, pieces: i16, delay: (f32, f32), seen:
 GameFlag, first_piece_flag: GameFlag }`. T6 the signal of the dance:
 `DanceSignal(pub i32)` with `START`, `HOLD`, `RAISE`, `FOLLOW`, `END`
-(1..5; O2, other values do nothing).
+(1..5; O2, other values do nothing). T7 `JiggyLocal` (§3, P2-17).
 
 ## 5. Functions (ids F)
 
@@ -112,7 +113,8 @@ sprite)` (R-helper, the draws in the original's order).
 
 N1 message constants (demand on `impl Message`, 4a N33):
 `COLLECTIBLE_FALLS` 0x12, `COLLECTIBLE_NUMBER` 0x13,
-`COLLECTIBLE_SPARKLES` 0x14, `COLLECT` 0x3D, `COLLECTIBLE_LIGHT` 0x55,
+`COLLECTIBLE_SPARKLES` 0x14, `COLLECT` 0x3D (a module alias of 4a
+group 2's `AFTER_LOOP`, P1-03), `COLLECTIBLE_LIGHT` 0x55,
 `COLLECTIBLE_COLLECTED` 0xB7 (the registry's broadcast). N2 `DanceSignal`.
 N3 actor ids `JIGGY`, `JIGGY_COLLECT`, `JIGGY_PIECE` in `actor_ids`.
 
@@ -134,6 +136,8 @@ caller uses it; O6 applies to results the original has).
 - **Q-5a5-7 (to 5d-3, `ch/oildrill.c`).** `collect::start` is called
   with the oil drill's actor as the spawner and `territory_bit0 = false`.
   Recommended: so.
+  **Settled (2026-12-12, P3-05):** answered by 5d-3 (`oil_drill.md`):
+  agreed.
 
 ## 12. Checks
 

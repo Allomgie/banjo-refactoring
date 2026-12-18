@@ -192,9 +192,9 @@ the block copy is written only.
 | `EXPLODED` | the exploder (the message's pointer): sections, `keep_exploder_bones(KEPT_BONES)`, speed, gravity, spin ranges; F6; `set_respawn_state(3)` else `mark_for_deletion` | F22 |
 | `ACTIVATED` | `acquire_route` | `acquire_route` |
 | `ICE_CHUNKS` | the pointer reply with the list; reply its count | – (0) |
-| `OFFSET_QUERY` (0x97) | `set_vector` (straight up by the offset height) | – (0) |
+| `oil_drum::messages::OFFSET_QUERY` (0x97, a module constant, P1-03) | `set_vector` (straight up by the offset height) | – (0) |
 | `RESPAWN_STATE` | – (0) | argument 0 → F19(HIDDEN); reply 1 |
-| `LEFT_BEHIND` | not refreshed → `set_respawn_state(1)` (result unread), up cleared | not refreshed → `set_respawn_state(1)` else `start_fade_out_and_delete`; refreshed → F19(RETURN) |
+| `LEFT_BEHIND` (0x02; sender: Bottles' revenge, P4-09, §0.4 of `minjo.md`) | not refreshed → `set_respawn_state(1)` (result unread), up cleared | not refreshed → `set_respawn_state(1)` else `start_fade_out_and_delete`; refreshed → F19(RETURN) |
 
 ## 7. Idioms
 
@@ -240,10 +240,15 @@ the block copy is written only.
 - **Q-5b2-7. The new mapping target `enemies::plant_baddies`** for F7
   and F8 (like Q-5b1-10): the mapping gives each function to its TU's
   module.
+  **Answered (2026-12-12, P2-34):** accepted: F7 and F8 move to
+  `enemies::plant_baddies` in the mapping, in the coordinator's one
+  fragment at the porting (P4-05).
 - **Q-5b2-8. The seaweed's heading register.** The decomp's `RF(3)` in
   `func_80800018` is read before it is set. Planned as block 1's heading
   (+0xC, set by CHASE's entry). The porter confirms it against the
   assembly; if the register is something else, F24 follows the assembly.
+  **Answered (2026-12-12, P2-10):** as planned [D]: the porter reads the
+  assembly in `oracle_build/us` and ports what it shows.
 
 ## 12. Checks
 

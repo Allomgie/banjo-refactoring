@@ -31,7 +31,7 @@ No stop, no wrap unless said.
 |---|---|---|---|---|---|
 | C1 | `chpiranha_entrypoint_0`, `_1`, `_2` | – | – | – | the three descriptors (§6.1) |
 | C2 | `func_80800000`; on remove | block 0, partner, flag 0x6A8 | `resize_local_data(0, 0)`; partner none; `replace_progress_flag(0x6A8, false)` | – | [D] K&R, no result |
-| C3 | `func_8080003C`; draw | block 0's drawn flag | per live fish: the rotation (yaw − 90), the position + offset, `set_render_mode(2)`, `set_env_alpha(255)`, the fish model (`model_of(marker)`) at 0.075; the drawn flag ORs `visible`; the first ten: the shadow asset present → at the floor height + 6, alpha 192, at 0.1, the flag again | – | the fish model none: drawn with none (as the C; Q-5b3-9) |
+| C3 | `func_8080003C`; draw | block 0's drawn flag | per live fish: the rotation (yaw − 90), the position + offset, `set_render_mode(2)`, `set_env_alpha(255)`, the fish model (`model_of(marker)`) at 0.075; the drawn flag ORs `visible`; the first ten: the shadow asset present → at the floor height + 6, alpha 192, at 0.1, the flag again | – | the fish model none: the fish's model draw is skipped (the C passes null, which draws nothing; P2-19, the porter confirms in the assembly; Q-5b3-9) |
 | C4 | `func_80800218`; C5, C14, C15, C18 | lifecycle 16, state | leaving GUARD → visible; `start_animation(state)`; entering GUARD → not visible | – | – |
 | C5 | `func_80800280`; first update | ids 8..0 | the fish count := the placement value | – | 9 bits each |
 | C6 | `func_808002A0`; update | block 0, `Motion`, position, timer, partner, loop sound, count | §6.2 | C8's, C11's, C15's draws | all 64 states |
@@ -232,6 +232,9 @@ with a partner).
   skip the fish when there is no model (the draw of a null model draws
   nothing in the original's model code); the porter confirms from 4a's
   `draw_model`.
+  **Answered (2026-12-12, P2-19):** skip the fish when the model is
+  none, as planned; the porter confirms in the assembly (`oracle_build/us`)
+  that the model draw of a null model draws nothing.
 
 ## 12. Checks
 

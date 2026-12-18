@@ -39,7 +39,7 @@ without one, G11).
 | C7 | `func_80801240` (C9) | r path; r/w sparkles, cursor, next scale | `func_80105AE8`, `func_800D7520(path)`, `func_800D8FF8`; per `Start` sparkle: `func_800C7B7C(cursor, 250, 1)`, `func_800C7A68`; then per `Live` sparkle no calls | none | – | none | – | – | – |
 | C8 | `func_80801508` (C9) | r/w speed, pitch, roll | `func_800F1DCC` twice | none | – | none | – | – | – |
 | C9 | `func_80801588` (kind: update and alternative update) | r state, partner; r/w wind angle | no partner: U1 F12 only. Wind angle += 5 · speed · dt. By state: 2, 17: F12, Banjo and `func_8010C9B0(150)`: U1 F25(3); 3: `func_8010CB0C`: flag 0x42B, U1 F25(4); 4: as U1 C36's state 4 (U1 F7 on Mary); 5: U1 F26; 6: U1 F27, C6, U1 F26, C7, path end: U1 F25(7); 9 to 11: U1 F27, C6, U1 F26, C7; 7, 8, 12, 13: C8; 14, 15: U1 F12, C8. Tracks 1/3: U1 F18, F9 | none | – | none | – | – | – |
-| C10 | `func_808018BC` (kind: first update) | w lifecycle 19, phase, pump timer, path, reward point, model | rematch := `func_800D0A9C(0x4A, 1)`; phase idle; timer 0; without (4, 4) or with (0x16, 4): model 0x8A1 and stop; by U1 F1: 0: without flag 0x504 model 0x8A1; 1: the path at 0x314 (rematch) or 0x313, `start_path(speed)`, C6; 2: the reward point from prop 0x201 (rematch) or 0x1F6 near the actor, model 0x8A1 when rematch and won; then `defer_message(0)` | none | a missing prop panics | none | – | – | – |
+| C10 | `func_808018BC` (kind: first update) | w lifecycle 19 (`kind_latch_2`, P1-17), phase, pump timer, path, reward point, model | rematch := `is_spawned((0x4A, 1))` (`func_800D0A9C`, P1-24); phase idle; timer 0; without (4, 4) or with (0x16, 4): model 0x8A1 and stop; by U1 F1: 0: without flag 0x504 model 0x8A1; 1: the path at 0x314 (rematch) or 0x313, `start_path(speed)`, C6; 2: the reward point from prop 0x201 (rematch) or 0x1F6 near the actor, model 0x8A1 when rematch and won; then `defer_message(0)` | none | a missing prop panics | none | – | – | – |
 | C11 | `func_80801A94` (U1 F44's `PRE_DRAW`) [`Race::vehicle_pre_draw`] | r wind angle | `func_801040D0`, `func_801015D0`, `func_800DF41C`, `func_800EFA4C`, `func_800D93A0`, `func_800DFF2C(0x5C)`, `func_800EFA4C`, `func_800D93A0`, `func_800DFF2C(0x5D)` | none | – | none | – | – | – |
 | C12 | `func_80801CFC` (kind: draw) [D: K&R call of `func_801018A4`, the hook's own arguments] | r sparkles, frame flag | `func_801018A4`; flag: `func_800D674C(0x9E2)`, `func_800E2588(2)`, `func_800E2594`, per `Live` sparkle `func_800EFA4C`, `func_800E2720(alpha 0xFF)`, `func_800E2A14` | none | – | none | – | – | – |
 | C13 | `chclockworkmouse_entrypoint_0` | – | – | none | – | – | – | the descriptor (5-0 K2) | – |
@@ -119,9 +119,9 @@ race states as U2 F14 with F3 in place of U1 F21/F22 (no finish
 sounds); `DEPARTING`: on the path end release the follower, end the
 partner's camera, unlink, **delete without the level check**.
 
-**F18:** `SHOT_STEP` → 3; `DIALOG_STEP`: `WON` → collectible (0x4A, 1),
+**F18:** `POD_NODE_REACHED` (0x0E, P1-03) → 3; `DIALOG_STEP`: `WON` → collectible (0x4A, 1),
 `WON_REMATCH` → (0x16, 4), at the partner's reward point → 1;
-`DIALOG_CUE`: cue 1 node shot **0x17**, cue 4 **0x19** → 1;
+`canary_mary::messages::DIALOG_CUE` (0x0D, U2's module constant, P1-03): cue 1 node shot **0x17**, cue 4 **0x19** → 1;
 `DIALOG_ENDED` as U2 (`INTRO` ends like U2's intro) → 1; `DIALOG_CAMERA`
 → 1; **`SHOT_END`: argument 0x1F in `HIDDEN`: `capod_14` [D: called
 without its argument], C16(`WALK_TO_START`) → 4; else → 3**; `PRE_DRAW`:

@@ -27,7 +27,7 @@ the item (4a g3). The shuffle table is Content state (T2, the C's BSS).
 | C3 | `808002B8` (first update) | flags, `kind_value`, words 3, 5, 7 | flag 0x9F4 clear → set it, C10; `kind_value := C12(the actor's marker id)` (ids +0x6C bits 31..21, Q-5c4-3); speed := 150; word 7 := 150; word 5 := `section_of(actor)` [`_subaddiesect_entrypoint_1`] as `f32` | C12's −1 (an unassigned row) stored in the 9-bit field | – | – | – |
 | C4 | `80800348` (update) | local, timer, rotation, targets | `section_update(actor, word 5 as i32, 11)` [`_subaddiesect_entrypoint_0`]; C9(None, `frame_flag`); `attack_on(main, marker)` ≠ 0x14 → big := `func_800F690C(main)` (4c, provisional `is_large`); h := `height(actor)` [`func_80103EAC`]; p := (x, y + (0.5 if big else 0.25) × h, z); `push_out(p, 0, (0.75 or 0.5) × h, 30)` [`_sudeflect_entrypoint_0`]. `has_passed(0.01)` and `yaw_reached` → e := `new_emitter(10)`; `emitter_preset(e, words 0..2, None, scale, bubble script)`; `set_velocity_cone(e, pitch, yaw − 35, speed × 1.1, pitch, yaw + 35, speed + speed)`; `emit(e, 10)`. State 1: lifecycle bit 29 (Q-5c4-3) → C7, `set_duration(remap_clamped(speed, 0, 300, 3, 1.5))`; else C2, `turn_yaw_damped(0.05, 0.05, 4)`, `turn_pitch_damped(0.05, 0.01, 0.5)`, speed := `approach_value(speed, word 7, 2)`, `move_with_collision(actor, 0x26, 0x10)` [`func_8010BA80`, 4a, provisional] → target yaw += 10; word 4 := `clamp_abs(angle_diff(yaw, target yaw) × 0.5, 15)` [`func_800F1DCC`, `func_800F0DC0`]; roll := `approach_angle(roll, word 4, 0.01, 0.005, 0.1)` | the cone's `i16` and `i32` truncations (the C's casts) | state 1, other (nothing) | – | – |
 | C5 | `80800690` (draw) | words 0..2 | `draw_standard`; `frame_flag` → `bone_point(drawn_model(), 5, &mut words 0..2)` [`func_800DBEFC`, `func_80104130`]; row := `kind_value`; the row's item (rows 1..12, else 0) ≠ 0 → `bone_point(…, 4, &mut p)`; p.y += the row's offset; C9(Some(p), true) | – | rows 0..12, other | – | – |
-| C6 | `8080078C` (message hook) | the item, the link | `AFTER_LOOP`: by the row's item: 0x21F → `collectible_spawned(0x26, 1)` [`func_800D0B68`] → 0; else item := `actor_of(spawn_collectible_at(0x26, 1, position, 3, marker))` [`func_800D10D4`]; 0x136 → (0xB, 4); 0x220 → (0xA, 2); other ids → item := `spawn_at_point(id, position, 0)` [G1]; on the item: `marker_fixed`, behaviour bit 20, territory bit 16 and lifecycle bit 31 cleared (§0.3, Q-5c4-3); fish := `actor_of(marker)` (the re-read, §0.2); `link_set(block 0, item's marker)` [`_subaddielink_entrypoint_1`]; C9(fish position, false); item scale := the row's percent / 100 × fish scale (rows 1..12) else 0; 1. `RESUME` (1, provisional, Q-5c4-7): `play_animation(1)`; 1. `RESPAWN` (2, provisional): `set_respawn_state(actor, 1)`; 1. `ACTIVATED`: `link_target(block 0)` [`_subaddielink_entrypoint_3`] none → `defer_message(0)`; 1. Others 0 | – | each message; rows | – | – |
+| C6 | `8080078C` (message hook) | the item, the link | `AFTER_LOOP`: by the row's item: 0x21F → `collected_state(0x26, 1)` [`func_800D0B68`, P1-24] → 0; else item := `actor_of(spawn_collectible_at(0x26, 1, position, 3, marker))` [`func_800D10D4`]; 0x136 → (0xB, 4); 0x220 → (0xA, 2); other ids → item := `spawn_at_point(id, position, 0)` [G1]; on the item: `marker_fixed`, behaviour bit 20, territory bit 16 and lifecycle bit 31 cleared (§0.3, Q-5c4-3); fish := `actor_of(marker)` (the re-read, §0.2); `link_set(block 0, item's marker)` [`_subaddielink_entrypoint_1`]; C9(fish position, false); item scale := the row's percent / 100 × fish scale (rows 1..12) else 0; 1. `RESUME` (1, provisional, Q-5c4-7; sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)): `play_animation(1)`; 1. `RESPAWN` (2, provisional, as `RESUME`): `set_respawn_state(actor, 1)`; 1. `ACTIVATED`: `link_target(block 0)` [`_subaddielink_entrypoint_3`] none → `defer_message(0)`; 1. Others 0 | – | each message; rows | – | – |
 | C7 | `80800204` (steered) | speed | t := `joystick_amount(actor)` [`_subaddiejoy_entrypoint_3`] × 300; `turn_yaw_damped(0.5, 0.5, 5)`; speed ≤ t → speed := t; else speed −= speed × 0.02, < 30 → 0; `move_with_collision(actor, 0x200006, 0x20)` (unread) | – | – | – | – |
 | C8 | `80800B30` (on remove) | flag | `clear_progress_flag(0x9F4)` [`func_800DA524`] | – | – | – | the argument |
 | C9 | `80800AC4` (move the item) | the item | item := `link_actor(block 0)` [`_subaddielink_entrypoint_4`]; some → position given → item position := it; item `visible := visible` | – | – | – | – |
@@ -59,7 +59,8 @@ pub struct FishLocal { pub bubble_origin: Vec3, pub speed: f32, pub roll_target:
 pub struct FishRow { pub marker: i32, pub variant: i32, pub item: i32 }
 pub struct FishItemTable(pub [FishRow; 20]);
 pub struct ItemRow { pub item: u32, pub y_offset: i32, pub scale_percent: i32 }
-pub mod messages { /* RESUME 1, RESPAWN 2 (provisional, Q-5c4-7) */ }
+pub mod messages { /* RESUME 1, RESPAWN 2 (provisional, Q-5c4-7; sender: Bottles' revenge
+    (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)) */ }
 ```
 
 ## 5. Functions (ids F)
@@ -93,7 +94,8 @@ RenderWorld, FrameworkWorld, EngineWorld, LinkWorld, SectionSkipWorld.
 - C10's sort swaps only the marker ids (kept: the variants stay with
   their row index; a DEVIATIONS note candidate if the author wants the
   observation recorded).
-- C6's item bits through the neutral accessors (§0.3).
+- C6's item bits through 4a's neutral accessors by position (§0.3,
+  P1-17).
 
 ## 8. Names (ids N)
 
@@ -119,3 +121,7 @@ and the collectibles (0x26, 1), (0xB, 4), (0xA, 2). N3 the attack 0x14
   provisional per-receiver names `transparent_fish::messages::{RESUME,
   RESPAWN}` (5c-5 Q-5c5-4's form). For the coordinator: whoever sends
   them names them; recommendation: as planned until a sender is found.
+  **Answered (2026-12-12, P1-03):** the fish's names stay module
+  constants of the receiver, provisional, until the sender's plan names
+  them. Sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names
+  settled with 6-3 (P4-09).

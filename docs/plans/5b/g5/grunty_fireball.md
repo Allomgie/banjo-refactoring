@@ -1,7 +1,9 @@
 # Plan: `actors::bosses::grunty::fireball` (from `ch/grunty/fireball.c`, `ch/grunty/fireballbig.c`; decomp `dd255b2`)
 
 Read with `klungo.md` §0. Grunty herself is 5b-4's (`hag1`); her
-messages `CAST` (0x0A) and `DROP_TO` (0x9B) are 5b-4's names (Q-5b4-1).
+messages are 5b-4's names (Q-5b4-1, P1-03): 0x0A is the module constant
+`hag1::messages::CAST` (0x0A has no global name, P1-01), 0x9B the global
+`DROP_TO`. The bare `CAST` below means `hag1::messages::CAST`.
 
 ## 1. Summary
 
@@ -50,7 +52,7 @@ Exceptions: O7 merges on C2, C6, C7; [D] on C6, C7, C8 (Q-5b5-5).
 | Original | Class | Becomes |
 |---|---|---|
 | local block (both) | game state | `Motion` (R-motion; moved by the steps) with the views of T1 |
-| `speed`'s word (+0x24) | game state | the light id (**Q-5b5-17**) |
+| `speed`'s word (+0x24) | game state | the light id: an O3 view by bit pattern; 4b names the view (P2-08; Q-5b5-17) |
 | big: anchor words (+0x18..+0x20) | game state | `homing_radius`, `drop_to`, `fall_speed` (O3) |
 | big: ids 8..0, lifecycle bit 20 | game state | the target slot (`kind_value`), "stopped homing" (`kind_latch`) |
 | the sounds, scripts, colours, radii | initialised data | `FireballData` per kind (K6) |
@@ -120,12 +122,16 @@ cover both aliases of the merged functions.
   steps 0x400007 read the speed, they read the id's bits as a float.
   Recommendation: an O3 view by bit pattern (`f32::from_bits`), faithful
   either way; 4b states whether the steps read the word. Planned so.
+  **Answered (2026-12-12, P2-08):** O3 view by bit pattern, as planned;
+  4b names the view of `Motion::speed`'s word (part A's work item).
 - **Q-5b5-18 (with 5b-4). `CAST`'s argument layout** (slot in the high
   half, speed in the low; the big one keeps nine bits of the slot) and
   `DROP_TO`'s (an integer height) are stated here for 5b-4's sender;
   `CAST` also carries a float value (the homing radius) read through
   the framework's `value()`. Recommendation: 5b-4 checks its sender
   against T2; no change planned here.
+  **Answered (2026-12-12, P4-03):** no change here; 5b-4 checked its
+  sender against T2 and the layouts agree (`hag1/attacks.md` §6.4).
 
 ## 12. Checks
 
@@ -134,4 +140,4 @@ cover both aliases of the merged functions.
 - [x] Declarations compiled.
 - [x] Names against 5b-4's `CAST`, `DROP_TO`.
 - [ ] Not checked: the [D] items' assembly; whether 4b's steps read the
-  speed word (Q-5b5-17).
+  speed word (Q-5b5-17; P2-08 keeps the bit-pattern view either way).

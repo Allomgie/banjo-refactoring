@@ -38,7 +38,7 @@ the cloud's.
 | C7 | d `chfactorydrums_entrypoint_0`, `_1`; the emitters' bounce callbacks | – | a particle of the bounce script at the particle's position (`bt_render`): the normal drum's or the variant's | – | **a `bt_render` callback** (the emitter calls it with the particle): two `fn(&mut Emitter, &Particle)` items |
 | C8 | d `func_80800CD0`; C6, C9 | state, `Motion`, `timer`, target speed | by the state **before** the animation: DORMANT: `set_collidable(true)`, `visible` set, `timer` := `next_f32_in`, speed 0; ROLL: `set_duration`, speed 0, target speed := the roll speed; BROKEN: `set_respawn_state(3)` (result unread); then `play_animation(state)` | **Draw:** DORMANT's | every state |
 | C9 | d `func_80800D90`; message | §6.3 | §6.3 | – | – |
-| C10 | t `func_80800000`; first update | alpha, state | presentation bit 5 (placed; Q-5b2-4): fully visible, DRIFT; else FADE_IN with alpha 0 | – | – |
+| C10 | t `func_80800000`; first update | alpha, state | placed (the private view `placed` over stage F's neutral view of presentation bit 5, P1-18): fully visible, DRIFT; else FADE_IN with alpha 0 | – | – |
 | C11 | t `func_808000F0`; C12 | – | not in FADE_IN or ENGULF; the main player in the zone (`territory_volume`) and in range; `has_transformation_in(the breathing transformations)` | – | – |
 | C12 | t `func_808001B8`; update | §6.2 | §6.2 | C17's | all 64 states |
 | C13 | t `func_80800AD8`; C12 | – | **the chase point**: the player's face (the midpoint of two body parts for the bear-and-bird forms, else the head) pushed forward | – | **[D] asm-only** (the mapping's review gives its contract; ported from the assembly) |
@@ -49,7 +49,7 @@ the cloud's.
 | C18 | t `func_808010B8`; DRIFT, CHASE | target yaw, `Motion` | driven: `steer_by_stick`, the speed from the stick, C19 | – | – |
 | C19 | t `func_80801164`; C12, C18 | yaw, target yaw | the yaw and the target yaw swapped around `move_actor_or_stay(steps, undo_on)`, so the move goes along the target yaw | – | **[D] the move word and mask come in registers from the caller** (planned as parameters) |
 | C20 | t `func_808011A0`; message | §6.3 | §6.3 | – | – |
-| C21 | t `func_808012C4`; C12 | – | the nearest cloud (`actors_of_id`) without presentation bit 5 | – | none: `None` |
+| C21 | t `func_808012C4`; C12 | – | the nearest cloud (`actors_of_id`) that is not `placed` (presentation bit 5, P1-18) | – | none: `None` |
 
 Exceptions: none of O6, O7, O9.
 
@@ -61,7 +61,7 @@ Exceptions: none of O6, O7, O9.
 | drum ids 8..0 | game state | the block copy (5-0's nine-bit accessor; **wraps**, Q-5b2-15) |
 | drum `target_pitch` (actor +0x50) | game state | the target speed (O3 view) |
 | cloud data block 0 (0x144) | game state | `ToxicCloud { puffs: [Puff; 9] }` |
-| cloud lifecycle 19 | game state | `air_timer_running` (private view over D1) |
+| cloud lifecycle 19 | game state | `air_timer_running` (private view over `kind_latch_2`, D1, P1-17) |
 | `D_8080125C` (drum), the cloud's descriptor, the tables | initialised data | the descriptors' data |
 | `D_808011CC`, `D_80801208` (bounce scripts), `D_80801044` (ice), `D_80801250` (attach offset), the sounds and curves of the update | initialised data | `OilDrumData::{bounce, variant_bounce, ice_chunks, attach_offset, rise_sound, roll_loop, speed_curve, …}` |
 | the cloud's sprite, particle and timer tables | initialised data | `ToxicCloudData::{puff_sprite, puff_particle, …}` |
@@ -86,7 +86,7 @@ Declarations: `workers/p5/g5b2/src/drums.rs` (compiled).
 ## 5. Functions (ids F…)
 
 `<W>` is `OilDrumWorld`, `ToxicCloudWorld` (K3; the cloud's adds 4c's
-water functions and `KindFlag19`). Fixed unless (p).
+water functions and the `kind_latch_2` accessor, P1-17). Fixed unless (p).
 
 | Id | Original | Rust item | Kind | Row |
 |---|---|---|---|---|
@@ -181,12 +181,12 @@ Then F21 every frame.
 |---|---|---|
 | `TOUCHED`, `STRUCK` | not driven and not suspended → F9(STOP); not already STOP → `bt_audio`'s packed one-shot at the position; reply 1 | – (0) |
 | `SHOT` | F9(BREAK) | the burst particles at the anchor; `mark_for_deletion`; bit 19 set → `leave_water`, bit 19 cleared |
-| `WOKEN` | F9(RISE) | not FADE_IN → `play_animation(CHASE)` |
-| `LEFT_BEHIND` | F9(RELEASED) | `set_respawn_state(1)` refused → `play_animation(FADING)`, `start_fade_out_and_delete` |
-| `AFTER_LOOP` | `spawn_at_point(CLOUD_ID, position, 0)`; the cloud raised by the drum's `scaled_model_height` (the spawn is not checked: Q-5b2-12) | – (0) |
+| `WOKEN` (0x01; sender: Bottles' revenge, P4-09, §0.4 of `minjo.md`) | F9(RISE) | not FADE_IN → `play_animation(CHASE)` |
+| `LEFT_BEHIND` (0x02; sender: Bottles' revenge, P4-09, §0.4 of `minjo.md`) | F9(RELEASED) | `set_respawn_state(1)` refused → `play_animation(FADING)`, `start_fade_out_and_delete` |
+| `AFTER_LOOP` | `spawn_at_point(CLOUD_ID, position, 0)`; `None` panics "oil drum: cloud spawn failed" (the C does not check it; P1-11's answer to Q-5b2-12: the spawn path returns null only for a kind without a getter or a constructor that returns null, and the standard constructor never does; the porter confirms that 0x3FF's descriptor names it; §9's DEVIATIONS row); the cloud raised by the drum's `scaled_model_height` | – (0) |
 | `ICE_CHUNKS` | the pointer reply; reply its count | the pointer reply; reply 2 |
 | `ACTIVATED` | `acquire_route`; the special variant: `set_model` (its model, the marker's animation); F9(DORMANT) | – (0) |
-| `OFFSET_QUERY` (0x97) | `set_vector(attach offset)` | `set_vector(its offset)` |
+| `oil_drum::messages::OFFSET_QUERY` (0x97, a module constant (P) declared here; P1-01, P1-03) | `set_vector(attach offset)` | `set_vector(its offset)` |
 
 ## 7. Idioms
 
@@ -216,6 +216,11 @@ Then F21 every frame.
   failed tries; F25 with only placed clouds.
 - **Draws:** C4, C17, F26's tries.
 - **Assembly:** F17; F23's register arguments.
+- **DEVIATIONS row (the unit adds; P1-11 as for Q-5b2-12):** the drum's
+  `AFTER_LOOP` panics on a failed cloud spawn where the console writes
+  through null (a TLB-miss crash); unreachable while 0x3FF's descriptor
+  has the standard constructor, which never returns null
+  (`P1-11_CHECKS.md` §1). A guard never hit.
 
 ## 10. Considered and rejected
 
@@ -230,9 +235,15 @@ Then F21 every frame.
   `turn_after_step` gets the truncated block. Planned as the original
   (5-0's nine-bit accessor). The author may prefer a full `SteerBlock`
   field if the wrap never matters (the block bits above bit 8).
+  **Answered (2026-12-12, P1-13):** reproduced as planned: the block
+  copy keeps nine bits in the ids word (the oracle compares the
+  original's behaviour); no full `SteerBlock` field.
 - **Q-5b2-16. The cloud's chase point** (F17, asm-only) and F23's
   register-passed move word: planned from the mapping's review. The
   porter writes their contracts from the assembly.
+  **Answered (2026-12-12, P2-10):** as planned [D]: the porter reads the
+  assembly in `oracle_build/us`; the register-passed move word and mask
+  become F23's explicit parameters with the caller's values.
 
 ## 12. Checks
 

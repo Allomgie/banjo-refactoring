@@ -13,6 +13,17 @@
 >   stand-ins), P1-01 (the §9 notes of `sub_game.md`, `tournament.md`,
 >   `tower_of_tragedy_host.md`: I23's per-call values). Open: none of the
 >   catalog's. `cargo check` clean (`workers/p5/g5c6`).
+> - **Answers applied (2026-12-12; wave-5 catalog `QUESTIONS_W5.md`,
+>   the Part 2/4 entries that name 5c-6's plans):** P1-05 (F-M30 to F-M35
+>   here: `MinigameWorld::set_tournament_ascending` and the shell helpers
+>   of 5c-9 and 5c-10; `scoreboard.md` F-B23 `set_card_layer`), P1-24
+>   (C18's `is_spawned`), P4-01 (`sub_game.md`'s `enable_timer`), P4-06
+>   (`tower_of_tragedy_show.md`'s 0x2F as `DIALOG_STEP`). Open: none.
+> - **Answers applied (2026-12-13, round 2; wave-4 catalog
+>   `QUESTIONS_W4_W5.md` §E of 2026-11-16):** Q-5c6-1 to Q-5c6-12, each
+>   with its `Answered` line in §11; the views of Q-5c6-7 name their
+>   accessors (`tournament.md`, `tower_of_tragedy_parts.md`,
+>   `tower_of_tragedy_show.md`); Q-5c6-12 resolved to (a). Open: none.
 > - **Cut into units** (222 functions, 6,099 lines by `groups.py`; one plan
 >   per unit in this directory):
 >
@@ -117,7 +128,7 @@ the scoreboard's blocks are plain structs the controllers own (U2, U3).
 | C15 | `func_800AA148` (the board, C17) | r round | C9 with the round | none | – | – | – | – | – |
 | C16 | `func_800AA240` (the board, the game select) | r round | C13 | none | – | none | – | – | – |
 | C17 | `func_800AA1A0` (no caller found in the decompiled C) | w started, round, order, round scores | C15, then `_gcfrontend_entrypoint_7(entry, 1)` | none | – | the round wraps as `i16` | – | – | – |
-| C18 | `finish_round` (no original of its own: the bodies of `func_80800A7C_chballoonburst`, `func_808007A4_chhoopswoop`, `func_80800C38_chmonsterinterior`, `func_80800B80_chfactorytwinklies` after the score is read) | – | `func_800D0A9C(jiggy)`, `func_800D395C`, C3 (order 0), `func_800FDC28(0)`, `func_800FC6B0` (one of two tracks), and only when neither the jiggy nor a record: `func_800D395C` once more | none | – | none | scores any | the users' specifications compare it (run under `allow`) | – |
+| C18 | `finish_round` (no original of its own: the bodies of `func_80800A7C_chballoonburst`, `func_808007A4_chhoopswoop`, `func_80800C38_chmonsterinterior`, `func_80800B80_chfactorytwinklies` after the score is read) | – | `is_spawned(jiggy)` (`func_800D0A9C`; 5a-5's name, P1-24), `func_800D395C`, C3 (order 0), `func_800FDC28(0)`, `func_800FC6B0` (one of two tracks), and only when neither the jiggy nor a record: `func_800D395C` once more | none | – | none | scores any | the users' specifications compare it (run under `allow`) | – |
 
 No exception to O6 or O7. The stores of C3 and C17 have no stop point
 behind or before them.
@@ -214,8 +225,17 @@ pub trait MinigameWorld { /* §5 */ }                                           
 | F-M27 | `func_800AA240` | `tournament::in_last_round<W>(world) -> bool` | ported | C16 | fixed |
 | F-M28 | – | `tournament::selection_flag(entry: ReplayEntry) -> GameFlag` | helper of C7 and C8 | – | preferred |
 | F-M29 | – (N-14) | `finish_round<W: RoundBounds>(world, rules: &RoundRules, score: i32) -> RoundOutcome`, `RoundLine::dialog_options(self) -> i32` | helper for 5c-9 and 5c-10 | C18 | fixed (the name and the result; Q-5c6-5 for how it is reached) |
+| F-M30 | `func_800AA200` (as F-M24) | `MinigameWorld::set_tournament_ascending(&mut self, value: u32)`: F-M24 on the service trait, for the kickball Colosseum's match end (5c-7 C26) | trait method (P1-05) | C12 | fixed |
+| F-M31 | `func_80800704_chballoonburst`, `func_80800C9C_chhoopswoop` | `demonstration_step<W>(world, actor, dialog: i32, answer: i32)` (5c-9's F-H1; contract in `5c-9/balloon_burst.md` §0.5) | merged, helper of the shell (P1-05) | 5c-9 C8 | fixed |
+| F-M32 | `func_808008F0_chballoonburst`, `func_80800620_chhoopswoop`, `func_8080060C_chmonsterinterior` | `end_round_on_remove<W>(world, actor, game: &mut SubGame)` (5c-9's F-H2, three aliases; the timer call is `enable_timer(slot, false)`, P4-01) | merged, helper of the shell (P1-05) | 5c-9 C9 | fixed |
+| F-M33 | – (the bodies of `func_80801338_chballoonburst`, `func_808015A4_chhoopswoop`, `func_808011BC_chmonsterinterior` up to the winner search) | `rank_multiplayer_round<W>(world, board: &mut Scoreboard, card: CardKind) -> Option<i32>` (5c-9's F-H3) | helper of the shell (P1-05) | 5c-9 §0.5 | fixed |
+| F-M34 | `func_80801C1C_chmonsterinterior`, `func_80802020_chfactorytwinklies` | `rise_from_tube<W>(world, actor) -> bool` (5c-10's F-H4; contract in `5c-10/chompas_belly.md` §0.5) | merged, helper of the shell (P1-05) | 5c-10 C29 | fixed |
+| F-M35 | `func_80801C78_chmonsterinterior`, `func_8080207C_chfactorytwinklies` | `sink_into_tube<W>(world, actor) -> bool` (5c-10's F-H5) | merged, helper of the shell (P1-05) | 5c-10 C30 | fixed |
 
-28 originals: 27 ported, 1 merged (F-M10). One-line contracts:
+28 originals: 27 ported, 1 merged (F-M10). F-M30 to F-M35 (P1-05) add
+the shell's shared helpers whose originals are the users' (their rows
+and contracts stay in the 5c-9 and 5c-10 plans that read them; the
+functions live here, with every alias). One-line contracts:
 `records::submit` stores the value when the record is 0 or the value is
 better by the order, sets the flag "a record in the replay" then, and says
 which of the three it was; it panics on an order that is neither constant
@@ -235,6 +255,7 @@ pub trait MinigameWorld {
     fn set_tournament_score(&mut self, player: i32, score: i32);                                   // func_800AA20C
     // the tournament's readers for the board (U5): tournament_round, _selected_count, _current_entry,
     //   _points, _round_score, _ascending, _in_last_round, add_tournament_points
+    fn set_tournament_ascending(&mut self, value: u32);                                            // func_800AA200 (F-M30, P1-05)
     fn show_score(&mut self, points: i32, viewer: i32, position: &Vec3, options: i32);             // _chscorepoints_entrypoint_2 (U4)
     fn mole_training_option_event(&mut self, at: OptionMenuAt, context: Option<MarkerId>, index: i32, event: OptionEvent);
         // _chmole_training_entrypoint_0 as 4d L4's handler (P2-166, Q-4dL4-7); 5c-1 implements it
@@ -270,7 +291,9 @@ on)` (`func_800DA3B8`; 5a-1 lists the same demand under this name),
   done with it).
 - `minigame/tournament.rs`: T-M6, F-M9 to F-M28 (the tournament's block
   and the selection in the progress flags).
-- `minigame/round.rs`: T-M9 to T-M11, F-M29.
+- `minigame/round.rs`: T-M9 to T-M11, F-M29, and the shell helpers
+  F-M31 to F-M35 (P1-05; re-exported at the module's root, where the
+  users call them as `minigame::demonstration_step` and so on).
 - No function is longer than 30 lines. The loop over the fourteen entries
   occurs three times (C9, C11, C13) with different bodies: no helper; each
   is a `for` over `FIRST_TOURNAMENT_ENTRY.0..END_TOURNAMENT_ENTRY.0`.
@@ -356,7 +379,10 @@ for both).
   sub game's block. Options: (a) `Scoreboard` is a plain struct the
   controller's state embeds and hands to the shell (R-block; U3 plans
   this); (b) module state with a copy in and out of the controller's
-  block by the adapter. Recommended: (a). Assumed: (a).
+  block by the adapter. Recommended: (a).
+  **Answered (2026-11-16, W4 §E: D1 "Round 1 corrects 5-0's §5.2 rows"):** (a) `Scoreboard` is a plain struct the controller's
+  state embeds and hands to the shell (U3); 5-0's §5.2 row takes the
+  owner's form.
 - **Q-5c6-2 (against 5-0, §5.2 and `shared.rs`).** The full signatures
   differ from 5-0's stand-ins in three places: `submit_record` answers
   `RecordResult` (the C answers -1, 0 or 1; the stand-in's comment says 1
@@ -364,6 +390,9 @@ for both).
   (`points, viewer, position, options`); `sub_game_start` takes the
   options and no host (the original does not read its first argument).
   The names are 5-0's. Recommended: accept as the owner's signatures.
+  **Answered (2026-11-16, W4 §E: D1 "Round 1 corrects 5-0's §5.2 rows"):** the owner's signatures
+  stand (`submit_record -> RecordResult`, `show_score`'s order and
+  options, `sub_game_start` without a host); 5-0 takes them.
 - **Q-5c6-3 (O5; blocks C1, C3).** (i) An order other than 0 or 1 makes
   the original compare an uninitialised local; (ii) a record id outside
   0x80 to 0x96 reads and writes beside the table. Every caller passes
@@ -374,25 +403,35 @@ for both).
   Recommended: (a) now, (b) if 5-0 is revised. Also noted: order 0 is
   "higher is better" (the mapping's summary of the TU says the opposite;
   the fragment corrects it).
+  **Answered (2026-11-16, W4 §E: D2 "Narrowed domains", accepted after the explanation):** (a)
+  the port panics outside the order's two constants and the 23 ids;
+  the specification covers them.
 - **Q-5c6-4. Where the shell's two kinds live.** The score popup and the
   tournament's board are actor kinds; D-15 names only `sub_game` and
   `scoreboard` as the core's leaves. Options: (a) both kinds in
   `bt_game_content` (their mapped paths), `MinigameWorld::show_score`
   stays the core's service method and `bt_game`'s `World` implements it
   with `score_popup::queue`; (b) the popup in the core, registered from a
-  list the core exposes (as the shadow kind). Recommended: (a). Assumed:
-  (a).
+  list the core exposes (as the shadow kind). Recommended: (a).
+  **Answered (2026-11-16, W4 §E: D1 "Round 1 corrects 5-0's §5.2 rows"):** (a) both kinds in
+  `bt_game_content`; `show_score` stays the core's service method,
+  `bt_game`'s `World` implements it with `score_popup::queue`.
 - **Q-5c6-5 (against 5-0, §3.5).** `finish_round` (T20) has no original of
   its own. As a `MinigameWorld` method it would be a stub in its four
   users' tests and only unit-tested itself. Options: (a) a free function
   of the core that the users call directly and run under `allow` (as the
-  kit); (b) a service method. Recommended: (a). Assumed: (a).
+  kit); (b) a service method. Recommended: (a).
+  **Answered (2026-11-16, W4 §E: D1 "Round 1 corrects 5-0's §5.2 rows"):** (a) `finish_round` is a
+  free function of the core, called directly, run under `allow`.
 - **Q-5c6-6. The tournament's board and the game select** (U5). The board
   calls six functions of `session::game_select` and reads a word of its
   controller's state. Options: (a) as mapped, with an up-call trait
   `GameSelectWorld` declared with the board; (b) the mapping's target of
   the twelve functions moves to `session::game_select` (`bt_game`).
-  Recommended: (a). Assumed: (a).
+  Recommended: (a).
+  **Answered (2026-11-16, W4 §E: D2 "The mapping"):** (a) the board stays mapped to
+  `tournament`, with the up-call trait `GameSelectWorld` declared with
+  it.
 - **Q-5c6-7 (against 4a's actor table and 5-0 §4.2).** Kinds of this group
   keep own values in bits of the actor's flag words that 4a's table has as
   "not read" or does not list: the low nine bits of `ids` (the board's
@@ -404,8 +443,15 @@ for both).
   (`unk6C_0`, `unk64_19`, `unk64_20`, `unk79_4`). Options: (a) 5-0 fixes
   one accessor per field for all groups (as T26 for the floats), each kind
   wraps it in a view named by meaning; (b) each first toucher names the
-  field. Recommended: (a). Assumed: the views of this group's plans, over
-  accessors still to be named.
+  field. Recommended: (a).
+  **Answered (2026-11-16, W4 §E: D1 "The actor's flag bits that kinds use as their own"):** (a)
+  one neutral accessor per storage field, each kind wraps it in a
+  private view named by meaning: the ids' low nine bits `kind_value`,
+  lifecycle bit 20 `kind_latch` (5-0), lifecycle bit 19 `kind_latch_2`
+  and bit 24 `lifecycle_bit_24` (4a's flag table, P1-17), presentation
+  bits 23..20 `kind_presentation_field` (5-0); lifecycle bit 16 is the
+  framework's "drawn" bit, 4a group 1's view `visible` (Q-5a1-3 (a)).
+  The views of the unit plans name the accessor they wrap.
 - **Q-5c6-8 (O5).** Domains narrowed to what the callers produce, where
   the original reads or writes beside its tables otherwise (the port
   panics): the tournament's player 0 to 3; the scoreboard's player 0 to 3,
@@ -413,6 +459,9 @@ for both).
   one score the original compares with an uninitialised local); a
   contestant 0 to 6; a camera preset inside the table. Recommended:
   accept, as Q-5-9.
+  **Answered (2026-11-16, W4 §E: D2 "Narrowed domains", accepted after the explanation):** accepted;
+  the port panics outside these domains (an access beside a block
+  panics).
 - **Q-5c6-9. Provisional names (P)** until the owner or a user shows the
   meaning: the scoreboard's card kinds 1 and 4 (`HEALTH`,
   `TIMED_PICTURE`: used only by the multiplayer shooter, 5c-11); the
@@ -424,21 +473,32 @@ for both).
   by entry point: `demand.rs`'s `pod`), the option menu's are 4d L4's
   (P1-15, P2-109, P3-16: `OptionMenu`, `option_menu`); the zoombox's
   entry points, the card kinds and the sisters stay provisional.
+  **Answered (2026-11-16, W4 §E: D2 "Provisional names"):** accepted as provisional.
 - **Q-5c6-10 (Q-F3).** The contestant and the podium answer message 0x99
   by putting their animation table into the pointer register.
   Recommended: `ReplyRef::AnimationTable(AnimationTableRef)` (O14),
   added by U9.
+  **Answered (2026-11-16, W4 §E: D1 "New `ReplyRef` variants"):** typed variants, one per
+  reference type: `ReplyRef::AnimationTable(AnimationTableRef)`, changed
+  together with F3's committed C4 code at 4a's porting.
 - **Q-5c6-11. The messages' names.** The quiz's own messages (0x82 to
   0x8C, 0x6C) get constants in `impl Message` named by U8 and U9; the
   messages other modules own (0x0B, 0x1F, 0x20, 0x22, 0x23, 0x29, 0x2A,
   0x2E, 0x2F, 0x30, 0x32, 0x3B, 0x3D, 0x97, 0x99) are used under their
   owners' names; where no plan names one, this group's plans give a name
   and list it. Recommended: accept; the coordinator merges the lists.
+  **Answered (2026-11-16, W4 §E: D2 "Messages as constants"):** accepted; the coordinator
+  merges the lists into one before `messages.rs` is ported.
 - **Q-5c6-12. Reading a question's text asset.** `ch/quiz.c` walks the
   text asset's commands by offsets (U7). Options: (a) a private typed
   helper of the questions' file; (b) a command walker of
   `bt_assets::text` (if `dialog.rs` has one, it is used). Recommended:
   (b) if it exists, else (a).
+  **Answered (2026-11-16, W4 §E: D2 "Other"):** (b) if `bt_assets::text` has a command
+  walker, else (a). The port's `bt_assets::text` (`dialog.rs`,
+  `strings.rs`) has no command walker (checked 2026-12-13), so (a): the
+  private helper `questions::text_command` (`tower_of_tragedy_host.md`
+  F-H54).
 
 ## 12. Checks
 

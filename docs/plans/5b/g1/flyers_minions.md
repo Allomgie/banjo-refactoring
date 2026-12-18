@@ -44,7 +44,11 @@ No stop, no wrap, no draw unless said.
 | C19 | `func_8080035C_chdiggergroundgen`; C15 | timer; the minion's position, scale; landing | `TrackedActor::actor` (none: panic, as above); `step_timer`; `remap_clamped` (the throw's progress), `lerp` into the minion's position, the arc from `sin_radians`; `show_carried_shadow`; when the timer ran out: `spawn_dust_cloud` at the minion, `play_positional` (the landing sound), the minion's `landed` set, `start_animation(WAIT)` | – | the frame the timer runs out; [D] no result declared |
 
 Exceptions: none. **R-other, C19:** the spawner writes the ground
-minion's `landed`; the view is `minions::ground`'s and `pub(super)`.
+minion's `landed`; the view is `minions::ground`'s and
+`pub(in crate::actors::bosses::hag1)`: 5b-4's Grunty (`attacks.md`
+C21, the minion jump) and the interior (`exit_lift.md` C12) set it too,
+and `hag1` is an ancestor of `hag1::minions::ground`, so the path
+compiles (P2-18, Q-5b4-4).
 
 ## 3. State
 
@@ -68,8 +72,9 @@ compiled).
   +0x08), `impl KindState`; 4a group 3's `TrackedActor` embedded as 4a
   §4.5 says.
 - **T3 states and private views.** `minions::ground::CARRIED` (1);
-  `landed` over `lifecycle.kind_latch` (`pub(super)`: the spawner sets
-  it); `is_awake(world, actor) -> bool` (block 0 exists [O4: the
+  `landed` over `lifecycle.kind_latch` (`pub(in
+  crate::actors::bosses::hag1)`: the spawner, 5b-4's Grunty and the
+  interior set it; the doc names them; P2-18, Q-5b4-4); `is_awake(world, actor) -> bool` (block 0 exists [O4: the
   original's one test for a missing block]). `minions::spawner::{WAIT
   1, THROW 2}`.
 - **T4 the data structs** of §3; **constants**: the collision scales and
@@ -194,8 +199,10 @@ Q-5b1-16 (the ground minion's message result). For this unit also:
   host state:** the borrow is of the actor's block while the frame time
   comes from the world; planned as 5-0 §3.6 point 7 (read the time,
   then borrow). No option; stated for the porter.
+  **Answered (2026-11-16, W4 §E):** no decision; a note for the porter.
 - **Q-5b1-21. Where the spawner and the fly minions are placed** (the
   mapping's question) does not touch the plan.
+  **Answered (2026-11-16, W4 §E):** no decision; a note for the porter.
 
 ## 12. Checks
 

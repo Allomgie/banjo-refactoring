@@ -41,17 +41,17 @@ portcullis' rules are R-rows.
 | C10 | `func_80800144_chminegrilldoor` (update) | r the pair | the nine bits equal 3 → L: `update` | – | – | [D] declared with a result; the library's hook gets the actor through the register |
 | C11 | `func_80800000_chminegrill2switches`; `func_80800094`, `func_808000EC` (first updates) | – | L: `bind_flag`, L: `set_pressers` | none | – | – |
 | C12 | `func_80800030_chminegrill2switches`; `func_808000B8`, `func_80800110` (message hooks) | – | `OPEN`: `send_to_actor_id(the grill door, pressed message, 0)`; always L: `switch::on_message` | none | – | [D] the callers pass a fifth argument (the released message) the function does not take: never sent |
-| C13 | `func_80800000_chwaterfallgrill` (update) | r state, `home` | L: `update`; in `door::OPEN`: `player_within_cylinder(home, three literals)` → `set_progress_flag(reached)`, `set_timer_expiry(none)`, `show_timer(false)`, `start_track`, `set_active(false)` | none | – | [D] as C10 |
+| C13 | `func_80800000_chwaterfallgrill` (update) | r state, `home` | L: `update`; in `door::OPEN`: `player_within_cylinder(home, three literals)` → `set_progress_flag(reached)`, `set_timer_expiry(none)`, `enable_timer(false)`, `start_track`, `set_active(false)` | none | – | [D] as C10 |
 | C14 | `func_8080008C_chwaterfallgrill` (first update) | w `home` | `progress_flag(reached)` → `set_progress_flag(open)`; else `!timer_running` or `timer_expiry` is not `WATERFALL_GRILL` → `clear_progress_flag(open)`. `home`; L: `make_sliding(…, four options, open)`; exists: L: `use_sound_preset`, `set_move_time`, then for each event `set_event`, `set_event_flag`, `set_event_delay`. Then `progress_flag(reached)` or `!progress_flag(open)` → `set_active(false)` | the builder's; `set_event_delay`'s (literals: none) | – | the expiry hook's identity is compared (Q-5a1-9) |
-| C15 | `func_808001E0_chwaterfallgrill` (message hook) | – | `OPEN`: `progress_flag(reached)` → 0 (no library); `timer_running` → `start_timer`, `set_timer_expiry((WATERFALL_GRILL, 0))`; `set_active(true)`. `DOOR_OPENED`: `start_timer`, `set_timer_expiry`, `show_timer(true)`. `DOOR_CLOSED`: `set_active(false)`. Then always L: `on_message` | none | – | – |
+| C15 | `func_808001E0_chwaterfallgrill` (message hook) | – | `OPEN`: `progress_flag(reached)` → 0 (no library); `timer_running` → `start_timer`, `set_timer_expiry((WATERFALL_GRILL, 0))`; `set_active(true)`. `DOOR_OPENED`: `start_timer`, `set_timer_expiry`, `enable_timer(true)`. `DOOR_CLOSED`: `set_active(false)`. Then always L: `on_message` | none | – | – |
 | C16 | `chwaterfallgrill_entrypoint_0` (the timer's expiry) | – | `current_map` is the mine: `send_to_actor_id(the waterfall grill, CLOSE, 0)`; else `clear_progress_flag(open)` | none | – | [D] declared with two parameters it does not use and a result |
 | C17 | `func_80800054_chwaterfallgrillswitch`, `func_80800000_chwaterfallgrillswitch` | – | L: `bind_flag(flag 0)`, L: `set_pressers`. Message hook: `OPEN`: `send_to_actor_id(the waterfall grill, OPEN, 0)`; always L: `switch::on_message` | none | – | N: the switch's flag is flag number 0, as the original |
 | C18 | `func_80800000_chlavaslab` (first update) | r yaw, scale, variant | L: `make_sliding(yaw + quarter turn, 0, scale × literal, none, slab open)`; exists: one variant L: `set_open_delay`; L: `use_sound_preset` | the builder's | – | – |
-| C19 | `func_8080005C_chlavaslabswitch`, `func_80800000_chlavaslabswitch` | – | L: `bind_flag`, L: `deactivate_when_pressed`. Message hook: `OPEN`: `send_to_actor_id(the slab, OPEN, 0)`, `start_node_camera`; 1. Else L: `switch::on_message` | none | – | [D] the library's hook gets two of three arguments |
+| C19 | `func_8080005C_chlavaslabswitch`, `func_80800000_chlavaslabswitch` | – | a `LinkedSwitch` member with `library_on_press: false` (5a-2 F22, F23; P1-16): L: `bind_flag`, L: `deactivate_when_pressed`. Message hook: `SWITCH_PRESSED` (0x07, 5a-2's `switch::messages`): `send_to_actor_id(the slab, door::messages::OPEN, 0)`, `start_node_camera`; 1. Else L: `switch::on_message` | none | – | [D] the library's hook gets two of three arguments |
 | C20 | `func_80800000_chplatuegrill` (door, first update) | r yaw | `scaled_model_height`; L: `make_sliding(yaw, quarter turn, height × literal, DELETE_WHEN_OPEN, door open)`; **whatever it answers**: L: `set_move_time`, `set_open_delay`, `use_sound_preset`, `set_event` | the builder's | – | the setters also run on a door marked for deletion (its block exists) |
-| C21 | `func_808000A0_chplatuegrill`, `func_808000DC_chplatuegrill`, `func_80800148_chplatuegrill` (the grill) | r/w state, timer | first update: `progress_flag(door open)` → timer 0, `play_animation(PINE_GRILL_GONE)`. Update: gone: `set_active(false)`; breaking: `is_stopped` → `play_animation(PINE_GRILL_GONE)`, `send_to_actor_id(the door, OPEN, 0)`. Message hook: `HIT`: whole → `set_active(true)`, `play_animation(PINE_GRILL_BREAKING)`, `start_track`; reply 1 for every `HIT`; else 0 | none | – | – |
+| C21 | `func_808000A0_chplatuegrill`, `func_808000DC_chplatuegrill`, `func_80800148_chplatuegrill` (the grill) | r/w state, timer | first update: `progress_flag(door open)` → timer 0, `play_animation(PINE_GRILL_GONE)`. Update: gone: `set_active(false)`; breaking: `is_stopped` → `play_animation(PINE_GRILL_GONE)`, `send_to_actor_id(the door, OPEN, 0)`. Message hook: `SHOT`: whole → `set_active(true)`, `play_animation(PINE_GRILL_BREAKING)`, `start_track`; reply 1 for every `SHOT`; else 0 | none | – | – |
 | C22 | `func_80800000_chfantasytrashcanbits` (lid, first update) | r yaw, scale; w state | `map_entrance()` is the can's exit → `start_animation(door::OPEN)` else `(door::CLOSED)`; L: `make_sliding(yaw, quarter turn, scale × literal, three options, flag 0)`; L: `use_sound_preset`, `set_move_time`, `set_event`; `main_player`, `!has_transformation_in(mask)` and state `door::OPEN` → `send_message(self, CLOSE, 0)` | the builder's | – | N: the door's flag is flag number 0 and is written (no `KEEPS_FLAG`) |
-| C23 | `func_808000EC_chfantasytrashcanbits` (lid, update) | r state, position | `door::OPEN`: `main_player`, `player_position_of`, the kit's `subaddieDll_entrypoint_4(true)`, `distance_squared_xz` above a literal → `send_message(self, CLOSE, 0)`; `door::CLOSED`: `subaddieDll_entrypoint_4(false)`; L: `update` | none | – | the distance at the literal and beside |
+| C23 | `func_808000EC_chfantasytrashcanbits` (lid, update) | r state, position | `door::OPEN`: `main_player`, `player_position_of`, the kit's `clear_activity_radius(true)`, `distance_squared_xz` above a literal → `send_message(self, CLOSE, 0)`; `door::CLOSED`: `clear_activity_radius(false)`; L: `update` | none | – | the distance at the literal and beside |
 | C24 | `func_808001A8_chfantasytrashcanbits`, `func_808001D8_chfantasytrashcanbits` (the lid's switch) | – | L: `bind_flag`, L: `set_pressers`. Message hook: `OPEN`: `send_to_actor_id(the lid, message, argument)`; always L: `switch::on_message` | none | – | [D] the send is written with one argument: the message and the argument are this hook's own, still in their registers |
 | C25 | `func_80800000_chcauldronentrydoor` (door, first update) | w `SparkBox` | L: `make_fading(DELETE_WHEN_OPEN, bridge flag's neighbour)`; exists: L: `set_move_time`, `set_open_delay`, `use_sound_preset`, `set_event`; `set_target_class(0)`; `scaled_model_bounds` → the box, its high corner's depth from the low one's plus a literal; `cutscene_runs` → `mark_for_deletion` | none | – | A: data block 1 exists (the constructor makes it from the descriptor's size) |
 | C26 | `func_808000C8_chcauldronentrydoor` (door, update) | r/w `shock_cooldown`; r the box, the frame flag | `update_loop_sound`; `step_timer(cooldown)` → `set_collidable` (on); frame flag and `progress_flag(bridge open)` and `chance(literal)` (each only after the one before) → `spark_between(actor, low, high)`; L: `update` | none | – | the random draw only behind the two tests |
@@ -112,7 +112,11 @@ Compiled in `workers/p5/g5a1/src/grills.rs` (T1 to T21 there).
 - Switch hosts: `Switch` itself (Q-5a1-7): `slab_switch` included.
 
 Constants for the id spaces: `GameFlag`: the portcullis' stage counter
-and its three switches' flags, grill open and its two switches', the
+and its three switches' flags (one name for their storage, P2-27,
+APPLY_ROUND2 D6: `PORTCULLIS_SWITCH_FLAGS` (P), the first of the three
+consecutive flags of the far, top and middle switch; T9's three `const`s
+use it plus 0, 1, 2; 5b-4's battery re-exports it and adds its variant;
+wave-4 change: work item W-9), grill open and its two switches', the
 waterfall's three (open, reached, and the two events' shown flags),
 `slab open`, `PHYSICAL_IOH_PINE_GROVE_DOOR_OPEN`, the lid's switch's,
 `PHYSICAL_CK_DRAWBRIDGE_OPEN` and the keep door's; `actor_ids::COLOSSEUM_PORTCULLIS`,
@@ -138,9 +142,9 @@ released").
 | F15–F17 | `func_80800000`, `func_80800068`, `func_80800144` of `chminegrilldoor` | `fn grill_door_first_update`, `grill_door_on_message`, `grill_door_update` (`grill_door`) | ported | C8–C10 |
 | F18, F19 | `func_80800000`, `func_80800030` of `chminegrill2switches` | `fn bind_door_switch(world, actor, flag, pressers)`, `fn door_switch_on_message(world, actor, message, argument, pressed: Message) -> i32` | ported | C11, C12 |
 | F20–F23 | `func_80800094`, `func_808000B8`, `func_808000EC`, `func_80800110` | `fn door_switch_a_first_update`, `door_switch_a_on_message`, `…_b_…` | ported, thin | C11, C12 |
-| F24–F27 | `func_80800000`, `func_8080008C`, `func_808001E0` of `chwaterfallgrill`, `chwaterfallgrill_entrypoint_0` | `fn waterfall_grill_update`, `waterfall_grill_first_update`, `waterfall_grill_on_message` with F26a `fn start_countdown(world)`, `pub fn waterfall_timer_expired(world)` (`waterfall_grill`) | ported; F26a is the two calls two arms share (the third arm's `show_timer` stays in its arm) | C13–C16 |
+| F24–F27 | `func_80800000`, `func_8080008C`, `func_808001E0` of `chwaterfallgrill`, `chwaterfallgrill_entrypoint_0` | `fn waterfall_grill_update`, `waterfall_grill_first_update`, `waterfall_grill_on_message` with F26a `fn start_countdown(world)`, `pub fn waterfall_timer_expired(world)` (`waterfall_grill`) | ported; F26a is the two calls two arms share (the third arm's `enable_timer` stays in its arm) | C13–C16 |
 | F28, F29 | `func_80800054`, `func_80800000` of `chwaterfallgrillswitch` | `fn waterfall_switch_first_update`, `waterfall_switch_on_message` | ported | C17 |
-| F30–F32 | `func_80800000_chlavaslab`, `func_8080005C_chlavaslabswitch`, `func_80800000_chlavaslabswitch` | `fn slab_door_first_update`, `slab_switch_first_update`, `slab_switch_on_message` (`slab_door`) | ported (5-0's trial names) | C18, C19 |
+| F30–F32 | `func_80800000_chlavaslab`, `func_8080005C_chlavaslabswitch`, `func_80800000_chlavaslabswitch` | `fn slab_door_first_update`, `slab_switch_first_update` (5a-2's `bind_linked`), `slab_switch_on_message` (5a-2's `on_message_linked` with `library_on_press: false`, P1-16) (`slab_door`) | ported (5-0's trial names) | C18, C19 |
 | F33–F36 | `func_80800000`, `func_808000A0`, `func_808000DC`, `func_80800148` of `chplatuegrill` | `fn pine_grove_door_first_update`, `pine_grove_grill_first_update`, `…_update`, `…_on_message` (`pine_grove_door`) | ported | C20, C21 |
 | F37–F40 | `func_80800000`, `func_808000EC`, `func_808001A8`, `func_808001D8` of `chfantasytrashcanbits` | `fn trash_can_lid_first_update`, `trash_can_lid_update`, `trash_can_switch_first_update`, `trash_can_switch_on_message` (`trash_can_lid`) | ported | C22–C24 |
 | F41–F48 | `func_80800000`, `func_808000C8`, `func_80800168`, `func_808001FC`, `func_80800274`, `func_80800370`, `chcauldronentrydoor_entrypoint_0`, `func_80800398` | `fn keep_entry_door_first_update`, `…_update`, `…_on_message`, `fn drawbridge_first_update`, `drawbridge_on_message`, `fn keep_entry_on_remove`, `pub fn stop_landing_shake(world, shake: ShakeRef)`, `fn drawbridge_update` (`cauldron_keep_entry_door`) | ported | C25–C32 |
@@ -170,7 +174,7 @@ between two corners), `func_800E15CC`, `func_800E1720`. `bt_core::time`'s
 scheduler through `EngineWorld` with a `DelayedCall` (Q-5a1-9). 4c:
 `has_transformation_in`, `player_position_of`. The kit and the
 framework as 4a names them: `player_within_cylinder`,
-`subaddieDll_entrypoint_4`, `set_target_class`, `set_collidable`,
+`clear_activity_radius` (`subaddieDll_entrypoint_4`, P2-25), `set_target_class`, `set_collidable`,
 `marker_bounds`, `scaled_model_bounds`, `scaled_model_height`,
 `play_animation`, `is_stopped`, the frame flag's view. `MusicWorld`:
 `start_track`, `start_track_if_free`.
@@ -266,6 +270,9 @@ then the shot, then F2a.
 
 - Q-5a1-5 (the ids word's low bits), Q-5a1-6, Q-5a1-7, Q-5a1-9 (the
   timer's hook and the delayed call), Q-5a1-11 apply.
+- Wave 5's catalog (2026-12-12): P1-16 makes the slab switch a
+  `LinkedSwitch` with `library_on_press: false` (C19); P4-01 renames
+  `show_timer` (`func_800CE88C`) to `enable_timer` (C13 to C16).
 - **Q-5a1-16 (5-0's trial and this plan).** `slab_door` is planned here
   as 5-0's trial has it, with two differences: the switch's host state
   is `Switch` itself (Q-5a1-7), and the door's bundle is `DoorWorld`

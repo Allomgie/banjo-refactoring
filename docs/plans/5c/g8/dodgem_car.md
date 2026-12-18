@@ -91,7 +91,7 @@ and `set_source_volume(truncated volume)` on the source +0x5F,
 `next_unit` below 0.01 → `set_default_volume(truncated volume)`,
 `play_pooled_sound(8, false, position, engine hum)`. Riding → C1. By
 state: `STOPPING`: speed × 0.8. `PLAYER`: (heading, strength) :=
-`stick_heading_and_strength(own, truncated yaw)` (Q-5c8-8), target yaw
+`stick_heading_and_strength(own, truncated yaw) -> (i32, f32)` (4a g3 F29's answered form, Q-5c8-8, P2-25; wave-4 change: work item W-7), target yaw
 := heading; speed below top → + strength × acceleration; C6; not
 `player_driven` → `set_kind_state(AI)`; C13. `AI`: `player_driven` →
 `set_kind_state(PLAYER)` (the frame goes on as AI); avoid timer not

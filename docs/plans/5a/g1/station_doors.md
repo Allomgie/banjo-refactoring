@@ -40,7 +40,7 @@ variant is the actor's placement value (5-0 N22).
 | C12 | `func_80800000_chfactorystationdoors` (first update) | – | `cutscene_runs(GI's cutscene)`: if not: `progress_flag(GI's flag)` → `mark_for_deletion`, else `start_animation(GI_CLOSED)` | none | – | [D] declared with a result, returns none |
 | C13 | `func_80800054_chfactorystationdoors` (update) | r/w timer; r `closed_height`; w height | `GI_CLOSED`, `GI_OPEN`: `set_active(false)`. `GI_RISING`: `step_timer_or_expire`; ran out: `stop_loop_sound`, `play_one_shot(stop)`, `start_animation(GI_OPEN)`; else `update_loop_sound(rise loop)`; then in both cases `scaled_model_height`, `remap_clamped`, the height's store | none | – | states 0 to 63; the timer's band at 0 |
 | C14 | `func_80800158_chfactorystationdoors` (draw) | – | `set_model_extra_scale(three literals)`, the standard draw | none | – | display list: the standard draw's |
-| C15 | `func_8080019C_chfactorystationdoors` (message hook) | r height, yaw; w `closed_height`, timer | `CUTSCENE_STEP` and `cutscene_runs`: store the height, `start_animation(GI_RISING)`, the timer, and for the leaf whose yaw **equals** a quarter turn `start_node_camera`; reply 1. Else 0 | none | – | yaw: the literal, its two neighbours, 0 |
+| C15 | `func_8080019C_chfactorystationdoors` (message hook) | r height, yaw; w `closed_height`, timer | `MAP_LOADED` and `cutscene_runs`: store the height, `start_animation(GI_RISING)`, the timer, and for the leaf whose yaw **equals** a quarter turn `start_node_camera`; reply 1. Else 0 | none | – | yaw: the literal, its two neighbours, 0 |
 | C16 | the nine getters (`chdinotraindoor_entrypoint_0`, `chdinotraindoorswitch_entrypoint_0`, `chlavatraindoor_entrypoint_0`, `chlavatraindoorswitch_entrypoint_0`, `chhagstraindoor_entrypoint_0`, `chhagstraindoorswitch_entrypoint_0`, `chghostdoor_entrypoint_0`, `_1`, `chfactorystationdoors_entrypoint_0`) | – | – | – | – | unit tests (the hooks in their slots, 5-0 §9) |
 
 No exception to O6 or O7. The order of the library's setters is each
@@ -77,7 +77,7 @@ Constants for the id spaces (5-0 §4.3): `GameFlag::STATION_UNLOCKED_TDL`,
 `_HFPL`, `_IOH`, `_WW`, `_GI` (the names of `gameflags.h`);
 `actor_ids::IOH_STATION_DOOR`, `WW_STATION_DOOR`; the two station maps
 of C9 as `MapId` constants; `Message::ACTIVATED` exists; `OPEN`,
-`DOOR_OPENED`, `CUTSCENE_STEP` are `door.md`'s. Cutscene and shot
+`DOOR_OPENED`, `MAP_LOADED` are `door.md`'s. Cutscene and shot
 numbers, models and sound presets stay literals behind module constants
 (no type in the earlier plans: demand, 5-0 §4.3's last row).
 
@@ -147,7 +147,7 @@ function is over 40 lines.
 | `dino`, `lava`, `hags`, `ghost`, `factory` prefixes | `tdl_`, `hfp_`, `ioh_`, `ww_`, `gi_` (the level's usual short form, as the game flags' names) |
 | variant 50 / 0x32 | `MIRRORED_LEAF` |
 | actorData[7] of the GI door | `closed_height` |
-| messages 0x95, 0x9D, 7, 0x49 | `ACTIVATED`, `DOOR_OPENED`, `OPEN`, `CUTSCENE_STEP` |
+| messages 0x95, 0x9D, 7, 0x49 | `ACTIVATED`, `DOOR_OPENED`, `OPEN`, `MAP_LOADED` |
 
 ## 9. For the specification and the adapter
 

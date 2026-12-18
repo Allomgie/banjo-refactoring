@@ -33,7 +33,7 @@ No stop, no wrap, no draw unless said. "The machine" is `machine_of`.
 | C9 | `func_808064CC`; C2, C6, C8 | `turn_sound` | `kit::audio`'s loop at her position | – | – |
 | C10 | `func_80807698`; Grunty's activation | – | lit := forced or `flicker_step` ≠ 0; each lamp of the mask: `lamps::set_state(LIT or OFF)` | – | the mask's four bits |
 | C11 | `func_80807754`; Grunty's update | `Hatch` | open time, flicker timer 2, step 1, the mask := the lamps not OFF (`lamps::state`); `end_camera`, `set_phase(phase, 1)`, `engine::set_mode(IDLING)` | – | – |
-| C12 | `func_8080783C`; Grunty's update | `Hatch`, behaviour bit 17 | HUD item 0x10B (`interior_targets_left`); the main player is the Clockwork Kazooie and the machine's bone 7 (`kit::skeleton`) touches it (radius 50) → `entered`, bit 17 := `entered` (Q-5b4-8), music stop, warp to map 0x18A; the flicker (§6.2); the open time is over (`func_800D90A4`) and not entered → `say_once(10)` false → `say`; `engine::set_mode(RUNNING)`; C5(next); **true** | **Draws:** one per masked lamp in step 2 | the flicker's steps; inside and outside the touch |
+| C12 | `func_8080783C`; Grunty's update | `Hatch`, behaviour bit 17 | HUD item 0x10B (`interior_targets_left`); the main player is the Clockwork Kazooie and the machine's bone 7 (`kit::skeleton`) touches it (radius 50) → `entered`, bit 17 := `entered` (stage F's neutral accessor, P1-17; Q-5b4-8), music stop, warp to map 0x18A; the flicker (§6.2); the open time is over (`func_800D90A4`) and not entered → `say_once(10)` false → `say`; `engine::set_mode(RUNNING)`; C5(next); **true** | **Draws:** one per masked lamp in step 2 | the flicker's steps; inside and outside the touch |
 
 Exceptions: none of O6, O7, O9.
 
@@ -147,7 +147,8 @@ lamp LIT or OFF by `chance(0.5)`; ran out → OFF, step 0, timer 2.
 
 ## 11. Open questions
 
-None of its own (uses Q-5b4-8 for behaviour bit 17).
+None of its own (uses Q-5b4-8 for behaviour bit 17; answered in
+`hag1.md` §0.5: P1-17's neutral accessor).
 
 ## 12. Checks
 

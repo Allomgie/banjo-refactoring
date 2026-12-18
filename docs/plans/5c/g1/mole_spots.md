@@ -24,12 +24,12 @@ own small module `mole::intro_trigger` (not a member of N-7).
 
 | Id | Original | Reads/writes | Calls | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|---|
-| C-S1 | the eight `func_80800000_chmole_<spot>` (message) | – | `jamjars::on_message(…, table)` | none | **[D]** declared `void` with no return: the reply is `jamjars::on_message`'s, left in the return register (Q-5c1-13) | – | – | `i32` reply | – |
+| C-S1 | the eight `func_80800000_chmole_<spot>` (message) | – | `jamjars::on_message(…, table)` | none | **[D]** declared `void` with no return: the hook returns `jamjars::on_message`'s reply, which the original leaves in the return register (P1-23, Q-5c1-13; the porter checks one spot's assembly) | – | – | `i32` reply | – |
 | C-S2 | the nine first updates (`func_80800024_…`, overworld `func_808000F4`) | w placement value (behaviour 15..7), target_yaw | `jamjars::set_up(actor, false)` | int → float of the new placement value (O9) | – | the 9-bit field wraps below 0x32 | placement 0x32 up to 0x32 + rows − 1 (O5) | – | – |
 | C-S3 | the nine updates (`func_80800090_…`, overworld `func_80800160`) | – | `jamjars::update(…, table)` | none | – | – | – | – | – |
 | C-S4 | overworld `func_80800000` (message) | r target_yaw | 0x2F with answer (low half) 3: `add_items(item, item_capacity(item) − item_count(item))`, reply 1; else C-S1 | target_yaw → index (truncation, O9) | – | – | index 0..3 when answer 3 arrives (four items, five rows; O5) | – | – |
 | C-S5 | the nine `chmole_<spot>_entrypoint_0` (descriptors) | – | – | – | the descriptors' words (ROM; 4a's alt update, empty draw `func_8010A730`, constructor) | – | – | `ActorInfo<W>` (K2) | – |
-| C-S6 | maya `func_808000C0` (intro trigger update) | w activity bit 14 (Q-5c1-3) | `player_in_zone`, `main_player_can_talk`, `set_progress_flag(0x506)`, `start_dialog(own marker, 0xDBF, 0xC, position, 0x6F)`, `main_enter_pod_with_node_camera(own marker, none, 0xB, 0x20)` | none | – | – | – | – | – |
+| C-S6 | maya `func_808000C0` (intro trigger update) | w activity bit 14 (4a's `activity_bit_14`, P1-17, Q-5c1-3) | `player_in_zone`, `main_player_can_talk`, `set_progress_flag(0x506)`, `start_dialog(own marker, 0xDBF, 0xC, position, 0x6F)`, `main_enter_pod_with_node_camera(own marker, none, 0xB, 0x20)` | none | – | – | – | – | – |
 | C-S7 | maya `func_80800144` (on remove), `func_8080014C` (first update) | – | empty; flag 0x506 set → delete the actor | none | **[D]** `s32` with no return | – | – | hooks return nothing | the return register |
 | C-S8 | maya `func_80800180` (message) | – | 0x2E: `main_release_pod(true)`, delete the actor; 1 / 0 | none | **[D]** the release is called without its argument: the register still holds the actor's address (non-zero), so `keep_view` reads as set; answers 1 / 0 | – | – | – | – |
 | C-S9 | `chmole_maya_entrypoint_1` | – | – | – | the second descriptor, inside the first's data (TU-NOTE: an alias at +0x48) | – | – | `ActorInfo<W>` | – |
@@ -44,7 +44,7 @@ trigger touches activity bit 14 and progress flag 0x506. Static:
 
 | Id | Rust | Notes |
 |---|---|---|
-| T-S1 | `MoleSpot` (enum of nine; U1's key, `MoveTableRef(MoleSpot)`) | Q-5c1-12 against N-7's `MoleSpot { moves }` |
+| T-S1 | `MoleSpot` (enum of nine; U1's key, `MoveTableRef(MoleSpot)`) | an enum key, the rows in `MoleSpotsData`, module `spots` (P2-04, Q-5c1-12; 5-0 N-7's struct and the mapping's `move_tables` follow: part A) |
 | T-S2 | `MoleSpotsData { moves: [Vec<MoveRow>; 9], silo_items: [ItemId; 4] }` | ROM; the rows per spot as the TU's table (one to five rows) |
 
 ## 5. Functions
@@ -106,6 +106,9 @@ answers (Q-5c1-13).
   (a) `MoleSpot` as an enum key, the rows in `MoleSpotsData`, module
   `spots`; (b) a struct with a `&'static [MoveRow]` filled at load.
   Recommendation (a); the plan assumes (a) and N-7's module name.
+  **Answered (2026-12-12, P2-04):** (a): `MoleSpot` an enum key, the rows
+  in `MoleSpotsData`, module `spots`; 5-0 N-7's struct and the mapping's
+  `move_tables` follow (part A's 5-0 plan and mapping work item).
 - **Q-5c1-13** (C-S1, [D]): eight message hooks are `void` and end with
   the tail call into `jamjars::on_message`; the framework reads the
   return register, which still holds that call's reply. Options: (a)
@@ -113,6 +116,9 @@ answers (Q-5c1-13).
   declares). Recommendation (a), checked against the assembly of one spot
   at port time; the plan assumes (a). The same reading covers C-S7 and
   C-S8's argument register (`keep_view` set).
+  **Answered (2026-12-12, P1-23):** (a): the hooks return the callee's
+  reply, checked against the assembly at port time (P2-01); 5-0 K5 gains
+  this rule.
 
 ## 12. Checks
 

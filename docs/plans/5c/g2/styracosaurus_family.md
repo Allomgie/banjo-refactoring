@@ -30,12 +30,12 @@ original's buffer unset (the family's models have the bones: panic
 | C4 | `80800104_chdinofamilymissing` (update and alternative update) | state, draw mode | `deflect_projectiles(position, scaled height, 0, scaled radius, 10)`; **1** C6, `follow_path`, `past_path_point(0.15)` → `say(0x17CD, 0xF, position, 0x39)`; `at_path_end` → `start_cutscene_keeping_music(0x118, None, 0x35)`, delete; `play_one_shot_at(0.47)`. **2** `at_path_end` → clear 0x588, state 3, `set_draw_mode(0)` (the low four bits cleared); else C6, `follow_path`; `play_one_shot_at(0.47)`. **3** `at_path_end` → set 0x8A, `send_to_actor_id(MOTHER, CHILD_HELPED, 2)`, state 4. **5** `deflect_projectiles(scale × 235, 0, scale × 179, 30)`; `talk_button(position, 600, 0)` → `say(0x17CE, 0xF, …, 0x39)`. C1 | – | states 1..5 | – | – |
 | C5 | `80800324_chdinofamilymissing` (cutscene step) | state | map 0x114: cutscene 0x35 → state 1, `main_enter_pod_with_node_camera(own, 0, 5, 0x2831)` → 1. 0x118: 0x35 and on a path → state 2, node 0xC → 1; 0x38 and on a path → delete → 1. → 0 | `current_map` called with an extra argument [D] | – | – | – |
 | C6 | `80800418_chdinofamilymissing` (walk speed) | – | `set_path_speed(evaluate(animation_timer, ROM curve, 4) × 1200 × (state 1 ? 0.75 : 1))` | – | – | – | – |
-| C7 | `808004A4_chdinofamilymissing` (message) | – | `CUTSCENE_STEP` → C5. `PRE_DRAW` → `standard_pre_draw`; the descriptor's animation for the state = 0x14D → part (3, 1); else parts (1, 0), (2, 1), (3, 2) → 1. `DIALOG_CAMERA` → `set_shot_position(position)`, `set_shot_scaled(framing, scale)` → 3. `SHOT_END` 12 and cutscene 0x35: flags 0x189 and 0x15E → `start_cutscene_keeping_music(0x114, None, 0x38)` → 3; not 0x15E or 0x189 or not 0x15F → `end_cutscene`; → 3. Others 0 | the animation row read from the descriptor's table by state (ROM) | – | – | – |
+| C7 | `808004A4_chdinofamilymissing` (message) | – | `MAP_LOADED` → C5. `PRE_DRAW` → `standard_pre_draw`; the descriptor's animation for the state = 0x14D → part (3, 1); else parts (1, 0), (2, 1), (3, 2) → 1. `DIALOG_CAMERA` → `set_shot_position(position)`, `set_shot_scaled(framing, scale)` → 3. `SHOT_END` 12 and cutscene 0x35: flags 0x189 and 0x15E → `start_cutscene_keeping_music(0x114, None, 0x38)` → 3; not 0x15E or 0x189 or not 0x15F → `end_cutscene`; → 3. Others 0 | the animation row read from the descriptor's table by state (ROM) | – | – | – |
 | C8 | `chdinofamilymissing_entrypoint_0` | – | – | the descriptor | – | registry row | – |
 | C9 | `80800000_chdinofamilymother` (first update) | local, state | `ending_cutscene_runs` → C12(10); else flags 0x15E, not 0x189, 0x15F, 0x8A → C12(9). Local point := position; phase 0; local point y := 0 | K&R | – | – | – |
 | C10 | `808000A0_chdinofamilymother` (update) | **`Content` state** (the two talk records' first dialog) | **1** flag 0x8A: `transformation_of(main)` = 11 → home record's dialog := 0x1814; `talk_on_approach(local point, home record)` → C16(2, 0, 0). Else: form 10 → missing record's dialog := 0x1812; 11 → 0x1813; `talk_on_approach(missing record)` → C16(2, 0, 0). **9** `talk_button(local point, 1200, 0)` → `say(0x17C6, 12, local point, 0x65)`. Then C13, C14 | the records are initialised data the code writes: `Content` state (T2) | states 1, 9 (2, 7, 8 nothing) | – | – |
 | C11 | `80800218_chdinofamilymother` (message) | – | `PRE_DRAW` → `standard_pre_draw`; the state's animation ≠ 0x3AC → parts (2, 1), (3, 2); else (3, 1) → 1. `DIALOG_ENDED` (dialog half): 0x17BA, 0x17BB, 0x1812..0x1814 → C12(2); 0x17BC, 0x1815 → C12(3); 0x17BD → C12(4); 0x17BE, 0x1816, 0x1817 → C12(5); 0x17BF, 0x17C0, 0x17C3..0x17C5 → C12(1); 0x17C1, 0x180A → C12(7); 0x17C2, 0x17C6, 0x1818 → C12(9), `in_cutscene_map` → `end_cutscene`; others and 0x1208 → C17 → 1. `SHOT_END` 9 → C12(9); 0, 2, 4 → C16(2, 1, 0) → 4. `DIALOG_CAMERA` → `set_shot_position(ROM point)`, `set_shot_scaled(framing, scale)` → 3. `DIALOG_SHOT` → `dialog_camera_takes(low, high)` → C16(low, high, 0) → 2; → 1. `CHILD_HELPED` → all four flags → C12(6); else C12(8) and by argument 0 → `say(0x17C3)`; 1 → `say(0x17C4)`, C16(3, 1, 0x2000); 2 → `say(0x17C5)` → 1. Others 0 | the high half unsigned; this answer frames with the message's shot (not jolly's fixed one) | – | – | – |
-| C12 | `808005EC_chdinofamilymother` (enter a talk state) | state | **1**, **9** C17. **2** the wagon (0x52D) or the sick child (0x291) exists → C15(own, 0, 0x10); `say(form 10 ? 0x1815 : 0x17BC, 0xC, local point, 0x65)`; `send_to_actor_id(SICK, MOTHER_CALLS, 0)`; else falls to 3. **3** state := 3; flag 0x15F clear → `say(0x17BD)`, C15(2, 0x10); else falls. **4** state := 4; flag 0x8A clear → dialog by form (1 → 0x17BE, 10 → 0x1816, 11 → 0x1817), `say`, C15(4, 0x10); else falls. **5** `say(0x17BF)`. **6** `say(0x17C1)`, C15(0x1D, 0x30). **7** form 0x1000 → `spawn_collectible(JIGGY 0x2B, 1, None, 1)`, C15(9, 0x10), `say(0x1818)`; else `collect_jiggy(0x2B, 1)`, `say(0x17C2)`. Then `play_animation(state)` | **[D] uninitialised**: in 4 a form other than 1, 10, 11 leaves the dialog unset (Q-5c2-10); the fall-through updates `state` | states 1..10 (8, 10: the animation only) | – | – |
+| C12 | `808005EC_chdinofamilymother` (enter a talk state) | state | **1**, **9** C17. **2** the wagon (0x52D) or the sick child (0x291) exists → C15(own, 0, 0x10); `say(form 10 ? 0x1815 : 0x17BC, 0xC, local point, 0x65)`; `send_to_actor_id(SICK, MOTHER_CALLS, 0)`; else falls to 3. **3** state := 3; flag 0x15F clear → `say(0x17BD)`, C15(2, 0x10); else falls. **4** state := 4; flag 0x8A clear → dialog by form (1 → 0x17BE, 10 → 0x1816, 11 → 0x1817), `say`, C15(4, 0x10); else falls. **5** `say(0x17BF)`. **6** `say(0x17C1)`, C15(0x1D, 0x30). **7** form 0x1000 → `spawn_collectible(JIGGY 0x2B, 1, None, 1)`, C15(9, 0x10), `say(0x1818)`; else `collect_jiggy(0x2B, 1)`, `say(0x17C2)`. Then `play_animation(state)` | **[D] uninitialised**: in 4 a form other than 1, 10, 11 leaves the dialog unset: panic "mother: no dialog for this form" (P1-10, Q-5c2-10); the fall-through updates `state` | states 1..10 (8, 10: the animation only) | – | – |
 | C13 | `808008E4_chdinofamilymother` | – | `push_players_out_of_box(ROM point A, 0.1)`; (point B, 0.3) | the two points are ROM (copied to locals) | – | – | – |
 | C14 | `8080096C_chdinofamilymother` (stomp effects) | – | state's animation 0x3AC: any of five times → two emitters (2, 3), bones 0x35, 0x37, `run_particle_script`, `spawn_in_box(a, b, 2)`, `set_asset_type_from(next_unit() < 0.5 ? 0x8A2 : 0x8A3)` (**one draw**), `set_velocity_radial(100, 200)`, script, `spawn(3)`, packed sound; (0.92) → emitter 6, bone 0x10, probe 300 down (`map_segment_hit`), asset by a draw, velocity box, acceleration range, script, `spawn(6)`, `emit_particles(…, 3)`, sound; else any of three times → probe, `emit_particles(1)`, sound; (0.42), (0.772) → bone 0x2B, sound with pitch **`(u16)(u32)(next_float_in(…) × 1023)`** (O9). Otherwise: any of six times → bone 0x37, `emit_particles(1)`, sound; (0.5) or (0.7) → probe, box, range, script, `spawn(6)`, `emit_particles(1)`, sound | the probe's hit is not used (its end point is) | the two animations | – | – |
 | C15 | `80801118_chdinofamilymother` (her node shot) | phase | 0 → `main_enter_pod(own, 0x27, flags | 0x10)`; 0, 1 → phase := 2; 0..2 → `main_start_node_camera(speaker, node, flags)` | the phases are not `dialog_shot`'s (2 = node) | phases 0..2 (3: nothing) | – | – |
@@ -121,7 +121,10 @@ N1 flags: `SMALL_GROWN` (0x15E), `SICK_ILL` (0x189), `SMALL_HOME`
 (0x15F), `MISSING_HOME` (0x8A), `MISSING_WALKING` (0x588). N2 cutscenes
 `MISSING_ARRIVES` (0x35), `MISSING_SEEN` (0x38). N3 the jiggy 0x2B
 (`SCROTTY_JIGGY`); pod owner `MOTHER_SHOT` (0x27). N4 forms 1, 10, 11,
-0x1000 as 4c's `TransformationId` / mask constants.
+0x1000 as 4c's `TransformationId` / mask constants. N5 messages:
+`CHILD_HELPED` and `MOTHER_CALLS` are `styracosaurus_family::messages`
+constants (P1-01; `alien_family.md` §0.4); `MAP_LOADED` (0x49, P1-02),
+`DIALOG_SHOT` (0x57) global.
 
 ## 9. For the specification and the adapter
 
@@ -132,6 +135,13 @@ N1 flags: `SMALL_GROWN` (0x15E), `SICK_ILL` (0x189), `SMALL_HOME`
 - C12 state 4 with an unknown form: the oracle reads stack garbage; the
   adapter excludes forms other than 1, 10, 11 for this entry
   (Q-5c2-10).
+- DEVIATIONS (P1-10): C12 state 4 panics "mother: no dialog for this
+  form" where the original reads an uninitialised dialog id; row marked
+  as a glitch candidate (P1-22). Before the port, the placement check
+  (the ROM walk, as Q-5a1-14) confirms that only forms 1, 10 and 11 reach
+  the family cave; were another form reachable, the answer is a fixed
+  value with a DEVIATIONS row instead (P1-10), which goes back to the
+  coordinator.
 
 ## 10. Considered and rejected
 
@@ -148,6 +158,9 @@ N1 flags: `SMALL_GROWN` (0x15E), `SICK_ILL` (0x189), `SMALL_HOME`
   when the player's form is not 1, 10 or 11. (a) panic "mother: no
   dialog for this form" (recommended: the forms possible in the cave
   are the three); (b) skip the `say`. Assumed (a).
+  **Answered (2026-12-12, P1-10):** (a): panic with the unique message,
+  a DEVIATIONS row marked as a glitch candidate, the placement walk first
+  (§9).
 
 ## 12. Checks
 

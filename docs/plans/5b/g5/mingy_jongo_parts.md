@@ -59,7 +59,7 @@ Exceptions: [D] on C7, C12 (Q-5b5-5).
 | spell local block | game state | `Motion` with the views `roll`, `turned`, `homing_time`, `turn_share` (T1, R-motion) |
 | spell ids 8..0 | game state | the light (Q-5b5-15) |
 | prop local words 0..2 | game state | `ArenaPropLocal { raised_at }` |
-| prop lifecycle 19, 16 | game state | the move's one-shot pending (D1), `visible` |
+| prop lifecycle 19, 16 | game state | the move's one-shot pending (D1: `kind_latch_2()`, P1-17), `visible` |
 | flash local words 4, 5 | game state | `FlashLocal { timer, brightness }` |
 | the light colour, scripts, sounds, the ROM point | initialised data | the module's `MingyData` (K6) |
 
@@ -138,6 +138,8 @@ words 4, 5. Callback stubs: the flash's pre-draw by message.
   and the spell then fades or frees another light. The light list's ids
   are small in practice. Recommendation: faithful (`LightId` from the
   truncated value; DEVIATIONS notes it); planned so.
+  **Answered (2026-12-12, P1-13):** reproduce as planned: the light id
+  keeps nine bits (`LightId` from the truncated value).
 
 ## 12. Checks
 

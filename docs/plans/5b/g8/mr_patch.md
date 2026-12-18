@@ -28,6 +28,16 @@
 >   calls, cases; `look.py`, `short.py` the callees' names in the
 >   plans and crates; `fns.sh` the functions per TU; `check.sh`,
 >   `cover.sh`).
+> - **Answers applied (2026-12-12):** the catalog's answers
+>   (`wave5/QUESTIONS_W5.md`) for all fourteen ids Q-5b8-1..14, in this
+>   plan and the unit plans, and where they touch the group P1-03's
+>   message table (0x2F `DIALOG_STEP`, 0x49 `MAP_LOADED`), P1-24's
+>   renames, P1-11's spawn guard and P4-01 (`enable_timer`); the scratch
+>   crate follows. **Open:** nothing of the group's own; waiting on
+>   others: stage F's neutral accessors and `ReplyRef` variants (P1-17,
+>   P1-22), the owners' names for the (P) demands (4a, 4b, 4c, 4d L1:
+>   P2-24, P2-26, P2-28, P2-32), the owners of actor 0x298 and kind
+>   0x112's block type (P4-04).
 
 ## 0. For the whole group (read with every plan of 5b-8)
 
@@ -58,7 +68,8 @@ as sections go, the **arena door** is 0x450.
   overlap (checked by offset in each plan's §3).
 - **Local blocks:** kinds moved by `move_actor` / `step_motion` keep
   `Motion` (R-motion; 5b-3's pattern: O3 views for the words they use
-  otherwise): Mr. Patch (`body_radius` over word 4, **Q-5b8-9**), Lord
+  otherwise): Mr. Patch (`body_radius` over word 4 if `step_motion`'s
+  mode 5 leaves it, else his own local struct; P2-08, Q-5b8-9), Lord
   Woo Fak Fak, the balloon, the bubble (`trap_time`, `presses`,
   `wobble_period`), the flare (`ring_angle`), the dart. The shield has
   its own `ShieldLocal` (R-local).
@@ -126,27 +137,27 @@ as sections go, the **arena door** is 0x450.
 | ids +0x6C | 8..0 | 5-0's nine-bit accessor | 5-0 | balloon (patches left), flare and bubble (player slot) |
 | territory +0x70 | 15..10 | the state | F | all |
 | | 0 | `positional_sounds` (the actor's sounds are 3D) | 4a g1 | Mr. Patch, Lord Woo Fak Fak, the jiggy, flare, door |
-| behaviour +0x74 | 30 | 5-0's neutral accessor (a dialog of his runs) | 5-0 | Mr. Patch |
-| | 17 | **unnamed** (constructor-set; Targitzan clears it on the minions; **Q-5b8-2**) | stage F | Targitzan |
+| behaviour +0x74 | 30 | the neutral accessor by position (P1-17; a dialog of his runs) | 4a's flag table | Mr. Patch |
+| | 17 | neutral accessor by position (P1-17; constructor-set; Targitzan clears it on the minions; Q-5b8-2) | 4a's flag table | Targitzan |
 | | 15..7 | the variant (`placement_value()`) | 4a g2 | spotlight |
 | | 3..0 | the draw mode | 4a g1 | all bosses |
 | presentation +0x78 | 15..14 | the shadow's mode | 4a g1 | lure light |
-| | 13..12, 11..9 | **unnamed** (**Q-5b8-2**) | stage F | Lord Woo Fak Fak (state 11) |
-| | 7..6 | **unnamed** (4a g1's resource set-up reads it; **Q-5b8-2**) | 4a g1 | Lord Woo Fak Fak (writes 3), Mr. Patch (reads) |
+| | 13..12, 11..9 | neutral accessors by position (P1-17; Q-5b8-2) | 4a's flag table | Lord Woo Fak Fak (state 11) |
+| | 7..6 | neutral accessor by position (P1-17; 4a g1's resource set-up reads it; Q-5b8-2) | 4a's flag table | Lord Woo Fak Fak (writes 3), Mr. Patch (reads) |
 | activity +0x7C | 12 | `frame_flag()` | F | all bosses, bubble |
 | marker +0x10 | – | the skeleton (`func_801040A8`) | 4a | Targitzan's hit test |
-| marker +0x18 | 20..17 | the struck hit volume (5a-4's provisional `contact_kind`, **Q-5a4-11**, joined by **Q-5b8-2**) | stage F | Mr. Patch, Lord Woo Fak Fak |
-| marker +0x1E | three shorts | **unnamed** (the bubble clears them every frame; **Q-5b8-2**) | stage F | bubble |
+| marker +0x18 | 20..17 | the struck hit volume: the neutral accessor by position (P1-17; 5a-4's `contact_kind`, Q-5a4-11, Q-5b8-2) | 4a's flag table | Mr. Patch, Lord Woo Fak Fak |
+| marker +0x1E | three shorts | neutral accessor by position (P1-17; the bubble clears them every frame; Q-5b8-2) | 4a's flag table | bubble |
 | marker +0x24 | 31..22 | the marker's kind (0 player) | F | bubble |
 
 ### 0.3 Demand of the group (R-up)
 
 | Item | Original | Owner | Planned as | Units |
 |---|---|---|---|---|
-| G1 | the fields of §0.2 marked unnamed | stage F, 4a g1 | named views (**Q-5b8-2**) | all |
-| G2 | kit entries without a 5-0 row: `_subaddieDll_entrypoint_10`, `_12`; `_subaddieskeleton_entrypoint_2`, `_3`; `_subaddieaudioloop_entrypoint_7`; `_subaddiefind_entrypoint_0`; `_subaddieaudioquick_entrypoint_1`; `_suexpression_entrypoint_7`, `_8`, `_10`, `_19`; `_subaddiecustomhits_entrypoint_0`; `_chbaddiesetup_entrypoint_5` with `_10` | 4a g1, g3; 4d | 4a's names where its plans have them (**Q-5b8-3**) | all |
-| G3 | the pod flag 0x2000 (a held shot replaced) | 4d L1 (`pod.md`, `PodFlags`) | `PodFlags::REPLACES_HELD` provisional (**Q-5b8-4**) | T-G1 |
-| G4 | the reply of `TARGET_POINTS` naming content-held points | stage F (`ReplyRef`) | 5b-4's `ReplyRefDemand`, two variants (**Q-5b8-6**, joins Q-5b4-2) | Mr. Patch, Lord Woo Fak Fak |
+| G1 | the fields of §0.2 formerly unnamed | 4a's flag table (P1-17; wave-4 change) | neutral accessors by position, private views by use (Q-5b8-2) | all |
+| G2 | kit entries without a 5-0 row: `_subaddieDll_entrypoint_10`, `_12`; `_subaddieskeleton_entrypoint_2`, `_3`; `_subaddieaudioloop_entrypoint_7`; `_subaddiefind_entrypoint_0`; `_subaddieaudioquick_entrypoint_1`; `_suexpression_entrypoint_7`, `_8`, `_10`, `_19`; `_subaddiecustomhits_entrypoint_0`; `_chbaddiesetup_entrypoint_5` with `_10` | 4a g1, g3; 4d | the plans' names into 4a's blocks as (P), 4a's names win (P2-24; wave-4 change) (Q-5b8-3) | all |
+| G3 | the pod flag 0x2000 (a held shot replaced) | 4d L1 (`pod.md`, `PodFlags`) | `PodFlags::REPLACES_HELD` (P), named by L1 (P2-32; Q-5b8-4) | T-G1 |
+| G4 | the reply of `TARGET_POINTS` naming content-held points | stage F (`ReplyRef`) | typed `ReplyRef` variants `ReplyRef::MrPatchTargets`, `ReplyRef::WooFakFakTarget` (P1-22; Q-5b8-6, with Q-5b4-2) | Mr. Patch, Lord Woo Fak Fak |
 
 The units' other services are existing items of their owners, reached
 through stand-in traits (`group.rs`): 4d's pod camera (L1
@@ -164,7 +175,7 @@ effect (`appear_effect`, `appear_effect_now`), deflect (L9:
 framework's animation, collision, spawn and message calls; 5a-1's door
 library (`door::make_sliding`, `set_move_time`, `set_open_delay`,
 `use_sound_preset`); 5a-5's collectibles (`spawn_collectible_now`,
-`spawned_state`, `move_collectible`); 5b-1's `walker::lift_sight_limit`;
+`collected_state` (`func_800D0B68`, P1-24; Targitzan's C3), `move_collectible`); 5b-1's `walker::lift_sight_limit`;
 4b's flags, music (`set_theme_phase`, `start_track`), HUD counter and
 timer, `move_actor`, `step_motion`, camera shake, `reset_main_camera`;
 4c's player API (`main_player`, `force_state`, `place`,
@@ -179,30 +190,30 @@ scratch crates and the 4a..4d scratch crates, without `target/`;
 answer), `Motion`, `MoveResult`. Used, not declared again, except the
 stand-ins `group.rs` copies for `cargo check`.
 
-### 0.4 Messages the group reads or sends (P2-18: the senders' names)
+### 0.4 Messages the group reads or sends (P2-18: the senders' names; P1-01, P1-03)
 
 | Id | Name | Owner | Readers / senders in the group |
 |---|---|---|---|
-| 0x06 | `TARGET_STAND_POINT` (4d T1, reply vector) | 4d / 5a-3 | spotlight sends, Mr. Patch replies his head point |
-| 0x07, 0x08 | `OPEN`, `CLOSE` | 5a-1 (`door`) | all three bosses send to their doors; Targitzan's `OPEN` to the shield |
-| 0x0A | `mr_patch::messages::WALK_IN` | 5c-5 (Conga sends; Q-5c5-4) | Mr. Patch |
-| 0x0A | `lord_woo_fak_fak::messages::BUBBLE_TIMED_OUT` (own) | this group | bubble sends, Lord Woo Fak Fak reads |
+| 0x06 | `TARGET_STAND_POINT` (4d T1, W4; reply vector) | 4d / 5a-3 | spotlight sends, Mr. Patch replies his head point |
+| 0x07, 0x08 | `door::OPEN`, `door::CLOSE` (5a-1's module constants, P1-03) | 5a-1 (`door`) | all three bosses send to their doors; Targitzan's `OPEN` to the shield |
+| 0x0A | `conga::messages::WALK_IN`, declared by the sender Conga (P1-01 rule 2; P1-03: "5b-8 `mr_patch::WALK_IN` is 5c-5's Conga's") | 5c-5 (Conga sends) | Mr. Patch |
+| 0x0A | `lord_woo_fak_fak::messages::BUBBLE_TIMED_OUT` (module constant, P1-03; 0x0A has no global name) | this group | bubble sends, Lord Woo Fak Fak reads |
 | 0x0B | `SHOT_END` | 5a-1 | all three bosses (replies 4 or 3) |
-| 0x1F | `PRE_DRAW` | 4a | Mr. Patch, Lord Woo Fak Fak, spotlight |
-| 0x2C | `OWNER_GONE` (4d T3; 5b-5) | 4d | Lord Woo Fak Fak sends to the lure; bubble reads |
-| 0x2E, 0x2F | `DIALOG_ENDED`, `DIALOG_CUE` | 4a g3 | all three bosses; cue Mr. Patch only |
+| 0x1F | `PRE_DRAW` (W4) | 4a | Mr. Patch, Lord Woo Fak Fak, spotlight |
+| 0x2C | `OWNER_GONE` (4d T3, W4), global (P1-03: 5b-8 uses it) | 4d | Lord Woo Fak Fak sends to the lure; bubble reads |
+| 0x2E, 0x2F | `DIALOG_ENDED`, `DIALOG_STEP` (4a g3, W4; P1-03, not `DIALOG_CUE`) | 4a g3 | all three bosses; the step Mr. Patch only |
 | 0x32 | `PLAYER_NOTICE` | 4a g3 | all three bosses |
 | 0x3D | `AFTER_LOOP` | 4a g2 | all three bosses |
 | 0x3E, 0x3F, 0x40 | `TOUCHED`, `STRUCK`, `SHOT` | 4a g3 | bubble; Mr. Patch; all bosses, balloon, flare, dart, shield |
-| 0x49 | `CUTSCENE_STEP` | 4d L2 | Lord Woo Fak Fak |
-| 0x90 | `EXPLODED` | 4d L5 (Q-5b4-1) | Targitzan, shield |
+| 0x49 | `MAP_LOADED` (P1-02, 4a g2 N47; not `CUTSCENE_STEP`) | 4a g2 | Lord Woo Fak Fak |
+| 0x90 | `EXPLODED` (W4) | 4d L5 | Targitzan, shield |
 | 0x95 | `ACTIVATED` | existing | all three bosses |
-| 0x96 | `PLAYER_DIED` (P) | 4a | all three bosses |
-| 0x9C | `POSE_BONES` (provisional, Q-5b3-1) | 5b-3 | Targitzan |
-| 0x9F | `PARTY_DEFEATED` (provisional, Q-5b4-1) | 5b-4 | all three bosses |
-| 0xA2 | `TARGET_POINTS` (provisional, Q-5b4-1, -2) | 5b-4 | Mr. Patch, Lord Woo Fak Fak |
+| 0x96 | `PLAYER_DIED` (4d S5, W4; P1-03) | 4d S5 | all three bosses |
+| 0x9C | `POSE_BONES` (global, P1-03) | 5b-3 (Q-5b3-1) | Targitzan |
+| 0x9F | `PARTY_DEFEATED` (global, P1-03) | 5b-4 (Q-5b4-1) | all three bosses |
+| 0xA2 | `TARGET_POINTS` (global, P1-03) | 5b-4 (Q-5b4-1, -2) | Mr. Patch, Lord Woo Fak Fak |
 
-Text ids of `DIALOG_ENDED` / `DIALOG_CUE` (0x10xx, 0xFxx, 0xCEB) are not
+Text ids of `DIALOG_ENDED` / `DIALOG_STEP` (0x10xx, 0xFxx, 0xCEB) are not
 messages; they are each unit's `texts` constants.
 
 ### 0.5 The group's questions
@@ -212,10 +223,15 @@ messages; they are each unit's `texts` constants.
   Patch (5c-5's sender) and the bubble's time-out to Lord Woo Fak Fak
   (own sender and receiver). The group adopts 0x06 `TARGET_STAND_POINT`,
   0x2C `OWNER_GONE`, 0x9C `POSE_BONES`, 0x9F `PARTY_DEFEATED`, 0xA2
-  `TARGET_POINTS` as their owners name them (two of them provisional).
+  `TARGET_POINTS` as their owners name them (global names, P1-03).
   Options: (a) one constant per receiver for 0x0A (5c-5's Q-5c5-4
   recommendation); (b) one global name. Recommendation: (a); planned
   as (a), the rest as §0.4.
+  **Answered (2026-12-12, P1-01):** P1-01's rule 2: no global name for
+  0x0A; each meaning a module constant declared by its sender's module:
+  Mr. Patch imports 5c-5's `conga::messages::WALK_IN`, the bubble's
+  time-out is `lord_woo_fak_fak::messages::BUBBLE_TIMED_OUT`; the other
+  ids keep their global names (§0.4).
 - **Q-5b8-2 (L1, against stage F and 4a g1; joins Q-5a4-11). Fields
   without a name:** behaviour +0x74 bit 17 (set by the constructor;
   Targitzan clears it on the minions it spawns), presentation +0x78
@@ -229,6 +245,9 @@ messages; they are each unit's `texts` constants.
   (`presentation_7_6`, `set_presentation_13_12`, `set_presentation_11_9`,
   `contact_kind`), the marker +0x1E clear as a marker method, bit 17 as
   a behaviour accessor.
+  **Answered (2026-12-12, P1-17):** one neutral accessor per field or
+  bit range, named by position in 4a's flag table (all five are in
+  P1-17's merged list); the kinds wrap private views.
 - **Q-5b8-3 (against 4a g1, g3 and 4d). Kit entries without a 5-0 row**
   (G2). `_subaddieDll_10` (a node prop's territory record), `_12` (a
   random point of it), `_subaddieskeleton_2` (a bone's point, answer
@@ -241,6 +260,9 @@ messages; they are each unit's `texts` constants.
   Recommendation: 4a's names where its plans have them; planned against
   those modules through the stand-in traits (`KitWorld`,
   `ExpressionWorld`, `DeferWorld`), each row names the entry.
+  **Answered (2026-12-12, P2-24):** the plans' names go into 4a's
+  blocks as (P) (wave-4 change, part A's work item); 4a's names win
+  where its plans have them.
 - **Q-5b8-4 (against 4d L1). The pod camera.** All three bosses or the
   flag 0x2000 into the shot's flags when a held shot is replaced; L1's
   `PodFlags` has no name for it. Their release calls `_capod_14` without
@@ -250,12 +272,18 @@ messages; they are each unit's `texts` constants.
   passes `keep_view: false`. Recommendation: (a), the porter reads the
   assembly; planned as `PodFlags::REPLACES_HELD` (provisional) and
   `keep_view: true` (the register holds a non-null actor), marked [D].
+  **Answered (2026-12-12, P2-32):** (a): L1 names 0x2000
+  `PodFlags::REPLACES_HELD` (P); `_capod_14`'s K&R argument comes from
+  the assembly [D] (the porter reads it).
 - **Q-5b8-5 (against the mapping).** (1) `func_80800030_chstatuebossbits`
   is the dart's first update (the descriptor of entry 0 names it; it is
   empty); the mapping puts it in `targitzan::arena_door`.
   Recommendation: `targitzan::dart`; planned so (`targitzan_parts.md`).
   (2) The decomp comment of `func_80802910_chinflatableboss` calls it
   the defeat sequence; it starts the fight (category D, comment only).
+  **Answered (2026-12-12, P2-34):** accepted: the dart's first update
+  moves to `targitzan::dart` (P4-05 at the porting); the comment
+  stands corrected here.
 - **Q-5b8-6 (joins Q-5b4-2, against stage F's `ReplyRef`).**
   `TARGET_POINTS` replies a pointer to points the kind holds in a static
   buffer: Mr. Patch up to twelve (`B_80803020`, the count is the reply),
@@ -264,12 +292,19 @@ messages; they are each unit's `texts` constants.
   vector list in the reply registers. Recommendation: (a); planned as
   `ReplyRefDemand::MrPatchTargets`, `::WooFakFakTarget` with the points
   in `MrPatchContent::target_points`, `LordWooFakFakContent::target_point`.
+  **Answered (2026-12-12, P1-22):** (a): typed `ReplyRef` variants
+  `ReplyRef::MrPatchTargets` and `ReplyRef::WooFakFakTarget` in stage
+  F's `ReplyRef` (part A's work item), the points in the bosses'
+  `Content` state.
 - **Q-5b8-7 (against 5c-5 and 4b-4's flag table). Flag 0x9C.** 5c-5
   calls it `CONGA_GONE` by use; here Mr. Patch sets it when he is beaten
   (state 15 outside the replay), his door keeps it as its flag, his
   first update deletes him when it is set. Recommendation: one name
   from 4b-4's table for both groups (`MR_PATCH_BEATEN` by this side's
   use); planned as `mr_patch::flags::BEATEN` (p).
+  **Answered (2026-12-12, P2-27):** one constant beside `GameFlag`:
+  0x9C is `MR_PATCH_BEATEN`; `mr_patch::flags::BEATEN` re-exports it,
+  5c-5's `CONGA_GONE` is an alias.
 
 The units' own questions continue the numbers: Q-5b8-8, -9 (this
 plan), -10 (`lord_woo_fak_fak.md`), -11, -12 (`targitzan.md`), -13
@@ -298,24 +333,24 @@ block. Trap points are float-to-int conversions (§6.1 `truncate_to_i32`).
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
 | C1 | `chinflatableboss_entrypoint_0` | – | – | – | the descriptor (§6.1) |
-| C2 | `func_8080000C`; first update | B, local word 4, `visible`, draw mode | clears flags 1, 2, 4, 3, 5; `BEATEN` and no parade → `DEFLATED`, intro text seen, delete, return; scale 1.4; toggle, throws; radius 0.35; marker solid off; three model points := position; 12 × C36 intact; two territories (`_subaddieDll_10`, G2); C12; draw mode 2; the expression (`_suexpression_7`); the two prop lists (`prop_of_id_and_selector`, ≤ 20); the arena points (`props_with_id` 0x3DA, by selector; **Q-5b8-8**); phase `RETRY` / `WAITING`, `NONE` without Banjo-Kazooie in the party; parade → draw mode 1, S 18 / 19 by the credits' shot, return; retry → `start_retry`; replay → `start_replay`; else `visible` off, intro text seen | – | each branch; the props' count 0..3 (O5, Q-5b8-8) |
+| C2 | `func_8080000C`; first update | B, local word 4, `visible`, draw mode | clears flags 1, 2, 4, 3, 5; `BEATEN` and no parade → `DEFLATED`, intro text seen, delete, return; scale 1.4; toggle, throws; radius 0.35; marker solid off; three model points := position; 12 × C36 intact; two territories (`_subaddieDll_10`, G2); C12; draw mode 2; the expression (`_suexpression_7`); the two prop lists (`prop_of_id_and_selector`, ≤ 20); the arena points (`props_with_id` 0x3DA, the callee's limit 40 records, not the caller's 20; three records, matched by selector 0x32..0x34; a record past the third panics "mr patch: arena prop past the three records"; P1-11, Q-5b8-8); phase `RETRY` / `WAITING`, `NONE` without Banjo-Kazooie in the party; parade → draw mode 1, S 18 / 19 by the credits' shot, return; retry → `start_retry`; replay → `start_replay`; else `visible` off, intro text seen | – | each branch; the props' count 0..3 (O5, Q-5b8-8) |
 | C3 | `func_80800408`; on remove | – | the expression's release; the 12 patch emitters and the jet freed | – | emitters none / some |
 | C4 | `func_808004A0`; update | – | C24; the expression's update; C32; C34; `update_state` (S 2, 4, 6..13, 15, 18; §6.2); C31 | – | each S and one other |
 | C5 | `func_80800A98`; message hook | many | §6.3 | – | each message of §6.3; default 0 |
 | C6 | `func_80800F84`; many | B, collidable, `visible` | `play_animation`; S 11 throws from the table by C19; 13 `shrink_from` := scale; 14 shot (0x2B, 0x30), say `DEFEATED`, not collidable; 16 `visible` off; animation speed 0.8 for the talk states | – | each S of the switch and one other |
-| C7 | `func_808010BC`; C5 (`STRUCK`) | flag 5, behaviour 30 | flag `HIT_HINT_SHOWN` unset and the struck section (marker +0x18, Q-5b8-2) 3..14 intact → say `HIT_HINT`, set the flag, bit 30 | – | section 2, 3, 14, 15; intact / burst |
+| C7 | `func_808010BC`; C5 (`STRUCK`) | flag 5, behaviour 30 | flag `HIT_HINT_SHOWN` unset and the struck section (marker +0x18 bits 20..17, neutral accessor by position, P1-17; Q-5b8-2) 3..14 intact → say `HIT_HINT`, set the flag, bit 30 | – | section 2, 3, 14, 15; intact / burst |
 | C8 | `func_80801164`; C5 (`SHOT`) | B | section 3..14 not burst: C29 (point), sound, C9, C14 anchor, C23 stream into the patch's emitter, C36 burst, C6 12, `hit_once`; C20 left 11 → flag 5, say `HALF_BURST`, shot (0x2D, 0x20), bit 30; left 0 → flag 0, shot (0x29, 0x30) | – | sections as C7; left 12, 11, 1, 0 |
 | C9 | `func_808012EC`; C8 | – | two particle scripts at the point with the radius × 0.4 and × 0.6 | – | **trap points** (two s16 conversions) |
 | C10 | `func_80801418`; C5 (`PRE_DRAW`) | `kind_latch`, `frame_flag` | asset hold, expression pre-draw (`_19`), C31's radius unless latched, render settings, part selectors 3..17 from `parts`; `frame_flag` set, latch cleared | – | latch both ways |
-| C11 | `func_80801554`; draw | model points | draw with the pre-draw message; `frame_flag` → the three model points; S < 16 → shadows (bones 12, 26, the body; presentation 7..6 read, Q-5b8-2); the emitters drawn | **Draws** the model, shadows, emitters | S 15, 16; flag both ways |
+| C11 | `func_80801554`; draw | model points | draw with the pre-draw message; `frame_flag` → the three model points; S < 16 → shadows (bones 12, 26, the body; presentation 7..6 read through the neutral accessor by position, P1-17; Q-5b8-2); the emitters drawn | **Draws** the model, shadows, emitters | S 15, 16; flag both ways |
 | C12 | `func_8080183C`; C2, C4 | `territory_toggle`, `next_home`, local destination | toggle; a random point of the territory (`_subaddieDll_12`) as `next_home` x, z, y kept; the destination a random offset 0..1000 | – | toggle both ways |
 | C13 | `func_80801904`; C8 | – | `anchor_high` for patches 3..5, else `anchor_low` | – | patch 2, 3, 5, 6; [D] the C's `int` |
 | C14 | `func_80801958`; C5 | B, behaviour 30 | by text: `ARRIVAL` nothing; `INTRO` the intro text, then as `RETRY`: S 4, shot (3, 0x20); `FIGHT` → C33; `HALF_BURST`, `HIT_HINT` bit 30 off; `DEFEATED` smooth off, scale × 4, S 15, radius, shot (11, 0x38); `REPLAY_DIED` restart / leave replay; animation speed 0.8 | – | each text and one other |
-| C15 | `func_80801AD8`; C5 (`DIALOG_CUE`) | – | `HALF_BURST` → defer 0 | – | [D] no result |
+| C15 | `func_80801AD8`; C5 (`DIALOG_STEP`) | – | `HALF_BURST` → defer 0 | – | [D] no result |
 | C16 | `func_80801B04`; C4 (S 6, 8) | local, yaw, `walk_speed`, `go_home_next`, timer | yaw to the destination, speed approaches 200/s, turn, `step_motion` (mode 5, the curve); within 400: `go_home_next` → S 7, destination := `next_home`, cleared, timer 4..6; not `hit_once` → S 9, timer 6..8; else S 10 | – | distance 399/401; each branch |
 | C17 | `func_80801C7C`; C19, C26 | – | (12 − C18) / 2 | – | [D] the C reads the caller's register; left 0..12 |
 | C18 | `func_80801CB4`; many | – | patches not burst | – | 0..12 |
-| C19 | `func_80801D38`; C5 (`AFTER_LOOP` 1) | balloon | `spawn_at` 0x13D at `head` with the scale; partner; its ids 8..0 := C18; its timer from the flight table by C17 | – | phases 0..6 |
+| C19 | `func_80801D38`; C5 (`AFTER_LOOP` 1) | balloon | `spawn_at` 0x13D at `head` with the scale (none → panic "mr patch: balloon spawn failed", P1-11's guard, `inflatableboss.c`:967); partner; its ids 8..0 := C18; its timer from the flight table by C17 | – | phases 0..6 |
 | C20 | `func_80801DE0`; C5 (`AFTER_LOOP` 0) | – | helpers 0x13E (appear effect 0x22) and props 0x36E at each `helper_points` record with its yaw; flag `HELPERS_SEEN` first time → shot (8, 0x30), else release and C21 | – | **trap point** (the record's float yaw to int); records 0..20 |
 | C21 | `func_80801EA0`; C5, C20 | – | 0x234 at each `prop_points` record (`appear_effect_now` 0x20, 2) | – | **trap point** as C20 |
 | C22 | `func_80801F4C`; C5 (`AFTER_LOOP` 3) | – | the jiggy (5a-5 `spawn_collectible_now`) at the position 5000 up; shot tracking it (node 0x14, flags 0x438), target his marker | – | jiggy spawned or not |
@@ -335,8 +370,10 @@ block. Trap points are float-to-int conversions (§6.1 `truncate_to_i32`).
 | C36 | `func_80802AD8`; C2, C8 | `patches`, `parts` | the state; patches ≥ 9 set two part bytes, others one | – | patch 0, 8, 9, 11 |
 | C37 | `func_80802A9C`; many | `shot_held` | T-G1 release | – | held both ways; Q-5b8-4 [D] |
 
-Exceptions: O5 at C2 (the arena props ≤ 3; data-driven by the map's
-props, not through a pointer; **Q-5b8-8**). O6: C29 answers the point
+Exceptions: O5 at C2 (the arena props: three records; data-driven by
+the map's props, not through a pointer; the ROM's one map 0xF9 holds
+exactly three props 0x3DA with the selectors 0x32, 0x33, 0x34, so the
+match always finds one; a read past three panics; P1-11, Q-5b8-8). O6: C29 answers the point
 and the int as a pair (the C's out-parameter and result); C13 answers
 the point (the C's out-parameter). No O7 exception.
 
@@ -346,9 +383,9 @@ the point (the C's out-parameter). No O7 exception.
 |---|---|---|
 | data block 0 (0x4A0) | game state | `MrPatch` (T-P4) |
 | data block 1 | game state | the expression (4a g1, R-view) |
-| local words 0..7 | game state | `Motion` (R-motion), word 4 the O3 view `body_radius` (Q-5b8-9) |
+| local words 0..7 | game state | `Motion` (R-motion), word 4 the O3 view `body_radius` if `step_motion`'s mode 5 leaves it; else his own local struct with `Motion`'s first words (P2-08, Q-5b8-9; the porter checks 4b's mode table) |
 | `target_yaw` +0x54, `timer` +0x58 | game state | 4a's / 5-0's fields |
-| `B_80803020` (12 points) | game state | `MrPatchContent::target_points` (Q-5b8-6) |
+| `B_80803020` (12 points) | game state | `MrPatchContent::target_points`, named by `ReplyRef::MrPatchTargets` (P1-22, Q-5b8-6) |
 | the descriptor, speed / throw / flight tables, step curve, squeak lists, sounds, particle and stream scripts | initialised data | the descriptor; `MrPatchData` (T-P7) |
 
 Offsets checked: territories +0x00..+0x0F, home +0x10, model points
@@ -369,12 +406,15 @@ Declarations: `workers/p5/g5b8/src/mr_patch/mod.rs` (compiled).
   records, ≤ 20; O1 the count is the length). Emitters
   `Option<EmitterId>`, loop sounds `LoopSound`. Fixed: fields and
   types; names (p).
-- **T-P5 `body_radius`** (O3 view over local word 4).
+- **T-P5 `body_radius`** (O3 view over local word 4 if `step_motion`'s
+  mode 5 leaves it; else a field of his own local struct; P2-08,
+  Q-5b8-9).
 - **T-P6 `MrPatchContent`**, **T-P7 `MrPatchData`**.
 - Constants (p): `ids` (0x13C, 0x13D, 0x13E, 0x36E, 0x234, 0x34D,
-  0x46E), `flags` (temporary 0..5, `BEATEN` 0x9C, `RETRY` 0x17F,
-  `HELPERS_SEEN` 0x6AC), `texts` (0x1082..0x1087, 0x10CC, 0xCEB),
-  `messages::WALK_IN`; the jiggy 0x17, the HUD item 0xEC, the speaker
+  0x46E), `flags` (temporary 0..5, `BEATEN` re-exporting the global
+  `MR_PATCH_BEATEN` 0x9C (P2-27), `RETRY` 0x17F, `HELPERS_SEEN` 0x6AC),
+  `texts` (0x1082..0x1087, 0x10CC, 0xCEB); 0x0A imported as
+  `conga::messages::WALK_IN` (5c-5's, P1-01); the jiggy 0x17, the HUD item 0xEC, the speaker
   0x3A, the replay entry 0x25.
 
 ## 5. Functions (ids F…)
@@ -397,7 +437,7 @@ Declarations: `workers/p5/g5b8/src/mr_patch/mod.rs` (compiled).
 | F12 | `func_8080183C` | `pick_next_home` | ported | C12 |
 | F13 | `func_80801904` | `patch_anchor(world, actor, patch) -> Vec3` | ported (O6) | C13 |
 | F14 | `func_80801958` | `on_dialog_ended(world, actor, text)` | ported | C14 |
-| F15 | `func_80801AD8` | `on_dialog_cue(world, actor, text)` | ported | C15 |
+| F15 | `func_80801AD8` | `on_dialog_step(world, actor, text)` | ported | C15 |
 | F16 | `func_80801B04` | `wander` | ported | C16 |
 | F17 | `func_80801C7C` | `attack_phase -> usize` | ported | C17 |
 | F18 | `func_80801CB4` | `patches_left -> usize` | ported | C18 |
@@ -460,20 +500,20 @@ callback to `arena_points[0]`, shot (0x2F, 0x20)) in `start_replay`.
 
 | Message | Helper | Reply |
 |---|---|---|
-| `SHOT_END` | `on_shot_end`: node 0x14 → S 17, shot (0x31, 0x10), `OPEN` to the door 0x46E; 0x31 → not held, delete; 3 → retry ? nothing : shot (0xC, 0x20); 0xA → not held; 0xC, 0x19, 0x22 → `shot_ended`; 8 → defer 2, shot (0xA, 0x10) | 4 after a new shot, else 3 |
+| `SHOT_END` | `on_shot_end`: node 0x14 → S 17, shot (0x31, 0x10), `door::OPEN` to the door 0x46E; 0x31 → not held, delete; 3 → retry ? nothing : shot (0xC, 0x20); 0xA → not held; 0xC, 0x19, 0x22 → `shot_ended`; 8 → defer 2, shot (0xA, 0x10) | 4 after a new shot, else 3 |
 | `DIALOG_ENDED` | C14 | 1 |
-| `DIALOG_CUE` | C15 | 1 |
+| `DIALOG_STEP` | C15 | 1 |
 | `AFTER_LOOP` | by the argument: 0 C20, 1 C19, 2 C21, 3 C22 | 1 for 0..2, the C's value for 3 |
-| `PLAYER_NOTICE` | inline: `WALKING_IN` → `ARRIVED`, walk to `arena_points[1]` (300), shot (0x19), say `ARRIVAL`, `CLOSE` to the door; else `noticed`, lock the player at his position | 1 |
+| `PLAYER_NOTICE` | inline: `WALKING_IN` → `ARRIVED`, walk to `arena_points[1]` (300), shot (0x19), say `ARRIVAL`, `door::CLOSE` to the door; else `noticed`, lock the player at his position | 1 |
 | `STRUCK` | C7 | 1 |
 | `SHOT` | C8 | 1 |
 | `TARGET_STAND_POINT` | inline: `head` into the vector register | 1 |
-| `WALK_IN` | `on_walk_in`: `visible`, `WALKING_IN`, walk (running), to `arena_points[0]` (300), shot (0x2F) | 1 |
+| `conga::messages::WALK_IN` (5c-5's, P1-01) | `on_walk_in`: `visible`, `WALKING_IN`, walk (running), to `arena_points[0]` (300), shot (0x2F) | 1 |
 | `ACTIVATED` | inline: `music_pending` → theme 1 | 1 |
 | `PLAYER_DIED` | inline: replay → say `REPLAY_DIED` | 1; 0 outside the replay |
 | `PARTY_DEFEATED` | inline: theme 0, S 5 | 1 |
 | `PRE_DRAW` | C10 | 1 |
-| `TARGET_POINTS` | `answer_target_points`: needs `frame_flag`; each intact patch's C29 point into `target_points`; the reply pointer `ReplyRefDemand::MrPatchTargets` | the count; 0 without `frame_flag` |
+| `TARGET_POINTS` | `answer_target_points`: needs `frame_flag`; each intact patch's C29 point into `target_points`; the reply pointer `ReplyRef::MrPatchTargets` (P1-22) | the count; 0 without `frame_flag` |
 
 ## 7. Idioms
 
@@ -505,17 +545,23 @@ callback to `arena_points[0]`, shot (0x2F, 0x20)) in `start_replay`.
 - Bands: the wander's 400 (C16), burst counts 7/8 (C24), patches left
   12, 11, 1, 0, animation times around the listed marks.
 - `TARGET_POINTS`' reply pointer is checked through
-  `ReplyRefDemand` (Q-5b8-6); the runner compares the static buffer's
-  points.
+  `ReplyRef::MrPatchTargets` (P1-22, Q-5b8-6); the runner compares the
+  static buffer's points.
 - [D]: C13, C15, C17, C23, C33 are K&R without a result or with a
   register argument; the specification does not read those results.
+- DEVIATIONS rows (P1-11): C19 "mr patch: balloon spawn failed" (the C
+  writes through the spawn's result unchecked, `inflatableboss.c`:967);
+  a guard never hit. C2 "mr patch: arena prop past the three records"
+  (the C reads one record past the count when no selector matches; the
+  ROM's map always matches, Q-5b8-8); a guard never hit.
 
 ## 10. Considered and rejected
 
 - **Two functions for the two streams**: rejected; they differ only in
   the script (§6.7), merged with both aliases.
-- **A `MrPatchLocal` struct**: rejected; `step_motion` moves him
-  (R-motion); word 4 becomes a view (Q-5b8-9).
+- **A `MrPatchLocal` struct**: rejected while `step_motion`'s mode 5
+  leaves word 4 (R-motion; word 4 a view); it is P2-08's fallback if
+  the mode writes the word (Q-5b8-9).
 - **A `[MarkerPoint; 20]` array with a count**: rejected; a `Vec` with
   the length as the count (O1), capacity 20.
 
@@ -528,12 +574,20 @@ callback to `arena_points[0]`, shot (0x2F, 0x20)) in `start_replay`.
   through a pointer. Options: (a) narrow to the ROM's map (three props,
   selectors 0x32..0x34) and limit the read to three; (b) keep the C's
   overflow. Recommendation: (a); planned as (a), `arena_points` three.
+  **Answered (2026-12-12, P1-11):** (a), after the check in
+  `P1-11_CHECKS.md`: the callee's limit is 40, not 20 (it ignores the
+  caller's); Mr Patch's one map holds exactly three props 0x3DA
+  (selectors 0x32, 0x33, 0x34), so the match always finds one; the port
+  reads three records and a read past three panics (C2, §9).
 - **Q-5b8-9 (this unit, against 4b's `step_motion`).** Word 4 of the
   local is his body radius; in `Motion` it is `velocity.x`. If mode 5
   of `step_motion` writes the velocity, the view breaks. Options: (a)
   keep `Motion` with the view (the porter checks 4b's mode table); (b)
   an own local struct with `Motion`'s first words. Recommendation: (a)
   if mode 5 leaves the velocity, else (b); planned as (a).
+  **Answered (2026-12-12, P2-08):** the O3 view over `Motion`'s word if
+  `step_motion`'s mode 5 leaves it, else his own local struct; the
+  porter checks 4b's mode table (§3, T-P5).
 
 ## 12. Checks
 
@@ -577,10 +631,12 @@ targitzan_parts}.md`; declarations in `workers/p5/g5b8/src/`.
 
 ### For the group
 
-- **Shared types:** `group.rs` (base bundle `BossWorld`, message
+- **Shared types:** `group.rs` (base bundle `BossWorld`, global message
   names, stand-ins), T-G1 `boss_shot::{start, release}` with
-  `ShotHolder`, `PodFlags::REPLACES_HELD` (provisional),
-  `ReplyRefDemand` (two variants), `MarkerPoint` (the marker records).
+  `ShotHolder`, `PodFlags::REPLACES_HELD` (P, L1 names it; P2-32),
+  `ReplyRef` (two variants, P1-22), `MarkerPoint` (the marker records).
+- **Answers applied (2026-12-12):** see the progress note; every
+  Q-5b8 id carries an Answered or Settled line after its question.
 - **Against interface plans:** Q-5b8-1 (5-0's messages; 5c-5),
   Q-5b8-2 (stage F, 4a g1: fields; joins Q-5a4-11), Q-5b8-3 (4a's kit,
   4d), Q-5b8-4 (4d L1), Q-5b8-5 (the mapping), Q-5b8-6 (stage F, joins

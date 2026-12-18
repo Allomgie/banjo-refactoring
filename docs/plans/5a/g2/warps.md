@@ -76,8 +76,8 @@ into the pad's, Q-5a2-9); split 0; deferred 0; dropped 0.
   message 0x20's argument (shared by both kinds).
 - Bundles: `WarpsWorld` (K3: option menu, pod, transit, player).
 - Messages: `PLAYER_ON`, `ACTIVATED`, `DIALOG_ENDED`, `SHOT`, `PRE_DRAW`;
-  **added** (Q-5a2-5): 0x20 `OPTION_EVENT` (argument: item in the high
-  half, event in the low half; 4d L4 `message_option_owner` sends it).
+  0x20 `OPTION_EVENT` (4d L4's; argument: item in the high half, event
+  in the low half; 4d L4 `message_option_owner` sends it; P1-03).
 
 ## 5. Functions
 
@@ -100,11 +100,11 @@ into the pad's, Q-5a2-9); split 0; deferred 0; dropped 0.
 | F15 | `func_80800ADC_chwarppad` | `unselectable_text(world) -> u8` | private | C5 | preferred |
 | F16 | `func_80800B34_chwarppad` | `on_option(world, actor, call: OptionCall)` | private | C8 | preferred |
 | F17 | `func_80800C00_chwarppad` | `warp_pad::first_update` | hook | C9 | fixed |
-| F18 | `func_80800E10_chwarppad` | `warps::hidden_map(world, code) -> MapId` | pub(crate) (Q-5a2-9) | C10 | preferred |
+| F18 | `func_80800E10_chwarppad` | merged: 4d L8's `world::transit::hidden_map(world, code) -> MapId` (P2-31; wave-4 change: work item W-14) | – | C10 | fixed |
 | F19 | `func_80800EF8_chwarppad` | `warp_pad::on_removal` | hook | C12 | fixed |
 | F20 | `func_80800F34_chwarppad` | `camera_on(world, actor, shot, variant)` | private | C11 | preferred |
 | F21 | `func_80801018_chwarppad` | `camera_off(world, actor)` | private | C11 | preferred |
-| F22 | `func_80800000_chsilo` | `warps::hidden_map` (the same body as F18) | – | C10 | preferred |
+| F22 | `func_80800000_chsilo` | merged: `world::transit::hidden_map` (the same body as F18) | – | C10 | fixed |
 | F23 | `func_80800104_chsilo` | `say_once(world, actor, text, flags)` | private | C15 | preferred |
 | F24 | `func_8080015C_chsilo` | `is_open_elsewhere(world, actor, silo) -> bool` | private | C14 | preferred |
 | F25 | `func_808001A8_chsilo` | `open_count(world, actor) -> i32` | private | C14 | preferred |
@@ -124,17 +124,19 @@ into the pad's, Q-5a2-9); split 0; deferred 0; dropped 0.
 | F39 | `chsilo_entrypoint_0` | `warp_silo::entry`/`info` | pub | C22 | fixed |
 
 Shared: `OptionCall::of(argument)` (T6, NEW, both C7 and C21). F18 and
-F22 are one function (O7: the same body). Counting: 21 + 18 = 39.
+F22 are one function with 4d L8's `chuffy::station_map` (O7: the same
+body), `world::transit::hidden_map` (P2-31). Counting: 21 + 18 = 39.
 
 ## 6. The cut
 
 | Module (mapping) | Functions | C lines |
 |---|---|---|
-| `interactables::warp_pad` | 21 (with `hidden_map`) | 530 |
+| `interactables::warp_pad` | 21 (with `hidden_map`, which lives in `world::transit`) | 530 |
 | `interactables::warp_silo` | 18 | 588 |
 
-`hidden_map` and `OptionCall` live in the parent `interactables::warps`
-file (`warps.rs`), both kinds use them.
+`OptionCall` lives in the parent `interactables::warps` file
+(`warps.rs`), both kinds use it; `hidden_map` is 4d L8's
+`world::transit::hidden_map` (P2-31).
 
 ## 7. Idioms
 
@@ -196,7 +198,11 @@ file (`warps.rs`), both kinds use them.
   Options: (a) one function in a lower crate (`world::transit` next to
   `warp_to`), all three call it; (b) one copy per group (here and 4d's).
   Recommendation (a); provisional: `warps::hidden_map` here, `pub(crate)`.
+  **Answered (2026-12-12, P2-31):** (a): one function
+  `world::transit::hidden_map` in 4d L8, called by both kinds here and by
+  4d's Chuffy (wave-4 change: work item W-14).
 - Q-5a2-5 (0x20 `OPTION_EVENT`): in `switch_sets.md`.
+  **Answered (2026-12-12, P1-03):** 0x20 is 4d L4's `OPTION_EVENT`.
 
 ## 12. Checks
 

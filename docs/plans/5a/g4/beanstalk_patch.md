@@ -34,12 +34,12 @@ Random draws: C14 (one `next_float_in` per quarter turn above half speed).
 | C2 | patch `func_808003D8` (update) | block 1, yaw, timer, `target_yaw` (growth), word 3, scale | by state (§7): item exchange; `first_of_id(0x481)`, `mark_marker_for_deletion`; C3; `push_main_player_out`; the growth; `play_packed`; `player_sense_position`, `within`, `clear_activity_radius`, `climb_pole` | none (the packed pitch: `(u32)` of 511 to 1023) | the growth's float sums in the C's order (O9) | states 1 to 5 |
 | C3 | patch `func_80800804` [D] | lifecycle bit 16, model, flags, timer, scale, `target_yaw` | 1: bit 16 := 0; 3: bit 16, `set_model(0x8CF, the marker's halfword +0x16)`, flag 0x323 + v; 4: `clear_activity_radius(true)`, `set_model(0x8DD, …)`, timer 0, scale 0.01, `main_enter_pod_with_node_camera(marker, None, 2v − 0x58, 0x6810)`, growth 1, `play_packed`; 5: flag 0x325 + v, radius restored, scale 1, `set_prop_flag`; then `play_animation(state)` | none | the node `2v − 0x58` (variants 0x33, 0x34) | – |
 | C4 | patch `func_80800950` [D] | – | 1, 2: nothing; 4: the standard draw, then (activity bit 12) the planted model at the position; else the standard draw | none | – | – |
-| C5 | patch `func_80800A0C` (message hook) | top (words 4..6) | `POD_SHOT_DONE` (11): `main_release_pod(false)`, `send_to_actor_id(0x40E, 0x4C, 0)`, reply **4**; `GROW` (0x4B) in state 3: C3(4), 1, else 0; `ACTIVATED`: top := position + (0, 2412 × scale × 0.8, 0); the flags pick 5, 3 or 1; 1 | none | the C's test `v >= 51 \|\| v < 53` is always true: no test | – |
+| C5 | patch `func_80800A0C` (message hook) | top (words 4..6) | `SHOT_END` (0x0B): `main_release_pod(false)`, `send_to_actor_id(0x40E, SPELL_DONE, 0)`, reply **4**; `MUMBO_SPELL` (0x4B; sender 5d-1's rainbow, P1-03) in state 3: C3(4), 1, else 0; `ACTIVATED`: top := position + (0, 2412 × scale × 0.8, 0); the flags pick 5, 3 or 1; 1 | none | the C's test `v >= 51 \|\| v < 53` is always true: no test | – |
 | C6 | `chbeanstalkseed_entrypoint_1` | – | – | none | – | – |
 | C7 | box `func_80800000` [D] | – | `rows[v − 0x32].talked` | **the C indexes a table through a code label: a variant outside 0x32..0x34 reads other bytes** | – | O5: panic |
 | C8 | box `func_8080001C` | flag | `set_progress_flag(rows[v].paid)` | as C7 | – | as C7 |
 | C9 | box `func_80800050` | flag | `progress_flag(paid)` → `set_progress_flag(powered)`; returns `powered` | as C7 | – | as C7 |
-| C10 | box `func_808000A4` | state | `start_animation`; by the new state: 2: `main_player_interrupt_with_marker(0x46, marker)`; 3: `set_dialog_camera_shot(100, 0)`, C8, `set_main_player_control_lock(0)`, `start_track(0x10)`, v 0x32 → `send_to_actor_id(0x340, 10)`, 0x33 → `(0x307, 10)` | none | – | 0x34: no message |
+| C10 | box `func_808000A4` | state | `start_animation`; by the new state: 2: `main_player_interrupt_with_marker(0x46, marker)`; 3: `set_dialog_camera_shot(100, 0)`, C8, `set_main_player_control_lock(0)`, `start_track(0x10)`, v 0x32 → `send_to_actor_id(0x340, messages::PAID)`, 0x33 → `(0x307, PAID)` (0x0A) | none | – | 0x34: no message |
 | C11 | box `func_8080016C` (on_remove) | – | – | none | – | – |
 | C12 | box `func_80800174` [D, no result] | – | `set_prop_flag(actor)` (asm: the actor passes); C9 → C10(4) or C10(1) | none | – | – |
 | C13 | box `func_808001C8` (update) | – | `main_player_8fb10(position, 120, 0, 92)`; state 1: C9 set → C10(3), else C15 | none | – | – |
@@ -53,15 +53,15 @@ Random draws: C14 (one `next_float_in` per quarter turn above half speed).
 | C21 | fan `func_80800080` (update) | word 3, word 7, speed (`target_yaw`), roll, timer, kind value | by state (§7); roll; quarter-turn whoosh (`next_float_in`, `play_sfx_at`); `update_loop_sound`, `set_loop_pitch`; cooldown −1; `actor_mesh_groups` → `visit_mesh(1, FanBladeAlpha)`; `set_collidable(state == 4)` | none | – | states 1 to 4 |
 | C22 | fan `func_808003B4` | roll, flag, timer | 1: the roll folded, flag `0x15C + v`, `emit_particles` ×2, one-shot, `skeleton_explode_at` — **no state change**; 2: `start_animation`; 3: and timer 5; 4: timer 5, not yet 4: one-shot, `start_animation` | none | – | – |
 | C23 | `chlinkpipefan_entrypoint_0` | the vertices | alpha `(u8)(u32)remap_cosine_eased(speed, 225, 450, 0, 255)` into each vertex's byte 15 | none (clamped to 0..255) | – | – |
-| C24 | fan `func_80800638` (message hook) | cooldown, state | `TOUCHED`, `HIT`, `SHOT`, `PRE_DRAW`, 0xF (§7) | **`HIT`: the argument's marker read without a test** | the contact kind from the marker word +0x18 bits 20..17 | – |
+| C24 | fan `func_80800638` (message hook) | cooldown, state | `TOUCHED`, `STRUCK`, `SHOT`, `PRE_DRAW`, `SKELETON_EXPLODED` (0xF) (§7) | **`STRUCK`: the argument's marker read without a test** | the contact kind from the marker word +0x18 bits 20..17 | – |
 | C25 | `chlinkpipefan_entrypoint_1` | – | – | none | – | – |
 | C26 | `chlagoonufoint_entrypoint_4` | – | – | none | – | – |
-| C27 | gen `func_80800E80` [D] | flash, rate, power, hits, the state bits | 2: flash 3; 3: `generator_destroyed(partner, own marker)`, rate 1/3; 4: power 1; 5: rate −1/3, hits 0; state := the number (no animation) | none | the C's float literal nearest to 1/3 | – |
-| C28 | gen `func_80800F48` (first update) | partner, words 0..3, block 0 | `controller_marker`; `new_light`, `set_light_position`; flag 0x9F0 or `cutscene_running` → C27(4) | **no light slot: the C hands handle 0 on (C29)**; **no controller: a null read** | – | panic (Q-5a1-15) |
+| C27 | gen `func_80800E80` [D] | flash, rate, power, hits, the state bits | 2: flash 3; 3: 5d-3's `generator_powered(partner, own marker)` (P2-23), rate 1/3; 4: power 1; 5: rate −1/3, hits 0; state := the number (no animation) | none | the C's float literal nearest to 1/3 | – |
+| C28 | gen `func_80800F48` (first update) | partner, words 0..3, block 0 | 5c-3's `ufo_aliens::controller_marker` (P2-23); `new_light`, `set_light_position`; flag 0x9F0 or `cutscene_running` → C27(4) | **no light slot: the C hands handle 0 on (C29)**; **no controller: a null read** | – | panic (Q-5a1-15) |
 | C29 | gen `func_80800FD4` (update) | words 0..3, flash | scrolls (+640, +3200, +2560 × power × dt, wrap at 16384); `set_light_radii`, `lerp_colour`, `set_light_color`; by state (§7); `map_mesh_groups(0)`; four `visit_mesh` | none | – | states 1 to 5 |
 | C30 | gen `func_808012A4` | hits (4 bits) | state 1 and not `progress_flag(0)`: hits + 1, `start_track_with(0xE, 0x6D60)`; hits = `hits_needed[v − 1]` → C27(3), else C27(2) | **`hits_needed[v − 1]` outside 1..4** | hits wrap at 16 | panic (O5) |
 | C31 | gen `func_8080135C` [D] | – | `SHOT` → C30, 1; else 0 | none | – | – |
-| C32 | `chlagoonufoint_entrypoint_5` | the vertices | scale = power × 0.8 + 0.2; each colour byte `(u8)(u32)(c × scale)` | none | – | power from just below 0 to 1 |
+| C32 | `chlagoonufoint_entrypoint_5` | the vertices | power := 5d-3's `power_level(marker)` (P2-23); scale = power × 0.8 + 0.2; each colour byte `(u8)(u32)(c × scale)` | none | – | power from just below 0 to 1 |
 | C33 | `chlagoonufoint_entrypoint_6` | the vertices | as C32; v += the scroll word number ((group − 1) mod 4) − 1, as float → i32 → i16 (16-bit wrap) | none | the group's index picks words 0..2 | groups `4v − 2` to `4v` |
 
 ## 3. State
@@ -89,11 +89,17 @@ Random draws: C14 (one `next_float_in` per quarter turn above half speed).
 
 Patch: T0 `BeanstalkPatchData`, T1 `BeanstalkPatchState`, T2
 `ItemExchange` (stand-in for 4a's, Q-5a4-13), T3 `states`, T4 `messages`
-(11 `POD_SHOT_DONE` as U3's; 0x4B `GROW`, 0x4C `STALK_SHOWN` provisional).
+(P1-03: 0x0B 4a's `SHOT_END`, was `POD_SHOT_DONE`; 0x4B `MUMBO_SPELL`,
+0x4C `SPELL_DONE`, 5a-2's names in stage F's `Message`, was `GROW`,
+`STALK_SHOWN`: the beanstalk's 0x4B comes from 5d-1's rainbow, which
+sends `MUMBO_SPELL` to the 0x480 actors).
 Box: T1 `CoinBoxRow`, T2 `CoinBoxData`, T3 `states`, T4 `messages`
-(`DIALOG_ENDED`, `DIALOG_CAMERA`: 5a-2's and 5a-5's), `TalkEntry`
+(`DIALOG_ENDED`, `DIALOG_CAMERA`: 5a-2's and 5a-5's; `PAID` (0x0A), the
+box's module constant as the sender (P1-01 rule 2), which 5c-8's lobby
+doors import), `TalkEntry`
 (stand-in for 4a's). Fan: T1 `LinkPipeFanData`, T2 `LinkPipeFanState`,
-T3 `states`, T4 `messages` (0xF `EXPLODER_READY` provisional). Generator:
+T3 `states`, T4 `messages` (P1-03: 0xF 4d L5's `SKELETON_EXPLODED`, was
+`EXPLODER_READY`; 0x3F 4a group 3's `STRUCK`, was `HIT`). Generator:
 T1 `UfoGeneratorData`, T2 `UfoGeneratorState`, T3 `GeneratorLight`, T4
 `states` (raw `u8`). All fixed.
 
@@ -144,10 +150,10 @@ one ROM table and one or two demands.
   then 5 s → 2; 1 (broken): the roll eased to 0 (reached only if a fan
   starts in state 1: C22(1) does not change the state). Messages:
   `TOUCHED` hurts by the contact's kind (15 → hit 6, 1 → hit 3) unless
-  stopped; `HIT` from actor 0x15C stops it, a contact of kind 1 slows it;
+  stopped; `STRUCK` from actor 0x15C stops it, a contact of kind 1 slows it;
   the hit sound with an 8-frame cooldown; `SHOT` breaks a stopped fan
   slower than 45; `PRE_DRAW` the model's alpha falls with the speed,
-  `set_model_part(1, 1)`; 0xF the exploder named by the reply starts
+  `set_model_part(1, 1)`; `SKELETON_EXPLODED` the exploder named by the reply starts
   (parts 7, the alpha) and the fan is removed.
 - **Generator (C29):** 2 flashes three frames → 1; 3 powers up over 3 s
   → 4; 4 powered until flag 0 is set → 5; 5 powers down → 1. The
@@ -155,7 +161,12 @@ one ROM table and one or two demands.
   whether it is ever set).
 - **Mesh visitors:** the fan's blades and the generators' map groups go
   through 4d L6's `ModelRenderWorld::visit_mesh` with three new
-  `MeshVisitor` variants (Q-5a4-14).
+  `MeshVisitor` variants, L6 adding the map-layer run (P1-21; wave-4
+  change: work item W-4). Entry point 5 of `ufoint.c` is the glow (C32,
+  `UfoGeneratorGlow`), 6 the scroll (C33, `UfoPowerScroll`) (P4-08: the
+  scratch's comments had them swapped). P4-08: `FanBladeAlpha` and
+  5d-1's `ScaleAlpha` (a `LeafKernel`, the fans) may be one callback;
+  the porter checks it and keeps one form, on G3's side by what it reads.
 
 ## 8. Names (ids N…)
 
@@ -165,10 +176,15 @@ one ROM table and one or two demands.
   `flash_frames` (`kind_value`), `set_state_raw`.
 - N2 placeholders for calls without an owner's name: `player_test_6720`,
   `player_current_state`, `climb_pole`, `main_player_8fb10`,
-  `main_player_interrupt_with_marker`, `start_track_with` (4c, Q-5a4-12);
-  `talk_by_entry`, `item_exchange_*` (4a, Q-5a4-13); `skeleton_explode_*`
-  (4d L5, Q-5a4-13's list); `controller_marker`, `generator_destroyed`
-  (5d-3, Q-5a4-15); `cutscene_running` (4d).
+  `main_player_interrupt_with_marker`, `start_track_with` (into 4c's
+  block as (P), P2-28, W-10); `talk_by_entry`, `item_exchange_*` (into
+  4a's blocks as (P), P2-24, W-6); `skeleton_explode_*` (4d L5,
+  Q-5a4-13's list: into L5's block as (P), L5's names win at its plan
+  check; wave-4 change: work item W-12); `cutscene_running`
+  (4d). The UFO controller's two functions are their owners':
+  5c-3's `ufo_aliens::controller_marker` and 5d-3's
+  `generator_powered` (was `generator_destroyed`), with 5d-3's
+  `power_level` (P2-23).
 - N3 `coin_box::van_target`, `van_paid`: the world's `CoinBoxWorld`
   (4d T1's trait, P2-169) calls them.
 
@@ -198,16 +214,31 @@ one ROM table and one or two demands.
   over through a 0x14-byte block) have no plan; also 4d L5's
   `chskeletonexplode_entrypoint_3`, `_4`, `_5`, `_7` where L5 has no row.
   Placeholders as N2.
+  **Answered (2026-12-12, P2-24):** the 4a part: the provisional names
+  (`talk_by_entry`, `item_exchange_*`) go into 4a's blocks as (P), 4a's
+  names win where its plans have them (wave-4 change: work item W-6).
+  **Answered (2026-12-13, APPLY_ROUND2 D6):** the 4d L5 part as the
+  editor recommended: the `skeleton_explode_*` placeholders go into L5's
+  block as (P), L5's names win at its plan check (wave-4 change: work
+  item W-12).
 - **Q-5a4-14 (against 4d L6 G3, P2-07).** Three new `MeshVisitor`
   variants: `FanBladeAlpha(MarkerId)` (an actor's mesh groups) and
   `UfoGeneratorGlow(MarkerId)`, `UfoPowerScroll(MarkerId)` (the map
   layer's groups from `func_800BEA88(0)`, so `visit_mesh` must take a
   map's groups as well as an actor's). Recommend: L6 adds them.
+  **Answered (2026-12-12, P1-21):** as planned: callbacks that read the
+  world during the run are `MeshVisitor` variants in L6's closed enum;
+  L6 adds the three and the map-layer run (`for_each_map_run`) (wave-4
+  change: work item W-4).
 - **Q-5a4-15 (DEMAND on 5d-3).** The generators call two functions of
   the interior's controller part of the same TU: `func_8080078C` (the
   controller's marker, read without a test) and `func_808004D8` (a
   generator done: the controller's count, its first-time talk). 5d-3
   should make both `pub` and name them; planned as `UfoInteriorWorld`.
+  **Settled (2026-12-12, P3-06):** answered by Q-5d3-2 (P2-23):
+  `func_8080078C` stays 5c-3's `ufo_aliens::controller_marker` (`pub`),
+  `func_808004D8` is 5d-3's `pub fn generator_powered`, called directly;
+  the power is 5d-3's `power_level`.
 - (Q-5a4-10, Q-5a4-11, Q-5a4-12 from U4 cover the activity radius, the
   marker bits and the 4c placeholders here too.)
 

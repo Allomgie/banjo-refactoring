@@ -28,7 +28,7 @@ function (C-U14); data block 0 as `MumboBlock`, the local block as
 | C-U1 | `func_80800000` (frame) | r/w block `shot_phase` | phase 0: `main_enter_pod(own marker, owner 0xA, 0)`; ≤ 1: `main_set_pod_camera_kind(1)`, phase := 2, `aim_at(own marker)`, `place_at_player`; always: `main_set_dialog_shot(shot, variant)` | none | the phases fall through (as F-S2's shape, §0.4) | – | – | – | – |
 | C-U2 | `func_8080009C` (end shot) | r/w `shot_phase` | = F-S1 (merged, §0.4) | none | – | – | – | – | – |
 | C-U3 | `func_808000DC` (say) | w behaviour 30 | `start_dialog(own marker, dialog, options, position, 0x10)` | none | – | – | – | – | – |
-| C-U4 | `func_8080011C` (paid flag) | – | `progress_flag(0x9C5)`, `current_map` | none | 0 for none (flag 0, Q-5c1-17) | – | – | `GameFlag` | – |
+| C-U4 | `func_8080011C` (paid flag) | – | `progress_flag(0x9C5)`, `current_map` | none | `NO_PAID_FLAG` for none: the module's alias of `progress::FLAG_0` (P1-06, Q-5c1-17) | – | – | `GameFlag` | – |
 | C-U5 | `func_80800210` | – | drone walk: reset, byte 04, byte 05, on arrival (4a's notice hook, own marker), `walk_to(rest walk point, 200)` | none | **[D]** the pace travels as the float's bits in an integer register (no prototype): the same value | – | – | – | – |
 | C-U6 | `func_80800264` (set state) | r/w state; behaviour 3..0; presentation 13..12, 11..9; ids 8..0; territory 22; block parts, `away`; position | leaving 6: draw mode 1. Only with flag 0x9C6: `play_animation`, then entry by state: 1, 10, 11, 18, 19 parts; 2..4 C-U5; 5 C-U8(has_transformation_in(1)), C-U1(2, 1); 6 the glow fields; 7 `replace_progress_flag(0x7D)` → say 0x11D6 / 0x11E4, look limits (60, 0); 8 `item_count(0x48) > 0` → say 0x11D7 / 0x11DA; 14 C-U2, `main_player_send_interrupt(0x8D)`, `main_player_send_interrupt_at(0x3C, position)`, `away`, `replace_progress_flag(0x429)` → C-U1(5, 1) + say 0x11E6; 18 position := ROM point; 10, 11 C-U2 | none | – | – | **[D]** one caller passes a third argument (K&R) | – | – |
 | C-U7 | `func_808004E8` (message) | r state | 0x32 by state 2, 3, 4 (paid: C-U8, C-U1, say 0x11DB; not: C-U1, C-U8, state 7); 0x2E → C-U14(high half, low half); 0x52: `set_shot_scaled(row, scale)`, state < 14: `set_shot_position(row)`; 0x57: `dialog_camera_takes` → C-U1(low, high); 0x1F: standard pre-draw, parts 5 and 4 | none | answers 1 / 0 | – | – | – | – |
@@ -36,7 +36,7 @@ function (C-U14); data block 0 as `MumboBlock`, the local block as
 | C-U9 | `func_808007FC` (draw) | r block `away`, parts; activity 12; w block `hand_point` | `draw_with_hook(pre_draw_by_message)`; part 5 shown and drawn: `ModelPoints::get(0xB)` of the marker's model | none | – | – | – | – | – |
 | C-U10 | `func_80800878`, `func_80800898` | position, yaw, pitch | C-U6(14); ease towards the ROM rest point by a quarter per axis when different; yaw and pitch × 0.25 when non-zero | none | – | – | – | – | – |
 | C-U11 | `func_8080092C` (update) | local `dialog_hold`; block; partner; state; position, rotation | the hold (1.5 while a dialog runs, else − frame delta); unpaid and run out: `add_items(0x48, 0)` (shows the count); player is Mumbo (0xD): `is_locked(banjo)` → `set_lock_target(banjo, sense position)`; not `away`: `main_player_push_out_of_cylinder(position, scaled 150, −75, 100)`; `update_expression`; states 19, 11 (by form mask: talk face to face 750/90), 1, 2, 5, 6, 7, 8 (C-U12), 13, 17, 18, 14 (`noticeable_player_within_cylinder`), 15 (`is_point_in_box`, `main_player_stable`, interrupt 0x3D), 16 (yaw and pitch from the main player), 9, 10; sound cues | the yaw to `i32` for the talk test (O9) | – | – | – | – | the unused copied table (a local), state 10's unused position |
-| C-U12 | C-U11 state 8 (`data[3]` steps) | block `glowbo_step`, `hand_point`; partner | unpaid only: 1 release, input frozen, 2; 2 drawn and `offers_item(position, 750, 0x29F, own marker)` and held 0x29F and ready: partner := held item's marker, `hand_over_to(hand_point)`, 3; 3 the paid Glowbo released to the hand point (**Q-5c1-16**), C-U8(true), input free, 4; 4 state 13, 0 | none | – | – | – | – | – |
+| C-U12 | C-U11 state 8 (`data[3]` steps) | block `glowbo_step`, `hand_point`; partner | unpaid only: 1 release, input frozen, 2; 2 drawn and `offers_item(position, 750, 0x29F, own marker)` and held 0x29F and ready: partner := held item's marker, `hand_over_to(hand_point)`, 3; 3 `glowbo::release_to_host(world, glowbo, hand_point)` (5a-5, P2-17, Q-5c1-16), C-U8(true), input free, 4; 4 state 13, 0 | none | – | – | – | – | – |
 | C-U13 | C-U11 states 13, 17 | – | 13 at 0.7: sound, `jujubag::effect` (`_chjujubagfx_entrypoint_2`); at 0.999: `start_track_if_free(0x10)`, state 17, C-U1(2, 1), `set_progress_flag(paid)`, `add_items(0x48, −1)`; 17: `set_progress_flag(0x9F3)` at 0.05, stopped → 18, cues | none | – | – | – | – | – |
 | C-U14 | `func_808014FC` (dialog ended) | w behaviour 30 := 0; local `left_at` | by dialog 0x11D7, 0x11D8, 0x11D9/0x11DA (left_at := position, C-U8 release, state 10), 0x11DB (by state 3/4 and the answer), 0x11EA, 0x11E6/0x11EB (C-U2) | none | – | – | – | – | – |
 | C-U15 | `chnewmumbo_entrypoint_0` | r block `hand_point` | – | none | **[D]** `s32` without a return | – | – | `hand_point(world, mumbo) -> Vec3` | the return register |
@@ -45,10 +45,13 @@ function (C-U14); data block 0 as `MumboBlock`, the local block as
 
 ## 3. State
 
-State number; behaviour 30 (`talking`), 3..0 (`draw_mode`, Q-5c1-3);
-presentation 13..12 `glow_command`, 11..9 `glow_level` (D2, Q-5c1-2);
-ids 8..0 (`glow_count`, `kind_value`); territory 22 (Q-5c1-3); lifecycle
-19 (`swap_locked`); activity 12; `partner` (the paid Glowbo); position,
+State number; behaviour 30 (`talking`), 3..0 (`draw_mode` over 4a's
+`behaviour_bits_3_0`); presentation 13..12 `glow_command` over
+`presentation_bits_13_12`, 11..9 `glow_level` over
+`presentation_bits_11_9` (D2); ids 8..0 (`glow_count`, `kind_value`);
+territory 22 (over `territory_bit_22`); lifecycle 19 (`swap_locked`,
+over `kind_latch_2`) — the neutral accessors of 4a's flag table, the
+views private (P1-17, Q-5c1-2, Q-5c1-3); activity 12; `partner` (the paid Glowbo); position,
 rotation, scale. Local block: `left_at` (words 0..2, written only),
 `dialog_hold` (word 3). Data block 0, block 1 (the expression).
 
@@ -132,12 +135,17 @@ low = answer).
   `glowbo::release_to_host(world, glowbo, point)` (D10), Humba (U6) uses
   it too; (b) write 5a-5's public views from here. Recommendation (a);
   the plan assumes (a).
+  **Answered (2026-12-12, P2-17):** (a): 5a-5 gives
+  `glowbo::release_to_host(world, glowbo, point)`; Mumbo and Humba call it.
 - **Q-5c1-17** (C-U4): without flag 0x9C5 or on another map, `paid_flag`
   is 0, and the callers test and set progress flag 0 with it (state 13
   sets it). Options: (a) keep `GameFlag(0)` passed on (the original's
   reads and writes of flag 0); (b) `Option<GameFlag>` and skip.
   Recommendation (a), the behaviour stays; the plan assumes (a) with a
   named constant `NO_PAID_FLAG`.
+  **Answered (2026-12-12, P1-06):** (a): flag 0 kept as the original uses
+  it; `NO_PAID_FLAG` is the module's alias of the neutral
+  `progress::FLAG_0`, whose doc lists every reader.
 
 ## 12. Checks
 

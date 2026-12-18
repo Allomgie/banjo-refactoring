@@ -29,7 +29,7 @@ with its velocity, spins, and explodes on the ground.
 | C10 | `func_80800980`; C4 | – | `kit::talk` with the speaker by bit 20 (0x75 ice, 0x76 fire) | – | [D] as C9 |
 | C11 | `func_808009C8`; C4 | bit 19, S | bit 19 → false; flag 0xA24 → S 5, `defer_message(1)`, bit 19, true | – | – |
 | C12 | `func_80800A40`; rock first update | timer | timer 8 | – | – |
-| C13 | `func_80800608`; C6 | – | the main player's aim point; 2500 above with random x, z (±100); the rock spawned (`spawn_at_point`); bit 20 copied; random scale; velocity towards the player (random length 2750..3250); random spin; model by bit 20; the pooled sound by bit 20 | **Draws** six random numbers in this order | the C returns the controller (O6: dropped) |
+| C13 | `func_80800608`; C6 | – | the main player's aim point; 2500 above with random x, z (±100); the rock spawned (`spawn_at_point`; the C writes through the result unchecked: `None` panics "storm: rock spawn failed", a guard never hit, P1-11 as for Q-5b2-12, §9); bit 20 copied; random scale; velocity towards the player (random length 2750..3250); random spin; model by bit 20; the pooled sound by bit 20 | **Draws** six random numbers in this order | the C returns the controller (O6: dropped) |
 | C14 | `func_808007EC`; C6 | – | the rock at point 0x32; partner the controller; bits 20 := 0, 19 := 1; scale 2; uncollidable; `kit::util` `_0`; velocity to point 0x33 at 2000; random spin; the fire model; the pod shot (`main_enter_pod_with_node_camera`, shot 0x27, flags 0x10) | **Draws** two | the sound's test of bit 19 is always false after the store (kept, O1); O6 as C13 |
 | C15 | `func_80800A50`; rock update | position, `Motion`, timer | S 1: frame time; the segment test (`segment_hit`) → the position at the hit, the loop sound stop, `send_to_actor_id`, C17; else position += velocity × dt, rotation += spin, C19 / C18 by bit 19; timer → fade | – | hit, flight, timeout |
 | C16 | `func_80800BA4`; rock message | – | `EXPLODED`: the reply pointer's exploder setting, fade, C17; `TOUCHED` by a player (marker kind 0; attacker slot) present and noticeable → `send_interrupt(KNOCK_BACK)`; `POD_NODE_REACHED`: the node camera passed (`_capod_entrypoint_17`) → the pooled sound, C8 of the partner; `SHOT_END`: the partner's marker → delete | – | each; replies 1 / 0 as the C, 3 / 4 for `SHOT_END` |
@@ -109,6 +109,10 @@ unless (p).
 - The special sequence (`in_special_sequence`) and the replay both ways;
   the entrances 6 and 10 for C7.
 - C13's six draws are observable in the rock's scale, velocity and spin.
+- **DEVIATIONS row (P1-11 as for Q-5b2-12):** C13's rock spawn
+  (`fire/icestorm.c`:290) panics on `None` where the console writes
+  through null; unreachable while 0x4FD's descriptor has the standard
+  constructor (`P1-11_CHECKS.md` §1). A guard never hit.
 
 ## 10. Considered and rejected
 
@@ -120,6 +124,8 @@ unless (p).
 - **Q-5b6-8 (against 5b-2's `POD_NODE_REACHED`).** The rock reads 0x0E
   with the node camera's passed test, as 5b-2's caveman does; the name
   fits. No change; recorded for 5b-2's Q-5b2-1.
+  **Answered (2026-12-12, P1-03):** the name fits: 0x0E is the global
+  `POD_NODE_REACHED` (P); no change here.
 
 ## 12. Checks
 

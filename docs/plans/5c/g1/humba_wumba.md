@@ -39,8 +39,8 @@ rows (`HumbaData`, K6); the local block as `HumbaLocal` (R-local).
 | C-H10 | `func_80800D2C`, `func_80800D74`, `func_80801260`, `func_8080138C`, `func_8080144C` | – | hint (flag 0xE2 first → say 0x11B5); sparkle (chance 0.1: an emitter of kind 1..3, random point, particle row); drift (main player's position and rotation eased 5 % to the scaled ROM point and (0, 180, 0): `main_player_move_to`, `main_player_set_rotation`); pool check (C-H7, not busy → 8 or 13 by form, dragon, Isle); pillars (four scaled pillar rows: within reach → `func_800F7F50(main player, bottom, top, radius, 2, 1)`) | the random draws in order | – | – | the pillar loop ends at the next symbol (four rows) | – | – |
 | C-H11 | `func_808015DC` (update) | local `dialog_hold`; timer; lifecycle 20, 19 | expression; pillars; the hold; paid → sparkle, else run out → show the Glowbo count; push out (scaled); transformation 0x10000 → return; states 1 (talk face to face 350/50, the talk area; map 0x120's height), 3 (count vs price → 0x11BE/0x11BF or 0x11B0/0x11B3), 18 (retarget walk, door push), 4 (map 0x120: `defer_message(self, 0)`; else `offers_item(position, 2500, 0x523 or 0x29F, own marker)`, held, ready → 5), 5/6 (Glowbo in pool → 7), 7, 12 (talk → 0x11B8 / 0x11B9, else pool check), 8 → 9, 9 and 14 (timer; 9: reward due below 1.5 → `defer(chglowbo_entrypoint_4)`; done: `main_player_throw_default(pool_point)` → `main_player_send_interrupt_from(0x89, own marker)`, next; drift), 13 → 14, 17 and 19 (talk → dialog; else once: player in pool → lifecycle 19, dialog) | the yaw to `i32` (O9) | – | – | state 20 and others: nothing | – | – |
 | C-H12 | `func_80801DB0` (dialog ended) | w behaviour 30 := 0; local `left_at` | by dialog: the greeting set (0x11A5..0x11AE, 0x11B7) → hint or `clear_dialog_choice` + end + 12, 0x11B7 also lock 0; 0x11B0/0x11BE by answer; 0x11B1 (in front → end; fixed shot(0xE, 0x40); 18); 0x11B2 (end, left_at := position, 1); 0x11B3/0x11BF; 0x11B4; 0x11B5; 0x11B6; 0x11A4/0x11BD → 3; 0x11AF → end | none | – | – | – | – | – |
-| C-H13 | `func_80801F74` (set-up, on message 0x49), `func_808021F4` (on remove) | ids 8..0, behaviour 15..7, 29; local `pool_point` | `first_prop_with_id_near(0x226, position)`: none → delete; the prop's point (`gspropctrl_entrypoint_11`); index; expression (1, 0x40), look limits; `set_map_part` on maps 0x135, 0x120; Isle bit on 0x157; not 0x135: `spawn_at_point(0x381, ROM point, 0)`; cutscene → 20; by form mask: 0x1000 → 17, 0x200/0x400 → 19, 0x10000 → nothing; else first visit flags 0x55 / 0x8F → 2, paid → 7 or 12, else 1. Remove: `release_expression(1)` | none | – | – | – | – | – |
-| C-H14 | `func_80800450` (message) | state, partner | 0x49 → C-H13; 0xA1 (10 → 11, 15 → 16); 0x3D: `spawn_at_actor(0x29F, self)`, its target := pool centre, position := player sense position, released, partner := it, 6; 0x2E → C-H12; 0x2F answer 1 → locks 0 then 1; 0x52 `set_shot_scaled(row, scale)`; 0x57 = F-S5 (merged; its `frame` closure is C-H1's frame); 0x32 by state (17, 18, else interrupt 0x8D and 0x11BD / 0x11A4); 0x1F: standard pre-draw, the vertex copy's dirty bit (**Q-5c1-19**), parts 3 and 5 off | none | 0x57: 2 / 1; others 1 / 0 | – | – | – | – |
+| C-H13 | `func_80801F74` (set-up, on `Message::MAP_LOADED`, 0x49; P1-02), `func_808021F4` (on remove) | ids 8..0, behaviour 15..7, 29; local `pool_point` | `first_prop_with_id_near(0x226, position)`: none → delete; the prop's point (`gspropctrl_entrypoint_11`); index; expression (1, 0x40), look limits; `set_map_part` on maps 0x135, 0x120; Isle bit on 0x157; not 0x135: `spawn_at_point(0x381, ROM point, 0)`; cutscene → 20; by form mask: 0x1000 → 17, 0x200/0x400 → 19, 0x10000 → nothing; else first visit flags 0x55 / 0x8F → 2, paid → 7 or 12, else 1. Remove: `release_expression(1)` | none | – | – | – | – | – |
+| C-H14 | `func_80800450` (message) | state, partner | 0x49 `MAP_LOADED` → C-H13; 0xA1 (10 → 11, 15 → 16); 0x3D: `spawn_at_actor(0x29F, self)`, its target := pool centre, position := player sense position, released, partner := it, 6; 0x2E → C-H12; 0x2F answer 1 → locks 0 then 1; 0x52 `set_shot_scaled(row, scale)`; 0x57 = F-S5 (merged; its `frame` closure is C-H1's frame); 0x32 by state (17, 18, else interrupt 0x8D and 0x11BD / 0x11A4); 0x1F: standard pre-draw, `vertices_with(model_of(marker))` then `set_dirty(true)` on the vertex list (P2-25, Q-5c1-19), parts 3 and 5 off | none | 0x57: 2 / 1; others 1 / 0 | – | – | – | – |
 | C-H15 | C-H8 entry 5, C-H14 0x3D | the paid Glowbo's target and `released` | D10 (`release_to_host`, Q-5c1-16); 0x3D writes the target and `released` only | none | – | – | – | – | – |
 | C-H16 | `chhumba_entrypoint_0`, `func_80802234`, `chhumba_entrypoint_1` | scale | descriptors; the small kind's first update (2.0 on 0x122, else 1.0) | – | the descriptors (ROM) | – | – | `ActorInfo<W>` × 2 | – |
 
@@ -132,6 +132,8 @@ by their aliases (`func_800F71D4`, `func_800F7F50`, `func_80016B30`).
   first update). Options: (a) 4a's name; (b) 5c-5's. Recommendation (a),
   4a is the sender's plan; the plan assumes (a) and §0.3's row changes
   when the coordinator settles it.
+  **Answered (2026-12-12, P1-02):** (a): `Message::MAP_LOADED` (4a g2 N47);
+  `jamjars.md` §0.3 and 5c-5's rows use it.
 - **Q-5c1-19** (C-H14, demand D11 on 4a g1 / `bt_render`): on 0x1F
   Humba sets the low bit of the count word of her vertex copy (the
   morph's dirty flag, `bt_render::model::morph`), reached by 4a's
@@ -139,12 +141,18 @@ by their aliases (`func_800F71D4`, `func_800F7F50`, `func_80016B30`).
   method on the vertex list (`set_dirty(true)`) reached through
   `vertices_with`; (b) a 4a free function `mark_vertices_dirty(actor)`.
   Recommendation (a); the plan assumes (a).
+  **Answered (2026-12-12, P2-25):** (a): a `set_dirty` method on the vertex
+  list, reached through `vertices_with` (wave-4 change: part A's work
+  item).
 - **Q-5c1-20** (T-H4, like Q-5c1-14): the greeting table starts 0x26
   bytes into the transformation table's object (a linker alias), so
   greeting 0 shares its half-word with transformation 9. Options: (a) two
   ROM tables extracted at their offsets (index 0 is never read for a
   greeting: no wigwam has index 0); (b) one byte object read by offset.
   Recommendation (a); the plan assumes (a).
+  **Answered (2026-12-12, P2-07):** (a): two tables extracted from the
+  address ranges the code reads, typed by their rows, with a module-doc
+  note; the decomp's symbols are aliases only.
 
 ## 12. Checks
 

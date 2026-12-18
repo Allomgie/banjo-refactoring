@@ -31,21 +31,21 @@ Mayahem Temple's doors and the kickball lobbies' doors: eight kinds.
 | C1 | `func_8080000C_chtempleinternaldoor` (first update) | r variant, the row, the core's byte `D_8012762C` | by variant: the first: no options; three listed variants: unless the byte equals a literal `start_animation(door::OPEN)`, no options; every other: five options. L: `make_sliding(0, quarter turn, row's distance, options, none)`; exists: L: `set_move_time`, `set_close_delay`, `use_sound_preset` | the builder's (the distance is ROM content) | – | variants: the table's rows (Q-5-9); A: the byte (demand) |
 | C2 | `func_808000F8_chtempleinternaldoor` (update) | r state | L: `update`; in `door::CLOSED`: L: `set_close_delay(literal)` | none (a literal) | – | [D] the library's hook gets the actor through the unchanged register |
 | C3 | `func_80800138_chtempleinternaldoor` (message hook), `func_80800178_chtempleinternaldoor` | r variant, the row, the marker's halfword +0x16 | `ACTIVATED`: `set_model(row's model, halfword)`; always L: `on_message` | none | – | [D] no `return`: the library's reply |
-| C4 | `func_8080000C_chtemplebossdoor` (first update) | r variant, marker | `collected_count(jade statues)` below the variant's number: L: `make_sliding(0, quarter turn, literal, OPENING_JINGLE, none)`; exists: L: `set_move_time`, `use_sound_preset`, `set_event(0, variant's shot, …)`; else `mark_marker_for_deletion` | none | – | variants: the two (for another the original compares with an undefined number: outside the domain, Q-5a1-15) |
+| C4 | `func_8080000C_chtemplebossdoor` (first update) | r variant, marker | `collected_count(jade statues)` below the variant's number: L: `make_sliding(0, quarter turn, literal, OPENING_JINGLE, none)`; exists: L: `set_move_time`, `use_sound_preset`, `set_event(0, variant's shot, …)`; else `mark_marker_for_deletion` | none | – | variants: the two (for another the original compares with an undefined number: a panic with a unique message and a DEVIATIONS row, Q-5a1-15) |
 | C5 | `func_808000E8_chtemplebossdoor` (message hook) | r variant | `OPEN`: the argument is not the variant's index → 0; else `say(one of two texts)` and on to the library (the door opens). `DIALOG_ENDED`: `defer_alternate_message(0)`; 1. The alternate deferred message: `release_pod_camera`, `mark_marker_for_deletion`; 1. Else and after `OPEN`: L: `on_message` | none | – | arguments 0, 1, 2 |
 | C6 | `func_8080000C_chtemplelobbydoor` (first update) | w state | `map_entrance() == 1`: `collected_count`, `transformation_of(player 0)` (both always); too few or not Banjo-Kazooie → `start_animation(door::CLOSED)`. L: `make_sliding(…, STAYS_ACTIVE, none)`; exists: L: `set_move_time`, `use_sound_preset` | none | – | the kind starts in `door::OPEN` (its descriptor) |
 | C7 | `func_808000BC_chtemplelobbydoor` (update), `func_808000E4_chtemplelobbydoor` | r/w the hint's record | `ability_learned(first-person move)` → both texts replaced; `approach`; L: `update` | none | – | O8: as `lobby_door.md`'s C4 |
 | C8 | `func_80800134_chtemplelobbydoor` | w the top byte of the door's options | the byte 0; `map_entrance()`: 1: `ability_learned`, `handed_over_transformation() == 1`, `!replace_progress_flag(seen, true)` (each only after the one before) → the byte 1, `start_node_camera`, `enter_first_person(main_player)`; 2: `!progress_flag(Targitzan beaten)` → `say_later`, `start_node_camera` | none | the byte is stored whole (0 or 1): bits 31..24 of `options` | O8: an alias of `Door::options` (T5) |
-| C9 | `func_80800248_chtemplelobbydoor` (message hook) | r/w the same byte | `CUTSCENE_STEP`: C8; 1. `DIALOG_ENDED`, by the text in the argument's high half: the hint's → `send_message(self, OPEN, 0)`, 1; the boss dialog's → `main_player`, `send_interrupt`, `set_input_frozen_of(false)`, `release_pod_camera`, `send_interrupt`, 1; another text: **on to the next arm**. The "first-person view ended" message (and that fall-through): the byte is 1 → the byte 0, `send_interrupt(the argument's player)`, `release_pod_camera`, `main_player`, `send_interrupt`, 1. Everything else: L: `on_message` | none | the text: the high 16 bits, signed | the byte both ways for both arms |
+| C9 | `func_80800248_chtemplelobbydoor` (message hook) | r/w the same byte | `MAP_LOADED`: C8; 1. `DIALOG_ENDED`, by the text in the argument's high half: the hint's → `send_message(self, OPEN, 0)`, 1; the boss dialog's → `main_player`, `send_interrupt`, `set_input_frozen_of(false)`, `release_pod_camera`, `send_interrupt`, 1; another text: **on to the next arm**. The "first-person view ended" message (and that fall-through): the byte is 1 → the byte 0, `send_interrupt(the argument's player)`, `release_pod_camera`, `main_player`, `send_interrupt`, 1. Everything else: L: `on_message` | none | the text: the high 16 bits, signed | the byte both ways for both arms |
 | C10 | `func_808000B4_chtemplelobbydoor` (remove hook), `func_80800000_chtemplebrokendoorpiece` (first update) | – | empty | – | – | – |
-| C11 | `func_80800008_chtemplebrokendoorpiece`, `func_80800068_chtemplebrokendoorpiece` (message hook) | r position, yaw, scale | `HIT`: a point ahead and below (literals), `explode(actor, point, literal)`, then `run_particle_script`, `play_one_shot`, `set_progress_flag`; 1. Else 0 | none | – | – |
+| C11 | `func_80800008_chtemplebrokendoorpiece`, `func_80800068_chtemplebrokendoorpiece` (message hook) | r position, yaw, scale | `SHOT`: a point ahead and below (literals), `explode(actor, point, literal)`, then `run_particle_script`, `play_one_shot`, `set_progress_flag`; 1. Else 0 | none | – | – |
 | C12 | `func_80800000_chstadiumdoors` (first update) | r variant; w state, yaw | the variant's round: `progress_flag(won)` → **the state number stored directly** (`ROUND_DOOR_OPEN`), the open yaw, `unlock_replay_entry` | none | – | variants: the three; others nothing |
 | C13 | `func_808000FC_chstadiumdoors` (update) | r/w state, `target_yaw`, yaw | `ROUND_DOOR_SHUT`: the round's `progress_flag` → state `ROUND_DOOR_OPENING` (stored directly), `target_yaw`. `ROUND_DOOR_OPENING`: `update_loop_sound`; `facing_target(literal)`: no → `turn_yaw_by(literal)`; yes → `play_packed_at`, state `ROUND_DOOR_OPEN` | `turn_yaw_by`'s (4a group 1's C10: a literal step, none) | – | states 0 to 63 |
-| C14 | `func_80800000_chcolldoors` (first update) | r variant; w state, height | the round's `progress_flag` → state `ROUND_DOOR_OPEN` directly, the height raised by a literal | none | – | [D] for a variant outside the three the original tests an undefined word: nothing (Q-5a1-15) |
+| C14 | `func_80800000_chcolldoors` (first update) | r variant; w state, height | the round's `progress_flag` → state `ROUND_DOOR_OPEN` directly, the height raised by a literal | none | – | [D] for a variant outside the three the original tests an undefined word: a panic with a unique message and a DEVIATIONS row (Q-5a1-15) |
 | C15 | `func_808000B8_chcolldoors` (update) | r/w timer, height, `open_height`, state | `ROUND_DOOR_SHUT`: the round's `progress_flag`, then the timer's start value, then `unlock_replay_entry` (**every frame**); won → state `ROUND_DOOR_OPENING`, `open_height`. `ROUND_DOOR_OPENING`: timer above 0: the timer minus `frame_delta`; else `update_loop_sound`, below `open_height`: the height plus a literal × `frame_delta`, else state `ROUND_DOOR_OPEN` | none | – | the timer at 0 and beside; the height at `open_height` and beside |
-| C16 | `func_80800000_chgate1doors` (both leaves' message hook) | r partner, both states | `HIT`: the partner's actor; `set_active(true)` for each leaf not yet swinging; `set_collidable` (off) ×2; `set_progress_flag`; 1. Else 0 | none | – | the partner must be set (the original reads through a null marker): panic; A: two actors and their markers |
+| C16 | `func_80800000_chgate1doors` (both leaves' message hook) | r partner, both states | `SHOT`: the partner's actor; `set_active(true)` for each leaf not yet swinging; `set_collidable` (off) ×2; `set_progress_flag`; 1. Else 0 | none | – | the partner must be set (the original reads through a null marker): panic; A: two actors and their markers |
 | C17 | `func_808000A4_chgate1doors`, `func_808002B0_chgate1doors` (first updates; alike up to the yaw and the other leaf's id) | w yaw, partner (both leaves') | `progress_flag(gate open)`: the open yaw, `set_collidable` (off), `start_animation(LEAF_OPEN)`; else `kit::find`'s nearest of the other id; found: each leaf's partner is the other's marker | none | – | A: the found actor from the stub |
-| C18 | `func_80800128_chgate1doors` (left leaf, update) | r/w state, timer, `target_yaw`, behaviour bit 30 | `LEAF_SHUT`: `progress_flag` → a point behind the leaf, `spawn_debris`, `play_one_shot` ×2, `start_animation(LEAF_SWINGING)`, the kit's `subaddieDll_entrypoint_4(true)`, the bit cleared, timer 0. `LEAF_SWINGING`: `target_yaw`, `update_loop_sound`, `facing_target` → `start_animation(LEAF_OPEN)`, `set_active(false)`, `stop_loop_sound`; else `turn_yaw_by` | none | – | – |
+| C18 | `func_80800128_chgate1doors` (left leaf, update) | r/w state, timer, `target_yaw`, behaviour bit 30 | `LEAF_SHUT`: `progress_flag` → a point behind the leaf, `spawn_debris`, `play_one_shot` ×2, `start_animation(LEAF_SWINGING)`, the kit's `clear_activity_radius(true)`, the bit cleared, timer 0. `LEAF_SWINGING`: `target_yaw`, `update_loop_sound`, `facing_target` → `start_animation(LEAF_OPEN)`, `set_active(false)`, `stop_loop_sound`; else `turn_yaw_by` | none | – | – |
 | C19 | `func_80800334_chgate1doors` (right leaf, update) | as C18 without the sounds, the kit call, the bit and the timer; `set_active(true)` when it starts | – | none | – | – |
 | C20 | the eight getters: `chtempleinternaldoor_entrypoint_0`, `chtemplebossdoor_entrypoint_0`, `chtemplelobbydoor_entrypoint_0`, `chtemplebrokendoorpiece_entrypoint_0`, `chstadiumdoors_entrypoint_0`, `chcolldoors_entrypoint_0`, `chgate1doors_entrypoint_0`, `_1` | – | – | – | – | unit tests |
 
@@ -90,8 +90,9 @@ Constants for the id spaces: `CollectibleCategory::JADE_STATUES` (5a-5's
 home); `GameFlag`s: the temple's "seen" flag, Targitzan beaten, the
 piece's, the six round flags, the gate's; `actor_ids::JADE_SNAKE_GROVE_GATE_LEFT_LEAF`,
 `_RIGHT_LEAF`; 4c's `TransformationId::BANJO_KAZOOIE`, two
-`InterruptId`s, the first-person move's `AbilityId`; `Message::HIT`
-(0x40), the "first-person view ended" message (0x77, 4c's name),
+`InterruptId`s, the first-person move's `AbilityId`; `Message::SHOT`
+(0x40; P1-03, was `HIT`), the "first-person view ended" message 0x77
+as 4d S5's `FIRST_PERSON_RAISED` (P1-03), `MAP_LOADED` (0x49, P1-02),
 `AFTER_LOOP_ALTERNATE` (4a group 2's second deferred message).
 
 ## 5. Functions (ids F…)
@@ -166,7 +167,7 @@ broken_door_piece}.rs`, `kickball_stadium_doors.rs`,
 | the lobby door's byte | `FIRST_PERSON_HANDOVER` |
 | `stadiumdoors`, `colldoors` | a **round door** (`RoundDoor`); `ROUND_DOOR_*` |
 | `gate1doors`' two kinds | the **Jade Snake Grove gate**'s **left** (0x128) and **right leaf** (0x129) (the author's names, Q-5a1-11: the gate to Jade Snake Grove, opened by the golem; left and right as seen from the main area, which lies at the larger x, taking the game's axes as right-handed with y up; a play test confirms the sides) |
-| message 0x40, 0x59, 0x77 | `HIT`, `AFTER_LOOP_ALTERNATE`, 4c's name for "first-person view ended" |
+| message 0x40, 0x59, 0x77 | `SHOT`, `AFTER_LOOP_ALTERNATE`, `FIRST_PERSON_RAISED` (4d S5's, P1-03) |
 | `D_80800208` | the **internal doors' rows** |
 
 ## 9. For the specification and the adapter
@@ -183,6 +184,10 @@ broken_door_piece}.rs`, `kickball_stadium_doors.rs`,
   C15; the yaw around the tolerance of `facing_target` for C13.
 - **Gate:** two actors with markers, each the other's partner; states
   1, 2, 3 for both; the flag both ways.
+- **DEVIATIONS rows (Q-5a1-15):** C4 and C14 panic for a variant
+  outside the placed ones (two for the boss door, three for the round
+  doors), each with a unique message; the original reads an undefined
+  local there.
 - **Unit tests only:** the descriptors' slots; `stadium_round`,
   `colosseum_round` (three rounds, `None` beside them).
 
@@ -196,6 +201,8 @@ broken_door_piece}.rs`, `kickball_stadium_doors.rs`,
   adapter's model of `Door` (O8).
 - **`start_animation` for the kickball doors' state changes:** the
   original stores the bits only.
+- **C14 doing nothing outside its three variants** (the planner's first
+  choice): a panic instead, as for C4 (Q-5a1-15, W4_W5 §E2).
 - **Moving the statue doors to the jade statues' module** (the mapping's
   open question): 5-0's cut keeps them here; the statues send the
   message.
@@ -206,7 +213,13 @@ broken_door_piece}.rs`, `kickball_stadium_doors.rs`,
   a variant outside the kind's own (C4: the number of statues; C14: the
   flag's value). Recommended: narrow the domain to the placed variants
   (two and three); outside it the port does nothing (C14) or panics
-  (C4), with a DEVIATIONS row each. Assumed so.
+  (C4), with a DEVIATIONS row each.
+  **Answered (2026-11-16, W4_W5 §E and §E2):** the domain is narrowed to
+  the placed variants (the evidence: the placement check of Q-5a1-14,
+  `lobby_door.md`); outside it a panic in both cases (C4 and C14), each
+  with a DEVIATIONS row and a unique message: the original reads an
+  undefined local, which the port cannot reproduce (§9; the planner's
+  "nothing" for C14 in §10).
 - Q-5a1-5, Q-5a1-11, Q-5a1-12 apply; Q-5-5 (`partner`).
 
 ## 12. Checks

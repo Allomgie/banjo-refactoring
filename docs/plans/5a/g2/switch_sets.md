@@ -34,7 +34,7 @@ empty hook).
 | C5 | `func_8080000C_chcastleshockpadswitch`, `…_chwitchyshockpadswitch` (first update) | w local words 0..3 (the pad's position and yaw) | `props_of_id_and_selector(0x4E8, 50)` (first), `mark_for_deletion` (none found), U1 `bind_flag` → `defer_message(0)` when already set, `deactivate_when_pressed` | none | – | – | a map with the prop: else deleted | the prop's record: position, the float at +0x10 (its yaw) | the record's other words |
 | C6 | `func_80800094_…` (both, message) | r words 0..3 | 7: `defer_message(1)`, `start_node_camera(own, none, shot, 0x10)`; `AFTER_LOOP`: `spawn_at_point(0x210, words 0..2, yaw)`, argument ≠ 0: `start_fade_in(pad)`, `appear_effect(pad, 0x22, 1, 1.0)`; else U1 | **the yaw's conversion to a whole number (truncation), before the spawn** (O9) | – | – | the spawn succeeds (a failed spawn is read through null: panic) | – | – |
 | C7 | `func_80800018_chfactoryflypad`, `func_80800044_…` (the switch) | as U1 | `bind_flag(0x16B)`, `deactivate_when_pressed`; 7: `start_cutscene(0x100, 0x42)` → 1 (U1 not called); else U1 | none | – | – | – | – | **[D]** U1 gets two of its three arguments: the third is the register as received (§9) |
-| C8 | `func_80800088_chfactoryflypad` (the pad's activation), `func_80800130_…` (message) | r variant | `cutscene_runs(0x42)` up to three times, `progress_flag(0x16B)`, `defer_message(0)`, `mark_for_deletion`; `AFTER_LOOP`: `spawn_at_actor(0x234)`, `appear_effect(…, 0x22, 2, 1.0)` while the cutscene runs, delete self; `CUTSCENE_STEP`: variant 0x32 and running → `start_node_camera(own, nearest 0x42F's marker, 5, 0x900)` → 1, else 0; 0x0C: `defer_message(0)` → 3; `ACTIVATED`: C8 → 1; others 0 | none | variant 0x32 | – | a 0x42F actor exists (else read through null) | – | – |
+| C8 | `func_80800088_chfactoryflypad` (the pad's activation), `func_80800130_…` (message) | r variant | `cutscene_runs(0x42)` up to three times, `progress_flag(0x16B)`, `defer_message(0)`, `mark_for_deletion`; `AFTER_LOOP`: `spawn_at_actor(0x234)`, `appear_effect(…, 0x22, 2, 1.0)` while the cutscene runs, delete self; `MAP_LOADED` (0x49, P1-02): variant 0x32 and running → `start_node_camera(own, nearest 0x42F's marker, 5, 0x900)` → 1, else 0; `DEFER_QUERY` (0x0C): `defer_message(0)` → 3; `ACTIVATED`: C8 → 1; others 0 | none | variant 0x32 | – | a 0x42F actor exists (else read through null) | – | – |
 | C9 | `func_80800000_chfactorylinkgrill` (grille first update), `func_8080006C_…` (message) | w presentation bits 23..20 (the grille's index) | `count_props_with_id_below(1000, ids bits 31..21)`, `progress_flag(0x1C0 + index)` → delete; `SHOT` (0x40): `set_progress_flag`, `explode_skeleton_at(position)`, `play_one_shot` (ROM), `create_from_script` (ROM, 5, 1.0) → 1; 0x0F: delete → 1; else 0 | none | index 0..15 (four bits) | the count's low four bits (`as u8 & 0xF`) | – | – | – |
 | C10 | `func_80800124_chfactorylinkgrill`, `func_80800150_…` (switch) | as U1 | `bind_linked` (0x1D9, deactivates; 7 → 0x3FA) | none | – | – | – | – | as C1 |
 | C11 | `func_808001B0_chfactorylinkgrill` (grate first update) | the door block | 5a-1 `door::make_yaw(-90.0, options 0, flag 0x1D9)`, `set_move_time(1.5)`, `use_sound_preset(2)` | as 5a-1's C3, C7 | the angle and time are the code's float bits | – | – | – | – |
@@ -56,7 +56,8 @@ empty hook).
   `pad_yaw: f32` (word 3), `switch: Switch` (words 4..7); `Embeds<Switch>`.
 - **T2 `CrusherWalls`** (local block): `open_position: Vec3` (words 0..2),
   word 3 unused (zero), `closed_position: Vec3` (words 4..6), `blend: f32`
-  (word 7).
+  (word 7). The type stays private to `wall_crusher` (P2-16): 5d-1's EMP
+  controller reaches `blend` and the state number only through F29.
 - **T3 `CrusherBox`** (data block 0, 28 bytes): `min_offset: Vec3`,
   `max_offset: Vec3`, `player_crushed: bool` (word 6; writers 0 and 1).
 - **Actor fields (R-view):** `partner` (+0x3C, Q-5-5) of the crusher pair;
@@ -75,14 +76,19 @@ empty hook).
 - **T4 `ShockPadSwitchParams { flag: GameFlag, shot: i32 }`** (N-4), two
   `const`s `CASTLE`, `WITCHYWORLD`.
 - Bundles (K3): `SwitchSetsWorld` = U1's `SwitchWorld` + `CameraWorld +
-  CutsceneWorld + EffectsDemand + ContentCalls + TalkWorld + SoundWorld`;
+  CutsceneWorld + EffectsDemand + ContentCalls + TalkWorld + SoundWorld`
+  + 5d-1's `TannoyWorld` (P1-07: the crusher's switch calls `announce`);
   `CrusherWorld` = that + `CameraWorld + PlayerQueries`.
 - Messages used (names of their owners): `AFTER_LOOP` (0x3D),
-  `CUTSCENE_STEP` (0x49), `SHOT` (0x40), `SHOT_END` (0xB), `ACTIVATED`.
-  **Added** (no plan names them; working names by the receiver's use,
-  Q-5a2-5): 0x0C `DEFER_QUERY` (the receiver defers its loop message and
-  replies 3), 0x0F `REMOVE` (the receiver deletes itself), 0xB9 / 0xBA
-  `CRUSHER_CAUGHT` / `CRUSHER_RELEASED` (sent to actor 0x3EE).
+  `MAP_LOADED` (0x49, 4a group 2's; P1-02), `SHOT` (0x40), `SHOT_END`
+  (0xB), `ACTIVATED`. **Added** (P1-01, P1-03): 0x0C and 0x0F carry
+  other meanings elsewhere, so they are **module constants** of their
+  receivers: `flight_pad_switch::messages::DEFER_QUERY` (0x0C: the
+  receiver defers its loop message and replies 3) and
+  `link_grills::messages::REMOVE` (0x0F: the receiver deletes itself;
+  0x0F's global name is 4d L5's `SKELETON_EXPLODED`); 0xB9 / 0xBA
+  `CRUSHER_CAUGHT` / `CRUSHER_RELEASED` (one sender, the crusher; sent to
+  actor 0x3EE) go into stage F's `Message`.
 - Message hooks of the members that call U1 last reply with U1's result.
 
 ## 5. Functions
@@ -117,9 +123,11 @@ empty hook).
 | F26 | `func_808008B8_…` | `place(world, actor, blend: f32)` | private | C19 | preferred |
 | F27 | `func_808008F0_…` | `keep_player_between(world, actor)` | private | C20 | preferred |
 | F28 | `func_80800984_…`, `func_808009BC_…` | `switch::first_update`, `switch::on_message` | hooks | C21 | fixed |
+| F29 | – (5d-1's EMP controller, P2-16) | `wall_crusher::crusher_blend(world, crusher: ActorIndex) -> f32`, `set_crusher_blend(world, crusher, blend: f32)` (local word 7), `set_crusher_state(world, crusher, state: AnimationIndex)` (the actor's state number, as the controller's C stores it) | pub (5d-1 U3) | C13's fields | fixed |
 
 Counting: F1 3, F2 2, F3 3, F4 3, F5 2, F6 3, F7 2, F8 2, F9 2, F10 2,
-F11 2, F12 1, F13 2, F14 3, F15 3, F16 2, F17 2, F18 to F27 10, F28 2: 51.
+F11 2, F12 1, F13 2, F14 3, F15 3, F16 2, F17 2, F18 to F27 10, F28 2: 51
+(F29 has no original).
 
 ## 6. The cut
 
@@ -188,11 +196,18 @@ flight pad.
   the stations' two) become one-line calls when ported; (b) they stay as
   planned. Recommendation (a), provisional: the coordinator checks each
   against F23's order (send, shot, library).
+  **Answered (2026-12-12, P1-16):** (a), with U1 T4's field
+  `library_on_press: bool` (false for 5a-1's slab switch, 5d-4's HFP
+  bridge switch and 5d-1's trash compactor switch); switches that do
+  more than N-3 (5d-3's five, 5d-1's two) keep own hooks that call U1's
+  steps.
 - **Q-5a2-4 (P2-168, the descriptor's word 15).** The grille's and the dino
   switch's descriptors hold a text symbol (`_bsbtrot_entrypoint_10`,
   `_8`) where others hold a word with the top bit set; footwear holds
   `func_80104410`. Recommendation: the word is the descriptor's flag word,
   a value: the adapter reads it as a word, the spec does not call it.
+  **Settled (2026-12-12, P3-10):** covered by W4 P2-168: the descriptor
+  owners decide the slot; the word stays the flag word, a value.
 - **Q-5a2-5 (message names).** 0x0C, 0x0F, 0xB9, 0xBA (above) and the
   ones of U3 to U8 have no name in any plan; working names by the
   receiver's use. The whole list: 0x0C `DEFER_QUERY`, 0x0F `REMOVE`,
@@ -204,9 +219,20 @@ flight pad.
   and 0x1F `PRE_DRAW`, which 5a-5 calls `AMMO_HINT` (one name is needed:
   every kind here answers 0x1F with its pre-draw). Recommendation: the
   coordinator merges them with the other groups' lists.
+  **Answered (2026-12-12, P1-03):** by P1-01's rule: global in stage F's
+  `Message`: 0x99, 0x39, 0x4B, 0x4C, 0x1A, 0x16, 0x17, 0xB9, 0xBA (one
+  meaning each); 0x1F is 4a group 1's `PRE_DRAW`, 0x20 4d L4's
+  `OPTION_EVENT`, 0x90 4d L5's `EXPLODED` (the move pads and Area 51's
+  gate read the reply marker as the exploder: the same meaning, so no
+  `SHATTER`); module constants: `flight_pad_switch::messages::DEFER_QUERY`
+  (0x0C), `link_grills::messages::REMOVE` (0x0F),
+  `mumbo_pad::messages::{MUMBO_CAST, MUMBO_PAD_FREE}` (0x0A, 0xBB; 5d-2's
+  power huts import `MUMBO_CAST`).
 - **Q-5a2-6 (names the code does not give).** The three drawbridge
   switches: `bridge_switch_a`, `bridge_switch_b`, `relay_switch`; the
   author may know the objects.
+  **Answered (2026-12-12, P2-22):** the provisional names stay; the
+  author renames them at will.
 
 ## 12. Checks
 

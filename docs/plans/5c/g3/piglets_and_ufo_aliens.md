@@ -31,7 +31,7 @@ dancer's two antenna lights are +0x79 bits 7..4 (left) and `kind_value`
 | C2 | `80800024` (first update) | local section | `section_of()` (called without the actor [D]) → section; `probe_section_floor(own, section, true)` | `int` without `return` [D] | – | – | – |
 | C3 | `80800058` (0x3A3 update) | morph, +0x77 bits 3..0, return state, timer | `animation_of` some: `animation_id` = 0x2B9 → t := `timer`; morph := `sin_degrees(remap_clamped(t, 0.75, 0.99, 0, 180))`; bits := 2 for 0.33 < t < 0.52, else 1; other animation → bits 1, morph 0. `push_out_of_sphere(main, position, 60, 60)` (`func_8008FB58`). **1** return := 1; `approach_by_form(own, position, rules[0], waiting texts)` (5 rows, result unread); C12. **2** C12. **3** C12; `step_timer_or_expire(timer)` → `end_cutscene`. **4**, **5** return := state; approach with the clean-only / warm-only texts (4 rows); C12. **6** C10; C11(0.55) | – | – | – | – |
 | C4 | `80800290` (0x3A4 update) | return state | push as C3. **1**, **4**, **5** as C3 with row 1 and C13; **2** C13; **6** C9, C10, C11(0.9). No state 3 arm | – | – | – | – |
-| C5 | `808003DC` (message) | – | `DIALOG_ENDED` → C8(low half). `LINE_REQUEST` (0x0C) → cleaned and warmed → `say(own, 0x1022, 6, position, 0xA0)`; cleaned only → 0x1021; else 0x1020; → 3. `PRE_DRAW` → `apply_morph(model's target, vertices_with(own, model), count, 1, [morph, morph])` (`_dbmorph_entrypoint_3`, `func_800B2768`, `func_80103CB8`, `func_800B2840`); `standard_pre_draw`. `CUTSCENE_STEP`: not 0x3A3 → 0; cleaning cutscene runs → `start_node_camera(own, None, 0x1F, 0x2830)`; warming → `(own, None, 0x2A, 0x2830)`; neither → 0. `ACTIVATED` → C7. `DIALOG_CAMERA` → `set_shot_scaled(framing[kind], scale)`. Others 0; handled 1 | the argument's two halves (`PK2`) | – | – | 0x3A4's `PRE_DRAW` arm: its standard draw sends none |
+| C5 | `808003DC` (message) | – | `DIALOG_ENDED` → C8(low half). `LINE_REQUEST` (0x0C) → cleaned and warmed → `say(own, 0x1022, 6, position, 0xA0)`; cleaned only → 0x1021; else 0x1020; → 3. `PRE_DRAW` → `apply_morph(model's target, vertices_with(own, model), count, 1, [morph, morph])` (`_dbmorph_entrypoint_3`, `func_800B2768`, `func_80103CB8`, `func_800B2840`); `standard_pre_draw`. `MAP_LOADED`: not 0x3A3 → 0; cleaning cutscene runs → `start_node_camera(own, None, 0x1F, 0x2830)`; warming → `(own, None, 0x2A, 0x2830)`; neither → 0. `ACTIVATED` → C7. `DIALOG_CAMERA` → `set_shot_scaled(framing[kind], scale)`. Others 0; handled 1 | the argument's two halves (`PK2`) | – | – | 0x3A4's `PRE_DRAW` arm: its standard draw sends none |
 | C6 | `80800618` (credits) | state, position | `play_animation(6)`; position := `credits_point[kind]` (`vec3::copy`); 0x3A4: `set_smooth_transition(false)`, `set_looping(false)`. Not ending → `offset_along_yaw(position, random_f32_in(0, 359), random_f32_in(0, 200))` (**two draws**, §9); `sync_marker` | K&R | – | – | – |
 | C7 | `808006F8` (activated) | flags | ending → C6. Else cleaning or warming cutscene runs → clear `POOL_CUE_A`, `POOL_CUE_B`. Else cleaned only → `play_animation(4)`; warmed only → 5; both → C6 | K&R | – | – | – |
 | C8 | `808007F0` (dialog ended) | timer, state | 0x1020, 0x1021 → `release_pod_camera`, `end_cutscene`. 0x1022 → `collect_jiggy(0x22, 1, 0)`, timer := 4.5, `play_animation(3)`. Others → `play_animation(return state)` | K&R; the third parameter unread | – | – | – |
@@ -122,14 +122,16 @@ The other parts: `poolkids.c`'s pool (6) is 5d-3's
 N1, shared by the parts of the two TUs (5d-3 and 5a-4 plan against
 these, Q-5c3-6): `piglets::shared::POOL_CLEANED` 0x166,
 `POOL_WARMED` 0x167, `POOL_CUE_A` 0x168, `POOL_CUE_B` 0x1CE (cleared
-here, set elsewhere; provisional), `CLEANING_CUTSCENE` 0x2A,
+here, set elsewhere; kept, the author may rename: P2-22), `CLEANING_CUTSCENE` 0x2A,
 `WARMING_CUTSCENE` 0x29 (the pool fades its toxic / cold layer in
 them); `ufo_aliens::shared::CONTROLLER` 0x1C5, `UFO_POWERED` 0x9F0,
 `ALIEN_A` 0x1C3, `ALIEN_B` 0x1C6, `DANCER` 0x1C7;
 `ufo_aliens::controller_marker`; the controller's power as its local
-word 3 (`UfoPowerView`). N2 states (§4). N3 `LINE_REQUEST` 0x0C
-(P, per receiver: 5a-2's `DEFER_QUERY`, Q-5c3-7). N4 the piglet kinds
-as `PIGLET_A` 0x3A3 / `PIGLET_B` 0x3A4 (P, Q-5c3-2); jiggy 0x22; 0x3A3's
+word 3 (`UfoPowerView`; P2-23). N2 states (§4). N3
+`piglets::messages::LINE_REQUEST` 0x0C (a module constant of the
+receiver, the sender being outside the group: P1-01; 5a-2's
+`DEFER_QUERY` is its own). N4 the piglet kinds as `PIGLET_A` 0x3A3 /
+`PIGLET_B` 0x3A4 (kept, P2-22); jiggy 0x22; 0x3A3's
 animation 0x2B9 (its dive, the morph's window).
 
 ## 9. For the specification and the adapter
@@ -142,7 +144,9 @@ animation 0x2B9 (its dive, the morph's window).
   does for the same call.
 - C21's brightness is a float-to-int stop point (the power stays in
   0..1: the controller's ramp clamps at its target).
-- C3's `+0x77` bits 3..0 need a view (Q-5c3-8).
+- C3's `+0x77` bits 3..0: 4a's neutral accessor by position
+  (`bits_3_0_at_77`), the piglet's draw mode its private view (P1-17,
+  Q-5c3-8).
 
 ## 10. Considered and rejected
 
@@ -166,9 +170,18 @@ animation 0x2B9 (its dive, the morph's window).
   controller's update passes its own marker): 5d-3 gives one read view
   (`UfoPowerView::controller_power`, recommended) rather than each
   reader casting its block. (b) Move `func_8080078C` to 5d-3.
+  **Settled (2026-12-12, P3-07):** answered by Q-5d3-2 (P2-23): (a) as
+  planned, `controller_marker` stays here (`pub`), `generator_powered`
+  is 5d-3's, the power read through `controller_power` and `power_level`.
 - Q-5c3-7: 0x0C `LINE_REQUEST` per receiver.
+  **Answered (2026-12-12, P1-01):** `piglets::messages::LINE_REQUEST`, a
+  module constant (`skivvy.md` §11).
 - Q-5c3-8: the `+0x77` bits 3..0 view (C3).
+  **Answered (2026-12-12, P1-17):** 4a's neutral accessor by position,
+  the piglet's private view (§9).
 - Q-5c3-2: the piglet and alien kind names, the pool flags.
+  **Answered (2026-12-12, P2-22):** the provisional names are kept; the
+  author renames at will.
 - Provisional names (§0.6): `func_800C4104` (`play_sound_at`),
   `func_8008FB58` (`push_out_of_sphere`), `_dbmorph_entrypoint_3`
   (`apply_morph`), `func_800B2768`, `func_800B2840`.

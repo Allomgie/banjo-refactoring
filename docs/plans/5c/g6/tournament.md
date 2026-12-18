@@ -195,7 +195,7 @@ then F-T7 to F-T12.
 | Original | Name |
 |---|---|
 | `RankData.zoom`, `.slot`, +0x20, `.unk24`, +0x26 | `panels`, `lines`, `caption`, `leaders`, `fanfare_played` |
-| `unk6C_0`, `unk64_19`, `unk64_20` | `panel_count`, `awards_given`, `points_shown` |
+| `unk6C_0`, `unk64_19`, `unk64_20` | `panel_count`, `awards_given`, `points_shown` (private views over `kind_value`, `kind_latch_2`, `kind_latch`; Q-5c6-7) |
 | `RankEntry.id`, `.score`, `.rank` | the line's numbers: player, score, award (`LineKey`) |
 | messages 0x22, 0x23 | `Message` constants `OPEN_PANEL` (sent to the board with a panel's index) and `BOARD_DONE` (to the game select; its owner's name holds if it has one) |
 | states 1 to 6 | `OPENING`, `ROUND_SCORES`, `CLOSING`, `REOPENING`, `POINTS`, `LEAVING` |

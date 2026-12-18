@@ -7,6 +7,14 @@
 > `nicecavemen.c`, `nicecavemenguard.c`, `poolkids.c` whole, `tiptup.c`).
 > **Done: all seven units, §0 and the group report (last section).**
 > Nothing of the scope is left.
+> - **Answers applied (2026-12-12):** all 10 ids of the group (Q-5c3-1 to
+>   Q-5c3-10; `QUESTIONS_W5.md` P1-01, P1-04, P1-17, P2-05, P2-22, P2-24,
+>   P2-29, P2-34, P3-07), with P1-02, P1-03, P1-24 and P2-25 where they
+>   touch the group's rows; each id has its `Answered` or `Settled` line in
+>   the unit's §11, the body says the decision; the scratch crate follows.
+>   Open: none of the group's; the wave-4 sides (4a's flag table and
+>   blocks, 4c's interrupt table, the mapping's move) are the owners'
+>   changes (`APPLY_C.md` §4).
 
 ## 0. The group (5c-3, families II and groups)
 
@@ -50,15 +58,20 @@ stand-ins for other owners (each marked with its owner).
 - Per-kind expression helpers stay per kind (N-12 is not widened across
   groups; see `oogle_boogles.md` §10).
 
-### 0.3 Views the group reads (placeholders where none exists)
+### 0.3 Views the group reads
+
+P1-17 (Q-5c3-8): one neutral accessor per field or bit range, named by
+position, in 4a's flag table (wave-4 change: part A's work item); each
+kind wraps a private view named by its use. The accessor names below
+spell the position; 4a's table's spelling wins.
 
 | View | Used by | Owner | Status |
 |---|---|---|---|
 | `kind_value` (ids bits 8..0) | Bottles' shot phase, Bovina's phase, the dancer's right light | 4a g2 | exists |
 | `placement_value()` (behaviour bits 15..7) | caveman variants, Bovina's fly count | 4a g2 | exists |
-| behaviour bit 30 / bit 29 | Bovina (30), Unga Bungas (29) | 5-0 / 4a g2 | 29 placeholder (Q-5c3-8) |
-| marker halfword +0x18 bit 0 | the fire pit's hitter | 4a g2 | placeholder `asks_drop_light()` (Q-5c3-8) |
-| +0x77 bits 3..0 | the piglet 0x3A3's draw mode | 4a g1 | placeholder (Q-5c3-8) |
+| behaviour bit 30 / bit 29 | Bovina (30), Unga Bungas (29) | 4a's flag table (P1-17) | bit 30 `kind_behaviour_bit` (5c-5 D3); bit 29 the neutral accessor `kind_behaviour_bit_29` |
+| marker halfword +0x18 bit 0 | the fire pit's hitter | 4a's flag table (P1-17) | the marker's neutral accessor `marker_bit_0_at_18`; the fire pit's private view `asks_drop_light()` |
+| +0x77 bits 3..0 | the piglet 0x3A3's draw mode | 4a's flag table (P1-17) | the neutral accessor `bits_3_0_at_77`; the piglet's private view (its draw mode) |
 | +0x79 bits 7..4 | the dancer's left light | 4a g2 (Q-5a2-8's list) | as 5a-4 |
 | `partner` (+0x3C) | the flies (Bovina), the aliens (the controller) | Q-5-5 | exists |
 | `territory_group()`, `territory_volume()` | the flies | 4a g3 | exists |
@@ -69,15 +82,20 @@ N1.
 
 ### 0.4 Messages and interrupts the group names
 
+P1-01 (Q-5c3-7): a number with more than one meaning is a module
+constant of the module that defines the meaning (the sending module if
+it is in wave 5, else the receiver's); P1-03 lists 0x0C, 0x11 and 0x21 as
+"mod each".
+
 | Id | Name | Sender → receiver | Status |
 |---|---|---|---|
-| 0x0C | `LINE_REQUEST` | → piglets | P, per receiver (5a-2: `DEFER_QUERY`; Q-5c3-7) |
-| 0x11 | `FLY_NEAR` | fly → Bovina | P, per receiver (Q-5c3-7) |
-| 0x21 | `CLOTHING_COMMAND` | Skivvy → clothing | P, per receiver (5c-1: `MOVE_TABLE`; Q-5c3-7) |
-| 0x2C | `OWNER_GONE` | → clothing | 4d T3's name |
-| 0x92 | `DROP_LIGHT` | fire pit → the hitter | 4c g6's name |
+| 0x0C | `piglets::messages::LINE_REQUEST` | → piglets (sender outside the group) | module constant of the receiver (P1-01, P1-03; 5a-2's `DEFER_QUERY` is its own) |
+| 0x11 | `bovina::messages::FLY_NEAR` | fly (`bovina::flies`) → Bovina | module constant of the sending module (P1-01, P1-03) |
+| 0x21 | `skivvy::messages::CLOTHING_COMMAND` | Skivvy → clothing | module constant of the sending module (P1-01, P1-03; 5c-1's `jamjars::messages::MOVE_TABLE` is its own) |
+| 0x2C | `OWNER_GONE` | → clothing | 4d T3's name (global, P1-03) |
+| 0x92 | `fire::IGNITED_BY` (the port's `subsystems::effects::fire`: the message that tells the source of a fire that it set another actor alight; round-2 decision D3; `DROP_LIGHT` is 4c g6's flag bit `EggFlags::DROP_LIGHT`, not the message) | fire pit → the hitter | the port's (W4) |
 | 0x1B, 0x1D, 0x1E | `LARGE_ROAR`, `SMALL_ROAR_SHORT`, `_LONG` | T-rex → cave guard | 4d T3's names (with the attack kinds `TREX_LARGE_ROAR` 0x17, `TREX_SMALL_ROAR` 0x18) |
-| interrupt 0x53 | `HATCH_REQUEST` | egg → player | P (5c-2: `INTERRUPT_LIFT`; Q-5c3-5) |
+| interrupt 0x53 | `INTERRUPT_LIFT` | egg → player | one name in 4c's interrupt table by the player's reaction, provisional (P2-29, Q-5c3-5; wave-4 change: part A's work item) |
 | interrupt 0x65 | `WASH_WORKER` | → player | 4d T1's name |
 | interrupt 0x7E | `CAVE_GUARD_PRESENT` | guard → player | P |
 | interrupt 0x93 | `WARM_UP_SHOT` | caveman → player | P |
@@ -85,16 +103,20 @@ N1.
 
 The framework's messages (`DIALOG_ENDED`, `DIALOG_STEP`, `DIALOG_CAMERA`,
 `DIALOG_SHOT`, `SHOT_END`, `SHOT`, `PRE_DRAW`, `ACTIVATED`,
-`CUTSCENE_STEP`, `AFTER_LOOP`, `RESOURCES_ACQUIRED`/`_RELEASED`) are
+`MAP_LOADED`, `AFTER_LOOP`, `RESOURCES_ACQUIRED`/`_RELEASED`) are
 5-0's and 4a's names.
 
 ### 0.5 The dialog-shot copies (5c-5's `dialog_shot`, 5c-2's speaker)
 
+P1-04: one R-param helper; F-S3 gains `speaker: Option<MarkerId>`, F-S4
+gains `after: ShotPhase` (Q-5c3-1 (a)); Bottles' family's focus stays a
+copy (Q-5c3-9 (a)).
+
 | Unit | Phase kept in | Pod owner | Merged into F-S… | Differences |
 |---|---|---|---|---|
-| Oogle Boogles | local +0x18 | 0x13 | S1, S2, S3, S5 | no phase-3 arm; no speaker; extra unread arguments [D] |
-| Bottles' family | `kind_value` | 0x18 | S1, S3, S5 | own F-S2 (scale ×3 for 0x43B, direction to the player for 0x43C; Q-5c3-9) |
-| Tiptup | local +0x2C | 0x16 | S1..S5 | Jolly-like, phase-3 arms; F-S4 stores `HELD` (Q-5c3-1) |
+| Oogle Boogles | local +0x18 | 0x13 | S1, S2, S3, S5 | no phase-3 arm; F-S3 with `speaker: None`; extra unread arguments [D] |
+| Bottles' family | `kind_value` | 0x18 | S1, S3, S5 | own F-S2 (scale ×3 for 0x43B, direction to the player for 0x43C; P1-04, Q-5c3-9 (a)) |
+| Tiptup | local +0x2C | 0x16 | S1..S5 | Jolly-like, phase-3 arms; F-S4 with `after: HELD` (P1-04, Q-5c3-1 (a)) |
 | Bovina | `kind_value` | 8 | S1, S2, S3 | no phase-3 arm; F-S3 with an explicit speaker (5c-2's extension); no F-S5 |
 
 Skivvy, the Unga Bungas, the piglets and the aliens have no copy.
@@ -109,9 +131,10 @@ until the owner takes it (owner in brackets):
   walk-to), `func_8008FB58` (`push_out_of_sphere`).
 - 4a g1/g3: `func_80102EC8`, `func_80102D4C`, `func_80102B6C` (the
   flies), `func_8010105C` / `func_80101068` (`set_float`, `float` of the
-  message replies; Q-5c3-10), `_suexpression_entrypoint_18`
-  (`hold_look`; Q-5c3-10), `_subaddiedialog_entrypoint_7` (as 5a-4's
-  Q-5a4-13).
+  message replies) and `_suexpression_entrypoint_18` (`hold_look`): these
+  names go into 4a's blocks as (P) (P2-24, Q-5c3-10; wave-4 change: part
+  A's work item), `_subaddiedialog_entrypoint_7` (as 5a-4's Q-5a4-13,
+  likewise P2-24).
 - 4b: `func_800C07F4` (`dialog_closing`), `func_800CC63C`
   (`territory_node`), `func_800CC338` (`territory_point_at`),
   `func_800CD08C`, `func_800C4104` (`play_sound_at`).
@@ -135,6 +158,10 @@ until the owner takes it (owner in brackets):
 | Q-5c3-8 | 4a g1/g2 | views for behaviour bit 29, marker +0x18 bit 0, +0x77 bits 3..0 | units 1, 2, 7 |
 | Q-5c3-9 | 5c-5 F-S2 | Bottles' family keeps its own F-S2 | `bottles_family.md` |
 | Q-5c3-10 | 4a g1 | names of the message replies' float pair and `_suexpression_18` | `skivvy.md` |
+
+All ten are answered (2026-12-12): P1-04 (1, 9), P2-22 (2), P2-34 (3),
+P2-05 (4), P2-29 (5, against the planner), P3-07 (6), P1-01 (7), P1-17
+(8), P2-24 (10); each unit's §11 has the line.
 
 ## 1. Summary
 
@@ -165,7 +192,7 @@ expression (4a g1).
 | C6 | `80800624` (pre-draw) | block palette | `standard_pre_draw`; b := `actor_id()` = 0x42C; dance := animation id 0x2D5 or 0x2D6; `set_model_part(3, b)` (a third, unread argument: dance [D]); `(4, b)`; `(5, dance)`; `(7, variant − 0x31)`; `(8, variant − 0x31)`; fading → alpha := `truncate_to_i32(remap(timer, 0, duration, 0, 255))` (§6.1 stop point); else alpha := (to = 0x7E7 ? 0 : 255); `set_fade_colour(alpha, 255)`; `upload_palette(block palette, model)` | K&R | – | – | – |
 | C7 | `8080077C` (dialog ended) | block exchange, state | **0x17D5, 0x1803**: answer > 0 → `start_track(0xE)`, C8(fire ? 6 : 5), `item_exchange_set(exchange, wanted, −1, 1)`, `item_exchange_start`; else `say(0x17D6, 0xF, …)`. **0x17D7**: C9 false → C18; C8(fire ? 12 : 9). **0x17D8**: C19(1, 0x30); `spawn_collectible(jiggy 0x2D, None, 1, None)`. **0x17FD, 0x1811**: C18; C8(12). **Else**: roles over the four text tables (`role_of_dialog`, counts 7, 7, 7, 4): cold or warm table's role `is_for_own_form` → C21 → `say(C14(), 0x4E, …)`; else `set_dialog_camera_shot(100, 0)`, `current_dialog()` (result unused), C18, C8(fire ? 10 : 1). Fed table → C18, C8(9). Done table → C9 false → C18; C8(12). None → C18, C8(the C2 choice without the ending) | K&R; the wanted item passed as a word (none: 0) | – | – | – |
 | C8 | `80800AB8` (set state) | state | **7**: –. **11**: `has_animation_entry(0xB)` false → state 12, then as 12. **12**: C10. **8**: node by variant (0x10 / 0xC / 9; other variants 0); C19(node, 0x28) (a fourth, unread argument: the state [D]); `set_input_frozen_of(main, true)`; `start_palette_fade(block palette, 0x7E7, 3.0)` [D: the float passed as its bits] true → `emit_particles(position, None, 1.0, 1, sparkle)`. Then `play_animation(state)` | K&R `int` without `return` (§6.5: nothing) | – | – | – |
-| C9 | `80800BF8` | – | `is_collected(jiggy 0x2D)` → false; else `count_set_flags(0x16C, 3)` = 3 and `count_set_flags(0x324, 3)` = 3 (both evaluated) | – | – | – | – |
+| C9 | `80800BF8` | – | `is_spawned(jiggy 0x2D)` → false; else `count_set_flags(0x16C, 3)` = 3 and `count_set_flags(0x324, 3)` = 3 (both evaluated) | – | – | – | – |
 | C10 | `80800C6C` | state | C9 (called without its argument [D]) → `play_animation(4)`, `say(0x17D8, 0xE, position, 0xA2)`, true; else false | – | – | – | – |
 | C11 | `80800CC8` (animation effects) | – | by animation id: **0x2CD** `has_passed(0.7)` → `drawn_point(bone 4)` some → particle script at a point 50 behind (yaw) and 30 up; `play_one_shot`; loop on. **0x2CF** `first_passed(marks)` and `chance(0.4)` (**one draw**, only when a mark passed) and `drawn_point(bone 5)` → `emit_particles(…, 3)`; loop := timer > 0.4. **0x2CE** `play_one_shot_at_any` (the row copied to the stack); loop := timer < 0.6. **0x2D0..0x2D2** three `play_pooled_sound(4, sounds-3D bit, position, row)` at a mark list, at 0.83, at 0.08. **0x2D6** two `play_one_shot` at 0.05 and 0.16 (audioquick 3). **0x2D4**, **0x2D3** one `play_one_shot_at_any`. **0x2E2** one at any; at 0.3 (bone 4) or 0.84 (bone 6) → `drawn_point` → `emit_particles` with `random_int_in(4, 8)` (**one draw**) at a point 20 behind (yaw − 30), 30 down. **0x2E1** one at any; one at 0.3. Then `update_loop_sound(position, loop, row)` | the ROM rows by symbol (T4) | animation ids listed | – | – |
 | C12 | `80801200` | block palette | fire set or ending → 0x7E7, else 0x7E6; `load_palette` | K&R | – | – | – |
@@ -175,7 +202,7 @@ expression (4a g1).
 | C16 | `80801580` (can hand food) | – | `has_transformation_in(main, 0x201)`, `player_within_circle(position, 300)`, then item 0x3CA or 0x3CB held | – | – | – | – |
 | C17..C20 | `808013D0`, `80801428`, `80801464`, `80801508` | local shot | 5c-5's F-S5, F-S1, F-S2, F-S3 (§0.5): owner 0x13, no phase-3 arm in F-S2, no speaker in F-S3 (`main_enter_pod` with a fourth, unread argument; `main_start_node_camera` likewise [D]); F-S1's leave call with an unread second argument [D] | K&R `int` without `return` (C18..C20: nothing) | – | – | – |
 | C21 | `80801604` (pit first update) | local lit flag | variant 0x32, 0x33 → `chfirefx::set_up(1.2, 50, 15, 13)`, lit flag := variant + 0x2F2; 0x34 → `(1.5, 100, 20, 5)`, lit flag 0x326, `set_scale(1.0)` [D: floats as bits]; lit or ending → `set_collidable(false)`, `start_animation(2)` | other variants: flag 0 | – | – | – |
-| C22 | `808016E8` (pit message) | flag | `SHOT`: the hitter's marker halfword +0x18 bit 0 → `send_to_marker(hitter, DROP_LIGHT, 0)`; `set_collidable(false)`, `start_animation(2)`, `set_progress_flag(lit)`, `start_track_if_free(0xE)`; 1. Others → `chfirefx::on_message(event, argument)` | the argument as a marker | – | – | – |
+| C22 | `808016E8` (pit message) | flag | `SHOT`: the hitter's marker halfword +0x18 bit 0 → `send_to_marker(hitter, fire::IGNITED_BY, 0)` (D3; the bit is the hitter's burning bit); `set_collidable(false)`, `start_animation(2)`, `set_progress_flag(lit)`, `start_track_if_free(0xE)`; 1. Others → `chfirefx::on_message(event, argument)` | the argument as a marker | – | – | – |
 | C23 | `chnicecavemenguard_entrypoint_0` | – | – | descriptor | – | registry row | – |
 | C24 | `8080000C` (guard first update) | local | ending → `play_animation(6)`; else flag 0x186 → `mark_for_deletion`, return; `set_scale(scale × 1.25)`; block point := position moved 150 along yaw + 180; `set_path_speed(400)`; `set_snap_to_floor` | K&R | – | – | – |
 | C25 | `808000D4` (guard update) | state | `send_interrupt(main, CAVE_GUARD_PRESENT)`; expression present → update. **1** blocking; C30; not in forms 0x60000 → `approach_by_form(texts, 5)`. **2** blocking; C30. **3** blocking; C31; stopped → `stop_loop_sound`, `say(0x17E7, 7, position, 0x96)`, `play_animation(2)`. **4** C32; stopped → `say(0x17E8, 4, …)`, `play_animation(5)`. **5** C33; `follow_path_to_end`; `push_out_of_sphere(main, position, 80, 100)`; `at_path_end` → set flag 0x186, `release_pod_camera`, `set_input_frozen_of(main, false)`. **6** C31. Then state (re-read) ≠ 5 → `deflect_cylinder(position, 100, 180, 0xA)` & 2 → D-deflect(9, position); blocking and `push_out_of_box(block point, rotation, low, high, 2)` & 2 → D-deflect(9, position) | – | – | – | – |
@@ -211,7 +238,8 @@ rows as `CavemanEffects` by symbol), `fire_pit::FirePitLocal` (lit flag
 at +0x28), `guard::states` (BLOCKING 1, TALKING 2, STARTLED 3, SCARED 4,
 LEAVING 5, CREDITS 6), `guard::GuardLocal { block_point }`,
 `guard::GuardData` (rules, texts, box, `StartleSounds`), constants
-`CAVEMAN_SHOT` (owner 0x13), `DROP_LIGHT`, `CAVE_GUARD_PRESENT`.
+`CAVEMAN_SHOT` (owner 0x13), `CAVE_GUARD_PRESENT` (0x92 is the port's
+`fire::IGNITED_BY`, imported, D3).
 
 ## 5. Functions (ids F)
 
@@ -275,9 +303,10 @@ in `Content::npc`. 1,299 lines of C.
 
 N1 flags: fire pits lit 0x324..0x326 (`TDL_FIRE_PIT_LIT`), cavemen fed
 0x16C..0x16E (`TDL_OOGLE_FED`), guard gone 0x186 (`TDL_CAVE_GUARD_GONE`).
-N2 items: 0x3CA, 0x3CB (`TDL_FOOD_A`, `_B`, provisional), jiggy 0x2D.
-N3 palettes 0x7E6 (cold), 0x7E7 (warm). N4 messages: `DROP_LIGHT`
-(0x92, 4c g6), `LARGE_ROAR`, `SMALL_ROAR_SHORT`, `_LONG` (4d T3).
+N2 items: 0x3CA, 0x3CB (`TDL_FOOD_A`, `_B`; kept, the author may rename:
+P2-22), jiggy 0x2D.
+N3 palettes 0x7E6 (cold), 0x7E7 (warm). N4 messages: `fire::IGNITED_BY`
+(0x92, the port's `effects::fire`; D3), `LARGE_ROAR`, `SMALL_ROAR_SHORT`, `_LONG` (4d T3).
 N5 interrupts: 0x93 (`WARM_UP_SHOT`, provisional, the caveman to the
 player), `CAVE_GUARD_PRESENT` 0x7E. Forms 0x201, 0x400, 0x60000 as
 4c's `TransformationMask` constants.
@@ -299,17 +328,27 @@ player), `CAVE_GUARD_PRESENT` 0x7E. Forms 0x201, 0x400, 0x60000 as
   range 800 against 60/20, 1000). Kept per kind: a family helper of
   another group is no shared owner; recorded for the group report.
 - One update for guard and cavemen: no shared shape.
+- 0x92 as 4c g6's `DROP_LIGHT` (P1-03's row): that is the eggs' flag
+  bit; the message is the port's `fire::IGNITED_BY` (round-2 decision D3).
 
 ## 11. Open questions
 
 - **Q-5c3-2** (names, N2): the three caveman kinds are named by their
   actor ids (`caveman_3a6`, `_42b`, `_42c`) until the author picks
   names; the mapping does not say which Oogle Boogle each is.
+  **Answered (2026-12-12, P2-22):** the provisional kind, flag and item
+  names of the group are kept; the author renames any of them at will.
 - **Q-5c3-3** (mapping): `chnicecavemen_entrypoint_3` (the fire pit's
   getter) is mapped to `oogle_boogles`; planned in `fire_pit` (K2: the
   getter goes with its kind). (a) move it (recommended); (b) keep it.
+  **Answered (2026-12-12, P2-34):** (a): the getter moves to `fire_pit`
+  (mapping row move, P4-05: part A's work item).
 - **Q-5c3-8** (L1): the hitter marker's halfword +0x18 bit 0 (C22) has
   no view; placeholder `Marker::asks_drop_light()` (owner 4a g2).
+  **Answered (2026-12-12, P1-17):** neutral accessors named by position
+  in 4a's flag table for the marker's +0x18 bit 0, behaviour bit 29 and
+  +0x77 bits 3..0; `asks_drop_light()` and the other kinds' names are
+  private views over them (§0.3).
 
 ## 12. Checks
 
@@ -342,7 +381,7 @@ Open questions per unit (one line each; §0.7 has the index):
 
 - Unit 1: Q-5c3-2 the three caveman kinds' names; Q-5c3-3 the fire
   pit's getter belongs to `fire_pit`; Q-5c3-8 the hitter marker's
-  +0x18 bit 0 view.
+  +0x18 bit 0 view. (All answered 2026-12-12: §0.7.)
 - Unit 2: Q-5c3-4 the owner of the `i16` at the 4d block +0x436;
   Q-5c3-8 behaviour bit 29.
 - Unit 3: Q-5c3-9 Bottles' family keeps its own F-S2; Q-5c3-2 kind and

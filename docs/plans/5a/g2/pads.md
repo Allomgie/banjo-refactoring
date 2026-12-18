@@ -58,9 +58,11 @@ their message hooks); split 0; deferred 0; dropped 0.
 - **T2 `SplitUpSide { return_interrupt: InterruptId, enabled: GameFlag }`**
   (`BANJO`: 4, 0xA84; `KAZOOIE`: 5, 0xAC2).
 - Bundles: `PadsWorld` (K3).
-- Messages used: `PLAYER_ON`, `TOUCHED`, `ACTIVATED`; **added**
-  (Q-5a2-5): 0x90 `SHATTER`, 0x1A `ABILITY_LEARNED` (argument: the
-  ability), 0x16 `PARTY_SPLIT`, 0x17 `PARTY_JOINED`.
+- Messages used: `PLAYER_ON`, `TOUCHED`, `ACTIVATED`, 0x90 `EXPLODED`
+  (4d L5's: the exploder's message to its source; C1 reads the reply
+  marker as the exploder; P1-03); **added** to stage F's `Message`
+  (P1-03): 0x1A `ABILITY_LEARNED` (argument: the ability), 0x16
+  `PARTY_SPLIT`, 0x17 `PARTY_JOINED`.
 
 ## 5. Functions
 
@@ -129,6 +131,9 @@ Counting: F1 2, F2 2, F3..F7 5, F8 2, F9..F11 3, F12 2, F13 2, F14..F21
 - **One step function for both split-up pads:** the Banjo side tests two
   transformations, sends an interrupt with a value and deflects Banjo
   alone; the Kazooie side does none of that.
+- **0x90 as a message of its own (`SHATTER`):** the receivers here and
+  Area 51's gate read the exploder through the reply marker, which is
+  4d L5's `EXPLODED` (P1-03).
 - **Swappy's activity bits through `set_active`:** the C writes bit 14
   and bit 12 directly in the update and the draw; stage F's accessors on
   the word keep that.
@@ -136,6 +141,8 @@ Counting: F1 2, F2 2, F3..F7 5, F8 2, F9..F11 3, F12 2, F13 2, F14..F21
 ## 11. Open questions
 
 - Q-5a2-5 (0x90, 0x1A, 0x16, 0x17): in `switch_sets.md`.
+  **Answered (2026-12-12, P1-03):** 0x90 is 4d L5's `EXPLODED`; 0x1A,
+  0x16, 0x17 go into stage F's `Message` as named here.
 
 ## 12. Checks
 

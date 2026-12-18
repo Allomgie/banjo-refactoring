@@ -76,7 +76,8 @@ C23 (one `next_unit`).
 T1 `BubbleWarp`, T2 `BubbleElevatorData` [fixed K6]; T3
 `BubbleElevatorState`, T6 `CannonState`, T7 `CannonCamera`, T8
 `OnionState` [fixed]; T4 the bubble's `states`, T5 `messages::APPEAR`
-(7), `POD_SHOT_DONE` (11) [fixed]. The cannon's and the onion's states
+(7, a module constant, P1-01 rule 2) and 0x0B as 4a's `SHOT_END`
+(P1-03; was `POD_SHOT_DONE`) [fixed]. The cannon's and the onion's states
 are literals of `AnimationIndex` (1 to 6, 2).
 
 ## 5. Functions (ids F…)
@@ -148,8 +149,9 @@ activity radius (`KitActivityWorld`), and nothing else.
 - **N2** `KitActivityWorld::clear_activity_radius(actor, clear)` stands
   for `subaddieDll_entrypoint_4` (5-0: `kit::util`; read in the decomp:
   `clear` zeroes the activity word's radius halfword, else the kind
-  descriptor's radius is restored). Working name; the owner names it
-  (Q-5a4-10). Declared in `src/ext.rs`.
+  descriptor's radius is restored). The one name of the entry point
+  (P2-25; 4a's `kit::util`, wave-4 change: work item W-7). Declared in
+  `src/ext.rs`.
 - **N3** flags and ids as constants beside the kinds (0x299, 0x383,
   0x399, 0x504, 0x6CA, 0x6EA, 0x55D, 0x1E1, 0x40E, 0x47E, 0x637).
 
@@ -175,6 +177,8 @@ activity radius (`KitActivityWorld`), and nothing else.
   camera gets NaN coordinates (no stop: the oracle traps only on ordered
   compares with NaN, which `lerp` does not do). Recommend: keep the
   arithmetic (IEEE), no panic; the specification states it.
+  **Answered (2026-12-12, P1-13):** as planned: reproduced (IEEE), no
+  panic; the specification states it.
 - (Q-5a4-7, raised in U2, covers bit 19 here too; Q-5a4-10, raised in
   U4, names `KitActivityWorld`.)
 

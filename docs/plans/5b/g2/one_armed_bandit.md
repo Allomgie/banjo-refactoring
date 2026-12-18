@@ -38,9 +38,9 @@ the projectile's.
 | C9 | o `func_80800740`; C10, FACE | target yaw, yaw, block 1 | driven: the stick (both options), `turn_yaw`, nothing more. Else the main player's predicted point (`predicted_position`); CHASE, HOP, FLEE: on a turn frame target yaw := wrap(`yaw_towards(point)` + offset), `steer(block 1, …)` (no anchor); other states: target yaw directly; then the yaw eased (`bt_core`'s angle ease) with the clamps | – | – |
 | C10 | o `func_808008E0`; CHASE, HOP, FLEE | speed | speed := the hop curve × scale × the hop speed (driven: × the stick); C9(offset); `move_actor(DRIVEN_STEPS or HOP_STEPS)`; speed restored | – | – |
 | C11 | o `func_80800A14`; HOP | `frame_flag` | `has_passed(time)` and drawn: dust at bone 5's drawn point (`drawn_point`) | – | – |
-| C12 | o `func_80800AB8`; C5 (`AFTER_LOOP`) | – | the arm bone's drawn point (or a point above the actor); `spawn_at_point(PROJECTILE_ID, …)`; **the bandit looked up again** (K5); the aim's yaw clamped to the fire cone, the pitch clamped; `copy_lighting_options(projectile, bandit)` | – | a refused spawn: Q-5b2-12 |
-| C13 | o `func_80800D00`; C5 (`EXPLODED`) | – | the exploder's settings; its tint from the bandit's; `play_one_shot`; `rumble`; `alert` cleared; C14's slot: uncollected → `spawn_collectible(TICKET, slot, …)`; else `drops_reward` → the bouncing reward deferred (two ids, a drawn angle); `set_respawn_state(3)` else `mark_for_deletion` | **Draw:** the reward angle | – |
-| C14 | o `func_80800E78`; C13 | variant | slot := `placement_value` − the first variant; `is_collected(TICKET, slot)` | – | a variant below the first gives a negative slot (O5; planned as the C) |
+| C12 | o `func_80800AB8`; C5 (`AFTER_LOOP`) | – | the arm bone's drawn point (or a point above the actor); `spawn_at_point(PROJECTILE_ID, …)`; **the bandit looked up again** (K5); the aim's yaw clamped to the fire cone, the pitch clamped; `copy_lighting_options(projectile, bandit)` | – | a refused spawn panics "one-armed bandit: projectile spawn failed" (P1-11's answer to Q-5b2-12: the standard constructor never returns null; the porter confirms 0x35B's descriptor names it; §9's DEVIATIONS row) |
+| C13 | o `func_80800D00`; C5 (`EXPLODED`) | – | the exploder's settings; its tint from the bandit's; `play_one_shot`; `rumble`; `alert` cleared; C14's slot: not spawned → `spawn_collectible(TICKET, slot, …)`; else `drops_reward` → the bouncing reward deferred (two ids, a drawn angle); `set_respawn_state(3)` else `mark_for_deletion` | **Draw:** the reward angle | – |
+| C14 | o `func_80800E78`; C13 | variant | slot := `placement_value` − the first variant; `is_spawned(TICKET, slot)` (`func_800D0A9C`; P1-24's name, 5-0's `is_collected` was swapped) | – | a variant below the first gives a negative slot (O5; planned as the C) |
 | C15 | p `func_80800EBC`; update | `timer`, `fading`, target yaw | the timer ran out (the reporting step), not drawn and not fading: `set_collidable(false)`, `start_fade_out_and_delete`, `fading` set; target yaw += dt × spin; every other frame C21; FLY: C22 | – | – |
 | C16 | p `func_80800F80`; first update | spin, `timer`, speed | spin := ±`next_f32_in` (a drawn sign and size); `timer` := the life; speed := the flight speed | **Draw:** two | – |
 | C17 | p `func_80801008`; message | – | `SHOT` → C19, the burst sound, `mark_for_deletion`; reply 1; other 0 | – | – |
@@ -157,7 +157,7 @@ within the wake distance; "van" is `transformation() == VAN`.
 | `SHOT` | `explode_at(the argument's position, 4)` (D4) |
 | `AFTER_LOOP` | not `in_cycle` → F12 |
 | `EXPLODED` | F13 |
-| `LEFT_BEHIND` | state above 0 and not refreshed → `set_respawn_state(1)` |
+| `LEFT_BEHIND` (0x02; sender: Bottles' revenge, P4-09, §0.4 of `minjo.md`) | state above 0 and not refreshed → `set_respawn_state(1)` |
 | `ACTIVATED` | `acquire_route` |
 | `ICE_CHUNKS` | the pointer reply; reply its count |
 
@@ -188,6 +188,11 @@ The projectile's hook: §2 C17.
 - **Draws:** C13, C16.
 - **Stubs:** `move_actor`'s result for C22 with `HIT_WALL` and with row
   4's bit (which the real step never sets).
+- **DEVIATIONS row (the unit adds; P1-11 as for Q-5b2-12):** F12's
+  failed projectile spawn panics where the console writes through null
+  (a TLB-miss crash); unreachable while 0x35B's descriptor has the
+  standard constructor, which never returns null (`P1-11_CHECKS.md` §1).
+  A guard never hit.
 
 ## 10. Considered and rejected
 
@@ -201,6 +206,8 @@ The projectile's hook: §2 C17.
 - **Q-5b2-17. C22's mask includes row 4's bit**, which `move_actor`
   never reports (P2-157). Planned: keep the mask as a named constant
   (`BURST_MASK`); the author may drop the dead bit.
+  **Answered (2026-12-12, P2-11):** keep the mask with the dead bit
+  (O1), as planned.
 
 ## 12. Checks
 

@@ -18,6 +18,10 @@
 > climbbase.c, signpost.c, footwear.c, deflect.c, crashmat.c, jellycastle.c,
 > fantasy/bounce.c, bobpanel.c, waspstatue.c, electricfence.c (whole TU),
 > area51gate.c (249 + 2 functions).
+> Answers applied (2026-12-12): Q-5a2-1 to Q-5a2-10 (P2-14, P3-12,
+> P1-16, P3-10, P1-03, P2-22, P2-15, P1-17, P2-31) and the entries that
+> name this group's rows (P1-01, P1-02, P1-07, P2-16, P4-01); `cargo
+> check` of `g5a2` after the changes: see `wave5/APPLY_A.md`. Open: none.
 
 Decomp `dd255b2`, port snapshot `af49620`. Rust: `workers/p5/g5a2/src/switch.rs`.
 
@@ -100,11 +104,14 @@ merged helpers.
   last three.
 - **T3** the presser mask's constant `TransformationMask::ALL` (-1) is 4c's
   if it has one, else this module's `ANY_PRESSER`.
-- Messages added to stage F's `Message` (Q-5a1-10): `SWITCH_PRESSED` (7),
-  `SWITCH_RELEASED` (8), `PLAYER_ON` (0x91, 5a-1's working name kept);
-  used: `PLAYER_NOTICE` (0x32, 4a group 3's assumed name, Q-g3-21; the
-  switch takes it as a press), `RESOURCES_ACQUIRED` (0x29), `ACTIVATED`
-  (0x95).
+- Messages (P1-01, P1-03): 0x07 and 0x08 carry several meanings, so
+  `SWITCH_PRESSED` (7) and `SWITCH_RELEASED` (8) are **module constants**
+  `interactables::switch::messages::{SWITCH_PRESSED, SWITCH_RELEASED}`
+  (every member imports them; 5a-1's doors have their own
+  `door::messages::{OPEN, CLOSE}` for the same numbers); `PLAYER_ON`
+  (0x91, one meaning) goes into stage F's `Message`; used: `PLAYER_NOTICE`
+  (0x32, 4a group 3's name, Q-g3-21; the switch takes it as a press),
+  `RESOURCES_ACQUIRED` (0x29), `ACTIVATED` (0x95).
 - Flag constant: `GameFlag::SWITCHES_ACCEPT_PLAYERS` (0x9D4) [preferred; the
   decomp has no name; read only here].
 - **T4 `LinkedSwitch`** (5-0 N-3, R-param) [preferred]: `flag: GameFlag`,
@@ -113,7 +120,10 @@ merged helpers.
   Message` (sent to `target` with argument 0 on `SWITCH_PRESSED`),
   `on_released: Option<Message>` (on `SWITCH_RELEASED`), `shot:
   Option<NodeShot>` (`start_node_camera(own marker, none, shot, flags)`
-  after the send). Members name `const`s of their code's literals.
+  after the send), `library_on_press: bool` (P1-16: true for this unit's
+  members; false for 5a-1's slab switch, 5d-4's HFP bridge switch and
+  5d-1's trash compactor switch, whose press arm replies 1 without the
+  library). Members name `const`s of their code's literals.
 
 ## 5. Functions
 
@@ -158,6 +168,10 @@ given), `deactivate_when_pressed`, in that order (the members' order);
 `on_message_linked` sends `on_pressed` (7) or `on_released` (8) to the
 target, starts the shot (7 only), then returns U1's `on_message` for every
 message: the members' C returns nothing and leaves that result (U2 §9).
+With `library_on_press` false (P1-16), the arm of `SWITCH_PRESSED` ends
+after the shot and replies 1 without calling U1; every other message
+still goes to U1's `on_message`. (5d-1's compactor switch's C leaves no
+reply on that arm; the 1 is recorded in 5d-1's DEVIATIONS.)
 
 One module `interactables::switch`, one file; the handlers' tables are
 functions (Q-5-6 (a)), each with its `HandlersRef` constant in
@@ -225,9 +239,13 @@ N: `Switch`, `presser`, `pressers` (view), `reset_flag` (view),
   and `chswitch_entrypoint_12` have no caller in the game. Options: (a) port
   them (a member could name them; 30 lines); (b) drop them. Recommendation
   (a), provisional.
+  **Answered (2026-12-12, P2-14):** (a): F2, F7 and F19 are ported and
+  tested against the compiled original.
 - **Q-5a2-2 (against 5-0 §5.2, R-up).** 5-0's F2 row of
   `chswitch_entrypoint_8` leaves the parameter to the owner: it is
   `pressers: TransformationMask` (as 5a-1 assumed). No change to the row.
+  **Settled (2026-12-12, P3-12):** no decision asked; F2's parameter
+  confirms 5-0's row.
 
 ## 12. Checks
 
@@ -259,7 +277,10 @@ questions, Q-5a2-1 to Q-5a2-10.
 | U7 | `warps.md` | 39 | 1 (the silo's copy of `hidden_map`) | 0 | 0 | 0 | none | Q-5a2-9 | yes |
 | U8 | `small_triggers.md` | 53 + 2 (jelly castle) | 1 (the jelly castle's update, N-6) | 0 | 0 | 1 (signpost's empty cue handler) | none | Q-5a2-10 | yes |
 
-One line per question:
+One line per question (all answered 2026-12-12; the decision stands
+under each question in its unit's §11: Q-5a2-1 P2-14, -2 P3-12, -3
+P1-16, -4 P3-10, -5 P1-03, -6 P2-22, -7 P2-15, -8 P1-17, -9 P2-31, -10
+P2-22):
 
 - **Q-5a2-1** (U1): `chswitch_entrypoint_1` / F7 and `_12` have no caller; recommended: port them.
 - **Q-5a2-2** (U1, against 5-0 F2): `set_pressers` takes `TransformationMask`; no change to the row.

@@ -38,10 +38,10 @@ Mayan (`kickball::mayan`):
 
 | C | Original | Reads / writes | Calls | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|---|
-| C13 | `80800210` (spawn) | w the ball's position x and z, partner | by kind: `spawn_at_actor(the game's ball id, controller)`; not the temple → x, z `random_in(±470)`; temple: kind ≠ 6 → the field's rectangle, kind 6 → the fixed point | the spawn's position conversion (4a's row) | – | – | kinds 1, 2, 3, 6 [O5: other kinds use an unset register; the argument arrives by `AFTER_LOOP`, whose senders in the group send 1 to 3; not data-driven; panic with a DEVIATIONS row: Q-5c7-7]; a spawn that fails: `None` panics (the C writes through null) | – | – |
-| C14 | `80800360` (message; **port from the assembly**, the mapping's note) | r/w presentation 23..20, bit 20, block 0's stage, winner, score; w state | `SHOT_END` → phase 2, reply 3; `SHOT_STEP` → the stage's chance (rounds only), `main_node_camera_passed(chance)` → `kit::talk(the stage's line, 6, the stage's kicker's position, 0)`, talking on, reply 3; `DIALOG_ENDED` by text: the result texts → `submit_record(HIGHER_IS_BETTER, record of stage, score 0)` beaten → the record line, else the "again?" line; that line's end → replay: `restart_replay_entry` or `leave_replay_entry` by the answer; else `warp_to(current map, 1)` or the temple; the opening line's end → music mode, `start_timer(0, seconds, seconds)`, `enable_timer(0, true)`, `set_all_modes(PLAY)`, state `PLAYING`; the stage lines' ends → talking off; the multiplayer results → `leave_replay_entry`. `DIALOG_CHOICE`: the winner, the record (`record`); `AFTER_LOOP` → C13; `CUTSCENE_STEP` → rounds: not replay and `replace_progress_flag(first-time flag of the stage, true)` was clear → `main_enter_pod_with_node_camera(marker, None, 1, the code's flags)`, phase 1; else `fix_main_camera(0)`; multiplayer → `kit::multi_start(0)`. Default 0, else 1 | the float-to-`i32` of the seconds (`truncate_to_i32` of the converted ROM value) | the two halves of the argument as `i16` | – | the chance of stages 3, 4 is unset [O5: `SHOT_STEP` comes only during the rounds' shot; panic, DEVIATIONS: Q-5c7-7] | – | – |
+| C13 | `80800210` (spawn) | w the ball's position x and z, partner | by kind: `spawn_at_actor(the game's ball id, controller)`; not the temple → x, z `random_in(±470)`; temple: kind ≠ 6 → the field's rectangle, kind 6 → the fixed point | the spawn's position conversion (4a's row) | – | – | kinds 1, 2, 3, 6 [O5: other kinds use an unset register; the argument arrives by `AFTER_LOOP`, whose senders in the group send 1 to 3; not data-driven; panic `"mayan::spawn_ball: ball kind outside the arms (glitch candidate, P1-12)"` with a DEVIATIONS row marked as a glitch candidate: Q-5c7-7]; a spawn that fails: `None` panics (the C writes through null) | – | – |
+| C14 | `80800360` (message; **port from the assembly**, the mapping's note) | r/w presentation 23..20, bit 20, block 0's stage, winner, score; w state | `SHOT_END` → phase 2, reply 3; `POD_NODE_REACHED` (0x0E, P1-03) → the stage's chance (rounds only), `main_node_camera_passed(chance)` → `kit::talk(the stage's line, 6, the stage's kicker's position, 0)`, talking on, reply 3; `DIALOG_ENDED` by text: the result texts → `submit_record(HIGHER_IS_BETTER, record of stage, score 0)` beaten → the record line, else the "again?" line; that line's end → replay: `restart_replay_entry` or `leave_replay_entry` by the answer; else `warp_to(current map, 1)` or the temple; the opening line's end → music mode, `start_timer(0, seconds, seconds)`, `enable_timer(0, true)`, `set_all_modes(PLAY)`, state `PLAYING`; the stage lines' ends → talking off; the multiplayer results → `leave_replay_entry`. `DIALOG_CHOICE`: the winner, the record (`record`); `AFTER_LOOP` → C13; `MAP_LOADED` (0x49, P1-02) → rounds: not replay and `replace_progress_flag(first-time flag of the stage, true)` was clear → `main_enter_pod_with_node_camera(marker, None, 1, the code's flags)`, phase 1; else `fix_main_camera(0)`; multiplayer → `kit::multi_start(0)`. Default 0, else 1 | the float-to-`i32` of the seconds (`truncate_to_i32` of the converted ROM value) | the two halves of the argument as `i16` | – | the chance of stages 3, 4 is unset [O5: `POD_NODE_REACHED` comes only during the rounds' shot; panic `"mayan::on_message: node-reached chance unset for stage 3 or 4 (glitch candidate, P1-12)"`, a DEVIATIONS row marked as a glitch candidate: Q-5c7-7] | – | – |
 | C15 | `80800908` (end) | w state, winners, winner, timer | state `RESULT`, music mode 0, `set_all_modes(HOLD)`; `rank_scores(scores, count, false)`; rounds: played before → won alone: jingle, result text; else the other text, jingle (the C's order per arm); not before → won alone: `submit_record`, `set_progress_flag(0x9CB)`, jingle, `start_animation(LEAVING)`, timer 2.5; second or third: the line, jingle (orders per arm); fourth: line, jingle; else winners by place 1, `winner` and the text by the ranking's winner, jingle, line | none | – | – | count 2 to 4 (Q-5c6-8) | – | – |
-| C16 | `80800F9C` (first update) | w block 0 (stage, `set_up`, team count, slot kinds, kickers) | stage F5; `set_up` off; flag 0x667 or not a Stony → `mark_for_deletion`; not the temple → `store_progress_flag(0x65A, true)`; team count ROM row; stage 0/1 → C4(flag), stage 2 → C4(`is_collected`) then as 3; multiplayer → present players `push_control_mask(0)`, count = `player_count`; M5; slot kinds; per slot: kicker → `spawn_at_actor(kicker id)`, its marker, its partner; M6; temple → M7, state `FREE_PLAY` (raw); F20; `set_up` on | the spawn's (4a) | – | – | – | – | – |
+| C16 | `80800F9C` (first update) | w block 0 (stage, `set_up`, team count, slot kinds, kickers) | stage F5; `set_up` off; flag 0x667 or not a Stony → `mark_for_deletion`; not the temple → `store_progress_flag(0x65A, true)`; team count ROM row; stage 0/1 → C4(flag), stage 2 → C4(`is_spawned`, `func_800D0A9C`, P1-24) then as 3; multiplayer → present players `push_control_mask(0)`, count = `player_count`; M5; slot kinds; per slot: kicker → `spawn_at_actor(kicker id)`, its marker, its partner; M6; temple → M7, state `FREE_PLAY` (raw); F20; `set_up` on | the spawn's (4a) | – | – | – | – | – |
 | C17 | `8080128C` | w holding, kickers for slots below the count | – | none | – | – | – | – | – |
 | C18 | `80801330` (place) | r slot kind; w the kicker's position, block +8, yaw, target yaw | kicker: F18, copy into the kicker's previous position, F17 yaw, `kicker::set_slot`; player and not the temple: lock 2, `set_rotation`, F18, `place`; then holding cleared | none | – | – | – | – | – |
 | C19 | `8080145C` (replenish) | r the counts (from the ROM start row), stage | M8; temple: by flags 0x5F/0x9EA, 0x5E/0x9E9 the kind, only with no ball → `defer_message(kind)`; else the first kind below its quota → defer; else the total below quota 0 → M9 | none | – | – | – | – | the count's start row is ROM (Q-5c7-9) |
@@ -56,8 +56,8 @@ K-F9 of `kickball_kickers.md`):
 | C | Original | Reads / writes | Calls | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|---|
 | C23 | `8080014C` [D: K&R with the actor as `s32`] | w scores of the team count | the second round's start score (a code literal), else 0 | none | – | – | – | – | – |
-| C24 | `808001B8` (spawn) | w position x, z, partner; big balls' bit 19 | kinds 1, 6 scoring; 5 scoring and big; 3 bursting; 2 penalty; 4 penalty and big; x, z `random_in(±470)` | the spawn's | – | – | kinds 1 to 6 [O5 as C13] | – | – |
-| C25 | `808002B8` (message; **port from the assembly**) | as C14 | as C14 with the Colosseum's texts and: the record with `LOWER_IS_BETTER` and the score plus the code's offset (the query subtracts it); the "again?" line's options; the opening line's end also C23; the stage line at the slot stage + 1's kicker. The C shows fallthroughs from `SHOT_END` into `SHOT_STEP` into `DIALOG_ENDED` and no reply at the end: the porter takes the arms and the replies from the assembly (Q-5c7-7) | as C14 | as C14 | – | as C14 | – | – |
+| C24 | `808001B8` (spawn) | w position x, z, partner; big balls' bit 19 | kinds 1, 6 scoring; 5 scoring and big; 3 bursting; 2 penalty; 4 penalty and big; x, z `random_in(±470)` | the spawn's | – | – | kinds 1 to 6 [O5 as C13; panic `"colosseum::spawn_ball: ball kind outside the arms (glitch candidate, P1-12)"`] | – | – |
+| C25 | `808002B8` (message; **port from the assembly**) | as C14 | as C14 with the Colosseum's texts and: the record with `LOWER_IS_BETTER` and the score plus the code's offset (the query subtracts it); the "again?" line's options; the opening line's end also C23; the stage line at the slot stage + 1's kicker. The C shows fallthroughs from `SHOT_END` into `POD_NODE_REACHED` into `DIALOG_ENDED` and no reply at the end: the porter takes the arms and the replies from the assembly in `oracle_build/us` (P1-12, P2-01; Q-5c7-7); the stage-3/4 chance panics as C14 with `"colosseum::on_message: …"` | as C14 | as C14 | – | as C14 | – | – |
 | C26 | `808008FC` (end) | as C15 | as C15 with: `set_all_modes(HOLD)` before music mode 0; `rank_scores(…, ascending true)`; the rounds' test is stage below 4 (so the temple's stage 3, which no Colosseum map has, takes it); the record `LOWER_IS_BETTER` with the offset, flag 0xA17; multiplayer: `set_tournament_ascending(1)` first | none | – | – | as C15 | – | – |
 | C27 | `80800DD8` (first update) | as C16 | as C16 without the flag 0x667 test and the temple; flag 0x65A always; intro flags 0x368, 0x369, the collectible's; the slots cleared inline; kicker id 0x19F; CC-F6 | as C16 | – | – | – | – | – |
 | C28 | `80801108` (place) | as C18 without the kicker's previous position and the holding's clear; the player without the temple's test | – | none | – | – | – | – | – |
@@ -170,7 +170,8 @@ by use (`OPENING`, `WON`, `LOST_AGAIN`, `RECORD`, `AGAIN`, …).
 - The hooks built for a controller with a `Match` block and the
   presentation bits; `update`'s state arms each with its stage.
 - DEVIATIONS rows: C13/C24's unknown kinds, C14/C25's chance for stages
-  3 and 4 (Q-5c7-7), C2/C3/C21/C31 out of their ROM rows.
+  3 and 4 (Q-5c7-7; each a panic with its own message, marked as a
+  glitch candidate, P1-12/P1-22), C2/C3/C21/C31 out of their ROM rows.
 
 ## 10. Rejected
 
@@ -186,17 +187,24 @@ by use (`OPENING`, `WON`, `LOST_AGAIN`, `RECORD`, `AGAIN`, …).
   arms: planned as a panic with a DEVIATIONS row (the kinds come by
   `AFTER_LOOP` from the controllers' own replenishers: 1 to 3, the
   Colosseum 1 to 5; kind 6 has an arm but no sender in the group). (2) The
-  `SHOT_STEP` arm's chance is unset for stages 3 and 4 (the shot runs only
+  `POD_NODE_REACHED` arm's chance is unset for stages 3 and 4 (the shot runs only
   in the rounds): panic with a DEVIATIONS row. (3) The controllers'
   message hooks are "port from the assembly" in the mapping; the
-  Colosseum's C falls from `SHOT_END` into `SHOT_STEP` into
+  Colosseum's C falls from `SHOT_END` into `POD_NODE_REACHED` into
   `DIALOG_ENDED` and ends without a reply: the porter takes the arms and
   the replies from the assembly; the plan's rows assume the Mayan's
   shape where the assembly agrees.
+  **Answered (2026-12-12, P1-12):** (1) and (2) panic, each with a unique
+  message and a DEVIATIONS row marked as a glitch candidate (P1-22); (3)
+  the Colosseum controllers' arms and replies come from the assembly
+  (P2-01).
 - **Q-5c7-8 (DEMAND on 5c-6).** The Colosseum's match end calls
   `func_800AA200` (5c-6 F-M24 `Tournament::set_ascending`), which is not
   on `MinigameWorld`'s list: planned as
   `MinigameWorld::set_tournament_ascending(value)`.
+  **Answered (2026-12-12, P1-05):** 5c-6 adds
+  `MinigameWorld::set_tournament_ascending` (F-M24's function); C26 calls
+  it.
 
 ## 12. Checks
 

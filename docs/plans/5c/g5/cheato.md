@@ -15,7 +15,7 @@ ids word's nine bits.
 
 Data block 0 is the option menu (4d L4 `OptionMenu`, P1-15: `KindState`
 gives it through `option_menu()`); data block 1 is `ItemExchange`.
-Views: `kind_latch` "the theme plays", `kind_flag_19` "met" (set by the
+Views: `kind_latch` "the theme plays", `kind_latch_2` "met" (set by the
 meeting cutscene), `kind_value` the shot phase (`ShotPhase` in nine
 bits; the helpers write only 0, 1, 2), `target_yaw`. The record of
 `kit::talk::approach` (`ApproachDialog`, T1) is state: C6 writes its
@@ -26,8 +26,8 @@ bits; the helpers write only 0, 1, 2), `target_yaw`. The record of
 |---|---|---|---|---|---|---|---|
 | C1 | `chcheato_entrypoint_0` | – | – | descriptor: update C3, alternative update `follow_path`, draw C5, first update C2, spawn hook, message C4 | – | registry row | – |
 | C2 | `8080000C` (first update) | block 1 | `ItemExchange::init(PAGE_MODEL, -1, 3)`, `set_count(5)`; `set_target_classes(actor, 9)` | declared `s32` without a return [D] | – | – | the result |
-| C3 | `80800068` (update) | state, `target_yaw` | `keep_out_of_sphere(position, 150, 150, 10)` (4d L9 F1); C8; C9; `show_item(PAGES)`. State 1: bit 19 clear and `player_sense_state() ≠ 0` → `target_yaw` := `yaw_to_player`, `turn_yaw_by(4.0)`, C6. 3: `model_centre`, `ItemExchange::update(actor, centre)` → `play_animation(2)`, `start_dialog(marker, 0x115D, 14, position, 0x37)`. 4: `dialog_active()` false → C21(shot 2, variant 1), C16. 5: `update_option_menu(block 0)`. 6: `destroy_option_menu(actor, 0)`, `set_main_player_control_lock(0)`, `play_animation(1)`, C20 | – | states 1, 3..6, others | – | – |
-| C4 | `80800204` (message hook) | bit 19, latch | `DIALOG_ENDED` → C7(high half, low half, `i16`). `CUTSCENE_STEP` with argument 1 → bit 19 := true, `start_dialog(marker, 0x1143, 4, position, 0x37)`, `main_enter_pod_with_node_camera(marker, None, 1, 0x830)`. `OPTION_EVENT` (0x20) → C15(the message's pointer, high half, low half). `DIALOG_CAMERA` → `set_shot_scaled(framing, scale)`. `ACTIVATED` → latch := false. `DIALOG_SHOT` → C19(low half, high half **unsigned**), its reply. Handled 1, others 0 | the scale passed as its bits through an unprototyped call (the callee reads the scale) [D] | – | – | – |
+| C3 | `80800068` (update) | state, `target_yaw` | `keep_out_of_sphere(position, 150, 150, 10)` (4d L9 F1); C8; C9; `add_items(PAGES, 0)` (the show form, P2-01). State 1: bit 19 clear and `player_sense_state() ≠ 0` → `target_yaw` := `yaw_to_player`, `turn_yaw_by(4.0)`, C6. 3: `model_centre`, `ItemExchange::update(actor, centre)` → `play_animation(2)`, `start_dialog(marker, 0x115D, 14, position, 0x37)`. 4: `dialog_active()` false → C21(shot 2, variant 1), C16. 5: `update_option_menu(block 0)`. 6: `destroy_option_menu(actor, 0)`, `set_main_player_control_lock(0)`, `play_animation(1)`, C20 | – | states 1, 3..6, others | – | – |
+| C4 | `80800204` (message hook) | bit 19, latch | `DIALOG_ENDED` → C7(high half, low half, `i16`). `MAP_LOADED` with argument 1 → bit 19 := true, `start_dialog(marker, 0x1143, 4, position, 0x37)`, `main_enter_pod_with_node_camera(marker, None, 1, 0x830)`. `OPTION_EVENT` (0x20) → C15(the message's pointer, high half, low half). `DIALOG_CAMERA` → `set_shot_scaled(framing, scale)`. `ACTIVATED` → latch := false. `DIALOG_SHOT` → C19(low half, high half **unsigned**), its reply. Handled 1, others 0 | the scale passed as its bits through an unprototyped call (the callee reads the scale) [D] | – | – | – |
 | C5 | `8080035C` (draw) | – | `current_draw_layer() == 3`: state 5 → `draw_option_menu(block 0, list)`; else nothing; other layers: `standard_draw` | the display list typed as a word [D] | layer 3 and not; state 5 and not | – | – |
 | C6 | `808003C4` (approach) | `Content` record (state) | options := 14; `repeat_dialog` := C10(&options); `dialog_options` := options; `approach(actor, position, record)`; a dialog that is not 0x1208 → C21(3, 0) | K&R with the actor as a word | dialog none, 0x1208, other | the record is state | – |
 | C7 | `80800434` (dialog ended) | block 1, state | 0x1144: `ItemExchange::begin`, `play_animation(3)`. 0x115D: `start_dialog(marker, C11(), 14, position, 0x37)`. 0x1142: `item_count(PAGES) ≠ 0` → options := 14, `start_dialog(marker, C10(&options), options, …)`; else `set_dialog_camera(0x64, 0)`, `clear_dialog_choice`, `play_animation(1)`, C20. 0x1145: C18 ≠ 0 → `play_animation(4)`, else `play_animation(1)`, C20. 0x1147, 0x115E: `play_animation(4)`. 0x1148: set flag 0x69, then as 0x1145. 0x114B..0x114F: pages ≥ 5 and C17's next cheat exists → `ItemExchange::begin`, `play_animation(3)`; else flag 0x69 clear → `start_dialog(0x1148)`, else 0x115E. 0x1143: `main_release_pod`, `end_cutscene`. Others: `play_animation(1)`, C20 | K&R with the actor as words (marker, position); in 0x1142 the call C10 runs before `options` is read (the C passes both as arguments of one call; IDO evaluates the nested call first) | the dialogs listed, others | – | – |
@@ -64,7 +64,7 @@ pub const CHEATO_SHOT: ShotParams = ShotParams { owner: PodOwner(0x19) };
 /// C17's result [O4: −1 is none].
 pub type NextCheat = Option<Cheat>;
 pub mod states { /* IDLE 1, THANKING 2, TAKING_PAGES 3, MENU_WAIT 4, MENU 5, MENU_CLOSED 6 */ }
-pub mod messages { pub const OPTION_EVENT: Message = Message(0x20); } // provisional
+// 0x20 is 4d L4's `Message::OPTION_EVENT` (W4, P1-03): no constant here
 ```
 
 The phase wrappers read `ShotPhase(kind_value() as i32)` and write
@@ -142,6 +142,8 @@ N2 flag `HEARD_RULES` (0x69). N3 texts: `MEETING` 0x1143, `TAKE_PAGES`
 ## 11. Open questions
 
 - Q-5c5-4 gains 0x20 (`OPTION_EVENT`, 4d L4's message; L4 names it).
+  **Answered (2026-12-12, P1-01):** 0x20 is L4's `OPTION_EVENT` (a
+  wave-4 sender's name, P1-03), used as `Message::OPTION_EVENT`.
 
 ## 12. Checks
 

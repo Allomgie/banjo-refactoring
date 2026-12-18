@@ -37,7 +37,7 @@ life. No row has a stop point, a wrap or a random draw unless it says so.
 | C5 | `80800320` (message hook) | block | `DIALOG_ENDED` → C11; `DIALOG_STEP` → F-H1; `DIALOG_CHOICE` → C12, its result; `AFTER_LOOP` → C13(argument); `PLAYER_NOTICE` → `say(marker, replay ? 0x1119 : 0x10C1, 0x46, position, 0x22)`, `set_control_lock(main, 2)`; `DIALOG_SHOT` → `sub_game_show_intro(game, low, high unsigned)`, its result; `ACTIVATED` → C6. Handled 1, others 0 | halves as balloon burst's C4 | each message | – | – |
 | C6 | `808004BC` (activated) | state, block | `set_map_part(1, 0)`, `(2, 1)`; replay → `func_800A16BC(1)` (4d's `UiWorld` stand-in); state 1: `sub_game_place_player(actor, 1, 0x320, flag 0x1AD)` → `spawn_intro_text(1)`, `run_shot(game, 0, 0x20, None)`; else `frame_players(5, 1, 0)`, `say(0xCEC, 7, position)`, `set_control_lock(main, 2)`; state 2. Other states: `set_control_lock_at(main, 2, None)`, `frame_players`, `say(0xCEB, 0x46)` | – | state 1, others; replay | – | – |
 | C7 | `80800620` (on remove) | block | F-H2 with the block's `sub_game` (thin hook, no alias) | – | – | – | – |
-| C8 | `808006A0` (start the round) | state, block | `release_players` (an extra argument, not read [D]); every place: timer 0, used false; state 3; `reset_counter(0xC2, 0)`; `start_timer(kind_value, placement_value as f32, placement_value)`; `show_timer(kind_value, true)`; clear flag 0; `set_music(12)` | the seconds via `f32` then truncated back for the display (exact for 9 bits) | – | – | – |
+| C8 | `808006A0` (start the round) | state, block | `release_players` (an extra argument, not read [D]); every place: timer 0, used false; state 3; `reset_counter(0xC2, 0)`; `start_timer(kind_value, placement_value as f32, placement_value)`; `enable_timer(kind_value, true)` (P4-01); clear flag 0; `set_music(12)` | the seconds via `f32` then truncated back for the display (exact for 9 bits) | – | – | – |
 | C10 | `808007A4` (round result) | score | `finish_round(&ROUND, score)` (jiggy `(0x15, 1)`, record 0x81, target 30); dialogs: `Jiggy` 0x10D1, `Record` 0x10C3, `EqualsRecord` 0x10F7, `BelowRecord` 0x10F6, `TargetMissed` 0x10F5, `Replay` 0xCEB; options from the line | out-param returned (O6) | each line | – | – |
 | C11 | `80800910` (dialog ended) | block, state | 0x10C1 / 0x1119: answer > 0 → set flag 0, `run_shot(game, 7, 0x20, None)`, `say(0x10C2, 0x44)`, `defer_message(actor, 0)`; else `snap_player_camera`, `frame_players`, `say(0xCEC, 7)`; then set flag 0x1AD, `unlock_replay_entry(0x67)`. 0x10C2: `snap_player_camera`, `frame_players`, `say(0xCEC, 7)`. 0x10C3, 0x10F5, 0x10F6, 0x10F7: `say(0xCEB, 0x46)`. 0xCEB: `set_control_lock(main, 0)`, state 6; replay → `func_800A16BC(0)`, answer > 0 restart else leave; else answer > 0 → `go_to(0xE5, 1)`; else `first_of_id(0x21A)` found → `start_fade_out_and_delete`, `set_collidable(false)`; `sub_game_close`. 0xCEC: `sub_game_close`, C8. 0x10D1: `sub_game_close`, `set_control_lock(main, 0)`, `start_cutscene(0xE1, 0x21)` | – | the dialogs listed, others; answers; replay | – | – |
 | C12 | `80800C04` (dialog number) | `placement_value` | 0x10C1: answer 0 → `placement_value`, else 30; 0x10C3, 0x10F6 → `record(0x81)`; 0x1119: answer 0 → `placement_value`, else the record; others 0 | sign extension as balloon burst's C6 | – | – | – |
@@ -171,6 +171,10 @@ models (single player and multiplayer sets of three), `RANDOM_TIER`
 - C28 (Q-5c9-6): `sides[p]` written while the player is outside the
   radius is not compared; the pass on the first frame inside the
   radius from the side the stale word names is outside the comparison.
+- DEVIATIONS row (Q-5c9-6, P1-09): C28 stores `NO_SIDE` where the
+  original keeps the word its stack slot held (stack content in normal
+  play, not derivable from the state); the frames that read it are
+  excluded from the comparison.
 - C13: tiers outside 0..2 outside the domain.
 
 ## 10. Considered and rejected
@@ -192,7 +196,10 @@ models (single player and multiplayer sets of three), `RANDOM_TIER`
   side) and exclude those frames from the comparison; (b) keep the last
   computed side in module state (matches the original while the stack
   slot is not overwritten); (c) treat a pass on entering the radius as
-  outside the domain. Recommended (a). Assumed (a).
+  outside the domain. Recommended (a).
+  **Answered (2026-12-12, P1-09):** (a) `NO_SIDE` is stored, those
+  frames are excluded from the comparison, and a DEVIATIONS row records
+  it (§9).
 - Q-5c9-1 (F-H1, F-H2, F-H3) as in `balloon_burst.md`.
 
 ## 12. Checks

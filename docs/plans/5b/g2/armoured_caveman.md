@@ -28,12 +28,13 @@ pods (4d L1).
 
 No stop, no wrap, no draw unless said. `a:` rows are the caveman's, `b:`
 the biggafoot's, `p:` the projectile's. "Bit 19" is the kind's private
-view over lifecycle bit 19 (D1, Q-5b2-3).
+view over lifecycle bit 19's neutral accessor `kind_latch_2` (D1,
+Q-5b2-3, P1-17).
 
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
 | C1 | `charmouredcaveman_entrypoint_0`, `chbiggafoot_entrypoint_0`, `_1` | – | – | – | the descriptors (§6.1) |
-| C2 | a `func_8080000C`; first update | the instance, the flag number (T26 views on `Motion`) | instance := `placement_value` − the first variant; flag := the counter's first flag + instance; the ending cutscene runs (`ending_cutscene_runs`): `play_animation(CUTSCENE)`; else all beaten (`progress::get`): when the counter's value is this instance and the collectible is not out (`spawned_state`), `spawn_collectible` at the position; `mark_for_deletion`; else its flag set: `mark_for_deletion`; then `move_actor(the floor step)` | – | the instance as `i32` (a variant below the first gives a negative instance: O5, planned as the C) |
+| C2 | a `func_8080000C`; first update | the instance, the flag number (T26 views on `Motion`) | instance := `placement_value` − the first variant; flag := the counter's first flag + instance; the ending cutscene runs (`ending_cutscene_runs`): `play_animation(CUTSCENE)`; else all beaten (`progress::get`): when the counter's value is this instance and the collectible's `collected_state` (`func_800D0B68`; P1-24's name) is 0, `spawn_collectible` at the position; `mark_for_deletion`; else its flag set: `mark_for_deletion`; then `move_actor(the floor step)` | – | the instance as `i32` (a variant below the first gives a negative instance: O5, planned as the C) |
 | C3 | a `func_808000EC`; update | state, bit 19, `kind_latch`, `visible`, `has_shadow` | §6.2 | C9's | all 64 states |
 | C4 | a `func_80800370`; message | §6.3 | §6.3 | C9's | – |
 | C5 | a `func_80800640`; IDLE, TALKING | `frame_flag` | `play_one_shot_at_any` (steps) → stepped; `play_one_shot_at` (grunt); stepped and drawn: particles on a short ray below the head height (`bt_render`, eight, the dust script) | – | – |
@@ -56,7 +57,7 @@ view over lifecycle bit 19 (D1, Q-5b2-3).
 | C22 | b `func_80800C04`; COUNTDOWN, COUNTDOWN_NEXT | counter, timer | the countdown timer's step; at zero: counter + 1, the next fixed camera shot from the table, C23; past the last: the end of the countdown (`play_animation`) | – | the counter 0..4 in nine bits (no wrap reached) |
 | C23 | b `func_80800CDC`; C21, C22 | – | a new handle with the countdown script; its reverb by the counter (a table); play | – | the counter indexes a five-entry table |
 | C24 | p `func_80800D38`; first update | scale | `set_scale(the projectile's scale)` | – | – |
-| C25 | p `func_80800D5C`; update | `timer`, position | the timer's step (ran out); t := `remap_clamped(timer, 0, flight time, 1, 0)`; position := `lerp(start, target, t)`; C27; FLY and ran out: `explode(actor, Some(position), options)`, `play_one_shot`, `start_animation(LANDED)`, `send_to_marker(partner, PROJECTILE_LANDED, 0)` | – | – |
+| C25 | p `func_80800D5C`; update | `timer`, position | the timer's step (ran out); t := `remap_clamped(timer, 0, flight time, 1, 0)`; position := `lerp(start, target, t)`; C27; FLY and ran out: `explode(actor, Some(position), options)`, `play_one_shot`, `start_animation(LANDED)`, `send_to_marker(partner, biggafoot::messages::PROJECTILE_LANDED, 0)` | – | – |
 | C26 | p `func_80800E2C`; message | the exploder | `EXPLODED`: the exploder (the message's pointer): sections, speed range; reply 1; other: 0 | – | – |
 | C27 | p `func_80800E98`; C25 | `frame_flag` | drawn this frame: a smoke particle at the position (`bt_render`) | – | – |
 
@@ -69,9 +70,10 @@ kept.
 | Original | Class | Becomes |
 |---|---|---|
 | caveman `velocity.x`, `velocity.y` (local +0x28, +0x2C) | game state | O3 views `flag_number()`, `instance()` (integers in the float words, T26) |
-| lifecycle 19 (caveman) | game state | `hit_while_attacking` (private view over D1) |
+| lifecycle 19 (caveman) | game state | `hit_while_attacking` (private view over `kind_latch_2`, D1) |
 | lifecycle 20 (caveman) | game state | `in_meeting` (private view over `kind_latch`) |
-| lifecycle 19 (biggafoot) | game state | `warned` (the struck dialog said once; D1) |
+| lifecycle 19 (biggafoot) | game state | `warned` (the struck dialog said once; private view over `kind_latch_2`, D1) |
+| behaviour 17 (caveman) | game state | `set_undefeated(bool)` (P): private view over stage F's neutral accessor of the bit (P1-17); cleared on defeat |
 | lifecycle 20 (biggafoot) | game state | `struck` (private view over `kind_latch`) |
 | biggafoot `velocity` (x, y, z) | game state | the stomp wobble (O3 view `wobble`) |
 | biggafoot `speed` | game state | the countdown timer (O3 view) |
@@ -108,7 +110,7 @@ Declarations: `workers/p5/g5b2/src/caveman.rs` (compiled).
 ## 5. Functions (ids F…)
 
 `<W>` is `ArmouredCavemanWorld`, `BiggafootWorld` (K3; both add
-`KindFlag19` (D1), `CollectiblesWorld` for the caveman, 4d's pods and
+the `kind_latch_2` accessor (D1, P1-17), `CollectiblesWorld` for the caveman, 4d's pods and
 deflect for both). Hooks and helpers are private. Fixed unless (p).
 
 | Id | Original | Rust item | Kind | Row |
@@ -205,22 +207,24 @@ From REACT on, three more steps:
 
 | Message | Caveman (F4) | Biggafoot (F16) |
 |---|---|---|
-| `SHOT` | F11: the argument's marker is the egg kind, not a plain egg (`is_egg` false), and its contact shape is 1. Hit from behind (the angle from the yaw to the egg's position past the behind angle): `spawn_hit_sparks`, `set_collidable(false)`, `play_animation(DEFEATED)`, `reset_activity_radius(true)`, the bouncing reward deferred at the model centre (as the nuts' F30). First defeat := the counter was 0. Its flag set; the dialog: first, last (counter full: the "all beaten" flag set, `set_counter(instance)`, `spawn_collectible`), or other; `start_dialog`; behaviour bit 17 cleared; reply 1. **Otherwise it falls through to `STRUCK`** | – (0) |
+| `SHOT` | F11: the argument's marker is the egg kind, not a plain egg (`is_egg` false), and its contact shape is 1. Hit from behind (the angle from the yaw to the egg's position past the behind angle): `spawn_hit_sparks`, `set_collidable(false)`, `play_animation(DEFEATED)`, `reset_activity_radius(true)`, the bouncing reward deferred at the model centre (as the nuts' F30). First defeat := the counter was 0. Its flag set; the dialog: first, last (counter full: the "all beaten" flag set, `set_counter(instance)`, `spawn_collectible`), or other; `start_dialog`; behaviour bit 17 cleared (`set_undefeated(false)`, P1-17); reply 1. **Otherwise it falls through to `STRUCK`** | – (0) |
 | `TOUCHED`, `STRUCK` | the argument's marker of kind 0 with the excluded transformation (`has_transformation_in`) → reply 0; else F10, `spawn_hit_sparks` | `STRUCK`: `set_collidable(false)`, `struck` set, a pooled sound; not `warned` → `warned` set, `start_dialog` (struck dialog) |
-| `COUNT_QUERY` (0x30) | reply the number left (5 − `count_set`) | – (0) |
+| `DIALOG_CHOICE` (0x30, 4a g3's; P1-03) | reply the number left (5 − `count_set`) | – (0) |
 | `DIALOG_ENDED` | the meeting dialog → `progress::set(meeting flag)`, `in_meeting` cleared, `set_collidable(true)`, `play_animation(IDLE)`; another → `mark_for_deletion` | F17 with the dialog id |
 | `DIALOG_CAMERA` (0x52) | `set_shot_scaled(the shot, scale)` | the same with its shot |
 | `PRE_DRAW` | – (0) | the morph weight := `clamp(wobble x + wobble y, 0, 1)`; `MorphSection::apply_weights` on the drawn model (`bt_render::model::morph`) with `vertices_with`; `standard_pre_draw` |
 | `SHOT_END` | – (0) | argument 0x50 → `progress::set(done)`, `mark_for_deletion`, `main_leave_pod`, reply 4; else reply 3 |
 | `POD_NODE_REACHED` (0x0E) | – (0) | argument 0x5A: the partner's actor; the first pod time passed (`main_node_camera_passed`) → a pooled sound at its position; reply 3 |
 | `AFTER_LOOP` | – (0) | F26 |
-| `PROJECTILE_LANDED` (0x0A) | – (0) | `play_animation(REACT)` |
+| `biggafoot::messages::PROJECTILE_LANDED` (0x0A, a module constant, P1-01; the projectile sends it) | – (0) | `play_animation(REACT)` |
 
 **F26:** `set_input_frozen_of(main, false)`; the throw point := the
 position moved along (facing − the throw angle) by the throw distance,
 raised by the throw height. `spawn_at_point(PROJECTILE_ID, anchor, yaw
-from the anchor to the throw point)`; **the biggafoot is looked up
-again** (K5). The partners are set both ways. The projectile's target
+from the anchor to the throw point)`; `None` panics with the unique
+message "biggafoot: projectile spawn failed" (P1-11: a guard never hit,
+the spawn of 0x44E never returns null; §9's DEVIATIONS row); **the
+biggafoot is looked up again** (K5). The partners are set both ways. The projectile's target
 := the throw point, its start := the anchor. Its flight time and `timer`
 := the distance / the flight speed. `main_enter_pod(marker, …)`;
 `main_start_node_camera(projectile's marker, …)`.
@@ -253,7 +257,7 @@ start.
 | `unk64_20` (caveman) | **in meeting** |
 | `unk64_19`, `unk64_20` (biggafoot) | **warned**, **struck** |
 | behaviour bit 20 (`Broad51ArmouredFlags::local_0`) | 4a g2's `has_shadow` |
-| behaviour bit 17 (byte +0x75 & 2) | **no view** (L1): cleared on defeat; Q-5b2-11 |
+| behaviour bit 17 (byte +0x75 & 2) | stage F's neutral accessor (P1-17, by position), the caveman's private view `set_undefeated` (P): cleared on defeat |
 | actor 0x44E | the biggafoot's **projectile** (what it is, is not in the code) |
 
 ## 9. For the specification and the adapter
@@ -266,10 +270,17 @@ start.
     deflect from the front;
   - the biggafoot: each dialog end; the countdown through all five
     steps; the throw with the spawn refused (O4: `spawn_at_point` none
-    → the C dereferences it; planned as a panic "projectile spawn
-    failed");
+    → the C dereferences it; the port panics "biggafoot: projectile
+    spawn failed", P1-11);
   - the projectile landing.
 - **Draws:** C6 only.
+- **DEVIATIONS row (the unit adds; P1-11, Q-5b2-12):** F26's failed
+  spawn panics where the console takes a TLB-miss crash (a write through
+  null, E2/Q-5b1-14). The path is unreachable: the spawn of 0x44E
+  returns null only without a getter or from a constructor that returns
+  null, and its constructor (`func_80107C2C`) never does; a full marker
+  pool crashes inside the constructor first (`P1-11_CHECKS.md` §1). A
+  guard never hit, not a glitch candidate.
 
 ## 10. Considered and rejected
 
@@ -284,8 +295,16 @@ start.
 - **Q-5b2-11. Behaviour bit 17** (L1): the caveman clears it on defeat
   (a byte write). No view names it. Planned as a private constant
   written through the word until 4a names it.
+  **Answered (2026-12-12, P1-17):** stage F's neutral accessor of
+  behaviour bit 17 in 4a's flag table (by position; wave-4 change, part
+  A's work item), wrapped by the caveman's private view `set_undefeated`
+  (P); the private constant goes.
 - **Q-5b2-12. A failed projectile spawn** (O5): the C dereferences the
   result. Planned as a panic; the author may prefer to skip the throw.
+  **Answered (2026-12-12, P1-11):** panic with a unique message and a
+  DEVIATIONS row (§9): the throw is the biggafoot's (F26), the spawn of
+  0x44E never returns null (`P1-11_CHECKS.md` §1), so the panic is a
+  guard never hit; no skip.
 
 ## 12. Checks
 

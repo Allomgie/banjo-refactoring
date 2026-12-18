@@ -33,6 +33,24 @@
 >   #15: the grill's `TimerExpiry` id `WATERFALL_GRILL`, `arch_grill.md`).
 >   Open: none of the catalog's. `cargo check` clean
 >   (`workers/p5/g5a1`).
+> - **Answers applied (2026-12-12; wave 5's catalog, only the entries
+>   that name this group):** P1-03 with P1-01, P1-02 (0x07/0x08 module
+>   constants, 0x0E `POD_NODE_REACHED`, 0x49 `MAP_LOADED`, 0x3F `STRUCK`,
+>   0x40 `SHOT`, 0x1D/0x1E 4d T3's names, 0x77 `FIRST_PERSON_RAISED`),
+>   P1-16 (the slab switch), P1-23 (Q-5d4-1), P2-12 (`floor_flag`),
+>   P2-13 (option 0x8000), P4-01 (`enable_timer`), P1-07 (`TannoyWorld`),
+>   P1-24 (`is_spawned`), P2-25 (`clear_activity_radius`); `cargo check`:
+>   see `wave5/APPLY_A.md`. Open: none (this group's own questions are
+>   out of the catalog's scope).
+> - **Answers applied (2026-12-13, round 2; wave 4's `QUESTIONS_W4_W5.md`
+>   §E and §E2):** Q-5a1-2, -11, -13, -14, -15 (Answered lines; Q-5a1-15's
+>   panic in `targitzan_temple.md` C4, C14, §9, §10; Q-5a1-13's DEVIATIONS
+>   row in `world_entry_doors.md` §9; Q-5a1-14's placement check in
+>   `lobby_door.md`); `APPLY_ROUND2.md` D2 (0x90 `EXPLODED` in
+>   `world_entry_doors.md`) and D6 (one name for the portcullis switches'
+>   flags, `arch_grill.md`). §E leaves Q-5a1-1, -3 to -8, -10, -12, -16,
+>   -17, -18 for the plan check (no Answered line); Q-5a1-9 was answered
+>   2026-11-18.
 > - **Read in full (C):** every TU of the group, 55 files: `ch/door.c`,
 >   `ch/doormake.c` and the 53 member TUs the mapping lists (the three
 >   shared TUs `ch/factory/battery.c`, `ch/factory/roofbits.c`,
@@ -158,7 +176,7 @@ there are the plan's; not repeated here in full).
 | Id | Type | Fields → original | Rules |
 |---|---|---|---|
 | T1 | `Door` (`Clone, Debug, Default, PartialEq`; all fields `pub`, O11) | `options` +0x00; `flag: Option<GameFlag>` +0x04 (`i16`, −1 none); `motion` +0x08 bits 7..2 of the byte; `reverse_pending: bool` +0x08 bit 1; `move_time`, `open_delay`, `close_delay: i16` +0x0A, +0x0C, +0x0E; `pose: [i16; 7]` +0x10; `events: [DoorEvent; 2]` +0x1E; `loop_sound` +0x2E; `start_sound` +0x34; `end_sound` +0x3E | O4 (`flag`: both tests are `== -1`); O1 (`reverse_pending`: stored 0 or 1, only tested); O3 (`pose`: the motions share the bytes; views `open_angle`, `closed_angle`, `closed_position`, `open_position`, `open_roll`); O10 (the spare bits are the adapter's); `Default` is the zeroed block (R-zero) |
-| T2 | `DoorOptions(pub u32)` with sixteen constants, `has`, `with` | the word as the builder got it | O1/O2: a raw word, bits tested; bits no constant names are kept (0x8000 is passed by two members and tested by nobody; the top byte: `targitzan_temple.md`) |
+| T2 | `DoorOptions(pub u32)` with sixteen constants, `has`, `with` | the word as the builder got it | O1/O2: a raw word, bits tested; bits no constant names are kept (0x8000 is passed by two members and tested by nobody: a raw value until its reader is known, P2-13; the top byte: `targitzan_temple.md`) |
 | T3 | `DoorMotion(pub u8)`: `YAW` 1, `SLIDE` 2, `PITCH` 3, `ROLL` 4, `FADE` 5 | six bits | O2 as 5-0 fixes it (a newtype: the bits are stored as they come; other values move nothing) |
 | T4 | `DoorStart { Deleted, Closed, Open }`, `exists()` | the builders' 0, 1, 2 | O2: produced by the builders alone |
 | T5 | `DoorEvent` | `shot_options: i16` +0; `cutscene: u8` +2; `shot: u8` +3; `armed: bool` +4 bit 15; `shown_flag: GameFlag` +4 bits 14..0; `delay: i16` +6 | O1 (`armed`); O4 (`cutscene`: 0 is "none" in the update, asked as it is by the cutscene's message; `shown_flag`: 0 is "none" for the shot and flag 0 for the wait: neither is an `Option`) |
@@ -175,8 +193,11 @@ Catalogue entries (`types.toml` fragment): `Door` (aliases
 `DoorLoopSound`, `DoorCueSound`, `DoorSounds`, `DoorData` (new).
 
 Constants this unit adds to the id spaces (5-0 §4.3; names from the
-headers where they have one): `Message::OPEN` (7), `CLOSE` (8),
-`SHOT_CUE` (0xE), `CUTSCENE_STEP` (0x49), `PLAYER_PASSES` (0x6F),
+headers where they have one): the module constants
+`door::messages::{OPEN (7), CLOSE (8)}` (P1-01 rule 2, P1-03: 0x07/0x08
+have other meanings; the switches' are 5a-2's `switch::messages`); the
+global `POD_NODE_REACHED` (0xE, P1-03; was `SHOT_CUE`), 4a group 2's
+`MAP_LOADED` (0x49, P1-02; was `CUTSCENE_STEP`), `PLAYER_PASSES` (0x6F),
 `DOOR_OPENED` (0x9D), `DOOR_CLOSED` (0x9E); `GameFlag::DOORS_MAY_OPEN`
 (0x9CC); the two jingles' track numbers as constants of the type
 `MusicWorld` has for a track.
@@ -267,9 +288,9 @@ lines; if the porter splits it, `door/build.rs` (F1 to F16) and
   |---|---|---|
   | `OPEN` | with a non-zero argument and a move time of 0: `set_move_time(argument as f32)`. Then `CLOSING`: `reverse_pending` set; `CLOSED`: `begin_opening` | 1 |
   | `CLOSE` | without `CLOSES`: 0. `OPENING`: `reverse_pending`; `OPEN`: `begin_closing` | 1 |
-  | `CUTSCENE_STEP` | `cutscene_runs(event 0's cutscene)` → `begin_opening`, 1; else the same for event 1 and `begin_closing`, 1; else 0. The ids are asked as stored, also 0 (the original's "not −1" test of a byte is always true) | 1 or 0 |
+  | `MAP_LOADED` | `cutscene_runs(event 0's cutscene)` → `begin_opening`, 1; else the same for event 1 and `begin_closing`, 1; else 0. The ids are asked as stored, also 0 (the original's "not −1" test of a byte is always true) | 1 or 0 |
   | `PLAYER_PASSES` | without the option 0; else `player_crossed(argument as the player's slot)` | its result |
-  | `SHOT_CUE` | without `WAITS_FOR_SHOT`: 2. The argument is event 0's shot: `set_node_camera_value(delay)` non-zero → `enter_state(OPENING)`; else the argument is event 1's shot: the same → `enter_state(CLOSING)` | 3 |
+  | `POD_NODE_REACHED` | without `WAITS_FOR_SHOT`: 2. The argument is event 0's shot: `set_node_camera_value(delay)` non-zero → `enter_state(OPENING)`; else the argument is event 1's shot: the same → `enter_state(CLOSING)` | 3 |
 
 - **`enter_state`'s arms**, in the original's order of calls: `CLOSED`:
   stop the loop, `set_active(FOLLOWS_FLAG or STAYS_ACTIVE)`,
@@ -380,6 +401,11 @@ a row of sounds.
 
 Group-wide questions are written here once.
 
+- **Q-5d4-1 (5d-4's temple door, against this plan), answered
+  (2026-12-12, P1-23):** 5a-1 agrees: `door::on_message` serves unchanged
+  as a descriptor's message hook; 5d-4's temple door names it directly
+  if the assembly shows no register change before the jump.
+
 - **Q-5a1-1 (against 5-0 §5.2, F1's `set_event`).** 5-0 fixes
   `set_event(…, kind: u8, value: i16)`. The two are the camera shot and
   the flags the shot starts with; the flags are read back zero-extended.
@@ -395,7 +421,12 @@ Group-wide questions are written here once.
   halfword whose all-ones value is "none": 5a-2 converts); `FOLLOWS_FLAG`
   only with a flag (none of the 50 call sites combines the option with
   −1; the original would ask the flag −1). Recommended:
-  accept. Assumed: accepted.
+  accept.
+  **Answered (2026-11-16, W4_W5 §E):** accepted after the explanation,
+  as narrowed here (§9). By the author's O5 rule the narrowing names the
+  data-driven arguments: the sound preset (Klungo's doors, from their
+  table: 5b-5 names the range) and the door's flag (the dino switches,
+  from their table: 5a-2 converts the all-ones value).
 - **Q-5a1-3 (against 4a §4.2, lifecycle bit 16).** The door library
   (`HIDDEN_WHEN_OPEN`), the lock of GI's entrance and the ice key's door
   (around the key's draw) write bit 16 of the lifecycle word as "the
@@ -472,6 +503,12 @@ Group-wide questions are written here once.
   kind (`lobby_door.md`), the two leaves of `jade_snake_grove_gate` and the three
   portcullis switches (their plans): working names by role; the author
   may know the objects.
+  **Answered (2026-11-16, W4_W5 §E2):** named by the author and applied:
+  Weldar's door and the `washing_machine_switch` (`lobby_door.md`), the
+  Jade Snake Grove gate's left and right leaf (`targitzan_temple.md`),
+  the Colosseum portcullis with `portcullis_switch_far`, `_top`,
+  `_middle` (`arch_grill.md`); the decompilation's identifiers stay as
+  evidence.
 
 ## 12. Checks
 

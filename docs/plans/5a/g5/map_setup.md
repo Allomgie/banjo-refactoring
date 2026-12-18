@@ -22,10 +22,10 @@ map change. Placed in the core (Q-5a5-5): every caller is core.
 | C3 | `_1`, `_2` | – | C2 for cats 0..8 | none | – | – |
 | C4 | `_3` | – | – | – | – | empty; not ported (F62) |
 | C5 | `_4` | w `first_jiggy`, the ten slots | C1; `set_first_jiggy`; a world: `shuffle_jinjo_families`, per slot: position (0,0,0), marker none, map 0; `!in_cutscene()` → `fix_save(value)` (`_gcgamefix_entrypoint_1`, 4d L4) | none | – | – |
-| C6 | `_5` | flags | a world: per virtual reward `spawned_state` 0 and `is_collected` → `set_spawned(false)` | none | – | names per 5-0 (Q-5a5-1) |
+| C6 | `_5` | flags | a world: per virtual reward `collected_state` 0 and `is_spawned` → `set_spawned(false)` | none | – | names per P1-24 |
 | C7 | `func_808002C4_gccollectDll` | ROM pairs | – | none | – | [D] the loop's end test × 0 |
 | C8 | `func_808003E0_gccollectDll`, `_6` | r slots, flags | `_6`: no world or the fixed map → nothing; per slot not collected with a spawn flag, on the current map, not virtual, flag set: count; then the count and per such slot its number and `float_to_int` position | none | float → whole (`func_800EE940`) | **the realloc's size is in words while the cursor is in bytes: a DEVIATIONS §1 row** (the port appends bytes, no overflow); A: the layout (count halfword, pad, records of number + 3 halfwords) |
-| C9 | `func_80800660_gccollectDll`, `_7` | r the bytes | `_7`: as `_6`'s guard; per record: `is_collected` and `spawned_state` 0 → C10 | none | – | returns the bytes read (Q-5a5-4) |
+| C9 | `func_80800660_gccollectDll`, `_7` | r the bytes | `_7`: as `_6`'s guard; per record: `is_spawned` and `collected_state` 0 → C10 | none | – | returns the bytes read (Q-5a5-4) |
 | C10 | `func_808005BC_gccollectDll` | w slot | `spawn_at(0x21F, whole position)` (`func_80108C90`); `D053C`; `set_jiggy_marker`; `announce`; reflections not 0xFE (`_glreflight_entrypoint_0`) → `set_collidable(false)` (`func_8010A570`) | none | – | – |
 | C11 | `func_808007D8_gccollectDll` | slot position | spawned, not collected, no marker in its slot → C10; else the prop's position (`int_to_float`) into the slot | none | – | – |
 | C12 | `func_80800890_gccollectDll` | – | spawned and not collected → `spawn_at(category's actor, position, number, prop)`, C10's reflection test | none | – | `None` otherwise |
@@ -51,9 +51,9 @@ T50 above. No other.
 | F51 | `_1`, `_2` | `clear_all_collectible_flags()` | ported (one fn, two aliases) |
 | F52 | `_4` | `register_map_collectibles()` (4a g2's name) | ported; fixed |
 | F53 | `_5` | `free_map_collectibles()` (4d L7's name) | ported; fixed |
-| F54 | `_6`, `808003E0` | `store_map_collectibles(data: &mut Vec<u8>)` | ported; fixed (Q-5a5-4) |
-| F55 | `_7`, `80800660` | `restore_map_collectibles(data: &[u8]) -> usize` | ported; fixed (Q-5a5-4) |
-| F56 | `_8` | `set_up_cube_collectibles(cube: CubeRef)` | ported; fixed (Q-5a5-4) |
+| F54 | `_6`, `808003E0` | `store_map_collectibles(data: &mut Vec<u8>)` | ported; fixed (P2-31) |
+| F55 | `_7`, `80800660` | `restore_map_collectibles(data: &[u8]) -> usize` | ported; fixed (P2-31) |
+| F56 | `_8` | `set_up_cube_collectibles(cube: CubeRef)` | ported; fixed (P2-31) |
 | F57 | `80800000` | `world_first_jiggy(world) -> Option<u32>` | ported |
 | F58 | `808002C4` | `is_virtual_reward(data, c) -> bool` | ported |
 | F59 | `808005BC` | `spawn_movable_jiggy(world, jiggy: u32, position: [i16; 3])` | ported |
@@ -93,12 +93,15 @@ R1 a content module (rejected: Q-5a5-5). R2 serialising with serde
 
 ## 11. Open questions (ids Q)
 
-Group-wide: `collectibles.md` §11 (Q-5a5-4, Q-5a5-5).
+Group-wide: `collectibles.md` §11 (Q-5a5-4, Q-5a5-5), answered there
+(2026-12-12): P2-31, P2-34.
 
 - **Q-5a5-8 (against 4d L4, `gc/gamefix.c`).** C5 calls
   `_gcgamefix_entrypoint_1(value)` with the shuffle's result: demand on
   4d L4's `world_unlocks` (`fix_save(value: i32)` through its trait,
   R-up). Recommended: so.
+  **Answered (2026-12-12, P2-31):** as planned: `fix_save(value)` (4d
+  L4; wave-4 change: work item W-15).
 
 ## 12. Checks
 

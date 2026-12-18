@@ -38,7 +38,7 @@ The three targets are R-lib (N-16), not one R-param kind: their
 | C8 | `chtntdetonator_entrypoint_1` | w partner (of the target), w partner (of the detonator) | flag set: `target_nearest(target, 0x149, 800)` ≠ −1 → `mark_marker_for_deletion(partner)`; `mark_for_deletion(target)` → false; else `target_nearest` ≠ 0 → detonator := partner's actor; some → its partner := the target's marker; → true | `target_nearest`'s (distance 2^31) | – | – | the flag a `GameFlag` | – | – |
 | C9 | `fuse_burnt` (NEW, the inline statements of C10 and C13) | r state, rw timer (+0x58) | state 2: timer += delta; true when > 0.5 | none | – | – | – | – | – |
 | C10 | `func_8080000C_chtntblockage`, `func_80800088`, `func_808000A8` | r variant | update: C9 → `play_script(position, blockage_sound)`, `mark_for_deletion`; first: `set_tint_from_ambient`; flag = variant + 0x4C | none | – | – | variant 0..511 | – | [D] the first update passes the actor in the register only; the update's extra argument to `play_script` |
-| C11 | `func_808000B8_chtntblockage`, `func_80800184` | – | `TARGET_DETONATE`: F2(−300, −110, 0); `EXPLODED`: F1; radius 0x32; speed (1200, 1400); max bounces 4; dust (1, 1.2); `run_script(none, position, exploder_centre (Q-5a3-5), scale, debris)`; store the flag; `start_animation(2)`; `set_active(true)`; `ACTIVATED`: C8 with the flag | none | speed and dust scale passed as float bits | – | – | – | – |
+| C11 | `func_808000B8_chtntblockage`, `func_80800184` | – | `TARGET_DETONATE`: F2(−300, −110, 0); `EXPLODED`: F1; radius 0x32; speed (1200, 1400); max bounces 4; dust (1, 1.2); `run_script(none, position, exploder_centre (4d L5, P2-31), scale, debris)`; store the flag; `start_animation(2)`; `set_active(true)`; `ACTIVATED`: C8 with the flag | none | speed and dust scale passed as float bits | – | – | – | – |
 | C12 | `func_80800014_chtnthut` | – | C9 → `play_positional(0x43F, 0.9, 0x6D60, position, 1250, 2500)`, `mark_for_deletion` | none | – | – | – | – | – |
 | C13 | `func_808000B0_chtnthut`, `func_80800170` | – | `TARGET_DETONATE`: F2(−100, 75, 0); `EXPLODED`: F1; radius 0x3C; max bounces 4; `keep_exploder_bones(hut_bones)`; `run_script(none, position, exploder_centre, scale, debris)`; `start_animation(2)`; `set_active(true)`; store 0x84; `ACTIVATED`: C8 with 0x84 | none | – | – | – | – | – |
 | C14 | `func_8080000C_chtntminecelldoor`, `func_80800034`, `func_808000F4` | – | first: `set_tint_from_ambient`, `set_prop_flag`; `TARGET_DETONATE`: F2(100, 25, 0x28); `EXPLODED`: F1; max bounces 1; radius 0x3C; store 0x85; `ACTIVATED`: C8 with 0x85 | none | – | – | – | – | [D] the first update; the extra copy of the exploder |
@@ -55,7 +55,7 @@ ends), the frame's wrap at 14, the fuse's 0.5 (strict).
 - **Views (R-view):** the state (territory 15..10), the glow frame
   (+0x50) and the fuse timer (+0x58) under 4a §3 T1's names; the partner
   (`ActorBits::partner`, Q-5a3-4 stand-in: 4a has the field +0x3C as
-  `Option<MarkerId>`); the sound source byte.
+  `Option<MarkerId>`; P1-17: 4a's neutral accessors); the sound source byte.
 - **Content (K6):** `DetonatorData { fuse_loop, blast_sound, sparks,
   smoke, blockage_shots }`, `TntTargetsData { blockage_sound,
   blockage_debris, hut_debris, hut_bones }`: fields `tnt_detonator`,
@@ -164,7 +164,8 @@ named constant beside the detonator (`DETONATOR_NEAR`).
 None of this unit's own. It uses Q-5a3-3 (the message names), Q-5a3-4
 (the partner and the sound source as neutral accessors), Q-5a3-5
 (`exploder_centre`, DEMAND on 4d L5), Q-5a3-9 (the blockage shots' four
-rows).
+rows); all answered in `breakables.md` §11 (2026-12-12): P1-03, P1-17,
+P2-31, P2-09.
 
 ## 12. Checks
 

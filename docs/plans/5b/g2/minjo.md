@@ -43,6 +43,14 @@
 >   first plan rows naming each, output `out/callees.txt`), `ported.sh`,
 >   `inplans.sh <names>`, `defin.sh <names>`; C read with
 >   `p5/g5a1/tools/rd.py`.
+> - **Answers applied (2026-12-12):** the catalog's answers
+>   (`wave5/QUESTIONS_W5.md`) for all seventeen ids Q-5b2-1..17 of the
+>   group, in this plan and the six unit plans, and P1-07 (the robot's
+>   `TannoyWorld`), P4-07 (the second look) and P4-09 (messages 1 and 2)
+>   where they touch the group; the scratch crate follows. **Open:**
+>   nothing of the group's own; waiting on others: the names of stage F's
+>   neutral accessors (P1-17, P1-18: the 4a plan check) and of messages 1
+>   and 2 (P4-09: 6-3).
 
 ## 0. For the whole group (read with every plan of 5b-2)
 
@@ -91,8 +99,10 @@ aliases.
   `damageable_handlers` (`func_80108ED0`), draw `set_standard_draw`
   (`func_80101870`) or `draw_with_message_setup` (`func_801018A4`).
 - **Messages** are `Message` constants with the sender's names (P2-18);
-  §0.4 lists the ones the group reads. A hook's reply is `i32`; "reply 1"
-  means handled, the `default` arm replies 0.
+  a number with more than one meaning is a module constant
+  `<module>::messages::NAME` of the module that defines the meaning
+  (P1-01); §0.4 lists the ones the group reads. A hook's reply is `i32`;
+  "reply 1" means handled, the `default` arm replies 0.
 - **Bundles** (K3): each module declares `pub trait <Module>World` with
   a blanket impl over the service traits it reaches (K4).
 - **Data** (K6): each module's ROM tables are `<Module>Data` in
@@ -106,13 +116,15 @@ aliases.
 | lifecycle +0x64 | 29 | `player_driven()` | kit::joy (4a g3) | every kind |
 | | 24 | `alert()`, `set_alert(bool)` | 5b-1 | cleared by the shovel, the crystal (shot), the robot walker (death), the bandit (death) |
 | | 20 | `kind_latch()` (5-0; private views) | 5-0 | the caveman ("flag set once"), the robot controller ("refreshed"); cleared by the byte write `&= ~0x10` |
-| | 19 | **no neutral name yet** (P3-19: kind-owned) | **Q-5b2-3** | the caveman, the biggafoot ("dialog said once"), the toxic cloud ("air timer running") |
+| | 19 | `kind_latch_2()`, `set_kind_latch_2(bool)` (stage F's neutral accessor, P1-17; wave-4 change: 4a's flag table) | 4a (Q-5b2-3) | the caveman, the biggafoot ("dialog said once"), the toxic cloud ("air timer running"), each through a private view |
 | | 31, 30 | `blocks_routes`, `chases` | 4a g3 | cleared by the minjo's death |
 | | 16 | `visible` | 4a g3 | the flower, the seaweed |
 | behaviour +0x74 | 15..7 | `placement_value()` (the variant) | 4a g2 | the drums (cap), the robot (controller's number), the bandit (slot), the caveman (flag number) |
 | | 24 | `burning()` | 5b-1 | the robot walker's draw |
+| | 17 | stage F's neutral accessor of behaviour bit 17 (P1-17; the name is 4a's, by position) | 4a (Q-5b2-11) | the caveman clears it on defeat, its only use: a private view `set_undefeated(bool)` (P) over the accessor |
 | presentation +0x78 | 2 | `suspended()` | 5b-1 | the minjo, the drums, the bandit, the robot walker, the toxic cloud |
-| | 5 | `leash_from_placement()` (5b-1, provisional) | **Q-5b2-4** (with Q-5b1-5) | the toxic cloud (placed clouds start visible; skipped by the nearest-cloud search), the robot walker (placed or spawned) |
+| | 5 | stage F keeps the bit's value and names a neutral view (P1-18; the name comes from the 4a plan check with Q-5b1-5) | 4a (Q-5b2-4) | the toxic cloud (placed clouds start visible; skipped by the nearest-cloud search), the robot walker (placed or spawned), each through a private view `placed` |
+| territory +0x70 | 16 | stage F's neutral accessor of territory bit 16 (P1-17; the name is 4a's, by position) | 4a (Q-5b2-10) | the nuts clear it on death and when left behind, with `alert` and `blocks_routes` (4a g2's "presence bits"): a private view `set_present(bool)` (P) over the accessor |
 | activity +0x7C | 12 | `frame_flag()` ("drawn this frame") | stage F | the toxic cloud, the bandit |
 | territory +0x70 | 15..10 | the state number | 5-0 | every kind |
 | | 31..25, 9..4 | the territory group and volume | 4a g2/g3 | the minjo's death clears the group's top bits |
@@ -138,7 +150,7 @@ The `Motion` views (O3, private to each module):
 
 | Item | Original | Owner | Planned as | Units |
 |---|---|---|---|---|
-| D1 | lifecycle bit 19's neutral accessor | 5-0 (P3-19) | `kind_flag_19()`/`set_kind_flag_19(bool)` placeholder; the kinds wrap it in private views | caveman, biggafoot, toxic cloud |
+| D1 | lifecycle bit 19's neutral accessor | 4a's flag table (P1-17; wave-4 change, part A's work item) | `kind_latch_2()`/`set_kind_latch_2(bool)`; the kinds wrap it in private views | caveman, biggafoot, toxic cloud |
 | D2 | `func_800D1254` (`core2/1EA9160.c`, the collectible registry; called every frame with a moving point) | 5a-5 (`CollectiblesWorld`) | `CollectiblesWorld::place_collectible(category: i32, slot: i32, position: &Vec3)` (provisional) | robot |
 | D3 | `func_8010C3A8` result | 4b-2 F29 | as planned there (returns `MoveResult`) | all movers |
 | D4 | the contact messages' argument as the other marker | 4a g3 (Q-g3-12 (a)) | `argument_marker(i32) -> Option<MarkerId>`; missing → panic (Q-5b1-14) | all hooks that read 0x3E/0x3F/0x40 |
@@ -148,31 +160,40 @@ reached through stand-in traits in the declarations (no new demand):
 
 | Trait (declarations) | Items | Owner | Unit |
 |---|---|---|---|
-| `RobotServices` | `electric_zap` (`chelectricfence`), `announce` (`tannoy`) | 4d, 5d-1 | robot |
-| `WaterWorld` | `enter_water(kind)`, `leave_water()` (the player's air timer) | 4c | toxic cloud |
+| `RobotServices` | `electric_zap` (`chelectricfence`) | 4d | robot |
+| `TannoyWorld` (P1-07: the bundle `SoundWorld + CutsceneWorld`) | `tannoy::announce(world)` | 5d-1 | robot |
+| `WaterWorld` | `enter_water(kind)`, `leave_water()` (the player's air timer; 4c's signatures, P2-28) | 4c | toxic cloud |
 | `DeflectWorld` (with `KeepOutMask`) | `keep_out_of_cylinder` | 4d (l9) | still seaweed |
 
-The unnamed bits the units found are questions, not demand: territory
-bit 16 (Q-5b2-10, the nuts) and behaviour bit 17 (Q-5b2-11, the
-caveman).
+The unnamed bits the units found, territory bit 16 (Q-5b2-10, the nuts)
+and behaviour bit 17 (Q-5b2-11, the caveman), are stage F's neutral
+accessors by position (P1-17, in 4a's flag table; wave-4 change, part A's
+work item); the kinds wrap them in the private views of §0.2.
 
-### 0.4 Messages the group reads (P2-18: the sender's names)
+### 0.4 Messages the group reads (P2-18: the sender's names; P1-01, P1-03)
+
+"Global" is stage F's `Message`; "mod" a module constant (P1-01 rule 2).
 
 | Id | Name | Owner | Notes |
 |---|---|---|---|
-| 0x01, 0x02 | `WOKEN`, `LEFT_BEHIND` | 5b-1 | territory wake and leave |
-| 0x0B | `SHOT_END` | 5a-1 | the biggafoot |
-| 0x0F, 0x90 | `SKELETON_EXPLODED`, `EXPLODED` | 4d L5 | the shovel; the crystal, seaweed, bandit, flower, robot |
-| 0x1F | `PRE_DRAW` (4a g1) | 4a g1 / 4d L5 | **Q-5b2-2**: 4d L5 calls it `POSE` |
-| 0x29, 0x2A | `RESOURCES_ACQUIRED`, `RESOURCES_RELEASED` | 5b-1 | the robot controller |
-| 0x2E | `DIALOG_ENDED` | 5b-1 | the biggafoot, the robot controller |
-| 0x38 | `ICE_CHUNKS` | 5b-1 | every kind with an ice list |
-| 0x3D | `AFTER_LOOP` | existing | the deferred message's arrival |
-| 0x3E, 0x3F, 0x40 | `TOUCHED`, `STRUCK`, `SHOT` | 4a g3 | **Q-5b2-2**: 5a-1 calls 0x3F `TOUCHED`, 0x40 `HIT` |
-| 0x4D | `FELL_OUT` | 5b-1 | the minjo |
-| 0x52 | the dialog camera request | 5b-1 | the biggafoot |
-| 0x8F, 0x93, 0x95 | `RESPAWN_STATE`, `REMOVING_ALL`, `ACTIVATED` | existing | – |
-| 0x0A, 0x0E, 0x30, 0x8E, 0x97 | **provisional** `PROJECTILE_LANDED`, `POD_NODE_REACHED`, `COUNT_QUERY`, `LAUNCHED`, `OFFSET_QUERY` | this group | **Q-5b2-1** |
+| 0x01, 0x02 | `ai::walker::messages::{WOKEN, LEFT_BEHIND}` (P), mod | 5b-1 | territory wake and leave; sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09) |
+| 0x0A | `biggafoot::messages::PROJECTILE_LANDED` (P), mod | this group (the biggafoot's projectile is the sender) | 0x0A has no global name (P1-03) |
+| 0x0B | `SHOT_END`, global | 5a-1 | the biggafoot |
+| 0x0E | `POD_NODE_REACHED` (P), global | this group (P1-03: one name for the pod's node step) | the biggafoot |
+| 0x0F, 0x90 | `SKELETON_EXPLODED`, `EXPLODED`, global | 4d L5 | the shovel; the crystal, seaweed, bandit, flower, robot |
+| 0x1F | `PRE_DRAW`, global | 4a g1 (W4) | 4d L5's `POSE` is not used (P1-03) |
+| 0x29, 0x2A | `RESOURCES_ACQUIRED`, `RESOURCES_RELEASED`, global | 5b-1 | the robot controller |
+| 0x2E | `DIALOG_ENDED`, global | 5b-1 | the biggafoot, the robot controller |
+| 0x30 | `DIALOG_CHOICE`, global | 4a g3 (W4) | the caveman's count reply (P1-03; not `COUNT_QUERY`, §10) |
+| 0x38 | `ICE_CHUNKS`, global | 5b-1 | every kind with an ice list |
+| 0x3D | `AFTER_LOOP`, global | 4a g2 (W4) | the deferred message's arrival |
+| 0x3E, 0x3F, 0x40 | `TOUCHED`, `STRUCK`, `SHOT`, global | 4a g3 (W4) | 5a-1's `TOUCHED`/`HIT` for 0x3F/0x40 rename (P1-03) |
+| 0x4D | `ai::walker::messages::FELL_OUT`, mod | 5b-1 | the minjo (0x4D is not `Message::DISMISS`, P1-03) |
+| 0x52 | `DIALOG_CAMERA`, global | 5b-1 | the biggafoot, the caveman |
+| 0x8E | `LAUNCHED`, global | existing | the nuts |
+| 0x8F, 0x93, 0x95 | `RESPAWN_STATE`, `REMOVING_ALL`, `ACTIVATED`, global | existing | – |
+| 0x94 | `LOOK_ANGLES`, global | 5b-1 | the shovel |
+| 0x97 | `oil_drum::messages::OFFSET_QUERY` (P), mod | this group (the receiver's module: the sender is not known) | the drums, the toxic cloud and the flower import it; 5d-2's `POINT_QUERY` stays its own until one sender is shown (P1-03) |
 
 ### 0.5 The group's questions
 
@@ -372,8 +393,8 @@ GIVE_UP: stopped → F24(IDLE), `timer` := the cooldown.
 | `ACTIVATED` | `acquire_route`; `set_model` with the colour's model | `acquire_route` |
 | `SHOT` | F15 (death sound), F12(DEAD) | F27 |
 | `EXPLODED` | – (0) | F28 |
-| `WOKEN` | F12(CHASE) | – (0) |
-| `LEFT_BEHIND` | `refresh_territory_volume` → F12(RETURN); else `set_respawn_state(1)` else `start_fade_out_and_delete` | not refreshed → `set_respawn_state(1)` |
+| `WOKEN` (0x01; sender: Bottles' revenge, P4-09, §0.4 of `minjo.md`) | F12(CHASE) | – (0) |
+| `LEFT_BEHIND` (0x02; sender: Bottles' revenge, P4-09, §0.4 of `minjo.md`) | `refresh_territory_volume` → F12(RETURN); else `set_respawn_state(1)` else `start_fade_out_and_delete` | not refreshed → `set_respawn_state(1)` |
 | `PRE_DRAW` | `standard_pre_draw`, part selector (3, 2) | – (0) |
 | `ICE_CHUNKS` | the pointer reply (`set_pointer`, the list); reply its count | – (0) |
 | `FELL_OUT` | `set_respawn_state(3)`; refused → reply 0 | – (0) |
@@ -436,6 +457,11 @@ Other states: the animation only.
 - **One table of level speeds for the minjo and the beehive** (the
   mapping's note): the beehive is 5a-3's; its table differs. Not shared.
 - **`enum` for the states:** values of the state number.
+- **`COUNT_QUERY` for 0x30** (the planner's provisional name): the
+  number is 4a g3's `DIALOG_CHOICE`, a wave-4 sender's name (P1-03).
+- **One global name for 0x0A and 0x97** (the planner's `Message`
+  constants): module constants by P1-01 (0x0A has ten meanings; 0x97
+  has no common sender shown).
 
 ## 11. Open questions
 
@@ -444,20 +470,42 @@ Other states: the animation only.
   launch), 0x97 (the drums' and the toxic cloud's offset reply). The
   sender is outside the group or unknown; planned with the names of
   §0.4.
+  **Answered (2026-12-12, P1-03):** 0x0A is the module constant
+  `biggafoot::messages::PROJECTILE_LANDED` (P), 0x0E the global
+  `POD_NODE_REACHED` (P), 0x30 is 4a g3's `DIALOG_CHOICE` (against the
+  planner: `COUNT_QUERY` to §10), 0x8E stays `LAUNCHED`, and 0x97 is the
+  module constant `oil_drum::messages::OFFSET_QUERY` (P) until one sender
+  is shown (§0.4).
 - **Q-5b2-2. Conflicting names** for 0x3F/0x40 (4a g3 `STRUCK`/`SHOT`;
   5a-1 `TOUCHED`/`HIT`) and 0x1F (4a g1 `PRE_DRAW`; 4d L5 `POSE`).
   Planned with 4a's names (the owner of the dispatch).
+  **Answered (2026-12-12, P1-03):** as planned: 4a g3's `TOUCHED`,
+  `STRUCK`, `SHOT` and 4a g1's `PRE_DRAW` (wave-4 senders' names), 5a-1's
+  rows rename.
 - **Q-5b2-3. Lifecycle bit 19** (D1): three kinds use it for three
   purposes; it needs 5-0's neutral accessor like bit 20's `kind_latch`.
+  **Answered (2026-12-12, P1-17):** stage F's neutral accessor
+  `kind_latch_2()`/`set_kind_latch_2(bool)` in 4a's flag table (wave-4
+  change, part A's work item); the caveman, the biggafoot and the toxic
+  cloud wrap it in their private views (§0.2, §0.3 D1).
 - **Q-5b2-4. Presentation bit 5** (with Q-5b1-5): the toxic cloud and the
   robot read it as "placed, not spawned"; 5b-1 named it
   `leash_from_placement`, 4a "overlay residency". Planned as 5b-1's
   view; the name follows the answer.
+  **Answered (2026-12-12, P1-18):** decided in the 4a plan check with
+  Q-5b1-5: stage F keeps the bit's value and names a neutral view; the
+  robot walker and the toxic cloud wrap it in a private view `placed`.
 - **Q-5b2-5. Message argument as the other marker** (D4; Q-g3-12 (a),
   Q-5b1-14): the crystal's C25 reads the position through it.
+  **Settled (2026-12-12, P3-08):** covered by W4: Q-g3-12 (the marker
+  argument's conversion pair in `messages.rs`) and Q-5b1-14 (a missing
+  marker panics).
 - **Q-5b2-6. The minjo's colour parameter** of C2 is unread (the
   emitter has no tint); the porter confirms with the assembly that the
   third argument is dropped.
+  **Answered (2026-12-12, P2-10):** as planned [D]: the porter reads the
+  assembly in `oracle_build/us`; an argument the callee does not declare
+  is dropped, so F2 has no colour parameter.
 
 ## 12. Checks
 

@@ -144,9 +144,10 @@ radius and restore it, and both answer `DIALOG_ENDED`.
   `carried_switch` (`partner`); lift `holds_camera` (`kind_latch`),
   `destination` (`kind_value`).
 - N2 the 4c calls without a 4c name: `player_test_6b40`,
-  `player_test_6c88`, `set_facing` (`func_800F8444`) are placeholders
-  (Q-5a4-12).
-- N3 `OPTION_EVENT` (0x20) is a working name (Q-5a1-10); `DIALOG_ENDED`
+  `player_test_6c88`, `set_facing` (`func_800F8444`) go into 4c's block
+  as (P); 4c's names win at its plan check (P2-28; wave-4 change: work
+  item W-10).
+- N3 `OPTION_EVENT` (0x20) is 4d L4's (P1-03); `DIALOG_ENDED`
   is 5a-2's.
 
 ## 9. For the specification and the adapter
@@ -178,13 +179,23 @@ radius and restore it, and both answer `DIALOG_ENDED`.
   the switch as the argument). 5a-5's `kit::baddie::enable(actor,
   !disabled)` names the same entry point. Recommend: 4a names it once;
   the three plans rename.
+  **Answered (2026-12-12, P2-25):** one name by what it does:
+  `clear_activity_radius(actor, clear)` (4a's `kit::util`; wave-4
+  change: work item W-7); 5a-5's `kit::baddie::enable` and 5c-4's
+  `kit::util::enable` rename.
 - **Q-5a4-11 (against 5a-2's Q-5a2-8, L1 demand on stage F).** Marker
   word +0x28 bit 12 (set by `PLAYER_ON`, cleared by the car each frame)
   needs the same neutral accessor as bit 13. Recommend: add it to
   Q-5a2-8's list.
+  **Answered (2026-12-12, P1-17):** marker +0x28 bit 12 and +0x18 bits
+  20..17 (`contact_kind`) are in the merged list of neutral accessors;
+  the kinds wrap private views (wave-4 change: work item W-3).
 - **Q-5a4-12 (DEMAND on 4c).** `func_800F8444` (sets the player's
   facing from a rotation), `func_800F6B40` and `func_800F6C88` (two
   player tests) have no 4c row. Placeholders as N2.
+  **Answered (2026-12-12, P2-28):** as planned: the names go into 4c's
+  block as (P), 4c's win at its plan check (wave-4 change: work item
+  W-10).
 
 ## 12. Checks
 

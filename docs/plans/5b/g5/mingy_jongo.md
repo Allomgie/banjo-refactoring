@@ -39,7 +39,7 @@ No stop, no wrap, no draw unless said.
 | C8 | `func_80800300`; F13 (2) | – | 4c's drone walk on the main player: start, two options, the arrival callback (`func_8010D5DC`, the marker), walk to the ROM point at 200 | – | **[D]**: 200 passed as bits; callback stub |
 | C9 | `func_80800354`; many | talking | `start_dialog_raw(text, 0x46 for 0xCEB else 7, position, marker, 0, 0, options)`; options 0 → 0x77 revealed, else 0x10; `talking` := 1 | – | Q-5b5-13 (the raw dialog call) |
 | C10 | `func_808003DC`; F22, F25 | scene, health, retry | §6.3 | – | – |
-| C11 | `func_80800670`; F13 (12) | position | draws spawn points (`next_int_in(0, count)`) until one differs from the position and lies ≥ 250 from the target; position := it | **stop** when no spawn point qualifies (endless loop; O9, **Q-5b5-16**) | count 0 draws index 0 |
+| C11 | `func_80800670`; F13 (12) | position | draws spawn points (`next_int_in(0, count)`) until one differs from the position and lies ≥ 250 from the target; position := it | **stop** when no spawn point qualifies (endless loop; O9): the port panics "mingy jongo: no spawn point qualifies" when no point meets the test (checked over the points without drawing, so the draws stay the C's whenever one qualifies) (P1-12, a glitch candidate; Q-5b5-16) | count 0 draws index 0 |
 | C12 | `func_80800774`; F13, F24 | model, revealed | `set_model_keeping_animation(0x816, the marker's +0x16)`; `revealed` := 1; `set_presets(0x77)` | – | – |
 | C13 | `func_808007C4`; everywhere | state, parts, timer, bits | §6.4 | – | – |
 | C14 | `func_80800C50`; F25 (`SHOT`) | parts, `parts_lost`, health, last part | §6.5 | – | `next_unit() != 0` as the coin (two draws possible) |
@@ -66,9 +66,9 @@ Exceptions: O9 on C11; [D] on C4, C8, C20 (Q-5b5-5).
 | data block 1 | game state | 4a g1's expression (slot 1, model 16) |
 | ids 8..0 | game state | the peel's frame count (3) and the spells left (8, 16): 5-0's `kind_value` (**wraps** as nine bits: the decrement in 8 from 0 gives 511) |
 | lifecycle 20, 19, 16 | game state | `revealed` (`kind_latch`), `retry_flag` (D1), `visible` (4a) |
-| behaviour 30, 29; 3..0 | game state | `talking` (5-0), `steps_sound` (**Q-5b5-14**); the draw mode (4a g1) |
-| presentation 23..20; 13..12, 11..9 | game state | `parts_lost` (5-0); the peel (**Q-5b5-14**) |
-| territory 22 | game state | set at the reveal (**Q-5b5-14**) |
+| behaviour 30, 29; 3..0 | game state | `talking`, `steps_sound`: private names over 4a's neutral accessors by position (P1-17; Q-5b5-14); the draw mode (4a g1) |
+| presentation 23..20; 13..12, 11..9 | game state | `parts_lost` (5-0); the peel: private names over 4a's neutral accessors (P1-17; Q-5b5-14) |
+| territory 22 | game state | set at the reveal: 4a's neutral accessor (P1-17; Q-5b5-14) |
 | timer (+0x58), target yaw/pitch, alpha | game state | the framework's fields |
 | positions, framings, sounds, step times, scripts, the exploder lists | initialised data | `MingyData` (K6) |
 
@@ -245,8 +245,10 @@ Q-5b5-2); `SHOT` → 7, 8, 9, 19: F14; 10 with timer < 0.75, 12 with
 timer > 0.25: F14; `AFTER_LOOP` → **`spawn_helper`**: 2 with frame flag:
 the flash 0x380 at Mingy (`spawn_at_actor`), its partner := his marker;
 1: the spell 0x37D at `hand` (frame flag) or position + 100 up, partner;
-0: the arena prop 0x37E at the origin, partner (spawn results unchecked,
-Q-5b2-12); `EXPLODED` → **`configure_exploder`** (the exploder is the
+0: the arena prop 0x37E at the origin, partner (the C writes through
+each result unchecked; `None` panics "mingy jongo: flash spawn failed",
+"mingy jongo: spell spawn failed", "mingy jongo: arena prop spawn
+failed", a guard never hit: P1-11 as for Q-5b2-12, §9); `EXPLODED` → **`configure_exploder`** (the exploder is the
 reply pointer's actor; visible; by `last_part` 0..8 the sections, speeds,
 bounces, dust, model, sounds; 7 sets `last_part` 8, 8 also the quake
 `func_800C9C70` and not visible); `PRE_DRAW` → **`prepare_draw`**
@@ -261,7 +263,8 @@ selectors 5, 6 and 4).
 - **The camera helpers fall through their `switch`** (F3, F5, F6): one
   arm per entry point, each continuing with the next; write the chain as
   explicit calls in order.
-- **F11 can loop forever** (O9): keep the loop, the stop is the input.
+- **F11 can loop forever** (O9): keep the loop, the stop is the input;
+  the port panics before it when no point qualifies (P1-12, C11).
 - **The spells left wrap in nine bits** (F13 state 8 from 0).
 
 ## 8. Names (ids N…)
@@ -275,14 +278,21 @@ selectors 5, 6 and 4).
 - N2 scenes: 0 `NONE`, 1 `INTRO`, 2 `BATTLE_LINE`, 3 `CASTING_SHOT`, 4
   `DEFEATED`, 5 `LEAVE`, 6 `ARENA_RAISED`, 7 `ARENA_LOWERED`, 8
   `RETRY_LINE`, 9 `EXPLOSION`, 10 `REVEAL_LINE` (p).
-- N3 the views of T3 (p); `MingyPlayerWorld`'s stand-in names (Q-5b5-13).
+- N3 the views of T3 (p); `MingyPlayerWorld`'s stand-in names, into the
+  owners' blocks as (P) (P2-28; Q-5b5-13).
 
 ## 9. For the specification and the adapter
 
 - The adapter maps block 0 (bytes as the C), the local words, the ids
   bits, the named flag bits.
 - Stop point: F11 with no qualifying spawn point (the input: fewer than
-  two props far enough from the target).
+  two props far enough from the target). **DEVIATIONS row (P1-12, a
+  glitch candidate; Q-5b5-16):** "mingy jongo: no spawn point
+  qualifies" where the console loops forever.
+- **DEVIATIONS row (P1-11 as for Q-5b2-12):** the three spawns of the
+  `AFTER_LOOP` helper panic on `None` where the console writes through
+  null; unreachable while the descriptors have the standard
+  constructor (`P1-11_CHECKS.md` §1). Guards never hit.
 - Callback stubs: the drone walk's arrival callback, the pre-draw.
 - The [D] items of C4, C8, C20 are compared on the assembly.
 
@@ -304,6 +314,9 @@ selectors 5, 6 and 4).
   the main player out), and the drone walk's lower functions
   `func_8008F8B0`…`F990` (4c lists only their facades). Planned with the
   stand-in names of `MingyPlayerWorld` (provisional).
+  **Answered (2026-12-12, P2-28):** as planned: the stand-in names go
+  into the owners' blocks (4c, 4d L4, 4b) as (P) (wave-4 change, part
+  A's work item); the owners' names win at port time.
 - **Q-5b5-14 (against 4a §4.2). Bits without an owner's view:**
   behaviour bit 29 (`steps_sound`), presentation 13..12 and 11..9 (the
   peel), territory bit 22 (4a: a constructor option, R-bit, which Mingy
@@ -311,7 +324,14 @@ selectors 5, 6 and 4).
   resource set-up; 5-0's neutral accessor for the kinds) is `talking`
   here. Recommendation: 5-0's neutral accessors for 29, 13..9 and 22,
   private names here; planned so.
+  **Answered (2026-12-12, P1-17):** neutral accessors by position in
+  4a's flag table (behaviour 29, 30; presentation 13..12, 11..9;
+  territory 22 in P1-17's merged list); Mingy wraps them in private
+  views.
 - **Q-5b5-16. F11's endless loop** (O9). Recommendation as planned.
+  **Answered (2026-12-12, P1-12):** panic with a unique message ("mingy
+  jongo: no spawn point qualifies") and a DEVIATIONS row marked as a
+  glitch candidate (§9).
 
 ## 12. Checks
 

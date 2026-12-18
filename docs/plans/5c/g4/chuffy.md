@@ -13,6 +13,14 @@
 > - Status per unit: see the group report (end of this file).
 > - **Done 2026-11-21**: all nine unit plans written, declarations in
 >   `workers/p5/g5c4` (`cargo check` clean), group report below.
+> - **Answers applied (2026-12-12):** all 7 ids of the group (Q-5c4-1 to
+>   Q-5c4-7; `QUESTIONS_W5.md` P1-03, P1-13, P1-17, P2-08, P2-26, P3-04,
+>   P4-02), with P1-02, P1-04, P1-18, P1-19, P1-24, P2-01, P2-25 and
+>   P4-09 where they touch the group's rows; each id has its `Answered` or
+>   `Settled` line in the unit's §11, the body says the decision; the
+>   scratch crate follows. Open: messages 1 and 2 keep their provisional
+>   names until 6-3 (P4-09); the wave-4 sides (4a's flag table, 4b's
+>   blocks) are the owners' changes (`APPLY_C.md` §4).
 
 ## 0. The group (5c-4, escorts)
 
@@ -85,45 +93,50 @@ floats, literals as named constants. In addition:
 
 ### 0.3 Flag views and fields the group touches (R-bit, L1)
 
+P1-17 (Q-5c4-3): one neutral accessor per field or bit range, named by
+position, in 4a's flag table (wave-4 change: part A's work item); each
+kind wraps a private view named by its use (the "View" column says the
+use).
+
 | Where | Bits | View | Owner | Units |
 |---|---|---|---|---|
 | lifecycle +0x64 | 20 | `kind_latch()` / `set_kind_latch` (P3-19) | 5-0 | cab ("front touched"), glow ("Chuffy lifted"), gobi HFP ("arrived by cutscene"), heggy ("blue egg"), sabreman ("spell fed", companion "awake"), dippy ("shot running"), george ("fall sound played") |
-| | 19 | `kind_flag_19()` (5c-5 D1) | 5-0 | cab ("back touched"), floaty ("music on"), gobi HFP ("player on him this frame"), heggy ("pink egg"), george ("model part 3") |
-| | 17 | **unnamed** (read by Chuffy's first update; 4c g6 C21 reads it too) | **Q-5c4-3** | chuffy |
+| | 19 | `kind_latch_2()` (P1-17; 5c-5 D1) | 4a's flag table | cab ("back touched"), floaty ("music on"), gobi HFP ("player on him this frame"), heggy ("pink egg"), george ("model part 3") |
+| | 17 | neutral accessor by position (read by Chuffy's first update; 4c g6 C21 reads it too) | 4a's flag table (P1-17, Q-5c4-3) | chuffy |
 | | 16 | `visible()` / `set_visible` | 4a g3 | dippy, heggy (the egg), roysten, transparent fish (the item) |
-| | 29 | **unnamed** | **Q-5c4-3** | transparent fish ("steered") |
-| | 31 | **unnamed** (byte +0x64 bit 7) | **Q-5c4-3** | transparent fish (cleared on the item) |
+| | 29 | neutral accessor by position | 4a's flag table (P1-17, Q-5c4-3) | transparent fish ("steered") |
+| | 31 | neutral accessor by position (byte +0x64 bit 7) | 4a's flag table (P1-17, Q-5c4-3) | transparent fish (cleared on the item) |
 | ids +0x6C | 8..0 | `kind_value()` (5c-5 D2) | 5-0 | chuffy (the puff cursor), transparent fish (the item row) |
-| | 31..21 | **unnamed** (the actor's copy of its marker's id) | **Q-5c4-3** | transparent fish |
-| territory +0x70 | 15..10 | the state number | 5-0 | every kind; the glow writes it without an animation (`set_state_number`, Q-5c4-3) |
+| | 31..21 | neutral accessor by position (the actor's copy of its marker's id) | 4a's flag table (P1-17, Q-5c4-3) | transparent fish |
+| territory +0x70 | 15..10 | the state number | 5-0 | every kind; the glow writes it without an animation through the setter `set_state_number` (P1-17, P1-19, Q-5c4-3) |
 | | 31..25 | `territory_group()` | 4a g3 | roysten, transparent fish |
-| | 9..4 | **unnamed** (the territory's volume index, stored plus one) | **Q-5c4-3** | transparent fish, dippy (written 1) |
-| | 16 | **unnamed** (byte +0x71 bit 0) | **Q-5c4-3** | transparent fish (cleared on the item) |
+| | 9..4 | neutral accessor by position (the territory's volume index, stored plus one) | 4a's flag table (P1-17, Q-5c4-3) | transparent fish, dippy (written 1) |
+| | 16 | neutral accessor by position (byte +0x71 bit 0) | 4a's flag table (P1-17, Q-5c4-3) | transparent fish (cleared on the item) |
 | | 0 | the actor's sounds are 3D (4a g1) | 4a g1 | chuffy (the chug loop) |
-| behaviour +0x74 | 30 | `kind_behaviour_bit()` (5c-5 D3) | 5-0 | chuffy ("board text said" outside state 8, "leaving wait runs" in state 8), cab (cleared on `DIALOG_ENDED`, never set), gobi HFP ("0x12C3 said") |
-| | 20 | **unnamed** (byte +0x75 bit 4) | **Q-5c4-3** | sabreman (set in state 2, cleared in the first update), transparent fish (cleared on the item) |
+| behaviour +0x74 | 30 | `kind_behaviour_bit()` (P1-17; 5c-5 D3) | 4a's flag table | chuffy ("board text said" outside state 8, "leaving wait runs" in state 8), cab (cleared on `DIALOG_ENDED`, never set), gobi HFP ("0x12C3 said") |
+| | 20 | neutral accessor by position (byte +0x75 bit 4) | 4a's flag table (P1-17, Q-5c4-3) | sabreman (set in state 2, cleared in the first update), transparent fish (cleared on the item) |
 | | 15..7 | `placement_value()` (the variant) | 4a g2 | floaty (slot, flag, row) |
 | | 5 | `marker_fixed` | F | transparent fish (cleared on the item) |
-| presentation +0x78 | 5 | "overlay residency" (F) against 5b-1's leash (Q-5b1-5; 5c-2's Q-5c2-4) | F / 5b-1 | floaty, sabreman (on `ACTIVATED`: delete) |
+| presentation +0x78 | 5 | "overlay residency" (F) against 5b-1's leash: stage F keeps the value and names a neutral view in 4a's plan check (P1-18; Q-5b1-5, Q-5c2-4) | F / 4a | floaty, sabreman (on `ACTIVATED`: delete) |
 | activity +0x7C | 12 | `frame_flag()` | F | chuffy, transparent fish |
 | actor +0x3C | – | `partner` (Q-5-5) | 5-0 | chuffy and cab (each other), glow (Chuffy), gobi HFP (the spawned 0x500), heggy (an egg), sabreman (the spell), companion (Sabreman) |
 | actor +0x58 | – | `timer` (T25) | 5-0 | most kinds |
 | actor +0x50, +0x54 | – | `target_pitch`, `target_yaw`; as words (T26) | 5-0 | floaty (pitch as a timer), sabreman (pitch as an `i32` hit count: T26), roysten (both as targets) |
 | actor +0x5F | – | the actor's sound source (`SourceId`) | 4a g1 | chuffy, sabreman |
 | actor +0x9B | – | the alpha (`Actor::alpha`, 4a) | 4a | floaty (written directly) |
-| marker +0x18 | 20..17 | **unnamed** (the part of the model that was touched) | **Q-5c4-3** | chuffy |
-| marker +0x1A | 15..5 | **unnamed** (the player a marker stands for; `player_of_marker`) | **Q-5c4-3** | cab, george (the shooter) |
-| marker +0x24 | 31..22 | `kind_id()` of a marker (5c-2 D12, Q-5c2-8) | 4a g2 | chuffy (the toucher is a player) |
+| marker +0x18 | 20..17 | neutral accessor by position (the part of the model that was touched; 5a-4's `contact_kind`) | 4a's flag table (P1-17, Q-5c4-3) | chuffy |
+| marker +0x1A | 15..5 | neutral accessor by position (the player a marker stands for; `player_of_marker`) | 4a's flag table (P1-17, Q-5c4-3) | cab, george (the shooter) |
+| marker +0x24 | 31..22 | `kind_id()` of a marker (P1-17; 5c-2 D12, Q-5c2-8) | 4a's flag table | chuffy (the toucher is a player) |
 | marker +0x14, +0x16 | – | the model and the animation word | 4a g2 | floaty, sabreman, heggy, chuffy |
-| marker +0x20 | – | **unnamed** `i16` | **Q-5c4-3** | floaty (written −80) |
-| marker → prop +0x0A | 7..3 | **unnamed** (the prop record the marker points at) | **Q-5c4-3** | chuffy (set to 3 at init) |
+| marker +0x20 | – | neutral accessor by position (an `i16`) | 4a's flag table (P1-17, Q-5c4-3) | floaty (written −80) |
+| marker → prop +0x0A | 7..3 | neutral accessor by position (the prop record the marker points at) | 4a's flag table (P1-17, Q-5c4-3) | chuffy (set to 3 at init) |
 
 ### 0.4 Messages the group reads or sends (P2-18)
 
 | Id | Name | Owner | Notes |
 |---|---|---|---|
-| 0x01, 0x02 | **provisional** per receiver `transparent_fish::messages::{RESUME, RESPAWN}` | this group | the fish's handler (sender not found in the group; Q-5c4-7) |
-| 0x0A | per receiver (5c-5 Q-5c5-4): `sabreman::companion::messages::WAKE` (Sabreman sends it), George's `0x439` receiver's own name | this group / 5b | sabreman to the companion; george to actor 0x439 with 999 |
+| 0x01, 0x02 | **provisional** per receiver `transparent_fish::messages::{RESUME, RESPAWN}` | this group | the fish's handler (Q-5c4-7). Sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09) |
+| 0x0A | module constants (P1-01, P1-03: 0x0A has no global): `sabreman::companion::messages::WAKE` (Sabreman sends it), George's `0x439` receiver's own name | this group / 5b | sabreman to the companion; george to actor 0x439 with 999 |
 | 0x0B | `SHOT_END` | 5a-1 | gobi HFP, dippy, sabreman |
 | 0x18 | `HATCH` | 5a-5 | floaty, heggy |
 | 0x1F | `PRE_DRAW` | 4a g1 | floaty, sabreman |
@@ -133,11 +146,11 @@ floats, literals as named constants. In addition:
 | 0x3D | `AFTER_LOOP` (`defer_message`'s argument) | 4a g2 | chuffy, gobi HFP, floaty, heggy, sabreman (arguments 0, 1), transparent fish |
 | 0x3E, 0x40 | `TOUCHED`, `SHOT` | 4a g3 | chuffy, cab, gobi HFP, floaty, roysten, sabreman; sabreman, george |
 | 0x44 | `TAXI_EVENT` | 4c g6 | floaty, sabreman |
-| 0x48 | **provisional** `sabreman::companion::messages::SPELL_FED` | this group | sabreman to the companion |
-| 0x49 | `CUTSCENE_STEP` | 4d L2 | gobi HFP, george |
+| 0x48 | `sabreman::companion::messages::SPELL_FED` (P1-03: as is) | this group | sabreman to the companion |
+| 0x49 | `MAP_LOADED` (4a g2 N47, P1-02) | 4a g2 | gobi HFP, george |
 | 0x4B, 0x4C | `MUMBO_SPELL`, `SPELL_DONE` | 5a-2 | sabreman |
 | 0x52 | `DIALOG_CAMERA` | 5a-5 | gobi WW, heggy, roysten, sabreman, george |
-| 0x57 | **provisional** `DIALOG_SHOT` | 5c-5 | heggy, sabreman |
+| 0x57 | `DIALOG_SHOT` (global, P1-03) | 5c-5 | heggy, sabreman |
 | 0x95 | `ACTIVATED` | 4a | most kinds |
 
 ### 0.5 Shared helpers and shared callees
@@ -147,14 +160,15 @@ F-S1, F-S2, F-S3 and F-S5 (compared statement by statement with
 `jollyroger.c`): the phase is data block 0's `i16` at +0x820 (read and
 written as a half-word; the wrapper widens it to `ShotPhase` and narrows
 it back), the pod owner 14, the framing Sabreman's row, the position the
-actor's; no arm for phase 3 (as pawno's: not observable, no kind stores
-3); F-S3 without a speaker (`None`); F-S5's copy tests the block for
+actor's; no arm for phase 3 (as pawno's: not observable here; P1-04
+corrects 5c-5's "no kind stores 3": Tiptup does); F-S3 with
+`speaker: None` (P1-04); F-S5's copy tests the block for
 null before reading the phase (data block 0 always exists: the
 descriptor gives it 0x824 bytes; not observable). Heggy's four helpers
 are **not** this shape (other phase numbers, the dialog camera's
 `_gcdialogcamera_entrypoint_6`, a pod entry `_capod_entrypoint_20`, a
 flag test in the end): private helpers of `heggy` (as 5c-2's Styracosaurus
-mother; `heggy.md`). Dippy's shot helpers use the pod's node camera
+mother; `heggy.md`; P1-04 keeps the "heggy shape" a copy). Dippy's shot helpers use the pod's node camera
 directly (no phase): private (`dippy.md`).
 
 **4c g6's taxi pack.** Floaty and Sabreman are taxi passengers. As 5c-2
@@ -167,9 +181,9 @@ directly (no phase): private (`dippy.md`).
 `start_drop`, `drop`, `landed`, `claim`, `start_fade_in`, `fade_in`);
 `func_800CB3E0` is F1 `TaxiPack::state(slot)` (a `TaxiState`) and
 `func_800CB698` F7 `set_state`. **Q-5c4-1**: 5c-2's `groggy.md` C15 and
-`styracosaurus_children.md` C4 write `events(argument)` where the C calls
+`styracosaurus_children.md` C4 wrote `events(argument)` where the C calls
 `func_800CB3E0`, which is F1's `state`, not `events` (`func_800CB518`);
-this group plans `state` (a consistency note against 5c-2's plans).
+this group plans `state`, and 5c-2's rows now say `state` (P4-02).
 
 **4d L8's station table (Chuffy).** The four station functions of
 `uffy.c` are L8's (`world::transit::chuffy`, a leaf of 4b-1's transit
@@ -180,15 +194,15 @@ reads the table's rows through it (`station_flags`, DEMAND).
 
 | Item | Original | Owner | Planned as | Units |
 |---|---|---|---|---|
-| D1 | `func_8080000C`, `_110`, `_1DC`, `_264` of `uffy.c`; the station rows | 4b-1 / 4d L8 | `TransitWorld::{station_map, station_index, arrive_at_current_station, sent_elsewhere, station_flags}` | chuffy |
-| D2 | the views of §0.3 marked unnamed | 4a, F | neutral accessors (Q-5c4-3) | most |
+| D1 | `func_8080000C`, `_110`, `_1DC`, `_264` of `uffy.c`; the station rows | 4b-1 / 4d L8 | `TransitWorld::{station_map, station_index, arrive_at_current_station, sent_elsewhere, station_flags}` (P2-26: into 4b's blocks as (P), Q-5c4-4) | chuffy |
+| D2 | the views of §0.3 named by position | 4a's flag table | neutral accessors (P1-17, Q-5c4-3) | most |
 | D3 | `_chbaddiesetup_entrypoint_1` (a deferred call with a marker) | 4a g2 | `defer_call(DeferredCall, marker)` (R-hook: an enum of the targets) | chuffy |
 | D4 | `_sumumbofx_entrypoint_0, 1, 2, 5, 6, 8, 10, 11, 12, 14, 15, 16, 18, 22, 24, 27` | 4d L5 (`MagicEffect`) | L5's names where L5 names them, else provisional (`chuffy.md` C14, C15) | chuffy |
 | D5 | `_chmumbopad_entrypoint_0`, `_chglowbo_entrypoint_6` | 5a-2, 5a-5 | `mumbo_pad::pad_model` (provisional), 5a-5's `queue_glowbo_reward` | chuffy |
 | D6 | `_gcsectionskip_entrypoint_1`, `_glcutDll_entrypoint_21`, `_24`, `func_800FE734`, `func_800FE844`, `func_800D9290` | 4d L2 / L8, 4b | provisional (`skip_section`, `finish_cutscene`, `start_cutscene_at`, `transition_*`) | chuffy, gobi |
 | D7 | the sound callees `func_800C4350`, `func_800C3058`, `func_800C2FDC`, `_subaddieaudioloop_entrypoint_4`, `_7`, `_subaddieaudioquick_entrypoint_3`, `_4`, the music `func_800FC618`, `func_800FCA90`, `func_800FCAE0` | 4a g1, `bt_audio` | `SoundWorld` / `MusicWorld` methods, provisional | chuffy, sabreman, floaty, gobi, george |
 | D8 | the particle callees `func_800B53A4`, `func_800B5BE4`, `func_800BA22C`, `_450`, `_544`, `_930`, `_994`, `func_800E2588`, `_2594`, `_2720`, `_2A14` | 4a g1 (`bt_render`) | `RenderWorld` methods, provisional | chuffy, heggy, dippy, floaty, transparent fish |
-| D9 | the kit's `subaddiepalette` 1 to 4, `subaddielink` 0, 1, 3, 4, `subaddieitem` 0, 2, 3, `subaddieDll` 4, 5, 6, 11, `subaddiejoy` 3, `subaddiesect` 0, 1, `subaddiefind` 2, `chbadshad` 2 | 4a g1 / g3 | provisional names in the rows | sabreman, heggy, gobi, fish, george, floaty |
+| D9 | the kit's `subaddiepalette` 1 to 4, `subaddielink` 0, 1, 3, 4, `subaddieitem` 0, 2, 3, `subaddieDll` 4, 5, 6, 11, `subaddiejoy` 3, `subaddiesect` 0, 1, `subaddiefind` 2, `chbadshad` 2 | 4a g1 / g3 | provisional names in the rows; `subaddieDll` 4 is `clear_activity_radius(actor, clear)` (P2-25: the rows' former `kit::util::enable` renamed) | sabreman, heggy, gobi, fish, george, floaty |
 | D10 | the passenger handlers of two kinds | 4c g6 | `floaty_passenger_handlers`, `sabreman_passenger_handlers` (5c-2's D11 form) | floaty, sabreman |
 | D11 | `func_800C7074` (an ability), `func_800D3EF4` (a cheat page), `func_800D0C78` (a jiggy), `func_800CF700` | 4b g4 / 5a-5 | 4b's `learn_ability` / `unlock_cheat_page` (provisional), 5a-5's `collect_jiggy`; `func_800CF700` by its original | heggy, roysten, dippy |
 | D12 | the pool's `chdippy_entrypoint_2` (a particle-end callback) and the two shared scripts of `dippy.c` | 5d-4 | a `fn` path into 5d-4's pool module (R-hook); the scripts in `DippyData` (Q-5c4-6) | dippy |
@@ -399,6 +413,9 @@ N5 maps 0xD7 (the mine station), 0xEC, 0x114, 0xD0, 0xEA.
   compares the block after the draw.
 - G1 to G4: inputs that reach them (a spawn failure; no destination flag;
   a map without a station row).
+- DEVIATIONS note (P1-13, Q-5c4-2): the smoke block's two views are
+  reproduced, not fixed: C4 writes `rise.x`, C6 steps `rise.y` (defined
+  behaviour, the oracle's).
 
 ## 10. Considered and rejected
 
@@ -412,21 +429,36 @@ N5 maps 0xD7 (the mine station), 0xEC, 0x114, 0xD0, 0xEA.
   C4): `func_800CB3E0` is 4c g6 F1's `state(slot)`; 5c-2 wrote
   `events(argument)`. This group plans `state`; the coordinator aligns
   5c-2's rows.
+  **Settled (2026-12-12, P4-02):** `func_800CB3E0` is 4c g6 F1 `state`;
+  5c-2's rows (`groggy.md` C15, `styracosaurus_children.md` C4, and the
+  sick child's C7) now say `state`.
 - **Q-5c4-2**: Chuffy's smoke block has two struct views in the decomp;
   the respawn writes the rise one word below where the update reads it
   (x against y). Planned as the C (`rise.x` written, `rise.y` stepped);
   recommendation: keep (a DEVIATIONS note, not a fix). Also: kind 0x316
   is planned as `chuffy::cab` (an invisible boarding volume with the
   cab models), not as "the cab door" of the decomp's comments.
+  **Answered (2026-12-12, P1-13):** keep: the two views are reproduced
+  (`rise.x` written, `rise.y` stepped) with a DEVIATIONS note, not a fix
+  (§9); `chuffy::cab` as planned.
 - **Q-5c4-3** (against 4a / F, P3-19): the views of §0.3 marked unnamed:
   lifecycle bits 17, 29, 31; ids bits 31..21; territory bits 9..4 and
   16; behaviour bit 20; marker +0x18 bits 20..17, +0x1A bits 15..5
   (`player_of_marker`), +0x20; the prop record byte; a setter of the
   state number without an animation (the glow).
   Recommendation: neutral accessors as P3-19's, named by the owner.
+  **Answered (2026-12-12, P1-17):** one neutral accessor per field or
+  bit range, named by position, in 4a's flag table (all of this list is
+  in P1-17's merged list; wave-4 change: part A's work item); the kinds
+  wrap private views (§0.3); the state number's setter without an
+  animation is `set_state_number` (P1-19, shared with 5d-4's power hut
+  light).
 - **Q-5c4-4** (D1, against 4b-1 / 4d L8): `TransitWorld` carries L8's
   four functions and a row accessor of the station table for Chuffy's
   kind; recommendation as planned.
+  **Answered (2026-12-12, P2-26):** as planned: `TransitWorld` for L8's
+  station functions, the names into 4b's blocks as (P) (wave-4 change:
+  part A's work item).
 
 ## Group report
 
@@ -471,7 +503,10 @@ having no effect of it, from the callees' plans, not the assembly.
 | Q-5c4-4 | chuffy | 4b-1 / 4d L8 | `TransitWorld` for L8's station functions and rows |
 | Q-5c4-5 | heggy | – | `HeggyPaths::words` holds path ids and egg markers: one array, two views |
 | Q-5c4-6 | dippy | 5d-4 | the two shared particle scripts in `DippyData`; the pool's particle-end callback by path |
-| Q-5c4-7 | transparent fish | coordinator | messages 1 and 2 have no sender in the group: provisional `RESUME`, `RESPAWN` |
+| Q-5c4-7 | transparent fish | coordinator | messages 1 and 2 have no sender in the group: provisional `RESUME`, `RESPAWN`. Sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09) |
+
+All seven answered 2026-12-12 (P4-02, P1-13, P1-17, P2-26, P2-08, P3-04,
+P1-03 with P4-09); each unit's §11 has the line.
 
 Consistency with the round-1 groups: dialog shot as 5c-5's
 `dialog_shot` (Sabreman merged; Heggy's and Dippy's helpers differ and

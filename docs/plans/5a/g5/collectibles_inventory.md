@@ -55,7 +55,7 @@ cheat grouping [preferred], `RED_FEATHERS`, `GOLD_FEATHERS`, `GLOWBOS`,
 | Id | Original | Signature | Status |
 |---|---|---|---|
 | F30 | `D1A04` | `item_count(item: ItemId) -> i32` | ported; fixed (5-0) |
-| F31 | `D175C`, `D1804`, `D1824`, `D1844` | `add_items(item, delta: i32)` | ported; fixed (5-0; Q-5a5-2) |
+| F31 | `D175C`, `D1804`, `D1824`, `D1844` | `add_items(item, delta: i32)` | ported; fixed (5-0; P2-01) |
 | F32 | `D1864` | `set_item_count(item, count: i32, show: bool)` | ported; fixed |
 | F33 | `D192C` | `refresh_item(item, show: bool)` | ported; fixed (4b-4 cheats' `set_infinite` is this; Q-5a5-6) |
 | F34 | `D1960` | `set_capacity(item, capacity: i32, fill: bool)` | ported; fixed |
@@ -102,7 +102,8 @@ callers subtract below 0).
 
 ## 11. Open questions (ids Q)
 
-Group-wide: `collectibles.md` §11 (Q-5a5-2, Q-5a5-6).
+Group-wide: `collectibles.md` §11 (Q-5a5-2, Q-5a5-6), answered there
+(2026-12-12): P2-01, P2-26.
 
 ## 12. Checks
 

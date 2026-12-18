@@ -24,12 +24,12 @@ No stop, no wrap, no draw unless said.
 | C3 | `func_80804EFC`; `machine` C4 (pass 2) | – | each lamp's mesh group by its `flicker` (`LampsData::meshes`); the draw mode 1; the lamps' model (0x955) at the machine's position, rotation and scale; each lamp not OFF → C4 | – | – |
 | C4 | `func_80804FE4`; C3 | `halo_alpha`, `halo_drawn` | §6.1 | **Wrap:** the alpha's new value narrowed to `u8` (`as u8` of the `i32`; negative sums take the low byte, Q-5b4-12) | the probe's results −1, 0, 1 and one other; the screen bands |
 | C5 | `func_808053BC`; `machine` C10 | the lights, probes, hum | `hum` released; each light set → freed, none; each probe set → freed, 0 | – | – |
-| C6 | `func_80805448`; C1, C2, `moves`, Grunty | the lamp; the machine's marker | `state`; OFF → C12(0), the marker's part mask: the lamp's bit set (Q-5b4-5), `halo_drawn` and `halo_alpha` 0; LIT → C12(`next_int_in(1, 5)`), the bit cleared; FLICKERING → C12(random), the bit set, `timer` := `next_float_in(0.8, 1.2)`; then `any_lit` := some lamp LIT; C8; the marker's +0x28 flag (§0.2, Q-5b4-5) := `any_lit` | **Draws:** LIT one, FLICKERING two | each state and one other (no change but the counts) |
+| C6 | `func_80805448`; C1, C2, `moves`, Grunty | the lamp; the machine's marker | `state`; OFF → C12(0), the marker's part mask (the neutral accessor of +0x18 bits 4..1, P1-17): the lamp's bit set (Q-5b4-5), `halo_drawn` and `halo_alpha` 0; LIT → C12(`next_int_in(1, 5)`), the bit cleared; FLICKERING → C12(random), the bit set, `timer` := `next_float_in(0.8, 1.2)`; then `any_lit` := some lamp LIT; C8; the marker's +0x28 bit 3 (stage F's neutral accessor, P1-17; §0.2, Q-5b4-5) := `any_lit` | **Draws:** LIT one, FLICKERING two | each state and one other (no change but the counts) |
 | C7 | `func_808056B8`; C1, Grunty's round | `collidable_delay` | `set_collidable(false)` (`func_8010A570`); delay 1.0 | – | – |
 | C8 | `func_808056F8`; C2, C6 | `collidable_delay` | `active` false; `any_lit` → the target player of Grunty (`machine::grunty_of`) present (4c `func_800F6478`) and not `func_800F8004` (4c) → the delay counted down (`func_800D90A4`) and out → `active`; otherwise delay 1.0; `set_collidable(active)` (`func_8010A5B0`) | – | each condition |
 | C9 | `func_80805798`; `moves`, Grunty | – | the lamp's `state` | – | – |
 | C10 | `func_808057D0`; C1, C2 | the lights | each lamp with a light: on := LIT; the light on or off; on → its position := the lamp's, its colour := `colours[frame parity]` (`func_8001210C(1)`) | – | – |
-| C11 | `func_808058B0`; `machine` C11 (`STRUCK`) | `spark_cooldown` | the striker's slot (the marker's +0x1A bits 15..5, Q-5b4-5); `func_800F79DC(slot, 6, the machine's marker)` (4c, the hurt with a source); `spark_cooldown` exactly 0 → the custom hit point (`_subaddiecustomhits_entrypoint_4`) or else the striker's position (4c `func_800F5BF0`); `EffectsWorld::electric_zap(machine, &point)`; cooldown 0.6 | – | the cooldown 0 and not; a custom hit point and not |
+| C11 | `func_808058B0`; `machine` C11 (`STRUCK`) | `spark_cooldown` | the striker's slot (`player_of_marker`, the neutral accessor of the marker's +0x1A bits 15..5, P1-17; Q-5b4-5); `func_800F79DC(slot, 6, the machine's marker)` (4c, the hurt with a source); `spark_cooldown` exactly 0 → the custom hit point (`_subaddiecustomhits_entrypoint_4`) or else the striker's position (4c `func_800F5BF0`); `EffectsWorld::electric_zap(machine, &point)`; cooldown 0.6 | – | the cooldown 0 and not; a custom hit point and not |
 | C12 | `func_80805960`; C2, C6 | `flicker` | – | – | – |
 
 Exceptions: none of O6, O7, O9.
@@ -39,7 +39,7 @@ Exceptions: none of O6, O7, O9.
 | Original | Class | Becomes |
 |---|---|---|
 | machine +0x24 .. +0x9F | game state | `Lamps` (T1) with four `Lamp` (T2, 0x1C bytes) |
-| the machine's marker +0x18 bits 4..1, +0x28 flag | game state | stage F's marker, through the views of Q-5b4-5 |
+| the machine's marker +0x18 bits 4..1, +0x28 flag | game state | stage F's marker, through its neutral accessors by position (P1-17; Q-5b4-5), wrapped by the lamps' private views |
 | `D_8080A038`, `D_8080A040`, `D_8080A058`, `D_8080A060`, `D_8080A068`, `D_8080A06C` | initialised data | `LampsData` (T4) |
 
 ## 4. Types
@@ -134,6 +134,9 @@ the machine's scale; `halo_drawn` true; else false.
   halo's alpha byte takes the low byte of a negative sum. Recommendation:
   keep (O1); the specification covers the case; the porter confirms the
   stored value against the assembly (`sb` of the shifted word).
+  **Answered (2026-12-12, P2-11):** keep (O1): the duplicated test and
+  the low byte of a negative sum as the C; the porter confirms the
+  stored value in the assembly.
 
 ## 12. Checks
 

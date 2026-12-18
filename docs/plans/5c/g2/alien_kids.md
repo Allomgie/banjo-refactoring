@@ -27,7 +27,7 @@ through the result of `of_marker` without a check unless stated
 |---|---|---|---|---|---|---|---|
 | C1 | `chalienkids_entrypoint_0` .. `_3` | – | – | the descriptors of kid 1, kid 2, kid 3, the ice block (the third kid's first word is a pointer-typed variable: same bytes) | – | the registry's rows | – |
 | C2 | `80800030` (kid 1's first update) | – | C12(selector 0x32, flag 0x372, state 4) | K&R `int` without `return` [D] | – | – | – |
-| C3 | `80800058` (kid 1's update) | state, position | C24; **2** C21; **3** C14(0x9E5) → `play_animation(4)`, `reset_activity_radius(false)`; **5** `is_stopped` → `drawn_point(own, 4)` into the position, `play_animation(14)`, `say(0x1284, 6, position, voice 0xB7)`; **15** `move_actor(steps 0x1005)`; **16** C20(texts 1, 4). Then C19, C17, C18 | – | states listed; others only the tails | – | – |
+| C3 | `80800058` (kid 1's update) | state, position | C24; **2** C21; **3** C14(0x9E5) → `play_animation(4)`, `clear_activity_radius(actor, false)`; **5** `is_stopped` → `drawn_point(own, 4)` into the position, `play_animation(14)`, `say(0x1284, 6, position, voice 0xB7)`; **15** `move_actor(steps 0x1005)`; **16** C20(texts 1, 4). Then C19, C17, C18 | – | states listed; others only the tails | – | – |
 | C4 | `8080017C` (kid 2's first update) | draw mode | C12(0x33, 0x373, 6); not flag 0x373 and not `ending_cutscene_runs` → `set_draw_mode(2)` | K&R `int` [D] | – | – | – |
 | C5 | `808001D0` (kid 2's update) | state, `marker_fixed`, `kind_value` | C24; **2** C21; **3** C14(0x9E5) → `play_animation(6)`, reset false; **7** `step_timer` → `play_animation(8)`, `marker_fixed` := false; **8** `has_passed(0.4)` → `set_draw_mode(1)`; stopped → `drawn_point`, `say(0x1285, 4, …)`, state 14; **15** steps 5 while `kind_value` ≠ 0 (decremented), then 0x1005; `move_actor`; **16** C20(texts 2, 3). Then C19, C17, C18 | `kind_value` is the 9-bit field (5c-5 D2) | – | – | – |
 | C6 | `80800370` (kid 2's draw) | block spell | spell → `tint_as` saved, `life_force::tint(spell)` set, C10, restored; else C10 | K&R | spell or none | – | – |
@@ -145,7 +145,9 @@ N1 actor ids and flags shared with `alien_family.md` N1, N2;
 flag), `KID_3_READY` (0x371). N2 the marker prop 0x154 and its
 selectors 0x32..0x34 (`KID_PLACEMENTS`). N3 move steps `WALK` (5),
 `WALK_HOME` (0x1005) as `MoveSteps` constants. N4 the player interrupt
-0x53 (`INTERRUPT_LIFT`, 4c's name if one exists).
+0x53: one name in 4c's interrupt table, provisional `INTERRUPT_LIFT`
+(P2-29). N5 messages: `FREED`, `ARRIVED`, `RESCUE_START`, `BEAM_UP` are
+`alien_family::messages` constants (`alien_family.md` §0.4, P1-01).
 
 ## 9. For the specification and the adapter
 
@@ -172,6 +174,9 @@ selectors 0x32..0x34 (`KID_PLACEMENTS`). N3 move steps `WALK` (5),
   the field `climb_delays` indexed by `k`; (a) as planned (recommended);
   (b) a typed adapter row that reads by the computed address. Assumed
   (a).
+  **Answered (2026-12-12, P2-07):** (a): the floats extracted from the
+  address range the code reads, typed by their rows (`climb_delays`), with
+  a module-doc note; the decomp's symbols are aliases only.
 
 ## 12. Checks
 

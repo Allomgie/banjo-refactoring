@@ -174,7 +174,7 @@ and use F27.
 
 ### 6.3 The message hooks
 
-Both: `WOKEN`, `LEFT_BEHIND`: the walker's hook first; unless
+Both: `WOKEN`, `LEFT_BEHIND` (sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)): the walker's hook first; unless
 suspended: driven → `on_activity_while_driven`, else F10; the reply is
 1 (suspended: the walker's reply). `STATE_REQUEST`:
 `on_state_request(StateRequest::from_argument(argument))`. Any other
@@ -266,8 +266,10 @@ Other states: nothing.
   for it (the walker asks IDLE on respawn). Planned as written; if the
   porter finds the sender (5b-4, 5b-8 or the freeze), the state's name
   follows.
+  **Answered (2026-11-16, W4 §E):** no decision; a note for the porter.
 - **Q-5b1-19. What the 2D baddy is** (the mapping's open question):
   nothing in the C says; the names here do not depend on it.
+  **Answered (2026-11-16, W4 §E):** no decision; a note for the porter.
 
 ## 12. Checks
 

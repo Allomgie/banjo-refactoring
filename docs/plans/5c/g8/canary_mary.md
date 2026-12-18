@@ -102,9 +102,9 @@ path end → let the rider off (no sounds), `LEAVING_RACE`. `LEAVING_RACE`: time
 level 0x18 open: cutscene (0x136, 0x55); else U1 F17(partner), the
 partner's partner := none, delete Mary.
 
-**F15 (message):** `SHOT_STEP` U1 F43 → 3; `DIALOG_STEP`: `WON` spawns
+**F15 (message):** `POD_NODE_REACHED` (0x0E, P1-03) U1 F43 → 3; `DIALOG_STEP`: `WON` spawns
 the first reward, `WON_REMATCH` the Cheato page (4, 4), each at the
-partner's reward point (mode 1, Mary's marker) → 1; `DIALOG_CUE`: cue 1
+partner's reward point (mode 1, Mary's marker) → 1; `messages::DIALOG_CUE` (0x0D, this module's constant, P1-03): cue 1
 node shot 0x1D, cue 4 node shot 0x19 (flags 0x2000, track = the reply
 pointer) → 1; `DIALOG_ENDED` by dialog (freed → flag 0x57A and
 `FLY_OUT`; intro, lost → end the camera, `IDLE`; countdown → `RACING`;
@@ -121,7 +121,8 @@ pre-draw, part selector 3 := 1 in `CAGED`/`FREED`, else 0 → 1; else 0.
 - Block 1: the expression (4a's `suexpression`), acquired in F3.
 - The local block `RaceLocal` (speed, word 3).
 - Fields: timer +0x58 (T25), target pitch/yaw, partner; lifecycle 19
-  (rematch), 16 (visible); behaviour 30 (talking).
+  (rematch; 4a's `kind_latch_2`, P1-17), 16 (visible); behaviour 30
+  (talking; `kind_behaviour_bit`).
 - Progress: flags 0x066, 0x507, 0x508, 0x054, 0x57A, 0x42A, the cage's
   0x000 and 0x001 (flag set 0); U1's counters.
 
@@ -179,7 +180,7 @@ indexed by rematch.
 |---|---|---|
 | N1 | module | `actors::npc::canary_mary` (mapping) |
 | N2 | `dialogs` | `CAGE_FIRST` 0xF7E, `CAGE_REPEAT` 0xFA7, `FREED_BY_BANJO` 0xF7F, `FREED_BY_DETONATOR` 0xFA9, `INTRO` 0xFB7, `INTRO_AFTER_FREEING` 0xF80, `CHALLENGE` 0xFAD, `CHALLENGE_REMATCH` 0xFAE, `DETONATOR_FIRST` 0xFB0, `DETONATOR_REPEAT` 0xFB1, `DETONATOR_REPEAT_REMATCH` 0xFB2, `COUNTDOWN` 0xCEC, `LEFT_BEHIND` 0xF83, `LEFT_BEHIND_REMATCH` 0xF88, `LOST` 0xF82, `LOST_REMATCH` 0xF87, `WON` 0xF84, `WON_REMATCH` 0xF89, `REMATCH_OFFER` 0xF85, `FAREWELL` 0xFAF |
-| N3 | messages | 5c-5's names; 0x0D `DIALOG_CUE` (Q-5c8-3) |
+| N3 | messages | P1-03's table: `POD_NODE_REACHED` 0x0E (P, global); 0x0D `canary_mary::messages::DIALOG_CUE`, a module constant declared here and imported by CCL's Canary Mary (U3) (Q-5c8-3, P1-03) |
 
 ## 9. For the specification and the adapter
 
@@ -200,7 +201,7 @@ indexed by rematch.
 ## 11. Open questions
 
 All in `canary_mary_race.md` §11. This unit raises Q-5c8-3 (the cue
-message) and assumes Q-5c8-1 (a).
+message, answered by P1-03) and follows Q-5c8-1 (a) (P1-15).
 
 ## 12. Checks
 

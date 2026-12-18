@@ -33,14 +33,14 @@ forcefield, `l` leave, `p` phial (`t` its trail), `s` spiral.
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
 | C1 | d `chklungodoors_entrypoint_0`, `_1` | – | – | – | the two descriptors |
-| C2 | d `func_80800018`; first update | local row, scale, marker kind, active | the row of `current_map`; `set_scale(row)`; target class 0; the right door: locked → `set_active(true)`, `make_fading(0xA82A, the row's flag)`, else `make_sliding(0, 90, distance, 0x122, flag)`; the left door the same with no flag; made → `set_move_time(0.7)`, `set_open_delay` (2.0 right, 0.25 left), `use_sound_preset(row)`; locked → the marker's kind := 0x331, `set_active(true)`, `set_collidable(made == Closed)` | **stop** with no row (O9, **Q-5b5-10**) | – |
+| C2 | d `func_80800018`; first update | local row, scale, marker kind, active | the row of `current_map`; `set_scale(row)`; target class 0; the right door: locked → `set_active(true)`, `make_fading(0xA82A, the row's flag)`, else `make_sliding(0, 90, distance, 0x122, flag)`; the left door the same with no flag; made → `set_move_time(0.7)`, `set_open_delay` (2.0 right, 0.25 left), `use_sound_preset(row)`; locked → the marker's kind := 0x331, `set_active(true)`, `set_collidable(made == Closed)` | **stop** with no row: panics "klungo door: no row for this map" (O9, P1-12, a glitch candidate; Q-5b5-10) | – |
 | C3 | d `func_80800234`; update | spark timer | 5a-1's `update`; locked: `update_loop_sound(alpha > 0, hum)`, `set_loop_pitch(remap_clamped(alpha, 0, 255, 0.7, 1.4))`; state 1 and the timer expired → collidable on | – | – |
 | C4 | d `func_80800300`; message | spark timer | `ACTIVATED` → `set_model(row model by the door, the marker's model field +0x16)`; `OPEN`/`CLOSE` → locked: collidable off; `STRUCK` → `marker_bounds(argument)`'s point, `electric_zap`, timer 0.2, collidable off, reply 1; all but `STRUCK` then 5a-1's `on_message` | – | the argument of `STRUCK` is the striker's marker |
 | C5 | f `chklungoforcefield_entrypoint_0` | – | – | – | descriptor |
 | C6 | f `func_8080000C`; first update | local | spin speed := `next_float_in(30, 45)` times ±1 (`chance(0.5)` first); light: allocate, position, colour; frame animator: create, frame count 255, duration 1, keys (3); `start_fade_in`; target classes 0x40 | – | the RNG order |
 | C7 | f `func_808000F0`; update | spin | spin += speed·dt; `update_loop_sound(true)`; `set_loop_volume((i32) remap(alpha, 0, 255, 8000, 32767))`; light → `set_radii_pair(r, 2r)`, r = remap(alpha → 300..800) | – | the volume's conversion (truncation) |
 | C8 | f `func_808001D4`; on remove | light, sprite | light → `reset_to_defaults`, none; sprite → `destroy`, none | – | – |
-| C9 | f `func_80800228`; message | light | `PHASE_OVER` → light → light := `fade_out_light(light, 2.4, 2)`; `start_fade_out_and_delete`; reply 1; else 0 | – | **[D]**: an extra argument (the actor) and the duration as bits (Q-5b5-5) |
+| C9 | f `func_80800228`; message | light | `klungo::messages::PHASE_OVER` (0x2C, Klungo's module constant, P1-01) → light → light := `fade_out_light(light, 2.4, 2)`; `start_fade_out_and_delete`; reply 1; else 0 | – | **[D]**: an extra argument (the actor) and the duration as bits (Q-5b5-5) |
 | C10 | f `func_80800288`; draw | alpha (+0x9B) | the frame animator's frame → remap 0..255 → 0.6..1.0; the camera's rotation, its roll += spin; draw distance; alpha := `(u8)(alpha · s)`; pre-draw hook standard; `draw` (position, rotation, scale, draw offset, the model override); alpha restored | **Draw:** one model | the alpha's conversion (truncation); the oracle sees the restored alpha |
 | C11 | l `chklungoleave_entrypoint_0` | – | – | – | descriptor |
 | C12 | l `func_8080000C`; first update | – | `set_path_speed(300)`, `set_snap_to_floor` | – | **[D]**: no return; 300 passed as bits |
@@ -61,10 +61,10 @@ forcefield, `l` leave, `p` phial (`t` its trail), `s` spiral.
 | C27 | s `chklungospiral_entrypoint_0` | – | – | – | descriptor |
 | C28 | s `func_8080000C`; first update | territory | `props_of_id_and_selector(0x154, 0x33)` → `assign_territory_at` (first prop); `set_path_speed(300)`; `set_snap_to_floor` | – | no prop: see §7 |
 | C29 | s `func_80800060`; update | state | 1: `player_in_territory` → `play_animation(2)`, C33(15, 48); 2: C35; 3: `follow_path`, `play_footsteps`, at the end: C34, delete, flag 0x3C; the expression update | – | – |
-| C30 | s `func_8080015C`; message | – | `SHOT_END` 15 → C32(3, 1), `start_dialog(marker, 0x1638, 0xE, no target, 0xAB)`, reply 4; other shots 3; `DIALOG_ENDED` → C33(22, 48), animation 3; `DIALOG_SHOT` → C31; `RESOURCES_ACQUIRED`/`_RELEASED` → the expression (slot 1, 0xAB); `PRE_DRAW` → `standard_pre_draw`, `set_part_selector(3, 0)` | – | **Q-5b5-11** (no camera target) |
+| C30 | s `func_8080015C`; message | – | `SHOT_END` 15 → C32(3, 1), `start_dialog(marker, 0x1638, 0xE, no target, 0xAB)`, reply 4; other shots 3; `DIALOG_ENDED` → C33(22, 48), animation 3; `DIALOG_SHOT` → C31; `RESOURCES_ACQUIRED`/`_RELEASED` → the expression (slot 1, 0xAB); `PRE_DRAW` → `standard_pre_draw`, `set_part_selector(3, 0)` | – | no camera target: `kit::talk` d11 takes `Option<&Vec3>`, `None` here (P2-24; Q-5b5-11) |
 | C31 | s `func_808002A0` | phase | 5c-5's `answer_dialog_shot` | – | wrapper (Q-5b5-2) |
 | C32 | s `func_808002FC` | phase | 5c-5's `frame_for_dialog` (owner 0xC, the framing, scale, position, rotation) | – | wrapper |
-| C33 | s `func_808003AC` | phase | 5c-5's `start_node_shot` | – | wrapper; **[D]** `capod_2` with an extra argument |
+| C33 | s `func_808003AC` | phase | 5c-5's `start_node_shot` with `speaker: None` (F-S3 as widened by P1-04) | – | wrapper; **[D]** `capod_2` with an extra argument |
 | C34 | s `func_80800430` | phase | 5c-5's `end_shot` | – | wrapper; the result is unread by C29 |
 | C35 | s `func_80800480`; C29 | – | `frame_flag` set: the first-passed times → rumble (0.8, 0.3), shake (5, 0.7), the stomp; else passed 0.7 → rumble (1.0, 0.4), shake (10, 0.8), the stomp | – | – |
 
@@ -192,7 +192,9 @@ The phial's trail is in `phial.rs` (one TU, two kinds).
   count keep stale bytes: the adapter compares only the first `count`),
   the spiral's phase in the nine id bits.
 - Stop point: C2 with no row (O9); the input is a door placed on a
-  fourth map.
+  fourth map. **DEVIATIONS row (P1-12, a glitch candidate; Q-5b5-10):**
+  "klungo door: no row for this map" where the console reads through
+  null.
 - Callback stubs: the forcefield's pre-draw hook (`standard_pre_draw`).
 
 ## 10. Considered and rejected
@@ -207,14 +209,22 @@ The phial's trail is in `phial.rs` (one TU, two kinds).
 
 - **Q-5b5-10. The doors' missing row** (C2): stop (O9). Recommendation
   as planned.
+  **Answered (2026-12-12, P1-12):** panic with a unique message ("klungo
+  door: no row for this map") and a DEVIATIONS row marked as a glitch
+  candidate (§9).
 - **Q-5b5-11 (against 4a g3's `kit::talk` d11). The spiral starts a
   dialog without a camera target** (a null pointer); d11 takes
   `camera_target: &Vec3`. Options: (a) d11 takes `Option<&Vec3>`; (b) a
   second entry. Recommendation (a); planned so (demand G2, `klungo.md`
   §0.3).
+  **Answered (2026-12-12, P2-24):** (a): d11's `Option<&Vec3>` goes into
+  4a's block as (P) (wave-4 change, part A's work item); 4a's name wins.
 - **Q-5b5-12 (against 4b). `func_800BFA1C`** (the phial's bounds test;
   4b lists it as "the scene's opaque box") has no Rust name. Planned
   as `in_scene_bounds(&Vec3) -> bool` (provisional); 4b names it.
+  **Answered (2026-12-12, P2-26):** as planned: `in_scene_bounds` goes
+  into 4b's block as (P) (wave-4 change, part A's work item); 4b's name
+  wins.
 
 ## 12. Checks
 

@@ -23,7 +23,7 @@ letterbox. The nest's doors (0x461, 0x469) get `OPEN` / `CLOSE`.
 | C1 | `chdinoboss_entrypoint_0` | – | – | – | the descriptor (§6.1) |
 | C2 | `func_80800018`; first update | block, scale, home, health, handlers | block 0; scale; home := position; flag 1 cleared; `set_ignored_hit_sources`; handlers off; the director's test; `play_animation`; replay or flags (0xE5, 0x172) → C31 + talk + C8, or health and C30 (S 1); intro text; the route (`props_with_id` 0x154, the count) and the home's yaw | – | replay on and off; each flag |
 | C3 | `func_80800220`; update | many | §6.2 | C24's | each S 1..26, `_ => {}` |
-| C4 | `func_80800C50`; message hook | – | `STRUCK` → C6; `SHOT` → C7; `SHOT_END` 11 → C32, cutscene 0x33 in map 0x112 (reply 4); 40 → C31 (1, 0x30), line 0x17B3, S 3 (4); others 3; `DIALOG_ENDED` → C9; `TALK_REQUEST` → C31 (0x1B), line 0x17DF; `AFTER_LOOP` → C19; `PLAYER_DIED` (replay) → line 0xCEB; `PARTY_DEFEATED` → music 0, S 25 | – | each; default 0 |
+| C4 | `func_80800C50`; message hook | – | `STRUCK` → C6; `SHOT` → C7; `SHOT_END` 11 → C32, cutscene 0x33 in map 0x112 (reply 4); 40 → C31 (1, 0x30), line 0x17B3, S 3 (4); others 3; `DIALOG_ENDED` → C9; `terry::messages::TALK_REQUEST` (0x31, Terry's module constant, P1-03) → C31 (0x1B), line 0x17DF; `AFTER_LOOP` → C19; `PLAYER_DIED` (replay) → line 0xCEB; `PARTY_DEFEATED` → music 0, S 25 | – | each; default 0 |
 | C5 | `func_80800E2C`; C2, C9 | – | `flags_as_integer(0x175, 4)`; the set bits counted | – | 0..4 |
 | C6 | `func_80800E88`; C4 | `hits` | flag 0xE5 clear and S 10: hits + 1; 3 → handlers off; S ≠ 22 → S 22 | – | the argument unread (O5) |
 | C7 | `func_80800F28`; C4 | – | flag 0xE5 clear → S 23, C31 (0x2A, 0x438) | – | [D] `s32` without `return` (O6: none); argument unread (O5) |
@@ -33,7 +33,7 @@ letterbox. The nest's doors (0x461, 0x469) get `OPEN` / `CLOSE`.
 | C11 | `func_80801660`; many | `TerryLocal` | the orbit's centre from the offsets (`set_direction`) | – | – |
 | C12 | `func_808016C0`; update | – | sounds by the animation's time; the shake (`start_shake`) and rumble at the landing | – | – |
 | C13–C18 | `func_808017A0`, `_17D0`, `_1800`, `_1830`, `_1860`, `_18D0`; update | – | one or two `kit::audio` one-shots each (`_3`, `_4`) | – | – |
-| C19 | `func_80801900`; C4 | – | not when lifecycle bit 20 or S out of the volley: C20; the bone point (`kit::skeleton` `_1`); the ball spawned (`spawn_at_point`), random scale, velocity towards C20's point (`set_length`) | **Draws** one | – |
+| C19 | `func_80801900`; C4 | – | not when lifecycle bit 20 or S out of the volley: C20; the bone point (`kit::skeleton` `_1`); the ball spawned (`spawn_at_point`; the C writes through the result unchecked: `None` panics "terry: goo ball spawn failed", a guard never hit, P1-11 as for Q-5b2-12, §9), random scale, velocity towards C20's point (`set_length`) | **Draws** one | – |
 | C20 | `func_80801A44`; C19 | – | the predicted position of the main player (`predicted_position`, the actor's `+0x14` time), the ray down (`segment_hit`) or the player's position | – | O6: result |
 | C21 | `func_80801AE4`; C8 (S 11) | `order` | the route's order shuffled (`next_int_in`), skipping the point nearest the player | **Draws** per point | counts 0..6 |
 | C22 | `func_80801C28`; C3, C8 | – | the volley size by health bands (the code's thresholds) | – | each band |
@@ -58,7 +58,7 @@ Exceptions: O6 at C7, C20, C27; O5 at C6, C7. No O7 exception.
 |---|---|---|
 | data block 0 (0x178) | game state | `Terry` (T1) with `TerryCamera` (T3) and `Said` (T2) |
 | local words 0..2 | game state | `TerryLocal` (R-local) |
-| actor +0x5E | game state | the health (Q-5b6-2's accessor) |
+| actor +0x5E | game state | the health: a private view `health` over 4a's neutral accessor by position (P1-17; Q-5b6-2, Q-5b6-10) |
 | `timer` +0x58 | game state | T25 |
 | the descriptor, animations, sounds, the HUD and volley tables | initialised data | the descriptor; `TerryData` |
 
@@ -174,6 +174,10 @@ map); the blend's reset.
 - The replay and every flag of C2 and S 6 both ways; the 8-slot loops
   with 1 and 2 players present.
 - C21's draws and C30's `chance` are observable (the order, the side).
+- **DEVIATIONS row (P1-11 as for Q-5b2-12):** C19's goo ball spawn
+  (`dino/boss.c`:980) panics on `None` where the console writes through
+  null; unreachable while 0x398's descriptor has the standard
+  constructor (`P1-11_CHECKS.md` §1). A guard never hit.
 
 ## 10. Considered and rejected
 
@@ -187,8 +191,12 @@ map); the blend's reset.
   player's; 4b-3 lists `terry` as a user of `set_mode` and
   `set_camera_pose` once each. Planned with the slot loop over
   `camera_of(slot)`; recorded so 4b-3 counts the multi-player use.
+  **Answered (2026-12-12, P2-26):** as planned; 4b counts Terry's
+  multi-player camera use in its block (part A's work item).
 - **Q-5b6-10 (L1, Q-5b6-2).** The health in actor byte +0x5E: planned
   as stage F's accessor once named; until then the offset in the doc.
+  **Answered (2026-12-12, P1-17):** 4a's flag table declares a neutral
+  accessor for actor +0x5E by position; Terry wraps it as `health`.
 
 ## 12. Checks
 

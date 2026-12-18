@@ -26,12 +26,12 @@ No stop, no wrap, no draw unless said. `S` = the state, `B` the block.
 |---|---|---|---|---|---|
 | C1 | `chstatueboss_entrypoint_0` | – | – | – | the descriptor (§6.1) |
 | C2 | `func_8080000C`; first update | B | `DEFEATED` and no parade → intro text seen, delete, return; C6; ignore hit sources 0x41; counters 0; the minion points (0x154, selectors 0x32..0x35, one each), the player point (0x320, 0x32), the guard points (0x320, 0x33, ≤ 4); parade → four sections shown, S 26, return; not `RETRY` → player forced, walk (running) with the notice callback to the player point (130), `shot_held`, the pod camera entered directly (track his marker, no target, node 0xC, flags 0x20), intro text seen; retry → four sections shown, player forced, placed, walk, S 6, say `RETRY`, defer 3 and 4, `skip_appear`, `shot_held`, the pod camera (0x12, 0x30), theme 1 | – | each branch |
-| C3 | `func_80800298`; update | B | `keep_out_of_cylinder` (400, −100, 550, 2); S ≥ 7 → HUD 0xF3 := 16 − total hits; the jiggy not spawned (`spawned_state`) → it follows bone 0xA (not below his y) (`move_collectible`); the state's step (§6.2); the spin mode: 1 C11, 2 C12; C22 (the loop's on: S 5's window or spin mode 1); C20 (may shoot in the spin states); C14 | – | each S and one other |
+| C3 | `func_80800298`; update | B | `keep_out_of_cylinder` (400, −100, 550, 2); S ≥ 7 → HUD 0xF3 := 16 − total hits; the jiggy's `collected_state` (5a-5, `func_800D0B68`, P1-24; `statueboss.c`:266) answers 0 → it follows bone 0xA (not below his y) (`move_collectible`); the state's step (§6.2); the spin mode: 1 C11, 2 C12; C22 (the loop's on: S 5's window or spin mode 1); C20 (may shoot in the spin states); C14 | – | each S and one other |
 | C4 | `func_80800934`; message hook | many | §6.3 | – | each message; default 0 |
 | C5 | `func_80800B74`; draw | – | part selectors 1..21 from `parts`; the standard draw | **Draws** the model | [D] no result |
 | C6 | `func_80800BE0`; C2 | B | sections 0..3 hidden, 4 shown (C16); every phase's parts `HIT`; angles 0; joints rest; part timers 1..21 zero; phase 0 | – | – |
 | C7 | `func_80800D30`; C8 | `parts` | the phase's parts `HITTABLE` | – | phases 0..3 |
-| C8 | `func_80800DA8`; many | B, collidable | `play_animation`; entries: 2 shot (16, 48), `CLOSE` to the door 0x450; 3 shot (0, 48), defer 3, theme 1; 5 four sections shown, intro text (0x18B9, 4), shot (6, 48), `OPEN` to the shield 0x449, defer 4; 8, 12, 16 hits 0, phase 1, 2, 3, the section's model explodes (0x7C8..0x7CA at the section's angle); 9 say `PHASE`, shot (10, 48), then as 13, 17, 21: defer 1; 7 theme 2, flag `RETRY`, unlock replay 0x23, C27, then as 11, 15, 19: collidable, C7; 20 hits 0, not collidable, model 0x7CB; 23 shot (20, 48), say `DEFEATED`; 24 sound, HUD timer shown (0, 1) and started (0, 3 s, 3); 25 `visible` off, timer 6 | – | each S of the switch and one other; the fall-throughs kept (§7) |
+| C8 | `func_80800DA8`; many | B, collidable | `play_animation`; entries: 2 shot (16, 48), `door::CLOSE` to the door 0x450; 3 shot (0, 48), defer 3, theme 1; 5 four sections shown, intro text (0x18B9, 4), shot (6, 48), `door::OPEN` to the shield 0x449, defer 4; 8, 12, 16 hits 0, phase 1, 2, 3, the section's model explodes (0x7C8..0x7CA at the section's angle); 9 say `PHASE`, shot (10, 48), then as 13, 17, 21: defer 1; 7 theme 2, flag `RETRY`, unlock replay 0x23, C27, then as 11, 15, 19: collidable, C7; 20 hits 0, not collidable, model 0x7CB; 23 shot (20, 48), say `DEFEATED`; 24 sound, HUD timer shown (4b g2's `enable_timer` (0, 1), F11, `func_800CE88C`, P4-01; `statueboss.c`:705) and started (0, 3 s, 3); 25 `visible` off, timer 6 | – | each S of the switch and one other; the fall-throughs kept (§7) |
 | C9 | `func_808010A0`; C4 | B | by text: `START` S 5; `RETRY`, `FIGHT` S 7; `DEFEATED` C27, S 24; `INTRO` `intro_ended`; `PHASE` C27; `REPLAY_DIED` choice > 0 restart, else leave | – | each text and one other |
 | C10 | `func_808011A0`; C13 | – | the section's bone (ROM table) | – | sections 0..4 |
 | C11 | `func_808011B4`; C3 | `section_angles` | sections phase..4: angle += dt × speed (ROM), normalised | – | phases 0..4 |
@@ -51,10 +51,10 @@ No stop, no wrap, no draw unless said. `S` = the state, `B` the block.
 | C25 | `func_80801CA0`; C4 (`EXPLODED`) | `parts`, the top piece | the exploder from the reply pointer: radius 40, speed 1200..1600, dust (1, 1.25); by S 8, 12, 16, 20, 24 the section hidden (C16) and offset 80; sound; 6 particles; the top piece's y −= scale × offset | – | each S and one other (offset 0) |
 | C26 | `func_80801E24`; many | `shot_held` | T-G1 start (track his marker, no target) | – | held both ways |
 | C27 | `func_80801E90`; many | `shot_held` | T-G1 release | – | held both ways; Q-5b8-4 [D] |
-| C28 | `func_80801ECC`; C4 (`AFTER_LOOP` 0) | – | dart 0x448 at `dart_position` with `dart_yaw` (`spawn_at_point`), its yaw; its speed: ROM by phase, 10000 with `FAST_DARTS`; sound | – | **trap point** (the yaw to int) |
-| C29 | `func_80801F74`; C4 (`AFTER_LOOP` 2) | `top_piece` | the yaw to the player; ten darts 50 out and 100 up, 36 degrees apart, the last speed of the table; sound; the jiggy to his position; replay → S 25; else `OPEN` to the door 0x450, delete; the top piece deleted, none | – | **trap points** (ten yaws to int); replay both ways |
-| C30 | `func_808020EC`; C4 (`AFTER_LOOP` 3) | `top_piece` | the top piece 0x44F at him (`spawn_at_actor`), his scale ([D] passed as int bits), `top_piece` | – | – |
-| C31 | `func_80802144`; C4 (`AFTER_LOOP` 1) | – | 1, 2, 3, 4 minions by S (9 / 13 / 17 / 21) at the minion points with their yaw; appear effect (0x2A, 0.6); `run_first_update`; `walker::lift_sight_limit`; behaviour bit 17 off (Q-5b8-2) | – | **trap points** (yaws to int); S 9, 13, 17, 21, other |
+| C28 | `func_80801ECC`; C4 (`AFTER_LOOP` 0) | – | dart 0x448 at `dart_position` with `dart_yaw` (`spawn_at_point`; none → panic "targitzan: dart spawn failed", P1-11's guard, `statueboss.c`:1074), its yaw; its speed: ROM by phase, 10000 with `FAST_DARTS`; sound | – | **trap point** (the yaw to int) |
+| C29 | `func_80801F74`; C4 (`AFTER_LOOP` 2) | `top_piece` | the yaw to the player; ten darts 50 out and 100 up, 36 degrees apart (each none → panic "targitzan: ring dart spawn failed", P1-11's guard, :1097), the last speed of the table; sound; the jiggy to his position; replay → S 25; else `door::OPEN` to the door 0x450, delete; the top piece deleted, none | – | **trap points** (ten yaws to int); replay both ways |
+| C30 | `func_808020EC`; C4 (`AFTER_LOOP` 3) | `top_piece` | the top piece 0x44F at him (`spawn_at_actor`; none → panic "targitzan: top piece spawn failed", P1-11's guard, :1121), his scale ([D] passed as int bits), `top_piece` | – | – |
+| C31 | `func_80802144`; C4 (`AFTER_LOOP` 1) | – | 1, 2, 3, 4 minions by S (9 / 13 / 17 / 21) at the minion points with their yaw (each none → panic "targitzan: minion spawn failed", P1-11's guard, :1148); appear effect (0x2A, 0.6); `run_first_update`; `walker::lift_sight_limit::<W, Walker>` (`S` = 5b-1's `ai::walker::Walker`: kind 0x112 is the warrior of `ch/warriorbaddy.c`, 5b-1 `walkers.md` §3; D7); behaviour bit 17 off (neutral accessor by position, P1-17; Q-5b8-2) | – | **trap points** (yaws to int); S 9, 13, 17, 21, other |
 | C32 | `func_80802268`; C4 (`AFTER_LOOP` 4) | – | four guards 0x1C8 at the guard points with their yaw (`spawn_at`); variant 0x33; not `skip_appear` → appear effect now (0x20, 1.0) | – | **trap points** (yaws); skip both ways |
 | C33 | `func_8080232C`; C3 | – | for bones 0x1E and 0x10 when found: the point pushed 80 outwards, at his y; `keep_out_of_cylinder` (300, −50, 250, 2) | – | bones found / not |
 
@@ -210,11 +210,16 @@ phase states 11..22 in `enter_phase_state`; the C's two fall-throughs
 ## 9. For the specification and the adapter
 
 - Stub results: the parade, `DEFEATED`, `RETRY`, `EASY`, `FAST_DARTS`,
-  `INTRO_HEARD`, the replay both ways; `spawned_state` 0 / 1; bones
+  `INTRO_HEARD`, the replay both ways; `collected_state` 0 / 1; bones
   found / not; `first_of_id(0x112)` none / some; the HUD timer expired
   / not; the hit volumes' answer (none, a part in / not in the phase).
 - Bands: hits needed − 1 / =, the joint's 25 degrees, the unwind's 5,
   animation times 0.1, 0.35, 0.6..0.99, 0.65, 0.7, 0.85.
+- DEVIATIONS rows (P1-11): C28 "targitzan: dart spawn failed"
+  (`statueboss.c`:1074), C29 "targitzan: ring dart spawn failed"
+  (:1097), C30 "targitzan: top piece spawn failed" (:1121), C31
+  "targitzan: minion spawn failed" (:1148): the C writes through each
+  spawn's result unchecked; guards never hit.
 
 ## 10. Considered and rejected
 
@@ -230,11 +235,19 @@ phase states 11..22 in `enter_phase_state`; the C's two fall-throughs
   Options: (a) the owner of 0x112 names its block type and the port
   uses it; (b) a call through the registry by actor id. Recommendation:
   (a); planned as (a) with the type left to that owner.
+  **Answered (2026-12-12, P4-04):** the coordinator names the owner of
+  kind 0x112's block type; the owner's name wins at port time (the
+  porter renames); planned as (a).
+  **Answered (2026-12-13, D7):** kind 0x112 is 5b-1's warrior
+  (`ch/warriorbaddy.c`); its block type is `ai::walker::Walker` (T21,
+  `walkers.md` §3); C31 calls `lift_sight_limit::<W, Walker>`.
 - **Q-5b8-12 (this unit; recorded for the reviewer).** Faithful quirks
   kept as the C: C19 replaces the hook's mask argument with its own
   (C18); C20 steps each phase joint's timer in the facing test also
   while it bounces (a second step besides the bounce's); C25's offset
   is 0 outside the five states. No question to an owner.
+  **Settled (2026-12-12, P3-13):** no decision asked; the faithful
+  quirks stay recorded for the reviewer.
 
 ## 12. Checks
 

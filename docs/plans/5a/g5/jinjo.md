@@ -22,7 +22,7 @@ The group's progress note and group-wide questions are in `collectibles.md`.
 | C7 | `chjinjo_entrypoint_3` | ROM map table | – | none | -1 | families 0..8 and other |
 | C8 | `func_808002E0_chjinjo` (update) | r/w state, yaw, position, turn count, the loop flag, bits 16, 19, 20 of +0x64/+0x74, alpha | not resources acquired → return; `expression::update`; the target: camera (bit 29) or the player's sense position; village: `stand_on_floor`; the yaw to it. 1: `random < 0.015` → C13 near (55) wave (3), else (2); 2, 3, 4: sounds C11, C12, C10, back to 1 at the animation's end; 4 and 6 turn (80 / 120 per second); 6: at the end, count down → 7, `set_draw_layer(0)`, `duck_track(2)`. 7, 8: `expression::look(0, 0)`; the dance's drift to the player and 4 twinkle draws (0.3); 7: turning early, the marks 0.1 (loop sound, loop flag, track 0x1C, `play_at(0x4A2)`), 0.434, 0.811; 8: the marks 0.214, 0.55, 0.75 (fade track 2), 0.85 (loop off, `play(0x411)`, stop 0x1C); from 0.75 the alpha fades by 7, from 0.9 by 21; at the end → 9, not visible; 7 at 0.96 or the end → 8. 9: pending (+0x74 bit 30): family cutscene (bit 19) → `request_player_cutscene(player, 0)`, `store_flag_value(0x6D0, family, 4)`, `start_cutscene(0x142, 0x84)`; else C14(0); clear both; delete. Below 4 and the yaw off by more than 45 → 4 | none | – | the marks of the animation's progress; twinkle draws through the seed |
 | C9 | `chjinjo_entrypoint_4` | – | `start_cutscene(0x142, 0x84)` (`glcutDll_6`) | none | – | the dialog's callback; [D] no result |
-| C10 | `func_80800C10_chjinjo` (message hook) | r/w number, bits | `RESOURCES_ACQUIRED` (0x29): `expression::start(1, C2)`, `look(65, 30)`; `RESOURCES_RELEASED` (0x2A): `expression::end`; `TOUCHED` below state 5 and `may_collect`: quick sound, state 6, `reset_activity_radius(true)`, `set_collidable(false)`, first-time (`replace_progress_flag(0x35, 1)` clear) → `start_dialog(0xCDA, …, C9's callback, C2)`, `mark_collected(number, JINJOS)`, `set_counter(0xE1 + family, found, count)`, C15(toucher); `COLLECTIBLE_NUMBER`: number, 0x1E → bit 29; 0x7E: yaw 0 → `spawn_sparkle(0x4D6, position, 0x32)` (`func_80108A30`); `COLLECTIBLE_SPARKLES`: bit 20; 0x95: `set_text(0x643, 0xC31 + family)`. Reply 1; else 0 | none | – | the toucher from the record (as `jiggy.md` C1) |
+| C10 | `func_80800C10_chjinjo` (message hook) | r/w number, bits | `RESOURCES_ACQUIRED` (0x29): `expression::start(1, C2)`, `look(65, 30)`; `RESOURCES_RELEASED` (0x2A): `expression::end`; `TOUCHED` below state 5 and `may_collect`: quick sound, state 6, `clear_activity_radius(true)` (P2-25), `set_collidable(false)`, first-time (`replace_progress_flag(0x35, 1)` clear) → `start_dialog(0xCDA, …, C9's callback, C2)`, `mark_collected(number, JINJOS)`, `set_counter(0xE1 + family, found, count)`, C15(toucher); `COLLECTIBLE_NUMBER`: number, 0x1E → bit 29; 0x7E: yaw 0 → `spawn_sparkle(0x4D6, position, 0x32)` (`func_80108A30`); `COLLECTIBLE_SPARKLES`: bit 20; 0x95: `set_text(0x643, 0xC31 + family)`. Reply 1; else 0 | none | – | the toucher from the record (as `jiggy.md` C1) |
 | C11 | `func_80800EE4_chjinjo`, `func_80800F14_chjinjo`, `func_80800F80_chjinjo` | – | the kit's quick sounds at animation marks (the village variant's own row in F14; F80 not for it) | none | – | [D] `int` without a result |
 | C12 | `func_80800FC4_chjinjo` | – | `start_dialog(the family's line, 0x44, …, C2)` | none | – | – |
 | C13 | `func_8080102C_chjinjo` | r/w +0x74 bit 30 | pending → C5(`jinjo_family`, value), clear; 1 / 0 | none | – | K&R |
@@ -87,8 +87,8 @@ condition).
 N1 messages: 0x29 and 0x2A are 4a's `RESOURCES_ACQUIRED` and
 `RESOURCES_RELEASED` (the expression starts and ends with the model);
 demand on `impl Message`: 0x7E `JINJO_APPEAR` (0x95 is 4a's
-`ACTIVATED`, on which the Jinjo sets its text); 0xB,
-0x49, 0x2E the cutscene's (4d L2's names where they exist). N2
+`ACTIVATED`, on which the Jinjo sets its text); 0x0B `SHOT_END`, 0x49
+4a group 2's `MAP_LOADED` (P1-02), 0x2E `DIALOG_ENDED`. N2
 `award_family_jiggy`.
 
 ## 9. For the specification and the adapter
@@ -107,6 +107,8 @@ they share hooks: one set of hooks, two `ActorInfo`s, as the original).
 - **Q-5a5-9 (against 5-0's dialog callbacks).** `start_dialog` takes a
   function of the content as its callback (`chjinjo_entrypoint_4`); planned
   as 4b-4's callback type over the world (`fn(&mut W, …)`). Recommended: so.
+  **Answered (2026-12-12, P2-02):** as planned: 4b-4's callback type
+  over the world.
 
 ## 12. Checks
 

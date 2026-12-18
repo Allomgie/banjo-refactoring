@@ -109,7 +109,8 @@ expression model 0x6F and the radius 0x87 as module constants
 (`MOLE_HILL`, `MOLE_BODY`, `GOODBYE_DIALOG`, `MOLE_TRACK`, …). Flag
 views: hill `walk_started` (lifecycle 20), `ready` (19), `texture_rising`
 (behaviour 30), `ability_known` (behaviour 29, D3); body `upper_parts`
-(20), `lower_parts` (19), `muted` (17, Q-5c1-3).
+(20), `lower_parts` (19, over `kind_latch_2`), `muted` (17, over 4a's
+`lifecycle_bit_17`; P1-17, Q-5c1-3).
 
 ## 9. Spec & adapter
 
@@ -125,7 +126,7 @@ time lists without the end mark; the reply of C-M13 as the forwarded
 - Two state modules (hill and body): rejected, one number travels
   between them (Q-5c1-11 records the choice).
 - Rewriting C-M16's `hill::set_mode(body, IDLE)` as two stores: rejected
-  for now (Q-5c1-10).
+  (Q-5c1-10, P1-13: the call is reproduced).
 - Merging the two `ep4`/`ep5` accessors into a field on the hill's
   `HillLocal`: rejected, the original keeps the word in data block 0,
   which the descriptor sizes (R-local).
@@ -141,10 +142,14 @@ time lists without the end mark; the reply of C-M13 as the forwarded
   kinds keep the mode in the same field); (b) two explicit stores.
   Recommendation (a), same calls in the same order; the plan assumes (a)
   with a comment at the call.
+  **Answered (2026-12-12, P1-13):** (a): the crossed `set_mode` call is
+  kept as written, with the comment at the call.
 - **Q-5c1-11** (T-M1): one `mole::state` for both kinds (the hill forwards
   its number to the body verbatim, `ep0` and C-M7) versus a module per
   kind. Recommendation and assumption: one module; the animation tables
   stay per kind.
+  **Answered (2026-12-12, P2-04):** one `mole::state` for both kinds; the
+  animation tables stay per kind.
 
 ## 12. Checks
 

@@ -33,7 +33,7 @@ pufferfish's. "Speed" is `Motion::speed`.
 |---|---|---|---|---|---|
 | C1 | `cheel_entrypoint_0`, `chpufferfish_entrypoint_0` | – | – | – | the descriptors (§6.1) |
 | C2 | e `func_80800000`; C3, C13 | block 0's six histories | all zero (the blend and the light stay) | – | – |
-| C3 | e `func_808000B4`; first update | block 0, `Motion`, territory 0, lifecycle 25 | C2; `vertical` := 0; C12(WANDER); the spark point := the position; speed := the cruise speed; sounds 3D; lifecycle 25 set (Q-5b3-8) | C12's draws | – |
+| C3 | e `func_808000B4`; first update | block 0, `Motion`, territory 0, lifecycle 25 | C2; `vertical` := 0; C12(WANDER); the spark point := the position; speed := the cruise speed; sounds 3D; lifecycle 25 set (stage F's neutral accessor, P1-17; Q-5b3-8) | C12's draws | – |
 | C4 | e `func_80800128`; on remove | block 0's light | a light → freed, none | – | – |
 | C5 | e `func_80800168`; C7 | `Motion`, rotation | driven → `turn_pitch_by(8)`, `turn_yaw_by(4)`; else 5, 3; `move_actor(motion, SWIM_STEPS)` reported a block or a wall (`ROUTE_BLOCKED`, `HIT_WALL`) and not RETURN → C12(RETURN) | **Stop:** `turn_*_by`'s (constant steps: never) | – |
 | C6 | e `func_8080020C`; C7 | territory volume bits | the point 200 ahead (`set_direction(pitch, yaw)` + position); `territory_volume_at(point, group, volume)` ≠ −1 → the volume bits := it + 1, true | – | the group and volume read stored plus one (4a's views) |
@@ -63,7 +63,7 @@ Exceptions: none of O6, O7, O9. (C11 is not used.)
 | eel data block 0 (0xE0) | game state | `EelBody { blend, yaw: Wave, pitch: Wave, light: Option<LightId> }` with `Wave { history: [f32; 9], delta: [f32; 9], bend: [f32; 9] }` |
 | eel `Motion::velocity` | game state | the spark point (model point 5; O3 view `spark_point`) |
 | eel `Motion::anchor` | game state | the home point (C9 clamps it) |
-| eel lifecycle 20, 19, 25 | game state | 20 `kind_latch` (set on every state change, cleared when dying: private `swimming`); 19 the flicker (`bright`, D1 of 5b-2); 25: **Q-5b3-8** |
+| eel lifecycle 20, 19, 25 | game state | 20 `kind_latch` (set on every state change, cleared when dying: private `swimming`); 19 the flicker (`bright`, over `kind_latch_2`, D1 of 5b-2); 25: stage F's neutral accessor with a setter (P1-17; (P) `set_lifecycle_option_25` until 4a names it) |
 | puffer `Motion` slots: anchor x, y, z; velocity x, y; `vertical` | game state | O3 views `cruise_speed`, `roll_target`, `swim_timer`, `swim_period`, `rearm_timer`, `base_scale` |
 | puffer presentation 23..20 | game state | the swim mode (5-0's neutral accessor; `SwimMode`) |
 | the descriptors, respawn tables, sounds, scripts, the offset reply | initialised data | `ElectricEelData`, `PufferfishData` |
@@ -227,14 +227,14 @@ then F22(1).
 
 | Message | Eel (F12) | Pufferfish (F19) |
 |---|---|---|
-| `OFFSET_QUERY` (0x97) | `set_vector(the offset)` | – (0) |
+| `oil_drum::messages::OFFSET_QUERY` (0x97, 5b-2's module constant, P1-03) | `set_vector(the offset)` | – (0) |
 | `PRE_DRAW` (0x1F) | part selector 3 := bright; env colour bright or dim; `standard_pre_draw` | – (0) |
 | `STRUCK` (0x3F) | the toucher's marker kind the stunning one → STUNNED, timer 10; else HIT | – (0) |
 | `TOUCHED` (0x3E) | the toucher a player (kind 0): the submarine → `send_interrupt(main, SHOCK_INTERRUPT)`; else `hit(main, SHOCK_HIT, own marker)` | the target yaw towards the territory volume (`yaw_towards`), Attack |
 | `SHOT` (0x40) | the death sound; DYING | Hit |
 | `RESPAWN_STATE` (0x8F) | argument 4 → F2 | argument 1 or 4 → Wander, SWIM |
-| `WOKEN` (0x01) | – (0) | Wander; not SWIM → DEFLATE; re-arm 2 |
-| `LEFT_BEHIND` (0x02) | – (0) | Wander; `set_respawn_state(1)` |
+| `ai::walker::messages::WOKEN` (0x01, 5b-1's module constant (P); sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)) | – (0) | Wander; not SWIM → DEFLATE; re-arm 2 |
+| `ai::walker::messages::LEFT_BEHIND` (0x02, as above (P4-09)) | – (0) | Wander; `set_respawn_state(1)` |
 
 Every handled message replies 1. The touchers are read through
 `argument_marker` (D4 of 5b-2).
@@ -303,6 +303,10 @@ roll; `move_actor_or_stay(DRIVEN_STEPS, the wall bit)`.
   lists 25 among the constructor's kind-flag bits (R-bit, no view).
   Planned as a demand on 4a group 2 for a setter (provisional
   `set_lifecycle_option_25(bool)`); the owner names it.
+  **Answered (2026-12-12, P1-17):** one neutral accessor with a setter
+  for lifecycle bit 25 in 4a's flag table, named by position (wave-4
+  change, part A's work item); `set_lifecycle_option_25` (P) until 4a
+  names it.
 
 ## 12. Checks
 

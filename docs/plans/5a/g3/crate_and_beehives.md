@@ -35,9 +35,9 @@ hive's empty removal hook `func_808008F0_chbadbeehive`: `do_nothing`).
 | C1 | `func_80800380_chcrate` | r variant | variant < 0x32 → 0xA40 + 0x31 − variant; else none | none | – | – | – | – | – |
 | C2 | `func_808003AC_chcrate` | – | content − 0x32 > 0 → `contents[it]`; else 0 | none | – | – | contents 0x33..0x3B (Q-5a3-9); past the table: **panic** | – | – |
 | C3 | `func_80800024_chcrate` | – | C1 some and set → `mark_for_deletion` | none | – | – | – | – | [D] C1 without the actor; the missing `return` |
-| C4 | `func_80800064_chcrate` | w `hit_point` | `SHOT` with the attacker marker: hit point := its position, y += its radius; `explode_at(actor, the marker's prop position, 4)` (Q-5a3-1); `EXPLODED`: C5 | none | – | – | – | – | – |
-| C5 | `func_80800104_chcrate` | r variant; w lifecycle 16 | F1; C1; radius 0x32; `create_from_script(position, hit point, scale, 10, splinters)`; `spawn_hit_flash_only(actor, none)`; two one-shots; variant ≥ 0x33 → `defer_call(spawn_content, x, y, z, yaw as integers, variant)` (Q-5a3-6); else flag some → store. Flag some → `mark_for_deletion`, return; else `start_animation(2)`, `set_active(false)`, `set_collidable`, `clear_prop_flag`, lifecycle 16 := 0 | none | position and yaw truncated to integers (assembly check: the conversion) | – | – | – | – |
-| C6 | `chcrate_entrypoint_3` | w the spawned actor's variant, territory 17 | point from the words; content 0x33..0x38, 0x3A, 0x3B → `spawn_at(C2(content), point, yaw)`, its variant := 0x32, territory 17 := 1 (Q-5a3-4); 0x39 → `spawned_state(6, 2)` 0 → `spawn_collectible(6, 2, point, 3)` | none | – | – | content as the C's cases; others: nothing | – | a failed spawn: **panic**, D1 |
+| C4 | `func_80800064_chcrate` | w `hit_point` | `SHOT` with the attacker marker: hit point := its position, y += its radius; `explode_at(actor, the marker's prop position as `&ShortVec3`, 4)` (P2-31); `EXPLODED`: C5 | none | – | – | – | – | – |
+| C5 | `func_80800104_chcrate` | r variant; w lifecycle 16 | F1; C1; radius 0x32; `create_from_script(position, hit point, scale, 10, splinters)`; `spawn_hit_flash_only(actor, none)`; two one-shots; variant ≥ 0x33 → `defer_call(spawn_content, x, y, z, yaw as integers, variant)` (4a's hook-and-words form, P2-25); else flag some → store. Flag some → `mark_for_deletion`, return; else `start_animation(2)`, `set_active(false)`, `set_collidable`, `clear_prop_flag`, lifecycle 16 := 0 | none | position and yaw truncated to integers (assembly check: the conversion) | – | – | – | – |
+| C6 | `chcrate_entrypoint_3` | w the spawned actor's variant, territory 17 | point from the words; content 0x33..0x38, 0x3A, 0x3B → `spawn_at(C2(content), point, yaw)`, its variant := 0x32, territory 17 := 1 (Q-5a3-4); 0x39 → `collected_state(6, 2)` (P1-24: `func_800D0B68`) 0 → `spawn_collectible(6, 2, point, 3)` | none | – | – | content as the C's cases; others: nothing | – | a failed spawn: **panic**, D1 |
 | C7 | `func_80800000_chbeehive` | w home, +0x50, section, variant | home := position; +0x50 := yaw; section := `section_of`; variant −= 0x32; section ≠ −1 → `probe_section_floor(section, false)` | none | – | variant 9 bits (the subtraction wraps in the field) | – | – | – |
 | C8 | `func_80800078_chbeehive`, `func_80800180` | r presentation 2 (Q-5a3-4), section, sound source, territory 0 | not paused, section −1 or `section_visible(section, 11)` → buzz: in a buzz window → no source: allocate, sound 0x447, volume 12000, position, range 300..1500; a source: stop, pitch = animation time + 0.5, policy 3, `set_source_listener(source, territory 0)`, play | none | – | – | – | – | – |
 | C9 | `func_808000CC_chbeehive`, `func_80800268` | r partner | `SHOT` with the attacker: two one-shots; `create_from_script(position, none, scale, 1, burst)`; partner some → `send_to(partner, HIVE_BROKEN, 0)`; `explode(drop_point, 0x2C)`. `PRE_DRAW`: `standard_pre_draw`, part (3, 1). `EXPLODED`: nothing → 1 | none | – | – | – | – | the `PRE_DRAW` fall-through into `EXPLODED` |
@@ -46,7 +46,7 @@ hive's empty removal hook `func_808008F0_chbadbeehive`: `do_nothing`).
 | C12 | `func_808000EC_chbadbeehive` | w route, words 3, 5, 6 | `reset_route(route, position)`; speed, target 0; route home := position; level speed := C11 | none | – | – | – | – | – |
 | C13 | `func_80800158_chbadbeehive` | r animation, sound source | animation 0x1C7: passed 0.48 or 0.98 → step one-shot; walk window → restart; 0x54: rest window → restart; restart: stop, sound 0x447, volume 12000, pitch, position, range 300..1500, policy 3, play | none | – | – | – | – | – |
 | C14 | `func_80800298_chbadbeehive` | r presentation 2, lifecycle 29 (joy, Q-5a3-4); rw words 0..5, +0x54, timer; route +0xC (Q-5a3-11) | paused → return; `step_timer`; state 1: joy → stick > 0.1 → 2; else C17 → 2. State 2: animation speed (range, speed); goal := player sense position; joy → stick (yaw into +0x54), speed := target, `turn_yaw(0.2, 8, 500)`, `step_motion(0x205015, stick · curve)`, stick 0 → 1; else turn frame → yaw to goal, `turn_after_step(…, 200, 0x5800)`, the route word +0xC := halfword +6; `steer(route word +0xC as float, 0.15, 8, 200)`; speed approaches target at 400/s; `step_motion(0x305115, curve)`; turn frame, `chance(0.2)` and (no noticeable player within 1000 or none in the territory) → 3. State 3: as 2's route branch, C17 → 2, home within 100 → 1. Below state 4: `push_players_out_of(position)`; C13 | none | the route word read as a float (Q-5-4) | – | – | – | – |
-| C15 | `func_8080070C_chbadbeehive` | w sound source | `ACTIVATED`: source := `sfx_allocate`, `acquire_route`. `SHOT`: `explode(drop_point, 0x20)`. `EXPLODED`: F1; two one-shots; burst; `set_respawn_state(3)` false → `mark_for_deletion`; dust (2, 1.0); section (3, 2). `WOKEN`: C16(2). `LEFT_BEHIND`: `refresh_territory_volume` false → `set_respawn_state(1)` false → `start_fade_out_and_delete`; true → C16(3). `PRE_DRAW`: `standard_pre_draw`, part (3, 2). `ICE_CHUNKS`: `set_reply_messages(ice_chunks)` → **4** | none | – | – | – | – | – |
+| C15 | `func_8080070C_chbadbeehive` | w sound source | `ACTIVATED`: source := `sfx_allocate`, `acquire_route`. `SHOT`: `explode(drop_point, 0x20)`. `EXPLODED`: F1; two one-shots; burst; `set_respawn_state(3)` false → `mark_for_deletion`; dust (2, 1.0); section (3, 2). `WOKEN` (1): C16(2). `LEFT_BEHIND` (2): `refresh_territory_volume` false → `set_respawn_state(1)` false → `start_fade_out_and_delete`; true → C16(3). `PRE_DRAW`: `standard_pre_draw`, part (3, 2). `ICE_CHUNKS`: `set_reply_messages(ice_chunks)` → **4** | none | – | – | – | – | – |
 | C16 | `func_808008F8_chbadbeehive` | w words 0..2, 5 | `play_animation(state)`; 2: target := level speed; 3: goal := route home, target halves | none | – | – | states 1..3 | – | the fall-through of 3 into 1 |
 | C17 | `func_80800990_chbadbeehive` | r timer | timer > 0 → false; turn frame, noticeable player within 1000, `may_chase`, player in the territory → true | none | – | – | – | – | – |
 | C18 | the 5 getters | – | – | none | – | – | – | descriptors; the crates' word 15 (Q-5a3-7); the walking hive's last word (its respawn rows, ROM) | – |
@@ -135,8 +135,12 @@ hive's empty removal hook `func_808008F0_chbadbeehive`: `do_nothing`).
 `opened_flag`, `content_actor`); `beehive` (`Beehive`, `drop_point`,
 `hit`, `buzz`, `BUZZ`); `beehive::walking` (`WalkingBeehive`, `goal`,
 `speed`, `target_speed`, `level_speed`, `set_state`, `wakes`). Messages:
-`SHOT`, `EXPLODED`, `PRE_DRAW`, `ACTIVATED`, `WOKEN` (1), `LEFT_BEHIND`
-(2), `ICE_CHUNKS` (0x38), NEW `HIVE_BROKEN` (0x53) (Q-5a3-3).
+`SHOT`, `EXPLODED`, `PRE_DRAW`, `ACTIVATED`, `ICE_CHUNKS` (0x38), NEW
+`HIVE_BROKEN` (0x53, stage F's `Message`) (P1-03). Messages 1 and 2:
+module constants `beehive::walking::messages::{WOKEN, LEFT_BEHIND}`
+(5b-1's provisional names; P1-03's row: until the sender is known, each
+receiver keeps its own constants). Sender: Bottles' revenge
+(`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09).
 
 ## 9. For the specification and the adapter
 
@@ -166,7 +170,8 @@ Q-5a3-1 (the prop point of `explode_at`), Q-5a3-3 (`HIVE_BROKEN`),
 Q-5a3-4 (presentation 2, lifecycle 16 and 29, territory 0 and 17),
 Q-5a3-6 (the crate's deferred call), Q-5a3-7 (the crates' word 15),
 Q-5a3-9 (the crate's contents), Q-5a3-11 (the route block). All in
-`breakables.md` §11.
+`breakables.md` §11, answered there (2026-12-12): P2-31, P1-03, P1-17,
+P2-25, P3-11, P2-09, P2-24.
 
 ## 12. Checks
 

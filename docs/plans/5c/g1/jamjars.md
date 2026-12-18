@@ -29,6 +29,15 @@
 >   group is complete.
 > - Scratch crate `workers/p5/g5c1`: 5c-5's stand-ins copied; the group's
 >   own in `mentor_standin.rs`; one module per unit under `src/npc/`.
+> - **Answers applied (2026-12-12):** all 23 ids of the group (Q-5c1-1 to
+>   Q-5c1-23; `QUESTIONS_W5.md` P1-02, P1-03, P1-04, P1-06, P1-13, P1-17,
+>   P1-20, P1-22, P1-23, P2-04, P2-07, P2-09, P2-17, P2-25, P2-26, P3-01),
+>   each with its `Answered`/`Settled` line in the unit's §11 and the body
+>   changed where the porter works; the scratch crate follows. Open: none
+>   of the group's; the wave-4 and stage F sides (4a's flag table,
+>   `ReplyRef::MoveTable`, the vertex list's `set_dirty`, 4b's
+>   `request_health_display`, `progress::FLAG_0`) and 5a-5's
+>   `release_to_host` are the owners' changes (`APPLY_C.md` §4).
 
 ## 0. The group (5c-1, mentors)
 
@@ -53,22 +62,32 @@ group:
 
 ### 0.2 Flag views and fields the group touches (R-bit, L1)
 
+Every neutral accessor below is one entry of 4a's flag table, named by
+its position (stage F's words), one per storage field or bit range; each
+kind wraps a private view named by its use (P1-17, D1, P3-19; wave-4
+change: part A's P1-17 work item). The names by position are the scratch
+crate's; 4a's plan check may give a meaning-name, which then wins.
+
 | Where | Bits | Neutral accessor | Views (private, per kind) |
 |---|---|---|---|
 | lifecycle +0x64 | 20 | `kind_latch` (P3-19) | jamjars "hill asked for"; hill "forced walk started"; body "upper parts shown" |
-| | 19 | `kind_flag_19` (5c-5 D1, placeholder) | hill "ready" (read by jamjars); body "lower parts shown"; mumbo "swap locked" |
-| | 17 | none named (4a) | body (cleared on a message) — **Q-5c1-3** |
+| | 19 | `kind_latch_2` (P1-17) | hill "ready" (read by jamjars); body "lower parts shown"; mumbo "swap locked" |
+| | 17 | `lifecycle_bit_17` (P1-17, Q-5c1-3) | body `muted` (cleared on a message) |
 | | 16 | `visible` (4a g3) | body (state 5) |
 | ids +0x6C | 8..0 | `kind_value` (5c-5 D2) | jamjars "pending state"; dummy "model variant"; humba "wigwam"; honey b companion "needed upgrades" |
 | territory +0x70 | 15..10 | state number | every kind |
-| | 22 | none | mumbo (byte +0x72 bit 6) — **Q-5c1-3** |
-| behaviour +0x74 | 30 | `kind_behaviour_bit` (5c-5 D3) | hill "texture direction"; mumbo, humba "talking" |
-| | 29 | neutral (P3-19), **no name yet**: planned `kind_behaviour_bit_29` | jamjars/hill "ability known"; humba "on the Isle" |
-| | 15..7 | `placement_value` (4a g2) | the spots' move index; humba's shot phase (**Q-5c1-4**) |
-| | 3..0 | none | mumbo's draw mode — **Q-5c1-3** |
+| | 22 | `territory_bit_22` (P1-17, Q-5c1-3) | mumbo (byte +0x72 bit 6) |
+| behaviour +0x74 | 30 | `kind_behaviour_bit` (5c-5 D3; P1-17's bit-30 accessor) | hill "texture direction"; mumbo, humba "talking" |
+| | 29 | `kind_behaviour_bit_29` (P1-17) | jamjars/hill "ability known"; humba "on the Isle" |
+| | 15..7 | `placement_value` (4a g2) | the spots' move index; humba's private view `shot_phase` (P1-20, Q-5c1-4) |
+| | 3..0 | `behaviour_bits_3_0` (P1-17, Q-5c1-3) | mumbo's `draw_mode` |
 | presentation +0x78 | 23..20 | `kind_presentation_field` (5c-5 D3) | jamjars "player hold"; hill "mode"; body "mode"; dummy "fade phase" |
-| | 13..8 | **none** (Q-5c1-2) | jamjars: 13..11 shot phase, 8 "kit radius reset"; mumbo: 13..12 and 11..9 |
-| activity +0x7C | 12 | `frame_flag` (F) | dummy (variant 2), training intro (byte +0x7E bit 6 is bit 14: **Q-5c1-3**) |
+| | 13..11 | `presentation_bits_13_11` (P1-17, Q-5c1-2) | jamjars shot phase |
+| | 8 | `presentation_bit_8` (P1-17, Q-5c1-2) | jamjars "activity radius cleared" |
+| | 13..12 | `presentation_bits_13_12` (P1-17, Q-5c1-2) | mumbo `glow_command` |
+| | 11..9 | `presentation_bits_11_9` (P1-17, Q-5c1-2) | mumbo `glow_level` |
+| activity +0x7C | 12 | `frame_flag` (F) | dummy (variant 2) |
+| | 14 | `activity_bit_14` (P1-17, Q-5c1-3; byte +0x7E bit 6, the bit 5d-4 asks for too) | training intro |
 | +0x3C | – | `partner` (Q-5-5) | spot ↔ hill ↔ body; mumbo's carried actor |
 | +0x54 | – | `target_yaw` | jamjars move index (number); training category |
 | +0x58 | – | `timer` (T25) | jamjars talk step (number); dummy phase length |
@@ -78,17 +97,21 @@ group:
 Shared with 5c-5 as named there: 0x0B `SHOT_END`, 0x1F `PRE_DRAW`, 0x29
 `RESOURCES_ACQUIRED`, 0x2A `RESOURCES_RELEASED`, 0x2E `DIALOG_ENDED`, 0x2F
 `DIALOG_STEP`, 0x30 `DIALOG_CHOICE`, 0x32 `PLAYER_NOTICE`, 0x3D
-`AFTER_LOOP`, 0x49 `CUTSCENE_STEP` (4a g2 names it `MAP_LOADED`; Humba's set-up runs on it: **Q-5c1-18**), 0x52 `DIALOG_CAMERA`, 0x57
-`DIALOG_SHOT` (provisional, Q-5c5-4), 0x95 `ACTIVATED`. The argument's
+`AFTER_LOOP`, 0x49 `MAP_LOADED` (4a g2 N47, the sender's name; Humba's
+set-up runs on it; P1-02, Q-5c1-18), 0x52 `DIALOG_CAMERA`, 0x57
+`DIALOG_SHOT` (global, P1-03), 0x95 `ACTIVATED`. The argument's
 halves of 0x2E/0x2F are read as `i16` (dialog high? see 5c-5: the kinds
-read both halves). New, **provisional**, owned by this group (**Q-5c1-5**):
+read both halves). The group's own (P1-01, P1-03, **Q-5c1-5**): 0x21 and
+0x23 are **module constants** of their sending modules (P1-01 rule 2;
+the number has other meanings elsewhere), 0xA1 and 0xAC keep their
+global names:
 
 | Id | Name | Sender → receiver | Reply |
 |---|---|---|---|
-| 0x21 | `MOVE_TABLE` | jamjars to its own marker; the spot's hook answers | the spot's table in the pointer register (`ReplyRef::MoveTable`, **Q-5c1-6**) |
-| 0x23 | `UPGRADES_BOUGHT` | honey b to every honey-b companion (actor 0x4B8) | none |
-| 0xA1 | `WIGWAM_ENTERED` | the wigwam prop's code to humba (U6) | 1 |
-| 0xAC | `DIALOG_CAMERA_NODE` | 4d L1's pod (dialog camera event, P3-20's `ReplyRef::DialogCamera`) | the pod dialog's step, or 3 |
+| 0x21 | `jamjars::messages::MOVE_TABLE` | jamjars to its own marker; the spot's hook answers | the spot's table in the pointer register (`ReplyRef::MoveTable`, P1-22, **Q-5c1-6**) |
+| 0x23 | `honey_b::messages::UPGRADES_BOUGHT` | honey b to every honey-b companion (actor 0x4B8) | none |
+| 0xA1 | `Message::WIGWAM_ENTERED` | the wigwam prop's code to humba (U6) | 1 |
+| 0xAC | `Message::DIALOG_CAMERA_NODE` | 4d L1's pod (dialog camera event, P3-20's `ReplyRef::DialogCamera`) | the pod dialog's step, or 3 |
 
 ### 0.4 The dialog shot (5c-5's `npc::dialog_shot`, Q-5c5-1)
 
@@ -100,26 +123,27 @@ read both halves). New, **provisional**, owned by this group (**Q-5c1-5**):
 
 Only the copies that are the same statements merge (PORTING_GUIDE §6.7);
 the others are each kind's own function over `ShotPhase`. **Q-5c1-1**
-(against 5c-5's Q-5c5-1): humba's fixed shot **writes** phase 3 (`HELD`),
-which 5c-5's note says no kind writes; 5c-5's merge stands for its own
-kinds, but the claim in its note is not group-wide.
+(P1-04): humba's fixed shot **writes** phase 3 (`HELD`); 5c-5's merges
+stand for its own kinds (none of them writes 3), and 5c-5's note is
+corrected to say so (`5c-5/jolly_roger.md` §0.5).
 
 ### 0.5 Demand of the group (R-up)
 
 | Item | Original | Owner | Planned as |
 |---|---|---|---|
-| D1 | `ReplyRef::MoveTable(MoveTableRef)` | stage F (F3) | as the D1 bundle of `QUESTIONS_W4_W5.md` (typed variant), **Q-5c1-6** |
-| D2 | presentation bits 13..8 | 5-0 (P3-19) | `kind_presentation_low()` / `set_…` (6 bits), **Q-5c1-2** |
-| D3 | behaviour bit 29 | 5-0 (P3-19) | `kind_behaviour_bit_29()` / `set_…` (placeholder) |
+| D1 | `ReplyRef::MoveTable(MoveTableRef)` | stage F (F3) | the typed variant (P1-22, **Q-5c1-6**; stage F change: part A's work item) |
+| D2 | presentation bits 13..11, 8, 13..12, 11..9 | 4a's flag table (P1-17) | one neutral accessor per range, named by position (§0.2), **Q-5c1-2** |
+| D3 | behaviour bit 29 | 4a's flag table (P1-17) | `kind_behaviour_bit_29()` / `set_…` |
 | D4 | `func_800907C0` (4c `func_800F8418`) | 4c | **withdrawn** (found in U5): 4c-1's `api_main_player.md` names it `main_player_move_to(point)`; the plan uses that name |
 | D5 | `_ncpoddialog_entrypoint_8` on the event's camera | 4d L1 | `PodWorld::set_pod_dialog_node(camera, node) -> i32` (the block's `set_node`, reached by the camera) |
 | D6 | `func_800C78CC` (`bt_audio::music::zone::suspend_or_resume_zone_music`) | 4a (`MusicWorld`) | `MusicWorld::suspend_zone_music(suspend: bool)` |
 | D7 | 4c's drone walk (`func_8008F8B0`, `F8D8`, `F904`, `F938`, `F964`, `F990`, `F9F8`) | 4c | 4c-1's names (`main_player_reset_drone_walk`, …, `main_player_walk_to`) as listed in `api_main_player.md` |
 | D8 | `CollectiblesWorld` (`D035C`, `D175C`, `D1824`, `D1A04`, `D1A6C`) | 5a-5 | as 5a-5 names them (5c-5 D7); `D1A6C` (item capacity) is **new**: `item_capacity(item)` |
 | D9 | `ProgressWorld::ability_used`, `learn_ability_announced` | 4b g4 | as 4b names them |
-| D10 | the paid Glowbo released to its host (target, `released`, `ends_at_host`; Mumbo U5, Humba U6) | 5a-5 | `glowbo::release_to_host(world, glowbo, point)`, **Q-5c1-16** |
-| D11 | the vertex copy's dirty bit (Humba's pre-draw, U6) | 4a g1 / `bt_render` | a setter on the vertex list reached through `vertices_with`, **Q-5c1-19** |
-| D12 | `func_800A1658` (the health display request, Honey B U7) | 4b (`subsystems::ui`) | `request_health_display(transformation)`, **Q-5c1-22** |
+| D10 | the paid Glowbo released to its host (target, `released`, `ends_at_host`; Mumbo U5, Humba U6) | 5a-5 | `glowbo::release_to_host(world, glowbo, point)` (P2-17, **Q-5c1-16**; 5a-5 adds it) |
+| D11 | the vertex copy's dirty bit (Humba's pre-draw, U6) | 4a g1 / `bt_render` | `set_dirty(true)` on the vertex list reached through `vertices_with` (P2-25, **Q-5c1-19**; wave-4 change: part A's work item) |
+| D12 | `func_800A1658` (the health display request, Honey B U7) | 4b (`subsystems::ui`) | `request_health_display(transformation)` into 4b's block as (P) (P2-26, **Q-5c1-22**; wave-4 change: part A's work item) |
+| D13 | progress flag 0 (Mumbo U5, Honey B U7, Jolly 5c-5) | 4b g4 (`subsystems::progress`) | one neutral constant `progress::FLAG_0` whose doc lists every reader; each kind's local alias by its use (`NO_PAID_FLAG`, `GREETED`) (P1-06; wave-4 change: part A's work item) |
 
 ### 0.6 The group's questions
 
@@ -155,9 +179,9 @@ length − 1]).
 | Id | Original (callers) | Reads / writes | Calls, in order | Stop points | Raw / domain | Adapter |
 |---|---|---|---|---|---|---|
 | C-J1 | `func_80800000` (C-J4 states, C-J8 0x30, C-J16) | r idx, the row's price | – | idx | returns the price as `s32` | the table by spot |
-| C-J2 | `ep0` (the spots' first updates, the training) | w local point; r/w partner, lifecycle 20 | `first_prop_with_id_near(0x387, position)`; none: point := position moved 200 along yaw − 90 (`add_assign_xz_direction`); else the prop's position (`gspropctrl` 11); partner none and latch clear: `DeferredCalls::push(spawn_hill, [marker, with_model])`, latch := 1; `reset_activity_radius(true)` | none | `with_model` 0 or 1 | the deferred words |
+| C-J2 | `ep0` (the spots' first updates, the training) | w local point; r/w partner, lifecycle 20 | `first_prop_with_id_near(0x387, position)`; none: point := position moved 200 along yaw − 90 (`add_assign_xz_direction`); else the prop's position (`gspropctrl` 11); partner none and latch clear: `DeferredCalls::push(spawn_hill, [marker, with_model])`, latch := 1; `clear_activity_radius(actor, true)` (`_subaddieDll_entrypoint_4`, P2-25's name) | none | `with_model` 0 or 1 | the deferred words |
 | C-J3 | `ep1` (C-J4 state 1) | w state, ids 8..0 := 0 | form test (5 forms); price ≠ 0 and `player_within(position, 0x177)` and (no ability or not learned): `show_counter(notes, count)`, `show_counter(price, price)`; `talk_button(position, 0xFA, 0)` | none | answers 0/1 → `bool`; `next_state` −1 or a state (O4) | – |
-| C-J4 | `ep4` (the spots' updates) | r partner, idx, row; w presentation 8, behaviour 29 (own and hill's), state via C-J6 | once: `reset_activity_radius(false)`; ability sync (0x18 counts as known); by state (22 arms, below) | idx (after the bit-8 store and the kit call) | states 1..22; others nothing | hill by marker |
+| C-J4 | `ep4` (the spots' updates) | r partner, idx, row; w presentation 8, behaviour 29 (own and hill's), state via C-J6 | once: `clear_activity_radius(actor, false)` (P2-25); ability sync (0x18 counts as known); by state (22 arms, below) | idx (after the bit-8 store and the kit call) | states 1..22; others nothing | hill by marker |
 | C-J5 | `ep5` (C-J4) | w state | `main_player_has_transformation_in(mask)` unless mask is all ones | none | `ok_state` −1: answers whether allowed; else stores ok or denied, answers 0 | – |
 | C-J6 | `ep2` (everywhere) | w state; r/w timer, local tick, flag 0x9F1, target_yaw | exit action of the old state; store; entry of the new; redirects loop (17 ↔ 20 → 9/18) | timer conversion in entry 7, **after** the state store | states 1..22 | – |
 | C-J7 | `ep3` (the spots' message hooks) | as the events | 0x95 in a cutscene → state 12; 0x21 → reply pointer := table; 0x3D 4..6 → spawn 0xB7 at the point with yaw (converted) and variant event − 4, node shot; 0..3 → node shot, `appear_effect_now(bounce(…))`; 0x2E → C-J16 (0xD6C: answer 1 → 7, else 6); 0x2F by answer: hill modes 5/6 when teaching, intro text, deferred messages from the table; 0xAC → title node or 3; 0x0B by shot → frame, replies 4 (7/13/15/33: refill or lesson); 0x30 → price | idx (0x2F 4/5, 0xAC, 0x0B, 0x30); the yaw conversion (0x3D 4..6) | event 0x3D argument 0..6; 0x0B shots | the reply pointer |
@@ -361,6 +385,11 @@ SpatialWorld + EngineWorld + EffectsWorld` (stand-ins fold some).
   target_yaw, the six flag fields above, the local block), the hill and
   the body by marker, the reply registers, flags 0x9F1, 0x40C, 0x422,
   0x424, 0x578, 0x660.
+- **Narrowed domain (O5, P2-09, Q-5c1-9):** `target_yaw` holds whole
+  numbers from 0 to the table's last index plus the stopping values.
+  Evidence: its writers are the spots' first updates (from the placement
+  value, U3 C-S2: data-driven, so the placement walk of the nine spots'
+  variants, Q-5-9, is the evidence), state 1's entry and the 4.0 of C-J7.
 - Specials: `target_yaw` 0.0 to the table's last index, 4.0, and NaN
   (O9); `timer` 0.0, 1.0, 2.0, 2.5 and NaN; health = max, max − 1 (C-J6
   17/20); price = notes, notes ± 1; `player_within` at 0x177 and 0x87;
@@ -387,6 +416,9 @@ SpatialWorld + EngineWorld + EffectsWorld` (stand-ins fold some).
   borrowed mutably by every call (O14's typed reference instead).
 - An `Option` for the pending state: 0 is a real write that C-J4 reads as
   the next state.
+- One 6-bit accessor `kind_presentation_low` over presentation bits
+  13..8 (Q-5c1-2 (a)): P1-17 gives one neutral accessor per bit range
+  the kinds use (13..11, 8, 13..12, 11..9).
 
 ## 11. Open questions (ids Q-5c1-…)
 
@@ -395,37 +427,62 @@ SpatialWorld + EngineWorld + EffectsWorld` (stand-ins fold some).
   5c-5's merges (its kinds still never write 3), correct the note; (b)
   reopen. Recommendation (a). Blocks: none (U6 plans its copies as its
   own).
+  **Answered (2026-12-12, P1-04):** (a): 5c-5's merges stand and its
+  note on phase 3 is corrected; Humba's copies stay her own.
 - **Q-5c1-2 (against 5-0 P3-19).** Presentation bits 13..8 (byte +0x7A)
   are kind fields for Jamjars (13..11, 8) and Mumbo (13..12, 11..9); 5-0
   names no neutral accessor. Options: (a) a 6-bit
   `kind_presentation_low()`; (b) per-bit accessors. Recommendation (a).
   Plans assume (a) (D2).
+  **Answered (2026-12-12, P1-17):** one neutral accessor per bit range in
+  4a's flag table, named by position (13..11, 8, 13..12, 11..9), each
+  kind's view private (§0.2, D2); the 6-bit form moves to §10.
 - **Q-5c1-3 (against 4a §16).** Bits the group touches without an owner's
   name: lifecycle 17 (the body), territory 22 (Mumbo), behaviour 3..0
   (Mumbo's draw mode), activity 14 (byte +0x7E bit 6, the intro trigger).
   Recommendation: neutral accessors as for P3-19, each kind's view
   private. Plans use placeholders named by position in the stand-ins
   only.
+  **Answered (2026-12-12, P1-17):** neutral accessors named by position in
+  4a's flag table (`lifecycle_bit_17`, `territory_bit_22`,
+  `behaviour_bits_3_0`, `activity_bit_14`, the last shared with 5d-4),
+  each kind's view private (§0.2).
 - **Q-5c1-4.** Humba keeps her shot phase in the variant field (behaviour
   15..7, `placement_value`), overwriting the placement. Recommendation:
   a private view over `placement_value` named `shot_phase`; the
   respawn record sees the overwritten value as the original does.
+  **Answered (2026-12-12, P1-20):** a private view `shot_phase` over 4a
+  g2's `placement_value`; the respawn record sees the overwritten value.
 - **Q-5c1-5.** Provisional message names (§0.3). Recommendation: the
   names as given; the senders' owners (4d L1 for 0xAC) name theirs.
+  **Answered (2026-12-12, P1-03):** 0x21 and 0x23 are module constants of
+  their senders (`jamjars::messages::MOVE_TABLE`,
+  `honey_b::messages::UPGRADES_BOUGHT`); 0xA1 `WIGWAM_ENTERED` and 0xAC
+  `DIALOG_CAMERA_NODE` keep their global names (§0.3).
 - **Q-5c1-6 (demand on stage F, D1 bundle of `QUESTIONS_W4_W5.md`).**
   `ReplyRef::MoveTable(MoveTableRef)`. Recommendation: the typed variant.
+  **Answered (2026-12-12, P1-22):** the typed variant
+  `ReplyRef::MoveTable(MoveTableRef)` (stage F change: part A's work item).
 - **Q-5c1-7 (R-1.10, category D).** `D_808025B4` lies inside the
   27-word step table (its last nine words) and the loop of C-J17 reads 16
   words from it, past the step table into the following data. Options:
   (a) load `lesson_ends` from the same ROM range the original reads (the
   loader reads past the step table's symbol); (b) two views of one ROM
   range. Recommendation (a), with a note in the module doc.
+  **Answered (2026-12-12, P2-07):** (a): `lesson_ends` extracted from the
+  address range the code reads, typed by its rows, with a module-doc
+  note; the decomp's symbols are aliases only.
 - **Q-5c1-8 (category G).** C-J20: WALKED_IN → LOCKED does not store the
   hold; ported as is.
+  **Answered (2026-12-12, P1-13):** reproduced as planned (the hold is not
+  stored), with the category G comment of §7.
 - **Q-5c1-9 (O5).** The move index is a float number; the specification
   narrows `target_yaw` to whole numbers within the table plus the
   stopping values (the writers: the spots' first updates, state 1's
   entry, 4.0 in C-J7). Recommendation: narrow, with that evidence.
+  **Answered (2026-12-12, P2-09):** narrowed, with the O5 statement of §9
+  (the placement walk for the spots' data-driven writes, the callers for
+  the rest).
 
 ## 12. Checks
 

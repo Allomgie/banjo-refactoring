@@ -22,15 +22,15 @@ the jiggy" (§0.3). `partner` (+0x3C) is the prop for Pawno and the
 collectible for the shop item. The jiggy is `CollectibleRef(0x27, 1)`
 and the page `CollectibleRef(10, 4)` (code literals; category 1 the
 jiggies, 4 the Cheato pages, by 5a-5's categories). `D0B68` and `D0A9C`
-are called by 5-0's names `spawned_state` and `is_collected`; this TU
-reads them as **collected** (`D0B68`) and **spawned** (`D0A9C`), which
-supports Q-5a5-1 (the group report passes it on). No row has a stop
+are called by 5a-5's names `collected_state` and `is_spawned`; this TU
+reads them as **collected** (`D0B68`) and **spawned** (`D0A9C`), as
+decided (P1-24). No row has a stop
 point, a wrap or a random draw unless it says so.
 
 | Id | Original | Reads / writes | Calls, in order | Raw values | Domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|
 | C1 | `chpawnbroker_entrypoint_0`, `_1`, `_2` | – | – | the descriptors: Pawno (update F2, alternative update `follow_path`, standard draw, on-remove F4, first update F3, spawn hook, message F5); the shop item (F17, `follow_path`, standard draw, first update F18, spawn hook, message F19); the prop (F21, `follow_path`, standard draw, first update F22, spawn hook, no message hook) | – | the registry's rows | – |
-| C2 | `80800024` (Pawno's update) | state, block 1 | `show_item(DOUBLOONS)`; `keep_out_of_cylinder(counter_point, 60, 0, 60, 2)`; `keep_out_of_cylinder(position, 250, 0, 100, 10)` (4d L9 F2); `update_expression(None)`; animation ≠ 0x115 or not `timer_within(0.55, 0.99)` → `set_look_pause(1)`. By state: 2: C7, then F9(first offer, flag 0x6A5) → F13(shot 3, variant 0); 6: C7, F9(second offer, 0x6A6) → F13(3, 0); 5 and 8: C7, F9(waiting, flag 0) → F13(5, 1); 4: C6; stopped → `play_animation(5)`, `send_to_actor_id(SHOP_ITEM, SOLD, 0)`, set flag 0xB4; 7: the same with 8 and flag 0xB5; 3: C7, `model_centre`, `ItemExchange::update(actor, centre)` → `start_dialog(marker, 0xFE8, 14, position, 0x53)`, `play_animation(1)`; others: C7 | flag 0 means "no first flag" (4a g3 T3) | states 2..8, others | – | – |
+| C2 | `80800024` (Pawno's update) | state, block 1 | `add_items(DOUBLOONS, 0)` (the show form, P2-01); `keep_out_of_cylinder(counter_point, 60, 0, 60, 2)`; `keep_out_of_cylinder(position, 250, 0, 100, 10)` (4d L9 F2); `update_expression(None)`; animation ≠ 0x115 or not `timer_within(0.55, 0.99)` → `set_look_pause(1)`. By state: 2: C7, then F9(first offer, flag 0x6A5) → F13(shot 3, variant 0); 6: C7, F9(second offer, 0x6A6) → F13(3, 0); 5 and 8: C7, F9(waiting, flag 0) → F13(5, 1); 4: C6; stopped → `play_animation(5)`, `send_to_actor_id(SHOP_ITEM, SOLD, 0)`, set flag 0xB4; 7: the same with 8 and flag 0xB5; 3: C7, `model_centre`, `ItemExchange::update(actor, centre)` → `start_dialog(marker, 0xFE8, 14, position, 0x53)`, `play_animation(1)`; others: C7 | flag 0 means "no first flag" (4a g3 T3) | states 2..8, others | – | – |
 | C3 | `80800320` (Pawno's first update) | counter point, state, block 0 | counter := the position of prop 0x154 near the actor (`first_prop_with_id_near_actor`, `short_to_float`). Jiggy and page collected → 8; jiggy collected: near := the nearest player is found and closer than 250 to the counter (`nearest_to`, `distance`); flag 0xB5 → page not spawned → `spawn_collectible(page, counter, 3, None)`; 8; else not near → the same spawn, 6; else 5; else flag 0xB4 → 5; else 2. State not 5 or 8 → `defer_message(actor, SHOP_ITEM)`. `ItemExchange::init(DOUBLOON_MODEL, -1, 3)`, `set_count(0xB4 ? 5 : 20)`; `start_animation(state)`; `set_collision_scale(0.8)` | no prop 0x154: the original reads through null [port: panic] | the flag and collectible combinations; player found or not | – | – |
 | C4 | `80800514` (on remove) | – | `release_expression(1)` | – | – | – | – |
 | C5 | `80800534` (message hook) | – | `DIALOG_ENDED` → F10(high half, low half, both `i16`); `AFTER_LOOP` → F8(argument); `DIALOG_CAMERA` → `set_shot_scaled(framing, scale)`; `DIALOG_SHOT` → F11(low half, high half **unsigned**), its reply; `SHOT_END` → F12, reply 4; `ACTIVATED` → `acquire_expression(1, model 0x53)`, look limits (70, 30), range 1000, `defer_message(actor, PROP)`. Handled: 1; others: 0 | – | messages handled and not | – | – |
@@ -42,7 +42,7 @@ point, a wrap or a random draw unless it says so.
 | C11 | `80800A50` | phase | F-S5 (§0.5) | – | phase 2 and not | – | – |
 | C12 | `80800AA8` | phase | F-S1 | – | – | – | – |
 | C13 | `80800AE4` | phase | F-S2 with Pawno's framing and position | the copy has no arm for phase 3 (§0.5¹) | phases 0..2 | phase 3 excluded | phase 3 (never stored) |
-| C14 | `80800B88` | phase | F-S3 | as C13 | phases 0..2 | as C13 | as C13 |
+| C14 | `80800B88` | phase | F-S3 with `speaker: None` (P1-04) | as C13 | phases 0..2 | as C13 | as C13 |
 | C15 | `80800C00` (price dialog) | – | answer > 0: `item_count(DOUBLOONS) ≥ price` → `has_transformation_in(main_player, 0x201)` → 0x1040, else 0x1225; fewer → 0xFE9; answer ≤ 0 → 0xFE7 | – | answers ≤ 0, > 0; counts below, at, above | – | – |
 | C16 | `80800C70` (shop item's update) | state | state 1 → F18 (K&R without arguments: the actor is still the first argument; the port passes it); others: nothing | – | states 1, 2, others | – | – |
 | C17 | `80800CB4` (shop item's first update) | position y, partner, state | y −= 40; jiggy not collected → the item := the actor of `collectible_marker(jiggy)`; else page not collected → the item := the nearest actor 0x136 to the position (`kit::find`); partner := the item's marker; `set_collidable(item, false)`; `play_animation(2)` | both collected: the original reads an uninitialised item [port: panic, outside the domain]; no actor found: the original reads through null [port: panic] | the two collectibles' states | both collected excluded | – |
@@ -77,7 +77,7 @@ pub mod states { // AnimationIndex
     // PAID 1, FIRST_OFFER 2, TAKING_DOUBLOONS 3, HANDING_JIGGY 4,
     // WAITING 5, SECOND_OFFER 6, HANDING_PAGE 7, SOLD_OUT 8
 }
-pub mod messages { pub const SOLD: Message = Message(0x05); } // provisional, Q-5c5-4
+pub mod messages { pub const SOLD: Message = Message(0x05); } // the sender's module constant (P1-01, P1-03)
 ```
 
 Catalogue: `PawnoContent`, `PawnoData`, `PawnoLocal`, `PawnoTexts`,
@@ -169,9 +169,14 @@ N1 `DOUBLOONS` (item 0x4E), `DOUBLOON_MODEL` (0x4E4), `SHOP_ITEM`
 ## 11. Open questions
 
 - Q-5c5-4 gains message 0x05 (`SOLD`, Pawno to his shop item).
+  **Answered (2026-12-12, P1-01):** a module constant of the sender,
+  `pawno::messages::SOLD` (the global 0x05 is 4d T1's
+  `TARGET_DETONATE`; P1-03).
 - Q-5a5-1 (5a-5's): this TU's use of `D0B68` and `D0A9C` fits 5a-5's
   reading (collected and spawned); listed in the group report as
-  support, no new question.
+  support, no new question. **Answered (2026-12-12, P1-24):**
+  `is_spawned` (`D0A9C`) and `collected_state` (`D0B68`), as this plan
+  reads them.
 
 ## 12. Checks
 

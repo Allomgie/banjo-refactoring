@@ -28,7 +28,7 @@ byte (+0x10, T1). Block 1 is the expression. The clothing's block 0 is
 | C3 | `8080002C` (release clothing) | block link | `send_to_marker(link, OWNER_GONE, 0)`; link := none | the link sent without a test (a zero marker: the framework's own test) | – | – | – |
 | C4 | `80800068` (command clothing) | – | link some → `send_to_marker(link, CLOTHING_COMMAND, command << 16 \| value as u16)` | the argument is two `s16` read as one word (big-endian: the command high; checked in the assembly) | – | – | – |
 | C5 | `808000AC` (set stage) | block, behaviour bit 30 | **3** C2; `set_model_keeping_animation(0x83B, marker's)`; `play_animation(2)`; `play_one_shot`. **4, 5, 6** C4(1, 1 / 2 / 3). **7, 8** `play_animation(4)`; `set_model_keeping_animation(0x803)`; by the old stage: **6** C3, sparkle time := 8, carry := 0, C23, bit 30 := false; **1** ending → time 8, carry 0, else time 0; bit 30 := true; model 0x803 again. Then stage := the new one | K&R | stages of T1 | – | – |
-| C6 | `8080025C` (first update) | block, target yaw | stage := 1; link := none; C18 and C20 and not ending and `spawned_state(jiggy 0x36)` = 0 → point := position + 100 along the yaw (`func_800EEB9C`; the yaw and 100 passed as bits [D]), `spawn_collectible(jiggy 0x36, point, 3, None)`; ending → C5(8); else C22 → C5(7); target yaw := yaw | – | – | – | – |
+| C6 | `8080025C` (first update) | block, target yaw | stage := 1; link := none; C18 and C20 and not ending and `collected_state(jiggy 0x36)` = 0 → point := position + 100 along the yaw (`func_800EEB9C`; the yaw and 100 passed as bits [D]), `spawn_collectible(jiggy 0x36, point, 3, None)`; ending → C5(8); else C22 → C5(7); target yaw := yaw | – | – | – | – |
 | C7 | `80800340` (on remove) | – | block 0 read (unused); C30 | – | – | – | – |
 | C8 | `8080036C` | – | `play_one_shot` | – | – | – | – |
 | C9 | `80800394` (update) | block, state | C28; state 2 → `play_one_shot` at 0.5 [D: bits]; stopped → `play_animation(3)`. Stage **1** no dialog active → at 0.13, 0.215, 0.27 or 0.34 C8; one-shot at 0.4 [D]; `deflect_projectiles(position, 120, 0, 70, 0xA)`; C10. **2** deflect. **3** C5(4). **7, 8** no dialog and `has_passed(0.46)` → one-shot; time > 0 → carry += `remap_clamped(time, 0, 8, 0, 5)`; n := `truncate_to_i32(carry)` (§6.1 stop point); `emit_particles(position, None, 1, n, sparkle)`; carry −= n; `countdown(time)`; deflect; C16; C11 | – | – | – | – |
@@ -76,8 +76,8 @@ Declared in `workers/p5/g5c3/src/npc/skivvy.rs`: T1 `SkivvyStage`
 (DIRTY 1, IN_WASHER 2, UNDRESSING 3, CLOTHES_OFF 4, CLOTHES_PULLED 5,
 CLOTHES_SPUN 6, WASHED 7, CREDITS 8), T2 `SkivvyBlock`, T3 `SkivvyData`,
 T4 (§3), T5 `clothing::ClothingBlock`, T6 `clothing::modes` (HANGING 1,
-FLYING 2, SPINNING 3, CLEAN 4), the constants `CLOTHING_COMMAND`,
-`OWNER_GONE`, `WASH_WORKER`.
+FLYING 2, SPINNING 3, CLEAN 4), `messages::CLOTHING_COMMAND` (P1-01);
+`OWNER_GONE` and `WASH_WORKER` are 4d's.
 
 ## 5. Functions (ids F)
 
@@ -148,9 +148,10 @@ lines of C.
 
 N1 flags 0x42D..0x432 (`GI_SKIVVY_WASHED`), 0x433 (`GI_ALL_SKIVVIES_WASHED`).
 N2 jiggy 0x36. N3 models 0x803 (clean), 0x83B (undressed), 0x83C (the
-clean clothing). N4 messages `CLOTHING_COMMAND` 0x21 (per receiver,
-provisional: 5c-1 names the id `MOVE_TABLE` for its own receiver,
-Q-5c3-7), `OWNER_GONE` 0x2C (4d T3's name). N5 `WASH_WORKER` (4d T1).
+clean clothing). N4 messages `skivvy::messages::CLOTHING_COMMAND` 0x21
+(a module constant of the sending module, P1-01; 5c-1's
+`jamjars::messages::MOVE_TABLE` is its own), `OWNER_GONE` 0x2C (4d T3's
+global name, P1-03). N5 `WASH_WORKER` (4d T1).
 Form 0x40 (Washer) as 4c's constant.
 
 ## 9. For the specification and the adapter
@@ -171,11 +172,20 @@ Form 0x40 (Washer) as 4c's constant.
 
 ## 11. Open questions
 
-- Q-5c3-7 (message ids, with 5c-1, 5c-2, 5c-5): 0x21 and 0x2C named per
+- **Q-5c3-7** (message ids, with 5c-1, 5c-2, 5c-5): 0x21 and 0x2C named per
   receiver.
-- Q-5c3-10 (D-items): `MessageReplies` float pair `func_8010105C` /
+  **Answered (2026-12-12, P1-01):** module constants per meaning,
+  declared by the defining module: 0x21 is
+  `skivvy::messages::CLOTHING_COMMAND` (the sender's), 0x11
+  `bovina::messages::FLY_NEAR` (the flies' module is Bovina's), 0x0C
+  `piglets::messages::LINE_REQUEST` (the receiver's: the sender is
+  outside the group); 0x2C keeps the global `OWNER_GONE` (P1-03).
+- **Q-5c3-10** (D-items): `MessageReplies` float pair `func_8010105C` /
   `func_80101068` and `_suexpression_entrypoint_18` have no plan name;
   provisional `set_float`, `float`, `hold_look`.
+  **Answered (2026-12-12, P2-24):** the names go into 4a's blocks as (P)
+  (wave-4 change: part A's work item); 4a's names win where its plans
+  have them.
 
 ## 12. Checks
 

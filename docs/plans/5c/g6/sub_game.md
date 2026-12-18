@@ -140,8 +140,8 @@ CutsceneWorld + ManagerWorld + ProgressWorld + SpatialWorld + TimerWorld`
 `dialog_view_scale` (`_7`); `PlayerWorld`: `is_ready` (`func_800F6F00`),
 `rotation_of` (`func_800F5DC8`), and the four walk functions for a slot
 (`func_800F497C`, `F49A8`, `F49D4`, `F4A58`: 4c lists them as the drone's
-entry points); `TimerWorld::timer_running`, `show_timer` (5a-1 lists
-both); `SessionWorld::multiplayer_active`. In plans already:
+entry points); `TimerWorld::timer_running`, `enable_timer` (5a-1 lists
+both; `enable_timer` is 5a-1's name, P4-01); `SessionWorld::multiplayer_active`. In plans already:
 `main_player`, `is_present`, `player_position_of`, `place`,
 `set_rotation`, `force_state` (4c), `yaw_to_player_of`,
 `marker::props_of_id` (4a group 3), `replace_progress_flag` (4b),

@@ -57,8 +57,8 @@ U7's).
 |---|---|---|
 | the host's local word 7 (actor +0x34) | game state | `HostLocal::show: ShowState` |
 | the host's local words 0 and 1 (floats) | game state | `HostLocal::think_time`, `confirm_time` (both also serve as plain delays of the elimination and the way out) |
-| the low nine bits of `ids` | game state | the view `picked(actor)`: the contestant the show has picked (Q-5c6-7) |
-| lifecycle bit 20; bit 16 | game state | the view `cursor_moved(actor)`; bit 16 gates the animation's effects and is cleared when the quiz is won (who sets it is not in this TU: Q-5c6-7) |
+| the low nine bits of `ids` | game state | the view `picked(actor)` over `kind_value`: the contestant the show has picked (Q-5c6-7) |
+| lifecycle bit 20; bit 16 | game state | the view `cursor_moved(actor)` over `kind_latch`; bit 16 (4a group 1's `visible`, Q-5c6-7) gates the animation's effects and is cleared when the quiz is won (who sets it is not in this TU) |
 | the state number | game state | the host's animation: `HOST_IDLE` 1, `HOST_WRONG` 2, `HOST_RIGHT` 3, `HOST_PRESSES_BUTTON` 4, `HOST_SHOCKED` 5, `HOST_DEFEATED` 6 |
 | data block 1 | game state | 4a's expression state (R-view) |
 | `D_80807524` / `D_80807528_chquiz` (the animation table) | initialised data | the descriptor's `animations` (4a); the code compares the playing row's animation id with literals |
@@ -181,7 +181,7 @@ family function and then stores the state, with the three exceptions of
 |---|---|---|
 | `ACTIVATED` (0x95) | `on_activated(world, actor)` | opens the camera, then enters by the quiz's `resume` (and, for the opening, by the replay's entry or the mode) |
 | the dialog asks for a number (0x30) | `dialog_number(world, actor, text, which: i16) -> i32` | the lowest score, the score limit, the time limit or the picked contestant's score, by the text |
-| a cue of the dialog (0x2F) | `on_dialog_cue(world, actor, cue: i16) -> i32` | 1: `BUTTON`; 2 to 5: four presets; 6: `HOST_DEFEATED`; 7 to 13: a light and a cheer for a contestant (a row of seven pairs, literals); else 0 |
+| a step of the dialog, `DIALOG_STEP` (0x2F; not 4a g3's `DIALOG_CUE`, P4-06) | `on_dialog_cue(world, actor, cue: i16) -> i32` | 1: `BUTTON`; 2 to 5: four presets; 6: `HOST_DEFEATED`; 7 to 13: a light and a cheer for a contestant (a row of seven pairs, literals); else 0 |
 | a line has ended (0x2E) | `on_line_ended(world, actor, text, answer: i16)` with `state_after_line(text: TextId) -> Option<ShowState>` | the lines with one fixed successor are `state_after_line`'s `match` over the ranges of `lines`; the others have an arm: the opening's lines (the state plus one; one takes the camera back first), the round intros and the two multiplayer starts (start the quiz's clock, then `NEXT_QUESTION`), the tie's two steps, the replay's questions (by the answer), the multiplayer winner's two steps, the farewell |
 | a shot has ended (0x0B) | inline | takes the camera back; two shots lead on; answers 4 |
 | the menu (0x20) | F-W14 | – |

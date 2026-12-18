@@ -20,14 +20,16 @@ start delay. The dialog lines are the TU's table (index → text and
 options). The world counts are 4d L4's `world_unlocks`
 (`opened_worlds`, `WorldTable::row(world).cost`, `enough_jiggies`); the
 challenge's entry points 8, 13, 14 and 21 of `su/jiggy.c` are 5c-11's
-module `subsystems::minigame::jiggywiggy_challenge` (demand D5,
-provisional names `start_challenge`, `challenge_result_pending`,
-`finish_challenge`, `all_worlds_opened`).
+module `subsystems::minigame::jiggywiggy_challenge`: free functions
+called directly, no trait (P2-35, P3-14; D5 dropped): `start_challenge`,
+`challenge_result_pending`, `finish_challenge -> ChallengeOutcome`
+(5c-11's T2: `LOST` 0, `WON` 1, `WON_ALL_OPEN` 2, `LOST_ALL_OPEN` 3),
+`all_worlds_opened`.
 
 | Id | Original | Reads / writes | Calls, in order | Raw values | Domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|
 | C1 | `chmasterjiggy_entrypoint_0` | – | – | descriptor: update C11, alternative update the empty hook, standard draw, on-remove C2', first update C2, spawn hook, message C14 | – | registry row | – |
-| C2 | `8080000C` (first update) | local, state | podium := prop 3's position (`first_prop_with_id_near_actor`, `prop_position`) or (1650, 200, 0); entrance := prop 4's or (0, 150, 0). `ending_cutscene_runs` or `in_special_sequence` → C5(9). Else `challenge_result_pending` → `finish_challenge`: 0 → C4(3); 1 → C5(5); 2 → C4(9); 3 → C5(1); others nothing. Else flag 0x35B clear → C5(2). Else `enough_jiggies` is `Some(false)` → C5(8). Last `set_theme_suspended(false)` | K&R; `enough_jiggies` −1 (`None`) counts as true (the C tests non-zero) | the branches; results 0..3, others | – | – |
+| C2 | `8080000C` (first update) | local, state | podium := prop 3's position (`first_prop_with_id_near_actor`, `prop_position`) or (1650, 200, 0); entrance := prop 4's or (0, 150, 0). `ending_cutscene_runs` or `in_special_sequence` → C5(9). Else `challenge_result_pending` → `finish_challenge`: `LOST` (0) → C4(3); `WON` (1) → C5(5); `WON_ALL_OPEN` (2) → C4(9); `LOST_ALL_OPEN` (3) → C5(1); others nothing. Else flag 0x35B clear → C5(2). Else `enough_jiggies` is `Some(false)` → C5(8). Last `set_theme_suspended(false)` | K&R; `enough_jiggies` −1 (`None`) counts as true (the C tests non-zero) | the branches; results 0..3, others | – | – |
 | C2' | `808001A8` (on remove) | – | nothing | – | – | – | – |
 | C3 | `808001B0` | – | `start_challenge` | declared `int` without a return [D] | – | – | the result |
 | C4 | `808001D0` (say) | – | `start_dialog(marker, line's text, line's options, position, 0x97)`; returns `start_dialog`'s result | K&R with the actor as words; declared `int` without a return: the result is the callee's, left in the return register [D] (C9 reads it) | lines 0..9 | the table as ROM | – |
@@ -39,7 +41,7 @@ provisional names `start_challenge`, `challenge_result_pending`,
 | C11 | `808004FC` (update) | state, `timer`, delay | `main_player_push_out_of_cylinder(position, 200, 0, 100)`. 1: `talk_button_face_to_face(position, yaw as i32, 400, 60, 6)` → C4(`all_worlds_opened` ? 8 : 1); else C8; C9. 2, 3: C9. 4: `dialog_active` false and `step_timer(timer)` → C3; C9. 5: `step_timer_or_expire(delay)` → C5(6). 6: stopped → C5(7). 8: C6 and C7 → C4(5); else the talk button → C4(2); C9. 9, 10: stopped → C5(state + 1) | **stop point**: the yaw's conversion to `i32` (O9), before the talk call | states 1..10, others | – | – |
 | C12 | `80800704` (dialog step) | – | `main_release_pod`; `main_enter_pod_with_node_camera(marker, None, the step's low half, 0x2030)` | the C's redundant zero assignments [no effect] | – | – | – |
 | C13 | `80800744` (dialog ended) | flag | 0x14F6 → `main_release_pod`, set 0x35B, C5(1); 0x14FC, 0x155B..0x155E → C5(1); 0x1511 → C5(8); others nothing | – | the dialogs | – | – |
-| C14 | `808007F0` (message hook) | – | `DIALOG_ENDED` → C13(high half, low half); `DIALOG_STEP` → C12; `SHOT_END` → 3; `PLAYER_NOTICE` → state 3 ? C5(4) : C4(0); `DIALOG_CLOSED` (0x31) → C5(8), then `all_worlds_opened` → C4(7), reply 1; else C4(`enough_jiggies` non-zero ? 4 : 5); `DIALOG_CHOICE` → `opened_worlds() + 1` (the C's empty tests of five dialogs have no effect); `ACTIVATED` → 1; handled 1, others 0 | – | messages | – | – |
+| C14 | `808007F0` (message hook) | – | `DIALOG_ENDED` → C13(high half, low half); `DIALOG_STEP` → C12; `SHOT_END` → 3; `PLAYER_NOTICE` → state 3 ? C5(4) : C4(0); `jiggywiggy_world_open_effect::messages::DIALOG_CLOSED` (0x31; the glow's module constant, declared by its sender, 5d-4, and imported here, P1-01, P1-03) → C5(8), then `all_worlds_opened` → C4(7), reply 1; else C4(`enough_jiggies` non-zero ? 4 : 5); `DIALOG_CHOICE` → `opened_worlds() + 1` (the C's empty tests of five dialogs have no effect); `ACTIVATED` → 1; handled 1, others 0 | – | messages | – | – |
 
 C5's point for the deferred spawn: the C passes the address of the TU's
 only `.bss` word (`B_808017F0`), which nothing writes, as a `Vec3`; the
@@ -66,13 +68,10 @@ pub struct MasterJiggywiggyLocal { pub podium: Vec3, pub unread_24: u32, pub ent
 pub struct Line(pub usize);
 pub mod states { /* AT_PODIUM 1, MEETING_WALK 2, PODIUM_WALK 3, CHALLENGE_DUE 4,
                     OPENING 5, OPENING_SHOWN 6, OPENED 7, IDLE 8, CUTSCENE 9, CUTSCENE_2 10 */ }
-/// D5 (to 5c-11), provisional.
-pub trait JiggywiggyChallengeWorld {
-    fn start_challenge(&mut self);                 // sujiggy_entrypoint_8
-    fn challenge_result_pending(&mut self) -> bool; // _13
-    fn finish_challenge(&mut self) -> i32;         // _14: 0..3
-    fn all_worlds_opened(&mut self) -> bool;       // _21
-}
+// No trait (P2-35): 5c-11's free functions of
+// `subsystems::minigame::jiggywiggy_challenge` are called directly:
+// `start_challenge` (sujiggy_entrypoint_8), `challenge_result_pending`
+// (_13), `finish_challenge -> ChallengeOutcome` (_14), `all_worlds_opened` (_21).
 ```
 
 ## 5. Functions (ids F)
@@ -97,7 +96,7 @@ pub trait JiggywiggyChallengeWorld {
 14 originals, 14 entry points. Bundle `MasterJiggywiggyWorld` over
 `ActorWorld`, `ContentWorld`, `ProgressWorld`, `PlayerWorld` (4c's drone
 and talk button), `CollectiblesWorld`, `CutsceneWorld`, `SpatialWorld`,
-`WorldUnlockWorld` (4d L4), `JiggywiggyChallengeWorld` (D5), `UiWorld`
+`WorldUnlockWorld` (4d L4), the bounds of 5c-11's challenge functions (P2-35), `UiWorld`
 (4b `show_counter`), `DialogWorld`, `PodWorld`, `MusicWorld`,
 `InputWorld` (`hold_frames`), `EngineWorld`.
 
@@ -110,7 +109,8 @@ One module `master_jiggywiggy.rs` (the mapping's target for these 14).
 
 - C5 as `play_animation` then a `match` on the state (the C's switch);
   the drone calls through 4c's methods in the C's order.
-- C2's `finish_challenge` result as a `match` with a do-nothing arm.
+- C2's `finish_challenge` result as a `match` over `ChallengeOutcome`'s
+  four constants with a do-nothing arm.
 
 ## 8. Names (ids N)
 
@@ -125,7 +125,8 @@ N4 texts `FIRST_MEETING` 0x14F6, `WORLD_OPENED` 0x14FC (and
 - C4: the result is the callee's (assembly check, [D]).
 - C5: the `.bss` point (see the note) and the floats passed as bits.
 - C11: the yaw's conversion (O9).
-- D5's names are provisional until 5c-11's plan names them.
+- 5c-11's challenge functions as stubs (their names and
+  `ChallengeOutcome` confirmed by 5c-11, P3-14).
 
 ## 10. Considered and rejected
 
@@ -134,6 +135,9 @@ N4 texts `FIRST_MEETING` 0x14F6, `WORLD_OPENED` 0x14FC (and
   code uses (`GREETING` 0, …) is the porter's choice under O5.
 - Reading `B_808017F0` as `Content` state: nothing writes it; a constant
   point plus the adapter's check is enough.
+- The trait `JiggywiggyChallengeWorld` (D5) with `finish_challenge ->
+  i32`: dropped for 5c-11's free functions and `ChallengeOutcome`
+  (P2-35).
 
 ## 11. Open questions
 
@@ -142,6 +146,10 @@ N4 texts `FIRST_MEETING` 0x14F6, `WORLD_OPENED` 0x14FC (and
   `challenge_result_pending`, `finish_challenge -> i32` with 0..3,
   `all_worlds_opened`). Entry point 2 is 4d L4's `WorldTable::row(world)
   .cost` (no demand).
+  **Settled (2026-12-12, P3-14):** answered by 5c-11 (Q-5c11-1, P2-35):
+  the four names are confirmed, entry 14 returns `ChallengeOutcome`, and
+  they are free functions of `jiggywiggy_challenge` that this kind calls
+  directly (D5's trait dropped).
 
 ## 12. Checks
 

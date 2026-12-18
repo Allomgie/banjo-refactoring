@@ -27,7 +27,7 @@ that the world's `MinigameWorld::mole_training_option_event` calls
 |---|---|---|---|---|---|---|---|---|---|
 | C-T1 | `func_80800000` (on remove) | data block 0 | `destroy_option_menu(actor, 0)` if the block exists | none | **[D]** `s32` without a return | – | – | – | the return register |
 | C-T2 | `func_80800034` (draw) | r state | states 5, 6, 7: `draw_option_menu(at, gfx)` | none | – | – | – | – | – |
-| C-T3 | `func_80800088` (update) | r partner, state; w state (direct stores 4, 12), target_yaw | by state: C-T4 (1), C-T5 (2), store 4 (3), C-T8 (4), `update_option_menu` (5), destroy + ability check → `start_animation` 8 or 10 (7), destroy + 11 (6), `jamjars::talk(row.dialog, none, false)` → `set_player_hold(FREE)` + 12 (10), C-T9 (9), C-T10 (11), C-T10 (12), `set_player_hold(FREE)` + store 12 (13) | target_yaw → row index (truncation, O9) | – | – | runs only with a partner; states 8 and others: nothing (Q-5c1-15) | – | – |
+| C-T3 | `func_80800088` (update) | r partner, state; w state (direct stores 4, 12), target_yaw | by state: C-T4 (1), C-T5 (2), store 4 (3), C-T8 (4), `update_option_menu` (5), destroy + ability check → `start_animation` 8 or 10 (7), destroy + 11 (6), `jamjars::talk(row.dialog, none, false)` → `set_player_hold(FREE)` + 12 (10), C-T9 (9), C-T10 (11), C-T10 (12), `set_player_hold(FREE)` + store 12 (13) | target_yaw → row index (truncation, O9) | – | – | runs only with a partner; states 8 and others: nothing (reproduced, P1-13, Q-5c1-15) | – | – |
 | C-T4 | `func_80800270` | r target_yaw | category 6: flag 0x53 clear → `jamjars::talk_once(none, 350)`; set → as the others; others (0..5, 7): `main_player_transformation_mask() & 0x701` and `jamjars::notice_player(none, 0, none)` → `start_animation(2)` | as C-T3 | – | – | categories 0..7; others nothing | – | – |
 | C-T5 | `func_808003D4` | r target_yaw; w state (store 3) | category 6: flag 0x53 clear → `store_progress_flag(0x53, true)`; others: `jamjars::set_player_hold(WALKED_IN)`, store 3 | as C-T3 | – | – | as C-T4 | – | – |
 | C-T6 | `func_808004D0` | the menu's option texts | `set_option_text(i, text)` by category (two or three options; code literals) | as C-T3 | **[D]** `volatile int` without a return | – | categories 0..5, 7 | – | the return register |
@@ -51,7 +51,7 @@ Static: `MoleTrainingData` (ROM). Flags 0x53 and 0x578 (progress).
 |---|---|---|
 | T-T1 | `training::state` constants 1..13 | `WAITING`, `GREETED`, `WALKED_IN`, `MENU_DUE`, `MENU_OPEN`, `MENU_CANCELLED`, `MOVE_CHOSEN`, `MOVE_UNKNOWN`, `PRACTICE_OVER`, `EXPLAINING`, `LEAVING`, `RESETTING`, `RELEASING` (provisional) |
 | T-T2 | `TrainingCategory(u8)` [O2] | the placement's yaw; `TALK_ONLY` 6 |
-| T-T3 | `TrainingRow { dialog: i16, ability: i8 }` | 8 bytes per row; bytes 3..7 not read (L1: `unknown_0x03` to `unknown_0x07`); Q-5c1-14 |
+| T-T3 | `TrainingRow { dialog: i16, ability: i8 }` | 8 bytes per row from the address the code reads (P2-07, Q-5c1-14); bytes 3..7 not read (L1: `unknown_0x03` to `unknown_0x07`) |
 | T-T4 | `MoleTrainingData { rows: Vec<TrainingRow>, choices: [Vec<i16>; 7] }` | ROM; rows by move index (27), the choices per category without 6 |
 
 ## 5. Functions
@@ -121,6 +121,10 @@ first argument (the owner's marker) to `context` and its menu pointer to
   unknown (L1); (b) the two symbols as raw bytes, read by offset.
   Recommendation (a); the plan assumes (a), the content extractor reads
   the rows from that address.
+  **Answered (2026-12-12, P2-07):** (a): one ROM table extracted from the
+  address range the code reads (27 eight-byte rows from the dialog half),
+  typed by its rows, with a module-doc note; the decomp's two symbols are
+  aliases only.
 - **Q-5c1-15** (C-T3, [G]?): no arm leaves state 8 (move not learned),
   state 9 is entered by no code of the group, and category 6 stays in
   state 2 after storing flag 0x53; the kind has no message hook. Unless
@@ -128,6 +132,9 @@ first argument (the owner's marker) to `context` and its menu pointer to
   they are dead ends. Options: (a) port as is (no arm); (b) record as a
   game bug. Recommendation (a), with a check against the descriptor's
   animation table at port time; the plan assumes (a).
+  **Answered (2026-12-12, P1-13):** (a): states 8 and 9 ported without
+  arms (defined behaviour, reproduced), checked against the descriptor's
+  animation table at port time.
 
 ## 12. Checks
 

@@ -25,7 +25,7 @@ follows the dragon's `platform_command` between two heights.
 | C4 | `func_808036EC`; C6, C7 | S, timer | `set_collidable` / `set_uncollidable` by S, `play_animation` | – | S 2, 4, 5, 8, 9 and others |
 | C5 | `func_808037B0`; C7 | presentation 23..20, the dragon's `last_egg_type` | the dragon (partner); C5 of the dragon (`pods_open`); egg type := id − first egg id; the sound; C4 | – | egg ids of the six eggs; pods closed |
 | C6 | `func_808038AC`; update | position y, `PodLocal.speed`, collision bits | §6.2 | – | each S 1..9 and command; `_ => {}` |
-| C7 | `func_80803DC4`; message hook | – | `AFTER_LOOP`: the egg shot (0x37A) spawned ahead (`spawn_at_actor`), its variant = the pod's, egg type copied, the egg's speed (`add`); `TOUCHED`: an egg (`is_egg`) → its owner gets `send_to_marker`, C5 | – | replies as the C (1 handled, 0 else) |
+| C7 | `func_80803DC4`; message hook | – | `AFTER_LOOP`: the egg shot (0x37A) spawned ahead (`spawn_at_actor`; the C writes through the result unchecked: `None` panics "dragon pod: egg shot spawn failed", a guard never hit, P1-11 as for Q-5b2-12, §9), its variant = the pod's, egg type copied, the egg's speed (`add`); `TOUCHED`: an egg (`is_egg`) → its owner gets `send_to_marker`, C5 | – | replies as the C (1 handled, 0 else) |
 | C8 | `func_80803EFC`; draw | – | mesh group by lifecycle bit 20, the standard draw | – | – |
 | **B** | **fireball** | | | | |
 | C9 | `chdragonbrothers_entrypoint_2` | – | – | – | the descriptor |
@@ -41,7 +41,7 @@ follows the dragon's `platform_command` between two heights.
 | C18 | `func_808046CC`; C20 | `trail_timer`, `age` | by egg type 1, 3, 5, 7, 4: the egg's effect (`fx/egg` 1, 2, 3, 5, 6) with the age's remap and a random draw; the frame parity | – | each type and one other |
 | C19 | `func_808048A4`; on remove | – | – | – | empty |
 | C20 | `func_80804AA4`; update | position, `Motion`, timer, `spin` | S 1: frame time; C21 → C22, delete; else the segment test (`segment_hit`) → C22, delete; else gravity −25 on velocity y, position += velocity × dt, **`spin` := position, rotation += `spin`** (the C's quirk, O1), C17, C18, the loop sound; the timer ran out → the dragon's `eggs_at_pod` − 1 by variant (R-other), fade | – | hit, wall, flight, timeout |
-| C21 | `func_808048AC`; C20 | – | `kit::custom_hits` (`_subaddiecustomhits_entrypoint_2`, radius 90) on the dragon: hit in S 7..13 → sound, `send_to_marker(dragon, EGG_HIT, own marker)`, delete, true | – | each S; [D] K&R `s32` |
+| C21 | `func_808048AC`; C20 | – | `kit::custom_hits` (`_subaddiecustomhits_entrypoint_2`, radius 90) on the dragon: hit in S 7..13 → sound, `send_to_marker(dragon, egg_shot::messages::EGG_HIT, own marker)`, delete, true | – | each S; [D] K&R `s32` |
 | C22 | `func_808049D4`; C20 | – | particles (`run_particle_script`), the pooled sound, the egg burst (`fx/egg` 0) | – | – |
 | C23 | `func_80804C6C`; message hook | – | – | – | reply 0 to all |
 | C24 | `func_80804C90`; draw | – | the sprite draw (`kit::draw25d`, `_subaddiedraw25d_entrypoint_2`) after `func_800E24D8` | – | – |
@@ -152,6 +152,10 @@ sound, the next S by command). Each `match` ends `_ => {}`.
 - C12, C20: the quirks are observable (rotation); the adapter compares
   the rotation after each frame.
 - C21: the custom-hit test's stub answers hit and miss.
+- **DEVIATIONS row (P1-11 as for Q-5b2-12):** C7's egg shot spawn
+  (`dragonbrothers.c`:1926) panics on `None` where the console writes
+  through null; unreachable while 0x37A's descriptor has the standard
+  constructor (`P1-11_CHECKS.md` §1). A guard never hit.
 
 ## 10. Considered and rejected
 
@@ -163,6 +167,9 @@ sound, the next S by command). Each `match` ends `_ => {}`.
 - **Q-5b6-7 (the mapping's `asm_review` on `func_808038AC`).** The
   order of the float constants in S 9 (home − 450 kept in its own
   local) is to be checked against the assembly; planned as the C reads.
+  **Answered (2026-12-12, P2-10):** as planned, [D]: the porter reads
+  the assembly in `oracle_build/us` for the order; float bit patterns
+  become `f32`.
 
 ## 12. Checks
 

@@ -173,7 +173,7 @@ sites.
 | the dizzy state | **stunned**; its ring of particles |
 | `sucoasterhit_entrypoint_2` | the **stomp** |
 | "player" (`su/coaster/player.c`) | **input control**; a walker is **driven** |
-| messages 1, 2 | the **activity messages** (`WOKEN`, `LEFT_BEHIND`; provisional) |
+| messages 1, 2 | the **activity messages** (`ai::walker::messages::{WOKEN, LEFT_BEHIND}`; provisional; sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)) |
 
 ## 9. For the specification and the adapter
 
@@ -222,6 +222,11 @@ sites.
   original reads through the pointer. Planned: the port panics
   (`expect`), as 4a's plans do for a NULL read; the specification gives
   every case an other marker.
+  **Answered (2026-11-16, W4 §E2):** the panic. No sender in the C reaches
+  it: the only null path is `func_80109C20` (no C caller found), and on
+  the console a read through a null marker faults (the game maps nothing
+  at virtual address 0). The DEVIATIONS row names `func_80109C20` as the
+  only null path.
 
 ## 12. Checks
 

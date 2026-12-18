@@ -51,7 +51,7 @@ passed.
 | C19 | `func_808013D0` (kind: first update) | w block, mode, lifecycle 19 | see F19 | none | other maps set nothing (mode as constructed, capacity 0); capacity above 10 is 10 | `car_count` from `player_count` as `u8` | – | – | the records' results |
 | C20 | `func_808015E8` (kind: on remove) | r mode | – | none | does nothing | – | – | – | – |
 | C21 | `func_8080160C` (C3) | r block, mode, lifecycle 19; w state | see F21 | none | – | none | – | – | the release's answer |
-| C22 | `func_80801744` (C24) | w car's lifecycle 29, 28..27, 24 | – | none | domes: car 0 `set_player_driven(true)`, `set_controller(0)`; car 1 bit 24 set (Q-5c8-7); multiplayer: `set_player_driven(false)`, `set_controller(index)` | the index's low two bits | – | – | – |
+| C22 | `func_80801744` (C24) | w car's lifecycle 29, 28..27, 24 | – | none | domes: car 0 `set_player_driven(true)`, `set_controller(0)`; car 1 bit 24 set through 4a's `set_lifecycle_bit_24` (Q-5c8-7, P1-17; wave-4 change: work item W-3); multiplayer: `set_player_driven(false)`, `set_controller(index)` | the index's low two bits | – | – | – |
 | C23 | `func_808017F0` (C19) | w `cars`, `ready` | – | none | the first `car_count` slots cleared | none | – | – | – |
 | C24 | `func_80801844` (C12) | w `cars`; the cars' partner, mode | per car: `spawn_at_actor(0x305, controller)`, partner := own marker, slot := its marker, mode := own mode, C25, `copy_lighting_options(car, controller)`, C22 | none | a failed spawn panics (G11) | none | – | – | the C's result (the controller re-read after the spawns: the port's index is stable) |
 | C25 | `func_80801928` (C24) [D: `int` without a return] | w car's position, yaw, target yaw, `kind_value`; scores, `ready` | `of_marker`, C16, C15 | none | – | none | index < 4 | – | – |
@@ -70,7 +70,7 @@ C14(car, points), slot `Collected`. When a slot is `Free`:
 
 **F10 (dialog ended):** the multiplayer endings: `leave_replay_entry`.
 `RULES`: C9(`READY`, 0). `READY`, `READY_MULTIPLAYER`: `start_timer(0,
-C8 as float, C8)`, `show_timer(0, true)`, C26(`Start`),
+C8 as float, C8)`, `enable_timer(0, true)` (`func_800CE88C`, P4-01), C26(`Start`),
 `set_kind_state(PLAYING)`, `set_theme_phase(12)`. `WON[m]`: store the
 dome's win flag (N2) with 1, `warp_to(0xDD, 5)`. `TRY_AGAIN`: replay:
 choice 1 `restart_replay_entry`, else `leave_replay_entry`; not a replay:
@@ -78,9 +78,9 @@ choice 1 `warp_to(current_map, 1)`, else `warp_to(0xDD, 5)`. `LOST`,
 `NEW_RECORD`, `NO_RECORD`: C9(`TRY_AGAIN`, 0x40). The taunts:
 `intro_done`. Others: nothing.
 
-**F12 (message):** `SHOT_END`: `shot_ended` → 3. `SHOT_STEP`: in a dome
+**F12 (message):** `SHOT_END`: `shot_ended` → 3. `POD_NODE_REACHED` (0x0E, P1-03): in a dome
 `main_node_camera_passed(0.5)` → C27(mode + 1, `Taunt`) → 3.
-`CUTSCENE_STEP` (0x49, Q-5c8-10): C24; `current_map` (the C branches on
+`MAP_LOADED` (0x49, Q-5c8-10, P1-02): C24; `current_map` (the C branches on
 it with empty arms: the call stays); domes: `replace_progress_flag(0x419
 + mode, true)` answers false and not `replay_active` →
 `main_enter_pod_with_node_camera(own marker, none, 1, 0x2020)`,
@@ -125,7 +125,7 @@ options 0; `set_kind_state(INTRO_DIALOG)`.
   +0xC0, winner +0xC1, car count +0xC2, shot ended +0xC3, intro done
   +0xC4, light capacity +0xC5, intro shot +0xC6.
 - **Fields:** the mode (presentation bits 23..20, also on every car);
-  lifecycle 19 = record attempt (`kind_flag_19`, a view
+  lifecycle 19 = record attempt (4a's `kind_latch_2`, P1-17; a view
   `record_attempt`); the state number (also stored directly:
   `set_kind_state`).
 - **Progress:** the win flags 0xA9, 0xAA, 0xB0 (written), the door flags
@@ -213,7 +213,7 @@ Views: `mode(world, actor) -> DodgemsMode` (also the cars'),
 | N1 | module | `subsystems::minigame::dodgems` (mapping) |
 | N2 | `flags` | `START_BLOCKED` 0x6AD (provisional: the flag list's owner names it), `INTRO_SEEN` 0x419 (+ mode), `WON_ONE_RIVAL` 0xA9, `WON_TWO_RIVALS` 0xAA, `WON_THREE_RIVALS` 0xB0, `SECOND_DOOR_OPEN` 0xAC, `THIRD_DOOR_OPEN` 0xAD |
 | N3 | `dialogs` | `RIVAL_1_TAUNT` 0x10BB, `RIVAL_3_TAUNT` 0x10BC, `RIVAL_2_TAUNT` 0x10BD, `RULES` 0x10FC, `READY` 0x10D3, `READY_MULTIPLAYER` 0x10EB, `WON` [0x10D4, 0x10D5, 0x10D6], `LOST` 0x10D7, `NEW_RECORD` [0x10EC, 0x10EE, 0x10F0], `NO_RECORD` [0x10ED, 0x10EF, 0x10F1], `MULTIPLAYER_WINNER` 0x10D9, `MULTIPLAYER_DRAW` 0x10DA, `TRY_AGAIN` 0xCEB |
-| N4 | messages | 5c-5's names; 0x30 `DIALOG_CHOICE`, 0x49 `CUTSCENE_STEP` (Q-5c8-10) |
+| N4 | messages | P1-03's table: `POD_NODE_REACHED` 0x0E (P), 0x30 `DIALOG_CHOICE`, 0x49 `MAP_LOADED` (Q-5c8-10, P1-02) |
 
 ## 9. For the specification and the adapter
 

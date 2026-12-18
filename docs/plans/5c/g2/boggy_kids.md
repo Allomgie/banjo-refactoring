@@ -45,11 +45,11 @@ move steps' read). States per kind as T3.
 
 | Id | Original | Reads / writes | Calls, in order | Raw values | Domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|
-| C1 | `chboggykids_entrypoint_0` | progress counters 0x59D, 0x59F, 0x5A1 (2 bits each) | counter 0x59D = 0 → for each kid: `set_progress_counter(c, next_int_in(0, 3) + 1, 2)` (**three draws**); spot := `placement_value()` − 0x32; kid := the marker's kind id (its word at +0x24 bits 31..22) − 0x192; → counter of kid = spot + 1 | the kid index from the marker word (R-bit: Q-5c2-8) | kid 0..2 (the three walkers) | – | – |
+| C1 | `chboggykids_entrypoint_0` | progress counters 0x59D, 0x59F, 0x5A1 (2 bits each) | counter 0x59D = 0 → for each kid: `set_progress_counter(c, next_int_in(0, 3) + 1, 2)` (**three draws**); spot := `placement_value()` − 0x32; kid := the marker's `kind_id()` (its word at +0x24 bits 31..22; 4a's neutral marker accessor, P1-17) − 0x192; → counter of kid = spot + 1 | the kid index from the marker's `kind_id()` (Q-5c2-8) | kid 0..2 (the three walkers) | – | – |
 | C2 | `chboggyboy_entrypoint_0`, `chboggygirl_entrypoint_0`, `chboggykidshome_entrypoint_0` .. `_2` | – | – | the descriptors | – | registry rows | – |
 | C3 | `8080000C_chboggyboy` (first update) | block, local speed | C1 false → delete, return; speed 300; flag 0xB8 clear → `set_collidable(false)`, else `following` := true; `route_at_position`; `start_route(route, position)`; node 0; C9 | K&R | – | – | – |
 | C4 | `808000B8_chboggyboy` (update) | block, timer, target yaw | done := `step_timer_or_expire`; expression → `update_expression(None)`; **1** `approach_by_form(rules, texts, 3)` none and flag 0xB8 and done → `set_target_yaw(yaw + next_float_in(90, 270))`, state 3, node 0; **4** `turn_towards_and_animate(10, −1)`; **3** `turn_yaw(0.2, 60, 180)`; `facing_target(15)` → timer := `next_float_in(8, 12)`, state 2; approach; **2** `play_footsteps(0)`; approach none → `pick_route_node(route, node, 7, 0.7, 8, 12)`; `route_due` → `aim_route(route, yaw, target yaw, 200, 0x4000)`, node := the route's next; `turn_yaw(0.2, 30, 180)`; `move_actor(0x1305)` & `ROUTE_BLOCKED` → target yaw + 180, state 3, node 0; else done → state 1, timer := `next_float_in(4, 6)`; **5** C-W5; **6** C-W6; **14** `update_stun_fx(−1, block fx)`; stopped → `stop_stun_fx`, state 4. Tail: `following` and animation 0x243 → `count_down_repeating(sound timer, 3)` → `play_one_shot`; else `found` → (…, 2.5) → the other sound; `deflect_cylinder(position, 100, 50, 10)` | `int` without type (K&R default) | states listed | – | – |
-| C-W5 | state 5 (boy, girl, groggy) | target yaw | home := `short_to_float(block home)`; `face_point_damped(home, 0.2, 30, 180)` < 40 → state 6 | the distance returned (Q-5c2-7) | – | – | – |
+| C-W5 | state 5 (boy, girl, groggy) | target yaw | home := `short_to_float(block home)`; `face_point_damped(home, 0.2, 30, 180)` < 40 → state 6 | the distance returned (4a g1 F41 returns it, P2-28, Q-5c2-7) | – | – | – |
 | C-W6 | state 6 (boy, girl, groggy) | target yaw | home; target yaw := `yaw_towards(home)`; `turn_yaw(0.2, 30, 180)`; `move_actor(0x1005)`; `is_point_in_circle_xz(position, 100, home)` → `start_path(block path, local speed, 1)`, `set_snap_to_floor`, state 7 | – | – | – | – |
 | C5 | `80800570_chboggyboy` (message) | – | `DIALOG_ENDED` → C6. `SHOT` → C8. `ACTIVATED` → `reset_route`. `RESOURCES_ACQUIRED` → C11(0x3B). `DIALOG_CAMERA` → `set_shot_scaled(framing, scale)` [D bits]. `ITEM_RECEIVED` → `play_one_shot`, `play_delayed_sound(1.0, 0x525, 1.05, 22000, position, 200, 3000)` (4b g4 cutscene). `DIALOG_CHOICE` → 3 − `count_set_flags(0x8C, 3)`. `RESOURCES_RELEASED` → C12. Others 0; handled 1 | – | – | – | – |
 | C6 | `808006C4_chboggyboy` (dialog ended) | flags, state | 0x108A → set 0x8C, `send_to_actor_id(MRS_BOGGY, KID_HOME, 0)`, state 5, reset true, C10. 0x1098, 0x1099 → `thanking` := false. Else `role_of_dialog(texts, 3)`: 1 → `set_collidable(true)`, `following` := true, then as 2; 2 → target yaw + 180, state 3, node 0; others → state 1 | – | – | – | – |
@@ -64,7 +64,7 @@ move steps' read). States per kind as T3.
 | C15 | `common::follow_home_path(thanking)` | state, `visible` | state 0x10: not thanking → delete. Else `follow_path`, `deflect_cylinder(100, 50, 10)` [D bits in the girl], `play_footsteps(0)`; `at_path_end` → thanking: state 0x10, `set_visible(false)`; else delete | – | – | – | – |
 | C16 | `8080000C_chboggygirl` (first update) | block, speed | C1 false → delete; else speed 240, `route_at_position`, `start_route`, `item_exchange_set(block exchange, 0x3CB, 400, 1)`, node 0, C9 | K&R | – | – | – |
 | C17 | `808000A8_chboggygirl` (update) | `kind_behaviour_bit` | flag 0xB9 and C21(0x3CB) and not `player_within(position, 800)` → behaviour bit 30 := false. Then as C4 states 1 (without the flag gate), 4, 3, 2, 5, 6; **15** `item_exchange_step(block exchange)` → `say(0x1090, 0xE, position, 0x3B)`, state 4. Tail `deflect_cylinder(100, 50, 10)` [D bits] | – | – | – | – |
-| C18 | `80800508_chboggygirl` (message) | behaviour bit | `DIALOG_ENDED` → C19. `ACTIVATED` → `reset_route`, behaviour bit 30 := flag 0xB9. `RESOURCES_ACQUIRED` → C11(0x3C). `DIALOG_CAMERA`. `PICK_DIALOG` low half 1: flag 0xB9 → (C21 ? 0x108E : 0x108C), else 0x108C; 2: C21 ? 0x108E : 0x108C; others → 1. `ITEM_RECEIVED`, `DIALOG_CHOICE`, `RESOURCES_RELEASED` as C5. Others 0 | K&R | – | – | – |
+| C18 | `80800508_chboggygirl` (message) | behaviour bit | `DIALOG_ENDED` → C19. `ACTIVATED` → `reset_route`, behaviour bit 30 := flag 0xB9. `RESOURCES_ACQUIRED` → C11(0x3C). `DIALOG_CAMERA`. `RESOLVE_DIALOG` low half 1: flag 0xB9 → (C21 ? 0x108E : 0x108C), else 0x108C; 2: C21 ? 0x108E : 0x108C; others → 1. `ITEM_RECEIVED`, `DIALOG_CHOICE`, `RESOURCES_RELEASED` as C5. Others 0 | K&R | – | – | – |
 | C19 | `80800708_chboggygirl` (dialog ended) | state, flags | 0x1090 → state 5, reset true, set 0x8D, C10, `send_to_actor_id(MRS_BOGGY, KID_HOME, 0)`. 0x108F → turn around (target yaw + 180, state 3, node 0). 0x108E → `say(0x108B, 0x4E, position, 0x3C)`. 0x108B → answer > 0: state 0xF, `item_exchange_start`; else `say(0x108F, 0xE, …, 0x3C)`. 0x1098, 0x1099 → thanking := false. Else role 1 → set 0xB9; C21 → `say(0x108E, …)`, return; else `set_dialog_camera_shot(100, 0)`, 4b g4 F103 (clear the choices); then as 2 (turn around); others → state 1 | – | – | – | – |
 | C20 | `8080091C_chboggygirl` (on remove) | – | C12 | – | – | – | – |
 | C21 | `80800B5C_chboggygirl` (and groggy's) → `common::can_give(item)` | – | `has_transformation_in(main, 0x201)` false → false; → `item_count(main, item)` > 0 | – | – | – | – |
@@ -171,6 +171,8 @@ the kids home 0x8C..0x8E (`KID_HOME_FLAGS`), `MRS_BOGGY_DONE` (0x1CD);
 counters `HIDING_SPOTS` (0x59D, 0x59F, 0x5A1). N2 items: the girl's
 0x3CB, Groggy's 0x3CA. N3 forms: `0x201`, `0x200` as
 `TransformationMask` constants (4c's names). N4 the home path prop 0x3A1.
+N5 messages: `KID_HOME` (0x23) and Groggy's `ARRIVED` (0x31) are
+constants of `boggy_kids::messages` (P1-01; `alien_family.md` §0.4).
 
 ## 9. For the specification and the adapter
 
@@ -193,8 +195,13 @@ counters `HIDING_SPOTS` (0x59D, 0x59F, 0x5A1). N2 items: the girl's
   marker's word at +0x24, bits 31..22 (the marker's kind id, here
   0x192..0x194). (a) a marker view `kind_id()` (recommended; owner 4a
   g2 markers); (b) local bit arithmetic over a raw word. Assumed (a).
+  **Answered (2026-12-12, P1-17):** (a): the marker's neutral accessor
+  `kind_id()` (bits 31..22 of +0x24) in 4a's flag table, the one 5d-2 D9
+  asks for too (wave-4 change: part A's work item).
 - Q-5c2-7 (second part): `face_point_damped` returns the distance in
   the C (4a g1 F41 has no result).
+  **Answered (2026-12-12, P2-28):** as planned: the callers read the
+  distance, so 4a g1's F41 returns it (wave-4 change: part A's work item).
 
 ## 12. Checks
 

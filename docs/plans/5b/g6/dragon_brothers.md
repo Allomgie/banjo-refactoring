@@ -24,6 +24,14 @@
 >   `out.txt`; `digest.py` the per-function calls; `outline.sh` a range's
 >   control lines; `lookup.sh` the callees' names in the plans;
 >   `cover.sh`, `check.sh`).
+> - **Answers applied (2026-12-12):** the catalog's answers
+>   (`wave5/QUESTIONS_W5.md`) for all twelve ids Q-5b6-1..12, in this
+>   plan and the unit plans, and where they touch the group P1-03's
+>   message table (0x2F `DIALOG_STEP`, 0x49 `MAP_LOADED`), P1-24's
+>   renames and P1-11's spawn guard; the scratch crate follows.
+>   **Open:** nothing of the group's own; waiting on others: stage F's
+>   neutral accessors (P1-17), the owners' names for the (P) demands
+>   (4a: P2-24; 4b: P2-26; 4d L1: P2-32).
 
 ## 0. For the whole group (read with every plan of 5b-6)
 
@@ -32,7 +40,7 @@
 Two boss fights and their arena kinds. **The dragon brothers** are one
 kind (0x377) placed in two maps: the map gives the brother (0x12C ice,
 Chilly Willy; 0x12B fire, Chilli Billi), kept in presentation +0x78
-bit 8 (**Q-5b6-2**). The dragon drives four **pods** (0x378), a
+bit 8 (P1-17's neutral accessor, wrapped as `is_ice()`; Q-5b6-2). The dragon drives four **pods** (0x378), a
 **platform** (0x37B), spits **fireballs** (0x379); a pod hit by a
 player's egg throws an **egg shot** (0x37A) back at the dragon. The
 **storm** (`fire/icestorm.c`) drops rocks in the two brothers' outer
@@ -91,34 +99,34 @@ the fight.
 | actor +0x18 (local) | words | own structs (R-local) | this group | dragon, pod, storm controller, Terry, spitter, aftermath |
 | actor +0x50, +0x54 | – | `target_pitch` (the dragon's turn speed; the ball's spin), `target_yaw` | 4a g1 | dragon, goo ball, Terry (`turn`) |
 | actor +0x58 | – | `timer` (T25) | 5-0 | dragon, storm, rock, Terry, aftermath, spitter |
-| actor +0x5E | byte | **unnamed** (Terry's health; **Q-5b6-2**) | stage F | Terry |
+| actor +0x5E | byte | neutral accessor by position (P1-17); Terry's private view `health` (Q-5b6-2, Q-5b6-10) | 4a's flag table | Terry |
 | lifecycle +0x64 | 20 | `kind_latch` | 5-0 | dragon (draw), storm (ice), rock, egg shot, goo ball (from the spitter) |
-| | 19 | `kind_flag_19` (5b-2 D1) | 5-0 | dragon (hard mode), storm (special done), rock, goo ball (no range delete) |
+| | 19 | `kind_latch_2()` (5b-2 D1; P1-17) | 4a's flag table | dragon (hard mode), storm (special done), rock, goo ball (no range delete) |
 | | 16 | `visible` | 4a g3 | dragon (hidden until the talk), Terry (states 14, 15) |
 | | 29 | `player_driven` (kit::joy) | 4a g3 | the blob (other blobs' bit 30 read too) |
 | ids +0x6C | 8..0 | 5-0's nine-bit accessor | 5-0 | dragon (the shot runs) |
-| | 20..9 | **unnamed** (**Q-5b6-2**) | stage F | blob (`SHOT`) |
+| | 20..9 | neutral accessor by position (P1-17; Q-5b6-2) | 4a's flag table | blob (`SHOT`) |
 | +0x70 | 15..10 | the state | F | all |
 | | 0 | the positional sound's argument | 4a g1 | rock, storm |
 | behaviour +0x74 | 15..7 | the variant (`placement_value()`); the dragon and the pod subtract 50 | 4a g2 | dragon, pod, storm, egg shot |
-| | 30 | 5-0's neutral accessor | 5-0 | dragon (`TOUCHED`) |
-| | 29 | **unnamed** (**Q-5b6-2**; not lifecycle 29) | stage F | dragon's camera helpers |
+| | 30 | the neutral accessor by position (P1-17) | 4a's flag table | dragon (`TOUCHED`) |
+| | 29 | neutral accessor by position (P1-17; Q-5b6-2; not lifecycle 29) | 4a's flag table | dragon's camera helpers |
 | presentation +0x78 | 23..20 | 5-0's neutral accessor: the **egg type** of a pod and an egg shot | 5-0 | pod, egg shot, dragon |
-| | 8 | **unnamed**: the brother (1 ice) (**Q-5b6-2**) | stage F | dragon, fireball, egg shot, platform |
+| | 8 | neutral accessor by position (P1-17), wrapped as `is_ice()`: the brother (1 ice) (Q-5b6-2) | 4a's flag table | dragon, fireball, egg shot, platform |
 | activity +0x7C | 12 | `frame_flag()` | stage F | dragon (breath) |
-| marker +0x14 | halfword | the sprite's model (**Q-5b6-2**) | stage F | egg shot |
+| marker +0x14 | halfword | neutral accessor by position (P1-17): the sprite's model (Q-5b6-2) | 4a's flag table | egg shot |
 | marker +0x1A | 15..5 | the attacker's slot (Q-5b4-5) | 4b g2 | rock (`TOUCHED`) |
 | marker +0x24 | 31..22 | the marker's kind | F | dragon, pod, fireball, rock (`TOUCHED`, only players) |
-| marker +0x28 | 10 | **unnamed** (**Q-5b6-2**) | 4b g2 / F | egg shot (set) |
-| cube prop +0x0A | 7..3 | the prop's frame (**Q-5b6-2**) | 4a g2 | egg shot |
+| marker +0x28 | 10 | neutral accessor by position (P1-17; Q-5b6-2) | 4a's flag table | egg shot (set) |
+| cube prop +0x0A | 7..3 | the prop's frame: the prop record byte's neutral accessor (P1-17; Q-5b6-2) | 4a's flag table | egg shot |
 
 ### 0.3 Demand of the group (R-up)
 
 | Item | Original | Owner | Planned as | Units |
 |---|---|---|---|---|
-| G1 | the fields of §0.2 marked unnamed | stage F, 4a g2, 4b g2 | named views (**Q-5b6-2**) | all |
-| G2 | the node pod camera `_ncpod_entrypoint_8`, `_12`, `_16`, `_17`, `_20`, `_21`, `_25` | 4d L1 (`pod_node_cam.md`) | `SpeakerCameraWorld`'s methods as L1 names them (**Q-5b6-4**) | dragon |
-| G3 | kit entries without a 5-0 row: `_subaddiefind_entrypoint_4`, `_9`; `_suchase_entrypoint_1`; `_subaddiejoy_entrypoint_9`; `_subaddieDll_entrypoint_0`, `_5`, `_6`; `_subaddiecustomhits_entrypoint_2`; `_subaddiedraw25d_entrypoint_2`; `_subaddiedialog_entrypoint_16`; `_suexpression_entrypoint_9`, `_10` | 4a g1, g3 | 4a's names (**Q-5b6-5**) | all |
+| G1 | the fields of §0.2 formerly unnamed | 4a's flag table (P1-17; wave-4 change) | neutral accessors by position, private views by use (Q-5b6-2) | all |
+| G2 | the node pod camera `_ncpod_entrypoint_8`, `_12`, `_16`, `_17`, `_20`, `_21`, `_25` | 4d L1 (`pod_node_cam.md`) | `SpeakerCameraWorld`'s methods as L1 names them (P2-32; Q-5b6-4) | dragon |
+| G3 | kit entries without a 5-0 row: `_subaddiefind_entrypoint_4`, `_9`; `_suchase_entrypoint_1`; `_subaddiejoy_entrypoint_9`; `_subaddieDll_entrypoint_0`, `_5`, `_6`; `_subaddiecustomhits_entrypoint_2`; `_subaddiedraw25d_entrypoint_2`; `_subaddiedialog_entrypoint_16`; `_suexpression_entrypoint_9`, `_10` | 4a g1, g3 | the plans' names into 4a's blocks as (P), 4a's names win (P2-24; wave-4 change) (Q-5b6-5) | all |
 | G4 | the main-camera views `func_800A5144`, `_A51C0`, `_A5240`, `_A526C` | 4b-3 `views.md` F27–F30 (they list this module as the user) | existing | dragon |
 | G5 | the camera controller `func_8010F9C0`, `_FE14`, `_FFB0` | 4b-3 `controller.md` (lists `terry`) | existing | Terry |
 
@@ -134,26 +142,26 @@ HUD counter, segment test, map layers, ambience (`func_800C3FF0`);
 4c's player API (`api_main_player.md`, `send_interrupt`,
 `push_out_of_sphere`, `slot_of`).
 
-### 0.4 Messages the group reads or sends (P2-18: the senders' names)
+### 0.4 Messages the group reads or sends (P2-18: the senders' names; P1-01, P1-03)
 
 | Id | Name | Owner | Readers / senders in the group |
 |---|---|---|---|
-| 0x07, 0x08 | `OPEN`, `CLOSE` | 5a-1 (`door`) | Terry sends to the nest's doors |
+| 0x07, 0x08 | `door::OPEN`, `door::CLOSE` (5a-1's module constants, P1-03) | 5a-1 (`door`) | Terry sends to the nest's doors |
 | 0x0B | `SHOT_END` | 5a-1 | dragon, Terry, aftermath, rock (replies 4 or 3) |
-| 0x0D | **provisional** `FRAME_SUBJECT` | **Q-5b6-1** | dragon |
-| 0x0E | `POD_NODE_REACHED` (provisional, Q-5b2-1) | 5b-2 | rock |
+| 0x0D | the module constant `dragon_brothers::messages::FRAME_SUBJECT` (P1-03: 0x0D has no global; this group declares it as the receiver, the sender unknown) | this group | dragon |
+| 0x0E | `POD_NODE_REACHED` (P), global (P1-03; Q-5b6-8: the name fits) | 5b-2 | rock |
 | 0x0F | `SKELETON_EXPLODED` | 4d L5 | fireball |
-| 0x2E, 0x2F | `DIALOG_ENDED`, `DIALOG_CUE` | 4a g3 | dragon, Terry, storm, spitter |
-| 0x31 | **provisional** `TALK_REQUEST` | **Q-5b6-1** | Terry |
+| 0x2E, 0x2F | `DIALOG_ENDED`, `DIALOG_STEP` (4a g3; P1-03, not `DIALOG_CUE`) | 4a g3 | dragon, Terry, storm, spitter |
+| 0x31 | the module constant `terry::messages::TALK_REQUEST` (P1-03: 0x31 has no dialog meaning and no global; this group declares it as the receiver) | this group | Terry |
 | 0x3D | `AFTER_LOOP` | 4a g2 | dragon, pod, Terry, storm, ball, spitter, aftermath |
 | 0x3E, 0x3F, 0x40 | `TOUCHED`, `STRUCK`, `SHOT` | 4a g3 (Q-5b2-2) | dragon, pod, fireball, rock, Terry, ball, blob, breakable |
-| 0x49 | `CUTSCENE_STEP` | 4d L2 | aftermath |
+| 0x49 | `MAP_LOADED` (P1-02, 4a g2 N47; not `CUTSCENE_STEP`) | 4a g2 | aftermath |
 | 0x52 | `DIALOG_CAMERA` | 4d | dragon |
-| 0x54 | `EGG_HIT` (own) | this group | egg shot sends, dragon reads |
-| 0x90 | `EXPLODED` | 4d L5 (Q-5b4-1) | fireball, rock, blob |
+| 0x54 | the module constant `dragon_brothers::egg_shot::messages::EGG_HIT` (P1-03; declared by the sender, P1-01) | this group | egg shot sends, dragon reads |
+| 0x90 | `EXPLODED` (W4) | 4d L5 | fireball, rock, blob |
 | 0x95 | `ACTIVATED` | existing | storm, ball, spitter |
-| 0x96 | `PLAYER_DIED` (P) | 4a | dragon, Terry |
-| 0x9F | `PARTY_DEFEATED` (provisional, Q-5b4-1) | 5b-4 | dragon, Terry |
+| 0x96 | `PLAYER_DIED` (4d S5, W4; P1-03) | 4d S5 | dragon, Terry |
+| 0x9F | `PARTY_DEFEATED` (global, P1-03) | 5b-4 (Q-5b4-1) | dragon, Terry |
 
 Message 15 of the fireball is 0x0F; storm messages 0x12CF, 0x12D0 are
 text ids of `DIALOG_ENDED`, not messages.
@@ -166,6 +174,10 @@ text ids of `DIALOG_ENDED`, not messages.
   and a line) have no sender's name. 0x54 is sent and read inside the
   group (own, `EGG_HIT`). Recommendation: the senders' owners name 0x0D
   and 0x31; planned as provisional (§0.4).
+  **Answered (2026-12-12, P1-03):** module constants by P1-01's rule
+  (§0.4): `dragon_brothers::messages::FRAME_SUBJECT` (0x0D) and
+  `terry::messages::TALK_REQUEST` (0x31), declared by the receivers
+  while no sender is known, and `egg_shot::messages::EGG_HIT` (0x54).
 - **Q-5b6-2 (L1, against stage F, 4a g2, 4b g2). Fields without a
   name:** actor +0x5E (a byte; Terry keeps his health there and shows it
   on the HUD), presentation +0x78 bit 8 (the brother; also set on the
@@ -176,21 +188,34 @@ text ids of `DIALOG_ENDED`, not messages.
   +0x28 bit 10, cube prop +0x0A bits 7..3 (the egg shot's frame).
   Recommendation: the owners name them; planned as neutral accessors
   with the offsets in their doc, the brother as `is_ice()` over bit 8.
+  **Answered (2026-12-12, P1-17):** one neutral accessor per field or
+  bit range, named by position in 4a's flag table (all seven are in
+  P1-17's merged list); the kinds wrap private views (`is_ice()`,
+  Terry's `health`).
 - **Q-5b6-3 (against the mapping and 5-0's registry, Q-5-7). Kind
   identities.** The mapping's guess about `bigterrysbits.c` (which entry
   point is which kind) does not match the descriptors: entry 0 is the
   entry door 0x461, entry 1 the breakable 0x365, entry 2 the exit door
   0x469 (`terry_parts.md` §6.1). The registry's rows follow the
   descriptors. Recommendation: the registry takes these; planned so.
+  **Answered (2026-12-12, P2-34):** accepted: `bigterrysbits` by the
+  descriptors (entries 0, 1, 2: 0x461, 0x365, 0x469); the mapping rows
+  move with P4-05 at the porting.
 - **Q-5b6-4 (against 4d L1). The node pod camera's names.** The dragon
   calls seven `nc/pod` entry points (G2) that the 4d interface plan does
   not list by name (L1's `pod_node_cam.md` plans them). Recommendation:
   L1's names; planned as `SpeakerCameraWorld` methods, the rows say
   which entry point.
+  **Answered (2026-12-12, P2-32):** as planned: L1 names the `_ncpod`
+  entries (4d's block, part A's work item); the rows keep the entry
+  points.
 - **Q-5b6-5 (against 4a g1, g3). Kit entries without a 5-0 row** (G3).
   Recommendation: 4a's names where its plans have them (`kit::find`,
   `kit::joy`, `kit::chase`'s `find_nearest_chaser`, `kit::custom_hits`,
   `kit::util`); planned against those modules, the rows name the entry.
+  **Answered (2026-12-12, P2-24):** the plans' names go into 4a's
+  blocks as (P) (wave-4 change, part A's work item); 4a's names win
+  where its plans have them.
 
 The units' own questions continue the numbers: Q-5b6-6 (this plan),
 -7 (`dragon_parts.md`), -8 (`storm.md`), -9, -10 (`terry.md`), -11
@@ -360,12 +385,12 @@ calls is kept inside each helper.
 |---|---|---|
 | `PLAYER_DIED` | inline: `player_died`; replay → C17 (0xCEB) | 1; 0 outside the replay |
 | `PARTY_DEFEATED` | inline: music 0, `health_shown` off, C6 → C7 | 1 |
-| `AFTER_LOOP` | inline: the fireball at the rotated offset (`spawn_at_point`), its bit 19 and partner | 1 |
-| `EGG_HIT` | `egg_hit_message`: `eggs_at_pod` − 1 by the egg's variant; matching egg type → C24; else in S 8, 9, 10, 13 the hint once (flags 0x1D7 / 0x1D8) | 1 |
+| `AFTER_LOOP` | inline: the fireball at the rotated offset (`spawn_at_point`), its bit 19 and partner; the C writes through the result unchecked: `None` panics "dragon: fireball spawn failed", a guard never hit (P1-11 as for Q-5b2-12; §9) | 1 |
+| `egg_shot::messages::EGG_HIT` | `egg_hit_message`: `eggs_at_pod` − 1 by the egg's variant; matching egg type → C24; else in S 8, 9, 10, 13 the hint once (flags 0x1D7 / 0x1D8) | 1 |
 | `TOUCHED` | `touched`: `visible`, the toucher a player (marker kind 0), S 8..18, the player present, not in a busy state, noticeable → `send_interrupt(KNOCK_BACK)` | 1 |
 | `DIALOG_ENDED` | `dialog_ended`: by text (0x1296..0x129D, 0x12A1..0x12A4, 7, 1, 2, 3, 6, 12, 13) the talk steps, the camera, the replay's exit | 1 |
-| `DIALOG_CUE` | `dialog_cue`: cue 1 outside the replay, jiggy not collected → the jiggy at the point (turned ±4 when facing within 10, a random choice) | 1 |
-| `FRAME_SUBJECT` | inline: C13 (shot 0x16, flags 0x400, the reply pointer's marker) | 1 |
+| `DIALOG_STEP` (0x2F, P1-03) | `dialog_step`: step 1 outside the replay, the jiggy 0x3D not yet spawned (`is_spawned`, `func_800D0A9C`, P1-24; `dragonbrothers.c`:1245) → the jiggy at the point (turned ±4 when facing within 10, a random choice) | 1 |
+| `messages::FRAME_SUBJECT` (0x0D, module constant) | inline: C13 (shot 0x16, flags 0x400, the reply pointer's marker) | 1 |
 | `SHOT_END` | `shot_ended`: 0x1A → talk 8; 0x14 → replay exit or C14, C15, C7; 0x16 → S 0x16 | 4; others 3 |
 | `DIALOG_CAMERA` | `frame_dialog_camera`: S 15 / 19 the point ahead by the scale (650, 600) and the framing; else the third framing | 1 |
 
@@ -374,7 +399,7 @@ calls is kept inside each helper.
 - The block through `block_mut::<Dragon>` in short borrows (K5); the
   partners' blocks the same way.
 - The 12 pod bytes as three arrays of four (the C's `[3][4]`).
-- Random draws (`func_800DC298` in `DIALOG_CUE`) through
+- Random draws (`func_800DC298` in `DIALOG_STEP`) through
   `EngineWorld::rng_mut`, in the original's order.
 
 ## 8. Names
@@ -394,6 +419,10 @@ calls is kept inside each helper.
   ways, every flag both ways in C3 and C18.
 - The C buttons through `EngineWorld`'s input; the preset wraps at 3.
 - [D]: C6 and C29 are K&R `int`; the callers read the word.
+- **DEVIATIONS row (P1-11 as for Q-5b2-12):** the fireball spawn of
+  `AFTER_LOOP` (`dragonbrothers.c`:1113) panics on `None` where the
+  console writes through null; unreachable while 0x379's descriptor has
+  the standard constructor (`P1-11_CHECKS.md` §1). A guard never hit.
 
 ## 10. Considered and rejected
 
@@ -409,13 +438,16 @@ calls is kept inside each helper.
 - **Q-5b6-6 (this unit).** `set_state`'s entering switch has states 2
   and 22 that only store; S 1 (the cutscene) has no case. Kept as the C
   (`_ => {}`); no question to an owner, recorded for the reviewer.
+  **Settled (2026-12-12, P3-12):** no decision asked; the states without
+  a case are kept (`_ => {}`), as planned.
 
 ## 12. Checks
 
 - [x] All 31 functions declared with their aliases (`cover.sh`).
 - [x] `cargo check` passes.
 - [ ] Not checked: the assembly of the K&R functions (C6, C29).
-- [ ] Not checked: 4d L1's names of the node pod camera (Q-5b6-4).
+- [ ] Not checked: 4d L1's names of the node pod camera (Q-5b6-4; P2-32:
+  L1 names them).
 
 ## Group report
 
@@ -437,8 +469,10 @@ pod's state 9 (`dragon_parts.md` Q-5b6-7).
 
 ### For the group
 
-- **Shared types:** `group.rs` (base bundle `BossWorld`, the message
-  names, the stand-ins), `PodCommand`, `PlatformCommand`, `CameraMode`
+- **Shared types:** `group.rs` (base bundle `BossWorld`, the global
+  message names, the stand-ins; the module constants in
+  `dragon_brothers::messages`, `egg_shot::messages`, `terry::messages`,
+  P1-01), `PodCommand`, `PlatformCommand`, `CameraMode`
   (5b-4's in a byte), `TalkStep`, `Dragon`, `Terry`, `TerryCamera`.
 - **Against interface plans:** Q-5b6-1 (5-0's messages), Q-5b6-2 (stage
   F, 4a g2, 4b g2: field names), Q-5b6-3 (the mapping, 5-0's registry),

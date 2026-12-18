@@ -33,7 +33,7 @@ seed's.
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
 | C1 | `chfantasyeyeball_entrypoint_0`, `_1` | – | – | – | the descriptors (§6.1) |
-| C2 | p `func_80800000`; first update | local, lifecycle 19, 20, block 0 | `spawned_state(JIGGY, 1)` nonzero → `mark_for_deletion`, return; `holds_jiggy` := variant 50 and the state zero; C7 into the intro view, then into the takeover view; `camera_held` := false; the link cleared; wobble 0 | **Draw:** C7's | – |
+| C2 | p `func_80800000`; first update | local, lifecycle 19, 20, block 0 | `collected_state(JIGGY, 1)` (`func_800D0B68`; P1-24's name, 5-0's `spawned_state` was swapped) nonzero → `mark_for_deletion`, return; `holds_jiggy` := variant 50 and the state zero; C7 into the intro view, then into the takeover view; `camera_held` := false; the link cleared; wobble 0 | **Draw:** C7's | – |
 | C3 | p `func_808000D8`; update | §6.2 | §6.2 | callees'; **Draw:** SPIT's pitch | all 64 states |
 | C4 | p `func_80800950`; C3, C5, C6 | §6.3 | §6.3; `play_animation(state)` | – | – |
 | C5 | p `func_80800B68`; message | §6.4 | §6.4 | – | – |
@@ -42,7 +42,7 @@ seed's.
 | C8 | p `func_808011D0`; C3 | camera | `set_direction(pitch, yaw, 2000 + 500 × blend)` + position; the target 224 × scale above; `look_rotation`; the camera view's `set_position_and_rotation` | – | – |
 | C9 | p `func_80801290`; C4 | timer, lifecycle 19 | `subaddieDll_entrypoint_4(true)`; timer := 2.708; `camera_held`; unless told to skip: `send_interrupt(main, 0x6B)`, 4b `set_main_camera_mode(1)`, `set_control_lock(main, 2)` | – | the second parameter is unread (the C) |
 | C10 | p `func_80801314`; C3 | lifecycle 19 | `set_control_lock(main, 0)`; `subaddieDll_entrypoint_4(false)`; `send_interrupt(main, 0x6C)`; `set_main_camera_mode(2)`; `camera_held` := false | – | – |
-| C11 | p `func_80801378`; C3 | the jiggy's position | the jiggy not out (`spawned_state` zero) and drawn: the linked actor some → its position := the eye point − 48 in y; 4b `push_main_player_out_of_actor_sphere(jiggy)` | – | – |
+| C11 | p `func_80801378`; C3 | the jiggy's position | the jiggy not collected (`collected_state` zero, P1-24) and drawn: the linked actor some → its position := the eye point − 48 in y; 4b `push_main_player_out_of_actor_sphere(jiggy)` | – | – |
 | C12 | p `func_808013F8`; C3 | `target_yaw`, `target_pitch`, the bone overrides | §6.2 (the eye) | – | – |
 | C13 | p `func_808016B4`; C4 | – | `actors_of_id(PLANT_ID, 10)`: the count of state below WILT, × 0.5 | – | ten at most (the C's buffer) |
 | C14 | p `func_80801740`; C3, C5, C11, C12 | – | drawn → `skeleton::model_point(actor, 4)`; else the position + 224 × scale up | – | – |
@@ -91,7 +91,7 @@ Declarations: `workers/p5/g5b3/src/eyeball_plant.rs` (compiled).
 
 `<W>` is `EyeballPlantWorld` (K3; adds 4d L9's `DeflectWorld`, 4b's
 camera view and mode, `ProgressWorld`, `MusicWorld`, the collectibles,
-`KindFlag19`). Fixed unless (p).
+the `kind_latch_2` accessor of P1-17). Fixed unless (p).
 
 | Id | Original | Rust item | Kind | Row |
 |---|---|---|---|---|
@@ -214,15 +214,15 @@ Then `play_animation(state)`.
 
 | Message | Plant (F5) | Seed (F19) |
 |---|---|---|
-| `STRUCK` (0x3F) | SLEEP, WAKE, CLOSE, TAKE_OVER → WILT; WATCH, SPIT → WILT_AWAKE; the jiggy not out → `start_track_if_free(0xE)` | the argument marker has an actor → F20(its position), else F20(none) |
+| `STRUCK` (0x3F) | SLEEP, WAKE, CLOSE, TAKE_OVER → WILT; WATCH, SPIT → WILT_AWAKE; the jiggy not collected (`collected_state` zero, P1-24) → `start_track_if_free(0xE)` | the argument marker has an actor → F20(its position), else F20(none) |
 | `SHOT` (0x40) | the wobble at or below 0 and not suspended → a packed sound; wobble := 2 | – (0) |
 | `ICE_CHUNKS` (0x38) | `set_pointer(the ice list)`; reply **7** | – (0) |
-| `AFTER_LOOP` (0x3D) | by the argument: 0 → the jiggy neither out nor collected → `of_marker(spawn the jiggy (func_800D10D4: 0x4C, 1, position, 3, none))` (Q-5b3-12), `TrackedActor::track`, its `marker_fixed` (behaviour 5) := false, `set_collidable(false)`; 1 → the seed: `spawn_at_point(SEED_ID, eye point, 0)` (not checked, Q-5b2-12), `lob::launch(target: the main player + 40 up, speed 1200, arc 500..5000 → 100..600)`; 2 → a seed at the eye point, scale 3, `explode_skeleton_at(seed, its position)`; other → 0 | – (0) |
+| `AFTER_LOOP` (0x3D) | by the argument: 0 → the jiggy neither collected nor spawned (`collected_state` zero and not `is_spawned`, P1-24) → `of_marker(spawn_collectible_now(0x4C, 1, position, 3, none))` (5a-5's name, F9; P2-17, round 2's D6; Q-5b3-12), `TrackedActor::track`, its `marker_fixed` (behaviour 5) := false, `set_collidable(false)`; 1 → the seed: `spawn_at_point(SEED_ID, eye point, 0)` (`None` panics "eyeball plant: seed spawn failed": P1-11, §0.1 of `anemone.md`, §9's DEVIATIONS row), `lob::launch(target: the main player + 40 up, speed 1200, arc 500..5000 → 100..600)`; 2 → a seed at the eye point (`None` panics "eyeball plant: burst seed spawn failed": P1-11, `fantasy/eyeball.c`:451, §9's DEVIATIONS row), scale 3, `explode_skeleton_at(seed, its position)`; other → 0 | – (0) |
 | `SKELETON_EXPLODED` (0x0F) | `of_marker(reply pointer)`: `set_skeleton_section(3, 2)`, `set_skeleton_sound_set(6)` | as the plant, then `mark_marker_for_deletion` |
 | `PRE_DRAW` (0x1F) | `standard_pre_draw`; `set_part_selector(3, 1)` | the same |
 | `DIALOG_ENDED` (0x2E) | dialog 0x141A, 0x141B or 0x141C → `camera_held` := false | – (0) |
 | `TOUCHED` (0x3E) | – (0) | F20(the main player's position) |
-| `ACTIVATED` (0x95) | `TrackedActor::rebind` false, the jiggy not out and a holder → `defer_message(0)` | spin rates `next_float_in(180, 360)` (**Draw** ×2); `start` := position; `elapsed` := 0 |
+| `ACTIVATED` (0x95) | `TrackedActor::rebind` false, the jiggy not collected (`collected_state` zero, P1-24) and a holder → `defer_message(0)` | spin rates `next_float_in(180, 360)` (**Draw** ×2); `start` := position; `elapsed` := 0 |
 
 Every handled message replies 1 unless said.
 
@@ -267,6 +267,13 @@ Every handled message replies 1 unless said.
   ends.
 - **Draws:** C7 (two per call, twelve tries), SPIT's pitch, the seed's
   trail asset, the spin rates, the emitters.
+- **DEVIATIONS row (the unit adds; P1-11 as for Q-5b2-12):** the failed
+  seed spawn of `AFTER_LOOP` 1 panics where the console writes through
+  null (a TLB-miss crash); unreachable while the seed's descriptor
+  (0x483) has the standard constructor, which never returns null
+  (`P1-11_CHECKS.md` §1). A guard never hit. The same for `AFTER_LOOP`
+  2's seed (`fantasy/eyeball.c`:451, "eyeball plant: burst seed spawn
+  failed").
 
 ## 10. Considered and rejected
 
@@ -286,6 +293,13 @@ Every handled message replies 1 unless said.
   category, position, mode, parent) -> Option<MarkerId>` (5a-5) and a
   4c name for the test; planned with `spawn_collectible_at` and
   `player_watchable` (p).
+  **Answered (2026-12-12, P2-17):** as planned: 5a-5 names
+  `spawn_collectible_at` (the owner holds the collectibles' functions)
+  and 4c `player_watchable` in P2-28's block (P) (wave-4 change for 4c,
+  part A's work item).
+  **Answered (2026-12-13, D6):** the owner's name stands: 5a-5 F9 calls
+  `func_800D10D4` `spawn_collectible_now`; the plan's call is renamed
+  (`spawn_collectible_at` goes).
 
 ## 12. Checks
 

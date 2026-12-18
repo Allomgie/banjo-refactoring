@@ -48,7 +48,7 @@ shot (a, b)" is C49, "say (t, f)" C38, S n is C13.
 | C16 | `func_808013C4`; C7 (S 5) | `taunted` | `countdown` not expired, attack timer 0, no dialog (4b `func_800C0638`) → S 10; the first time say (0xF9C, 0), `taunted` + 1 | – | each |
 | C17 | `func_80801464`; C7, C20 | – | → the left socket point, 15 across (yaw + 90), the distance along the yaw, 10 down | – | O13: returned |
 | C18 | `func_808014F4`; C7, C20 | – | → as C17 from the right socket (yaw − 90) | – | O13 |
-| C19 | `func_80801584`; C8 (`AFTER_LOOP`) | – | the piece spawned at him (`func_801084B0`), its partner := his marker, its animation restarted, its scale := his; the path speed by the pieces lost (ROM table of three) | – | [D] the C reads the table through the first float's symbol |
+| C19 | `func_80801584`; C8 (`AFTER_LOOP`) | – | the piece spawned at him (`func_801084B0`; unchecked by the C: `None` panics, P1-11, §9), its partner := his marker, its animation restarted, its scale := his; the path speed by the pieces lost (ROM table of three) | – | [D] the C reads the table through the first float's symbol |
 | C20 | `func_80801628`; C7 | – | S < 11: head on and left off → smoke at the left socket 75 (S 5: chance 0.5, else 0.15) C22; the same right; head off and S ≠ 9 → chance 0.4 fire at the head socket 75 ahead C23 | – | the chance draws through `rng_mut` |
 | C21 | `func_808017F0`; C7 (S 2) | – | progress < 0.7 and chance 0.4 → dust 30 up (C25); at 0.0 the dust column 250 down (C24, 0); at 0.45 and 0.65 the feet's columns 100 down (1); at 0.85 C26 at the right foot 25 up | – | each mark |
 | C22 | `func_808019C8`; C20 | – | one particle of the smoke description | – | [D] the point typed as an integer |
@@ -90,8 +90,8 @@ used: the four descriptors share C1.)
 | block 0 (0x80) | game state | `OldKingCoal` (T1) |
 | block 1 | game state | the expression's block (4a, R-view) |
 | local words 4, 5 | game state | `OldKingCoalLocal { home_yaw, last_health }` (R-local; words 0..3 untouched) |
-| actor +0x5E | game state | health (stage F's unnamed byte, Q-5b7-2) |
-| marker +0x28 bits 13..11, +0x18 bits 4..1 | game state | `PieceMask` views (Q-5b7-2) |
+| actor +0x5E | game state | health: a private view over 4a's neutral accessor by position (P1-17; Q-5b7-2) |
+| marker +0x28 bits 13..11, +0x18 bits 4..1 | game state | `PieceMask` views over 4a's neutral accessors by position (P1-17; Q-5b7-2) |
 | `D_80802AA0` .. `D_80802F60` | initialised data | `OldKingCoalData`: the descriptors, the animation table, the dialog view, the particle and sound descriptions, the path speeds (three), the walk constant, the attack-time pairs (four) |
 
 ## 4. Types
@@ -223,7 +223,7 @@ descriptor has them.
 | `EXPLODED` | F37 | 1 |
 | `PLAYER_NOTICE` | `noticed` 1; `set_control_lock_at(main, 2, position)` | 1 |
 | `PRE_DRAW` | F9 | 1 |
-| `SHOT_END` (`shot_ended`) | 8: replay → C47, `_gcfrontend_10`; else pod shot (0x14, 0x30), `OPEN` to 0x46D; 0x14: C47, delete; 0x13: C47, C42 | 4; others 3 |
+| `SHOT_END` (`shot_ended`) | 8: replay → C47, `_gcfrontend_10`; else pod shot (0x14, 0x30), `door::OPEN` (5a-1's module constant, P1-03) to 0x46D; 0x14: C47, delete; 0x13: C47, C42 | 4; others 3 |
 | `DIALOG_CAMERA` | the dialog camera's view (ROM, scale) | 1 |
 | `DIALOG_SHOT` | F46 | its result |
 | `ACTIVATED` | `restore_music` → music 1, cleared | 1 |
@@ -256,8 +256,14 @@ descriptor has them.
   has both).
 - C33: the partner's actor is taken without a check; a missing one is a
   **stop**.
-- The countdown and the attack timer through 4b's timers; the chance
-  and random draws through `rng_mut`; `in_replay_mode` both ways.
+- The countdown and the attack timer through 4b's timers (the timer
+  switch `func_800CE88C` is 4b g2's `enable_timer`, F11; P4-01); the
+  chance and random draws through `rng_mut`; `in_replay_mode` both ways.
+- **DEVIATIONS row (P1-11 as for Q-5b2-12):** C19's piece spawn
+  (`boiler/boss.c`:830) panics on `None` ("old king coal: piece spawn
+  failed") where the console writes through null; unreachable while
+  the descriptors 0x223..0x225 have the standard constructor
+  (`P1-11_CHECKS.md` §1). A guard never hit.
 - [D]: C12's call of C27 without arguments, C13's and C30's floats as
   words, C27's length, C36's `volatile` word, C26/C32/C43 without
   `return`, C39's unread 0.
@@ -284,6 +290,8 @@ descriptor has them.
   `func_8080238C` is the dialog (`kit::dialog` 11); 0x46D is the arena
   door (`boiler/bossdoor.c`'s descriptor). Recommendation: the mapping
   corrected; planned as here.
+  **Answered (2026-12-12, P2-34):** accepted: the `boiler/boss.c` notes
+  are corrected; the mapping moves with P4-05 at the porting.
 - **Q-5b7-11 (demand; joins Q-5b7-3).** Callees without a planned item:
   `_subaddieskeleton_entrypoint_3` (a bone's point), `_dbmorph_entrypoint_3`,
   `_4` and `func_800AE0E8` (the morph and the skeleton test),
@@ -292,9 +300,14 @@ descriptor has them.
   `_chexploder_entrypoint_12`, `_gcdialogcamera_entrypoint_4`, `_5`.
   Recommendation: their owners (4a kit, 4b morph, 4d L1/L3/L5) name
   them; planned as provisional stand-in methods.
+  **Answered (2026-12-12, P2-28):** as planned: the names go into the
+  owners' blocks as (P) (wave-4 change, part A's work item); the
+  owners' names win.
 - **Q-5b7-12 (REVIEW §4.13; as Q-5b7-5).** Block +0x66 is set at the
   retry and never read. Recommendation: kept (`retry_mark`) for the
   block's image.
+  **Answered (2026-12-12, P2-06):** kept: the block field `retry_mark`
+  stays for the block's image.
 
 ## 12. Checks
 

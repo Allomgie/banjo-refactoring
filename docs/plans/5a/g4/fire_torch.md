@@ -133,9 +133,11 @@ use, fixed).
 - Adapter: the three local blocks; `target_pitch` as −1.0 or the light
   index (a float value).
 - **C14 [D]:** for the glow ids 0x2A7, 0x2A8, 0x2A9, 0x2AC the original
-  passes an uninitialised stack word to `find_controller`; planned (as
-  Q-5a1-15) as a panic `"fire torch glow: no mesh group for this id"`
-  with a DEVIATIONS row, unless Q-5a4-6 is answered otherwise.
+  passes an uninitialised stack word to `find_controller` (P1-10): the
+  porter runs the placement walk of the ROM first (as Q-5a1-14). Not
+  placed: a panic `"fire torch glow: no mesh group for this id"` with a
+  DEVIATIONS row marked as a glitch candidate (P1-22). Placed: `None`
+  (no mesh group) with a DEVIATIONS row.
 
 ## 10. Considered and rejected
 
@@ -151,13 +153,22 @@ use, fixed).
   stack word (asm checked) and the effect depends on earlier calls.
   Options: (a) panic (Q-5a1-15 precedent); (b) `None` (no mesh group) with
   a DEVIATIONS row. Recommend (a) if never placed, else (b).
+  **Answered (2026-12-12, P1-10):** as planned: the placement walk
+  first; never placed → (a), a panic with a DEVIATIONS row marked as a
+  glitch candidate; placed → (b) with a DEVIATIONS row (§9).
 - **Q-5a4-7 (against 5-0 Q-5a1-5, the D1 bundle).** The torch decides on
   lifecycle bit 19 (the flicker's direction); D1 gives a neutral
   accessor only for bit 20. Recommend adding `kind_latch_2` (bit 19) to
   the bundle, wrapped in a private view.
+  **Answered (2026-12-12, P1-17):** lifecycle bit 19 is `kind_latch_2`
+  in 4a's flag table (stage F's words), each kind wrapping a private
+  view (wave-4 change: work item W-3).
 - **Q-5a4-8 (demand on 4b `bt_render::lighting::map_lights`).** What
   `func_800C9128` returns without a map light near: the light kind
   stores it and colours it unchecked.
+  **Answered (2026-12-12, P2-26):** 4b reads what it returns without a
+  light and names it in its block (P) (wave-4 change: work item W-8);
+  `nearest_map_light -> Option<LightRef>` stands until then.
 
 ## 12. Checks
 

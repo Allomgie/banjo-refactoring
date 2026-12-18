@@ -43,7 +43,7 @@ handler: the message still answers 1).
 | C3 | `func_80800200_chclimbbase` (update) | r variant, ids bits 20..9 and 8..0, words 0..3 | `sensed_player_position`; inside the radius (variant + 25, horizontal), above the base, not above the top: id 0x1F9 → `offer_climb(main, position, top, variant, ids bits 8..0, word 3)`; 0x16E → `offer_climb_facing(…, rotation y)` | none | – | – | – | – | – |
 | C4 | `func_8080000C_chsignpost` (first update) | w local word 4 | `set_scale(scale · 0.75)`; word 4 = variant − 0x32 | none | – | – | – | – | – |
 | C5 | `func_80800058_chsignpost` (update) | r/w state; r territory bit 0 | state 1: flag 0x3A clear → `player_within(0x15E)`, `faces_player(360, 70)`, `can_talk(main, −1, 0)` → `say(0x16C2, 0xE, position, 0x28)`, `play_animation(2)`, set 0x3A; set → `talk_button_face_to_face(position, yaw, bit 0 ? 0x15E : 0xFA, 70, bit 0 ? 4 : 0)` → state 2, C7 | **the yaw's truncation** | – | – | – | – | – |
-| C6 | `func_8080019C_chsignpost` (message), `func_80800230`, `func_80800264` | w state | `DIALOG_ENDED`: state 2 → 1 (bits 9..8 of the territory word kept); `DIALOG_CUE` (0x2F): nothing; `DIALOG_CAMERA` (0x52): `set_shot_scaled(the sign's framing, scale)`; all three → 1; others 0 | none | – | – | – | – | the halves passed to the empty cue handler |
+| C6 | `func_8080019C_chsignpost` (message), `func_80800230`, `func_80800264` | w state | `DIALOG_ENDED`: state 2 → 1 (bits 9..8 of the territory word kept); `DIALOG_STEP` (0x2F, 4a group 3's; P1-03): nothing; `DIALOG_CAMERA` (0x52): `set_shot_scaled(the sign's framing, scale)`; all three → 1; others 0 | none | – | – | – | – | the halves passed to the empty cue handler |
 | C7 | `func_80800274_chsignpost` (hint) | r word 4 | text 0x1686 + word 4; 0x16B7..0x16BE without `cheat_active(6)` → 0x16BF; `say(text, 0xF, position, 0x28)` | none | – | – | hint 0..56 | – | the cheat call's second argument |
 | C8 | `func_80800000_chfootwear` (first update) | w words 0..2, 5, 7, the +0x50 field | kind by actor id (0x21A, 0x22E, 0x3DB, 0x16A, 0x471 → 0..4; another id keeps word 5); home = position; +0x50 = rotation y; word 7 = 0; C10 (1) | none | – | – | – | – | the copy's extra argument |
 | C9 | `func_808000B8_chfootwear` (update) | r/w words 0..7, alpha, rotation y, target yaw | state 1, by kind: 0, 4 → loop sound in range (ROM), circle 40 around home at word 7, word 7 += 70·delta, rotation y = `wrap(word 7 + 90)`; 1 → one-shot (ROM, 0.25); 2, 3 → `player_sense_state` ? sensed position : camera, `player_or_camera_position`, target yaw = `yaw_towards`, `turn_yaw(0.1, 3, 120)`; then C11 (main) or `ending_cutscene_runs` → word 4 = 255, else 120; alpha steps 5 towards word 4; 2: `step_timer_or_expire(word 3)` → row.timer ≠ 0 ? 3 : 4; 3: `state_timer_of(presentation bits, row.timer) == 0` → 4; 4: `step_timer_or_expire` → 1 | none | – | – | kind 0..4 | – | – |
@@ -55,13 +55,13 @@ handler: the message still answers 1).
 | C15 | `func_80800000_chfantasybounce` | w position | position = a fixed point (three code constants) | none | – | – | – | – | the C's missing `return` |
 | C16 | `func_80800000_chbobpanel`, `func_8080004C` | – | first update: `deflect_projectiles(position, scaled_model_height, 0, scaled_model_radius, 0x1E)`; `PRE_DRAW`: `standard_pre_draw`, model parts (2, 3), (3, 1), (4, 1) → 1; else 0 | none | – | – | – | – | **[D]** `func_80103EF4` gets the actor from the argument register (no argument written) |
 | C17 | `func_80800000_chwaspstatue`, `func_8080003C` (update) | r/w state, timer, ids bits 8..0 | first: flag 0x35A ? 6 : 1; update: 2: `count_up_to_limit(timer, 2)` and flag 0x6D8 → 3; 2, 3: `show_counter(0xFF, ids bits 8..0, 0)`; 4: `step_timer_or_expire` → 1; 5 → 6; then `push_out_of_box`-style `func_8010C93C(position, 0.75)` | none | – | – | – | – | – |
-| C18 | `func_80800134_chwaspstatue` (set state) | w ids bits 8..0 (20), timer | 1, 6: `reset_activity_radius(false)`; 2: reset(true), `start_timer(0, 10, 10)`, `set_timer_expiry(0, (WASP_STATUE, marker))`, hits 20, timer 0; flag 0x6D8 clear → `main_enter_pod_with_node_camera(own, own, 0x15, 0x810)`, `say(0x1416, 0xF, …, 0x6D)`, else `show_timer(0, true)`; 3: 0x6D8 clear → show; timer 2; 4: flag 0x6D9 once → say 0x1419, node camera 0x1B; `start_track_if_free(0x19)`; timer 2; 5: `start_track_if_free(0x10)`, counter off, say 0x1418, `send_to_actor_id(0x411, SWITCH_PRESSED)`, set 0x35A, timer 2, hide the timer; 6: timer 2; then `play_animation(state)` | none | – | – | 1..6 | – | – |
-| C19 | `func_80800350_chwaspstatue` (message), `chwaspstatue_entrypoint_0` (time up) | r/w state, ids bits 8..0 | `STRUCK`: flag 0x6DA once → say 0x1417 → 1; `SHOT`: state 1 → 2, `start_track(14)`; state 3 → hits −1, 0 → 5, `start_track(14)` → 1; `SHOT_END` 21 → 3, set 0x6D8 → 3; `PRE_DRAW`: `standard_pre_draw`, `set_fade_colour(remap_clamped(timer, 0, 2, 0, 255), 255)` → 1; `COUNT_QUERY` (0x30): high half 0x1416 → low half ≠ 0 ? 20 : 10; else 0; time up: the marker's actor → state 4 | **the fade value's truncation** | the hit count's 9-bit wrap below 0 (hits only in state 3, which ends at 0) | – | – | – | the expiry's first argument |
+| C18 | `func_80800134_chwaspstatue` (set state) | w ids bits 8..0 (20), timer | 1, 6: `reset_activity_radius(false)`; 2: reset(true), `start_timer(0, 10, 10)`, `set_timer_expiry(0, (WASP_STATUE, marker))`, hits 20, timer 0; flag 0x6D8 clear → `main_enter_pod_with_node_camera(own, own, 0x15, 0x810)`, `say(0x1416, 0xF, …, 0x6D)`, else `enable_timer(0, true)` (4b group 2's F11, P4-01); 3: 0x6D8 clear → show; timer 2; 4: flag 0x6D9 once → say 0x1419, node camera 0x1B; `start_track_if_free(0x19)`; timer 2; 5: `start_track_if_free(0x10)`, counter off, say 0x1418, `send_to_actor_id(0x411, SWITCH_PRESSED)`, set 0x35A, timer 2, hide the timer; 6: timer 2; then `play_animation(state)` | none | – | – | 1..6 | – | – |
+| C19 | `func_80800350_chwaspstatue` (message), `chwaspstatue_entrypoint_0` (time up) | r/w state, ids bits 8..0 | `STRUCK`: flag 0x6DA once → say 0x1417 → 1; `SHOT`: state 1 → 2, `start_track(14)`; state 3 → hits −1, 0 → 5, `start_track(14)` → 1; `SHOT_END` 21 → 3, set 0x6D8 → 3; `PRE_DRAW`: `standard_pre_draw`, `set_fade_colour(remap_clamped(timer, 0, 2, 0, 255), 255)` → 1; `DIALOG_CHOICE` (0x30, 4a group 3's; P1-03): high half 0x1416 → low half ≠ 0 ? 20 : 10; else 0; time up: the marker's actor → state 4 | **the fade value's truncation** | the hit count's 9-bit wrap below 0 (hits only in state 3, which ends at 0) | – | – | – | the expiry's first argument |
 | C20 | `func_80800544_chwaspstatue` (door first update) | – | `store_progress_flag(0x9FD, main has 0x20 and flag 0x35A)`; 5a-1 `door::make_sliding(rotation y, rotation x + 90, scale · 346, 0x83, 0x9FD)`, `set_move_time(2)`, `set_open_delay(0.5)`, `use_sound_preset(5)`, `set_event(0, 0x1D, 0x810)`, `set_event_flag(0, 0x3DF)` | as 5a-1's C4, C7 | – | – | – | – | – |
 | C21 | `func_8080000C_chelectricfence` (first update), `func_8080000C_charea51gate` | w words 0..2, 4..6 (the gate: word 6 = word 2 + 40) | fence: `current_map() == 0x124` → `clear_prop_flag`, collidable off; both: `scaled_model_bounds` → words 0..2 / 4..6; gate: `set_target_class(2)` | none | – | – | – | – | the fence's missing `return` |
 | C22 | `func_80800060_chelectricfence` (update), `func_80800054_charea51gate` | r/w timer; r state, activity bit 12 | fence: `step_timer(timer)` → collidable on; loop sound while state 1 (ROM); state 1, bit 12, `chance(0.2)` → 4d `electric_arc(words 0..2, 4..6)`; gate: bit 12 and `chance(0.15)` → the arc | none | – | – | – | – | – |
 | C23 | `func_8080010C_chelectricfence` (message) | w timer | `STRUCK`: `marker_position(contact)`, 4d `electric_zap`, timer 0.2, collidable off → 1 (a test of the contact's kind with an empty body); `ACTIVATED`: collidable = main present and not 0x8000 → 1; else 0 | none | – | – | – | – | the empty test |
-| C24 | `func_808000A0_charea51gate` (message), `func_80800228` (blown up) | – | `TOUCHED`: contact position; kind 0: the toucher lacks 0x8000 → `hit_player(player, 5, own, contact)`, else shock only when `frame_counter_masked(3) == 0`; shock → `electric_zap` → 1; `SHOT`: `explode_at(the shot's position, 2)` → 1; `SHATTER` (0x90): blown up → 1; `ACTIVATED`: present and not 0x8000 → `heed_hit_sources(1)`, else `ignore_hit_sources(1)` → 1; else 0. Blown up: 4d exploder `_12(of_marker(reply_marker()), 0x3C)`, one-shot (ROM), `mark_for_deletion`, set 0xA7 | none | – | – | `SHOT` with a projectile marker | – | – |
+| C24 | `func_808000A0_charea51gate` (message), `func_80800228` (blown up) | – | `TOUCHED`: contact position; kind 0: the toucher lacks 0x8000 → `hit_player(player, 5, own, contact)`, else shock only when `frame_counter_masked(3) == 0`; shock → `electric_zap` → 1; `SHOT`: `explode_at(the shot's position, 2)` → 1; `EXPLODED` (0x90, 4d L5's; P1-03): blown up → 1; `ACTIVATED`: present and not 0x8000 → `heed_hit_sources(1)`, else `ignore_hit_sources(1)` → 1; else 0. Blown up: 4d exploder `_12(of_marker(reply_marker()), 0x3C)`, one-shot (ROM), `mark_for_deletion`, set 0xA7 | none | – | – | `SHOT` with a projectile marker | – | – |
 | C25 | the 15 getters | – | – | none | – | – | – | descriptors (Q-5a2-4: footwear's word 15) | – |
 
 ## 3. State
@@ -91,9 +91,10 @@ handler: the message still answers 1).
 - `TimerExpiry` 3 `WASP_STATUE` (P3-21's list, as U3's).
 - Bundles: `TriggersWorld` (K3).
 - Messages used: `TOUCHED`, `STRUCK`, `SHOT`, `SHOT_END`, `PRE_DRAW`,
-  `ACTIVATED`, `DIALOG_ENDED`, `SHATTER`, `SWITCH_PRESSED`; taken from
-  other plans (provisional there): 0x2F `DIALOG_CUE` (5c-6), 0x30
-  `COUNT_QUERY` (5b-2 Q-5b2-1), 0x52 `DIALOG_CAMERA` (5a-5, 5b-1).
+  `ACTIVATED`, `DIALOG_ENDED`, `EXPLODED` (0x90, 4d L5), U1's
+  `switch::messages::SWITCH_PRESSED`; 4a group 3's 0x2F `DIALOG_STEP` and
+  0x30 `DIALOG_CHOICE` (P1-03: not 5c-6's `DIALOG_CUE`, 5b-2's
+  `COUNT_QUERY`), 0x52 `DIALOG_CAMERA`.
 
 ## 5. Functions
 
@@ -109,7 +110,7 @@ handler: the message still answers 1).
 | F8 | `func_80800058_chsignpost` | `signpost::update` | hook | C5 | fixed |
 | F9 | `func_8080019C_chsignpost` | `signpost::on_message` | message hook | C6 | fixed |
 | F10 | `func_80800230_chsignpost` | `on_dialog_ended(world, actor)` | private | C6 | preferred |
-| – | `func_80800264_chsignpost` | dropped (empty; `DIALOG_CUE` answers 1) | – | C6 | – |
+| – | `func_80800264_chsignpost` | dropped (empty; `DIALOG_STEP` answers 1) | – | C6 | – |
 | F11 | `func_80800274_chsignpost` | `show_hint(world, actor)` | private | C7 | preferred |
 | F12 | `func_80800000_chfootwear` | `footwear::first_update` | hook | C8 | fixed |
 | F13 | `func_808000B8_chfootwear` | `footwear::update` | hook | C9 | fixed |
@@ -221,8 +222,12 @@ gate 5: 55.
   it. Options: (a) name them by the move (adapter reads the table);
   (b) keep the index. Recommendation (a) when the K0 author has the
   ability names; provisional (b).
+  **Answered (2026-12-12, P2-22):** (b) stands: the index names stay
+  provisional; they are renamed by their move once the ability names
+  exist (the author renames at will).
 - Q-5a2-4 (footwear's descriptor word 15), Q-5a2-8 (lifecycle bit 16,
-  activity bits 31..16): in `switch_sets.md` and `mumbo_pad.md`.
+  activity bits 31..16): in `switch_sets.md` and `mumbo_pad.md`
+  (answered there: P3-10, P1-17).
 
 ## 12. Checks
 

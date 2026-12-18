@@ -45,8 +45,8 @@ the fireball's, `h:` the gun head's, `d:` the dart's.
 | C8 | b `func_80800A2C`; message | §6.3 | §6.3 | **Draw:** two (`ACTIVATED`) | unhandled messages reply 0 |
 | C9 | b `func_80800B8C`; C6, C8 | loop sound, light, marker | §6.2 (the burst) | **Draw:** the emitter's spawn, the scripts' | the third parameter is unread (§7) |
 | C10 | b `chlavagargoyle_entrypoint_1`; the emitter's last-bounce callback | – | `create_from_script(point, none, 1.0, 1, puff script)` | **Draw:** the script's | – |
-| C11 | h `func_80800000`; first update | local (§3), lifecycle 24, marker +0x28 bit 13 | 4d L7 `nearest_prop_position_xz(BASE_ID, position)` (demand, Q-5b3-10); `distance_xz(position, base point)`; `first_prop_with_id_near(BASE_ID, base point)`; its parameter's high bits + 1 and low bits (Q-5b3-10); `set_alert(true)`; `aiming` := true | **Stop:** no base prop (the parameter read through the null prop; O9 case: a gun placed on a map without prop 0x122) | no base point: the point is (0,0,0), the reach is the distance to it |
-| C12 | h `func_808000A8`; C20 (`AFTER_LOOP`) | the dart's rotation, `Motion`, position | `spawn_at_actor(DART_ID, gun)` (not checked: Q-5b2-12); yaw := the gun's; speed := the gun's speed factor × 0.125 × 30; y += 104 × the gun's scale; the sensed player position (4a g3 `position()`) + 60 up; pitch := `normalize_degrees_signed(pitch_between_points(dart, target))` clamped to ±10; `play_one_shot(gun, position, fire sound)` | – | – |
+| C11 | h `func_80800000`; first update | local (§3), lifecycle 24, marker +0x28 bit 13 | 4d L7 `nearest_prop_position_xz(BASE_ID, position)` (P2-31: into 4d L7's block; Q-5b3-10); `distance_xz(position, base point)`; `first_prop_with_id_near(BASE_ID, base point)`; its parameter's `NodeParameter::high()` + 1 and `low()` (P2-31; Q-5b3-10); `set_alert(true)`; `aiming` := true | **Stop:** no base prop (the parameter read through the null prop; O9 case: a gun placed on a map without prop 0x122) | no base point: the point is (0,0,0), the reach is the distance to it |
+| C12 | h `func_808000A8`; C20 (`AFTER_LOOP`) | the dart's rotation, `Motion`, position | `spawn_at_actor(DART_ID, gun)` (`None` panics "stone dart gun: dart spawn failed": P1-11, §0.1 of `anemone.md`, §9's DEVIATIONS row); yaw := the gun's; speed := the gun's speed factor × 0.125 × 30; y += 104 × the gun's scale; the sensed player position (4a g3 `position()`) + 60 up; pitch := `normalize_degrees_signed(pitch_between_points(dart, target))` clamped to ±10; `play_one_shot(gun, position, fire sound)` | – | – |
 | C13 | h `func_808001B4`; C18 (SPIN_UP, SPIN_DOWN) | yaw, local word 7 | yaw := `normalize_degrees(yaw + direction × spin speed)`; the whole-degree yaw changed → turn sound time := 0.2 | – | the per-frame step has no frame time (the C) |
 | C14 | h `func_80800224`; C18, C20 | state, timer, animation timer, local words 5, 6, the kit flag | leaving DAZED → `subaddieDll_entrypoint_4(false)`; `play_animation(state)`; per the new state §6.2 | – | – |
 | C15 | h `func_80800364`; update | §6.2 | §6.2 | C14's | all 64 states |
@@ -66,7 +66,7 @@ Exceptions: O9 at C11 (the null base prop, a stop); none of O6, O7.
 | gargoyle `target_yaw` (+0x54), `target_pitch` (+0x50) | game state | the head's target yaw relative to the body and its eased yaw (O3 views `head_target`, `head_yaw`) |
 | gargoyle local words 0..2 | game state (never written) | `GargoyleLocal { debris_point: Vec3 }` (R-local; read once by `SKELETON_EXPLODED`) |
 | fireball local words 0..7 | game state | `Motion` (R-motion, the kind moves itself): `anchor` the arc's start point (O3 view `start`), the speed slot the time flown (O3 view `elapsed`), `velocity`, `vertical` the arc's height (O3 view `arc_height`) |
-| fireball +0x14 (the collision filter word) | game state | the point light (Q-5b3-3) |
+| fireball +0x14 (the collision filter word) | game state | the point light: an O3 view `light` over the owner's `collision_filter`, on the fireball only (P2-08 (a); Q-5b3-3) |
 | fireball `target_yaw`, `target_pitch` | game state | the spin rates (O3 views `yaw_rate`, `pitch_rate`) |
 | fireball timer (+0x58) | game state | the flight time (O3 view `flight_time`, T25) |
 | gun local words 0, 1, 2, 4, 5, 6, 7 | game state | `DartGunLocal { reach, aims_per_shot, aims, dart_speed, spin_direction, spin_speed, turn_sound_time }` (R-local; word 3 unused) |
@@ -258,14 +258,14 @@ DAZED → timer := 20.
 
 | Message | Gargoyle (F4) | Fireball (F9) | Gun head (F20) |
 |---|---|---|---|
-| `AFTER_LOOP` (0x3D) | F12 `spit_fireball`: `spawn_at_point(FIREBALL_ID, position, 0)` (not checked, Q-5b2-12); then the group's `lob::launch` (§0.1) with the main player's position and the gargoyle's arc, which does: `flight_time` := distance / 1100; 4c's `predicted_anchor_position(main_player, flight_time)` into the target; the distance again; `flight_time` := it / 1100; `arc_height` := `remap_clamped(distance, 300, 3000, 100, 600)`; `velocity` := `set_direction_from_angles(pitch_and_yaw_between_points(fireball, target), 1100)` | – (0) | F15 |
+| `AFTER_LOOP` (0x3D) | F12 `spit_fireball`: `spawn_at_point(FIREBALL_ID, position, 0)` (`None` panics "gargoyle: fireball spawn failed": P1-11, §0.1 of `anemone.md`, §9's DEVIATIONS row); then the group's `lob::launch` (§0.1) with the main player's position and the gargoyle's arc, which does: `flight_time` := distance / 1100; 4c's `predicted_anchor_position(main_player, flight_time)` into the target; the distance again; `flight_time` := it / 1100; `arc_height` := `remap_clamped(distance, 300, 3000, 100, 600)`; `velocity` := `set_direction_from_angles(pitch_and_yaw_between_points(fireball, target), 1100)` | – (0) | F15 |
 | `SHOT` (0x40) | a point 400 behind (`set_xz_direction(yaw − 180, 400)` + position); `explode_skeleton(actor, point, 0x902, the marker's animation)`; `set_respawn_state(2)`; DEAD | F10 at the position | F19 with the argument as a marker (`argument_marker`, D4 of 5b-2) |
 | `TOUCHED` (0x3E) | – (0) | `start` := the main player's position; F10 at the position | – (0) |
 | `STRUCK` (0x3F) | – (0) | – (0) | the state outside 6..9 and the own marker's `struck_part` (4b g2 N8) is 1 → SPIN_UP |
-| `WOKEN` (0x01) | timer := 4, WAIT | – (0) | – (0) |
-| `LEFT_BEHIND` (0x02) | WAIT | – (0) | – (0) |
+| `ai::walker::messages::WOKEN` (0x01, 5b-1's module constant (P); sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)) | timer := 4, WAIT | – (0) | – (0) |
+| `ai::walker::messages::LEFT_BEHIND` (0x02, as above (P4-09)) | WAIT | – (0) | – (0) |
 | `ACTIVATED` (0x95) | – (0) | scale 0.5; `yaw_rate`, `pitch_rate` := `next_float_in(180, 360)` (**Draw** each); `start` := position; `elapsed` := 0; a light (`allocate`), flags 3, radii `scaled_model_radius × 10`, `× 15`, lit, at the position (Q-5b3-3) | – (0) |
-| `OFFSET_QUERY` (0x97) | `set_vector`: forward r and up 2r, r = `scaled_model_radius` | – (0) | – (0) |
+| `oil_drum::messages::OFFSET_QUERY` (0x97, 5b-2's module constant, P1-03) | `set_vector`: forward r and up 2r, r = `scaled_model_radius` | – (0) | – (0) |
 | `SKELETON_EXPLODED` (0x0F) | `set_skeleton_sound_set(of_marker(the reply pointer), 2)`; `create_from_script(position, debris_point, 1.0, 2, debris script)`; two `play_packed_positional` | – (0) | – (0) |
 
 **Crumble** (F19): the attacker's position (`prop_position_f32(
@@ -327,6 +327,11 @@ it does nothing.
   FALL; the dart shot by a player and by another kind.
 - **Draws:** C2, the SPIT's rest time, F8's flicker, the fireball's
   spin rates; the particles of F10, F11, F19, F24.
+- **DEVIATIONS row (the unit adds; P1-11 as for Q-5b2-12):** the failed
+  fireball spawn (F12) and dart spawn (C12) panic where the console
+  writes through null (a TLB-miss crash); unreachable while the
+  descriptors 0x402 and 0x123 have the standard constructor, which never
+  returns null (`P1-11_CHECKS.md` §1). Guards never hit.
 
 ## 10. Considered and rejected
 
@@ -348,7 +353,11 @@ it does nothing.
   parameter word's bits 31..23; P4-05 names bits 22..0 `low()`).
   Recommendation: `GridWorld::nearest_prop_position_xz(id, point) ->
   Option<Vec3>` and `NodeParameter::high()`; planned with those names.
-- Q-5b3-3 (§0.5): the fireball's light in the collision filter word.
+  **Answered (2026-12-12, P2-31):** as planned: `nearest_prop_position_xz`
+  goes into 4d L7's block and `NodeParameter::high()` into 4a g2's (both
+  (P), wave-4 changes, part A's work items).
+- Q-5b3-3 (§0.5): the fireball's light in the collision filter word;
+  answered there (P2-08 (a): an O3 view over `collision_filter`).
 
 ## 12. Checks
 

@@ -39,7 +39,7 @@ No stop, no wrap, no draw unless said. `h:`, `w:`, `c:` mark the kinds.
 | C7 | h `func_80800508`; C5 | partner | `target_instance(controller id, variant)` → the controller; the partners both ways; the territory copied; `record_home` | – | no controller: nothing |
 | C8 | h `func_808005D4`; C5 (`SHOT`) | – | the explosion: exploder settings, particles, `play_pooled_sound` | – | – |
 | C9 | h `func_808006DC`; C3 | head local | the aim's yaw and pitch towards the player, clamped (±80, ±60 by constants), damped toward the target | – | – |
-| C10 | w `func_808007C4`; first update | walker data, `Motion`, `alert`, `timer` | placed (presentation bit 5, Q-5b2-4): state WANDER with the wander speed := `next_f32_in` stored as `i16`; spawned: state RISE, the anchor raised by the rise height, `alert` cleared, `timer` 1 | **Draw:** one when placed | the wander speed's conversion is `as i16` of a value 100..200 (no wrap) |
+| C10 | w `func_808007C4`; first update | walker data, `Motion`, `alert`, `timer` | placed (the private view `placed` over stage F's neutral view of presentation bit 5, P1-18): state WANDER with the wander speed := `next_f32_in` stored as `i16`; spawned: state RISE, the anchor raised by the rise height, `alert` cleared, `timer` 1 | **Draw:** one when placed | the wander speed's conversion is `as i16` of a value 100..200 (no wrap) |
 | C11 | w `func_80800920`; update | §6.2 | §6.2 | **Draw:** C11's light colour (one per frame while the arc runs); C18's, C20's | all 64 states |
 | C12 | w `func_80800DC4`; on remove | the two sources, the light | `stop_source` on both; the light removed, its handle cleared | – | – |
 | C13 | w `func_80800E40`; message | §6.3 | §6.3 | – | – |
@@ -59,8 +59,8 @@ No stop, no wrap, no draw unless said. `h:`, `w:`, `c:` mark the kinds.
 | C27 | c `func_808021D4`; C28 (`PRE_DRAW`) | – | `standard_pre_draw`; the model's animated texture: both frames from the animator | – | – |
 | C28 | c `func_80802240`; message | §6.3 | §6.3 | – | – |
 | C29 | c `func_808025D4`; C28 (`ACTIVATED`), C30 | controller data | §6.5 | – | the capacity clamp 1..4 of the yaw's integer |
-| C30 | w `func_80802398`; C17 | list | suspended: false; `target_instance(controller id, variant)` false: false; the controller (partner) not set up (`kind_latch`): C29 on it, set up; the walker's marker appended; count + 1; true | – | **the list holds four:** a fifth member writes past it (O5 panic "robot group full"; placed walkers can exceed the capacity) |
-| C31 | w `func_80802470`; C13, C15 | list, remaining | placed (presentation bit 5): false; no partner: false; killed and the controller has a reward: remaining − 1, at 0 §6.5's finale; partner := none; the walker's marker swap-removed from the list: true; not found: false | – | – |
+| C30 | w `func_80802398`; C17 | list | suspended: false; `target_instance(controller id, variant)` false: false; the controller (partner) not set up (`kind_latch`): C29 on it, set up; the walker's marker appended; count + 1; true | – | **the list holds four:** a fifth member would write past it; the port panics "robot group full" (P1-11: a glitch candidate, §9's DEVIATIONS row). The ROM walk places no walker that joins a group (the only placed walkers, on map 0x162, have no controller), and the controller spawns only below its capacity (`P1-11_CHECKS.md` §2) |
+| C31 | w `func_80802470`; C13, C15 | list, remaining | placed (`placed`, P1-18): false; no partner: false; killed and the controller has a reward: remaining − 1, at 0 §6.5's finale; partner := none; the walker's marker swap-removed from the list: true; not found: false | – | – |
 
 Exceptions: **O9:** none. **O6:** C10, C23 store `i16` conversions
 (the porter keeps the order).
@@ -107,7 +107,9 @@ Declarations: `workers/p5/g5b2/src/robot.rs` (compiled).
 ## 5. Functions (ids F…)
 
 `<W>` is `RobotWorld` (K3; adds `CollectiblesWorld` (D2), 4d's
-`electric_zap`, the pods, 5d-1's `tannoy::announce`). Fixed unless (p).
+`electric_zap`, the pods, and `TannoyWorld` for 5d-1's
+`tannoy::announce(world)` (P1-07: the bundle `SoundWorld +
+CutsceneWorld`)). Fixed unless (p).
 
 | Id | Original | Rust item | Kind | Row |
 |---|---|---|---|---|
@@ -238,7 +240,7 @@ Every frame: just reset := false.
 | `TOUCHED` | – | arc cooldown := the driven or AI time; zapped by driven := driven | – |
 | `EXPLODED` | – | section 3 := 0, impact sound; `set_respawn_state(3)` else delete | – |
 | `REMOVING_ALL` | – | F31(false) | – |
-| `LEFT_BEHIND` | – | not refreshed → `set_respawn_state(1)` | – |
+| `LEFT_BEHIND` (0x02; sender: Bottles' revenge, P4-09, §0.4 of `minjo.md`) | – | not refreshed → `set_respawn_state(1)` | – |
 | `ICE_CHUNKS` | – | F22 | – |
 | `AFTER_LOOP` | – | – | `spawn_at_point(WALKER_ID, position, 0)`; spawned: its variant := the controller's |
 | `DIALOG_ENDED` | – | – | `main_release_pod` |
@@ -289,7 +291,7 @@ flag set.
 | +0x1C, +0x20 | **arc cooldown**, **arc timer** |
 | controller +0x10..+0x14 | **count**, **capacity**, **has reward**, **remaining**, **just reset** |
 | `FactoryRobotFlags1436::initialized` | the controller's **set up** (`kind_latch`) |
-| `unk78_5` (walker) | presentation bit 5 (Q-5b2-4): **placed** in this kind |
+| `unk78_5` (walker) | presentation bit 5: **placed** in this kind, a private view over stage F's neutral view (P1-18) |
 | actors 0x3BD, 0x3BE, 0x3BF | **head**, **walker**, **controller** (p: the in-game name is not confirmed) |
 
 ## 9. For the specification and the adapter
@@ -300,11 +302,17 @@ flag set.
 - **Cases:**
   - the controller with and without a reward and with and without a
     head, every state;
-  - a join over capacity (the O5 panic);
+  - a join over capacity (the panic "robot group full");
   - the last kill;
   - the walker's arc against a driven and an AI walker.
 - **Draws:** C10, C11, C14, C16, C21, C23, C25.
 - **Assembly:** F16 (Q-5b2-13).
+- **DEVIATIONS row (the unit adds; P1-11, Q-5b2-14), a glitch
+  candidate:** F30's join into a full list panics "robot group full"
+  where the console writes a fifth member past the four-word list. Not
+  placed: no map places a walker that joins a group, and the
+  controller's own spawns stay below the capacity (`P1-11_CHECKS.md` §2;
+  a double join of one walker was not traced).
 
 ## 10. Considered and rejected
 
@@ -320,10 +328,16 @@ flag set.
   asm_review): the callers' tests are dead. Planned: no result. The
   porter ports the body from the assembly and confirms that no path
   returns 0.
+  **Answered (2026-12-12, P2-10):** as planned [D]: the porter reads
+  the assembly in `oracle_build/us`; F16 has no result while no path
+  returns 0.
 - **Q-5b2-14. A group over capacity** (C30): placed walkers join
   without the capacity test, so a fifth member is possible. Planned as
   the O5 panic; the author decides whether a full list should refuse
   instead.
+  **Answered (2026-12-12, P1-11):** panic "robot group full" with a
+  DEVIATIONS row marked as a glitch candidate (§9): the placement walk
+  shows no group over four (`P1-11_CHECKS.md` §2); no refusal.
 
 ## 12. Checks
 

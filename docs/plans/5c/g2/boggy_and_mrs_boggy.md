@@ -26,18 +26,18 @@ the TU writes (Q-5c2-6). Mrs Boggy's local block: a point at word 0
 | C2 | `80800000_chboggy` (first update) | scale | scale := 0.18; flag 0x439 or `ending_cutscene_runs` → `start_animation(3)` | – | – | – | – |
 | C3 | `80800054_chboggy` (dialog ended) | – | a := `role_of_dialog(dialog, texts A, 7)`, b := `role_of_dialog(dialog, texts B, 7)` (both called); a = 1 → `start_animation(1)`, `set_progress_flag(0x447)`; else b = 1 → `set_control_lock(main, 0)` | – | – | – | – |
 | C4 | `808000EC_chboggy` (message) | local points | `DIALOG_ENDED` → C3 (halves). `PRE_DRAW` → `clear_part_selectors`, `standard_pre_draw`, `set_model_part(3, state 1 ? 1 : 2)`. `FISH_GIVEN` (0x7D) → `start_animation(2)`. `AFTER_LOOP` 0x22B → `play_one_shot(sound point, ROM)`; the local point's y −= 60; `spawn_collectible_now(JIGGY 0x40, the local point, 1, None)` → its actor's bounce velocity y := 0. Others → 0; handled → 1 | the spawn's marker read without a check (panic "Boggy: jiggy not spawned") | – | – | – |
-| C5 | `80800220_chboggy` (update) | state, local | `deflect_cylinder(position, 175, 175, 0xE)`; C7; **1** `play_one_shot_at` ×3 and `play_one_shot_at_any` ×2 (ROM sounds, times in the ROM's order: at, any, at, at, any) at the sound point; flag 0x447 and (`offers_item(position, 400, FISH 0x4D7, own)` **then** `item_count(main, 0x4D7)` ≠ 0, or `held_item` = 0x4D7) and `held_item_ready` → `hand_over_to(local point)`, `show_item(0x51)`, `set_control_lock_at(main, 2, position)`; flag 0x439 → `set_progress_flag(0x437)`; `approach_by_form(position, rules A, texts A, 7)`. **2** one sound at, two any; `has_passed(0.6)` and not `spawned_state(0x40, 1)` and not `is_collected(0x40, 1)` → `defer_message(0x22B)`; `has_passed(0.99)` → `start_animation(3)`. **3** one at, one any; `approach_by_form(position, rules B, texts B, 7)` | the comma expression: `offers_item`'s result is not used (its effect is) [D]; `&actor` passed as the receiver: the actor's own marker (Q-5c2-7) | states 1..3 | – | – |
+| C5 | `80800220_chboggy` (update) | state, local | `deflect_cylinder(position, 175, 175, 0xE)`; C7; **1** `play_one_shot_at` ×3 and `play_one_shot_at_any` ×2 (ROM sounds, times in the ROM's order: at, any, at, at, any) at the sound point; flag 0x447 and (`offers_item(position, 400, FISH 0x4D7, own)` **then** `item_count(main, 0x4D7)` ≠ 0, or `held_item` = 0x4D7) and `held_item_ready` → `hand_over_to(local point)`, `add_items(0x51, 0)` (the show form, P2-01), `set_control_lock_at(main, 2, position)`; flag 0x439 → `set_progress_flag(0x437)`; `approach_by_form(position, rules A, texts A, 7)`. **2** one sound at, two any; `has_passed(0.6)` and not `collected_state(0x40, 1)` and not `is_spawned(0x40, 1)` → `defer_message(0x22B)`; `has_passed(0.99)` → `start_animation(3)`. **3** one at, one any; `approach_by_form(position, rules B, texts B, 7)` | the comma expression: `offers_item`'s result is not used (its effect is) [D]; `&actor` passed as the receiver: the actor's own marker (P2-28, Q-5c2-7) | states 1..3 | – | – |
 | C6 | `80800504_chboggy` (draw) | local point | the standard draw (`func_801018A4`); `frame_flag` → `model_point(4)` into the local point | – | – | – | – |
 | C7 | `80800554_chboggy` (the glow's sound) | – | `find_map_glow(0x35C)` found → step := **`(s32)(glow alpha × 32)`** (O9); 0x13 → `set_progress_flag(0xA2E)`; 0x12 and flag 0xA2E → id := `run_script(0, None, ROM)`, `set_countdown(id, 1)`, `start_envelope(id, 1, 1.4, 1)`, `play(id)`, `clear_progress_flag(0xA2E)` | K&R | – | – | – |
 | C8 | `80800634_chboggy` (the prop's first update) | rotation, scale | pitch := `placement_value()` as `f32`; roll := scale × 100; scale := 2 | – | – | – | – |
 | C9 | `8080000C_chmrsboggy` (first update) | state | `count_set_flags(0x8C, 3)` = 3: flag 0x1CD → delete, return; `clear_progress_flag(0x8B)`, state 6. `set_path_speed(350)` [D float]; `set_snap_to_floor` | K&R | – | – | – |
 | C10 | `80800088_chmrsboggy` (alternative update) | state | `deflect_projectiles(position, 200, 0, 100, 10)`; expression → `update_expression(None)`; **1** C13; **6** `approach_by_form(rules A, texts A, 5)` → a dialog and `role_of_dialog` ≠ 3 → C19(3, 0); **3** stopped → 4; **5** stopped → `set_control_lock(main, 0)`; count 3 → C20(0x4B, 0x10), `say(0x109E, 0x4E, position, voice 0x3E)`, state 7, return; else C18(0xE, 0x31, speaker: Groggy's marker), state 1. **8** `follow_path`, `play_footsteps(0)`, `at_path_end` → C17, delete | `first_of_id(GROGGY)` unchecked (panic) | – | – | – |
 | C11 | `80800290_chmrsboggy` (on remove) | – | C12b | – | – | – | – |
-| C12 | `808002B0_chmrsboggy` (message) | state, local | `DIALOG_ENDED` → C14 → 1. `DIALOG_CHOICE` → C15. `ARRIVED`: state 2 → 0; `set_progress_flag(0x8B)`, state 3, C19(3, 1), `say(0x109D, 6, position, 0x3E)`, `set_control_lock(main, 2)` → 1. `RESOURCES_*` → C12a, C12b. `DIALOG_CAMERA` → `set_shot_scaled(framing, scale)`. `DIALOG_SHOT` → C16. `DISMISS` → C17. `PICK_DIALOG` → C21 ≠ 0 ? 0x109C : 0x109B. `ACTIVATED` → local path := `find_path_at_node_prop(0x357, local point)`. `KID_HOME` → count 3 → clear 0x8B, state 6. Others 0 | `DIALOG_SHOT`'s high half unsigned | – | – | – |
+| C12 | `808002B0_chmrsboggy` (message) | state, local | `DIALOG_ENDED` → C14 → 1. `DIALOG_CHOICE` → C15. `ARRIVED`: state 2 → 0; `set_progress_flag(0x8B)`, state 3, C19(3, 1), `say(0x109D, 6, position, 0x3E)`, `set_control_lock(main, 2)` → 1. `RESOURCES_*` → C12a, C12b. `DIALOG_CAMERA` → `set_shot_scaled(framing, scale)`. `DIALOG_SHOT` → C16. `DISMISS` → C17. `RESOLVE_DIALOG` → C21 ≠ 0 ? 0x109C : 0x109B. `ACTIVATED` → local path := `find_path_at_node_prop(0x357, local point)`. `KID_HOME` → count 3 → clear 0x8B, state 6. Others 0 | `DIALOG_SHOT`'s high half unsigned | – | – | – |
 | C12a | `808004F4_chmrsboggy` | block 1 | expression none [D: `_suexpression_entrypoint_20` called without its argument; the register holds the actor] → `acquire_expression(1, 0x3E)`, `set_look_limits(60, 20)` [D bits], `set_range(1000)` | `s32` without `return` | – | – | – |
 | C12b | `80800548_chmrsboggy` | block 1 | `release_expression(1)` (no check) | – | – | – | – |
 | C13 | `80800568_chmrsboggy` (talk while walking) | – | `approach_by_form(rules B, texts B, 7)` → a dialog and `role_of_dialog` ≠ 3 → C19(3, 0) | – | – | – | – |
-| C14 | `808005D8_chmrsboggy` (dialog ended) | state, `marker_fixed` | 0x109D → Groggy `play_animation(0xE)`, state 5, C18(0x99, 0x30, None), return. r := `role_of_dialog(texts A, 5)`; r ≠ 3 and ≠ 0 → `set_marker_fixed(false)`, state 8, `reset_activity_radius(true)`, `spawn_collectible(JIGGY 0x1B, position)`, set 0x1CD, clear 0xB8, 0xB9, 0xBA, 0x8B, C18(0xE, 0x31, None), return. Phase ≠ 0 → C17; state 1 | – | – | – | – |
+| C14 | `808005D8_chmrsboggy` (dialog ended) | state, `marker_fixed` | 0x109D → Groggy `play_animation(0xE)`, state 5, C18(0x99, 0x30, None), return. r := `role_of_dialog(texts A, 5)`; r ≠ 3 and ≠ 0 → `set_marker_fixed(false)`, state 8, `clear_activity_radius(actor, true)`, `spawn_collectible(JIGGY 0x1B, position)`, set 0x1CD, clear 0xB8, 0xB9, 0xBA, 0x8B, C18(0xE, 0x31, None), return. Phase ≠ 0 → C17; state 1 | – | – | – | – |
 | C15 | `8080070C_chmrsboggy` | – | 3 − C21 | K&R | – | – | – |
 | C16 | `80800738_chmrsboggy` | phase | F-S5 (frame: C19(2, 1)) | – | – | – | – |
 | C17 | `80800790_chmrsboggy` | phase | F-S1 (`main_leave_pod(0)`) | K&R | – | – | – |
@@ -145,8 +145,8 @@ prop 0x357.
 - C4: the bounce velocity's y written through the spawned jiggy's
   actor (4d bounce entry 9; D8 of the group report).
 - C5: `offers_item` takes `&actor` in the original: the receiver is the
-  actor pointer's address, read by the player code as a marker slot
-  (Q-5c2-7).
+  actor pointer's address, read by the player code as a marker slot; the
+  port passes the own marker (P2-28, Q-5c2-7).
 - C21: the specification records the count returned.
 
 ## 10. Considered and rejected
@@ -161,10 +161,14 @@ prop 0x357.
   the sounds play at the origin unless another TU writes it. (a) keep
   the read of a zero point (recommended: the oracle's behaviour); (b)
   use the local point. Assumed (a); the oracle run on Boggy decides.
+  **Answered (2026-12-12, P1-13):** (a): the read of the zero sound point
+  is reproduced (defined behaviour).
 - **Q-5c2-7** (against 4c `offers_item(…, receiver: MarkerId)`): Boggy
   passes `&actor` (the address of his actor pointer). (a) the receiver
   is the own marker (recommended, if 4c's reading takes a marker);
   (b) 4c's signature takes an `ActorIndex`. Assumed (a).
+  **Answered (2026-12-12, P2-28):** (a): `offers_item`'s receiver is the
+  own marker (4c's block, as (P); wave-4 side: part A's work item).
 - Demand (group report D8, D9): 4d's bounce entry 9 has no planned name
   (`bounce_velocity(actor) -> &mut Vec3`, provisional); `func_800F640C`
   has no planned name in 4c (`item_count(slot, item) -> i32`, provisional;

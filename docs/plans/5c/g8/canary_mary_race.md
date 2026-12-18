@@ -6,6 +6,14 @@
 >   Q-5c8-1 to Q-5c8-12 in §11 here, the group report at the end of this
 >   plan. The declarations of all six units compile in `workers/p5/g5c8`
 >   (`cargo check` clean).
+> - **Answers applied (2026-12-12):** Q-5c8-1 (P1-15), -2 (P1-04), -3
+>   (P1-03: Canary Mary's module constant `DIALOG_CUE`), -4 (P2-06), -5
+>   (P2-34), -6 (P2-31), -7 (P1-17: `set_lifecycle_bit_24`), -8 (P2-25:
+>   `stick_heading_and_strength`), -9 (P1-01: 5a-4's `PAID` imported), -10
+>   (P1-02: `MAP_LOADED`), -11 (P1-13), -12 (P2-09); in the bodies also
+>   P1-03 (0x0E `POD_NODE_REACHED`), P1-17 (`kind_latch_2`), P1-24
+>   (`is_spawned`), P4-01 (`enable_timer`). The scratch crate follows
+>   (`workers/p5/g5c8`). Open: none.
 > - **Cut into units** (188 functions, about 5,977 lines of C; one plan per
 >   unit in this directory):
 >
@@ -122,7 +130,7 @@ time is bt_core's (`func_800D8FF8`). CCL aliases are named in §5.
 | C41 | `func_80802394` (C44) [GGM: `Race::vehicle_pre_draw`] | – | `func_801015D0` | none | – | – | – | – | – |
 | C42 | `func_808023B4` (C44, U2, U3) | w behaviour bit 30 | `subaddiedialog_11(marker, dialog, options \| 4, position, MARY_VOICE)` | none | – | none | – | – | the dialog's answer |
 | C43 | `func_80802400` (C44, U2, U3) | – | `func_800EE7F8`; step in `R::LOOK_POINT_STEPS`: `capod_19(point)` | none | – | none | – | – | – |
-| C44 | `func_80802468` (kind: message) | – | PRE_DRAW: `R::vehicle_pre_draw` → 1; SHOT_STEP: C43(partner) → 3; SHOT_END: partner, the step's dialog: C13(2, 1), C42(0xB); → 4; AFTER_LOOP: C38 → 1; else 0 | none | – | none | – | – | – |
+| C44 | `func_80802468` (kind: message) | – | PRE_DRAW: `R::vehicle_pre_draw` → 1; POD_NODE_REACHED (0x0E): C43(partner) → 3; SHOT_END: partner, the step's dialog: C13(2, 1), C42(0xB); → 4; AFTER_LOOP: C38 → 1; else 0 | none | – | none | – | – | – |
 | C45 | `func_8080256C` (kind: draw) | r sparks, frame flag | `func_801018A4`; flag: `func_800D674C(0x9E2)`, `func_800E2588(2)`, `func_800E2594`, `func_800EFA4C`, per live spark `func_800E2720`, `func_800E2A14` | none | – | none | – | – | – |
 | C46 | `chhandcart_entrypoint_0` (4a's kind table) | – | – | none | – | – | – | the descriptor (5-0 K2) | – |
 | C47 | `chhandcart_entrypoint_1` (`bs/ride.c`, 4d S2 C8) [D: declared void; the float of `func_80101F24` is handed on in the register] | – | `func_80106790`, `func_80101F24` | none | – | none | a marker with an actor | the result as `f32` | – |
@@ -140,8 +148,8 @@ time is bt_core's (`func_800D8FF8`). CCL aliases are named in §5.
 - **The local block** `RaceLocal`: the speed is word 3 (+0xC), for both
   vehicles and both Canary Marys.
 - **Actor fields:** partner +0x3C, target pitch +0x50 and yaw +0x54, the
-  loop sound's source +0x5F, scale; lifecycle bit 19 = rematch (5c-5's
-  `kind_flag_19`, a private view `rematch`); behaviour bit 30 = talking
+  loop sound's source +0x5F, scale; lifecycle bit 19 = rematch (4a's
+  neutral `kind_latch_2`, P1-17, W-3; a private view `rematch`); behaviour bit 30 = talking
   (`kind_behaviour_bit`); activity bit 12 (`frame_flag`) gates the
   sparks; the path follower (+0x7C bits 11..0).
 - **Progress:** the counters of T1 and T2 (Glitter Gulch Mine: 0xA4C,
@@ -233,7 +241,7 @@ here and not in U3.
 | F44 | `func_80802468_chhandcart`, `func_80801BF0_chclockworkmouse` | `vehicle_message::<R>(world, vehicle, Message, argument) -> i32` | hook | C44 | fixed |
 | F45 | `func_8080256C_chhandcart` | `handcart_draw` (draw hook) | hook | C45 | fixed signature |
 | F46 | `chhandcart_entrypoint_0` | `handcart_entry()`, `handcart_info()` | kind | C46 | fixed |
-| F47 | `chhandcart_entrypoint_1` | `hand_cart_pump_time(world, vehicle: MarkerId) -> f32` (4d S2's `MinigameWorld` up-call, R-up) | fn | C47 | fixed |
+| F47 | `chhandcart_entrypoint_1` | `hand_cart_pump_time(world, vehicle: MarkerId) -> f32` (4d S2's `MinigameWorld` up-call, R-up; 4d's name kept, its doc says "the ridden vehicle's animation timer", P2-31) | fn | C47 | fixed |
 
 **F40 in words** (the C has the order): scale 0.425; rematch := the first
 reward collected; phase Idle; pump timer 0. While the ending cutscene
@@ -279,7 +287,7 @@ reward point from the prop 0x201 (rematch) or 0x1F6 near the actor, F39
 |---|---|---|
 | N1 | the module | `canary_mary_race` (mapping) |
 | N2 | the shared state numbers (T21) | `IDLE` 2, `APPROACH` 3, `BOARDING` 4, `COUNTDOWN` 5, `RACING` 6, `PLAYER_WON` 7, `PLAYER_WON_SETTLED` 8, `MARY_WON` 9, `MARY_WON_LANDING` 10, `MARY_WON_WAITING` 11, `MARY_ARRIVING` 12, `MARY_ARRIVED` 13, `LEAVING_RACE` 14, `REPORT` 15, `LEFT_BEHIND` 16, `CUTSCENE` 17, `DEPARTING` 18, `HIDDEN` 19, `WALK_TO_START` 20, `LANDING` 21, `LANDED` 22, `SETTLE` 23, `CAGED` 24, `FREED` 25, `FLY_OUT` 26 |
-| N3 | messages (5c-5 P2-18) | `SHOT_END` 0x0B, `SHOT_STEP` 0x0E, `PRE_DRAW` 0x1F, `AFTER_LOOP` 0x3D; replies 1, 3, 4 as 5c-5 |
+| N3 | messages (P1-03's table) | `SHOT_END` 0x0B, `POD_NODE_REACHED` 0x0E (P, global; not 5c-5's `SHOT_STEP`), `PRE_DRAW` 0x1F, `AFTER_LOOP` 0x3D; replies 1, 3, 4 as 5c-5 |
 | N4 | the race types | `GlitterGulchRace`, `CloudCuckoolandRace` |
 
 ## 9. For the specification and the adapter
@@ -320,10 +328,14 @@ reward point from the prop 0x201 (rematch) or 0x1F6 near the actor, F39
   two originals; U2's). Options: (a) R-param merge over `trait Race`
   (5-0 §6, PORTING_GUIDE §6.7, 5c-5's precedent), the 19 differing CCL
   functions and the 28 differing GGM ones stay per race; (b) merge only the
-  five; (c) no merge. Recommendation (a). Assumed (a).
+  five; (c) no merge. Recommendation (a).
+  **Answered (2026-12-12, P1-15):** (a) the R-param merge over `trait
+  Race`, the differing functions per race; 5-0 N-13 is updated (part A).
 - **Q-5c8-2 (against 5c-5's `dialog_shot`, Q-5c5-1).** The race camera
   is its own helper (§10). Options: (a) separate, as planned; (b) extend
   `dialog_shot` by a track phase and a pod owner. Recommendation (a).
+  **Answered (2026-12-12, P1-04):** (a) the race camera stays a copy of
+  its own; 5c-5's `dialog_shot` widens only by `speaker` and `after`.
 - **Q-5c8-3 (against 5c-5's Q-5c5-4).** Message 0x0D: 5c-5 names it
   provisionally `RELEASE_HELD`. Both Canary Marys receive it from a
   dialog as a camera cue: the argument's low half (1 or 4) picks a node
@@ -331,22 +343,33 @@ reward point from the prop 0x201 (rematch) or 0x1F6 near the actor, F39
   for the cue, `DIALOG_CUE` (argument: cue in the low half); (b) keep
   5c-5's name. Recommendation (a), if 5c-5's use is the same cue; plans
   use `DIALOG_CUE`.
+  **Answered (2026-12-12, P1-03):** 0x0D has no global name: `DIALOG_CUE`
+  is Canary Mary's module constant (`canary_mary::messages::DIALOG_CUE`,
+  declared in `canary_mary.md`; Ssslumber's 0x0D comes from the jiggy,
+  not a dialog), 5c-5's `RELEASE_HELD` stays its own.
 - **Q-5c8-4.** The hand cart's tilt sound (+0x924) is read (C33) and
   never written by any function; with a zeroed block the sound never
   plays. Last event (+0x8F9) and the event values (+0x8FC, +0x900) are
   written and never read (both races). Options: (a) keep the fields (the
   oracle compares the block), `tilt_sound: Option<SourceId>` that stays
   none; (b) drop them. Recommendation (a).
+  **Answered (2026-12-12, P2-06):** (a) the fields stay (the oracle
+  compares the block); `tilt_sound: Option<SourceId>` stays none.
 - **Q-5c8-5 (against the mapping).** Glitter Gulch Mine's Canary Mary is
   `actors::npc::canary_mary`, Cloud Cuckooland's is in
   `canary_mary_race::cloud_cuckooland`. Options: (a) as mapped, the
   shared Canary Mary code in `npc::canary_mary` called from both; (b)
   move CCL's Canary Mary to `npc::canary_mary::cloud_cuckooland`.
   Recommendation (a).
+  **Answered (2026-12-12, P2-34):** (a) as mapped, no move; the mapping's
+  rows stay (wave-4 change: work item W-18 records the no-move).
 - **Q-5c8-6 (against 4d S2's name).** `hand_cart_pump_time` answers the
   ridden vehicle's animation timer, not the pump timer. Options: (a)
   keep 4d's name with a doc line; (b) rename `ridden_vehicle_animation_time`.
   Recommendation (a).
+  **Answered (2026-12-12, P2-31):** (a) 4d's `hand_cart_pump_time` stays
+  with a doc line "the ridden vehicle's animation timer" (wave-4 change:
+  work item W-15).
 
 U2 and U3 raise no further questions. The dodgems (U4 to U6):
 
@@ -356,7 +379,10 @@ U2 and U3 raise no further questions. The dodgems (U4 to U6):
   constructor from kind flags". Options: (a) keep the store through a
   neutral setter (5-0 or 4a names it; DEMAND `set_lifecycle_bit_24`);
   (b) drop it as unread (a change if the framework reads the bit).
-  Recommendation (a). Assumed (a).
+  Recommendation (a).
+  **Answered (2026-12-12, P1-17):** (a) the store stays, through 4a's
+  neutral accessor by position `set_lifecycle_bit_24` (wave-4 change:
+  work item W-3); the controller's view wraps it.
 - **Q-5c8-8 (against 4a g3 F29, `stick_heading_with`).** 4a declares the
   third parameter as a mode passed on to the stick query. The callee
   (`func_80016A74`) takes it as an out-place for the stick's strength
@@ -365,17 +391,24 @@ U2 and U3 raise no further questions. The dodgems (U4 to U6):
   (`-> (i32, f32)`, or `strength: Option<&mut f32>`; this plan assumes
   `stick_heading_and_strength(actor, fallback) -> (i32, f32)` as DEMAND);
   (b) a second function beside F29. Recommendation (a).
+  **Answered (2026-12-12, P2-25):** (a) F29 answers the strength:
+  `stick_heading_and_strength(actor, fallback) -> (i32, f32)` (wave-4
+  change: work item W-7).
 - **Q-5c8-9 (message 0x0A; Q-5c5-4, Q-5b2-1).** 5a-4's coin box sends
   0x0A to the lobby doors (raw, unnamed) when the Van pays: door 0
   opens. 5b-2 names 0x0A provisionally `PROJECTILE_LANDED` for its
   own receivers. Options: (a) message names per sender and receiver pair
   (here `PAID`, the coin box's), as the replies differ by receiver; (b)
   one global name per id. Recommendation (a); planned as `PAID`.
+  **Answered (2026-12-12, P1-01):** 0x0A has no global name; the lobby
+  doors import the sender's module constant, 5a-4's
+  `interactables::coin_box::messages::PAID` (5a-4 declares it).
 - **Q-5c8-10 (0x49; evidence for Q-5c1-18).** The dodgem controller
   spawns its cars and starts the intro on 0x49, and the lobby doors open
   by their flags on it: the map's set-up, as 4a g2's `MAP_LOADED`, not a
-  cutscene's step. Plans use 5c-5's `CUTSCENE_STEP` until Q-5c1-18 is
-  decided. Recommendation: `MAP_LOADED`.
+  cutscene's step. Recommendation: `MAP_LOADED`.
+  **Answered (2026-12-12, P1-02):** `Message::MAP_LOADED` (4a g2 N47);
+  every 0x49 row of this group uses it.
 - **Q-5c8-11.** The car's word 7 (`target`) holds an index converted to
   a float: in multiplayer a light slot (U5 C27), in a dome never written
   (0, the player's car). Two places compare it with a **car** index
@@ -383,7 +416,9 @@ U2 and U3 raise no further questions. The dodgems (U4 to U6):
   retarget timer on a bump with that car): in multiplayer the light slot
   and the car index mix. Options: (a) keep as the original (`target:
   f32`, the float comparisons), documented; (b) split into two fields
-  (changes multiplayer behaviour). Recommendation (a). Assumed (a).
+  (changes multiplayer behaviour). Recommendation (a).
+  **Answered (2026-12-12, P1-13):** (a) reproduced as the original
+  (`target: f32`, the float comparisons), documented.
 - **Q-5c8-12 (O5).** Domains narrowed to what the callers produce, where
   the original reads beside its tables otherwise (the port panics): the
   dodgem mode 0 to 3 (U4 C28's count), car index 0 to 3 (the start
@@ -391,6 +426,9 @@ U2 and U3 raise no further questions. The dodgems (U4 to U6):
   C5's timer), the lobby door's variant 0x32 to 0x34 (U6 C7; a lower one
   wraps in nine bits and picks another model and other flags).
   Recommendation: accept, as Q-5-9 and Q-5c6-8.
+  **Answered (2026-12-12, P2-09):** accepted, each with the O5 statement:
+  the lobby door's variant by the placement evidence (ROM walk, Q-5-9),
+  the others by the callers listed.
 
 ## 12. Checks
 

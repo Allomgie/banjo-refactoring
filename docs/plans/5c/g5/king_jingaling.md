@@ -21,7 +21,7 @@ sound source byte +0x5F (4a g1's one-shot source of the actor);
 behaviour bit 20 "has a blob shadow" and presentation bit 1 "drawn in
 colour" (4a g1 views, §4.2 of 4a's interface); local word 3 (+0x24)
 written with `60 × scale` and read by nothing of the kind. The
-prop: `kind_value` its model part, lifecycle bit 19 (`kind_flag_19`)
+prop: `kind_value` its model part, lifecycle bit 19 (`kind_latch_2`)
 "sounds on". The zombie flag is 0x360 (code literal). The king's
 `DIALOG_SHOT` answer shifts the high half **arithmetically** (as
 maggie's).
@@ -39,7 +39,7 @@ maggie's).
 | C8 | `80800BBC` | phase | F-S5 | – | phase 2 and not | – | – |
 | C10 | `80800C18` | phase | F-S1 | – | – | – | – |
 | C11 | `80800C60` | phase | F-S2 with C7's choice (`dialog_framing`) as framing and position (§0.5²) | no arm for phase 3; the pod's extra fourth argument is not read [D] | phases 0..2 | phase 3 excluded | phase 3 |
-| C12 | `80800CFC` | phase | F-S3 | no arm for phase 3; the switch masks the phase to 16 bits (no effect on 0..511) | phases 0..2 | as C11 | as C11 |
+| C12 | `80800CFC` | phase | F-S3 with `speaker: None` (P1-04) | no arm for phase 3; the switch masks the phase to 16 bits (no effect on 0..511) | phases 0..2 | as C11 | as C11 |
 | C13 | `80800D80` (prop's first update) | bit 19, `kind_value`, state | ending cutscene → bit 19 := true, value 1. Flags 0x3B set and 0x43 clear → value 1. Zombie → `play_animation(2)`, bit 19 false, value 2. Else bit 19 true, value 1 | – | the flag combinations | – | – |
 | C14 | `80800E58` (prop's update) | – | state 1 and bit 19 → three `play_one_shot_at_any(position, sound i, times i)`; box (−280, 0, −250)..(170, 400, 80) scaled and moved to the position; `keep_out_of_box(min, max, 10)` | – | – | – | the results |
 | C15 | `80800F60` (prop's message hook) | – | reply 0 | – | – | – | – |

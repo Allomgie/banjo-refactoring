@@ -20,8 +20,8 @@ doors of 5a-1's library that Terry opens and closes by message, and a
 | C1 | `chdinoboss_entrypoint_1` | – | – | – | the descriptor (§6.1) |
 | C2 | `func_808025E8`; first update | – | the map; the director's step (`_glcutDll_entrypoint_19`); the flag; Terry found (`kit::find`) → `defer_message`; else delete | – | maps 0x112, 0x115, other |
 | C3 | `func_80802684`; update | timer | the countdown (`func_800D9078`) → `defer_message` | – | **[D]** the C passes the countdown more arguments than it takes; the extra ones are not read (O5) |
-| C4 | `func_808026D0`; message hook | `AftermathLocal.shot` | `SHOT_END` 0x1D → `main_release_pod`, the shot 0x25 (flags 0x2820), `shot` 0x25, reply 4; 0x25 → the cutscene restarted with its music kept (`_glcutDll_entrypoint_24`: maps 0x115, 0x113, cutscene 0x33), `shot` -1, reply 2; 4 → the cutscene ends (`_17`), `shot` -1, reply 2; any other shot reply 2; `AFTER_LOOP` → C5 with the argument; `CUTSCENE_STEP` with 0x33: map 0x112 → timer 0.8, `shot` 0x1D, line 0x17FB, the shot 0x1D; map 0x115 → `shot` 4, the shot 4; reply 1 | – | each message, shot and map; others 0 |
-| C5 | `func_80802864`; deferred hook | – | the reward (0x234) at a point (`spawn_at_point`), scale, the director's step, the appear effect (`appear_effect`), delete | – | – |
+| C4 | `func_808026D0`; message hook | `AftermathLocal.shot` | `SHOT_END` 0x1D → `main_release_pod`, the shot 0x25 (flags 0x2820), `shot` 0x25, reply 4; 0x25 → the cutscene restarted with its music kept (`_glcutDll_entrypoint_24`: maps 0x115, 0x113, cutscene 0x33), `shot` -1, reply 2; 4 → the cutscene ends (`_17`), `shot` -1, reply 2; any other shot reply 2; `AFTER_LOOP` → C5 with the argument; `MAP_LOADED` (0x49, P1-02; not `CUTSCENE_STEP`) with 0x33: map 0x112 → timer 0.8, `shot` 0x1D, line 0x17FB, the shot 0x1D; map 0x115 → `shot` 4, the shot 4; reply 1 | – | each message, shot and map; others 0 |
+| C5 | `func_80802864`; deferred hook | – | the reward (0x234) at a point (`spawn_at_point`; the C writes through the result unchecked: `None` panics "terry aftermath: reward spawn failed", a guard never hit, P1-11 as for Q-5b2-12, §9), scale, the director's step, the appear effect (`appear_effect`), delete | – | – |
 | **B** | **arena_bits** | | | | |
 | C6 | `chbigterrysbits_entrypoint_0` | – | – | – | the entry door's descriptor |
 | C7 | `chbigterrysbits_entrypoint_1` | – | – | – | the breakable's descriptor |
@@ -100,6 +100,10 @@ The doors' update and message are 5a-1's (`_chdoor_entrypoint_0`,
 
 - The replay and the flags both ways; C3's countdown with the extra
   arguments ignored.
+- **DEVIATIONS row (P1-11 as for Q-5b2-12):** C5's reward spawn
+  (`dino/boss.c`:1413) panics on `None` where the console writes
+  through null; unreachable while 0x234's descriptor has the standard
+  constructor (`P1-11_CHECKS.md` §1). A guard never hit.
 
 ## 10. Considered and rejected
 
@@ -112,6 +116,8 @@ The doors' update and message are 5a-1's (`_chdoor_entrypoint_0`,
   `bigterrysbits.c` guessed the kinds of the three entry points wrongly;
   the descriptors give 0x461, 0x365, 0x469 (§6.1). Recommendation: the
   mapping's note corrected with the registry's rows.
+  **Answered (2026-12-12, P2-34):** accepted: `bigterrysbits` by the
+  descriptors; the mapping rows move with P4-05 at the porting.
 
 ## 12. Checks
 

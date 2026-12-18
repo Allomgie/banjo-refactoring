@@ -8,7 +8,7 @@ questions).
 Three kinds of Mr. Patch's arena. **§A the arena door** (0x46E): a
 sliding door of 5a-1's library; Conga opens it, Mr. Patch closes it
 when the player arrives and opens it when he is beaten; the flag
-`BEATEN` keeps it open. **§B the balloon bomb** (0x13D): thrown at the
+`MR_PATCH_BEATEN` (P2-27) keeps it open. **§B the balloon bomb** (0x13D): thrown at the
 player's predicted position, spins, falls, bursts on a wall, a shot,
 or when all patches are gone; big ones (thrown late) shake the camera.
 **§C the spotlight** (0x34D): waits for its switch-on flag, flickers,
@@ -23,11 +23,11 @@ No stop, no wrap, no draw unless said.
 |---|---|---|---|---|---|
 | **§A** | | | | | |
 | C1 | `chinflatablebossdoor_entrypoint_0` | – | – | – | the descriptor (§6.1) |
-| C2 | `func_8080000C_chinflatablebossdoor`; first update | state, scale, target class | flag `RETRY`, Banjo-Kazooie in the party, the replay, the parade; parade → animation 1; not retry and replay → 4; retry and in the party → 1; scale × 1.4; target class 0; `make_sliding` (0, 90, 600, `CLOSES \| KEEPS_FLAG \| SOLID_PROP`, `BEATEN`) → move time 4.0, open delay | – | each branch; [D] the open delay's float passed as int bits (§7) |
+| C2 | `func_8080000C_chinflatablebossdoor`; first update | state, scale, target class | flag `RETRY`, Banjo-Kazooie in the party, the replay, the parade; parade → animation 1; not retry and replay → 4; retry and in the party → 1; scale × 1.4; target class 0; `make_sliding` (0, 90, 600, `CLOSES \| KEEPS_FLAG \| SOLID_PROP`, `MR_PATCH_BEATEN` (P2-27)) → move time 4.0, open delay | – | each branch; [D] the open delay's float passed as int bits (§7) |
 | **§B** | | | | | |
 | C3 | `chballoonbomb_entrypoint_0` | – | – | – | the descriptor |
 | C4 | `func_8080000C_chballoonbomb`; first update | block, local velocity, yaw | the main player's position and velocity over the timer (`func_8010D09C`), 250 · t up; the velocity to reach it in the timer; spin sign by chance 0.5, size 300..400 | – | timer > 0 (set by Mr. Patch, `mr_patch.md` C19); chance both ways |
-| C5 | `func_80800118`; update | yaw, scale | `pending_delete` → nothing; flag `ALL_PATCHES_BURST` → C8; else not flag 0x641 and not `func_8008FF18` (Q-5b8-13) → yaw += spin · dt normalised, C7, scale towards 1.4 at 1.5/s | – | flags both ways; scale 1.39 / 1.41 |
+| C5 | `func_80800118`; update | yaw, scale | `pending_delete` → nothing; flag `ALL_PATCHES_BURST` → C8; else not `HOLD_FLAG` (0x641) and not 4b's hold test (`func_8008FF18`; both into 4b's blocks as (P), P2-26, Q-5b8-13) → yaw += spin · dt normalised, C7, scale towards 1.4 at 1.5/s | – | flags both ways; scale 1.39 / 1.41 |
 | C6 | `func_808001F8`; message hook | – | `SHOT` → C8 | – | reply 1 for `SHOT`, else 0 |
 | C7 | `func_80800230`; C5 | local velocity y | velocity y −= 500 · dt; `move_actor` (0x500007); `HIT_WALL` → C8 | – | wall both ways |
 | C8 | `func_80800294`; C5, C6, C7 | `kind_latch` | not latched: C12, the explosion script (`_fxgenlist_2`), the sound; ids 8..0 ≥ 4 → shake at (0, 30, 0.9), rumble (0, 2, 0.15); latch; delete | – | latch both ways; ids 3 / 4; [D] callers pass no actor (§7) |
@@ -148,7 +148,7 @@ functions (the C's own cut; each is an entry, §6.8).
 
 ## 9. For the specification and the adapter
 
-- Stub results: flags `RETRY`, `BEATEN`, `ARRIVED`, `LIGHTS_ON`,
+- Stub results: flags `RETRY`, `MR_PATCH_BEATEN`, `ARRIVED`, `LIGHTS_ON`,
   `DEFLATED`, `ALL_PATCHES_BURST` both ways; the replay, the parade;
   `nearest_of_id` found / none; chance both ways.
 - Bands: brightness 0.9 and 1.0; the balloon's scale 1.4; ids 8..0 at 4.
@@ -170,6 +170,10 @@ functions (the C's own cut; each is an entry, §6.8).
   name both; (b) a local constant by use. Recommendation: (a); planned
   as `balloon_bomb::HOLD_FLAG` (p) and the stand-in's call by its
   address until 4b names it.
+  **Answered (2026-12-12, P2-26):** (a): the balloon's hold flag and
+  test go into 4b's blocks as (P) (wave-4 change, part A's work item);
+  4b's names win at port time; until then `HOLD_FLAG` and the
+  stand-in's call by its address.
 
 ## 12. Checks
 

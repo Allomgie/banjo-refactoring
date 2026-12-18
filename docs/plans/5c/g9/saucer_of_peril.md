@@ -29,12 +29,12 @@ sound's source and mode, the counter latch. Data block 1: 4d L8's
 `SplineFollower` (`new_spline_follower_block`, L8 F28). The local block
 words 4..6: the course point (T12). The actor's `timer` (5-0 T25) is the
 finish's wait; the loop sound's source byte (+0x5F, 4a g1) the engine's;
-lifecycle bit 20 `kind_latch` "the ride is open", bit 19 `kind_flag_19`
-"leaving by a warp"; behaviour bit 30 `kind_behaviour_bit` "a dialog
-runs", bit 29 the course point's smoothing (**Q-5c9-3**), bit 20 set
+lifecycle bit 20 `kind_latch` "the ride is open", bit 19 `kind_latch_2`
+(P1-17) "leaving by a warp"; behaviour bit 30 `kind_behaviour_bit` "a dialog
+runs", bit 29 (`behaviour_bit_29`, P1-17) the course point's smoothing (**Q-5c9-3**), bit 20 (`behaviour_bit_20`) set
 outside the first-person view (**Q-5c9-3**); activity bit 12
 `frame_flag`. The course score is the core block's half-word +0x434
-(T3 `score`, **Q-5c9-5**). The target: `partner` the saucer's marker
+(T3 `score` in `Content::minigames`, **Q-5c9-5**, P2-05). The target: `partner` the saucer's marker
 (written only), the tier in the presentation field (§0.3), `timer` its
 lifetime, local word 3 and words 4..6 written only (**Q-5c9-9**). Stop
 points: C6, C43 (O9). Random draws: C37 (one, stage 1 on map 0x124),
@@ -59,7 +59,7 @@ C42 (one per target of mode 1, drawn before the flag test).
 | C15 | `808009DC` (set the view) | view, animations, bit 20 | only when it changes; from **OFF** to RIDING or BOARDED: `send_interrupt_from(BOARDED_INTERRUPT, marker)`, acquire the body animation (4a g1 `ActorAnimations::acquire` into +0), C25 body start, `push_control_mask(main, 0x71)`, C36. From **FIRST_PERSON** to RIDING or BOARDED: `main_player_send_interrupt(FIRST_PERSON_INTERRUPT)`, `pop_control_mask(main)`, scene collision 0 and 1 on, bit 20 := 1, `set_near_override(main_player_camera, 0)`, body: index 0x486, duration 1, playback 3, start. From **RIDING/BOARDED** to FIRST_PERSON: `push_control_mask(main, 0x60)`, collision off, bit 20 := 0, `main_player_send_interrupt(FIRST_PERSON_INTERRUPT)`, C36, near 75; cabin 0x484, body 0x489, playback 3, start both; to OFF: `main_player_send_interrupt(LEFT_INTERRUPT)`, `pop_control_mask`, C25 body release. Then view := new | the C passes the view as a third argument `send_interrupt_from` does not read [D]; `int` without a return, not read | each pair; the same view | – | – |
 | C16 | `80800C3C` (follow) | course point, rotation, position, bit 29 | `advance`, `sample`; course point := `vector_sample(0)`; rotation := `vector_sample(1)`, y + 180, x negated; `set_position(course point)`; `is_finished` → stage 5: C24(FINISHED), C15(RIDING); else C15(RIDING), C24(NEXT_STAGE), C12; result true. `correct_speed`; bit 29 → position += (course point − position) × 0.3; else position := course point, bit 29 := 1 | – | finished or not; stage 5 or not | – | – |
 | C17 | `80800DAC` (ahead) | data block 1 | p := `progress`; `advance_by(distance)`; `sample`; position, rotation := samples 0, 1; rotation y + 180; `set_progress(p)` | O6: returned (the C's constant 1 is not read); the samples stay as `sample` left them (as the C) | – | – | – |
-| C18 | `80800E48` (result) | T3 score | replay → `record(RECORD)` < score ? RECORD_BEATEN : NO_RECORD. Neither given (`is_collected` JIGGY, PAGE) → score ≥ 500 and ≥ 400 → BOTH; ≥ 400 → PAGE; else NO_REWARD. Only the jiggy open → ≥ 500 ? JIGGY : NO_REWARD. Only the page → ≥ 400 ? PAGE : NO_REWARD. Both given → as the replay | the C's arm "≥ 500 only" under "neither" is unreachable (kept); `is_collected` is called again per test (a read) | scores 399, 400, 499, 500; each given pair | – | the repeated reads |
+| C18 | `80800E48` (result) | T3 score | replay → `record(RECORD)` < score ? RECORD_BEATEN : NO_RECORD. Neither given (`is_spawned` JIGGY, PAGE; `func_800D0A9C`, P1-24) → score ≥ 500 and ≥ 400 → BOTH; ≥ 400 → PAGE; else NO_REWARD. Only the jiggy open → ≥ 500 ? JIGGY : NO_REWARD. Only the page → ≥ 400 ? PAGE : NO_REWARD. Both given → as the replay | the C's arm "≥ 500 only" under "neither" is unreachable (kept); `is_spawned` is called again per test (a read) | scores 399, 400, 499, 500; each given pair | – | the repeated reads |
 | C19 | `80800F98` | – | C18: NO_REWARD, NO_RECORD → `start_track_if_free(0x17)`; others → (0x16) | `int` without a return, not read | each result | – | – |
 | C20 | `80800FF0` (riding) | view | view 1..3 | – | – | – | – |
 | C21 | `80801034` | position | position := (−7800, 1700, −2900) | the C takes the actor as a float array and writes elements 1..3 (the position's words); `int` without a return | – | – | – |
@@ -70,7 +70,7 @@ C42 (one per target of mode 1, drawn before the flag test).
 | C26 | `chflysaucer_entrypoint_0` | – | a := `Actors::of_marker(marker)`; body id ≠ 0 and its index = 0x486 → `set_animation_timer(timer)` | a marker without an actor: the C reads through null [outside the domain] | – | – | – |
 | C27 | `80801568` (state; 61 lines) | state, block, bit 20 of +0x64 | **loop**: leaving 5 → `send_interrupt_with_value(main, HOLD_INTERRUPT, 0.0)`, C25 cabin release; leaving 4 → C9. `play_animation(state)`. Entering **6** → `kind_latch` := 1. **2** → C8(0x9C, 0x4020, None), speed := 0.3, C24(SHOT), C15(BOARDED). **4**: not replay and (jiggy or page open) → flag 0x417 first time ? C22(0x10C5) and `unlock_replay_entry(0x69)` : C22(0x1102); else flag 0x418 first time → C22(0x10E1); else C10, then **the loop again with 5** (C10 already passed through 5). **5** → next event := 0, speed := 0.8, `reset_activity_radius(actor, true)`, `kit_util_entry_0` (D-G4), `set_music(MUSIC)`, C14(C13's node), C24(SHOT), C15(RIDING), C16, `send_interrupt_with_value(main, HOLD_INTERRUPT, −1.0)`, acquire the cabin animation (+2), C25 cabin start | K&R; the second pass is the C's (kept: it builds the course again) | each state; replay; first times | – | – |
 | C28 | `808017D0` (start the ride) | – | s := stage; C27(5); node := `start_shot_nodes[s]` ≠ −1 → `main_enter_pod_with_node_camera(marker, None, node, 0x2C21)`; else C24(AIMING), C15(FIRST_PERSON) | K&R; the stage read before C27 | stages 1..6 | – | – |
-| C29 | `8080185C` (message hook; 222 lines) | block, bit 30 | **`DIALOG_CAMERA`** → `set_shot_scaled(framings[view = OFF ? 0 : 1], scale)`, 1. **`DIALOG_ENDED`** → H1(high, low), 1. **`DIALOG_CHOICE`** → H2, its number or 1. **`DIALOG_STEP`** → H3, 1. **0x56** (nodes 0x1B, 0x1D, 0x66, 0x68, 0x6A, 0x6C) → C15(RIDING), C24(SHOT); 1. **`SHOT_END`** → H4's reply. **0x59**: nodes 0x19, 0x1B, 0x64, 0x6A, 0x6E → `main_release_pod`, C24(AIMING), C15(FIRST_PERSON), 4; else 3. **`AFTER_LOOP`** → C6(argument), 1. **`RELEASE_HELD`** (0x0D): high half 0x18 → C8(0x72, 0x418, the sender's marker), 9 → C8(0x70, 0x418, sender); 1. Others 0 | the halves as `(i16, i16)`; 0x0D's high half unsigned; the sender is `MessageReplies::pointer`'s marker; `main_release_pod` gets no argument (5c-4 chuffy: not read) → `false` | each message | – | – |
+| C29 | `8080185C` (message hook; 222 lines) | block, bit 30 | **`DIALOG_CAMERA`** → `set_shot_scaled(framings[view = OFF ? 0 : 1], scale)`, 1. **`DIALOG_ENDED`** → H1(high, low), 1. **`DIALOG_CHOICE`** → H2, its number or 1. **`DIALOG_STEP`** → H3, 1. **0x56** (nodes 0x1B, 0x1D, 0x66, 0x68, 0x6A, 0x6C) → C15(RIDING), C24(SHOT); 1. **`SHOT_END`** → H4's reply. **`AFTER_LOOP_ALTERNATE`** (0x59, 4a g2, P1-03): nodes 0x19, 0x1B, 0x64, 0x6A, 0x6E → `main_release_pod`, C24(AIMING), C15(FIRST_PERSON), 4; else 3. **`AFTER_LOOP`** → C6(argument), 1. **`messages::DIALOG_CUE`** (0x0D, the saucer's module constant (P), P1-03): high half 0x18 → C8(0x72, 0x418, the sender's marker), 9 → C8(0x70, 0x418, sender); 1. Others 0 | the halves as `(i16, i16)`; 0x0D's high half unsigned; the sender is `MessageReplies::pointer`'s marker; `main_release_pod` gets no argument (5c-4 chuffy: not read) → `false` | each message | – | – |
 | C29a | H1 (dialog ended) | stage, phase, bit 30 | texts 0x10E2..0x10E4 in a replay, 0xCEB, 0x10C5, 0x10C8, 0x10C9, 0x10E5, 0x10E6, 0x1102: nothing; others → C9. **Stage 6**: 0xCEB → answer 1 ? C3(0), `go_to(0x124, 8)` : `leave_replay_entry`; 0x10E2..0x10E4 in a replay → C22(0xCEB, 0x40); 0x10C8, 0x10C9, 0x10E5, 0x10E6 → nothing; others → C12, C24(IDLE). **Else, state 4**: 0x10C5, 0x1102 → C22(page given ? 0x1104 : 0x1103, 1); 0x1103, 0x1104, 0x10E1 → C10. Then bit 30 := 0 | – | stage 6 or not; each text; answers 0, 1 | – | – |
 | C29b | H2 (number) | – | 0x10C5, 0x1103: answer 0 → 500, 1 → 400, others `None`; 0x1104 → 500; 0x10E2..0x10E4 → `record(RECORD)`; others `None` | the record widened | – | – | – |
 | C29c | H3 (step) | – | 0x10C8, 0x10E6 → `spawn_collectible(JIGGY, None, 1, Some(marker))`; 0x10C9, 0x10E5 → (PAGE, Some(reward_point), 1, Some(marker)) | – | – | – | – |
@@ -259,6 +259,8 @@ until 4a's tables name them.
   numbers, `focus_on_marker` instead of the three setters, and a node
   shot whose track may be none (F-S3's `None` is the kind's own marker,
   Q-5c2-1). Kept as heggy does (Q-5c9-7).
+- A second shape of `dialog_shot` for heggy and the saucer (the
+  planner's recommended (a) of Q-5c9-7): not taken by P1-04.
 - One module for both kinds: the mapping has two targets.
 - `bool` for the view or the phase: four and ten values.
 - Dropping the stick's rest point: the block's layout keeps it (zero).
@@ -272,8 +274,10 @@ until 4a's tables name them.
   L2 clock); none is the score. It must outlive the warps between the
   stages. Options: (a) a fourth part, the saucer's, as T3's `score` in
   `Content::minigames` (state; the adapter maps it from the one global);
-  (b) a field of 4d's part beside the warp lock. Recommended (a);
-  assumed (a).
+  (b) a field of 4d's part beside the warp lock. Recommended (a).
+  **Answered (2026-12-12, P2-05):** (a) the saucer's course score is a
+  fourth part in `Content::minigames` (T3 `score`), the adapter maps it
+  from the one global.
 - **Q-5c9-7 (against 5c-5 §0.5, with 5c-4's heggy).** The saucer's
   shot helpers (C7 to C9) follow heggy's shape, not 5c-5's: phase 1
   framed and 2 node shot, the framing by `focus_on_marker` and
@@ -282,22 +286,30 @@ until 4a's tables name them.
   `dialog_shot` for heggy and the saucer (F-S1 fits both as it is; the
   framing as a variant of F-S2; F-S3's track as `Own | None |
   Marker`); (b) each kind keeps its copies. Recommended (a) when 5c-5's
-  helper is widened anyway (Q-5c2-1); assumed (b) now, as heggy.
+  helper is widened anyway (Q-5c2-1).
+  **Answered (2026-12-12, P1-04):** against the planner's conditional
+  (a): (b) stands, the saucer keeps its copies in heggy's shape (5c-5's
+  helper widens only by `speaker` and `after`; §10).
 - **Q-5c9-8 (demand on 4a g3 `kit::util`).** `_subaddieDll_entrypoint_0`
   (C27) is in no plan (5b-6's G3 lists it). Read in the decomp: once per
   marker it sets bit 0 of the marker's word +0x10, keeps the prop flag
   and syncs the rotation. Planned as `kit_util_entry_0(actor)` (neutral);
   the owner names it.
+  **Answered (2026-12-12, P2-24):** `kit_util_entry_0` goes into 4a's
+  block as (P); 4a's name wins where its plan has one (wave-4 change:
+  work item W-6).
 - **Q-5c9-9 (against 5-0 §3.2, local block).** The target's local word
   3 (a float, 1.0e8) and words 4..6 (the spawn's origin) are written
   and read by no function of the TU; none of 5-0's fixed framework reads
   covers them. Kept (the block's layout), not dropped by O10, until 4a
   says whether a framework reader exists.
+  **Answered (2026-12-12, P2-06):** kept as planned (the oracle compares
+  the block's image) until 4a names a reader.
 - Q-5c9-2 (0x0D, 0x56, 0x59), Q-5c9-3 (behaviour bits 20 and 29),
   Q-5c9-4 (D3: `_capod_entrypoint_6` and `_gcdialogcamera_entrypoint_6`
   with the siblings' names): §11 of `balloon_burst.md`.
-- 5a-5's Q-5a5-1 (`is_collected` as "given"): this TU's reading supports
-  it (no new question).
+- 5a-5's Q-5a5-1 (`func_800D0A9C`, now `is_spawned` by P1-24, as
+  "given"): this TU's reading supports it (no new question).
 
 ## 12. Checks
 

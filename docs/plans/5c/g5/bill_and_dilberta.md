@@ -34,7 +34,7 @@ the C, as king jingaling's).
 | C2 | `80800024` (update) | local, state | `update_expression(None)`; point := talk point with `y` := position's; `main_player_push_out_of_cylinder(point, 200, −20, state < 5 ? 120 : 80)`; `frame_flag` → `place_shadow(actor, point, scale)`. State 1: `set_look_pause(1)`, C7, then flag 0x5C → C6(freed texts, 7) else C6(before texts, 2). 2: `is_stopped` → `play_animation(3)`. 3: `timer_within(0.38, 0.8)` false → `set_look_pause(1)`; C8. 4: `is_stopped` → `play_animation(1)`. 5: `is_stopped` → C15(shot 3, variant 1), `start_dialog(marker, 0xF90, 0xE, talk point, 0x3F)`, `play_animation(7)`; then always `play_one_shot_at(position, arrival sound, 0.8)`. 6: C9, C6(reunited texts, 7). 7, 8: C9. Others: nothing | the radius chosen on the state number as `i32` | states 1..8, others | – | the results of C6 |
 | C3 | `8080029C` (first update) | local, block 0, state | talk point := position; `props_of_id(0x152)`'s first → start point := its position, start yaw := its yaw. `ending_cutscene_runs` → `play_animation(8)`, return. Flag 0x83 → `play_animation(6)` | K&R with the actor as a word | prop found or not; the flags | – | – |
 | C4 | `80800340` (draw) | local | `set_standard_draw(actor, list)`; `frame_flag` → talk point := the shared point buffer's point 4 (`model_point(shared_points, 4)`, 4a g1 `BodyState::shared_points`), its `y` := position's | K&R: the C passes only the actor; the list stays in the argument registers (the first statement) [D] | drawn or not | – | – |
-| C5 | `80800398` (message hook) | block 0, state | `SHOT_END`: argument 8 → C14, reply 4; else 3. `DIALOG_ENDED` → C10(dialog high, answer low). `DIALOG_STEP` → C11(dialog high, node low). 0x31 (§0.4, sent by Dilberta in the mine at her arrival) → set flag 0x83, `play_animation(5)`. `AFTER_LOOP` → C12. `DIALOG_CAMERA` → `set_shot_scaled(framing, scale)`, `set_shot_position(talk point)`. `DIALOG_SHOT` → C13(low half, high half arithmetic). `ACTIVATED` → `acquire_expression(1, 0x3F)`, `set_look_limits(60, 20)`, phase := 0. Handled 1, others 0 | K&R; the scale passed as its bits (the callee reads the float) | messages; `DIALOG_SHOT` arguments with bit 31 | as king jingaling's | – |
+| C5 | `80800398` (message hook) | block 0, state | `SHOT_END`: argument 8 → C14, reply 4; else 3. `DIALOG_ENDED` → C10(dialog high, answer low). `DIALOG_STEP` → C11(dialog high, node low). `dilberta::messages::DIALOG_CLOSED` (0x31, §0.4; sent by Dilberta in the mine at her arrival; the sender's module constant, P1-01, P1-03) → set flag 0x83, `play_animation(5)`. `AFTER_LOOP` → C12. `DIALOG_CAMERA` → `set_shot_scaled(framing, scale)`, `set_shot_position(talk point)`. `DIALOG_SHOT` → C13(low half, high half arithmetic). `ACTIVATED` → `acquire_expression(1, 0x3F)`, `set_look_limits(60, 20)`, phase := 0. Handled 1, others 0 | K&R; the scale passed as its bits (the callee reads the float) | messages; `DIALOG_SHOT` arguments with bit 31 | as king jingaling's | – |
 | C6 | `80800540` (approach) | **state** `rules.animation` | `rules.animation` := the argument (before the call: the record is read by the approach); `approach_by_form(actor, talk point, rules, texts)`; none → false. `role_of_dialog(actor, dialog, texts)`: `FIRST` → C15(3, 0); `REPEAT` → C15(3, 1); true | the table passed as a word with its row count [port: a slice] | the three tables | – | the result (no caller reads it) |
 | C7 | `808005F0` | – | `chance(0.2)` → `play_one_shot_at(talk point, idle sound, 0.8)` | K&R | – | the draw is a stub | – |
 | C8 | `80800638` | – | `play_one_shot_at(talk point, talk sound, 0.03)`; `play_one_shot_at(talk point, idle sound, 0.65)` | – | – | – | the results |
@@ -45,17 +45,18 @@ the C, as king jingaling's).
 | C13 | `80800910` | phase | F-S5 with F-S2(shot 2, variant 1) | – | phase 2 and not | – | – |
 | C14 | `80800970` | phase | F-S1 | K&R | – | – | – |
 | C15 | `808009B0` | phase | F-S2 (Bill's framing, the talk point) | no arm for phase 3 (§0.5¹) | phases 0..2 | phase 3 excluded | phase 3 |
-| C16 | `80800A64` | phase | F-S3 | no arm for phase 3 (§0.5¹) | phases 0..2 | as C15 | as C15 |
+| C16 | `80800A64` | phase | F-S3 with `speaker: None` (P1-04) | no arm for phase 3 (§0.5¹) | phases 0..2 | as C15 | as C15 |
 
 **Dilberta in the mine** (`in_mine`, entry 2; `mine_figure`, entry 1).
 Data block 1 the expression. Presentation bit 13 (byte +0x7A bit 5) is
-read unnamed (Q-5c5-3). The path follower's path id (4a g2
+read through 4a's neutral accessor `presentation_bit_13()` and
+Dilberta's private view `already_placed` (P1-17, Q-5c5-3). The path follower's path id (4a g2
 `path_follower_state`'s ten-bit field).
 
 | Id | Original | Reads / writes | Calls, in order | Raw values | Domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|
 | C17 | `chmineprospector_entrypoint_1`, `_2` | – | – | descriptors: `mine_figure` (the empty update, alternative update `follow_path`, standard draw, first update C24, spawn hook; no message hook); `in_mine` (the empty update, alternative update C18, standard draw, on-remove C21, first update C19, spawn hook, message C20) | – | registry rows | – |
-| C18 | `80800AF0` (alternative update: the walk) | state | `update_expression(None)`; `main_player_push_out_of_cylinder(position, 60, 0, 40)`. State 1: `follow_path`; `parameter_passed(0.2)` → `start_dialog(marker, 0xF91, 6, position, 0x32)`; `parameter_passed(0.6)` → `send_to_actor_id(BULLION_BILL, 0x31, 0)`; `at_path_end` → `play_animation(2)`; C22. State 2: C23(mine row). Others nothing | the state read unsigned | states 1, 2, others | – | – |
+| C18 | `80800AF0` (alternative update: the walk) | state | `update_expression(None)`; `main_player_push_out_of_cylinder(position, 60, 0, 40)`. State 1: `follow_path`; `parameter_passed(0.2)` → `start_dialog(marker, 0xF91, 6, position, 0x32)`; `parameter_passed(0.6)` → `send_to_actor_id(BULLION_BILL, messages::DIALOG_CLOSED, 0)` (0x31); `at_path_end` → `play_animation(2)`; C22. State 2: C23(mine row). Others nothing | the state read unsigned | states 1, 2, others | – | – |
 | C19 | `80800BF4` (first update) | state, position | flag 0x5C clear and no ending cutscene → `mark_for_deletion`, return. Flag 0x83 or the ending cutscene → position := the path of the follower's path id (`func_800D7520`) at 0.999 (`spline_path::position`), `play_animation(2)`; else presentation bit 13 → `mark_for_deletion`, return. `set_path_speed(450)` | the path id is the signed ten-bit field | the flags; bit 13 | – | – |
 | C20 | `80800CD4` (message hook) | – | `ACTIVATED` → `acquire_expression(1, 0x32)`, `set_look_limits(60, 20)`, 1; others 0 | – | – | – | – |
 | C21 | `80800E00` (on remove; Bill's too) | – | block 1 present → `release_expression(1)` | declared `s32` without a return [D] | block present or not | – | the result |
@@ -73,12 +74,12 @@ Her `DIALOG_SHOT` answer shifts the high half **logically** (the C casts).
 
 | Id | Original | Reads / writes | Calls, in order | Raw values | Domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|
-| C25 | (descriptor, `chprisonbits_entrypoint_4`: 5d-2's by the mapping) | – | – | update C27, alternative update C28, standard draw, on-remove C29, first update C26, spawn hook, message C30 | – | registry row (Q-5c5-8) | – |
+| C25 | (descriptor, `chprisonbits_entrypoint_4`: moves to `dilberta::in_prison` by P3-03 / P4-05; the mapping row moves at the porting) | – | – | update C27, alternative update C28, standard draw, on-remove C29, first update C26, spawn hook, message C30 | – | registry row | – |
 | C26 | `8080044C` (first update) | block 0, state | `sub_game::start(game, FACE_PLAYER)`; `game.set_view(prison framing)`; `ending_cutscene_runs` → `play_animation(10)`, return. Flag 0x5C and `current_map() == 0xB9` → `mark_for_deletion`, return. C34; exit point := the position of `first_prop_with_id_near_actor(0x127, Some(actor))` (`_gspropctrl_entrypoint_11`) | K&R; the C passes the actor to `start` too (5c-6's signature drops it); no prop: the C hands a null prop to the position call [port: panic, outside the domain] | the flags, the map | – | – |
 | C27 | `80800518` (update) | local `Motion`, block 0, state | `push_players_out_of_actor_column(actor, 0x28, 0x1E)`; block 1 present → `update_expression(None)`. State 3: C31 none and C32 false → `play_animation_randomly(0x1F, 0x11, C35 ? 1.0 : 0.4, Some(2))`. State 2: C35 → speed := 450, `turn_to_player_and_animate((frame_delta × 350) as i32, None)`, `move_actor(0x300105)`, C31. Else: C31 none and C32 false → `play_animation_randomly(0x1F, 7, 0.3, Some(3))`; `turn_and_move(pace target, 420, (frame_delta × 350) as i32, 0x300105)` has `ROUTE_BLOCKED` or `HIT_WALL` and `facing_target(20)` → C34; `is_point_in_circle_xz(position, 100, pace target)` → C34. State 5: C32, `turn_to_player_and_animate(5, Some(6))`. 6: `turn_to_player_and_animate(6, None)`. 7: speed := 350; `turn_towards_and_animate(frame_delta × 350, None, exit point)`; `move_actor(5)`; within 120 of the exit point → `main_release_pod(false)`, `set_input_frozen_of(main_player, false)`, `sub_game::frame_players(game, actor, 3, 1, 0x2000)`, `start_dialog(marker, 0xF18, 0xE, position, 0x32)`, `play_animation(4)`. 4: C23(prison row), `turn_to_player_and_animate(9, None)`. 10: nothing. 8: `turn_towards_and_animate(8.0, None, exit point)`; `facing_target(60)` → target := (exit x, own y, exit z), speed := 300, `turn_and_move(exit point, 300, 6, 0x1005)`, within 100 of the target → `start_path(actor, find_path_at_node_prop(0x127)'s path, speed, true)` (the speed read after the move). Others nothing | **stop points**: the two `(frame_delta × 350) as i32` conversions of state 2 (O9); the moves' selector panics are 4b's (G8). The state read as `u32` | states 2..8, 10, others | – | – |
 | C28 | `8080090C` (alternative update) | block 0 | `follow_path`; `at_path_end` → set flag 0x5C, `sub_game::close(game)`, `mark_for_deletion` | – | – | – | the result of `close` |
 | C29 | `80800970` (on remove) | block 0 | block 1 present → `release_expression(1)`; `sub_game::close(game)` | declared `int` without a return [D] | – | – | the result |
-| C30 | `808009C4` (message hook) | block 0, state | `DIALOG_ENDED` → C33(dialog high, answer low). `CUTSCENE_STEP`: argument 0xC → `sub_game::run_shot(game, actor, 0x11, 0x2820, None)`, `start_dialog(marker, 0xF42, 0x44, position, 0x32)`, `play_animation(9)`, 1; else 0. `RESOURCES_ACQUIRED` → `acquire_expression(1, 0x32)`, `set_look_limits(45, 15)`, `set_head_shares(1, 1)`. `RESOURCES_RELEASED` → `release_expression(1)`. `DIALOG_SHOT` → `sub_game::show_intro(game, actor, low half, high half logical)`'s reply. `DIALOG_CAMERA` → focus := (0, `yaw_to_player`, 0), `set_shot_scaled(prison framing, scale)`, `set_shot_direction(focus)`. Handled 1, others 0 | the release passes the message as an extra argument, not read [D] | messages | – | – |
+| C30 | `808009C4` (message hook) | block 0, state | `DIALOG_ENDED` → C33(dialog high, answer low). `MAP_LOADED`: argument 0xC → `sub_game::run_shot(game, actor, 0x11, 0x2820, None)`, `start_dialog(marker, 0xF42, 0x44, position, 0x32)`, `play_animation(9)`, 1; else 0. `RESOURCES_ACQUIRED` → `acquire_expression(1, 0x32)`, `set_look_limits(45, 15)`, `set_head_shares(1, 1)`. `RESOURCES_RELEASED` → `release_expression(1)`. `DIALOG_SHOT` → `sub_game::show_intro(game, actor, low half, high half logical)`'s reply. `DIALOG_CAMERA` → focus := (0, `yaw_to_player`, 0), `set_shot_scaled(prison framing, scale)`, `set_shot_direction(focus)`. Handled 1, others 0 | the release passes the message as an extra argument, not read [D] | messages | – | – |
 | C31 | `80800BB4` (approach) | block 0 | `approach(actor, position, prison approach)`; a dialog other than 0x1208 → `sub_game::frame_players(game, actor, 4, 0, 0)`; returns the dialog | – | none, 0x1208, other | – | – |
 | C32 | `80800C84` | state | flag 0x514 → `play_animation(7)`, true; else false | K&R | – | – | – |
 | C33 | `80800CC4` (dialog ended) | block 0, state | 0xF18 → `play_animation(8)`, `sub_game::run_shot(game, actor, 0xE, 0x2030, None)`. 0xF42 → `close(game)`, `end_cutscene`. Others (0xF4F among them) → `close(game)`, `play_animation(3)` | K&R; extra arguments to `play_animation` and `close` not read [D]; declared `int` without a return [D]; the answer is not read | dialogs | – | the result |
@@ -114,6 +115,9 @@ pub enum Place { Mine, Prison }
 pub mod bullion_bill::states { /* IDLE 1, STARTING_TALK 2, TALKING 3, ENDING_TALK 4,
     DILBERTA_ARRIVING 5, REUNITED 6, GIVING_JIGGY 7, ENDING 8 */ }
 pub mod dilberta::in_mine::states { /* WALKING_IN 1, ARRIVED 2 */ }
+/// Dilberta to Bill at her arrival (0x31; the sender's module constant,
+/// P1-01, P1-03); Bill imports it.
+pub mod dilberta::messages { pub const DIALOG_CLOSED: Message = Message(0x31); }
 pub mod dilberta::in_prison::states { /* PACING 2, IDLE 3, THANKING 4, DOOR_OPENING 5,
     WATCHING 6, WALKING_OUT 7, LEAVING 8, IN_CUTSCENE 9, ENDING 10 */ }
 ```
@@ -158,9 +162,10 @@ pub mod dilberta::in_prison::states { /* PACING 2, IDLE 3, THANKING 4, DOOR_OPEN
 | F34 | `80800DAC` | `in_prison::pick_pace_target` | ported | C34 | preferred |
 | F35 | `80800DFC` | `in_prison::eager_to_talk -> bool` | ported | C35 | preferred |
 | F36 | `chprisonbits_entrypoint_5` | `in_prison::start_thanks_dialog(world)` | ported | C36 | fixed |
-| – | (`chprisonbits_entrypoint_4`, 5d-2's) | `in_prison::in_prison_info` (no alias here) | provisional, Q-5c5-8 | C25 | preferred |
+| F37 | `chprisonbits_entrypoint_4` | `in_prison::in_prison_info` (with the alias; moved here, P3-03, P4-05: mapping change, part A's work item) | ported | C25 | fixed |
 
-37 originals, 36 items (F23 holds two). Bundles `BullionBillWorld`,
+37 originals, 36 items (F23 holds two); plus F37, the prison getter
+that P3-03 moves into this module (38 with it). Bundles `BullionBillWorld`,
 `DilbertaWorld` over the traits the rows name (4a g1 expression,
 animation, presentation; 4a g3 talk kit, find, player sense; 4b g2
 physics steps and paths; 4c main player; 4d L1 pod, L2 director, L3
@@ -213,6 +218,8 @@ kit's).
   Dilberta uses for the same pod and dialog-camera job): the sub game
   frames the players and keeps its own block; Bill's copy is the
   single-player helper of §0.5. Noted for Q-5c5-1.
+- 5d-2's getter calling `dilberta::in_prison::in_prison_info()`
+  (Q-5c5-8's fallback): the getter moves here (P3-03).
 
 ## 11. Open questions
 
@@ -222,11 +229,20 @@ kit's).
   getter to `dilberta` (a kind's getter goes with its hooks); else 5d-2's
   getter returns `dilberta::in_prison::in_prison_info()`. Both work with
   this plan.
+  **Settled (2026-12-12, P3-03):** answered by 5d-2: the getter moves to
+  `dilberta::in_prison` (the mapping row moves at the porting, P4-05);
+  this plan's F37 carries it.
 - 0x31 is also sent by Dilberta to Bill (C18): added to Q-5c5-4.
+  **Answered (2026-12-12, P1-01):** a module constant of the sender,
+  `dilberta::messages::DIALOG_CLOSED`, imported by Bill (P1-03: 0x31
+  has a meaning per sender).
+- Q-5c5-3 (presentation bit 13, `jolly_roger.md` §11): **Answered
+  (2026-12-12, P1-17):** 4a's neutral accessor `presentation_bit_13()`,
+  read through Dilberta's private view.
 
 ## 12. Checks
 
-- [x] every function has a row and an F id (37)
+- [x] every function has a row and an F id (37; F37 the moved getter, P3-03)
 - [x] stop points: C27 (O9)
 - [x] raw values named (the shifts, K&R calls, the ten-bit path id)
 - [x] no values of initialised data, no quoted C

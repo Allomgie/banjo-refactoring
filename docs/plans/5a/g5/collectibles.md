@@ -18,6 +18,14 @@
 > `workers/p5/g5a5`, without override: the snapshot's
 > `bt-audio/src/engine/sndplayer.rs`, read as NUL bytes earlier the same
 > day, reads correctly now). The group report is this plan's last section.
+> Answers applied (2026-12-12): Q-5a5-1 to Q-5a5-13 (P1-24, P2-01,
+> P2-31, P2-34, P2-26, P3-05, P2-02, P2-10, P3-09, P2-33), P1-03 (the
+> message names), P2-17 (`glowbo::release_to_host`, the jiggy's
+> `travel_step`), P2-25 (`clear_activity_radius`), P4-01
+> (`enable_timer`); `cargo check` of `g5a5`: see `wave5/APPLY_A.md`.
+> Round 2 (2026-12-13): P2-17 settled (APPLY_ROUND2 D6): the owner's
+> name `spawn_collectible_now` (F9) stands; 5b-3 renames its call.
+> Open: none.
 
 ## 1. Summary
 
@@ -45,7 +53,7 @@ flag (`D_8011AF04[cat] + idx − 1`), "spawn flag" `D_8011AF28[cat] + byte − 1
 | C3 | `CF918`, `CFA70` | ROM light table (9 rows) | – | none | -1 none | `CFA70`: K&R, both arguments pass through [D] |
 | C4 | `CF9E4` | ROM light row | `CF918`; `set_light_position`, `set_light_colour`, `set_light_radius` (lighting, `C8D4C`, `C8E84`, `C8F64`) | none | -1 row: reads the row before the table (O9 not: in-bounds bytes of the previous table [A]) | rows −1..8; A: lighting slot |
 | C5 | `CFA90` | r/w flags 0x6A0, 0x379, 0x37A; w `jinjo_families` | `progress_flag`, `set_progress_flag`, `flag_value(first, 5)` (`DA564`), `store_flag_value` (`DA7A8`), rng `save`, `set_seed`, `next_int_in`, `restore` | none | the 5-bit seed | first run vs later; A: `D_8011AB40` family bytes are state (O10 inverse: ROM-initialised) |
-| C6 | `CFBC8` | – | `send_message(0x13, idx)`; C2a → `reset_activity_radius(true)`; C2b → `send_message(0x12, 1)`; C3 ≠ -1 → `send_message(0x55, 1)` | none | – | 4th argument unused |
+| C6 | `CFBC8` | – | `send_message(0x13, idx)`; C2a → `clear_activity_radius(true)` (4a's `kit::util`, P2-25); C2b → `send_message(0x12, 1)`; C3 ≠ -1 → `send_message(0x55, 1)` | none | – | 4th argument unused |
 | C7 | `CFC5C` | r `first_jiggy` | – | none | -1 | slot 0..9 |
 | C8 | `CFC8C`, `D0018`, `D035C` | r records, flags | `progress_flag`; cat 6: `nest_value` (`_chnests_entrypoint_13`, R-up to the content) | none | counts | per world 0..0x1F; cat 6 counts values, not items |
 | C9 | `CFFBC`, `D0820`, `D0894` | ROM ranges | – | none | -1 first of an unknown cat | cats 0..8 and other |
@@ -53,13 +61,13 @@ flag (`D_8011AF04[cat] + idx − 1`), "spawn flag" `D_8011AF28[cat] + byte − 1
 | C11 | `D053C`, `D0594`, `D05E4`, `D0634`, `D0684`, `D0778`, `D07CC` | r/w `movable_jiggies[slot]` | `current_map` (`D053C`); vec3 copy | none | – | cat ≠ 1 or slot -1: nothing / 0; [D] `D0634`'s mask chain |
 | C12 | `D06D4`, `D0CC8`, `D129C`, `D1338`, `D13E8` | records, flags | `progress_flag` (`D1338`) | none | 0x10 cat 5; -1 cat 6/other | families 0..8 |
 | C13 | `D0908`, `D0A80` | ROM flag bases, record bytes | – | none | 0 = none | – |
-| C14 | `D0A9C` | spawn flag | `progress_flag`; `in_cutscene(0x8C or 0x8A)` (L2 C23); `in_replay_mode` | none | 1 without flag | **Q-5a5-1** (5-0's name) |
+| C14 | `D0A9C` | spawn flag | `progress_flag`; `in_cutscene(0x8C or 0x8A)` (L2 C23); `in_replay_mode` | none | 1 without flag | `is_spawned` (P1-24) |
 | C15 | `D0B08`, `D0B38` | spawn flag | `set_progress_flag`, `clear_progress_flag` | none | – | `D0B08`: K&R without arguments [D] |
-| C16 | `D0B68` | collected flag | as C14 | none | -1, 0, 1 | value as it is (5-0) |
+| C16 | `D0B68` | collected flag | as C14 | none | -1, 0, 1 | value as it is (5-0); `collected_state` (P1-24) |
 | C17 | `D0BD4` | collected flag | `set_progress_flag`; cat 1: `set_counter(HUD jiggies, D035C)`; cat 6: `set_counter(HUD notes, D035C)`; cat 0, 1: `broadcast(0xB7, (idx<<16)|cat)` | none | the packed word | – |
 | C18 | `D0C78` | – | cat 1: C15, C17, `!silent` → `start_track(5)` | none | – | other cats: nothing |
 | C19 | `D0CE0` | – | modes 0, 1, 4, 5, 6: `spawn_bounce_as(row 0x1C..0x20)`; 3: out flag, then 2: `spawn` (`func_80108474`) | none | – | other modes return 0 with the actor unset [D]: `None` |
-| C20 | `D0DAC` | `movable_jiggies` (cat 1) | unpack; C19 with the category's actor id; `send_message(0x14)` for cats 0..2, 4, 7; cat 1: C11 store; C6; parent with bit 0 of its +0x18: `set_reply_pointer`, `send_to_marker(parent, 0xD, packed)` | none | packed `(idx<<16)|cat` | – |
+| C20 | `D0DAC` | `movable_jiggies` (cat 1) | unpack; C19 with the category's actor id; `send_message(0x14)` for cats 0..2, 4, 7; cat 1: C11 store; C6; parent with bit 0 of its +0x18: `set_reply_pointer`, `send_to_marker(parent, messages::RELEASE_HELD, packed)` (0xD; G5) | none | packed `(idx<<16)|cat` | – |
 | C21 | `D0F9C` | – | words → floats; C20 | none | integer coordinates | deferred hook |
 | C22 | `D1000`, `D10D4` | spawn flag | C14, C16; C15; C11 `D053C`; with position: C20 / `DeferredCalls::push(C21)`; else stored slot position | none | – | `D10D4` returns the new actor's marker |
 | C23 | `D119C` | – | C16, C14; cat 1: `delete_by_marker`, C11 clear; C15 clear | none | – | – |
@@ -98,10 +106,10 @@ self`). The registry's (this unit):
 
 | Id | Original | Signature | Status |
 |---|---|---|---|
-| F1 | `D0A9C` | `is_collected(c: CollectibleRef) -> bool` | fixed (5-0; Q-5a5-1) |
-| F2 | `D0B68` | `spawned_state(c) -> i32` | fixed (5-0; Q-5a5-1) |
+| F1 | `D0A9C` | `is_spawned(c: CollectibleRef) -> bool` | fixed (P1-24; 5-0's `is_collected` renamed) |
+| F2 | `D0B68` | `collected_state(c) -> i32` | fixed (P1-24; 5-0's `spawned_state` renamed) |
 | F3 | `D0BD4` | `mark_collected(c)` | fixed |
-| F4 | `D0C78` | `collect_jiggy(jiggy: CollectibleRef, silent: bool)` | fixed (Q-5a5-3) |
+| F4 | `D0C78` | `collect_jiggy(jiggy: CollectibleRef, silent: bool)` | fixed (P2-31; 4d L4's row changes: work item W-15) |
 | F5 | `D035C` | `collected_count(category) -> i32` | fixed |
 | F6 | `D0018` | `collected_in_world(category, world: i32) -> i32` | fixed (4d S2) |
 | F7 | `CFC8C` | `located_in_world(category, world: i32) -> i32` | fixed |
@@ -143,7 +151,8 @@ one helper `movable_slot(c) -> Option<usize>`.
 
 ## 8. Names (ids N)
 
-N1 "collected" / "spawned" as 5-0 names F1, F2 (Q-5a5-1). N2 categories
+N1 F1 `is_spawned`, F2 `collected_state`, as the bodies read (P1-24;
+5-0 §5.2 and every plan citing the old names change). N2 categories
 plural (5a-1's `JADE_STATUES`). N3 `notes_before_world` (the index before
 a world's first note nest). N4 `MovableJiggy` (the ten slots). N5 the
 content's family struct is `CollectibleKinds` (`Content::collectibles`),
@@ -177,31 +186,47 @@ Group-wide list (the unit plans add theirs below their own §11).
   `spawned_state` (`D0B68`) are swapped. Planned as 5-0 names them.
   Recommended: `is_spawned` (`D0A9C`) and `collected_state` (`D0B68`),
   applied in the callers' plans (5a-1, 5c-6 stand-ins).
+  **Answered (2026-12-12, P1-24):** renamed `is_spawned` and
+  `collected_state` as this plan reads them; every plan citing the old
+  names changes (F1, F2).
 - **Q-5a5-2 (against 5-0 §5.2, `add_items`).** 5a-1 and 4c g6 call
   `show_item` (`D1824`) and `use_item` (`D1804`). Planned as 5-0 says:
   one `add_items(item, delta)`; the two forms are `add_items(item, 0)`
   and `add_items(item, -1)` (aliases on the method). Recommended: so.
+  **Answered (2026-12-12, P2-01):** one `add_items(item, delta)` with
+  the two forms `add_items(item, 0)` and `add_items(item, -1)` (aliases);
+  the delta stays signed.
 - **Q-5a5-3 (against 4d L4's P4-15 row).** `collect_jiggy` needs the
   third argument (`silent`: no jingle; `gamefix` passes 1, the kinds 0).
   Planned with it. Recommended: so.
+  **Answered (2026-12-12, P2-31):** `collect_jiggy` with `silent` (4d
+  L4's row changes; wave-4 change: work item W-15).
 - **Q-5a5-4 (against 4d L7).** `store_map_collectibles(data: &mut
   Vec<u8>)` and `restore_map_collectibles(data: &[u8]) -> usize` (no map:
   the original reads the current map; the restore returns the bytes it
   read, so the actors' snapshot starts after them). `collect_cube`
   becomes `set_up_cube_collectibles(cube: CubeRef)`. Recommended: so.
+  **Answered (2026-12-12, P2-31):** the store, restore and cube
+  signatures without a map, as planned (wave-4 change: work item W-15).
 - **Q-5a5-5 (to the coordinator, the cut).** `gc/collectDll.c` is planned
   in `bt_game_core::collectibles::map_setup` (its callers are core: 4a g2,
   4d L7; it spawns by actor id, no content type). Recommended: so.
+  **Answered (2026-12-12, P2-34):** accepted: `gc/collectDll.c` in the
+  core (`map_setup`); the mapping row moves (P4-05; work item W-18).
 - **Q-5a5-6 (against 4b-4 cheats).** The item constants (`EGG_ITEMS`,
   `RED_FEATHERS`, `GOLD_FEATHERS`) move to `ItemId`'s home (5-0 §4.3);
   4b-4 names them from there. Recommended: so.
+  **Answered (2026-12-12, P2-26):** as planned: the egg and feather
+  items go to `ItemId`; 4b-4 names them from there (wave-4 change: work
+  item W-8).
 
 In the unit plans: Q-5a5-7 (`jiggy.md`, to 5d-3), Q-5a5-8
 (`map_setup.md`, demand on 4d L4), Q-5a5-9 (`jinjo.md`, dialog
 callbacks), Q-5a5-10 (`nests.md`, the toucher), Q-5a5-11
 (`stop_n_swop.md`, to 5a-1: `IceKey`), Q-5a5-12 (`glowbo.md`,
 `GlowboWorld`'s home), Q-5a5-13 (`honeycomb_energy.md`, the stage F
-edit). The N-15 helper is `pickups.md` D1.
+edit); all answered there (2026-12-12). The N-15 helper is `pickups.md`
+D1.
 
 ## 12. Checks
 
@@ -252,7 +277,9 @@ Vec<u8>)`, Q-5a5-4). O7: none. O8: `pickups` C3, `glowbo` C12,
 (§3). The N-15 helper is `pickups.md` D1 (a `CollectStep` list run in the
 original's order).
 
-- Q-5a5-1 (5-0 §5.2): `D0A9C` reads *spawned*, `D0B68` *collected*: 5-0's names swapped; planned as 5-0's.
+All answered 2026-12-12 (this plan's §11 and the units' §11).
+
+- Q-5a5-1 (5-0 §5.2): `D0A9C` reads *spawned*, `D0B68` *collected*: 5-0's names swapped; renamed `is_spawned`, `collected_state` (P1-24).
 - Q-5a5-2 (5-0 §5.2): `show_item`/`use_item` are `add_items(item, 0 / -1)`.
 - Q-5a5-3 (4d L4, P4-15): `collect_jiggy` needs `silent`.
 - Q-5a5-4 (4d L7): store, restore and cube signatures without a map argument.
@@ -312,6 +339,8 @@ Not checked:
 **Round-1 signatures (5-0 §5.2)**
 - `jiggy::collect::start(world, spawner: ActorIndex, jiggy: CollectibleRef, territory_bit0: bool)`.
 - `GlowboWorld::queue_glowbo_reward(&mut self)`.
+- `glowbo::release_to_host(world, glowbo, point)` (P2-17; Mumbo and
+  Humba, 5c-1).
 - The types T10–T13.
 
 **New `impl Message` names (4a N33).** Wanted where 4a has none:
@@ -321,16 +350,17 @@ Not checked:
 | 0x12 | `COLLECTIBLE_FALLS` |
 | 0x13 | `COLLECTIBLE_NUMBER` |
 | 0x14 | `COLLECTIBLE_SPARKLES` |
-| 0x3D | `COLLECT` |
+| 0x3D | `COLLECT` (the jiggy's module alias of 4a group 2's `AFTER_LOOP`, P1-03) |
 | 0x55 | `COLLECTIBLE_LIGHT` |
 | 0xB7 | `COLLECTIBLE_COLLECTED` |
 | 0x7E | `JINJO_APPEAR` |
 | 0x76 | `REAPPEAR` |
-| 0x18 | `HATCH` |
-| 0x3F | `HIT` |
-| 0x40 | `HIT_HARD` |
+| 0x18 | `HATCH` (the egg's module constant, P1-03) |
+| 0x0D | `collectibles::messages::RELEASE_HELD` (P): C20's send to the jiggy's parent; the registry is the sender, so this module declares it (P1-01 rule 2, P1-03 "mod each"); the name is its one receiver's (5c-5's Ssslumber, which imports it) |
+| 0x3F | 4a group 3's `STRUCK` (was `HIT`, P1-03) |
+| 0x40 | 4a group 3's `SHOT` (was `HIT_HARD`, P1-03) |
 | 0x52 | `DIALOG_CAMERA` |
-| 0x4D | `DISMISS` |
+| 0x4D | `glowbo::messages::DISMISS` (a module constant; `Message::DISMISS` is 4d L9's 0x4F; P1-03) |
 
 **Fixed during this run**
 - `jinjo.md` and `nests.md` now use 4a's existing message names for 0x29, 0x2A, 0x95 and 0x1F. They had asked for new names.

@@ -5,7 +5,7 @@ Read with `mr_patch.md` §0 and `lord_woo_fak_fak.md`.
 ## 1. Summary
 
 Four kinds of Lord Woo Fak Fak's fight. **§A the lure light** (0x45E):
-spawned at a cutscene step, a point light at his lure bone that fades
+spawned on message 0x49 (`MAP_LOADED`, P1-02), a point light at his lure bone that fades
 in (unseen in state 1, fading in state 2, lit in state 3) and hands its
 light to a fader when he is beaten. **§B the bubble** (0x460): blown in
 threes, floats until a wall pops it; touching a player who can be
@@ -25,11 +25,11 @@ No stop, no wrap, no draw unless said.
 | C1 | `changlerboss_entrypoint_1` | – | – | – | the descriptor (§6.1) |
 | C2 | `func_80802844`; first update | timer, presentation 15..14, +0x54 | timer 0.4; shadow mode 2; a new light's handle into +0x54 (Q-5-4) | – | – |
 | C3 | `func_80802888`; update | `visible`, alpha | S 1: not visible; the light's radii (scale × 0.3 × 400, × 1000) and the colour scaled 0.3; S 2: timer; fade (eased 0.4 s from 0.3 to 1); visible; radii and colour by the fade; alpha := fade × 255; done → S 3; S 3: visible, full radii and colour; `_ => {}`; with a light its position | – | **trap point** (fade × 255 to int); each S; light none / some |
-| C4 | `func_80802A90`; message hook | +0x54 | `OWNER_GONE`: with a light, `fade_out_light` (1.0, flags 3, the actor) and its answer into +0x54; fade out and delete; S 4 | – | reply 1, else 0; [D] the duration's float passed as int bits |
+| C4 | `func_80802A90`; message hook | +0x54 | `OWNER_GONE` (global, P1-03): with a light, `fade_out_light` (1.0, flags 3, the actor) and its answer into +0x54; fade out and delete; S 4 | – | reply 1, else 0; [D] the duration's float passed as int bits |
 | **§B** | | | | | |
 | C5 | `changlerbossbubble_entrypoint_0` | – | – | – | the descriptor |
-| C6 | `func_8080000C`; first update | marker +0x1E, local word 7 | the marker's bounds (`func_800EC75C`, answer unused); marker +0x1E cleared (Q-5b8-2); `wobble_period` 0.75 | – | – |
-| C7 | `func_80800054`; update | timer (age), local | age += dt; marker +0x1E cleared; S 1: `move_actor` (0x400007), `HIT_WALL` → C10; S 2: the slot's controller; C11; the buttons (`func_80015E80`): A or B pressed → `presses` + 1 ≥ 10 → `interrupt_player` (`BREAK_FREE`), return; else (`STRUGGLE`); `trap_time` expired → the partner gets `BUBBLE_TIMED_OUT` | – | presses 9 / 10; the timer before / at / after expiry (sent each frame after) |
+| C6 | `func_8080000C`; first update | marker +0x1E, local word 7 | the marker's bounds (`func_800EC75C`, answer unused); marker +0x1E cleared (neutral accessor by position, P1-17; Q-5b8-2); `wobble_period` 0.75 | – | – |
+| C7 | `func_80800054`; update | timer (age), local | age += dt; marker +0x1E cleared; S 1: `move_actor` (0x400007), `HIT_WALL` → C10; S 2: the slot's controller; C11; the buttons (`func_80015E80`): A or B pressed → `presses` + 1 ≥ 10 → `interrupt_player` (`BREAK_FREE`), return; else (`STRUGGLE`); `trap_time` expired → the partner gets `lord_woo_fak_fak::messages::BUBBLE_TIMED_OUT` (P1-01, P1-03) | – | presses 9 / 10; the timer before / at / after expiry (sent each frame after) |
 | C8 | `func_80800194`; C9 | – | the player in a trappable form (mask 0xA01); not locked → true; locked and party mode 3 → true; else false | – | each case |
 | C9 | `func_80800200`; message hook | collidable, state, local, kind value, scale | `OWNER_GONE` → C10; `TOUCHED`: the toucher's marker kind 0 (a player), C8, `send_interrupt_from` (slot, `TRAP`, the bubble) answers 2 → not collidable, S 2, `trap_time` 3, kind value := slot, scale := the player's size × 0.015; else C10 | – | reply 1 for both, else 0; marker kind 0 / other; answer 2 / other |
 | C10 | `func_80800334`; C7, C9 | – | sound; slot 3..4's emitter; a particle with the scale bands and the height y + 1000; the marker deleted | – | **trap point** (y + 1000 to s16) |
@@ -68,10 +68,12 @@ door, flare}.rs` (compiled).
 
 - `lure_light::states` (1..4), `LureLightData`, `light()`.
 - `bubble::states` (1, 2), `bubble::interrupts` (`TRAP` 0x6F,
-  `BREAK_FREE` 0x70, `STRUGGLE` 0x7B: 4c's interrupt ids by use, p),
+  `BREAK_FREE` 0x70, `STRUGGLE` 0x7B: 4c's interrupt ids by use; the
+  names go into 4c's blocks as (P), 4c's names win, P2-28),
   `PRESSES_TO_ESCAPE` 10, `BubbleLocal` = `Motion` and its views,
   `BubbleData` (`trappable`: 4c `TransformationMask`, the code literal
-  0xA01 moved to data only if 4c names it; p).
+  0xA01 moved to data only if 4c names it; into 4c's blocks as (P),
+  P2-28).
 - `flare::FlareLocal` = `Motion`, `ring_angle`, `FlareData`,
   `HOMING_STOP` 1200.
 
@@ -158,6 +160,9 @@ One file per mapping module; the lure light's four functions leave
   number; the plans read do not name them. Options: (a) 4c's names; (b)
   local constants by use. Recommendation: (a); planned as (b)
   (`bubble::interrupts`) until 4c names them.
+  **Answered (2026-12-12, P2-28):** (a): the names go into 4c's blocks
+  as (P) (wave-4 change, part A's work item); 4c's names win at port
+  time; until then `bubble::interrupts` and the mask's constant.
 
 ## 12. Checks
 

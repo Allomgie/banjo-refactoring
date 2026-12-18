@@ -81,10 +81,14 @@ hook). The life force spell's `entrypoint_2` returns its out-parameter
 - **T7 `IntRgb`** is `bt_core::math::color`'s (C18's result with the
   `bool`).
 - Bundles: `MumboPadKindWorld`, `SpellWorld` (+ 4d L5's `MumboMagicWorld`).
-- Messages **added** (Q-5a2-5): 0x0A `MUMBO_CAST`, 0x4B `MUMBO_SPELL`
-  (argument: the pad for three targets), 0x4C `SPELL_DONE`, 0xBB
-  `MUMBO_PAD_FREE` (argument: the pad). Used: `PLAYER_ON`,
-  `PLAYER_NOTICE`, `DIALOG_ENDED`, `SHOT`.
+- Messages (P1-01, P1-03): **module constants**
+  `mumbo_pad::messages::MUMBO_CAST` (0x0A, which has no global name;
+  5d-2's power huts import it, the pad being their sender) and
+  `mumbo_pad::messages::MUMBO_PAD_FREE` (0xBB, argument: the pad; 5d-4's
+  0xBB is its own `WIGWAM_SPELL`); **added** to stage F's `Message`:
+  0x4B `MUMBO_SPELL` (argument: the pad for three targets), 0x4C
+  `SPELL_DONE`. Used: `PLAYER_ON`, `PLAYER_NOTICE`, `DIALOG_ENDED`,
+  `SHOT`.
 - Flags 0x9DE (`MUMBO_SPELL_CAST`) and 0x9DF (`MUMBO_SPELL_DONE`): working
   names of code literals.
 
@@ -177,10 +181,17 @@ F15, F16 ×3, F17), Life Force 6 (F18, F19, F20 ×3, F21), Oxygenate 8
   the magic effect's sprite. Options: (a) keep the name P2-169 fixed with
   this result; (b) rename to `spell_sprite`. Recommendation (a),
   provisional (round-2 callers named the method already).
+  **Answered (2026-12-12, P2-15):** (a): `spell_target` keeps P2-169's
+  name, with a doc line that the value is the effect's sprite.
 - **Q-5a2-8 (L1 demands on stage F).** Accessors for the marker word
   +0x28 bit 13, lifecycle bit 16 (also U8's footwear), presentation bits
   15..14, ids bits 31..21 and activity bits 31..16 (U8's climb base).
   Recommendation: neutral accessors as P3-19 added the others.
+  **Answered (2026-12-12, P1-17):** one neutral accessor per field, named
+  by position in 4a's flag table (stage F's words); this group's kinds
+  keep their private views (`awaiting_target`, `available`, the
+  sunlight spell's bits, the grille's and climb base's views) over them
+  (wave-4 change: work item W-3).
 
 ## 12. Checks
 

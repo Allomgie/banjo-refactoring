@@ -26,7 +26,7 @@ No stop, no wrap, no draw unless said.
 | C3 | `chstatuebossbits_entrypoint_2` | – | – | – | the door's descriptor |
 | C4 | `chstatuebossbits_entrypoint_3` | – | – | – | the top piece's descriptor (`do_nothing`, `func_8010A73C` draw) |
 | **§B** | | | | | |
-| C5 | `func_80800030`; the dart's first update | – | nothing (empty in the C) | – | – (the mapping's module differs, Q-5b8-5) |
+| C5 | `func_80800030`; the dart's first update | – | nothing (empty in the C) | – | – (in `targitzan::dart` by its descriptor; the mapping row moves, P2-34, P4-05; Q-5b8-5) |
 | C6 | `func_80800038`; the dart's update | partner (+0x3C), roll, local | S 1: +0x3C cleared; the framework's contact callback around `move_actor` (0x100005) records what it bumps in +0x3C; roll += 150 · dt; moved into something: the bumped actor (if any) is the shield (id 0x449) → `SHOT` with the dart's marker, its hits ≥ 3 (R-other, Q-5-4) → done; pushed back 100 along the yaw + 180; C8; not collidable; done → S 3, fade out and delete; else S 2, timer 1.4. S 2: timer; the pitch wobble remapped 0..10 with a sign by the frame parity; expired → fade out and delete; `_ => {}` | – | bumped none / shield / other; shield hits 2 / 3; frame parity |
 | C7 | `func_80800224`; the dart's message hook | – | `SHOT` → C8, the dart's marker deleted | – | reply 1, else 0; [D] C8 called without the dart (§7) |
 | C8 | `func_80800270`; C6, C7 | – | two particles at the position with the scale; the impact sound (`func_8010D930`, slot 4) | – | [D] the scale's float passed as int bits |
@@ -34,7 +34,7 @@ No stop, no wrap, no draw unless said.
 | C9 | `func_808002CC`; the shield's first update | local, +0x54 | home := position; the sunk start := position, y − 180; hits 0; `RETRY` → S 1, collidable; else at the sunk start | – | retry both ways |
 | C10 | `func_80800360`; the shield's update | position | S 3: timer; position := the lerp sunk → home (eased over 3 s); expired → S 1, inactive, collidable; S 1, 2 nothing | – | timer 0, 1.5, 3 |
 | C11 | `func_8080040C`; the shield's draw | – | part selectors 1..4: on for the selector of the hit count (0..3); 5 off; standard draw | **Draws** the shield | hits 0..3 |
-| C12 | `func_808004D8`; the shield's message hook | +0x54, home | `SHOT`: hits + 1; C13; ≥ 3 → the dart's point into home with the shield's y, explode (12 pieces), sound; `OPEN`: S 3, active, timer 3; `EXPLODED`: the exploder from the reply pointer, sections 2 off and 5 on | – | reply 1 for the three, else 0; hits 2 / 3 |
+| C12 | `func_808004D8`; the shield's message hook | +0x54, home | `SHOT`: hits + 1; C13; ≥ 3 → the dart's point into home with the shield's y, explode (12 pieces), sound; `door::OPEN`: S 3, active, timer 3; `EXPLODED`: the exploder from the reply pointer, sections 2 off and 5 on | – | reply 1 for the three, else 0; hits 2 / 3 |
 | C13 | `func_80800604`; C12 | – | the dart marker's point; particles there | – | [D] the scale's float passed as int bits |
 | **§D** | | | | | |
 | C14 | `func_8080064C`; the door's first update | state | `RETRY` or the parade → animation 1; `make_sliding` (0, 90, 180, `CLOSES \| SHAKES_WHEN_SHUT`, no flag); move time 2; sound preset 13 | – | each branch |
@@ -130,7 +130,8 @@ kind for the hooks. The empty first update F5 stays an entry of its own
 
 ## 11. Open questions
 
-None of its own; Q-5b8-5 (the mapping's module of `func_80800030`).
+None of its own; Q-5b8-5 (the mapping's module of `func_80800030`),
+answered in `mr_patch.md` §0.5 (P2-34: `targitzan::dart`).
 
 ## 12. Checks
 

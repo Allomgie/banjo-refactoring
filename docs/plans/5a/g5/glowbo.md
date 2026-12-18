@@ -74,6 +74,7 @@ pub trait GlowboWorld {
 | F3 | C13 | `spawn_reward_at_point<W: GlowboKindWorld>(world: &mut W)` (a `DeferredHook<W>`) | ported |
 | F4 | C14 | `spawn_reward_at_player<W: GlowboKindWorld>(world: &mut W)` (a `DeferredHook<W>`) | ported |
 | F5 | C15 | `queue_reward<W: GlowboKindWorld>(world: &mut W)`; `GlowboWorld::queue_glowbo_reward(&mut self)` (fixed: 5-0, 4d T2) | ported |
+| F6 | – (NEW, P2-17) | `pub fn release_to_host<W: GlowboKindWorld>(world: &mut W, glowbo: ActorIndex, point: &Vec3)`: the host's writes of a paid Glowbo: `GlowboMotion::target` := point, the `released` bit (+0x74 bit 30) and `ends_at_host` (+0x64 bit 19), in the order of the hosts' C (Mumbo, Humba: 5c-1 D10) | NEW; fixed (P2-17) |
 
 `GlowboKindWorld`: K3 bundle (`ActorWorld + LocalsWorld + ContentWorld
 + CollectWorld + ProgressWorld + PlayerWorld + LightingWorld +
@@ -91,8 +92,8 @@ paid kinds' two descriptors share hooks (as `pickups`).
 ## 8. Names (ids N)
 
 N1 `paid_glowbo`, `paid_mega_glowbo` (the core's item mapping names
-them), `reward_glowbo`. N2 message 0x4D `DISMISS` (demand on `impl
-Message`, if 4a has none). N3 `queue_glowbo_reward` (5-0).
+them), `reward_glowbo`. N2 message 0x4D: the module constant `glowbo::messages::DISMISS`
+(P1-03: not `Message::DISMISS`, which is 4d L9's 0x4F). N3 `queue_glowbo_reward` (5-0).
 
 ## 9. For the specification and the adapter
 
@@ -111,6 +112,8 @@ the paid and the reward Glowbo — rejected: different hooks.
   is declared in `bt_game_core::collectibles` (the caller 4d T2 is core;
   R-up), `fn queue_glowbo_reward(&mut self)` without result; the content
   callers call `glowbo::queue_reward(world)` directly. Recommended: so.
+  **Answered (2026-12-12, P2-31):** as planned: `GlowboWorld` in
+  `bt_game_core::collectibles` (wave-4 change: work item W-15).
 
 ## 12. Checks
 

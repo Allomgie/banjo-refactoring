@@ -53,14 +53,14 @@ now: `FADING_OUT`: a ROM triple (`D_80804EB4`) with the colour's channel
 state below `FADING_OUT`: slot `Collected` → C1(`burst_assets[colour]`),
 slot `Free`, delete; `Taken` → slot `Free`, delete.
 
-**F8 (lobby door message):** `CUTSCENE_STEP` (0x49, Q-5c8-10): flag
+**F8 (lobby door message):** `MAP_LOADED` (0x49, Q-5c8-10, P1-02): flag
 0xA5, flag 0xA8 + index set and flag 0xAB + index clear →
 `start_animation(RISING)`, `main_enter_pod_with_node_camera(own marker,
 none, index × 2 + 3, 0x2010)`, set flag 0xAB + index, index 0 to 2:
 `unlock_replay_entry(0x64 + index)`. Then (any state) index 2, flag 0xB0
 set and the dodgem jiggy (0x16, 1) not collected → `spawn_collectible`
 (jiggy, no position, mode 1, no parent), the pod with node camera (own
-marker, none, 1, 0x10). → 1. `PAID` (0x0A, Q-5c8-9) at door 0: set flag
+marker, none, 1, 0x10). → 1. `interactables::coin_box::messages::PAID` (0x0A, 5a-4's module constant, imported; Q-5c8-9, P1-01) at door 0: set flag
 0xAB, `start_animation(RISING)`, the pod (node 3, 0x2010),
 `unlock_replay_entry(0x64)` (this order) → 1.
 
@@ -132,7 +132,7 @@ rows by their aliases (U4 T6).
 |---|---|---|
 | N1 | modules | `dodgems::target_light`, `dodgems::lobby_doors`, `dodgems::dome_doors` (mapping) |
 | N5 | lobby flags | `LOBBY_PAID` 0xA5 (5a-4's coin box), `MAY_OPEN` 0xA8 (+ index), `OPEN` 0xAB (+ index) |
-| N6 | messages | `PAID` 0x0A (provisional, Q-5c8-9), `CUTSCENE_STEP` 0x49 |
+| N6 | messages | `PAID` 0x0A (5a-4's `interactables::coin_box` declares it as its module constant; the lobby doors import it, Q-5c8-9, P1-01), `MAP_LOADED` 0x49 (4a g2, P1-02) |
 | N7 | dome doors | `FIRST_DOOR` 0x39E, `SECOND_DOOR` 0x39F, `POWERED` 0xEC |
 
 ## 9. For the specification and the adapter
@@ -141,6 +141,9 @@ rows by their aliases (U4 T6).
   0 for none.
 - C7 stores the variant less 0x32 in its nine bits: the specification
   wraps (only 0x32 to 0x34 occur).
+- O5 (Q-5c8-12, P2-09): the variant is data-driven, so its domain 0x32
+  to 0x34 rests on the placement evidence (the ROM walk of the lobby
+  doors' placements, Q-5-9), not on callers; outside it the port panics.
 - C9 has no "else" arm for the closed and open states; the rise passes
   275 by up to one frame's step, then stops at that height.
 

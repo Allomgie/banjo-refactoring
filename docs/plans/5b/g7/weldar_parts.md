@@ -51,15 +51,15 @@ No stop, no wrap, no draw unless said. The block accessor
 | **C** | **fuse boxes** | | | | |
 | C16 | `chweldarbossfusebox_entrypoint_0`, `_1`, `_2` | – | – | – | the three descriptors |
 | C17 | `func_80800024`; box A first update | position | map layer 2 := defeated; the position (a code point); the marker's place; `kit::fade` 14; defeated → delete | – | flag both ways |
-| C18 | `func_80800098`; box A message | – | `BLOW`: the exploder 400 behind (option 11), `CAST` to 0x33D; `EXPLODED` → C19 | – | reply 1; others 0 |
+| C18 | `func_80800098`; box A message | – | `weldar::messages::BLOW`: the exploder 400 behind (option 11), 5a-2's `mumbo_pad::messages::MUMBO_CAST` (0x0A, the meaning the cable spark reads; P1-01) to the cable spark 0x33D (5d-2's `CABLE_SPARK`); `EXPLODED` → C19 | – | reply 1; others 0 |
 | C19 | `func_80800140`; C18 | – | the reply pointer's exploder: speeds 1800, 2000; `_7` −1400, −1200; pieces 2 scale 1.5; the sound; map layer 2 on | – | [D] `int` without `return` (O6: none); the floats passed as bit patterns |
 | C20 | `func_808001BC`; box B first update | position, local point | map layer 4 := defeated; the position (code point); the marker's place; `kit::fade` 14; defeated → delete, return; the marker (0x320, 0x35) → its point into the local block | – | marker found or not |
-| C21 | `func_80800268`; box B message | ids +0x6C count | `BLOW`: count + 1 = 2 → the exploder (option 11), `FUSES_OUT` to Weldar (0x465), `DISMISS` to 0x3B3, C23; `EXPLODED` → C22 | – | reply 1; others 0; counts 0, 1 and past 2 |
+| C21 | `func_80800268`; box B message | ids +0x6C count | `weldar::messages::BLOW`: count + 1 = 2 → the exploder (option 11), `weldar::messages::FUSES_OUT` to Weldar (0x465), `DISMISS` to 0x3B3, C23; `EXPLODED` → C22 | – | reply 1; others 0; counts 0, 1 and past 2 |
 | C22 | `func_8080032C`; C21 | – | pieces 2 scale 1.5; the sound; map layer 4 on | – | – |
 | C23 | `func_80800384`; C21 | – | the particle line from the local point up 400, back 100 | – | [D] `int` without `return` (O6: none) |
 | C24 | `func_808003F8`; falling fuse first update | timer | defeated → delete; else the timer 0 (variant 50) or 0.5, the path speed 750 / 700 | – | variant 50 and other |
-| C25 | `func_8080049C`; falling fuse alternative update | timer, light (local word 4) | the timer's countdown expired: once the light (ROM radii), its position 200 along z, the colour by parity; `follow_path`; C27; the loop sound; the path's end → light freed, `BLOW` to 0x3AE, delete | – | each |
-| C26 | `func_808005C0`; falling fuse message | – | `START_FALLING` (0x0A) → `set_active(true)` | – | reply 1; others 0 |
+| C25 | `func_8080049C`; falling fuse alternative update | timer, light (local word 4) | the timer's countdown expired: once the light (ROM radii), its position 200 along z, the colour by parity; `follow_path`; C27; the loop sound; the path's end → light freed, `weldar::messages::BLOW` to 0x3AE, delete | – | each |
+| C26 | `func_808005C0`; falling fuse message | – | `weldar::messages::START_FALLING` (0x0A, P1-01) → `set_active(true)` | – | reply 1; others 0 |
 | C27 | `func_808005F8`; C25 | – | on three frames of four (`frame_counter` masked 3 non-zero) the sparks | – | [D] `int` without `return` (O6: none); the scale passed as a bit pattern |
 | **D** | **doors** | | | | |
 | C28 | `chweldarbossdoors_entrypoint_0`, `_1` | – | – | – | the two descriptors |
@@ -82,7 +82,7 @@ Exceptions: O6 at C11, C12, C15, C19, C23, C27. No O7 exception.
 |---|---|---|
 | torch light block 0 (0x10) | game state | `TorchLight` (T1) |
 | fireball local words 0..7 | game state | `Motion` with O3 views: `target` (words 0..2), `velocity` (4..6), `light` (7) (5b-3's pattern) |
-| `B_808004E0` (fireball, `.bss`, never written) | game state | `FALLBACK_POINT: Vec3 = Vec3::ZERO` (Q-5b7-5) |
+| `B_808004E0` (fireball, `.bss`, never written) | game state | `FALLBACK_POINT: Vec3 = Vec3::ZERO` with `doc(alias = "B_808004E0")` (P2-06; Q-5b7-5) |
 | box B local words 0..2 | game state | `FuseBoxLocal { spark_point }` (R-local) |
 | falling fuse local word 4 | game state | `FallingFuseLocal { light: Option<LightId> }` (R-local) |
 | the doors' block | game state | 5a-1's door block (the library's) |
@@ -178,8 +178,8 @@ fuse_box, doors, head}.rs` (compiled).
 | entry door 0x431 | 5a-1's `door::update` | `follow_path` | `set_standard_draw` | – | – | F35 | std | 5a-1's `door::on_message` | 5a-1's door block |
 | head 0x146 | F38 | `follow_path` | `set_standard_draw` | – | – | F37 | std | F39 | `Head` |
 
-The falling fuse runs only once active (its alternative update; `CAST`
-activates it). The torch light has no on-remove: when it is deleted its
+The falling fuse runs only once active (its alternative update;
+`weldar::messages::START_FALLING` activates it). The torch light has no on-remove: when it is deleted its
 point light stays allocated, as in the C (§9).
 
 ### 6.2 Files
@@ -197,7 +197,7 @@ mapping's modules. None of the originals exceeds 40 lines; no split.
 | `DIALOG_CAMERA` | the dialog camera's framing (`_gcdialogcamera_3`) with the ROM view and the head's scale | 1 |
 | `PLAYER_NOTICE` | `kit::talk` 11: the line 0x1360 (options 0xE, speaker 0xB5) | 1 |
 | `SHOT_END` | 0x48 → the line 0x1384, 4 | 3 otherwise |
-| `AFTER_LOOP` | the shock pad (0x210) at the pad point with the pad's yaw (`spawn_at_point`), its scale; `kind_latch` → the appear effect (0x22, 1, 1.0) | 1 |
+| `AFTER_LOOP` | the shock pad (0x210) at the pad point with the pad's yaw (`spawn_at_point`; the C writes through the result unchecked: `None` panics "weldar head: shock pad spawn failed", a guard never hit, P1-11 as for Q-5b2-12, §9), its scale; `kind_latch` → the appear effect (0x22, 1, 1.0) | 1 |
 
 ## 7. Idioms
 
@@ -233,6 +233,10 @@ mapping's modules. None of the originals exceeds 40 lines; no split.
   C27 pass floats as integer bit patterns (the port passes the floats
   1800, 2000, −1400, −1200, 1.0 these encode); C4 passes C7 two words
   it does not read.
+- **DEVIATIONS row (P1-11 as for Q-5b2-12):** the head's shock pad
+  spawn (`weldarhead.c`:114) panics on `None` where the console writes
+  through null; unreachable while 0x210's descriptor has the standard
+  constructor (`P1-11_CHECKS.md` §1). A guard never hit.
 
 ## 10. Considered and rejected
 
@@ -255,10 +259,23 @@ mapping's modules. None of the originals exceeds 40 lines; no split.
   is its descriptor's (the mapping inferred it). Recommendation: the
   mapping's notes corrected; 0x33D and 0x3B3 named by their owners;
   planned with the ids as constants.
+  **Answered (2026-12-12, P2-34):** accepted: the fuse box ids are
+  corrected in the mapping (P4-05); 0x33D and 0x3B3 are named by their
+  owners (P4-04): 0x33D is 5d-2's `CABLE_SPARK` (`power_huts.md` N2);
+  0x3B3's owner is not yet known, its constant stays this plan's until
+  the owner names it.
+  **Answered (2026-12-13, D7):** the owner is found: actor 0x3B3 is the
+  big fan of `ch/factory/prop.c` (`chfactoryprop_entrypoint_1`, read
+  from its descriptor in the fork), 5d-1's `big_fan_entry`
+  (`lamps.md` C11, F11; `grunty_industries::fans`). Fuse box B's
+  `DISMISS` goes to the big fan; the id constant takes 5d-1's name at
+  port time (P4-04).
 - **Q-5b7-9 (O14). The head's idle talk is initialised data the code
   writes** (the text of the row, every frame in S 1). Planned as content
   state loaded from the ROM (`HeadContent::idle_talk`), as 5-0's K6
   allows for tables the code changes. Recommendation: accept.
+  **Answered (2026-12-12, P2-05):** accepted: content state loaded from
+  the ROM (`HeadContent::idle_talk`, K6).
 
 ## 12. Checks
 

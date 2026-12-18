@@ -23,7 +23,7 @@ The **phlegm spitter** (0x3A0) is the baby in the nest: it talks once
 | C2 | `chphlegm_entrypoint_1` | – | – | – | the blob's descriptor |
 | C3 | `func_80800024`; ball first update | `target_pitch`, `target_yaw`, bit 20 | two random spins (`chance`, the C's order); collidable; bit 20 cleared | **Draws** as the C | – |
 | C4 | `func_808000C4`; ball update | `Motion`, rotation, bits 19, 20, S | S 1: `move_actor(BALL_STEPS)`; result bits 0x08 or 0x20 → C10, S 2; else the spin (frame time, `normalize_degrees`), C11's puff; out of range (`length` of the position) without bit 19 → delete; S 2: the fade, `defer_message` | – | S 1, 2; each result bit |
-| C5 | `func_8080026C`; ball message | – | `AFTER_LOOP`: scale; from the spitter (bit 20) → the blob spawned (`spawn_at_actor`), collidable, C10, delete; `SHOT` → C10, delete; `ACTIVATED` → the model set again | – | each; replies as the C |
+| C5 | `func_8080026C`; ball message | – | `AFTER_LOOP`: scale; from the spitter (bit 20) → the blob spawned (`spawn_at_actor`; unchecked by the C, which scales the result at once: `None` panics "phlegm ball: blob spawn failed", P1-11, §9), collidable, C10, delete; `SHOT` → C10, delete; `ACTIVATED` → the model set again | – | each; replies as the C |
 | C6 | `func_80800354`; blob first update | yaw | the yaw to the player plus a random offset | **Draws** one | – |
 | C7 | `func_808003B4`; blob update | S, yaw, `Motion.speed`, position | S 1: the animation's end → uncollidable, S 2; S 2: driven → `kit::joy` (`_9`); else the yaw to the player, `turn_yaw`; flag 0 → stop; at most four active blobs (`kit::find` `_4`) and the chase test (`kit::chase` `_1`); the speed by the curve (`evaluate`) of the animation's time; the step (`add_assign_xz_direction`) and the floor ray (`segment_hit`) | – | S 1, 2; driven and not; 0..4 blobs |
 | C8 | `func_808005E4`; blob message | – | `SHOT`: the attacker by ids bits 20..9 (`kit::find` `_9`), `model_centre`, the deferred drop (`_chbaddiesetup_entrypoint_5`), C10, the exploder (`_chexploder_entrypoint_4`); `EXPLODED`: the reply pointer's exploder (`_9`, `_10`), fade | – | each; others 0 |
@@ -35,7 +35,7 @@ The **phlegm spitter** (0x3A0) is the baby in the nest: it talks once
 | C13 | `func_80800848`; first update | – | – | – | empty |
 | C14 | `func_80800850`; update | `SpitterLocal.target`, timer, S | the player's position (`player_sense_position`); no screen effect; S 1: the main player on the floor and within the distance → flags 0x1A6 / 0x170 set once, the line 0x1800 or 0x17FF (`kit::talk`), S 2; S 2: noticeable → `defer_message`, S 3; S 3: the countdown (random) → S 2 | **Draws** one per volley | S 1..3; each flag both ways |
 | C15 | `func_808009DC`; spitter message | – | `AFTER_LOOP` → C16; `DIALOG_ENDED`, `ACTIVATED` → `start_animation` | – | each; others 0 |
-| C16 | `func_80800A58`; C15 | – | the ball (0x398) spawned at the spitter towards the main player's position (`set_length` 3500), random scale, its bit 20 set | **Draws** one | – |
+| C16 | `func_80800A58`; C15 | – | the ball (0x398) spawned at the spitter (unchecked by the C: `None` panics, P1-11, §9) towards the main player's position (`set_length` 3500), random scale, its bit 20 set | **Draws** one | – |
 
 Exceptions: O6 at C11. No O7 exception.
 
@@ -104,6 +104,12 @@ Declarations: `workers/p5/g5b6/src/terry/{phlegm, phlegm_spitter}.rs`
 
 - C4's result bits from the stubbed `move_actor`: 0, 0x08, 0x20, both.
 - C7 with 3 and 4 blobs present; driven and not.
+- **DEVIATIONS row (P1-11 as for Q-5b2-12):** C16's goo ball spawn
+  (`phlegm.c`:348) panics on `None` ("phlegm spitter: goo ball spawn
+  failed") where the console writes through null; unreachable while
+  0x398's descriptor has the standard constructor (`P1-11_CHECKS.md`
+  §1). A guard never hit. The same for C5's blob spawn (`phlegm.c`:141,
+  "phlegm ball: blob spawn failed"): a guard never hit.
 
 ## 10. Considered and rejected
 
@@ -116,6 +122,8 @@ Declarations: `workers/p5/g5b6/src/terry/{phlegm, phlegm_spitter}.rs`
   30 of the other blobs and bit 29 of its own (`kit::chase` reads the
   same pair: "a chaser has bit 30 and not bit 29"). Planned through
   `kit::chase`'s and `kit::joy`'s views; no own view.
+  **Settled (2026-12-12, P3-13):** no decision asked; the blob's bits go
+  through `kit::chase`'s and `kit::joy`'s views, as planned.
 
 ## 12. Checks
 

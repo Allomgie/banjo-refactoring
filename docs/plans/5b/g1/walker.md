@@ -33,6 +33,20 @@
 >   walker's and the flyer's masks test bit 0x4 (the planner's reading;
 >   APPLY_DECISIONS #22). Open: none of
 >   the catalog's. `cargo check` clean (`workers/p5/g5b1`).
+> - **Answers applied (2026-12-12):** wave 5's catalog
+>   (`wave5/QUESTIONS_W5.md`): P2-18 (Q-5b4-4, `flyers_minions.md` T3);
+>   P1-03's rows for this group's messages (0x01, 0x02 and 0x4D module
+>   constants `ai::walker::messages::{WOKEN, LEFT_BEHIND, FELL_OUT}`, as
+>   5b-2..5b-4 already import them; the others as this plan names them);
+>   P4-09's line at each place of messages 1 and 2. Open: the names of
+>   messages 1 and 2 (settled with 6-3, P4-09).
+> - **Wave-4 answers applied (2026-12-13, round 2):** §E and §E2 of
+>   `wave4/QUESTIONS_W4_W5.md` and the 2026-11-18 entries (P1-17,
+>   P2-158, P2-160, P3-19, P3-20) under Q-5b1-1, -2, -4, -6, -8, -9,
+>   -14, -17..-21; T14 names L9's `IceChunksRef`. §E leaves Q-5b1-3,
+>   -5, -7, -10..-13, -15, -16 to the plan check (unanswered).
+> - **Block type by actor id (2026-12-13, round 2's D7):** kind 0x112
+>   is the warrior; its block type is `Walker` (`walkers.md` §3).
 > - **Read in full:** the two briefs, `planner_brief.md`, 5-0's
 >   `INTERFACE.md`, `QUESTIONS_W4_W5.md`; the mapping entries of the 20 TU
 >   parts; the C of all 169 functions (the 20 TUs whole, the data
@@ -181,6 +195,9 @@ is listed.
   and its hooks stand in a descriptor as `walker::update::<W>`. (b) is a
   new method of 5-0's T1, so it is 5-0's to decide. Recommended: (b); it
   serves the switch and the door library alike. Assumed: (a).
+  **Answered (2026-11-16, W4 §E):** the static form (a) stays; if unit K0
+  shows the turbofish as a real burden, the way out is a small typed
+  handle (`Walker::<S>::of(actor)`), not `dyn Any`.
 - **Q-5b1-2 (against 5-0's R-view and 4b's `subsystems::physics`). The
   move steps read the local block of whatever kind.** `func_8010B990`
   (42 TUs of wave 5) runs up to six steps that read the speed at +0x24
@@ -199,6 +216,9 @@ is listed.
   move; this group's 0x4D handlers do not write it: §6.4, `flyer.md`
   §6), names +0x34 `vertical`, and 5-0's R-motion makes `Motion` the
   local block of every kind that snaps to the floor.
+  **Answered (2026-11-18, P2-158, P2-160):** (a), as the line above
+  applies it (§E left it to the plan check; the 2026-11-18 answer
+  settled it).
 - **Q-5b1-3 (against 5-0 §5.2, F3's row). `walker::start` and
   `flyer::start` always answer 1** ("`true` the first time" is not what
   the C does); four members test the result. Options: (a) `-> bool`,
@@ -213,6 +233,9 @@ is listed.
   `bt_game_core::actors::framework` (re-exported by
   `bt_game_content::kind`); `block_part` and `block_part_mut` go there
   with them.
+  **Answered (2026-11-18, P1-17):** added, in
+  `bt_game_core::actors::framework` as the line above says (§E's D1
+  recommendation "add").
 - **Q-5b1-5 (against 4a §4.2 and stage F). Presentation bit 5** is
   "overlay residency" in 4a's table; `set_leash` and the warrior decide
   on it together with the placement value (set: the leash is the
@@ -223,6 +246,9 @@ is listed.
   with three meanings in three members of this group alone. Recommended:
   one neutral view of the framework (`kind_latch`) and a named private
   view per kind, stated in 5-0's table for all groups. Assumed: so.
+  **Answered (2026-11-18, P3-19):** as recommended (§E, Q-5c6-7 (a)): one
+  neutral accessor per storage field, lifecycle bit 20 is `kind_latch`;
+  each kind wraps it in a private view named by meaning.
 - **Q-5b1-7. Provisional names** (the author or the owner renames):
   `alert`, `burning`, `suspended` (probably "frozen in an ice block":
   the freeze is the one caller that would hold an enemy), `AI_DRIVEN`,
@@ -242,11 +268,19 @@ is listed.
   rows, else (b). Assumed: `IceChunksRef { list, count }` declared in
   `walker::params` and carried by a variant of `ReplyRef`; the adapter
   maps the list to the address of the original's table.
+  **Answered (2026-11-18, P3-20):** (a): stage F adds
+  `ReplyRef::IceChunks(IceChunksRef)`; the type is 4d L9's
+  (`subsystems::combat::freeze`, `freeze_chunks.md`); this group's
+  `IceChunksRef` is a stand-in until L9 is ported (T14).
 - **Q-5b1-9 (O5, with Q-5-9). Narrowed domains:** `WalkerCue` and
   `FlyerCue` as enums (every caller in the game passes a literal 0 to 6,
   or 0 to 3); `WalkerKind` 0 to 8 and `FlyerKind` 0 to 4 (the only
   writers are the two `kind_of`); the kind's rows read past the table
   otherwise. Recommended: accept. Assumed: so.
+  **Answered (2026-11-16, W4 §E):** accepted after the explanation
+  (narrowed domains). §E's rule for every narrowing applies: the plan
+  check states whether the cue or the kind can be data-driven or reach
+  the function through a pointer.
 - **Q-5b1-10 (the mapping). Three targets change:** `bigfoot`, `pirate`,
   `warrior` become kinds of `actors::enemies::walkers`, and `lil_terry`,
   `zubba`, `fire_imp` kinds of `actors::enemies::flyers` (5-0's N-8);
@@ -394,7 +428,10 @@ Declarations: `workers/p5/g5b1/src/ai/{walker,params,common}.rs`
   `push_height: i16` (+0x54, +0x56), `attack_query_base: i16` (+0x58).
   The halfwords +0x48 and +0x5A have no reader and are not fields (O10).
 - **T14 `IceChunks { rows }`, `IceChunksRef { list: usize, count: i32 }`**
-  [O14]; the row type is 4d's (Q-5b1-8). **T15 `WalkerData { kinds,
+  [O14]; both are 4d L9's types (`subsystems::combat::freeze`,
+  `freeze_chunks.md`), declared here as stand-ins until L9 is ported;
+  message 0x38 answers with `ReplyRef::IceChunks(IceChunksRef)`
+  (Q-5b1-8, P3-20). **T15 `WalkerData { kinds,
   ice_chunks }`**.
 - **`common`**: `EXPRESSION_SLOT`, `FIRE_EGG_KIND`, `ICE_EGG_KIND`,
   `REFILLED_COUNTER`, `HitFacts` (see `walker_hit.md`).
@@ -532,7 +569,8 @@ yaw unless `player_driven`; FLEE the flee yaw. LEAVE: `set_collidable
 ### 6.4 `on_message` (97 lines)
 
 A `match` on the message; result 1 unless said. 1 and 2:
-`input_control::on_activity_message` unless suspended. 3 / 4: `chases`
+`input_control::on_activity_message` unless suspended (sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)).
+0x4D is `ai::walker::messages::FELL_OUT` (P1-03). 3 / 4: `chases`
 and `alert` cleared / set. `BURNING` (0x2B): both set when the argument
 is 0, cleared otherwise, and then the cry delay. `ATTACK_QUERY` (0x50):
 `answer_attack_query` (0 unless in ATTACK with `stomp_cancelled`).
@@ -575,7 +613,7 @@ count. 0x9A: unless in DIE: C13 (DIE) and `reset_activity_radius(true)`.
 | node / target | the **target** (a player's slot) |
 | states 1 to 18 | `START`, `IDLE`, `STROLL`, `WALK`, `NOTICE`, `TURN_BACK`, `ALERT`, `CHASE`, `ATTACK`, `FLEE`, `FLINCH`, `DIE`, `DEAD`, `LEAVE`, `STUNNED`, `AWAY`, `FROZEN`, `BURNING` |
 | the request's third argument 0 to 9 | `ChangeReason::{OWN, BLOCKED, TURNED_BACK, TOUCHED, STRUCK, BEATEN, DRIVEN, WOKEN, RESPAWNED, RECOVERED}` |
-| messages (constants in `impl Message`; all provisional but the four that exist) | 1 `WOKEN`, 2 `LEFT_BEHIND`, 3 `STAND_DOWN`, 4 `STAND_TO`, 0x29 `RESOURCES_ACQUIRED`, 0x2A `RESOURCES_RELEASED`, 0x2B `BURNING`, 0x38 `ICE_CHUNKS`, 0x42 `STATE_REQUEST`, 0x4D `FELL_OUT`, 0x50 `ATTACK_QUERY`, 0x94 `LOOK_ANGLES`, 0x9A `BEAT`, 0xB6 `STOMPED`; existing: 0x8F `RESPAWN_STATE`, 0x95 `ACTIVATED`, 0x3D `AFTER_LOOP` |
+| messages (constants in `impl Message`, all provisional but the four that exist; 1, 2 and 0x4D are module constants `ai::walker::messages::{WOKEN, LEFT_BEHIND, FELL_OUT}` (P1-03), 1 and 2 sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)) | 1 `WOKEN`, 2 `LEFT_BEHIND`, 3 `STAND_DOWN`, 4 `STAND_TO`, 0x29 `RESOURCES_ACQUIRED`, 0x2A `RESOURCES_RELEASED`, 0x2B `BURNING`, 0x38 `ICE_CHUNKS`, 0x42 `STATE_REQUEST`, 0x4D `FELL_OUT`, 0x50 `ATTACK_QUERY`, 0x94 `LOOK_ANGLES`, 0x9A `BEAT`, 0xB6 `STOMPED`; existing: 0x8F `RESPAWN_STATE`, 0x95 `ACTIVATED`, 0x3D `AFTER_LOOP` |
 | `func_80107C00` | group 2's `delay_factor` (used here as a speed factor: the name is theirs) |
 
 ## 9. For the specification and the adapter
@@ -679,6 +717,7 @@ Q-5b1-1 to Q-5b1-10 (§0.4). For this unit also:
 - [ ] Not checked: any function against the assembly ([D] at C2, C16,
       C24, C31 and the three asm-reviewed ones); the callers in 5b-4 and
       5b-8 (their argument values for F6, F7, F15, F20, F21: Q-5b1-9);
-      the senders of messages 1 to 4, 0x2B, 0x9A (the names of §8);
+      the senders of messages 3, 4, 0x2B, 0x9A (the names of §8;
+      messages 1 and 2: sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09));
       whether `follow_section`'s second argument 1 is a named option of
       group 3; the documents listed under "Not read".

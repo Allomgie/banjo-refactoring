@@ -23,7 +23,7 @@ The collection's steps use the N-15 helper of `pickups.md` (D1).
 | C6 | `func_80800328_chsecreteggs` (message hook) | r state, model | 0x18 (`HATCH`): state ≠ 2 → `play_animation(2)`; 1. `PRE_DRAW` (0x1F): `standard_pre_draw` (`func_801015D0`), the state's animation row id 0x1D4 → `set_part_selector(1, 1)`, 0x1D5 → (1, 2); 1. `TOUCHED`: model 0x974 → `SetFlag(0x3E5)`, line 0x1552; 0x975 → `SetFlag(0x3E3)`, line 0x1551; then D1 [`Talk(line, 4, at, 0x6F)` if any, `AddItem(SECRET_EGGS)`], C3, D1 [`Track(0xE)`, `DeleteByMarker`]; 1. Else 0 | none | – | the yellow egg gives the item without flag or line |
 | C7 | `func_80800000_chbkcart` (first update) | r variant (+0x74 bits 15..7) | variant − 50: 0 → `item_count(ICE_KEY) ≠ 0` or flag 0x3E2; 1 → 0x3E3 or 0x3E4; 2 → 0x3E5 or 0x3E6: → `delete_by_marker`, return; `kit::route::start(actor, block 0, position)` (`_subaddierouteDll_entrypoint_3`); `play_animation(flag 0x342 ? 2 : 1)` | none | – | variants 50..52, others (no check) |
 | C8 | `func_80800130_chbkcart` (update) | r/w +0x74 bit 30 (`introduced`), +0x78 bit 2 (`halted`), `target_yaw`, block +0x18 words 3 (speed), 4 (route node), 5 (top speed) | 1: `player_within(position, 600)` (`func_8010CA74`) and not introduced → `talk(0x154B, 0xF, at, 0x6F)`, introduced; `face_player` (`func_8010CEAC`); flag 0x342 → `play_animation(2)`. 2, not halted: `kit::route::at_node` → (the player sees it or is within 1000 squared) → target_yaw := yaw to the player − 180, else `kit::route::pick_next(…, node, 0x3F, 0.4, 0x14, 0x28)`; `kit::route::steer(yaw, target_yaw, 200, 0x4803)`; node := the route's; `kit::route::step(node, 0.15, 8, 200)`; top speed := 400 within 1500 of the player, else 150; speed := `approach(speed, top, dt × 300)`; `move_forward(row, speed)` (`func_801026CC`); `set_animation_speed(remap_by_table(progress, row, 6))` (`func_8010C3A8`, `func_800F3780`); a window → sound. 3: mark 0.58 → sound; end → `play_animation(2)`. 4: mark 0.58 → sound; end → `kit::fade::fade_out` | **the float-to-integer conversion of the node** (word 4 as a float) | the node and the route's halfword as a float | O9: written from a halfword, always in range |
-| C9 | `func_808004DC_chbkcart` (message hook) | r halted, variant | 0x40 (`HIT_HARD`): not halted → `play_animation(4)`, `bounce::set_yaw(yaw to the player + 210)` (`chbounce_3`), the bounce's spawn (`chbounce_5(0x13, actor)`), and on **the spawned actor**: `queue_message(0)` (`func_80108B04`), `set_collidable(false)`, sound; 1. 0x3F (`HIT`): not halted → `play_animation(3)`, sound; 1. `ACTIVATED`: `kit::route::reset` (`_1`); 1. `COLLECT` (0x3D): bounce yaw + 150; variant 0: `bounce::spawn_at(0x14, position, 0x513)`, its pitch 90, scale 0.5; 1, 2: `bounce::spawn_at(0x12, position, 0x517)`, `set_model(item, 0x975 / 0x974, the marker's animation)`, `play_animation(item, 1)`; `set_collidable(item, true)`; 1. 0x2E (dialog reply): `set_progress_flag(0x342)`, `play_animation(2)`; 1. 0x52 (dialog camera): `dialog_camera::focus(position)` (`gcdialogcamera_4`), `frame(row, scale's word)` (`_3`); 3. Else 0 | none | – | [D] 0x40 reuses the actor's variable for the spawned one; [A] `COLLECT` with another variant reads an unset item: variants 0..2 |
+| C9 | `func_808004DC_chbkcart` (message hook) | r halted, variant | `SHOT` (0x40, 4a group 3's; P1-03): not halted → `play_animation(4)`, `bounce::set_yaw(yaw to the player + 210)` (`chbounce_3`), the bounce's spawn (`chbounce_5(0x13, actor)`), and on **the spawned actor**: `queue_message(0)` (`func_80108B04`), `set_collidable(false)`, sound; 1. 0x3F (`HIT`): not halted → `play_animation(3)`, sound; 1. `ACTIVATED`: `kit::route::reset` (`_1`); 1. `COLLECT` (0x3D): bounce yaw + 150; variant 0: `bounce::spawn_at(0x14, position, 0x513)`, its pitch 90, scale 0.5; 1, 2: `bounce::spawn_at(0x12, position, 0x517)`, `set_model(item, 0x975 / 0x974, the marker's animation)`, `play_animation(item, 1)`; `set_collidable(item, true)`; 1. 0x2E (dialog reply): `set_progress_flag(0x342)`, `play_animation(2)`; 1. 0x52 (dialog camera): `dialog_camera::focus(position)` (`gcdialogcamera_4`), `frame(row, scale's word)` (`_3`); 3. Else 0 | none | – | [D] 0x40 reuses the actor's variable for the spawned one; [A] `COLLECT` with another variant reads an unset item: variants 0..2 |
 
 Exceptions: **O9:** C8. **O8:** none.
 
@@ -72,8 +72,9 @@ model become one function). The cart's variant − 50 as `cart_item()`.
 
 ## 8. Names (ids N)
 
-N1 messages (demand on `impl Message`): 0x18 `HATCH`, 0x3F `HIT`, 0x40
-`HIT_HARD` (4a's names where it has them), 0x52 `DIALOG_CAMERA`, 0x2E
+N1 messages (P1-03): 0x18 `HATCH` (the egg's module constant
+`eggs::messages::HATCH`), 0x3F `STRUCK` and 0x40 `SHOT` (4a group 3's;
+was `HIT`, `HIT_HARD`), 0x52 `DIALOG_CAMERA`, 0x2E
 the dialog's reply (4d L2's name). N2 `bk_cart` for the cartridge
 creature (its TU's name).
 
@@ -95,6 +96,8 @@ recommendation (the kind owns its block).
   declared here (T1); 5a-1's vault door writes it through
   `LocalsWorld::local_mut::<IceKey>(key)` and drops `KeyInLock`.
   Recommended: so.
+  **Settled (2026-12-12, P3-09):** covered by W4 Q-5a1-18: 5a-5
+  declares the ice key's state; 5a-1's `KeyInLock` is the stand-in.
 
 ## 12. Checks
 

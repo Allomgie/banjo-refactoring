@@ -83,12 +83,12 @@ stage arm with a yaw of 3.0e9 (nothing is stored before it).
 |---|---|---|
 | contestant: data block 0 (4 bytes: two halfwords) | game state | `contestant::Blinks` (T-R3); the descriptor's block (the constructor makes it) |
 | contestant: local words 4 and 5 | game state | `ContestantLocal::lights` (T-R4) |
-| contestant: +0x3C; lifecycle bit 24; data block 1 | game state | `Actor::partner` (the drop while under it); 4a's bit ("set by the constructor from kind flags": here set by the kind for the two sisters; the owner names it, Q-5c6-7); 4a's expression |
-| podium: local word 3; lifecycle bit 20; +0x3C; timer | game state | `PodiumLocal::light`; the view `buzzes_with_voice(actor)`; `partner` (the drop); `Actor::timer` |
-| drop: local word 3, words 4 to 6; lifecycle bit 16 | game state | `DropLocal::shake`, `landing`; bit 16 as in Q-5c6-7 |
+| contestant: +0x3C; lifecycle bit 24; data block 1 | game state | `Actor::partner` (the drop while under it); 4a's bit ("set by the constructor from kind flags": here set by the kind for the two sisters; 4a's accessor `lifecycle_bit_24`, Q-5c6-7, P1-17); 4a's expression |
+| podium: local word 3; lifecycle bit 20; +0x3C; timer | game state | `PodiumLocal::light`; the view `buzzes_with_voice(actor)` over `kind_latch` (Q-5c6-7); `partner` (the drop); `Actor::timer` |
+| drop: local word 3, words 4 to 6; lifecycle bit 16 | game state | `DropLocal::shake`, `landing`; bit 16 is 4a group 1's `visible` (Q-5c6-7, Q-5a1-3) |
 | light: local word 7; timer | game state | `LightLocal::light`; `Actor::timer` |
 | exit door: timer; alpha | game state | `Actor::timer`, `Actor::alpha` |
-| remote display: local words 3 and 7; `target_pitch`, `target_yaw` as floats of its own; presentation bits 23 to 20; timer | game state | `RemoteDisplay` (T-R10); the two fields under 4a's names (the zoom's timer and progress; 5-0 §3.2 allows a float of the kind's own there); the view `zoom(actor) -> Zoom` (Q-5c6-7); `Actor::timer` |
+| remote display: local words 3 and 7; `target_pitch`, `target_yaw` as floats of its own; presentation bits 23 to 20; timer | game state | `RemoteDisplay` (T-R10); the two fields under 4a's names (the zoom's timer and progress; 5-0 §3.2 allows a float of the kind's own there); the view `zoom(actor) -> Zoom` over `kind_presentation_field` (Q-5c6-7); `Actor::timer` |
 | `D_80800664_chquizremotectrl` (a float the draw writes) with `D_8080065C` before it | a variable with ROM content in front: together the picture's rotation | `RemoteDisplayContent::picture_rotation` in `Content::minigames.remote_display`; its first two angles are loaded, the third is state |
 | `D_80800650_chquizremotectrl` | initialised data | `RemoteDisplayContent::picture_offset` |
 | `D_80807314`, `D_8080731C`, `D_8080746C`, `D_80807474`, `D_808074C8`, `D_808074D0` (radii and colours) | initialised data | `PartsData`: three `LightRow`s |

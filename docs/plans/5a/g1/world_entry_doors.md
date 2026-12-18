@@ -41,17 +41,17 @@ have small state machines of their own with typed local state.
 | C9 | `func_808001A0_chfactoryentrydoors` (the lock's update) | r/w timer; r `opening_time` | `step_timer_or_expire` → `send_to_actor_id(GI's entry doors, OPEN, opening_time as a whole number)`, `mark_for_deletion` | **the conversion of `opening_time`, before the send** (nothing stored before it but the timer) | truncation towards zero | `opening_time` 3.0e9 stops; the lock is not active before C10, so the timer starts from C10's value |
 | C10 | `func_808001F0_chfactoryentrydoors` (the lock's message hook) | w lifecycle bit 16, timer, `opening_time` | `OPEN`: `run_particle_script`, `play_script_at`, not visible, the timer, `set_active(true)`, `opening_time` = the argument as a float; reply 1. Else 0 | none | – | – |
 | C11 | `func_808000CC_chlavaentrydoor`, `func_808000C4_chmineentrygrille`, `func_80800000_chterryteeth` (first updates; alike up to three literals) | – | `due(world)` → `set_progress_flag(opened)`, `mark_for_deletion`, done; else `cheat` and `!cutscene_runs(opening)` → `mark_for_deletion` | none | – | – |
-| C12 | `func_80800000_chlavaentrydoor`, `func_80800000_chmineentrygrille`, `func_8080006C_chterryteeth` (message hooks) | r position, scale, the reply register's pointer | `OPEN`: `explode(actor, Some(position), options)` (4d L5's F15, P2-167; the literal is the options word) (GGM: then `set_progress_flag`); `DESTROYED`: the exploder is the actor of the marker the reply register names: `set_exploder_impact_sound`, `set_exploder_dust` (4d L5's F21 names of entry points 13 and 15, P2-167), `run_particle_script`, `play_script_at` (HFP, TDL: then `set_progress_flag`); reply 1. Else 0 | none | – | A: the reply register with the exploder's marker (stage F's `ReplyRef`); the exploder as an actor of the case |
+| C12 | `func_80800000_chlavaentrydoor`, `func_80800000_chmineentrygrille`, `func_8080006C_chterryteeth` (message hooks) | r position, scale, the reply register's pointer | `OPEN`: `explode(actor, Some(position), options)` (4d L5's F15, P2-167; the literal is the options word) (GGM: then `set_progress_flag`); `EXPLODED` (4d L5's, the exploder's report; APPLY_ROUND2 D2): the exploder is the actor of the marker the reply register names: `set_exploder_impact_sound`, `set_exploder_dust` (4d L5's F21 names of entry points 13 and 15, P2-167), `run_particle_script`, `play_script_at` (HFP, TDL: then `set_progress_flag`); reply 1. Else 0 | none | – | A: the reply register with the exploder's marker (stage F's `ReplyRef`); the exploder as an actor of the case |
 | C13 | `func_80800000_chworlddoors` (the trail) | r `end`, pitch, yaw | `add_assign_direction`, `emit_particles(end, point, …, trail)` | none | – | – |
 | C14 | `func_80800068_chworlddoors` | r the world (presentation bits 23..20); w `start`, `end`, roll, pitch, yaw, `target_yaw`, `target_pitch` | `world_entrance_prop`; `props_with_id(first id, 2)`, per prop `prop_variant`, on a match `prop_position`, `prop_scale`, `prop_yaw`; the same for the second id; `pitch_and_yaw_between_points`, `set_direction_from_angles`, `add_assign` | none (whole numbers to floats) | – | [D] without a matching first prop the shot it answers is undefined: 0 (Q-5a1-13); props: a callback of the stubs |
 | C15 | `func_80800214_chworlddoors` (enter a state) | w timer, position, `hum`, `shake_word`, state | §7's table; last `start_animation(state)` | **`DOOR_OPENS`: the conversion of `target_pitch` for the send, before the timer's store** | – | states 1 to 6 from the callers; others: only `start_animation` |
 | C16 | `func_80800388_chworlddoors` (update) | r/w timer, position, scale, `hum`, `shake_word` | §7 | **`APPROACH`: the conversion of the volume (a progress far outside 0 to 1), after the shake's stores** | the volume's truncation | states 0 to 63; the progress around its lower clamp |
-| C17 | `func_808006A8_chworlddoors` (message hook) | w the world, state | `CUTSCENE_STEP` with an argument in the ten worlds' range: the world, `set_target_class(0)`, C15(`APPROACH`), reply 1; outside: `mark_for_deletion`, 0. `SHOT_END`: in `APPROACH` C15(`FLIGHT`); reply 3. Else 0 | none | the world is the low four bits of the difference | the argument at both ends of the range and beside them |
+| C17 | `func_808006A8_chworlddoors` (message hook) | w the world, state | `MAP_LOADED` with an argument in the ten worlds' range: the world, `set_target_class(0)`, C15(`APPROACH`), reply 1; outside: `mark_for_deletion`, 0. `SHOT_END`: in `APPROACH` C15(`FLIGHT`); reply 3. Else 0 | none | the world is the low four bits of the difference | the argument at both ends of the range and beside them |
 | C18 | `func_80800750_chworlddoors` (remove hook) | r `shake_word`, the loop source | word ≠ 0: `stop_shake(word − 1)`; a loop source: `stop_loop_sound` | none | the word minus one, wrapping | [D] declared with a result |
 | C19 | `func_80800798_chworlddoors` (draw) | r/w position (moved for the draw, restored) | `add_assign_direction(position, pitch, yaw, scaled_model_radius)`; `SHRINK`: two remaps, `set_render_mode`, the model's draw at `end`, the standard draw, the flash's tint; `FLIGHT`: the standard draw; `FLASH`: the tint | **the conversions of the two alphas** (unreachable inside the remaps' ranges) | – | O8: the standard draw reads the moved position from the actor |
 | C20 | `func_80800000_chcauldronenergybars` (first update) | r variant | by variant three literals; `due(world)` → `set_progress_flag`; `progress_flag` → `mark_for_deletion`, done; `cheat` and `!cutscene_runs` → `mark_for_deletion` | none | – | – |
 | C21 | `func_808000B8_chcauldronenergybars` (update) | r/w `shock_cooldown`, timer; w alpha | `BARS_IDLE`: `step_timer(shock_cooldown)` → `set_collidable` (on); `update_loop_sound`. `BARS_FADING`: `step_timer_or_expire(timer)` → `mark_for_deletion`; `update_loop_sound`; `set_loop_pitch(remap)`; alpha = remap | **the alpha's conversion, after the calls** (a `fade_time` that makes the remap leave 0 to 255 cannot occur: the remap clamps) | the alpha's low byte | a `fade_time` of 0 |
-| C22 | `func_808001C4_chcauldronenergybars` (message hook) | w `fade_time`, timer, `shock_cooldown`, state | `OPEN`: both times = the argument as a float, `start_animation(BARS_FADING)`, the kit's `subaddieDll_entrypoint_4(true)`, `set_collidable` (off), `set_progress_flag(by variant)`; reply 1. `TOUCHED`: `marker_bounds(the argument's marker)`, `shock_at(actor, its point)`, the cooldown, `set_collidable` (off); reply 1. Else 0 | none | – | A: the argument as a marker (Q-g3-12's conversion) |
+| C22 | `func_808001C4_chcauldronenergybars` (message hook) | w `fade_time`, timer, `shock_cooldown`, state | `OPEN`: both times = the argument as a float, `start_animation(BARS_FADING)`, the kit's `clear_activity_radius(true)`, `set_collidable` (off), `set_progress_flag(by variant)`; reply 1. `STRUCK`: `marker_bounds(the argument's marker)`, `shock_at(actor, its point)`, the cooldown, `set_collidable` (off); reply 1. Else 0 | none | – | A: the argument as a marker (Q-g3-12's conversion) |
 | C23 | the ten getters (`chlagoonentrygate_entrypoint_0`, `chmayaentrydoor_entrypoint_0`, `chwitchyentrygates_entrypoint_0`, `chfactoryentrydoors_entrypoint_0`, `_1`, `chlavaentrydoor_entrypoint_0`, `chmineentrygrille_entrypoint_0`, `chterryteeth_entrypoint_0`, `chworlddoors_entrypoint_0`, `chcauldronenergybars_entrypoint_0`) | – | – | – | – | unit tests |
 
 (Ten kinds: `ch/factory/entrydoors.c` has two descriptors, the other
@@ -105,8 +105,8 @@ Compiled in `workers/p5/g5a1/src/world_entry_doors.rs` (T1 to T15 there).
 
 Constants for the id spaces: `GameFlag::PROGRESS_OPENED_WORLD_MT`,
 `_GGM`, `_WW`, `_JRL`, `_TDL`, `_GI`, `_HFP`, `_CK`, `_HAG_1_BATTLE`
-(`gameflags.h`); `actor_ids::GI_ENTRY_DOOR`; `Message::DESTROYED`
-(0x90), `TOUCHED` (0x3F), `SHOT_END` (0xB); `OPEN`, `CUTSCENE_STEP`,
+(`gameflags.h`); `actor_ids::GI_ENTRY_DOOR`; `Message::EXPLODED`
+(0x90; 4d L5's, the exploder's report, APPLY_ROUND2 D2; was `DESTROYED`), `STRUCK` (0x3F, 4a group 3's; P1-03, was `TOUCHED`), `SHOT_END` (0xB); `OPEN`, `MAP_LOADED`,
 `ACTIVATED` exist by `door.md`. Catalogue: all types new;
 `EnergyBars` has the alias `CauldronEnergyBarsData`.
 
@@ -154,7 +154,7 @@ of the running node camera, clamped from below by the caller),
 `func_800E15CC`, `func_800E13F0`, `func_800E1720`. 4a group 2 / 4d:
 `_gccubesearch_entrypoint_9` and the four prop readers
 (`_gspropctrl_entrypoint_8`, `_11`, `_12`, `_13`). The kit:
-`subaddieDll_entrypoint_4`, `update_source`, `stop_source`,
+`clear_activity_radius` (`subaddieDll_entrypoint_4`, P2-25), `update_source`, `stop_source`,
 `set_loop_pitch`, `marker_bounds`, `set_collidable`, `set_target_class`
 as 4a names them. `bt_render`: the model's draw, the render mode, the
 tint (R-lower).
@@ -198,7 +198,7 @@ and the rest are below the limit.
 | `ch/worlddoors.c` | the **opening** sequence (`WorldOpening`; a controller, 5-0 N16) |
 | its `actorData[0..3]`, `[4..7]`, `[3]`, byte of `[7]` | `start`, `end`, `shake_word`, `hum` |
 | cheat 0xB | `OPEN_ALL_WORLDS` |
-| message 0x90, 0x3F, 0xB | `DESTROYED`, `TOUCHED`, `SHOT_END` |
+| message 0x90, 0x3F, 0xB | `EXPLODED` (4d L5's, D2), `STRUCK`, `SHOT_END` |
 | the bars' `unk10`, `unk1C` | `shock_cooldown`, `fade_time` |
 
 ## 9. For the specification and the adapter
@@ -215,10 +215,13 @@ and the rest are below the limit.
   props as a list the stubs answer from (two ids, variants beside and
   at the world's); `node_camera_progress` below, at and above its
   clamp, and 1.0e6 for the stop; worlds 0 and 1 to 9; the argument of
-  `CUTSCENE_STEP` at the range's ends. The draw: display-list
+  `MAP_LOADED` at the range's ends. The draw: display-list
   comparison in the three drawing states and one other.
 - **The bars:** the two variants; `fade_time` 0, 1, 4; the timer at and
   around 0; the toucher's marker with bounds from the stub.
+- **DEVIATIONS row (C14, Q-5a1-13):** without a matching first prop the
+  original passes an undefined word as the shot; the port passes 0. The
+  case is outside the specification (the maps have the props).
 - **Unit tests only:** the descriptors' slots; `shake_to_stop` for 0.
 
 ## 10. Considered and rejected
@@ -245,7 +248,11 @@ and the rest are below the limit.
 - **Q-5a1-13 ([D], C14).** When no prop matches, the original passes an
   uninitialised word as the camera shot. Options: (a) 0 in the port, the
   case outside the specification (the game's map has the props); (b)
-  model the stack word. Recommended and assumed: (a), a DEVIATIONS row.
+  model the stack word. Recommended: (a), a DEVIATIONS row.
+  **Answered (2026-11-16, W4_W5 §E):** (a) as recommended (accepted after
+  the explanation; the author's rule: defined but wrong behaviour is
+  reproduced, an access beside a block panics): the port passes 0, with
+  the DEVIATIONS row in §9.
 - Q-5a1-5 (the two actor-bit views), Q-5a1-12 (the marker's halfword)
   apply.
 

@@ -120,6 +120,7 @@ pub struct ScoreboardData { pub egg_pictures: [i32; 8] }                // T-B10
 | F-B20 | `func_80801160_sumultiscore` | `draw_picture<W>(world, anchors, card: &ScoreCard, gfx)` (private) | ported | C16 | fixed |
 | F-B21 | `func_808011E0_sumultiscore` | `draw_text<W>(world, anchors, card, player: i32, gfx)` (private) | ported | C17 | fixed |
 | F-B22 | – | `Scoreboard::card(&self, player, kind) -> &ScoreCard`, `card_mut` | helper of C14, C7, C9 (the lookup through `card_of_kind`, six times) | – | preferred |
+| F-B23 | – (the shooter's raw store, `multiplayer_fps.md` C11) | `Scoreboard::set_card_layer(&mut self, player: i32, kind: CardKind, layer: u8)`: the player's card of the kind gets the layer (through `card_of_kind`, as F-B22) | helper for 5c-11 (P1-05, Q-5c11-11 (a)) | – | fixed |
 
 23 originals: 19 ported, 2 merged into one (F-B1), 2 dropped (F-B11).
 Contracts: `rank` panics for a count outside 2 to 4; `add_card` panics
@@ -128,6 +129,9 @@ the cards; a G finding, unreachable with the game's set-ups of at most
 six) and for a kind above 8; `Scoreboard`'s methods panic for a player or
 kind outside the board. `set_score` also starts the timed picture's hold
 (1.0) when the kind is 4.
+
+F-B23 panics as the other methods for a player or kind outside the
+board (P1-05: the board's owner writes its fields).
 
 `MinigameWorld`'s methods (U1): `rank_scores`, `scoreboard_set_up`,
 `scoreboard_add_card`, `scoreboard_show_popup`, `scoreboard_update`,
@@ -154,7 +158,7 @@ slot), the health of a slot (`func_800F5578`, 4c: `VitalsWorld`);
 ## 6. The cut
 
 One file, `subsystems/minigame/scoreboard.rs`, in this order: the types;
-the board's methods (F-B14 to F-B18, F-B22); ranking (F-B1 to F-B3);
+the board's methods (F-B14 to F-B18, F-B22, F-B23); ranking (F-B1 to F-B3);
 set-up (F-B4 to F-B7); update (F-B8 to F-B13); draw (F-B19 to F-B21).
 
 - **`add_card` (64 lines of C):** the common fields first, then a `match`

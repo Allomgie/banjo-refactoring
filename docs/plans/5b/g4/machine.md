@@ -41,20 +41,20 @@ No stop, no wrap, no draw unless said. "Grunty" is `grunty_of` (C12).
 | C17 | `func_80808000`; C10 | `exhaust.sound` | `kit::audio`'s release | – | – |
 | C18 | `func_80808034`; C9 | `exhaust.sound` | mode 1 → on, and on odd frames (`func_8001210C(1)`) C21; the exhaust loop (`kit::audio`) with on | – | modes 0 to 2; odd and even frames |
 | C19 | `func_808080C0`; Grunty's acts | `exhaust` | mode; 0 → a companion: `DISMISS` to it, handle none; 2 → no companion: `defer_message(3)`; 1 → nothing | – | modes 0 to 2 and one other |
-| C20 | `func_8080815C`; C11 (`AFTER_LOOP` 3) | `exhaust.companion` | event 3 → spawn `COMPANION_ID` at the machine, its handle stored | – | [D] the event is tested again (always 3 here) |
+| C20 | `func_8080815C`; C11 (`AFTER_LOOP` 3) | `exhaust.companion` | event 3 → spawn `COMPANION_ID` at the machine (none → panic "machine: companion spawn failed", P1-11's guard as for Q-5b2-12, `digger/boss.c`:4474), its handle stored | – | [D] the event is tested again (always 3 here) |
 | C21 | `func_808081AC`; C18 | – | the point 80 behind, 80 up, 200 to the side (yaw + 90); `emit_preset` from it towards the machine's position, scale 1, count 1, the exhaust's particles | – | – |
 | C22 | `func_808088AC`; C8 | – | C26(true) | – | – |
 | C23 | `func_808088CC`; C9 | – | each deflector handle set → C27 with its actor | **O9:** a handle whose actor is gone: C27 gets NULL (panic) | – |
 | C24 | `func_80808948`; C10 | `ring.deflectors` | each handle set: its actor exists → deleted; the handle none | – | each of the four present, gone, none |
-| C25 | `func_808089BC`; C11 (`AFTER_LOOP` 6) | `ring.deflectors` | event 6 → two large deflectors: spawn `DEFLECTOR_ID` at the machine (`spawn_at_point`, yaw 10), active (`func_80103110`, 5-0), scale 1.5, behaviour bit 17 cleared (Q-5b4-8), variant 0x43, C27, handle; then two small: the same with scale 0.8, the fade kit's alpha 0xFF (`_subaddiefade_entrypoint_12`), variant 0x3E | – | [D] the event tested again |
+| C25 | `func_808089BC`; C11 (`AFTER_LOOP` 6) | `ring.deflectors` | event 6 → two large deflectors: spawn `DEFLECTOR_ID` at the machine (`spawn_at_point`, yaw 10), active (`func_80103110`, 5-0), scale 1.5, behaviour bit 17 cleared (stage F's neutral accessor, P1-17; Q-5b4-8), variant 0x43, C27, handle; then two small: the same with scale 0.8, the fade kit's alpha 0xFF (`_subaddiefade_entrypoint_12`), variant 0x3E | – | [D] the event tested again |
 | C26 | `func_80808B40`; C22, Grunty | `ring` | on a change only: enabled; on and no first deflector → `defer_message(6)`; off → each handle set: deleted (no existence test, as the C), none | – | on/off from each; [D] the off branch deletes by a handle whose actor may be gone (stage F's delete decides; the specification keeps them present) |
 | C27 | `func_80808BE4`; C23, C25 | the deflector's position | the point from the ring's pitch, the machine's yaw plus the ring's angle, and the ring's distance (`MachineData::ring[i]`), plus the machine's position; `sync_marker_rotation(deflector)` | – | deflectors 0 to 3 |
 | C28 | `func_80808C64`; C8 | `treads` | the wheel angles 0; last position and yaw := the machine's | – | – |
 | C29 | `func_80808CD0`; C9 | `treads` | C30(0, −1, point 1), C30(1, +1, point 0), C31; last position and yaw := the machine's | – | – |
 | C30 | `func_80808D54`; C29 | `treads.scroll[i]`, `shift[i]`, `wheel_angle[i]` | §6.3 | – | moved and not; the yaw difference's sign both ways and 0; the scroll at 0 and 8192 |
-| C31 | `func_80808F44`; C29 | the machine's model | the machine's mesh-group handle (`func_801065A4`); present → `offset_mesh_group` on groups 1 and 2, `VertexField::TextureT`, by `shift[0]` and `shift[1]` (Q-5b4-7) | – | no handle |
+| C31 | `func_80808F44`; C29 | the machine's model | the machine's mesh-group handle (`func_801065A4`); present → the mesh kernel run on groups 1 and 2 with the `LeafKernel` variant `OffsetField { field: TextureT, amount }`, by `shift[0]` and `shift[1]` (P1-21; Q-5b4-7) | – | no handle |
 | C32 | `func_80809078`; C6 | – | the three bones of wheel set 0 with `wheel_angle[0]`, of set 1 with `wheel_angle[1]` (rotation overrides) | – | – |
-| C33 | `chdiggerboss_entrypoint_3`; `_glid_entrypoint_0` from C31 | the vertices | **merged** into C31 by Q-5b4-7: modes 1 and 2 add `shift[0]` or `shift[1]` to each vertex's texture t | – | the owner's block read through the marker (the kernel takes the amount instead) |
+| C33 | `chdiggerboss_entrypoint_3`; `_glid_entrypoint_0` from C31 | the vertices | **merged** into C31 as `LeafKernel::OffsetField` (P1-21; Q-5b4-7): modes 1 and 2 add `shift[0]` or `shift[1]` to each vertex's texture t | – | the owner's block read through the marker (the kernel takes the amount instead) |
 
 Exceptions: O9 at C9 and C23 (stale handles). No O6 or O7 exception.
 
@@ -128,7 +128,7 @@ Declarations: `workers/p5/g5b4/src/hag1/machine.rs` (compiled).
 | F30 | `func_80808D54` | `machine::roll_tread(world, machine, index, direction, &point)` | ported | C30 |
 | F31 | `func_80808F44` | `machine::treads_scroll_meshes` | ported | C31 |
 | F32 | `func_80809078` | `machine::pose_wheels(world, machine, BoneOverridesRef)` | ported | C32 |
-| F33 | `chdiggerboss_entrypoint_3` | – | **merged** into F31 (the kernel `offset_mesh_group`, Q-5b4-7) | C33 |
+| F33 | `chdiggerboss_entrypoint_3` | – | **merged** into F31 (the kernel `LeafKernel::OffsetField`, P1-21; Q-5b4-7) | C33 |
 
 33 originals: 32 ported, 1 merged. C20 and C25 take the event only in
 the C (the message hook passes it); the port drops the parameter (O5:
@@ -177,8 +177,8 @@ direction × (180/π). Order as the original (f32).
 | Original | Name |
 |---|---|
 | actor 0x203 | the **machine** (the Hag 1 digger) |
-| actor 0x4FF | the **follower** (Q-5b4-6) |
-| actor 0x178 | the exhaust's **companion** (Q-5b4-6) |
+| actor 0x4FF | the **follower**, module `hag1::follower` (P2-34 (b); Q-5b4-6) |
+| actor 0x178 | the exhaust's **companion**, `COMPANION_ID` (P2-34, P4-05; Q-5b4-6) |
 | +0xE4 .. +0xEB | the **parts** (mesh groups shown) |
 | +0x05, +0x06 | **tilt on**, **lift on** |
 
@@ -195,16 +195,20 @@ direction × (180/π). Order as the original (f32).
 - **Panics (O9):** stale follower and deflector handles (the
   specification keeps them alive).
 
+- **DEVIATIONS rows (P1-11 as for Q-5b2-12):** C20 "machine: companion spawn failed" (`digger/boss.c`:4474): the C writes through each spawn's result without a test; the spawn returns null only for a kind without the standard constructor (`P1-11_CHECKS.md` §1). Guards never hit.
+
 ## 10. Considered and rejected
 
 - **A vertex callback in the port** (C33 as a function the kernel
-  calls): rejected for one kernel with an amount (Q-5b4-7).
+  calls): rejected for one kernel with an amount, the `LeafKernel`
+  variant `OffsetField` (P1-21; Q-5b4-7).
 - **Reading Grunty in C3 through an argument:** the C reads her through
   the partner; kept (one source).
 
 ## 11. Open questions
 
-None of its own (uses Q-5b4-6, -7, -8).
+None of its own (uses Q-5b4-6, -7, -8; answered in `hag1.md` §0.5:
+P2-34, P1-21, P1-17).
 
 ## 12. Checks
 

@@ -41,6 +41,14 @@
 >   <name…>` (signature rows per callee), `ported.sh <alias…>` (the
 >   snapshot's item), `defn.sh <file> <name…>` (a core definition),
 >   `check.sh` (cargo check).
+> - **Answers applied (2026-12-12):** the catalog's answers
+>   (`wave5/QUESTIONS_W5.md`) for all twelve ids Q-5b3-1..12, in this plan
+>   and the unit plans, and where they touch the group P1-02 (0x49),
+>   P1-11's spawn guard, P1-24 (the collectibles' names) and P4-09
+>   (messages 1 and 2); the scratch crate follows. **Open:** nothing of
+>   the group's own; waiting on others: the owners' names for the (P)
+>   demands (4a, 4b, 4c, 5a-5: P2-17, P2-24, P2-26), stage F's neutral
+>   accessors (P1-17) and messages 1 and 2 (P4-09: 6-3).
 
 ## 0. For the whole group (read with every plan of 5b-3)
 
@@ -75,11 +83,20 @@ Q-5b3-4).
   values of 5b-2's §0.1 (spawn `construct_from_argument`, alternative
   update `follow_path`, handlers `damageable_handlers`, draw
   `set_standard_draw` or `draw_with_message_setup`).
-- **Spawns** of children and projectiles are not checked, as the C
-  (Q-5b2-12). **Contact messages'** argument is the other marker
-  (`argument_marker`, D4 of 5b-2).
+- **Spawns** of children and projectiles are not checked by the C, which
+  writes through the result: the port panics on `None` with a unique
+  message per site ("<kind>: <child> spawn failed"), a guard never hit
+  (P1-11's answer to Q-5b2-12: the spawn returns null only for a kind
+  without a getter or a constructor that returns null, and the standard
+  constructor never does; `P1-11_CHECKS.md` §1). Each unit adds one
+  DEVIATIONS row for its spawn sites; the porter confirms that the
+  child's descriptor names the standard constructor. **Contact
+  messages'** argument is the other marker (`argument_marker`, D4 of
+  5b-2).
 - **Messages** are `Message` constants with the senders' names (P2-18,
-  §0.4); "reply 1" is handled, the `default` arm replies 0.
+  §0.4); a number with more than one meaning is a module constant of the
+  defining module (P1-01); "reply 1" is handled, the `default` arm
+  replies 0.
 - **Bundles** (K3): every module's `<Module>World` extends the group's
   base bundle `StationaryWorld` (`LocalsWorld`, `FrameworkWorld`,
   `SoundWorld`, `CombatWorld`, `EffectsWorld`, `PlayerWorld`,
@@ -103,10 +120,10 @@ Q-5b3-4).
 | Where | Bits | View | Owner | Readers / writers in the group |
 |---|---|---|---|---|
 | lifecycle +0x64 | 29; 28..27 | `player_driven()`; the driver's controller | kit::joy (4a g3) | the driven kinds (§0.1); the dart gun reads the controller |
-| | 25 | **no view** | **Q-5b3-8** (4a g2) | the eel sets it |
+| | 25 | stage F's neutral accessor with a setter (P1-17; the name is 4a's, by position; wave-4 change) | 4a (Q-5b3-8) | the eel sets it |
 | | 24 | `alert()`, `set_alert(bool)` | 5b-1 | the gargoyle, the dart gun, the lava hand (first updates) |
 | | 20 | `kind_latch()` (5-0; private views) | 5-0 | the glove `has_risen`, the foot `intro_running`, the snake `burst_pending`, the eel `swimming`, the piranha `passive`, the quicksand `target_known`, the plant `holds_jiggy` |
-| | 19 | D1 of 5b-2 (`kind_flag_19`) | 5-0 | the snake `smoking`, the eel `bright`, Chompa `left_step`, the quicksand `spat_to_point`, the plant `camera_held` |
+| | 19 | `kind_latch_2()` (D1 of 5b-2; stage F's neutral accessor, P1-17) | 4a | the snake `smoking`, the eel `bright`, Chompa `left_step`, the quicksand `spat_to_point`, the plant `camera_held` |
 | | 16 | `visible` | 4a g3 | the lava hand, the piranha, Chompa, the quicksand |
 | presentation +0x78 | 2 | `suspended()` | 5b-1 | the gargoyle, the eyeball plant (and others, per plan) |
 | | 15..14 | the shadow mode | 4a g1 | the lava hand |
@@ -116,9 +133,9 @@ Q-5b3-4).
 | | 5 | `marker_fixed` (stage F) | F | the plant clears the jiggy's |
 | activity +0x7C | 31..16 | `radius()` | stage F | the lava hand and its flame |
 | | 12 | `frame_flag()` (drawn this frame) | stage F | the snake, the flame, Chompa, the plant |
-| components +0x94 | 16 | **no view** | **Q-5b3-7** (4a g1) | the TNT box sets it |
+| components +0x94 | 16 | stage F's neutral accessor with a setter (P1-17; the name is 4a's, by position; wave-4 change) | 4a (Q-5b3-7) | the TNT box sets it |
 | ids +0x6C | 8..0 | the nine-bit neutral accessor (**wraps**) | 5-0 | the anemone's and octopus's last hit part |
-| actor +0x14 | – | `collision_filter` | 4a g2 | the fireball keeps its light there (**Q-5b3-3**) |
+| actor +0x14 | – | `collision_filter` | 4a g2 | the fireball keeps its light there: an O3 view over `collision_filter` on the fireball only (P2-08 (a); Q-5b3-3) |
 | actor +0x3C | – | the partner (Q-5-5) | 5-0 | the lava hand and its flames |
 | actor +0x58, +0x5F, +0x9B | – | `timer` (T25), `loop_sound`, the alpha | 5-0, 4a g1 | every kind; the plant's alpha |
 | marker +0x18 | 4..1 (of the halfword) | `struck_part` (4b g2 N8) | 4b g2 / stage F | the dart gun |
@@ -129,15 +146,15 @@ Q-5b3-4).
 
 | Item | Original | Owner | Planned as | Units |
 |---|---|---|---|---|
-| G1 | the kinds' custom-hit tables by reference | 4a g3 (T7 registry) | `CustomHitsRef` values for the anemone and the octopus; the kinds' `custom_hits()` give the tables (**Q-5b3-2**) | anemone |
-| G2 | components bit 16's setter | 4a g1 | `set_component_option_16(bool)` (**Q-5b3-7**) | boxing_glove (TNT box) |
-| G3 | lifecycle bit 25's setter | 4a g2 | `set_lifecycle_option_25(bool)` (**Q-5b3-8**) | electric_eel |
-| G4 | `_gccubesearch_entrypoint_13`, `_gspropctrl_entrypoint_12` | 4d L7, 4a g2 | `nearest_prop_position_xz`, `NodeParameter::high()` (**Q-5b3-10**) | gargoyle (dart gun) |
-| G5 | `func_800B2768`, `func_800AE080` | `bt_assets` / `bt_render` model owners (4a g1) | `morph_of(model)`, `bone_matrices(handle)` (**Q-5b3-11**) | chompa |
-| G6 | `func_800D10D4`, `func_800F6720` | 5a-5, 4c | `spawn_collectible_at`, a 4c name for the test (**Q-5b3-12**) | eyeball_plant |
+| G1 | the kinds' custom-hit tables by reference | 4a g3 (T7 registry) | `CustomHitsRef` values for the anemone and the octopus, one per kind, into 4a's block as (P) (P2-24); the kinds' `custom_hits()` give the tables (Q-5b3-2) | anemone |
+| G2 | components bit 16's setter | 4a's flag table (P1-17; wave-4 change) | the neutral accessor by position, (P) `set_component_option_16(bool)` until 4a names it (Q-5b3-7) | boxing_glove (TNT box) |
+| G3 | lifecycle bit 25's setter | 4a's flag table (P1-17; wave-4 change) | the neutral accessor by position, (P) `set_lifecycle_option_25(bool)` until 4a names it (Q-5b3-8) | electric_eel |
+| G4 | `_gccubesearch_entrypoint_13`, `_gspropctrl_entrypoint_12` | 4d L7, 4a g2 | `nearest_prop_position_xz`, `NodeParameter::high()` as planned (P2-31; wave-4 change) (Q-5b3-10) | gargoyle (dart gun) |
+| G5 | `func_800B2768`, `func_800AE080` | `bt_assets` / `bt_render` model owners (4a g1) | `morph_of(model)`, `bone_matrices(handle)`, into 4a's blocks as (P) (P2-24; wave-4 change) (Q-5b3-11) | chompa |
+| G6 | `func_800D10D4`, `func_800F6720` | 5a-5, 4c | 5a-5's `spawn_collectible_now` (F9; round 2's D6); 4c `player_watchable` in P2-28's block (P2-17) (Q-5b3-12) | eyeball_plant |
 | G7 | `func_800E3AA4` (ported: `bt_render::camera::current::yaw_relative_to`) | 4b-3 (camera) | `CameraYawWorld::camera_relative_yaw(yaw) -> i32` | gargoyle (dart gun) |
 | G8 | marker +0x28 bit 13 | 5-0 | the neutral accessor 5a-2 asked for (Q-5a2-8) | gargoyle (dart gun) |
-| D1 | lifecycle bit 19 | 5-0 | 5b-2's D1 | five kinds (§0.2) |
+| D1 | lifecycle bit 19 | 4a's flag table (P1-17) | 5b-2's D1: `kind_latch_2()` | five kinds (§0.2) |
 
 The units' other services are existing items of their owners, reached
 through stand-in traits in the declarations (no new demand): 4d L9's
@@ -148,14 +165,14 @@ through stand-in traits in the declarations (no new demand): 4d L9's
 4d's warp, pod camera, director and intro text, `kit::talk`, `kit::link`
 (`TrackedActor`), `kit::find`.
 
-### 0.4 Messages the group reads (P2-18: the senders' names)
+### 0.4 Messages the group reads (P2-18: the senders' names; P1-01, P1-03)
 
 | Id | Name | Owner | Readers |
 |---|---|---|---|
-| 0x01, 0x02 | `WOKEN`, `LEFT_BEHIND` | 5b-1 | the gargoyle, the lava hand |
+| 0x01, 0x02 | 5b-1's module constants `ai::walker::messages::{WOKEN, LEFT_BEHIND}` (P) | 5b-1 | the gargoyle, the lava hand, the pufferfish; sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09) |
 | 0x0B | `SHOT_END` | 5a-1 | (named in the shared table; see the plans) |
 | 0x0F | `SKELETON_EXPLODED` | 4d L5 | the gargoyle, the plant, the seed |
-| 0x1C | **provisional** `VISIBILITY_QUERY` | this group | the octopus (**Q-5b3-1**) |
+| 0x1C | `VISIBILITY_QUERY` (global; P1-03 accepts it) | this group | the octopus (Q-5b3-1) |
 | 0x1F | `PRE_DRAW` (Q-5b2-2) | 4a g1 | the octopus, Chompa, the plant, the seed |
 | 0x29, 0x2A | `RESOURCES_ACQUIRED`, `RESOURCES_RELEASED` | 4a | the octopus |
 | 0x2E | `DIALOG_ENDED` | 4a g3 | Chompa, the plant |
@@ -163,10 +180,10 @@ through stand-in traits in the declarations (no new demand): 4d L9's
 | 0x38 | `ICE_CHUNKS` | 5b-1 | the plant (replies 7) |
 | 0x3D | `AFTER_LOOP` | 4a g2 | every shooter and spawner |
 | 0x3E, 0x3F, 0x40 | `TOUCHED`, `STRUCK`, `SHOT` | 4a g3 (Q-5b2-2) | most kinds |
-| 0x49 | `CUTSCENE_STEP` | 4d L2 | Chompa |
+| 0x49 | `MAP_LOADED` (P1-02: 4a g2 N47's name, sent after the automatic spawns with the cutscene id as argument; not `CUTSCENE_STEP`) | 4a g2 (W4) | Chompa |
 | 0x8F, 0x95 | `RESPAWN_STATE`, `ACTIVATED` | existing | – |
-| 0x97 | **provisional** `OFFSET_QUERY` | 5b-2 (Q-5b2-1) | the gargoyle, the lava hand, the wall snake |
-| 0x9C | **provisional** `POSE_BONES` | this group | the anemone (**Q-5b3-1**) |
+| 0x97 | 5b-2's module constant `oil_drum::messages::OFFSET_QUERY` (P) (P1-03: until one sender is shown) | 5b-2 (Q-5b2-1) | the gargoyle, the lava hand, the wall snake, the eel |
+| 0x9C | `POSE_BONES` (global; P1-03 accepts it) | this group | the anemone (Q-5b3-1) |
 
 ### 0.5 The group's questions
 
@@ -176,12 +193,18 @@ through stand-in traits in the declarations (no new demand): 4d L9's
   senders are outside the group's TUs. Recommendation: the senders'
   owners name them; planned as `VISIBILITY_QUERY` and `POSE_BONES`
   (provisional).
+  **Answered (2026-12-12, P1-03):** both accepted as global names in
+  stage F's `Message` (one meaning each), no longer provisional; the
+  senders' owners may adopt them (P2-18).
 - **Q-5b3-2 (demand against 4a g3's `kit::custom_hits`, T7). The
   anemone and the octopus register their own hit tests:** `ACTIVATED`
   stores the address of a table of the overlay in the marker (+0x0C).
   Recommendation: 4a g3's registry gets one `CustomHitsRef` per kind
   that has a table (here `ANEMONE`, `OCTOPUS`), answered by the kinds'
   `custom_hits()`; planned so.
+  **Answered (2026-12-12, P2-24):** as planned: `CustomHitsRef` per kind
+  goes into 4a g3's block as (P) (wave-4 change, part A's work item); 4a's
+  names win where its plan has them.
 - **Q-5b3-3 (against 4a g2's `collision_filter`, +0x14). The fireball
   keeps its point light's id in the collision filter word.** Every
   other reader passes the word as a cast's filter; the fireball's own
@@ -190,12 +213,17 @@ through stand-in traits in the declarations (no new demand): 4d L9's
   view over `collision_filter` on the fireball only (the C's storage);
   (b) a field of the fireball's own (the word would differ).
   Recommendation (a), planned so.
+  **Answered (2026-12-12, P2-08):** (a) as planned: an O3 view over the
+  owner's `collision_filter` on the fireball only; 4a keeps its name.
 - **Q-5b3-4 (against 5-0's R-lib). The `lob` helper (§0.1)** is a small
   shared module of two functions without state, used by two kinds in
   two units (the gargoyle's fireball, the eyeball plant's seed): the
   same calls in the same order, only the constants differ. 5-0 plans
   the libraries. Options: (a) `actors::enemies::lob` as planned; (b) a
   copy in each module. Recommendation (a).
+  **Answered (2026-12-12, P2-03):** (a) `actors::enemies::lob` as
+  planned (R-lib: a shared order of calls, two stateless functions, two
+  kinds).
 
 The units' own questions continue the numbers: Q-5b3-5 (anemone), -6
 (lava_hand), -7 (boxing_glove), -8 (electric_eel), -9 (piranha), -10
@@ -372,9 +400,9 @@ truncated to an integer.
 | `SHOT` (0x40) | – (0) | F15 |
 | `PRE_DRAW` (0x1F) | – (0) | F13 |
 | `RESOURCES_ACQUIRED`, `_RELEASED` (0x29, 0x2A) | – (0) | F19, F18 |
-| `VISIBILITY_QUERY` (0x1C, provisional) | – (0) | reply 2 when IDLE, else 1 |
+| `VISIBILITY_QUERY` (0x1C) | – (0) | reply 2 when IDLE, else 1 |
 | `ACTIVATED` (0x95) | `use_custom_hits(the anemone's ref)` | `use_custom_hits(the octopus's ref)` |
-| `POSE_BONES` (0x9C, provisional) | `bone_overrides_of(marker, 1)`; some → `add_bone_override(the bone, weight 1, rotation (head pitch, head yaw, 0))` | – (0) |
+| `POSE_BONES` (0x9C) | `bone_overrides_of(marker, 1)`; some → `add_bone_override(the bone, weight 1, rotation (head pitch, head yaw, 0))` | – (0) |
 
 Every handled message replies 1 except the query.
 
@@ -454,6 +482,9 @@ octopus first returns 0 when `misses_bounding_sphere(point, radius)`.
 - **Q-5b3-5. Querier mode 2** (both hit tests): 4b names modes 1 and
   3 to 7, not 2. Planned as a numbered constant `QUERIER_MODE_2`; 4b
   names it (a sphere-only query).
+  **Answered (2026-12-12, P2-26):** as planned: the querier mode goes
+  into 4b's block as (P) `QUERIER_MODE_2` (wave-4 change, part A's work
+  item); 4b's name wins when it gives one.
 
 ## 12. Checks
 
@@ -477,13 +508,13 @@ clean).
 | Unit (plan) | Planned | Merged | Split | Deferred | Dropped | O6/O7/O9 exceptions (rule) | Own questions | Compiled | Not checked |
 |---|---:|---:|---:|---:|---:|---|---|---|---|
 | `claude-workspace/wave5/plans/5b-3/anemone.md` | 19 | 1 (F12 into F18) | 0 | 0 | 0 | O9 at C12: a variant outside 50..53 panics at the table index | Q-5b3-5: querier mode 2 has no 4b name | yes (`src/anemone.rs`, `src/group.rs`) | F16 against the asm; the filter bit names |
-| `.../5b-3/lava_hand.md` | 18 | 1 | 0 | 0 | 0 | O9 at C6 | Q-5b3-6: the flame bone draw reads one past its 12-bone table | yes (`src/lava_hand.rs`) | [D] C5, C11; the flame's second model branch |
+| `.../5b-3/lava_hand.md` | 18 | 1 | 0 | 0 | 0 | none (C6's index 12 reproduced, P1-11) | Q-5b3-6: the flame bone draw reads one past its 12-bone table | yes (`src/lava_hand.rs`) | [D] C5, C11; the flame's second model branch |
 | `.../5b-3/boxing_glove.md` | 33 | 0 | 0 | 0 | 0 | O6 at C20: a result the C never reads is not returned | Q-5b3-7: components bit 16 has no setter (4a g1) | yes (`src/traps.rs`) | the F34 merge (p); the foot curve table; the `func_800F0064` reading |
 | `.../5b-3/electric_eel.md` | 23 | 0 | 0 | 0 | 0 | none | Q-5b3-8: lifecycle bit 25 has no setter (4a g2) | yes (`src/swimmers.rs`) | F7, F23, C9 against the asm; states 10..12 |
 | `.../5b-3/piranha.md` | 22 | 0 | 0 | 0 | 0 | O6 at C13: the acceleration out-parameter is scratch; O9 at C6: a count of 0 wraps | Q-5b3-9: the fish model may be none (draw skipped) | yes (`src/piranha.rs`) | C8's draw order; the floor ray's end |
 | `.../5b-3/gargoyle.md` | 24 | 0 (the mapping's merge with `light/fader.c` not taken) | 0 | 0 | 0 | O9 at C11: a null base prop | Q-5b3-10: two prop helpers have no owner's item (4d L7, 4a g2); uses Q-5b3-3, -4 | yes (`src/gargoyle.rs`) | the constructor clearing the local; the filter word's readers; the asm review's "tilt" for the spin |
 | `.../5b-3/chompa.md` | 29 | 0 | 0 | 0 | 0 | O9 at C9 and C14: absent data block 0 (§6.4) | Q-5b3-11: morph and bone-matrix callees have no item (4a g1) | yes (`src/chompa.rs`) | lifecycle 16 gating the draw; the by-slot names `func_800F6E00`, `func_800F56AC` |
-| `.../5b-3/eyeball_plant.md` | 20 | 0 | 0 | 0 | 0 | O9 at C3: a fade through an absent link in TAKE_OVER/HAND_OVER | Q-5b3-12: `spawn_collectible_at` (5a-5) and a 4c by-slot test have no name; uses Q-5b3-4 | yes (`src/eyeball_plant.rs`) | F16's register (no return in range, [D]); the jingle's refusal |
+| `.../5b-3/eyeball_plant.md` | 20 | 0 | 0 | 0 | 0 | O9 at C3: a fade through an absent link in TAKE_OVER/HAND_OVER | Q-5b3-12: `spawn_collectible_now` (5a-5 F9, D6) and a 4c by-slot test have no name; uses Q-5b3-4 | yes (`src/eyeball_plant.rs`) | F16's register (no return in range, [D]); the jingle's refusal |
 
 "Planned" counts the functions of the unit (a merged function is
 counted and named in its plan's §5). O7: no exception in the group.
@@ -496,7 +527,8 @@ counted and named in its plan's §5). O7: no exception in the group.
   `CustomHitsRef`/`CustomHits`/`HitTestHook` (Q-5b3-2);
   `KeepOutMask`/`DeflectWorld`; the stand-in service traits
   (`LightingWorld`, `ProgressWorld`, `MusicWorld`, `DeferredWorld`,
-  `KindFlag19` for 5b-2's D1); the shared `lob` module (`AimWorld`,
+  `KindLatch2` for 5b-2's D1, `kind_latch_2` per P1-17; the neutral
+  accessors of P1-17 for components 16 and lifecycle 25); the shared `lob` module (`AimWorld`,
   `LobArc`, `launch`, `step`; Q-5b3-4). `local.rs` and `stand_ins.rs`
   are copies of 5b-2's crate.
 - **Questions against interface plans:** Q-5b3-1 (5-0 message table),

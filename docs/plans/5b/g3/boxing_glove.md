@@ -53,13 +53,13 @@ foot, `t:` box, `k:` stick.
 | C18 | f `func_8080055C`; C12 (TRACK) | position x/z, yaw | C16 → x/z := the track point's, yaw := `normalize_degrees(yaw_to_player + 180)`; true | – | – |
 | C19 | f `func_808005C4`; C20 | position x/z | not latched and not in a cutscene: the target is halfway between the track point and the player at a fixed low height (`geometry::lerp`); beyond 100 (squared) → a step of the frame time × 500 towards it (`set_length`) on x/z | – | – |
 | C20 | f `func_808006BC`; C12 (STOMP, CUTSCENE_STOMP) | – | `play_one_shot_at(lift, 0)`; below 0.4 → C19; at 0.4: `play_one_shot`, dust (`create_from_script`), `start_shake`, `request_constant` (rumble) | – | the result (stomped this frame) is unread: not returned (O6) |
-| C21 | t `func_80800018`; first update | radius, components 16 | radius := placement × 10 + 800; components bit 16 set | – | **Q-5b3-7** (components bit 16) |
+| C21 | t `func_80800018`; first update | radius, components 16 | radius := placement × 10 + 800; components bit 16 set (stage F's neutral accessor, P1-17) | – | Q-5b3-7 (components bit 16) |
 | C22 | t `func_80800044`; update | state, timer | §6.2 | – | all 64 states |
 | C23 | t `func_8080015C`; C24 (`SHOT`) | – | the blast point (80 above); three `create_from_script`; C27; C30(1.2); `play_one_shot` (blast); `start_shake_at`; rumble; `player_touches_actor(scale × 300)` → `shoot(main, −1, 2, 5, position)`; `set_respawn_state(3)` refused → `mark_for_deletion` | **Draw:** C27's | – |
 | C24 | t `func_808002FC`; message | – | `SHOT` → C23; `AFTER_LOOP` → C28; reply 1 | – | – |
 | C25 | t `func_80800358`; draw | – | `set_standard_draw`; drawn: `set_draw_distance_of`, `set_render_mode(3)`, `set_env_alpha(alpha)`, the lid model drawn at the position with `drawn_rotation`, a quarter of the scale | – | – |
 | C27 | t `func_808003F0`; C23 | – | an emitter of 8; eight particles in a ring (every 45 degrees, a drawn distance) moving out of the centre | **Draw:** eight | – |
-| C28 | t `func_808004F8`; C24 (`AFTER_LOOP`) | the stick's `Motion`, yaw, position, tint | §6.4 | – | the spawn is not checked (Q-5b2-12) |
+| C28 | t `func_808004F8`; C24 (`AFTER_LOOP`) | the stick's `Motion`, yaw, position, tint | §6.4 | – | the spawn is not checked by the C: `None` panics "TNT box: stick spawn failed" (P1-11, §0.1 of `anemone.md`; §9's DEVIATIONS row) |
 | C29 | k `func_80800624`; the stick's update | rotation, `Motion`, position | §6.4 | C31's | – |
 | C30 | t `func_80800824`; C23, C29 | – | a light: allocated, positioned, coloured, radii 400 and 800 × the scale; `fade_out_light(1.4, 5)` | – | – |
 | C31 | k `func_808007B0`; C29 | – | a fuse spark (`run_script`) whose asset alternates by the frame's parity; `spawn(1)` | **Draw:** the particle's | – |
@@ -77,7 +77,7 @@ Exceptions: O6 at C20 (unread result not returned); none of O7, O9.
 | glove, base +0x3C | game state | `partner` (Q-5-5) |
 | foot local words 0..2 | game state | `FootLocal { track: Vec3 }` (R-local) |
 | foot lifecycle 20 | game state | `intro_running` (private view over `kind_latch`) |
-| box components bit 16 | game state | **Q-5b3-7** |
+| box components bit 16 | game state | stage F's neutral accessor with a setter (P1-17; (P) `set_component_option_16` until 4a names it); Q-5b3-7 |
 | box activity 31..16 | game state | `radius()` (stage F) |
 | stick local block | game state | `Motion`: anchor the target, velocity the throw (R-motion) |
 | the descriptors, sounds, the curve, particle scripts, light colour, flame and spark tables | initialised data | `BoxingGloveData`, `StompingPlainsFootData`, `TntBoxData` |
@@ -257,6 +257,11 @@ frame time.
   cutscene, touched by a non-player; the box's stick with the drop below
   −range; a stick leaving the map.
 - **Draws:** C6, C23/C27, C31.
+- **DEVIATIONS row (the unit adds; P1-11 as for Q-5b2-12):** C28's
+  failed stick spawn panics where the console writes through null (a
+  TLB-miss crash); unreachable while the stick's descriptor (0x200) has
+  the standard constructor, which never returns null
+  (`P1-11_CHECKS.md` §1). A guard never hit.
 
 ## 10. Considered and rejected
 
@@ -272,6 +277,10 @@ frame time.
   first update; 4a lists bit 16 as a constructor option (R-bit, no
   view). Planned as a demand on 4a group 1 for a setter (provisional
   `set_component_option_16(bool)`); the owner names it.
+  **Answered (2026-12-12, P1-17):** one neutral accessor with a setter
+  for components bit 16 in 4a's flag table, named by position (wave-4
+  change, part A's work item); `set_component_option_16` (P) until 4a
+  names it.
 
 ## 12. Checks
 

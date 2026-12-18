@@ -66,6 +66,13 @@ same in all three.
 
 No kind of this unit has a data block of its own or variables.
 
+**Block types by actor id (round 2's D7, 2026-12-13):** the warrior,
+actor 0x112 (`ch/warriorbaddy.c`, `chwarriorbaddy_entrypoint_0`; the
+id read from its descriptor in the fork), keeps block 0 as
+`ai::walker::Walker` (T21); callers name it so: 5b-8's Targitzan calls
+`walker::lift_sight_limit::<W, Walker>` on the minions he spawns
+(`targitzan.md` C31; P4-04, Q-5b8-11).
+
 ## 4. Types
 
 Declarations: `workers/p5/g5b1/src/members.rs` (`walkers`, compiled).
@@ -198,6 +205,7 @@ nine.
 - **Q-5b1-17. Who enters the dinosaur's FACE_PLAYER** (19): not this
   TU. Planned as a state the dialog's data starts; if the porter finds
   it unreachable, it is reported, not removed.
+  **Answered (2026-11-16, W4 §E):** no decision; a note for the porter.
 
 ## 12. Checks
 

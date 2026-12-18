@@ -20,7 +20,7 @@ Two lurkers that swallow the player.
   point (4c's drone walk), the camera goes to a pod node, Chompa leaps,
   carries the player in its mouth, and at the end the player warps into
   its belly (map 0x123, flag 0x6E8). Others get a dialog (two texts, by
-  the ability). Back from the belly (`CUTSCENE_STEP` with flag 0x6E8 set),
+  the ability). Back from the belly (`MAP_LOADED` with flag 0x6E8 set),
   it leaps again and spits the player out. While drawn it tracks its
   mouth (between model points 4 and 5, extrapolated), throws water from
   its jaws, feet and mouth, roars, snaps, and plays steps. Its jaw is a
@@ -308,7 +308,7 @@ writer of lifecycle 16 (none found).
 |---|---|
 | `PLAYER_NOTICE` (0x32, the drone's arrival) | `set_main_player_control_lock(2)` |
 | `DIALOG_ENDED` (0x2E) | `talking` := false; the dialog (the argument's high half) 0x180E → SETTLE |
-| `CUTSCENE_STEP` (0x49) | `replace_progress_flag(0x6E8, false)` was set → SPIT_OUT |
+| `MAP_LOADED` (0x49; 4a g2 N47's name, P1-02, not `CUTSCENE_STEP`) | `replace_progress_flag(0x6E8, false)` was set → SPIT_OUT |
 | `PRE_DRAW` (0x1F) | F10 |
 
 Every handled message replies 1. The quicksand baddy has no message
@@ -371,6 +371,9 @@ hook.
   Recommendation: `ModelWorld::morph_of(model)` and
   `SkeletonWorld::bone_matrices(handle)` from their owners; planned with
   those names.
+  **Answered (2026-12-12, P2-24):** as planned: `morph_of` and
+  `bone_matrices` go into the owners' blocks as (P) (wave-4 change, part
+  A's work item); an owner's name wins where its plan has one.
 
 ## 12. Checks
 

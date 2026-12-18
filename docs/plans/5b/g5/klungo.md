@@ -38,6 +38,14 @@
 >   rows per callee), `pick.sh` (the rows of the callees matching
 >   `re.txt`), `look.sh <alias…>` (the declarations with that alias in the
 >   planners' crates), `check.sh` (cargo check).
+> - **Answers applied (2026-12-12):** the catalog's answers
+>   (`wave5/QUESTIONS_W5.md`) for all eighteen ids Q-5b5-1..18, in this
+>   plan and the unit plans, and where they touch the group P1-11's spawn
+>   guard (Q-5b2-12's reading) and P1-03's message table; the scratch
+>   crate follows. **Open:** nothing of the group's own; waiting on
+>   others: the owners' names for the (P) demands (4a, 4b, 4c: P2-24,
+>   P2-26, P2-28), stage F's neutral accessors and the presentation bit 5
+>   view (P1-17, P1-18), 4b's name for the `Motion` speed view (P2-08).
 
 ## 0. For the whole group (read with every plan of 5b-5)
 
@@ -74,28 +82,28 @@ and 5c-6's sub game.
 | Where | Bits | View | Owner | Readers / writers in the group |
 |---|---|---|---|---|
 | territory +0x70 | 31..25 | `territory_group()` (stored plus one) | 4a | Klungo (the split's copy test; the volume search) |
-| | 24 | `alternates` (stage F) | 4a | Klungo's first update sets it (**Q-5b5-3**) |
+| | 24 | `alternates` (stage F), in P1-17's list: a neutral accessor by position (P1-18) | 4a | Klungo's first update sets it (Q-5b5-3) |
 | | 15..10 | the state (`kind_state()`) | 5-0 | every kind |
 | | 9..4 | `territory_volume()` (plus one) | 4a | Klungo's jump target |
-| presentation +0x78 | 5 | "overlay residency" (4a) / the leash (5b-1) | 4a, **Q-5b1-5** | Klungo's first update (**Q-5b5-3**) |
-| | 22 | a constructor option (4a, R-bit) | 4a | Mingy Jongo sets it at the peel (**Q-5b5-14**) |
+| presentation +0x78 | 5 | stage F keeps the value and names a neutral view (P1-18, decided in the 4a plan check with Q-5b1-5); Klungo wraps it as `placed_by_map()` | 4a / stage F | Klungo's first update (Q-5b5-3) |
+| | 22 | a neutral accessor by position (P1-17's list: territory bit 22) | 4a | Mingy Jongo sets it at the peel (Q-5b5-14) |
 | presentation +0x78 | 23..20 | 5-0's neutral accessor | 5-0 | Mingy's `parts_lost` |
 | | 17..16 | `fading()` and the fade state | 4a g1 | the spell (not fading → counts its turning) |
-| | 13..12, 11..9 | **no view** | **Q-5b5-14** | Mingy's disguise peel (direction, frame) |
-| behaviour +0x74 | 30 | 5-0's neutral accessor (4a: a constructor option) | 5-0 | Mingy's `talking` (**Q-5b5-14**) |
-| | 29 | **no view** | **Q-5b5-14** | Mingy's `steps_sound` |
+| | 13..12, 11..9 | neutral accessors by position (P1-17) | 4a | Mingy's disguise peel (direction, frame) (Q-5b5-14) |
+| behaviour +0x74 | 30 | the neutral accessor by position (P1-17: one accessor for 5c-5 D3's `kind_behaviour_bit` and the others) | 4a | Mingy's `talking` (Q-5b5-14) |
+| | 29 | the neutral accessor by position (P1-17) | 4a | Mingy's `steps_sound` (Q-5b5-14) |
 | | 3..0 | the draw mode (4a g1's setter) | 4a g1 | Mingy (1, 2) |
 | activity +0x7C | 12 | `frame_flag()` | stage F | the phial's trail (sets it), the spiral, Mingy (reads) |
 | | 14 | `active` (`set_active`) | F, 4a g1 | the doors |
 | components +0x94 | 19..18 | the expression slot | 4a g1 | Klungo, Mingy Jongo, the spiral |
-| ids +0x6C | 8..0 | the nine-bit neutral accessor (`kind_value`) | 5-0 | the spiral's shot phase (5c-5's D2), Mingy's peel count and spells left, the spell's light (**Q-5b5-15**), the big fireball's slot |
+| ids +0x6C | 8..0 | the nine-bit neutral accessor (`kind_value`) | 5-0 | the spiral's shot phase (5c-5's D2), Mingy's peel count and spells left, the spell's light (nine bits kept, P1-13; Q-5b5-15), the big fireball's slot |
 | lifecycle +0x64 | 20 | `kind_latch` (5-0) | 5-0 | Mingy `revealed`, the big fireball "stopped homing" |
-| | 19 | D1 of 5b-2 (`kind_flag_19`) | 5-0 | Mingy `retry_flag` (read by the spell), the arena prop's pending one-shot |
+| | 19 | `kind_latch_2()` (D1 of 5b-2; stage F's neutral accessor, P1-17) | 4a | Mingy `retry_flag` (read by the spell), the arena prop's pending one-shot |
 | | 16 | `visible` | 4a g3 | Mingy, the arena prop |
 | marker +0x24 | 31..22 | the marker's kind | stage F | the locked doors (0x331) |
 | actor +0x3C | – | the partner (Q-5-5) | 5-0 | Mingy's spell, prop and flash (his marker) |
 | actor +0x58, +0x9B | – | `timer` (T25), the alpha | 5-0, 4a g1 | every kind; Klungo writes the phial's timer; the forcefield scales the alpha for its draw |
-| local +0x24 | – | `Motion::speed`'s word | 4b (Q-5b1-2) | the phial's flight time (Klungo writes it), the fireballs' light id (**Q-5b5-17**) |
+| local +0x24 | – | `Motion::speed`'s word; an O3 view by bit pattern per kind (P2-08; 4b names the view) | 4b (Q-5b1-2) | the phial's flight time (Klungo writes it), the fireballs' light id (Q-5b5-17) |
 
 No `unknown_<offset>` byte of `Actor` is touched that the tables above do
 not name (L1; checked against the callers' offsets in the five units).
@@ -104,12 +112,12 @@ not name (L1; checked against the callers' offsets in the five units).
 
 | Item | Original | Owner | Planned as | Units |
 |---|---|---|---|---|
-| G1 | `func_800F4AF4`, `func_800F4B20` | 4c (facade row "–") | `force_camera(player, mode)`, `clear_forced_camera(player)`, provisional (**Q-5b5-4**) | klungo, mingy_jongo |
-| G2 | d11's camera target | 4a g3 (`kit::talk`) | `camera_target: Option<&Vec3>` (**Q-5b5-11**) | klungo_parts (spiral) |
-| G3 | `func_800BFA1C` | 4b | `in_scene_bounds(&Vec3) -> bool`, provisional (**Q-5b5-12**) | klungo_parts (phial) |
-| G4 | `func_80090178`, `_80090248`, `_80090708`, `_80090734`, `func_8008FA60`, `func_800F4CC0`, `_800F4CEC`, `func_800D2498`, `func_800C05B8`, `func_8008FB10`, the drone walk's `func_8008F8B0`…`F990` | 4c, 4d L4, 4b | `MingyPlayerWorld`'s stand-in names (**Q-5b5-13**) | mingy_jongo |
-| G5 | behaviour 29, presentation 13..9, territory 22 | 5-0 / 4a | neutral accessors, private names (**Q-5b5-14**) | mingy_jongo |
-| D1 | lifecycle bit 19 | 5-0 | 5b-2's D1 | mingy_jongo, mingy_jongo_parts |
+| G1 | `func_800F4AF4`, `func_800F4B20` | 4c (facade row "–") | `force_camera(player, mode)`, `clear_forced_camera(player)`, into 4c's block as (P) (P2-28; wave-4 change) (Q-5b5-4) | klungo, mingy_jongo |
+| G2 | d11's camera target | 4a g3 (`kit::talk`) | `camera_target: Option<&Vec3>`, into 4a's block as (P) (P2-24; wave-4 change) (Q-5b5-11) | klungo_parts (spiral) |
+| G3 | `func_800BFA1C` | 4b | `in_scene_bounds(&Vec3) -> bool`, into 4b's block as (P) (P2-26; wave-4 change) (Q-5b5-12) | klungo_parts (phial) |
+| G4 | `func_80090178`, `_80090248`, `_80090708`, `_80090734`, `func_8008FA60`, `func_800F4CC0`, `_800F4CEC`, `func_800D2498`, `func_800C05B8`, `func_8008FB10`, the drone walk's `func_8008F8B0`…`F990` | 4c, 4d L4, 4b | `MingyPlayerWorld`'s stand-in names, into the owners' blocks as (P) (P2-28; wave-4 change) (Q-5b5-13) | mingy_jongo |
+| G5 | behaviour 29, presentation 13..9, territory 22 | 4a's flag table (P1-17; wave-4 change) | neutral accessors by position, private names here (Q-5b5-14) | mingy_jongo |
+| D1 | lifecycle bit 19 | 4a's flag table (P1-17) | 5b-2's D1: `kind_latch_2()` | mingy_jongo, mingy_jongo_parts |
 
 The units' other services are existing items of their owners, reached
 through stand-in traits in the declarations (no new demand): 4d L9's
@@ -120,30 +128,30 @@ the session's replay entries (`SessionWorld`), 4d L1's pod and player
 camera, 4d L3's dialog camera, 4d L4's intro text, 4d L5's exploder,
 4d L2's cutscenes, 5c-6's sub game, 5a-1's door library.
 
-### 0.4 Messages the group reads or sends (P2-18: the senders' names)
+### 0.4 Messages the group reads or sends (P2-18: the senders' names; P1-01, P1-03)
 
 | Id | Name | Owner | Readers (r) / senders (s) |
 |---|---|---|---|
-| 0x07, 0x08 | `OPEN`, `CLOSE` | 5a-1 (`door`) | Klungo (s), his doors (r) |
-| 0x0A | `CAST` (5b-4, provisional); here also **`COPY_GONE`** (provisional) | 5b-4 / this group | Klungo (s, r: to and from his own kind), the fireballs (r) (**Q-5b5-1**) |
+| 0x07, 0x08 | `door::OPEN`, `door::CLOSE` (5a-1's module constants, P1-03) | 5a-1 (`door`) | Klungo (s), his doors (r) |
+| 0x0A | no global name (P1-01, P1-03): Klungo's module constant `klungo::messages::COPY_GONE`; the fireballs import 5b-4's `hag1::messages::CAST` (their sender is Grunty) | this group / 5b-4 | Klungo (s, r: to and from his own kind), the fireballs (r) (Q-5b5-1) |
 | 0x0B | `SHOT_END` | 5a-1 | Klungo, the spiral, Mingy Jongo, the arena prop (r; replies 4 or 3) |
-| 0x1C | `VISIBILITY_QUERY` (provisional) | 5b-3 (Q-5b3-1) | Mingy's spell (replies 2 or 1) |
+| 0x1C | `VISIBILITY_QUERY` (global, P1-03) | 5b-3 (Q-5b3-1) | Mingy's spell (replies 2 or 1) |
 | 0x1F | `PRE_DRAW` | 4a g1 | Klungo, the spiral, Mingy Jongo, the spell, the flash |
 | 0x29, 0x2A | `RESOURCES_ACQUIRED`, `RESOURCES_RELEASED` | 4a | Klungo, the spiral |
-| 0x2C | `OWNER_GONE` (4d T3); here **`PHASE_OVER`** (provisional) | 4d / this group | Klungo (s to his copies and the forcefield; r), the forcefield (r) (**Q-5b5-1**) |
+| 0x2C | `OWNER_GONE` (4d T3, W4) stays global; Klungo's meaning is the module constant `klungo::messages::PHASE_OVER` (P1-01, P1-03) | 4d / this group | Klungo (s to his copies and the forcefield; r), the forcefield (r) (Q-5b5-1) |
 | 0x2E | `DIALOG_ENDED` | 4a g3 | Klungo, the spiral, Mingy Jongo |
 | 0x32 | `PLAYER_NOTICE` | 4a g3 | Klungo, Mingy Jongo |
 | 0x3D | `AFTER_LOOP` | 4a g2 | Klungo, Mingy Jongo |
 | 0x3F | `STRUCK` | 4a g3 | the Klungo doors |
 | 0x40 | `SHOT` | 4a g3 | Klungo, the phial, Mingy Jongo, the spell, the fireballs |
-| 0x4F | `DISMISS` | 4d L9 (provisional, Q-4dL9-25) | Klungo (s), the phial trail (r) |
+| 0x4F | `DISMISS` (W4, P1-03) | 4d L9 | Klungo (s), the phial trail (r) |
 | 0x52 | `DIALOG_CAMERA` | 4d L3 | Klungo, Mingy Jongo |
-| 0x57 | `DIALOG_SHOT` (5c-5, provisional; 5b-4's `CAMERA_REQUEST`) | 5c-5 | Klungo, the spiral, Mingy Jongo |
-| 0x90 | `EXPLODED` | 4d L5 | Mingy Jongo |
+| 0x57 | `DIALOG_SHOT` (P), global (5c-5's name, P1-03) | 5c-5 | Klungo, the spiral, Mingy Jongo |
+| 0x90 | `EXPLODED` (W4) | 4d L5 | Mingy Jongo |
 | 0x95 | `ACTIVATED` | existing | Klungo, the doors, leave, the fireballs |
-| 0x96 | `PLAYER_DIED` | 4a (provisional) | Klungo, Mingy Jongo |
-| 0x9B | `DROP_TO` | 5b-4 (provisional, Q-5b4-1) | the big fireball |
-| 0x9F | `PARTY_DEFEATED` | 5b-4 (provisional, Q-5b4-1) | Klungo, Mingy Jongo |
+| 0x96 | `PLAYER_DIED` (4d S5, W4; P1-03) | 4d S5 | Klungo, Mingy Jongo |
+| 0x9B | `DROP_TO` (global, P1-03) | 5b-4 (Q-5b4-1) | the big fireball |
+| 0x9F | `PARTY_DEFEATED` (global, P1-03) | 5b-4 (Q-5b4-1) | Klungo, Mingy Jongo |
 
 ### 0.5 The shared helper: 5c-5's `dialog_shot`
 
@@ -152,7 +160,9 @@ The spiral's four shot helpers are the copies 5c-5 merges into
 phase 3): thin wrappers in `klungo::spiral` with the aliases, after
 Q-5c5-1. Mingy Jongo's camera helpers are **not** such copies (a fourth
 camera mode, the forced player camera, and other pod calls): they stay
-his own (REVIEW §5, "copies that differ"; **Q-5b5-2**). The
+his own (REVIEW §5, "copies that differ"; Q-5b5-2, answered by P1-04:
+the spiral merges into 5c-5's helper as 5c-5 plans it, with P1-04's
+two added parameters; Mingy's helpers stay his). The
 declarations carry a stand-in of 5c-5's items (`group::dialog_shot`).
 
 ### 0.6 The group's questions
@@ -167,12 +177,20 @@ declarations carry a stand-in of 5c-5's items (`group::dialog_shot`).
   every reader using it; (b) a private alias per meaning
   (`klungo::COPY_GONE = 0x0A`) next to the shared name. Recommendation
   (b) until the author settles (a); planned so (`group::messages`).
+  **Answered (2026-12-12, P1-01):** P1-01's rule 2: Klungo's meanings
+  are module constants for good, `klungo::messages::COPY_GONE` (0x0A)
+  and `klungo::messages::PHASE_OVER` (0x2C), declared by Klungo's module
+  (the sender); `OWNER_GONE` stays the global name of 0x2C (4d T3's), and
+  0x0A has no global name.
 - **Q-5b5-2 (joins Q-5c5-1). The spiral's shot helpers merge into
   5c-5's `dialog_shot`; Mingy Jongo's do not** (§0.5): a fourth camera
   mode (the forced player camera), the pod owner 3, and his
   `DIALOG_SHOT` replies 1 whether the camera takes or not (5c-5's
   answer replies 2 then). Recommendation: as 5c-5 decides for its own
   copies; Mingy's stay separate.
+  **Answered (2026-12-12, P1-04):** (a) one R-param helper in 5c-5's
+  `actors::npc::dialog_shot`; Klungo's spiral merges into it, Mingy
+  Jongo's helpers stay his.
 - **Q-5b5-3 (joins Q-5b1-5, against 4a §4.2 and stage F). Presentation
   bit 5 has a third reader, and territory bit 24 a second writer.**
   Klungo's first update sets up the fight (route, markers, retry) only
@@ -183,11 +201,17 @@ declarations carry a stand-in of 5c-5's items (`group::dialog_shot`).
   the 4a plan check settles both bits with Q-5b1-5; planned with the
   views as named (`placed_by_map()` as a private reading of bit 5 next
   to 4a's name, `set_alternates(true)`).
+  **Answered (2026-12-12, P1-18):** decided in the 4a plan check with
+  Q-5b1-5: stage F keeps presentation bit 5's value and names a neutral
+  view, which Klungo wraps as `placed_by_map()`; territory bit 24
+  (`alternates`) goes into P1-17's list of neutral accessors.
 - **Q-5b5-4 (demand against 4c's main-player facade). `func_800F4AF4`
   and `func_800F4B20` have a row without a name** in 4c's table.
   Klungo and Mingy Jongo force the player's camera into mode 20 and
   clear it again. Planned as `force_camera(player, mode)` and
   `clear_forced_camera(player)` (provisional); 4c names them.
+  **Answered (2026-12-12, P2-28):** as planned: the names go into 4c's
+  block as (P) (wave-4 change, part A's work item); 4c's names win.
 - **Q-5b5-5 ([D] for the porter). Functions without a return value
   whose result a caller uses, and float arguments passed as integer bit
   patterns** (K&R definitions). Klungo: F11 (its reply is whatever the
@@ -198,6 +222,10 @@ declarations carry a stand-in of 5c-5's items (`group::dialog_shot`).
   states the value in DEVIATIONS. Planned: the reply of F11 is 5c-6's
   `show_intro` result passed on; the floats are the floats the bit
   patterns encode.
+  **Answered (2026-12-12, P2-10):** as planned, [D]: the porter reads
+  the assembly in `oracle_build/us`; a missing return returns the
+  callee's result; float bit patterns become `f32`; extra arguments a
+  callee does not declare are dropped.
 
 The units' own questions continue the numbers: Q-5b5-6 to -9
 (klungo), -10 to -12 (klungo_parts), -13, -14, -16 (mingy_jongo), -15
@@ -252,7 +280,7 @@ No stop, no wrap, no draw unless said. `row` is the fight's ROM row.
 | C17 | `func_8080220C`; C3 | fade step, wait | §6.3 (the fade cycle) | – | the step read unsigned; others nothing |
 | C18 | `func_8080231C` | alpha | alpha − dt·speed, clamped at the target; `set_alpha_and_stop_fade` | – | **the alpha's conversion to an integer** (truncation); returns reached |
 | C19 | `func_808023A4` | alpha | as C18 upwards | – | as C18 |
-| C20 | `func_8080242C` | – | `current_map`; the rows' maps | – | −1 when no row (O4; **Q-5b5-6**) |
+| C20 | `func_8080242C` | – | `current_map`; the rows' maps | – | −1 when no row (O4); `fight_row` with −1 panics "klungo: no fight row for this map" (P1-12, a glitch candidate; Q-5b5-6) |
 | C21 | `func_80802480`; C7 | – | the row's ten shot ids | – | `Option<usize>` for −1 (O6) |
 | C22 | `func_80802558` | sub game | `close` | – | **[D]** (no return) |
 | C23 | `func_80802588` | sub game | `frame_players(shot, argument, 0)` | – | **[D]** (no return) |
@@ -265,8 +293,8 @@ No stop, no wrap, no draw unless said. `row` is the fight's ROM row.
 | C30 | `func_80802940`; 3 | – | the landing sound, C31, `start_shake` | – | – |
 | C31 | `func_8080299C` | – | eight dust particles in a ring, colour from the row | – | the RNG draws per particle in order |
 | C32 | `func_80802B10`; 13 | – | first passed → C30's parts (stomp) | – | – |
-| C33 | `func_80802B84`; C7 (`AFTER_LOOP`) | block 0, the spawned actors | §6.6 | – | spawn results unchecked (Q-5b2-12) |
-| C34 | `func_80802DF4` | the flag field 0x315 | §6.7 | – | **Q-5b5-7** (no slot) |
+| C33 | `func_80802B84`; C7 (`AFTER_LOOP`) | block 0, the spawned actors | §6.6 | – | spawn results unchecked by the C: `None` panics with a unique message per site (P1-11 as for Q-5b2-12, §6.6, §9) |
+| C34 | `func_80802DF4` | the flag field 0x315 | §6.7 | – | no slot: the variant stays 0, reproduced (P1-13; Q-5b5-7) |
 | C35 | `func_80802F30` | – | the vanish one-shot | – | – |
 | C36 | `func_80802F58`; C17 | `said_vanish_line` | the faded one-shot; no dialog active and not yet said → `say(0x1630)` | – | – |
 | C37 | `func_80802FCC` | growth source | `stop_source` | – | – |
@@ -280,7 +308,7 @@ No stop, no wrap, no draw unless said. `row` is the fight's ROM row.
 | C45 | `func_8080322C`; C15 (13) | jump target | §6.8 | – | – |
 | C46 | `func_80803304` | – | `segment_hit` ±500 around the point | – | `Option<f32>` (O6) |
 | C47 | `func_80803390` | – | the territory group's volumes; nearest by distance | – | `None` for a group without volumes (O6) |
-| C48 | `func_80803464` | – | the point moved towards the volume by its distance | – | the first parameter is unread; **stop** when C47 gave none (O9, **Q-5b5-8**) |
+| C48 | `func_80803464` | – | the point moved towards the volume by its distance | – | the first parameter is unread; **stop** when C47 gave none: panics "klungo: no territory volume for the jump" (O9, P1-12, a glitch candidate; Q-5b5-8) |
 | C49 | `func_808034CC`; 19, 28 | – | both sides (±90° by 150) inside a territory volume | – | – |
 
 Exceptions: O6 on C21, C46, C47 (`Option` for the C's sentinel); O7 on
@@ -548,6 +576,11 @@ nothing (the C falls into the no-op list); the no-op lines (0x1624–26,
 
 ### 6.6 `after_loop` (F33)
 
+Each spawn's `None` panics with its own message ("klungo: phial spawn
+failed", "klungo: forcefield spawn failed", "klungo: copy spawn
+failed"): the C writes through the result; a guard never hit (P1-11 as
+for Q-5b2-12, `P1-11_CHECKS.md` §1; §9's DEVIATIONS row).
+
 - **`throw_phial`** (0): spawn 0x422 (`spawn_at_point`) at the drawn
   point 4 (`drawn_point`), else at `model_centre`, with the yaw
   truncated to `i32`; its pitch (+0x44) := 180; **R-other**: its flight
@@ -568,7 +601,7 @@ nothing (the C falls into the no-op list); the no-op lines (0x1624–26,
 The variant is the 3-bit field at flag 0x315. Replay active: the fights
 done (flags 0xC08.. of the three) select a row of
 `variant_by_replay_slot`; a match stores its variant, none leaves the
-variant 0 (**Q-5b5-7**). Not replay: the stored variant, 0 → a random
+variant 0, reproduced (P1-13; Q-5b5-7). Not replay: the stored variant, 0 → a random
 1..6, stored. Result: `potion_by_variant[variant][fight]`.
 
 ### 6.8 The jump target (F45)
@@ -606,7 +639,8 @@ F48 towards it, F46 again; else the position. The target is
 - **N2** `Potion::{GROWTH, INVISIBILITY, SPLIT}`; `FadeStep::{SHOWN,
   FADING_OUT, HIDDEN, FLICKERING_IN, FLICKERED, FADING_IN}`;
   `ThrowStep::{IDLE, THROWN, AFTER}` (p).
-- **N3** the message aliases `COPY_GONE`, `PHASE_OVER` (Q-5b5-1).
+- **N3** the module constants `klungo::messages::COPY_GONE` (0x0A),
+  `klungo::messages::PHASE_OVER` (0x2C) (P1-01; Q-5b5-1).
 - **N4** the speaker argument 0xAB `KLUNGO_SPEAKER` (the expression's
   model too).
 
@@ -618,9 +652,17 @@ F48 towards it, F46 again; else the position. The target is
   expression.
 - Stop point: C48 with no volume (O9); the input is an actor whose
   territory group has no volume. Not reachable on the three maps.
+  **DEVIATIONS row (P1-12, a glitch candidate):** "klungo: no territory
+  volume for the jump" where the console reads through null.
 - Specification: the fight index −1 (C20) is unreachable (Klungo is
-  placed only on the three maps); the port panics on it (DEVIATIONS,
-  Q-5b5-6).
+  placed only on the three maps); the port panics on it.
+  **DEVIATIONS row (P1-12, a glitch candidate; Q-5b5-6):** "klungo: no
+  fight row for this map" where the console reads the rows before the
+  table (the flag read stays before it).
+- **DEVIATIONS row (P1-11 as for Q-5b2-12):** the three spawns of §6.6
+  panic on `None` where the console writes through null; unreachable
+  while the descriptors 0x422, 0x421 and 0x41E have the standard
+  constructor (`P1-11_CHECKS.md` §1). Guards never hit.
 - The [D] items of Q-5b5-5 are compared on the assembly's value.
 - Callback stubs: the draw hook (F6's pre-draw by message), the drone
   walk's arrival callback (`func_8010D5DC`, passed in 5's entry).
@@ -646,15 +688,25 @@ Group questions Q-5b5-1 to -5 in §0.6.
   first update then reads the defeat flag 0x317 and the rows before the
   table. Recommendation: panic in `fight_row` (unreachable; DEVIATIONS).
   Planned so; the flag read stays before it.
+  **Answered (2026-12-12, P1-12):** panic with a unique message ("klungo:
+  no fight row for this map") and a DEVIATIONS row marked as a glitch
+  candidate (§9).
 - **Q-5b5-7. `choose_potion` in replay with no matching slot** leaves
   the variant 0; the potion is then the table's row 0. With a potion
   outside 1..3 the drink and volley arms do nothing and the throws run
   below zero. Recommendation: faithful (wrapping), as planned.
+  **Answered (2026-12-12, P1-13):** reproduce as planned: the potion row
+  wraps (variant 0, the table's row 0, the throws below zero).
 - **Q-5b5-8. The NULL volume** (C48 on F47's `None`): stop (O9).
   Recommendation as planned.
+  **Answered (2026-12-12, P1-12):** panic with a unique message
+  ("klungo: no territory volume for the jump") and a DEVIATIONS row
+  marked as a glitch candidate (§9).
 - **Q-5b5-9. The arrival callback `func_8010D5DC`** passed to the drone
   walk is the framework's (4a); 4c's facade takes it as a callback.
   Planned as a callback stub (I19).
+  **Settled (2026-12-12, P3-12):** no decision asked; the arrival
+  callback stays a stub (I19), as planned.
 
 ## 12. Checks
 
@@ -694,12 +746,13 @@ tables' values (R-1.10: the plans name their layout only).
 
 ### For the group
 
-- **Shared types** (`src/group.rs`): the message names (`group::messages`,
-  with the provisional `COPY_GONE`, `PHASE_OVER`), `BossWorld` and the
+- **Shared types** (`src/group.rs`): the message names (`group::messages`;
+  Klungo's module constants `COPY_GONE`, `PHASE_OVER` in `klungo.rs`,
+  P1-01), `BossWorld` and the
   `bundle!`/`hooks!` macros, the owners' stand-ins (`SoundDesc`,
   `GameFlag`, `PathId`, `FoundProp`, `PodFlags`, `PodOwner`, `Shot`,
   `SubGame`, `KeepOutMask`, `ExploderOptions`, `EmitterScriptRef`,
-  `ProgressWorld`, `SessionWorld`, `LightingWorld`, `KindFlag19`,
+  `ProgressWorld`, `SessionWorld`, `LightingWorld`, `KindLatch2` (P1-17),
   `KindValue`) and the stand-in of 5c-5's `dialog_shot`. `Motion` (5b-3's
   stand-in of 4b's demand) is shared by Klungo, the phial, the spell and
   the fireballs, each with O3 views.

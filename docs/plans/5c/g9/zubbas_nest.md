@@ -24,8 +24,8 @@ for the reward. The zubba's local block (`ZubbaLocal`, T4): its target,
 the hover's phases, and +0x28 as velocity or hover axis (O3);
 `kind_value` its type (the points: 1 to 3, 0 the demonstration's);
 `partner` the controller; `target_yaw` the yaw it turns to;
-`kind_behaviour_bit` the side of the last bounce. `is_collected` and
-`spawned_state` (`D0A9C`, `D0B68`) by 5a-5's names; this TU reads them
+`kind_behaviour_bit` the side of the last bounce. `is_spawned` and
+`collected_state` (`D0A9C`, `D0B68`) by 5a-5's names (P1-24); this TU reads them
 as "given" and "collected" (a reward is pending while given and not
 collected), which supports Q-5a5-1 as 5c-5 found. No row has a stop
 point, a wrap or a random draw unless it says so.
@@ -33,7 +33,7 @@ point, a wrap or a random draw unless it says so.
 | Id | Original | Reads / writes | Calls, in order | Raw values | Domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|
 | C1 | `chwaspnestgame_entrypoint_0`, `_1` | – | – | the descriptors: controller (update C5, empty update, empty draw, on-remove C4, first C3, spawn hook, message C6); zubba (the animation table of T1, update C27, empty update, `draw_with_message_setup`, on-remove C26, handlers getter, first C25, spawn hook, message C28) | – | the registry's rows | – |
-| C2 | `80800018` (state change; 83 lines) | local, block, `timer` | **2**: clear flag 0; `sub_game_close`; set flag 0x6E6; `unlock_replay_entry(0x73)`; `set_music(12)`; `set_main_player_control_lock(0)`; alive := 0, score := 0; `start_timer(0, 60.0, 60)`; `show_timer(0, true)`; `reset_counter(0xF5, 0)`. **3**: record := `submit_record(HIGHER_IS_BETTER, 0x87, score)`; lock 2; `frame_players(5, 1, 0)`; `send_to_actor_id(ZUBBA, GAME_OVER, 0)`; (dialog, track) := helper `result_dialog(record)`: replay → by the record 0x144E (better, 0x16), 0x144F (equal, 0x17), 0x1450 (0x17); page not given and score ≥ 40 → 0x140A (0x16); jiggy not given and ≥ 50 → 0x140C (0x16); else rewards missing → score 0: 0x1410, 1: 0x144C, more: 0x140E (0x17); record beaten → 0x140D (0x16); else score ≠ 0 → 0x140F, 0 → 0x1410 (0x17); `set_music(0)`; `start_track(track)`; `say(marker, dialog, 6, None, 0x99)`. **5**: lock 0; `sub_game_close`; `timer` := 0.5. Then `start_animation(state)` (every state) | `is_collected` read up to four times in the C's order (page, jiggy, jiggy, page) | states 1..5; scores 0, 1, 39, 40, 49, 50; each reward combination; record results | – | – |
+| C2 | `80800018` (state change; 83 lines) | local, block, `timer` | **2**: clear flag 0; `sub_game_close`; set flag 0x6E6; `unlock_replay_entry(0x73)`; `set_music(12)`; `set_main_player_control_lock(0)`; alive := 0, score := 0; `start_timer(0, 60.0, 60)`; `enable_timer(0, true)` (P4-01); `reset_counter(0xF5, 0)`. **3**: record := `submit_record(HIGHER_IS_BETTER, 0x87, score)`; lock 2; `frame_players(5, 1, 0)`; `send_to_actor_id(ZUBBA, GAME_OVER, 0)`; (dialog, track) := helper `result_dialog(record)`: replay → by the record 0x144E (better, 0x16), 0x144F (equal, 0x17), 0x1450 (0x17); page not given and score ≥ 40 → 0x140A (0x16); jiggy not given and ≥ 50 → 0x140C (0x16); else rewards missing → score 0: 0x1410, 1: 0x144C, more: 0x140E (0x17); record beaten → 0x140D (0x16); else score ≠ 0 → 0x140F, 0 → 0x1410 (0x17); `set_music(0)`; `start_track(track)`; `say(marker, dialog, 6, None, 0x99)`. **5**: lock 0; `sub_game_close`; `timer` := 0.5. Then `start_animation(state)` (every state) | `is_spawned` read up to four times in the C's order (page, jiggy, jiggy, page) | states 1..5; scores 0, 1, 39, 40, 49, 50; each reward combination; record results | – | – |
 | C3 | `808002EC` (first update) | local, block | `props_of_id(0x201)`: the first one's position → reward point; both nearest cleared (`clear`), distances −1; per nest i: `props_of_id_and_selector(0x1C0, 0x33 + i)`: the first one's position; `sub_game_start(game, NONE)`; `sub_game_hide_timer(0)` | none found: the C copies an uninitialised buffer [port: panic, outside the domain] | – | – | – |
 | C4 | `80800400` (on remove) | block | both buzz handles := 0 (not released); `sub_game_hide_timer(0)`; game open → `sub_game_close`; `set_music(0xC)` | – | – | – | – |
 | C5 | `8080047C` (update) | block, local, state, `timer` | per nearest i: distance > 0 → handle 0 → handle := `run_script(0, nearest[i], buzz sound)`; `wander_pitch(handle, state 2 ? (1.0, 1.1) : (0.8, 0.9), 0.05)`; `run_script(handle, nearest[i], none)`; distance := −1. **2**: `set_counter_value(0xF5, score, 0)`; alive < 10 and **random** `chance(0.1)` → n := 1, **random** roll < 0.1667 → 3, < 0.5 → 2; `defer_message(actor, n)`; `timer_expired(0)` → C2(3). **5**: a reward given and not collected (jiggy, then page) → nothing; else `step_timer_or_expire(timer)` → lock 2, `frame_players`, `say(0xCEB, 0x46)`, `start_animation(3)` | the chance's literal is the C's (a float just below 0.1); the roll only after the chance | states 1, 2, 5, others; alive 9, 10 | – | – |
@@ -91,7 +91,7 @@ pub struct ZubbaLocal { pub target: Vec3, pub phase_vertical: f32, pub motion: V
 impl ZubbaLocal { pub fn velocity(&mut self) -> &mut Vec3; pub fn hover_axis(&mut self) -> &mut Vec3; }
 // states: INTRO 1, PLAYING 2, RESULT 3, LEAVING 4, AWAITING_REWARD 5;
 // zubba::states: HOVERING 1, ATTACKING 2, FALLING 3, LANDED 4, LEAVING 5, DROPPING 6, FADING 7
-pub mod messages { pub const GAME_OVER: Message = Message(0x45); } // provisional, Q-5c9-2
+pub mod messages { pub const GAME_OVER: Message = Message(0x45); } // module constant (P), Q-5c9-2, P1-01
 ```
 
 ## 5. Functions (ids F)
@@ -192,7 +192,8 @@ demonstration 0x1409, the results 0x140A..0x1410, 0x144C..0x1450,
 ## 11. Open questions
 
 - Behaviour bit 20 (C8): Q-5c9-3.
-- Message 0x45 (`GAME_OVER`, the nest to its zubbas): Q-5c9-2.
+- Message 0x45 (`GAME_OVER`, the nest to its zubbas): Q-5c9-2. Answered
+  by P1-01: a module constant (P).
 - 5a-5's Q-5a5-1: this TU's reading supports it (no new question).
 
 ## 12. Checks

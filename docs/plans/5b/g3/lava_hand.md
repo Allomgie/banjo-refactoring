@@ -35,7 +35,7 @@ the flame child's, `s:` the snake's.
 | C3 | h `func_80800024`; C4 (WAIT) | shadow mode, model, state | shadow mode 1; the side of the main player (`yaw_offset_to_point` from `player_position_of(main_player)`): −90..0 → `set_model(left model, the marker's animation)`, SWIPE_LEFT; 0..90 → the right model, SWIPE_RIGHT; else no change; `set_collidable(true)` | – | outside ±90: the state stays WAIT (planned as the C) |
 | C4 | h `func_80800124`; update | state, timer, scale, local radii, loop sound | §6.2; then C5 | C6's | all 64 states |
 | C5 | h `func_80800910`; C4 | lifecycle 16, local light | §6.2 (the light) | – | `bone_position` none: the light keeps its position (**[D]**: the C passes an unset local) |
-| C6 | h `func_80800A30`; C4 | – | drawn this frame and `bone_position(a drawn burn bone)` → `run_script(none, the bone, none, scale, flame script)` | **Draw:** one (the bone) | **O9:** the draw is 0..12 over a table of 12: index 12 reads past the table (Q-5b3-6) |
+| C6 | h `func_80800A30`; C4 | – | drawn this frame and `bone_position(a drawn burn bone)` → `run_script(none, the bone, none, scale, flame script)` | **Draw:** one (the bone) | the draw is 0..12 over a table of 12: index 12 reads the next initialised word (the hand's descriptor's first word, defined ROM data outside the halfword range), which no joint id matches, so `bone_position` gives `None` and no flame spawns; reproduced: the draw is kept and index 12 is no bone (P1-11; `P1-11_CHECKS.md` §4; Q-5b3-6) |
 | C7 | h `func_80800AAC`; message | §6.3 | §6.3 | – | – |
 | C8 | h `func_80800D8C`; draw | – | `set_standard_draw`; a partner and drawn this frame and the state in 2..7 → C10(partner) | – | – |
 | C9 | f `func_80800E0C`; the child's update | scale, alpha, lifecycle 16 | the partner's marker number equals the kept number: the hand (`of_marker`) not suspended and above scale 0.2 → by the hand's state (§6.2); else `mark_marker_for_deletion(own marker)` | – | – |
@@ -47,7 +47,8 @@ the flame child's, `s:` the snake's.
 | C15 | s `func_808005D8`; message | – | §6.3 | – | – |
 | C16 | s `func_80800650`; first update | – | `probe_floor_ahead` | – | [D] the actor passes through its register |
 
-Exceptions: O9 at C6 (Q-5b3-6); none of O6, O7.
+Exceptions: none of O6, O7, O9 (C6's index 12 reads defined data and is
+reproduced, P1-11; Q-5b3-6).
 
 ## 3. State
 
@@ -180,12 +181,12 @@ point 4 on odd frames (`frames`) one smoke particle with the colour.
 
 | Message | Hand (F7) | Snake (F17) |
 |---|---|---|
-| `AFTER_LOOP` (0x3D) | two flames `spawn_at_point(FLAME_ID, position, 0)`: the first gets the first flame model, the hand and the flame become partners, the flame keeps the hand's marker number; the second gets the second model, its partner the hand, the number, and the hand's radius (not checked: Q-5b2-12) | – (0) |
+| `AFTER_LOOP` (0x3D) | two flames `spawn_at_point(FLAME_ID, position, 0)`: the first gets the first flame model, the hand and the flame become partners, the flame keeps the hand's marker number; the second gets the second model, its partner the hand, the number, and the hand's radius (each `None` panics, "lava hand: first flame spawn failed" and "lava hand: second flame spawn failed": P1-11, §0.1 of `anemone.md`, §9's DEVIATIONS row) | – (0) |
 | `SHOT` (0x40) | SWIPE_LEFT → BURN_LEFT, SWIPE_RIGHT → BURN_RIGHT; shadow mode 2; `set_collidable(false)` | F16 |
-| `WOKEN` (0x01) | WAIT | – (0) |
-| `LEFT_BEHIND` (0x02) | timer := 2, WAIT | – (0) |
+| `ai::walker::messages::WOKEN` (0x01, 5b-1's module constant (P); sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)) | WAIT | – (0) |
+| `ai::walker::messages::LEFT_BEHIND` (0x02, as above (P4-09)) | timer := 2, WAIT | – (0) |
 | `ACTIVATED` (0x95) | `defer_message(0)` (the flames come in `AFTER_LOOP`); radius := placement × 10 × 1.2 (truncated) | – (0) |
-| `OFFSET_QUERY` (0x97) | `set_vector`: forward and up by 200 / scale | `set_vector`: forward 150 |
+| `oil_drum::messages::OFFSET_QUERY` (0x97, 5b-2's module constant, P1-03) | `set_vector`: forward and up by 200 / scale | `set_vector`: forward 150 |
 
 Every handled message replies 1.
 
@@ -218,6 +219,11 @@ Every handled message replies 1.
   below scale 0.2 or suspended; the snake at both band edges.
 - **Draws:** C6, the packed sounds' pitches, BURN's and SINK's chances,
   C14's `drops_reward`.
+- **DEVIATIONS row (the unit adds; P1-11 as for Q-5b2-12):** a failed
+  flame spawn of `AFTER_LOOP` panics where the console writes through
+  null (a TLB-miss crash); unreachable while the flame's descriptor
+  (0x400) has the standard constructor, which never returns null
+  (`P1-11_CHECKS.md` §1). A guard never hit.
 
 ## 10. Considered and rejected
 
@@ -235,6 +241,11 @@ Every handled message replies 1.
   draw and treat index 12 as no bone (no particle), which is what
   `bone_position` of a bone beyond the skeleton gives; the porter
   checks that against the original's skeleton lookup.
+  **Answered (2026-12-12, P1-11):** as planned: index 12 reads defined
+  ROM data and is reproduced (the draw kept, no bone, no flame); the
+  lookup check is done (`P1-11_CHECKS.md` §4: both skeleton searches
+  find no joint for that word, as the port's `bone_position` gives
+  `None`).
 
 ## 12. Checks
 

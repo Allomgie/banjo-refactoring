@@ -208,7 +208,8 @@ crash sound. Other states: nothing more.
 
 ### 6.3 `on_message`
 
-Result 1 unless said. `WOKEN`: `enter_state(HOVER)`. `LEFT_BEHIND`:
+Result 1 unless said (messages 1 and 2, `WOKEN` and `LEFT_BEHIND`:
+sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09); 0x4D is `ai::walker::messages::FELL_OUT`, P1-03). `WOKEN`: `enter_state(HOVER)`. `LEFT_BEHIND`:
 unless in FALL, and when both `refresh_territory_volume` and
 `set_respawn_state(RELOCATING)` fail: `start_fade_out_and_delete`,
 `enter_state(LEAVE)`, `alert` cleared. `RESPAWN_STATE` with argument 0:

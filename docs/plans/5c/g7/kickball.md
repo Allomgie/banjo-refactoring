@@ -2,6 +2,11 @@
 
 > **PROGRESS NOTE of group 5c-7 (keep current; a resumed run starts here)**
 >
+> - **Answers applied (2026-12-12):** Q-5c7-1..10 (`QUESTIONS_W5.md`
+>   P1-02, P1-05, P1-12, P1-13, P1-14, P1-17, P2-22, P2-30, P2-34; P1-03's
+>   0x0E, P4-09's 0x01); each §11 question carries its `Answered` line;
+>   the scratch crate follows (`ButtonHistory` in the kicker's block).
+>   Open: none of the group's own; 0x01's name waits for 6-3 (P4-09).
 > - **State (2026-11-22, run 3): DONE.** All four unit plans written
 >   (`kickball.md`, `kickball_controllers.md`, `kickball_balls.md`,
 >   `kickball_kickers.md`). Run 3 also merged the kickers' wander (a 42nd
@@ -54,7 +59,13 @@ mapping's `bt_game::subsystems::minigame::kickball…`, D-14: content; the
 brief's crate slot). `su/kickball.c` is called only by the two games, so
 its functions are content calling content (K4: direct calls).
 
-### 0.2 The twins (5-0 N-10, widened: Q-5c7-1)
+### 0.2 The twins (5-0 N-10, widened: Q-5c7-1, decided by P1-14)
+
+Decided (P1-14): every pair below is one function in
+`kickball::{controller, ball, kicker}` with both aliases, tested against
+both originals; the kickers' updates are shared steps with two short
+heads; 5-0 N-10 is updated to say so (part A).
+
 
 5-0 N-10 says: copies that differ, `kickball::{colosseum, mayan}` over
 `kickball`, "the nine shared functions move into the common module" (the
@@ -120,7 +131,13 @@ carries all aliases"); a hook slot gets a thin per-game hook that passes
   and marker ids, maps, music, HUD items, sounds are named constants of
   the module that uses them (`texts::`, `flags::`, `records::`, …).
 
-### 0.4 Flag views (R-bit, L1; Q-5c6-7 (a), Q-5c7-4)
+### 0.4 Flag views (R-bit, L1; Q-5c6-7 (a), Q-5c7-4, P1-17)
+
+Each bit or range below is one neutral accessor named by position in 4a's
+flag table (P1-17; wave-4 change: work item W-3); the views in the table
+are this group's private wrappers over them. The scratch names by
+position: `lifecycle_bit_31`, `lifecycle_bit_29`, `lifecycle_bits_28_27`,
+`lifecycle_bit_24`, `behaviour_bit_17`; bit 19 is `kind_latch_2` (P1-17).
 
 | Where | Bits | View | Kind | Units |
 |---|---|---|---|---|
@@ -129,11 +146,11 @@ carries all aliases"); a hook slot gets a thin per-game hook that passes
 | | 28..27 | `controller_index()` | kicker | U4 |
 | | 24 | `third_slot()` (set with the slot) | kicker | U4 |
 | | 20 | `kind_latch` (P3-19): `talking()` (controller), `kick_requested()` (kicker) | both | U2, U3, U4 |
-| | 19 | `kind_flag_19` (5c-5 D1): `played_before()` (controller), `big()` (Colosseum ball) | both | U2, U3 |
+| | 19 | `kind_latch_2` (P1-17; 5c-5 D1's `kind_flag_19`): `played_before()` (controller), `big()` (Colosseum ball) | both | U2, U3 |
 | ids +0x6C | 8..0 | `kind_value` (P3-19): the kicker's slot | kicker | U1, U4 |
 | | 20..9 | `actor_id()` (F) | balls | U2 (the counts) |
 | territory +0x70 | 15..10 | the state number | all | all |
-| behaviour +0x74 | 17 | **unnamed** (the ball's first update clears it) | balls | U3, Q-5c7-4 |
+| behaviour +0x74 | 17 | `behaviour_bit_17` (P1-17, W-3; the ball's first update clears it) | balls | U3, Q-5c7-4 |
 | presentation +0x78 | 23..20 | the neutral field (P3-19): `shot_phase()` (controller) | controller | U2 |
 | activity +0x7C | 12 | `frame_flag()` (F) | kicker draw, balls | U1, U3 |
 | actor +0x3C | – | `partner` (Q-5-5): the controller's marker (balls, kickers) | balls, kickers | all |
@@ -146,13 +163,13 @@ carries all aliases"); a hook slot gets a thin per-game hook that passes
 
 | Id | Name | Owner | Notes |
 |---|---|---|---|
-| 0x01 | **provisional** `BIND_CONTROLLER` | this group | the kickers bind their reader to the controller in their bits 28..27 (U4); no sender found in the group's TUs; **Q-5c7-5** |
+| 0x01 | **provisional** `BIND_CONTROLLER`, a module constant `kicker::messages::BIND_CONTROLLER` (P1-02, P1-01 rule 2) | this group | the kickers bind their reader to the controller in their bits 28..27 (U4); sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09) |
 | 0x0B | `SHOT_END` | 5a-1 | the controllers: the opening shot ended (phase 2), reply 3 |
-| 0x0E | **provisional** `SHOT_STEP` (5c-5 Q-5c5-4) | 5c-5 | the controllers: the pod's node-camera step; the stage's line at a mark |
+| 0x0E | `POD_NODE_REACHED` (P), global (P1-03; not 5c-5's `SHOT_STEP`) | the pod (5b-2's name) | the controllers: the pod's node-camera step; the stage's line at a mark |
 | 0x2E | `DIALOG_ENDED` | 4a g3 | the dialog in the high half, the answer in the low half (read as two `i16`) |
 | 0x30 | `DIALOG_CHOICE` | 4a g3 | the result dialog's queries (the winner, the record) |
 | 0x3D | `AFTER_LOOP` | 4a g2 | `defer_message`'s delivery: spawn a ball of the argument's kind |
-| 0x49 | `CUTSCENE_STEP` | 4d L2 | the controllers: start the opening shot (Q-5c7-5: whether 4d's name fits this sender) |
+| 0x49 | `MAP_LOADED` (P1-02) | 4a g2 (N47) | the controllers: start the opening shot (sent per actor after the automatic spawns, the cutscene id as argument) |
 
 ### 0.6 What the group shares with its sub-wave
 
@@ -166,7 +183,8 @@ carries all aliases"); a hook slot gets a thin per-game hook that passes
   `ShotPhase`.
 - **5c-6's shell:** the match end uses `MinigameWorld::submit_record`,
   `record`, `rank_scores` (`Ranking`, `Place`) and, in the Colosseum,
-  `Tournament::set_ascending` (not on `MinigameWorld`'s list: Q-5c7-8);
+  `MinigameWorld::set_tournament_ascending` (F-M24's function, which 5c-6
+  adds: P1-05);
   no `SubGame`, no `finish_round` (kickball's end is its own).
 - **5c-5's kickball coach and stadium guard** (`mayahem_hosts.md`): no
   call between them and this group; flag 0x65A ("kickball runs", set by
@@ -179,9 +197,9 @@ carries all aliases"); a hook slot gets a thin per-game hook that passes
 | D1 | `func_800CEB54` | 4b g2 (timers) | `TimerWorld::timer_left_below(timer, seconds)` (provisional) |
 | D2 | `func_800F5D70` | 4c (player physics) | `PlayerWorld::velocity_of(player)` (provisional) |
 | D3 | `_subaddiefind_entrypoint_0`, `_6`, `_subaddiejoy_entrypoint_3`, `_subaddiemulti_entrypoint_4` | 4a g3 (Q-5b6-5) | `kit::find_nearest`, `find_all_of_ids`, `stick_speed`, `multi_start` (provisional) |
-| D4 | `func_800AA200` | 5c-6 | `MinigameWorld::set_tournament_ascending` (Q-5c7-8) |
-| D5 | the input reader `func_800BD0DC`, `BD09C`, `BD268`, `BD28C`, `BD2D0`, `BCFC4`, `BCD78`, `BD030` | 4c (`ButtonHistory`, D-20) | a `ReaderWorld` with a `ButtonReader` handle the kicker keeps (Q-5c7-10) |
-| D6 | lifecycle bits 31, 29, 28..27, 24; behaviour bit 17 | 5-0 (P3-19) | neutral accessors, private views (Q-5c7-4) |
+| D4 | `func_800AA200` | 5c-6 | `MinigameWorld::set_tournament_ascending` (decided, P1-05: 5c-6 adds it) |
+| D5 | the input reader `func_800BD0DC`, `BD09C`, `BD268`, `BD28C`, `BD2D0`, `BCFC4`, `BCD78`, `BD030` | 4c (`ButtonHistory`, D-20) | a `ButtonHistory` value in the kicker's block, the calls its methods; no `ReaderWorld` (P2-30, Q-5c7-10) |
+| D6 | lifecycle bits 31, 29, 28..27, 24; behaviour bit 17 | 4a's flag table (P1-17; wave-4 change: work item W-3) | neutral accessors by position, private views (§0.4, Q-5c7-4) |
 | D7 | `func_800138D0` | lower (5-0 §5) | `blend_wave(phase)` (the mapping's open question names it the texture blend) |
 
 ### 0.8 The group's questions
@@ -354,12 +372,17 @@ slot carries.
   (5-0 §6's rule for the twins, "each function they share exactly"); (c)
   only N-10's nine. Recommended: (a). Planned: (a) — N-10 itself merges
   three pairs of class (b), so (a) applies its form to the rest.
+  **Answered (2026-12-12, P1-14):** (a): every pair is one function in
+  `kickball::{controller, ball, kicker}` with both aliases, tested against
+  both originals, and 5-0 N-10 is updated.
 - **Q-5c7-2 (against 5-0 §6 "copies that differ").** The kickers' updates
   differ in one call. Options: (a) shared steps (`kicker::begin_update`,
   `state_step`, `chase_rest`, `end_update`) and two short updates with
   their own chase head (R-lib inside the twins); (b) two full copies; (c)
   one update with a flag of the game (an options member: 5-0 rejects).
   Recommended and planned: (a).
+  **Answered (2026-12-12, P1-14):** (a): the kickers' updates are shared
+  steps of `kickball::kicker` with two short heads of their own.
 - **Q-5c7-3 (for the coordinator: the mapping).** The shared functions
   sit in `kickball::{controller, ball, kicker}`, where the mapping has the
   twins' targets (and puts the Colosseum's kicker speeds, knock and slot
@@ -367,20 +390,32 @@ slot carries.
   aliases are on the shared functions; the mapping's rows of the 84
   merged originals move to the common module's paths (the registry's
   rows are deferred, Q-5-7).
+  **Answered (2026-12-12, P2-34):** accepted: the 84 kickball rows move
+  to the common module's paths at the porting (P4-05; wave-4 change: work
+  item W-18).
 - **Q-5c7-4 (DEMAND on 5-0, P3-19).** Neutral accessors for lifecycle
   bits 31, 29, 28..27 and 24 and behaviour bit 17 (§0.4); the kinds wrap
   them in private views (Q-5c6-7 (a)). Planned as `kind_flag_31()` and
   so on, placeholders until 5-0 names them.
+  **Answered (2026-12-12, P1-17):** one neutral accessor per bit or range,
+  named by position, in 4a's flag table (wave-4 change: work item W-3),
+  each kind wrapping private views (§0.4); bit 19 is `kind_latch_2`.
 - **Q-5c7-5 (messages).** 0x01 to the kickers (bind the reader) has no
   sender in the group's TUs: a provisional name `BIND_CONTROLLER` until
   the sender's group names it; 0x49 to the controllers starts the
   opening, planned with 4d L2's name `CUTSCENE_STEP` (the sender is not in
   the group: the coordinator checks whether it is a cutscene's step).
+  **Answered (2026-12-12, P1-02):** 0x49 is 4a g2's `Message::MAP_LOADED`;
+  0x01 stays the kicker module constant `BIND_CONTROLLER` (P) until its
+  sender's plan names it. sender: Bottles' revenge (`ch/evilspirit.c`,
+  wave 6, 6-3); names settled with 6-3 (P4-09).
 - **Q-5c7-6 (names for the author).** The stage names (`ROUND_1` to
   `ROUND_3`: are the three matches named in the game, e.g. quarter-final,
   semi-final, final?) and the ball kinds (scoring, penalty, bursting: the
   mapping asks which is fire, ice or normal; the Colosseum's big balls
   are lifecycle bit 19). Planned with the neutral names.
+  **Answered (2026-12-12, P2-22):** the provisional names stay; the
+  author renames any of them at will.
 
 ## 12. Checks
 

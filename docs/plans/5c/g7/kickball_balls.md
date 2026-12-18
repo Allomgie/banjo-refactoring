@@ -64,7 +64,7 @@ squared carry speed, `target_yaw` the roll's yaw. No `Content` state.
 `ball::states` (T-B2 [fixed, Q-5-9]: `GONE` 0, `LOOSE` 1, `CARRIED` 2,
 `ROLLING` 3, `SINKING` 4, `RISING` 5, `OUT` 6); `BallState` (T-B1
 [fixed, R-block]); `NO_HOLDER` (the holder byte's none); the Colosseum's
-`big()` view of bit 19 (Q-5c7-4).
+`big()` view of bit 19 (`kind_latch_2`, P1-17; Q-5c7-4).
 
 ## 5. Functions
 
@@ -148,6 +148,9 @@ the states as in §4; "big" for the Colosseum's bit-19 balls.
   as a float array from the register (C16, C17): ported with the ball
   passed. Neither needs a decision unless the author wants the first as
   a DEVIATIONS row.
+  **Answered (2026-12-12, P1-13):** both reproduced as planned (the
+  Mayan count from the ROM start row, the goal test with the ball
+  passed); no DEVIATIONS row.
 
 ## 12. Checks
 

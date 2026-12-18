@@ -18,6 +18,11 @@
 > tnt/minecelldoor.c, ufoextdoor.c; the shared TUs read whole, this
 > group's functions planned: heggy.c (3 of 16), loggo.c (3 of 9),
 > factory/roofbits.c (10 of 21).
+> Answers applied (2026-12-12): Q-5a3-1 to Q-5a3-12 (P2-31, P1-08,
+> P1-03, P1-17, P2-25, P3-11, P1-09, P2-09, P2-24, P2-28) and P1-02
+> (`MAP_LOADED`), P4-09 (messages 1 and 2); the DEVIATIONS rows of P1-08
+> and P1-09 stand in `bill_drill.md` §9; `cargo check` of `g5a3`: see
+> `wave5/APPLY_A.md`. Open: none.
 
 Decomp `dd255b2`, port snapshot `af49620`. Rust: `workers/p5/g5a3/src/breakables.rs`.
 
@@ -239,11 +244,16 @@ The library is the parent of the stone building, as the mapping has it.
 `hfp_stone_building` (`dust_ring`, `PLAYER_NEAR`); `poster` (`TORN`);
 `roof_breakables` (`piece`, `panel`, `RoofPanel`, `RoofPanelRow`,
 `panel_row`, `place_panel`, `piece_destroyed`). Messages: this group's
-list is in `breakables::messages` (§2 of U2..U5 use it): `EXPLODED`,
-`PRE_DRAW`, `TARGET_DETONATE`, `TARGET_STAND_POINT`,
-`SKELETON_EXPLODED`, `DRAW_NOW`, `ACTIVATED`, `WOKEN`, `LEFT_BEHIND`,
-`ICE_CHUNKS`, `SMALL_ROAR_SHORT`, `SMALL_ROAR_LONG` (0x1D, 0x1E, 4d T3
-N4), and NEW `HIVE_BROKEN` (0x53) (Q-5a3-3).
+list is in `breakables::messages` (§2 of U2..U5 use it; P1-03): 4d L5's
+`EXPLODED` (0x90), 4a group 1's `PRE_DRAW` (0x1F), 4d T1's
+`TARGET_DETONATE` (0x05), `TARGET_STAND_POINT`, 4d L5's
+`SKELETON_EXPLODED`, `DRAW_NOW`, `ACTIVATED`, `ICE_CHUNKS`, 4d T3's
+`SMALL_ROAR_SHORT`, `SMALL_ROAR_LONG` (0x1D, 0x1E), 4a group 2's
+`MAP_LOADED` (0x49, P1-02), and NEW `HIVE_BROKEN` (0x53, into stage F's
+`Message`). Messages 1 and 2 (`WOKEN`, `LEFT_BEHIND`, 5b-1's
+provisional names) are module constants of `beehive::walking` (U4),
+their only receiver here; sender: Bottles' revenge
+(`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09).
 
 ## 9. For the specification and the adapter
 
@@ -283,6 +293,9 @@ The group's questions are listed here once; the other units cite them.
   Blocks: U4 C (crate), U5 C (cage). Options: (a) `&ShortVec3`;
   (b) 4d L5's `&IntVec3` with the callers widening. Recommended (a);
   assumed (a) (`ExploderWorld::explode_at_short` in the scratch).
+  **Answered (2026-12-12, P2-31):** (a): 4d L5's
+  `explode_at(source, &ShortVec3, options)` (the callee reads halfwords;
+  wave-4 change: work item W-12); the scratch's method is `explode_at`.
 - **Q-5a3-2 (U3, the dirt pile).** `take_item` tests nine records of
   eight; the ninth lies past the overlay's `.bss` end (`nm`: the records
   end at the overlay's last byte) and is read in normal play once all
@@ -291,6 +304,11 @@ The group's questions are listed here once; the other units cite them.
   (b) the ninth record counts as "not taken" (0xA0F is then cleared only
   by `ACTIVATED`), DEVIATIONS row; (c) as "taken". Recommended: (b),
   confirmed by an oracle trial with all eight piles; assumed (b).
+  **Answered (2026-12-12, P1-08):** (b): the ninth record counts as "not
+  taken", with a DEVIATIONS row (a G finding) and the oracle trial; the
+  neighbour is runtime memory past the overlay's `.bss`, which cannot be
+  reproduced (unlike W4 OPUS P1-24's constant ROM content), so P1-25's
+  form applies (`bill_drill.md` C23, §9).
 - **Q-5a3-3 (P2-18, Q-5a2-5).** Message names: 0x90 `EXPLODED` (4d L5,
   5b-2) against 5a-2's `SHATTER`; 0x1F `PRE_DRAW` (5a-2) against 4d L5's
   `POSE`; NEW 0x53 `HIVE_BROKEN`; 0x1D/0x1E as 4d T3 N4
@@ -299,6 +317,11 @@ The group's questions are listed here once; the other units cite them.
   links. Blocks: none (names). Recommended: the sender's name (4d L5's
   `EXPLODED`; `PRE_DRAW` as Q-5a2-5), one constant per number in stage
   F's `Message`; assumed so.
+  **Answered (2026-12-12, P1-03):** as recommended: 0x90 4d L5's
+  `EXPLODED` (not `SHATTER`), 0x1F 4a group 1's `PRE_DRAW` (not `POSE`),
+  0x1D/0x1E 4d T3's, 0x05 4d T1's `TARGET_DETONATE`, NEW 0x53
+  `HIVE_BROKEN` in stage F's `Message`; messages 1 and 2 stay the walking
+  hive's provisional module constants (P4-09).
 - **Q-5a3-4 (against 4a §4.2, 5-0 D1).** Bits without a neutral
   accessor: lifecycle 19 (ice cube), 24 (written on the ice cube's
   captive), 29 (walking hive; 4a §4.2 calls 29/28..27 "joy"); behaviour
@@ -308,40 +331,65 @@ The group's questions are listed here once; the other units cite them.
   crate's content). Blocks: U2..U5 views. Options: (a) one neutral
   accessor per field (D1), private views per kind; (b) raw word access in
   the kinds. Recommended (a); assumed (a) (`ActorBits` stand-in).
+  **Answered (2026-12-12, P1-17):** (a): one neutral accessor per field,
+  named by position in 4a's flag table (stage F's words); each kind
+  wraps a private view (wave-4 change: work item W-3).
 - **Q-5a3-5 (DEMAND on 4d L5).** The TNT targets aim their debris at the
   exploder's centre (its local block). Options: (a)
   `EffectsWorld::exploder_centre(exploder) -> Vec3`; (b) the exploder's
   local type public and read through `kind::local`. Recommended (a).
+  **Answered (2026-12-12, P2-31):** (a): 4d L5's
+  `exploder_centre(exploder) -> Vec3` (wave-4 change: work item W-12).
 - **Q-5a3-6 (against 4a g2 F63, `DeferredCalls`).** The reward boulder
   defers `chbaddiesetup_entrypoint_9` with four words (id, the float bits
   of a point); the crate defers its own `chcrate_entrypoint_3` with five
   integers. Options: (a) 4a's hook-and-words form; 4a adds the hook form
   of `spawn_bounced` (DEMAND); the crate's hook decodes its words;
   (b) a typed enum of deferred calls in 4a. Recommended (a).
+  **Answered (2026-12-12, P2-25):** (a): the hook-and-words form with a
+  words-form `spawn_bounced` in 4a group 2 (wave-4 change: work item
+  W-7); the crate's `spawn_content` decodes its words.
 - **Q-5a3-7 (P2-168, P4-18, as Q-5a2-4).** Word 15 of the descriptors of
   the cave doors, the fake wall, the lagoon rubble (`_bsbtrot_entrypoint_8`
   or `_10`), the boulders (3), the crates (3) and Loggo's breakable
   (`_bsbabykaz_entrypoint_11`) is the flag word, a value. Recommended:
   a value, no call, no `PlayerStatesWorld` method; assumed so.
+  **Settled (2026-12-12, P3-11):** covered by W4 P2-168 (as Q-5a2-4):
+  the descriptor owners decide the slot; the word is a value.
 - **Q-5a3-8 (U3, the plate's fall).** With no floor hit the C compares
   with an unset stack value. Options: (a) no landing that frame,
   DEVIATIONS row; (b) panic. Recommended (a); assumed (a).
+  **Answered (2026-12-12, P1-09):** (a): no landing that frame and a
+  DEVIATIONS row (the path is reachable, the stack value cannot be
+  derived; `bill_drill.md` C11, §9).
 - **Q-5a3-9 (O5, Q-5-9 (a)).** Variant domains narrowed to the tables'
   rows: skull decor (4), the detonator's blockage shots (4), the crate's
   contents (0x33..0x3B), the ice cube's capture rows (17), the dirt
   pile's item rows (8). Evidence: the placements. A read past the table
   panics (DEVIATIONS row, D1's rule). Recommended: narrow as Q-5-9 (a).
+  **Answered (2026-12-12, P2-09):** accepted with the O5 statement: the
+  variants are placement values, so the evidence is the placement walk
+  of the ROM (Q-5-9) for each of the five tables; a read past a table
+  panics with a DEVIATIONS row.
 - **Q-5a3-10 (against 4d L7 / 4a, the prop's value 12).** The reward
   boulder stores `gspropctrl_entrypoint_12`'s value (5a-2's `prop_yaw`)
   in ids bits 8..0 and uses it as the collectible's index. Recommended:
   the owner names it neutrally (`prop_value`) or documents both uses.
+  **Answered (2026-12-12, P2-31):** 4d L7 names the prop's value 12
+  neutrally, `prop_value` (wave-4 change: work item W-13).
 - **Q-5a3-11 (DEMAND on 4a g3, the route block).** The walking hive
   copies the route's halfword +6 into its word +0xC and reads that word
   as a float. Recommended: 4a g3 names both fields; the word stays bits
   (`float_of_word`, Q-5-4).
+  **Answered (2026-12-12, P2-24):** 4a group 3 names the route block's
+  two fields in its block, (P) until its plan check; 4a's names win
+  where it has them (wave-4 change: work item W-6); the word stays bits.
 - **Q-5a3-12 (DEMAND on 4c).** `func_8008FAC8` (→ `func_800F4D74`) has
   no name in 4c; the cage calls it with a point and three floats.
   Recommended: 4c names it; the scratch has `PlayerMore::set_talk_cylinder`.
+  **Answered (2026-12-12, P2-28):** `set_talk_cylinder` (P) goes into
+  4c's block; 4c's name wins at its plan check (wave-4 change: work item
+  W-10).
 
 ## 12. Checks
 
@@ -387,7 +435,8 @@ Q-5a3-12 (listed once, in §11 of this file).
 | U4 | `crate_and_beehives.md` | 24 (+1 NEW: `beehive::drop_point`) | 0 | 0 | 0 | 1 (the walking hive's empty removal hook) | none | Q-5a3-1, -11 (and -3, -4, -6, -7, -9) | yes |
 | U5 | `scene_breakables.md` | 42 | 0 | 0 | 0 | 0 | none | Q-5a3-12 (and -1, -3, -4, -7, -9) | yes |
 
-One line per question:
+One line per question (all answered 2026-12-12; the decisions stand in
+§11 above):
 
 - **Q-5a3-1** (U4, U5; against 4d L5 F16): `explode_at` reads the marker's prop position (three halfwords); recommended `&ShortVec3`.
 - **Q-5a3-2** (U3): the dirt pile's `take_item` tests a ninth record past the `.bss` end in normal play; recommended (b) "not taken", DEVIATIONS row, oracle trial.

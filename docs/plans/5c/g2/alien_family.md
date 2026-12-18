@@ -15,6 +15,15 @@
 >   `expression.md`, 4a g3 `talk_control.md`, 4c g6 `taxi_pack.md`, 4d L1
 >   `pod.md`, L2 `director.md`, L3 `camera.md`, L5 `mumbo_magic.md`, L8
 >   `loader.md` (rows used), 5b-1 `walker.md` (flag views).
+> - **Answers applied (2026-12-12):** all 12 ids of the group (Q-5c2-1 to
+>   Q-5c2-12; `QUESTIONS_W5.md` P1-01, P1-04, P1-10, P1-13, P1-17, P2-05,
+>   P2-07, P2-08, P2-21, P2-28, P2-34), with P1-02, P1-03, P1-18, P1-24,
+>   P2-01, P2-25 and P4-02 where they touch the group's rows; each id has
+>   its `Answered` line in the unit's §11, the body says the decision; the
+>   scratch crate follows. Open: none of the group's; the wave-4 sides
+>   (4a's flag table and `kind_id`, 4c's `offers_item`, 4a g1's
+>   `face_point_damped`, the mapping's swap) are the owners' changes
+>   (`APPLY_C.md` §4).
 
 ## 0. The group (5c-2, families I)
 
@@ -76,7 +85,7 @@ In addition for this group:
 | Where | Bits | View | Owner | Units |
 |---|---|---|---|---|
 | lifecycle +0x64 | 16 | `visible()` / `set_visible(bool)` | 4a g3 | dad, UFO, alien kids, boy, girl, groggy |
-| | 19 | `kind_flag_19()` / `set_kind_flag_19(bool)` (5c-5 D1, P3-19) | 5-0 | small child ("shrink sound played"), baby dino ("shot taken") |
+| | 19 | `kind_latch_2()` / `set_kind_latch_2(bool)` (P1-17; 5c-5 D1) | 4a's flag table | small child ("shrink sound played"), baby dino ("shot taken") |
 | | 20 | `kind_latch()` / `set_kind_latch(bool)` (P3-19) | 5-0 | dad ("intro running"), small child ("grow sound played"), baby dino ("talked"), groggy ("delivered") |
 | ids +0x6C | 8..0 | `kind_value()` / `set_kind_value(u16)` (5c-5 D2) | 5-0 | alien kid 2 (the throw count) |
 | | 20..9 | `actor_id()` | F | alien kids, UFO (the argument of `ARRIVED`) |
@@ -87,9 +96,9 @@ In addition for this group:
 | | 15..7 | `placement_value()` (the variant) | 4a g2 | Boggy's prop, boggy kids common, boy, girl |
 | | 5 | `marker_fixed` | F | alien kids |
 | | 3..0 | `set_draw_mode(i32)` (`func_8010A85C`) | 4a g3 | alien kids, small child (cleared) |
-| presentation +0x78 | 15..14 | the shadow's mode (4a g1; no setter planned: 5a-2's L1 demand) | 4a g1 | beam, the kids' ice block |
-| | 13..12, 11..9 | **no view**: the dad's blink state and eye frame (4a's table lists none) | **Q-5c2-4** | dad |
-| | 5 | "overlay residency" (F) against 5b-1's `leash_from_placement()` (Q-5b1-5) | **Q-5c2-4** | groggy, sick |
+| presentation +0x78 | 15..14 | the shadow's mode: one neutral accessor `presentation_bits_15_14` with its setter, one field with 5a-2's and 5d-3's `set_draw_pass` (P1-17, Q-5c2-4) | 4a's flag table | beam, the kids' ice block |
+| | 13..12, 11..9 | the dad's private views `blink_state`, `eye_frame` over the neutral accessors `presentation_bits_13_12`, `presentation_bits_11_9` (P1-17, Q-5c2-4) | 4a's flag table | dad |
+| | 5 | stage F keeps the bit's value and names a neutral view, decided in 4a's plan check with Q-5b1-5; the kinds wrap it (P1-18, Q-5c2-4) | 4a / stage F | groggy, sick |
 | activity +0x7C | 12 | `frame_flag()` | F | dad, alien kids |
 | components +0x94 | 16 | `set_shadow_at_spawn(bool)` | 4a g2 | alien kids |
 | actor +0x3C | – | `partner` (Q-5-5) | 5-0 | dad (beam), glow (dad), kids (beam), groggy (Mrs Boggy), sick (wagon) |
@@ -98,36 +107,47 @@ In addition for this group:
 
 ### 0.4 Messages the group reads or sends (P2-18)
 
+By P1-01's rule (Q-5c2-3): a number with one meaning from one sender
+keeps stage F's global `Message` name; a number with more than one
+meaning is a **module constant** of the module that defines the meaning
+(the sending module if it is in wave 5, else the receiver's). The
+group's own messages are sent between kinds of one family, so the
+family's module declares them: `alien_family::messages`,
+`boggy_kids::messages`, `styracosaurus_family::messages` (each family's
+`mod.rs`, which already holds its shared ids; every sending kind is
+inside it); 0x7D's sender is outside wave 5, so its receiver's module
+declares it.
+
 | Id | Name | Owner | Notes |
 |---|---|---|---|
-| 0x0A | per receiver: `alien_kids::messages::FREED` (**provisional**) | this group | the ice block to its kid when blown up (5c-5's Q-5c5-4 recommends per-receiver constants for 0x0A; 5a-2 `MUMBO_CAST`, 5b-2, 5b-4 differ) |
+| 0x0A | `alien_family::messages::FREED` (module constant) | this group | the ice block to its kid when blown up (0x0A has no global name, P1-03) |
 | 0x0B | `SHOT_END` | 5a-1 | dad, kids, mother, missing, sick, small |
-| 0x0E | **provisional** `SHOT_STEP` | 5c-5 | dad (replies 3) |
+| 0x0E | `POD_NODE_REACHED` (global, P1-03; the pod is the sender) | 5b-2 | dad (replies 3) |
 | 0x18 | `HATCH` | 5a-5 | alien kid 3 (Kazooie's egg hatch target) |
 | 0x1F | `PRE_DRAW` | 4a g1 | Boggy, mother, missing, small, baby |
-| 0x23 | **provisional** `KID_HOME` | this group | boy, girl to Mrs Boggy |
+| 0x23 | `boggy_kids::messages::KID_HOME` (module constant) | this group | boy, girl to Mrs Boggy |
 | 0x29, 0x2A | `RESOURCES_ACQUIRED`, `RESOURCES_RELEASED` | 4a | every kind with an expression |
-| 0x2C | **provisional** `UFO_LEFT` | this group | the UFO to the dad (4d S1 proposes `LEFT_BUBBLE` for a sender of its own: one id, two meanings, Q-5c2-3) |
-| 0x2D | **provisional** `ITEM_RECEIVED` | 4a g3 (`ItemExchange::complete` sends it) | boy, girl, groggy |
+| 0x2C | `alien_family::messages::UFO_LEFT` (module constant; the global name of 0x2C is T3's `OWNER_GONE`, P1-03) | this group | the UFO to the dad |
+| 0x2D | `ITEM_RECEIVED` | 4a g3 (`ItemExchange::complete` sends it) | boy, girl, groggy |
 | 0x2E, 0x2F | `DIALOG_ENDED`, `DIALOG_STEP` | 4a g3 | the halves as 5c-5 §0.4 |
 | 0x30 | `DIALOG_CHOICE` | 4a g3 | boy, girl, groggy, Mrs Boggy (a number answered) |
-| 0x31 | **provisional** `ARRIVED` (argument: the sender's actor id) | this group | UFO and kids to the dad, groggy to Mrs Boggy; 5c-5 names the id `DIALOG_CLOSED` (Q-5c5-4): **Q-5c2-3** |
-| 0x33 | **provisional** `CHILD_HELPED` (argument: which child) | this group | missing, sick, small to the mother |
-| 0x37 | **provisional** `MOTHER_CALLS` | this group | the mother to the sick child |
+| 0x31 | `alien_family::messages::ARRIVED`, `boggy_kids::messages::ARRIVED` (module constants; argument: the sender's actor id) | this group | UFO and kids to the dad; groggy to Mrs Boggy (0x31 has no dialog sender, P1-03) |
+| 0x33 | `styracosaurus_family::messages::CHILD_HELPED` (argument: which child) | this group | missing, sick, small to the mother |
+| 0x37 | `styracosaurus_family::messages::MOTHER_CALLS` | this group | the mother to the sick child |
 | 0x3D | `AFTER_LOOP` | 4a g2 | dad, kids, Boggy (`defer_message`) |
 | 0x3E, 0x40 | `TOUCHED`, `SHOT` | 4a g3 | groggy; the ice block |
 | 0x44 | `TAXI_EVENT` (5a-4's name) | 4c g6 (`spawn_passenger` sends it) | groggy, sick |
-| 0x49 | `CUTSCENE_STEP` | 4d L2 | missing, baby |
-| 0x4A | **provisional** `RESCUE_START` | this group | the dad to kid 1, the kids to the next kid |
+| 0x49 | `MAP_LOADED` (4a g2 N47, P1-02) | 4a g2 | missing, baby |
+| 0x4A | `alien_family::messages::RESCUE_START` | this group | the dad to kid 1, the kids to the next kid |
 | 0x4B, 0x4C | `MUMBO_SPELL`, `SPELL_DONE` | 5a-2 | dad, kids, small |
-| 0x4E | **provisional** `BEAM_UP` | this group | the dad to each kid |
-| 0x4F | `DISMISS` (4d L9, P) | 4d L9 | the dad and the kids to their beams; groggy to Mrs Boggy (her shot ends) |
+| 0x4E | `alien_family::messages::BEAM_UP` | this group | the dad to each kid |
+| 0x4F | `DISMISS` (4d L9) | 4d L9 | the dad and the kids to their beams (a fade starts); groggy to Mrs Boggy (her shot ends) (P1-03) |
 | 0x52 | `DIALOG_CAMERA` | 5a-5 | every talking kind |
-| 0x57 | **provisional** `DIALOG_SHOT` | 5c-5 | dad, Mrs Boggy |
-| 0x7D | **provisional** `boggy::messages::FISH_GIVEN` | this group (the sender found by literal: `pickups.c` to 0x4A5) | Boggy (starts his eating state) |
+| 0x57 | `DIALOG_SHOT` (global, P1-03) | 5c-5 | dad, Mrs Boggy |
+| 0x7D | `boggy::messages::FISH_GIVEN` (module constant of the receiver) | this group (the sender found by literal: `pickups.c` to 0x4A5) | Boggy (starts his eating state) |
 | 0x90 | `EXPLODED` | 4d L5 | the ice block |
 | 0x95 | `ACTIVATED` | 4a | most kinds |
-| 0xB8 | **provisional** `PICK_DIALOG` (argument: variant high, the negated dialog low) | 4a g3 (`kit::talk` sends it, `su/baddie/dialog.c`) | dad, girl, groggy, Mrs Boggy, baby |
+| 0xB8 | `RESOLVE_DIALOG` (4a g3 C11, P1-03; argument: variant high, the negated dialog low) | 4a g3 (`kit::talk` sends it, `su/baddie/dialog.c`) | dad, girl, groggy, Mrs Boggy, baby |
 
 ### 0.5 Shared helpers
 
@@ -149,8 +169,9 @@ in word 4 (+0x28); phases 0..3 as `ShotPhase`; the high half of the
 `DIALOG_SHOT` argument is shifted unsigned in both (as jolly). Both
 copies of F-S3 take a fourth argument, the **speaker** of the node shot
 (a marker; none: the kind's own), where 5c-5's F-S3 passes the own
-marker always. Planned: F-S3 gains `speaker: Option<MarkerId>` (5c-5's
-callers pass `None`): **Q-5c2-1** against 5c-5's plan. The mother's pod
+marker always. Decided (P1-04, **Q-5c2-1** (a)): 5c-5's F-S3 gains
+`speaker: Option<MarkerId>` (5c-5's callers pass `None`), so both
+copies merge (`5c-5/jolly_roger.md` §0.5). The mother's pod
 helpers (`familymother.c`) are not this shape (other phase numbers,
 `dialogcamera_6`): her own private helpers (`styracosaurus_family.md`).
 
@@ -172,19 +193,19 @@ function of its own module (`styracosaurus_family.md`), no wrapper.
 
 | Item | Original | Owner | Planned as | Units |
 |---|---|---|---|---|
-| D1 | `dialog_shot` F-S3's speaker | 5c-5 | `start_node_shot(…, speaker: Option<MarkerId>)` | dad, Mrs Boggy |
-| D2 | presentation 13..12, 11..9 (dad's blink) | 4a g1 (the blink's owner) | `kind_presentation_bits(shift, width)`-style neutral accessor or a named view; placeholder `blink_state()`, `eye_frame()` | dad |
-| D3 | presentation 15..14 setter | 4a g1 | `set_shadow_mode(u8)` (5a-2's L1 demand, the same bits) | beam, ice block |
+| D1 | `dialog_shot` F-S3's speaker | 5c-5 | `start_node_shot(…, speaker: Option<MarkerId>)` (P1-04, decided) | dad, Mrs Boggy |
+| D2 | presentation 13..12, 11..9 (dad's blink) | 4a's flag table (P1-17) | the neutral accessors `presentation_bits_13_12`, `presentation_bits_11_9` (named by position); the dad's private views `blink_state()`, `eye_frame()` | dad |
+| D3 | presentation 15..14 setter | 4a's flag table (P1-17) | the neutral accessor `presentation_bits_15_14` with its setter: one field with 5a-2's shadow mode and 5d-3's `set_draw_pass`; the kinds' view `set_shadow_mode(u8)` | beam, ice block |
 | D4 | `_subaddieskeleton_entrypoint_2` writes into the actor's position | 4a g1 F64 `drawn_point` | as planned (the result copied into the position; the C writes through the pointer even when it returns false: checked, §9) | glow |
 | D5 | the sumumbofx entry points 21, 26, 27 as methods of the effect the small child holds | 4d L5 F9, F22 | `MagicEffect::{time_left, progress, is_finished}` | small |
-| D6 | `CollectiblesWorld` (`D0A9C`, `D0B68`, `D0C78`, `D1000`, `D10D4`, `D1824`) | 5a-5 | as 5a-5 names them (`is_collected`, `spawned_state`, `collect_jiggy`, `spawn_collectible`, `spawn_collectible_now`, `show_item`) | dad, Boggy, Mrs Boggy, mother |
+| D6 | `CollectiblesWorld` (`D0A9C`, `D0B68`, `D0C78`, `D1000`, `D10D4`, `D1824`) | 5a-5 | as 5a-5 names them: `is_spawned` (`D0A9C`), `collected_state` (`D0B68`) (P1-24), `collect_jiggy`, `spawn_collectible`, `spawn_collectible_now`; `D1824` is `add_items(item, 0)` (P2-01) | dad, Boggy, Mrs Boggy, mother |
 | D7 | `ProgressWorld::count_set_flags` (`func_800DA980`), `progress_counter` (`DA564`), `set_progress_counter` (`DA7A8`) | 4b | 5b-4's and 5c-5's stand-in names | Mrs Boggy, boy, girl, groggy |
 | D8 | `_chbounce_entrypoint_9` (the bounce's velocity of a spawned collectible) | 4d (bounce) | `bounce_velocity(actor) -> &mut Vec3`, provisional | Boggy |
 | D9 | `func_800F640C` (the count of an item the player holds) | 4c | `item_count(slot, item) -> i32`, provisional | Boggy, girl, groggy |
 | D10 | `func_800C8FB0` (a lighting colour call) | `bt_render` lighting (4a g1 wraps it) | `set_color_components(light, r, g, b)`, provisional | sick (wagon) |
 | D11 | `PassengerHandlers` for two kinds (`entrypoint_0` tables) | 4c g6 | `groggy_passenger_handlers`, `sick_passenger_handlers` | groggy, sick |
-| D12 | `kind_id()` of a marker (its word +0x24, bits 31..22) | 4a g2 | Q-5c2-8 | boggy kids common |
-| D13 | Mrs Boggy's path for Groggy | this group | `mrs_boggy::home_path` (Q-5c2-9) | groggy |
+| D12 | `kind_id()` of a marker (its word +0x24, bits 31..22) | 4a's flag table (P1-17) | the marker's neutral accessor `kind_id()` (Q-5c2-8; 5d-2 D9 asks for the same) | boggy kids common |
+| D13 | Mrs Boggy's path for Groggy | this group | `pub fn mrs_boggy::home_path` (P2-21, Q-5c2-9) | groggy |
 
 ### 0.7 The group's questions
 
@@ -218,10 +239,10 @@ so.
 |---|---|---|---|---|---|---|---|
 | C1 | `chaliendad_entrypoint_0`, `_1`, `_2`, `chalienbeam_entrypoint_0` | – | – | the descriptors: `_0` the dad, **`_1` the glow (0x467)**, **`_2` the UFO (0x45B)** (Q-5c2-2), the beam | – | the registry's rows | – |
 | C2 | `80800024` (dad's first update) | block point, yaw, local 4..6 | block point := `float_to_short(position)`; local 4..6 := position; block yaw := rotation y **as `i16`**; C11(0); C14 = 3 → `mark_for_deletion` | the yaw's conversion to `i16` | – | – | – |
-| C3 | `808000AC` (dad's update, 270 lines) | state, block, local, `visible` of the UFO | expression present: animation ≠ 0x367 → `set_look_pause(1)`; `update_expression(None)`. By state: **2** local 4..6 := position; `play_one_shot_at` five ROM sounds at five times (two with `rumble(0, …)`); `animation_in(0.25, 0.9)` → loop B's enable; block loop B := `update_source`; stopped → position := block point (`short_to_float`) + 6500 up, yaw := block yaw, state 3, `say` 0x1288, C13(7, 0x31, own), speed 800, the UFO (`first_of_id(0x45B)`) `play_animation(4)`, `set_visible(true)`. **3, 4** one-shot at 0.4; speed += 600 or 400 × delta; y −= delta × speed. **5** one-shot at 0.155 → second one-shot, `rumble`, dust 100 ahead along yaw (`emit_particles`, ROM script), `say` 0x1289; `has_passed(0.9)` → C11(1); stopped → state 6, `reset_activity_radius(false)`. **7** timer → 8. **8** `has_passed(0.1)` → C11(3); stopped → flag 0x376, C12(3, 1), `say` 0x1287, state 10. **11** `has_passed(0.2)` → `defer_message(3)`; stopped and timer → C17, `send_to_marker(kid 0, RESCUE_START)`, state 9. **9** C18. **12** per kid i: `step_timer(block timer i)` → `send_to_marker(kid i, BEAM_UP)`, beamed i, any beamed; count beamed; 3 → C13(0x41, 0x30, own), state 13, `defer_message(2)`, timer 2. **13** stopped and timer → one-shot, state 14, timer 4, speed 50, sound timer 0.5. **14** timer; speed += 100 × delta; y += speed × delta; sound timer → one-shot; timer done → the UFO, `send_to_marker(partner, DISMISS)`, partner := none, `spawn_collectible(jiggy 0x45, position)`, C13(0x47, 0x31, the UFO's marker), C27(UFO), `set_visible(false)`, state 15. Then: block loop A := `update_source(any beamed, ROM)`; bones 0x2C and 1: `bone_position` → `deflect_cylinder(bone, 0, 125, 2)`; C9; `frame_flag` → `place_shadow_at_bone(3, scale × 2)` | `update_source`'s `positional` is territory bit 0; the block yaw (`i16`) to `f32`; the beamed bytes are `u8` flags | states 2..14 and the others (nothing); the UFO exists in states 2 and 14 (the original reads through its result: panic "alien dad: no UFO") | the one-shots' times are ROM rows | – |
+| C3 | `808000AC` (dad's update, 270 lines) | state, block, local, `visible` of the UFO | expression present: animation ≠ 0x367 → `set_look_pause(1)`; `update_expression(None)`. By state: **2** local 4..6 := position; `play_one_shot_at` five ROM sounds at five times (two with `rumble(0, …)`); `animation_in(0.25, 0.9)` → loop B's enable; block loop B := `update_source`; stopped → position := block point (`short_to_float`) + 6500 up, yaw := block yaw, state 3, `say` 0x1288, C13(7, 0x31, own), speed 800, the UFO (`first_of_id(0x45B)`) `play_animation(4)`, `set_visible(true)`. **3, 4** one-shot at 0.4; speed += 600 or 400 × delta; y −= delta × speed. **5** one-shot at 0.155 → second one-shot, `rumble`, dust 100 ahead along yaw (`emit_particles`, ROM script), `say` 0x1289; `has_passed(0.9)` → C11(1); stopped → state 6, `clear_activity_radius(actor, false)`. **7** timer → 8. **8** `has_passed(0.1)` → C11(3); stopped → flag 0x376, C12(3, 1), `say` 0x1287, state 10. **11** `has_passed(0.2)` → `defer_message(3)`; stopped and timer → C17, `send_to_marker(kid 0, RESCUE_START)`, state 9. **9** C18. **12** per kid i: `step_timer(block timer i)` → `send_to_marker(kid i, BEAM_UP)`, beamed i, any beamed; count beamed; 3 → C13(0x41, 0x30, own), state 13, `defer_message(2)`, timer 2. **13** stopped and timer → one-shot, state 14, timer 4, speed 50, sound timer 0.5. **14** timer; speed += 100 × delta; y += speed × delta; sound timer → one-shot; timer done → the UFO, `send_to_marker(partner, DISMISS)`, partner := none, `spawn_collectible(jiggy 0x45, position)`, C13(0x47, 0x31, the UFO's marker), C27(UFO), `set_visible(false)`, state 15. Then: block loop A := `update_source(any beamed, ROM)`; bones 0x2C and 1: `bone_position` → `deflect_cylinder(bone, 0, 125, 2)`; C9; `frame_flag` → `place_shadow_at_bone(3, scale × 2)` | `update_source`'s `positional` is territory bit 0; the block yaw (`i16`) to `f32`; the beamed bytes are `u8` flags | states 2..14 and the others (nothing); the UFO exists in states 2 and 14 (the original reads through its result: panic "alien dad: no UFO") | the one-shots' times are ROM rows | – |
 | C4 | `808008C8` (dad's on remove) | block loop sources | `stop_source(A)`, `stop_source(B)` stored back; C20 | **[D]** `s32` without `return`: void | – | – | – |
 | C5 | `80800918` (dad's draw) | position, rotation (state 2) | state 2: camera pose → position := camera + `add_assign_direction(pitch, yaw, −1000)`, yaw := camera yaw, pitch := camera pitch + 15, `set_model_part(3, 1)`; else `set_model_part(3, 0)`; parts 1 and 2 := eye frame + 1 (presentation 11..9); a spell: `tint_as` saved, `life_force::tint(spell)` set, `set_standard_draw`, tint restored; else `set_standard_draw` | the draw writes position and rotation in state 2 (the original's order) | spell or none; state 2 or not | – | – |
-| C6 | `80800A54` (dad's message hook) | block spell, state, timer, partner, local speed | `ACTIVATED` → C7 → 1. `DIALOG_ENDED` → C8 → 1. `DIALOG_STEP` → C9b → 1. `AFTER_LOOP` 0: `life_force::spawn(own, position + 60 up, 150, 3.2, 0x12)` → block spell; 1: `spawn_at_point(UFO, position + 2000 up, 0)` → 1; 2: partner := `spawn_at_point(BEAM, position, 0)`'s marker; 3: `drawn_point(own, 4)` → `spawn_at_point(GLOW, point, 0)`, its partner := own marker; → 1. `MUMBO_SPELL` → `defer_message(0)`, C13(0x15, 0x30, own), state 7, timer 6. `SPELL_DONE` → spell := none. `SHOT_END` 7: position from block + 6500 up, state 4, C13(0x2D, 0x31, own), speed 800 → 4; 0x2D: block position, C13(0x27, 0x30, own), state 5 → 4; 0x27: C17, `cutscene_runs(0x4A)` → `end_cutscene`, flag 0x375 → 4; others → 3. `SHOT_STEP` → state 2: C5's camera placement; → 3. `DIALOG_CAMERA` → `set_shot_scaled(framing, scale)` → 1. `DIALOG_SHOT` → C16 (halves). `ARRIVED` from 0x45B → C13(0x1A, 0x30, own), `say` 0x12AA, state 10 → 1; else C14 = 3 → `defer_message(1)`, C13(0x45, 0x2030, own) → 1. `RESOURCES_*` → C19, C20. `UFO_LEFT` → C17, delete. `PICK_DIALOG` → 0x12A9 − C14. Others 0 | `DIALOG_SHOT`'s high half unsigned; the framing's scale passed as its bits [D]; `AFTER_LOOP` 2 and 3 do not check the spawn (panic "alien dad: spawn failed") | each case; `AFTER_LOOP` 0..3 and others | – | – |
+| C6 | `80800A54` (dad's message hook) | block spell, state, timer, partner, local speed | `ACTIVATED` → C7 → 1. `DIALOG_ENDED` → C8 → 1. `DIALOG_STEP` → C9b → 1. `AFTER_LOOP` 0: `life_force::spawn(own, position + 60 up, 150, 3.2, 0x12)` → block spell; 1: `spawn_at_point(UFO, position + 2000 up, 0)` → 1; 2: partner := `spawn_at_point(BEAM, position, 0)`'s marker; 3: `drawn_point(own, 4)` → `spawn_at_point(GLOW, point, 0)`, its partner := own marker; → 1. `MUMBO_SPELL` → `defer_message(0)`, C13(0x15, 0x30, own), state 7, timer 6. `SPELL_DONE` → spell := none. `SHOT_END` 7: position from block + 6500 up, state 4, C13(0x2D, 0x31, own), speed 800 → 4; 0x2D: block position, C13(0x27, 0x30, own), state 5 → 4; 0x27: C17, `cutscene_runs(0x4A)` → `end_cutscene`, flag 0x375 → 4; others → 3. `POD_NODE_REACHED` → state 2: C5's camera placement; → 3. `DIALOG_CAMERA` → `set_shot_scaled(framing, scale)` → 1. `DIALOG_SHOT` → C16 (halves). `ARRIVED` from 0x45B → C13(0x1A, 0x30, own), `say` 0x12AA, state 10 → 1; else C14 = 3 → `defer_message(1)`, C13(0x45, 0x2030, own) → 1. `RESOURCES_*` → C19, C20. `UFO_LEFT` → C17, delete. `RESOLVE_DIALOG` → 0x12A9 − C14. Others 0 | `DIALOG_SHOT`'s high half unsigned; the framing's scale passed as its bits [D]; `AFTER_LOOP` 2 and 3 do not check the spawn (panic "alien dad: spawn failed") | each case; `AFTER_LOOP` 0..3 and others | – | – |
 | C7 | `80800F28` (activation) | latch, `visible`, kid markers | the UFO; latch := false; not flag 0x375: intro := `cutscene_runs(0x4A)` or (not `in_cutscene` and flag 0xB6 and `map_entrance` not 10 and not 6); the shot's flags 0x30 or (in a cutscene or the cutscene) 0x2830; intro → latch, state 1, UFO `start_animation(2)`, `set_visible(false)`, `say` 0x12A0, C13(0x2A, flags, UFO's marker). Kid markers := `first_of_id(0x456 + i)`'s marker or none (i 0..2). Not latched: delete the UFO; not 0x375 → delete self, return; not 0x376 → C11(2), state 6 | the entrance compare as `i16` | intro, met, thawed | – | – |
 | C8 | `80801110` (dialog ended) | state, timer, block timers | 0x1287 → state 11, `say` 0x12B4 (options 0x144), C13(0x37, 0x30, own), timer 1.5; 0x12AA → C13(0x49, 0x30, own), state 12, block timers := ROM row; else `role_of_dialog(texts)` ≠ none → state 9 | – | – | – | – |
 | C9b | `80801220` (dialog step) | – | 0x12A0 → `play_one_shot(position, ROM)` | K&R `s32 actor` | – | – | – |
@@ -232,7 +253,7 @@ so.
 | C12 | `80801C9C` | phase (word 1) | F-S2 (owner 0xD, the dad's framing, position, rotation) | the scale as its bits [D] | phases 0..3 | – | – |
 | C13 | `80801D40` | phase | F-S3 with the speaker (none: own) | – | phases 0..3 | – | – |
 | C14 | `80801DD0` | – | count of flags 0x372..0x374 set | – | – | – | the C's dead `| 0` |
-| C15 | `80801BD4` (the UFO landed) | `visible`, state | `set_visible(true)`, `reset_activity_radius(true)`, state 2, `say` 0x12B3, C13(0x22, 0x30, own); the UFO `set_visible(false)` | the repeated masks are no-ops | – | – | – |
+| C15 | `80801BD4` (the UFO landed) | `visible`, state | `set_visible(true)`, `clear_activity_radius(actor, true)`, state 2, `say` 0x12B3, C13(0x22, 0x30, own); the UFO `set_visible(false)` | the repeated masks are no-ops | – | – | – |
 | C16 | `80801254` | phase | F-S5 (frame: C12 with shot 2, 1) | – | – | – | – |
 | C17 | `80801C60` | phase | F-S1 | – | – | – | – |
 | C18 | `80801B9C` | – | `approach_by_form(position, ROM rules, ROM texts)` | K&R; **[D]** `int` without `return` | – | – | the result |
@@ -417,6 +438,8 @@ N1 actor ids: `ALIEN_KIDS` (0x456..0x458), `ICE_BLOCK` (0x459), `ALIEN_DAD`
 - One struct for the dad's whole block with the blink timers as an
   `EyeBlink` (4a g1): the dad's blink is his own code over raw bits, not
   the kit's blink.
+- Message constants per receiver module (Q-5c2-3's recommendation): P1-01
+  rule 2 puts them in the module that defines the meaning, the sender's.
 
 ## 11. Open questions
 
@@ -425,11 +448,17 @@ N1 actor ids: `ALIEN_KIDS` (0x456..0x458), `ICE_BLOCK` (0x459), `ALIEN_DAD`
   NULL: the own marker). (a) F-S3 gains `speaker: Option<MarkerId>`, the
   traders pass `None` (recommended); (b) the two kinds keep a private
   copy of F-S3. Assumed (a).
+  **Answered (2026-12-12, P1-04):** (a): 5c-5's F-S3 gains
+  `speaker: Option<MarkerId>`, the traders pass `None`; the dad's and Mrs
+  Boggy's copies merge (§0.5.1).
 - **Q-5c2-2** (mapping): `chaliendad_entrypoint_1` returns the glow's
   descriptor (actor id 0x467), `_2` the UFO's (0x45B); the mapping puts
   `_1` in `alien_family::ufo` and `_2` in `::glow` (the TU's comments
   have the same swap). Recommended: swap the two getters in the mapping;
   planned so (F2, F3).
+  **Answered (2026-12-12, P2-34):** the swap is accepted: `_1` to
+  `alien_family::glow`, `_2` to `alien_family::ufo` (mapping row move,
+  P4-05: part A's work item).
 - **Q-5c2-3** (P2-18, against Q-5c5-4): message ids whose meaning in this
   group differs from a name given elsewhere: 0x31 (here "the sender
   arrived", argument its actor id; 5c-5's `DIALOG_CLOSED`), 0x2C (here
@@ -437,12 +466,23 @@ N1 actor ids: `ALIEN_KIDS` (0x456..0x458), `ICE_BLOCK` (0x459), `ALIEN_DAD`
   5a-2's `MUMBO_CAST`). Recommended: constants per receiver module for
   ids with more than one meaning (5c-5's recommendation for 0x0A); the
   provisional names of §0.4 for the ids this group alone uses.
+  **Answered (2026-12-12, P1-01):** module constants per meaning, declared
+  by the defining module (the sending one, here each family's module:
+  `alien_family::messages::{FREED, ARRIVED, UFO_LEFT, RESCUE_START,
+  BEAM_UP}`, `boggy_kids::messages::{KID_HOME, ARRIVED}`,
+  `styracosaurus_family::messages::{CHILD_HELPED, MOTHER_CALLS}`); 0x2C's
+  global name stays T3's `OWNER_GONE` (§0.4).
 - **Q-5c2-4** (against 4a §4.2, L1): presentation bits without a view the
   group writes or reads: 13..12 and 11..9 (the dad's blink state and eye
   frame, D2), 15..14 (the shadow's mode: no setter, D3, as 5a-2's L1
   demand), 5 (groggy and the sick child test it at activation: supports
   Q-5b1-5, two meanings of one bit). Assumed: neutral placeholder views
   named by this group's use.
+  **Answered (2026-12-12, P1-17):** neutral accessors named by position in
+  4a's flag table (13..12, 11..9, 15..14 with its setter, one field with
+  5a-2's and 5d-3's), each kind's view private (§0.3, D2, D3); bit 5 by
+  P1-18: stage F keeps its value and names a neutral view in 4a's plan
+  check with Q-5b1-5, the kinds wrap it.
 
 ## 12. Checks
 

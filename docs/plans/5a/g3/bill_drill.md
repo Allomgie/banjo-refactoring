@@ -33,17 +33,17 @@ Planned 38 of 38: merged 0; split 0; deferred 0; dropped 0.
 | Id | Original | Reads / writes | Calls | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|---|
 | C1 | `func_808004D4_chbilldrillboulder` | r id, variant | id 0x3CF → none; variant − 0x33 in 0..29 → 0x514 + it; else none | none | – | – | – | – | – |
-| C2 | `func_808002C4_chbilldrillboulder` | r variant; w ids 8..0 (Q-5a3-10) | flag some and set → `mark_for_deletion`, return; reward: variant 0x33 → index := `prop_value(first_prop_with_id_near_actor(0x201))`, `is_collected(index, 4)` → delete; 0x38 → the same with 0x1F7 and 2 | none | – | – | – | – | [D] C1 called without the actor; a prop not found reads through null: **panic**, D1 |
+| C2 | `func_808002C4_chbilldrillboulder` | r variant; w ids 8..0 (Q-5a3-10) | flag some and set → `mark_for_deletion`, return; reward: variant 0x33 → index := `prop_value(first_prop_with_id_near_actor(0x201))`, `is_spawned(index, 4)` (P1-24: `func_800D0A9C`) → delete; 0x38 → the same with 0x1F7 and 2 | none | – | – | – | – | [D] C1 called without the actor; a prop not found reads through null: **panic**, D1 |
 | C3 | `func_8080026C_chbilldrillboulder` | r state | state 2: `shake_if_drilled(11)` → `set_collidable`, `explode(position, 2)` | none | – | – | – | – | the redundant masks |
 | C4 | `func_808003F0_chbilldrillboulder` | w lifecycle 20 (drilled) | `STRUCK`: state ≠ 2 and `is_drilled_by(argument)` → drilled := 1, `set_active(true)`, `start_animation(2)`; `SHOT`: `set_collidable`, `explode(position, 2)`; `EXPLODED`: C5, `mark_for_deletion` | none | – | – | – | – | – |
-| C5 | `func_80800024_chbilldrillboulder` | r id, variant, ids 8..0, drilled | rubble (big for id 0x322) by `run_script(none, position, position, scale)`; one-shot; flag some → store; flag 0x514: drilled → point along yaw − 70 at 450 → `throw_from(main, point)`; `set_input_frozen(main, true)`; pod entry 21 (marker of `first_of_id(0x117)`, none, 0x1D, 0); store 0x5B. Reward: variant 0x33 → `spawn_collectible(index, 4, position)`; 0x38 → (index, 2); 0x34..0x37 → ids 2, 0x15, 0x16, 0x17: point y + half the scaled model height, `defer_call(spawn_bounced, id and the point's bits)` (Q-5a3-6) | none | the point passed as float bits | – | reward variants 0x33..0x38 (others: nothing) | – | actor 0x117 missing: **panic**, D1 |
+| C5 | `func_80800024_chbilldrillboulder` | r id, variant, ids 8..0, drilled | rubble (big for id 0x322) by `run_script(none, position, position, scale)`; one-shot; flag some → store; flag 0x514: drilled → point along yaw − 70 at 450 → `throw_from(main, point)`; `set_input_frozen(main, true)`; pod entry 21 (marker of `first_of_id(0x117)`, none, 0x1D, 0); store 0x5B. Reward: variant 0x33 → `spawn_collectible(index, 4, position)`; 0x38 → (index, 2); 0x34..0x37 → ids 2, 0x15, 0x16, 0x17: point y + half the scaled model height, `defer_call(spawn_bounced, id and the point's bits)` (4a's hook-and-words form with the words-form `spawn_bounced`, P2-25) | none | the point passed as float bits | – | reward variants 0x33..0x38 (others: nothing) | – | actor 0x117 missing: **panic**, D1 |
 | C6 | `func_80800024_chbilldrillplate` (bolt first) | w word 4 | row (bolts key, C17) flag set → delete; else tint, word 4 := ±200 by `chance(0.5)` | none | – | – | – | – | – |
 | C7 | `func_808000B0_chbilldrillplate` (bolt update) | rw yaw, y, pitch, words 4..6 | state 2: tick (`step_timer_or_expire`) → one-shot, tick := 0.4; yaw wraps up by 600/s; y up by 50/s; `shake_if_drilled(11)` → `set_bounce_yaw(yaw)`, `start_bounce(0x1B, actor)`, `start_animation(3)`, `clear_prop_flag`, `set_collidable`, one-shot, fall := 1.2; state 3: pitch wraps up by word 4 per s; fall (`step_timer`) → C9; presentation 3 clear (Q-5a3-4) → `start_fade_out_and_delete`, `start_animation(4)`, `set_active(false)` | none | – | yaw and pitch through the angle wrap | – | – | the fall-through into state 1 |
 | C8 | `func_80800240_chbilldrillplate` (bolt message) | – | `STRUCK`: `is_drilled_by(argument)` → `set_active(true)`, `start_animation(2)` → 1 | none | – | – | – | – | – |
 | C9 | `func_808002A0_chbilldrillplate` | r bolts' state | `actors_of_id(0x3DC, 4)`; remaining = those below state 3; 3 or 0 → row; 0 → store row flag; `start_cutscene(row plate map, row cutscene)` | none | – | – | – | – | the unused actor argument |
 | C10 | `func_80800358_chbilldrillplate` (plate first) | w words 4, 7; y; `Carried` | row (plate key, C18); fall speed := 600; rest := y; y += lift; link reset; tint; row carries → height := 25 | none | the lift a halfword made float | – | – | – | the comma expression, `^ 0` |
-| C11 | `func_80800408_chbilldrillplate` (plate update) | rw y, words 5..7, timer, lifecycle 20 (started) | states 2, 3: start sound once; 3 also the creak timer → creak; `shake(8)` on the plate and the carried actor; the timer → 2: `detonate_chain_links`, `start_animation(4)`; 3: `start_animation(1)`, `set_active(false)`. State 4: falls (speed grows 2500/s); C16 with the step; below the floor → y := floor, speed 600, landing sound, emitter of 8, eight dust bursts around (45° apart, random 100..120), `start_shake(0, 30, 0.9)`, `rumble(0, 2, 0.3)`, `start_animation(5)`, `set_active(false)`; then the carried actor's y follows, `sync_marker` | none | – | – | – | – | Q-5a3-8 (no floor hit) |
-| C12 | `func_80800738_chbilldrillplate` (plate message) | w word 5, 6, timer, y | `CUTSCENE_STEP` = row cutscene: `set_active(true)`; flag set → `start_animation(2)`, timer 1, `start_track_at(16)`, C14, part 0, node camera (own, none, row open shot, 0x900) → 1; else part 1, creak 0.5, `start_animation(3)`, timer 1, node camera (row waiting shot) → 1. `ACTIVATED`: row leaves the grid → `leave_cube_grid`; `set_model_keeping…(row model, the marker's animation)`; link reset; row carries → `nearest_to_point(position, it)` → link; cutscene not running → flag set: part 0, y := rest; else part 1; the carried follows → **0** | none | – | – | – | – | – |
+| C11 | `func_80800408_chbilldrillplate` (plate update) | rw y, words 5..7, timer, lifecycle 20 (started) | states 2, 3: start sound once; 3 also the creak timer → creak; `shake(8)` on the plate and the carried actor; the timer → 2: `detonate_chain_links`, `start_animation(4)`; 3: `start_animation(1)`, `set_active(false)`. State 4: falls (speed grows 2500/s); C16 with the step; below the floor → y := floor, speed 600, landing sound, emitter of 8, eight dust bursts around (45° apart, random 100..120), `start_shake(0, 30, 0.9)`, `rumble(0, 2, 0.3)`, `start_animation(5)`, `set_active(false)`; then the carried actor's y follows, `sync_marker` | none | – | – | – | – | no floor hit: no landing that frame, DEVIATIONS row (P1-09, Q-5a3-8) |
+| C12 | `func_80800738_chbilldrillplate` (plate message) | w word 5, 6, timer, y | `MAP_LOADED` (0x49, P1-02) = row cutscene: `set_active(true)`; flag set → `start_animation(2)`, timer 1, `start_track_at(16)`, C14, part 0, node camera (own, none, row open shot, 0x900) → 1; else part 1, creak 0.5, `start_animation(3)`, timer 1, node camera (row waiting shot) → 1. `ACTIVATED`: row leaves the grid → `leave_cube_grid`; `set_model_keeping…(row model, the marker's animation)`; link reset; row carries → `nearest_to_point(position, it)` → link; cutscene not running → flag set: part 0, y := rest; else part 1; the carried follows → **0** | none | – | – | – | – | – |
 | C13 | `func_80800924_chbilldrillplate` (plate draw) | r word 5 | row fixed part → 0, else word 5; `set_part_selector(1, it)`; standard draw | none | – | – | – | – | the missing `return` |
 | C14 | `func_80800978_chbilldrillplate` | – | map 0x101: four `spawn_at(0x473, offset + position, 0)` at (±180, 480, ±180) in the order ++, −+, +−, −−; 0x107: (±130, 20, ±130); other maps nothing | none | – | – | – | – | the re-based actor pointer (the port returns nothing: the plate's index is stable) |
 | C15 | `func_80800B9C_chbilldrillplate` | – | map 0x101: point (180, 680, 180) + position; 0x107: (130, 220, 130) + position; `set_vector(point)`, `send_to_actor_id(0x473, TARGET_DETONATE, 0)`, one-shot at the point | none | – | – | – | – | – |
@@ -54,7 +54,7 @@ Planned 38 of 38: merged 0; split 0; deferred 0; dropped 0.
 | C20 | `func_80800000_chfantasydrillfield` | w position, yaw | rank = piles (`actors_of_id(0x40A, 8)`) with a lower placement; position, yaw := `places[rank]`; `sync_marker` | none | – | – | – | – | – |
 | C21 | `func_808000C4_chfantasydrillfield` | w records | the records' placements from `props_with_id(0x40A, 8)`, items −1; the exchange pass (as the C); seed: 0x1DC set → four bits from 0x1DD; else `random_int_in(0, 16)`, its bits stored, 0x1DC set; `random_u32` kept, `set_primary_seed(seed)`; draw rows with `random_int_in(0, 8)` until C22; `set_primary_seed(kept)` | none | – | – | – | – | the unused argument |
 | C22 | `func_80800360_chfantasydrillfield` | r records | all eight items ≠ −1 | none | – | – | – | – | – |
-| C23 | `func_808003C8_chfantasydrillfield` | rw records | the record with the placement: its item, placement := 0; all taken → clear 0xA0F (**Q-5a3-2**: the C tests a ninth record) | none | – | – | – | – | – |
+| C23 | `func_808003C8_chfantasydrillfield` | rw records | the record with the placement: its item, placement := 0; all taken → clear 0xA0F. The C tests a ninth record past the eight (past the overlay's `.bss`): the port counts it as "not taken" without the read, DEVIATIONS row (P1-08, Q-5a3-2) | none | – | – | – | – | – |
 | C24 | `func_8080048C`, `func_808004E8_chfantasydrillfield` | w word 7 | first: C20; 0xA0F clear → set, C21; item row := C23(placement). Update: state 1 → `set_active(false)`; 2 → `shake_if_drilled(11)` → `defer_message(1)` | none | – | – | – | – | [D] C20 without the actor |
 | C25 | `func_8080054C_chfantasydrillfield` | r word 7; w lifecycle 16 | `SHOT`: drilled → active, `start_animation(2)`. `AFTER_LOOP`: point 200 below (`floor_below` from 200 above); item 0 → marker deleted; 0x1F7 → `spawn_collectible_now(0x16, 2, point, 3)`; else `spawn_at(item, point, 0)`: id 0x3DB → yaw 20, 0x40D → its variant := the row; argument ≠ 0 → store 0x335 + row, `explode_skeleton_at(position)`, `set_collidable`, `clear_prop_flag`, marker deleted. `SKELETON_EXPLODED`: `skeleton_dust`. `ACTIVATED`: flag set → lifecycle 16 := 0, collidable, prop flag clear; 0 → deleted; 0x1F7 → spawned → deleted, else `defer_message(0)`; else no such actor within the scaled radius → `defer_message(0)`; always clear 0xA0F. All → 1 | none | – | – | item rows 0..7 (Q-5a3-9) | – | a spawn that fails: **panic**, D1; the unused read of the collectible's actor |
 | C26 | `func_808019CC_chheggy`, `func_80801A00_chheggy` | – | update: `shake_if_drilled(11)` → `defer_message(1)`. `SHOT`: `set_active(true)`, `is_drilled_by` (result unused), `start_animation(2)`. `AFTER_LOOP`: store 0x581, `explode_skeleton_at`, collidable, prop flag clear. `SKELETON_EXPLODED`: F1, `skeleton_dust`, sections (1, 0), (2, 1), marker deleted. `PRE_DRAW`: `standard_pre_draw`, parts (1, 1), (2, 0) | none | – | – | – | – | – |
@@ -155,9 +155,10 @@ check.
 - **The spawn's out-pointer (C14):** the C passes the plate's pointer to
   be re-based after each spawn; the port's `ActorIndex` is stable, so
   F17 returns nothing and C12 goes on with the plate (T, fixed).
-- **Deferred calls (Q-5a3-6):** the reward's bounced spawn is
-  `defer_call(spawn_bounced_hook, words)`; the words are the id and the
-  point's bits, as the C (the hook decodes them).
+- **Deferred calls (P2-25, Q-5a3-6):** the reward's bounced spawn is
+  `defer_call(spawn_bounced_hook, words)` with 4a group 2's words-form
+  `spawn_bounced` (wave-4 change: work item W-7); the words are the id
+  and the point's bits, as the C (the hook decodes them).
 - **The shuffle (C21)** keeps the C's exchange pass and draw loop as they
   are (the result is per-save state; O7 for the RNG calls: `random_u32`
   before `set_primary_seed`, restored after).
@@ -174,8 +175,8 @@ check.
 `dirt_pile` (`place`, `shuffle`, `all_assigned`, `take_item`,
 `PileRecord`, `PilePlace`, `DirtPiles`, `DirtPile`); `heggy_split_up_cover`
 (`BROKEN`). Messages: `STRUCK`, `SHOT`, `AFTER_LOOP`,
-`SKELETON_EXPLODED`, `CUTSCENE_STEP`, `PRE_DRAW`, `ACTIVATED`,
-`EXPLODED`, `TARGET_DETONATE` (Q-5a3-3).
+`SKELETON_EXPLODED`, `MAP_LOADED` (P1-02), `PRE_DRAW`, `ACTIVATED`,
+`EXPLODED`, `TARGET_DETONATE` (P1-03).
 
 ## 9. For the specification and the adapter
 
@@ -190,6 +191,21 @@ check.
   calls without the actor.
 - **Adapter:** the records (`.bss`) and `DirtPile`'s word 7; the plate's
   `Carried` block (the `TrackedActor` link, as 4a g3's adapter does).
+- **DEVIATIONS rows this unit adds:**
+  - *G, the dirt pile's ninth record (C23, P1-08).* The original tests a
+    ninth record that lies past the overlay's `.bss` end and reaches it
+    in normal play once all eight piles took their item; the port treats
+    it as "not taken" (0xA0F is then cleared only by `ACTIVATED`) and does
+    not read it. Reason: the neighbour is runtime memory past the
+    overlay's `.bss`, which the port cannot reproduce (W4 OPUS P1-24
+    reproduced only reads into constant ROM content), and a panic would
+    stop a run the original survives; so P1-25's form: a fixed answer and
+    this row. Checked by the oracle trial with all eight piles broken.
+  - *The plate's fall without a floor hit (C11, P1-09).* The original
+    compares the height with a stack value nothing set; the port lands
+    nowhere that frame. Reason: the path is reachable and the value
+    cannot be derived, so it is fixed and recorded (a panic would be
+    wrong); the trial of §9 covers it.
 
 ## 10. Considered and rejected
 
@@ -208,7 +224,9 @@ check.
 Q-5a3-2 (the ninth record), Q-5a3-6 (the deferred bounced spawn), Q-5a3-7
 (the boulders' word 15), Q-5a3-8 (the plate's fall), Q-5a3-9 (the pile's
 item rows, the reward variants), Q-5a3-10 (the prop's value as an index),
-Q-5a3-4 (lifecycle 16, 20; presentation 3). All in `breakables.md` §11.
+Q-5a3-4 (lifecycle 16, 20; presentation 3). All in `breakables.md` §11,
+answered there (2026-12-12): P1-08, P2-25, P3-11, P1-09, P2-09, P2-31,
+P1-17.
 
 ## 12. Checks
 

@@ -44,12 +44,12 @@ Planned 42 of 42: merged 0; split 0; deferred 0; dropped 0.
 | C10 | `func_808006C4_chmrsicecube` | r word 4, `Trapped` | 0 → `say(own marker, 0x12D3, 0x44, none, 0xA7)`, release sound, store 0x378; captive some → link reset, collidable on, `raise_prop_flag(kind_has(0x800))`, `freeze_animation(false)`, `set_active(!kind_has(0x80000800))`, lifecycle 24 := `kind_has(0x80000001)`, lifecycle 16 := 1, behaviour 20 := had shadow, `start_bounce(row bounce, captive)`; shatter (C11); `mark_for_deletion` | none | – | – | – | – | – |
 | C11 | `func_80800818_chmrsicecube`, `func_80800898` | – | shatter: centre C9; `create_from_script(centre, position, scale, 12)`; one-shot at the centre; `spawn_hit_flash(centre, scale · 3)`. Creak: the animation's sound table at 0.1 | none | 0.1 as bits | – | – | – | – |
 | C12 | `func_80800000_chcanarymarycage` | rw presentation 23..20 (counter, Q-5a3-4) | `start_animation(state)`; by the new state: 3 → for players 0..7 present and within 420 of the gather centre: drone `reset_walk`, `set_pass_through(1)`, `set_rest_on_arrival(1)`, `set_on_arrival(player notice hook, own marker)`, `walk_to(player, walk target, 200)`, counter += 1; counter 0 → C12(4). 4 → `store_progress_flag(0, true)`, `set_collidable` | none | – | the nibble | – | – | the state parameter reused as the loop's counter |
-| C13 | `func_8080018C_chcanarymarycage` | w point | 1: point := position + 60 behind; `push_out_of_cylinder(point, 440, 0, 280)`; point := position + 145 ahead, y + 150; the talk cylinder (Q-5a3-12) at it (150, 300, 50). 2: C12(3) | none | – | – | – | – | the fall-through of 2 into 4 |
+| C13 | `func_8080018C_chcanarymarycage` | w point | 1: point := position + 60 behind; `push_out_of_cylinder(point, 440, 0, 280)`; point := position + 145 ahead, y + 150; the talk cylinder (4c's, `set_talk_cylinder` (P), P2-28) at it (150, 300, 50). 2: C12(3) | none | – | – | – | – | the fall-through of 2 into 4 |
 | C14 | `func_80800284_chcanarymarycage`, `func_808002E0` | – | first: 0x66 set or ending cutscene → C12(4); link reset. Removal: not `in_cutscene`, flag 1 set, 0x507 clear → store 0x66, 0x507 | none | – | – | – | – | the missing `return`s |
-| C15 | `func_80800338_chcanarymarycage` | w point, lifecycle 16 | one-shot; point := 300 along yaw − 100 at height 180, + position; `create_from_script(point, none, 1, 10, debris)`; `explode_at(actor, the attacker's prop position, 0x44)` (Q-5a3-1); lifecycle 16 := 1; store 1; C12(2) | none | – | – | – | – | – |
+| C15 | `func_80800338_chcanarymarycage` | w point, lifecycle 16 | one-shot; point := 300 along yaw − 100 at height 180, + position; `create_from_script(point, none, 1, 10, debris)`; `explode_at(actor, the attacker's prop position as `&ShortVec3`, 0x44)` (P2-31); lifecycle 16 := 1; store 1; C12(2) | none | – | – | – | – | – |
 | C16 | `func_80800410_chcanarymarycage` | rw counter | `EXPLODED`: F1; sections (1, 0), (2, 1), (3, 0); speed (200, 300); link := the exploder's marker. `DRAW_NOW`: the reply pointer as the list → the alternative draw; linked some → `send_to(it, DRAW_NOW, 0)`. `PRE_DRAW`: `standard_pre_draw`; part 1 := 1 when state 1, else 2; (2, 0), (3, 1). `PLAYER_NOTICE`: counter −= 1, 0 → C12(4). `SHOT`: not `is_busy` → C15 | none | – | the nibble | – | – | [D] `is_busy`'s argument |
 | C17 | `func_80800000_chLagoonInnBlockedWall`, `func_808000C0` | r state, timer | 3: `step_timer` → F2(−100, none, 3), store 0x3A9; 2: `step_timer` → `set_control_lock(main, 0)`, `start_cutscene(0x1A7, 0x32)`, delete. First: `set_prop_flag` | none | – | – | – | – | [D] the first update's argument |
-| C18 | `func_808000E0_chLagoonInnBlockedWall` | w timer | `CUTSCENE_STEP`: `cutscene_runs(0x32)` → timer 0.4, active, `start_animation(3)`, node camera (own, none, 0x1C, 0x910) → 1; else 0. `TARGET_DETONATE`: collidable off; F2(100, none, 3); `set_control_lock_at(main, 2, position)` → 1. `EXPLODED`: map 0xED → `start_animation(2)`, active, timer 0.8; else delete; F3(scale, wall debris, script) → 1 | none | – | – | – | – | – |
+| C18 | `func_808000E0_chLagoonInnBlockedWall` | w timer | `MAP_LOADED` (0x49, P1-02): `cutscene_runs(0x32)` → timer 0.4, active, `start_animation(3)`, node camera (own, none, 0x1C, 0x910) → 1; else 0. `TARGET_DETONATE`: collidable off; F2(100, none, 3); `set_control_lock_at(main, 2, position)` → 1. `EXPLODED`: map 0xED → `start_animation(2)`, active, timer 0.8; else delete; F3(scale, wall debris, script) → 1 | none | – | – | – | – | – |
 | C19 | `func_8080025C_chLagoonInnBlockedWall`, `func_80800398` | – | rubble `SHOT`: point 80 up; `create_from_script(point, none, scale · 1.2, 8)` and (…, 16); (point, point, scale, 15); `spawn_debris_column_at(actor, rubble_column())`; one-shot at the point; delete; `send_to_actor_id(0x488, TARGET_DETONATE, 0)` → 1 | none | – | – | – | – | the unused argument |
 | C20 | `func_80800024_chgoldsnakehead` | w position; the marker's bit 13 (+0x28) | prop := `first_prop_with_id_near(0x1EA, position)`; 0x18B set → delete, return; plane := its position; plane z ≤ own z → the twin (id 0x10D, same variant, not itself; none: **panic**, D1): x, y := its, z mirrored across the plane; the marker bit := variant ≥ 0x33; `sync_marker`; `set_progress_counter(6, 0, 3)` | none | – | – | – | – | a missing prop: **panic**, D1 |
 | C21 | `func_8080015C_chgoldsnakehead` | rw start, +0x50, +0x54, position | 2: `start_track_at(14, 0x7FBC)`, start := position, one-shot, `start_animation(3)`; 2 and 3: +0x50 := random −10..10, +0x54 := random −15..15, `turn_yaw_by(5)`, `turn_pitch_by(5)`, the position moves along (pitch, yaw + 90) by random 50..250 per s; start x + 125 < x → `start_fade_out_and_delete` | none | – | – | – | – | the fall-throughs |
@@ -175,10 +175,11 @@ advances only on a non-zero entry); the ROM table is read as it is.
 `lagoon_inn_blocked_wall` (`rubble_broken`, `rubble_column`);
 `gold_snakehead` (`Snakehead`, `head_…`, `gate_…`, `top_door_…`);
 `roar_grill` (`RoarGrill`, `step`, `sequence`). Messages:
-`DIALOG_ENDED`, `DIALOG_CAMERA`, `SHOT`, `SHOT_END`, `CUTSCENE_STEP`,
+`DIALOG_ENDED`, `DIALOG_CAMERA`, `SHOT`, `SHOT_END`, `MAP_LOADED` (P1-02),
 `TARGET_DETONATE`, `EXPLODED`, `DRAW_NOW`, `PRE_DRAW`, `PLAYER_NOTICE`,
-`ACTIVATED`, `SWITCH_PRESSED`, `SMALL_ROAR_SHORT`/`SMALL_ROAR_LONG`
-(4d T3 N4; Q-5a3-3).
+`ACTIVATED`, 5a-2's `switch::messages::SWITCH_PRESSED` (P1-01: 0x07 is
+a module constant), `SMALL_ROAR_SHORT`/`SMALL_ROAR_LONG` (4d T3 N4;
+P1-03).
 
 ## 9. For the specification and the adapter
 
@@ -211,7 +212,8 @@ advances only on a non-zero entry); the ROM table is read as it is.
 Q-5a3-1 (the cage's `explode_at`), Q-5a3-3 (roar names, `DRAW_NOW`),
 Q-5a3-4 (the bits listed in §3), Q-5a3-7 (the rubble's word 15),
 Q-5a3-9 (the ice cube's 17 rows), Q-5a3-12 (the cage's talk cylinder).
-All in `breakables.md` §11.
+All in `breakables.md` §11, answered there (2026-12-12): P2-31, P1-03,
+P1-17, P3-11, P2-09, P2-28.
 
 ## 12. Checks
 

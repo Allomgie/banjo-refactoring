@@ -24,6 +24,13 @@
 >   group report (the last section of this file). Open questions
 >   Q-5a4-1 to Q-5a4-15.
 > - **State: done.** 151 functions in five plans.
+> - **Answers applied (2026-12-12):** Q-5a4-1 to Q-5a4-15 (P2-31, P2-12,
+>   P2-28, P1-18, P1-03, P1-10, P1-17, P2-26, P1-13, P2-25, P2-24, P1-21,
+>   P3-06 with P2-23), P1-24 (`is_spawned`/`collected_state`), P1-07
+>   (`TannoyWorld`), P4-08 (entry points 5 and 6 of `ufoint.c`), P4-09
+>   (messages 1 and 2); `cargo check` of `g5a4`: see `wave5/APPLY_A.md`.
+>   Round 2 (2026-12-13): Q-5a4-13's 4d L5 part answered (APPLY_ROUND2
+>   D6, `beanstalk_patch.md` §11, W-12). Open: none.
 
 ## 1. Summary
 
@@ -47,10 +54,10 @@ of draws are behaviour.
 | Id | Original | Reads / writes | Calls, in order | Stop points | Raw values | Argument domain |
 |---|---|---|---|---|---|---|
 | C1 | `chfactorybattery_entrypoint_0` | – | – | none | – | – |
-| C2 | `func_8080000C` | w position | `nearest_prop_point(0x28C, position, actor)`; copy | none | – | Q-5a4-1: the point when nothing is found |
+| C2 | `func_8080000C` | w position | `nearest_prop_point(0x28C, position, actor)`; copy | none | – | nothing found: `None` → panic (§9; P2-31) |
 | C3 | `func_80800050` (0x44) | w ids bits 8..0, scale, rotation y, lifecycle bit 24 | `taxi_slot_state(slot)`; by state: 1 → scale 0.45, C20(6), bit 24; 3 → scale, `taxi_start_drop(actor, 4)`; 4 → F11, rotation y, scale, `taxi_start_flight(actor, point, 3)`; 6 and others → nothing; then a placed actor (placement 0) stores the slot | none | the slot's low nine bits stored | slot from 4c-6's event (3 to 6); state 4 off the four maps: F11 `None` (panic, §9) |
 | C4 | `func_8080019C` | – | queue `taxi_spawn_passenger_later` with the slot, the point's three words, the yaw's bits, the extra | none | the point and yaw as words (O8) | as 4c-6 hands them |
-| C5 | `func_808001F8` (0x95) | w scale, collision scale, lifecycle bits 24, 28..27; state | presentation bit 5 decides (Q-5a4-4); F12, F10, `taxi_claim(actor, slot, BATTERY, 3)`, F7, `mark_for_deletion`; F13; C20(own state); off states 3, 4, 5, 13: no territory → C2, `route_at_position`; `reset_route` | none | – | the bit's two arms; slot 0 and not; flags set and not |
+| C5 | `func_808001F8` (0x95) | w scale, collision scale, lifecycle bits 24, 28..27; state | presentation bit 5 decides (stage F's neutral view of the bit, P1-18; wave-4 change: work item W-2); F12, F10, `taxi_claim(actor, slot, BATTERY, 3)`, F7, `mark_for_deletion`; F13; C20(own state); off states 3, 4, 5, 13: no territory → C2, `route_at_position`; `reset_route` | none | – | the bit's two arms; slot 0 and not; flags set and not |
 | C6 | `func_808003C0` | w socket | F7, F9, F11, `distance` | none | the point written only on the floor arm | inside 1000 and not |
 | C7–C9 | `func_80800444`, `_480`, `_4E8` | – | `current_map` (F9 calls it up to four times, in order), `progress_flag` | none | 0 for another map (F8) | the four maps and others |
 | C10 | `func_80800558` [D] | – | F12 (the caller's actor passes through), `progress_flag(0x1B1 + slot)` | none | the flag test is the result (asm: `v0` passes) | slot 0 to 6 |
@@ -76,7 +83,8 @@ of draws are behaviour.
   (the route's aim, f32), `timer`, `scale`, `rotation`, variant (the route
   node), ids bits 8..0 (`kind_value`), lifecycle bits 20 (`kind_latch`),
   24 and 28..27 (written only, §8), presentation bits 23..20
-  (`kind_index`) and bit 5 (read, Q-5a4-4), territory group and volume,
+  (`kind_index`) and bit 5 (read through stage F's neutral view, P1-18),
+  territory group and volume,
   the marker's `centre.y` (stage F, C4).
 - ROM: `BatteryData` (T1). No global of its own.
 
@@ -89,7 +97,11 @@ of draws are behaviour.
   feeds `play_animation`].
 - **T5** `messages::TAXI_EVENT` (0x44) [fixed]; the others are 5-0's
   names (`TOUCHED`, `SHOT`, `PRE_DRAW`, `RESOURCES_ACQUIRED`, `ACTIVATED`,
-  `FELL_OUT`) and messages 1 and 2 (Q-5a4-5).
+  `FELL_OUT`). Messages 1 and 2 (the drive starts; respawn record 1)
+  are the battery's module constants `messages::MESSAGE_1`, `MESSAGE_2`
+  (P) (P1-03: each receiver's own until the sender's plan names them).
+  Sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names
+  settled with 6-3 (P4-09).
 - `PassengerRef::BATTERY` [preferred]: the registry's number (Q-5-7).
 
 ## 5. Functions (ids F…)
@@ -103,9 +115,9 @@ Declarations: `workers/p5/g5a4/src/battery.rs`.
 | F3 | `func_80800050` | `on_taxi_event(world, actor, slot)` | fn | C3 | fixed |
 | F4 | `func_8080019C` | `place_passenger` (handler `place`) | pub fn | C4 | fixed |
 | F5 | `func_808001F8` | `activate -> bool` | fn | C5 | fixed |
-| F6 | `func_808003C0` | `pick_passenger(world, slot, target, socket: &mut Vec3) -> i32` | pub fn | C6 | preferred (Q-5a4-3) |
+| F6 | `func_808003C0` | `pick_passenger(world, slot, target, socket: &mut Vec3) -> i32` | pub fn | C6 | fixed (P2-28: 4c-6's `pick` takes `&mut Vec3`; wave-4 change: work item W-10) |
 | F7 | `func_80800444` | `floor_done` | fn | C7 | fixed |
-| F8 | `func_80800480` | `floor_flag<W: ManagerWorld>(world) -> GameFlag` (5a-1's signature) | pub fn | C8 | fixed by 5a-1 (Q-5a4-2) |
+| F8 | `func_80800480` | `floor_flag<W: ManagerWorld>(world) -> Option<GameFlag>` (`None` off the four maps, O4; 5a-1's signature changes) | pub fn | C8 | fixed (P2-12) |
 | F9 | `func_808004E8` | `on_battery_floor` | fn | C9 | fixed |
 | F10 | `func_80800558` | `slot_delivered -> bool` | fn | C10 | fixed |
 | F11 | `func_80800580` | `socket(world) -> Option<(Vec3, f32)>` [O6] | fn | C11 | fixed |
@@ -173,6 +185,10 @@ file; the shared function F8 is `pub`.
 - **Panic (Q-5a1-15 precedent, DEVIATIONS row):** C3's state 4 off the
   four maps copies an unwritten stack point: `"battery: delivered off a
   battery floor"`.
+- **Panic (P2-31):** F2 when 4d L7's `prop_search` answers `None` (the
+  original copies a point the search did not write): `"battery: no node
+  prop to snap to"`, a DEVIATIONS row; dropped if 4d L7 shows the point
+  is always written (wave-4 change: work item W-13).
 - Leak kept: no hook frees the light (C21 stops only the stun); the list
   is cleared with the map (as the original).
 
@@ -190,20 +206,35 @@ file; the shared function F8 is `pub`.
   prop? The battery copies it either way. Options: (a) `Option<Vec3>` and
   a panic on `None` (DEVIATIONS); (b) the original's point unchanged.
   Recommend (a) unless 4d shows the point is always written.
+  **Answered (2026-12-12, P2-31):** (a): `prop_search` answers
+  `Option<Vec3>`, the battery panics on `None` (§9) unless 4d L7 shows
+  the point is always written (wave-4 change: work item W-13).
 - **Q-5a4-2 (against 5a-1 `lobby_door.md`).** `floor_flag` is 0 off the
   four maps (O4: an absence); 5a-1 fixed `-> GameFlag`. Recommend
   `Option<GameFlag>`; planned as 5a-1's signature until answered.
+  **Answered (2026-12-12, P2-12):** `-> Option<GameFlag>` (O4); 5a-1's
+  signature and its caller in `lobby_door.md` change (F8).
 - **Q-5a4-3 (against 4c-6 `taxi_pack.md` T2).** `PassengerHandlers::pick`
   takes its second point as `&Vec3`; the battery writes it (the socket).
   Recommend `&mut Vec3`.
+  **Answered (2026-12-12, P2-28):** `pick` takes `&mut Vec3` (wave-4
+  change: work item W-10).
 - **Q-5a4-4 (against 4a §4.2).** C5 decides on presentation bit 5, which
   4a gives stage F as "overlay residency, not ported". Recommend: stage F
   keeps the bit's value (a kind reads it) and names a view; the battery
   uses it.
+  **Answered (2026-12-12, P1-18):** stage F keeps the bit's value and
+  names a neutral view, decided in the 4a plan check with Q-5b1-5; the
+  battery wraps it (wave-4 change: work item W-2).
 - **Q-5a4-5 (5-0 §8).** Messages 1 and 2 to the battery (drive starts;
   respawn record 1): 5-0's existing names (`WOKEN`, `LEFT_BEHIND`) are
   another sender's. Recommend one name per number in stage F's list,
   chosen by 5-0.
+  **Answered (2026-12-12, P1-03):** not settled globally: until the
+  sender's plan names them, each receiver keeps module constants (here
+  `battery::messages::MESSAGE_1`, `MESSAGE_2` (P)). Sender: Bottles'
+  revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3
+  (P4-09).
 
 ## 12. Checks
 
@@ -257,6 +288,9 @@ crate `workers/p5/g5a4`: `cargo check` without errors (all bodies
 
 ### Open questions (one line each)
 
+All answered 2026-12-12; the decisions stand under each question in the
+units' §11.
+
 - Q-5a4-1 (4d `prop_search`): does `_gccubesearch_entrypoint_12` write the point when nothing is found?
 - Q-5a4-2 (against 5a-1): `floor_flag` should be `Option<GameFlag>`; planned as 5a-1's `GameFlag`.
 - Q-5a4-3 (against 4c-6 T2): `PassengerHandlers::pick` needs `&mut Vec3`.
@@ -281,15 +315,20 @@ crate `workers/p5/g5a4`: `cargo check` without errors (all bodies
   (U2, U5; Q-5a4-14); `OcclusionWorld` (U3); `RouteWorld`,
   `TaxiWorld`, `PassengerHandlers` (U1); `CoinBoxWorld` (4d T1's trait,
   P2-169; U5); `OptionMenuFull` (4d L4 F6's full form; U4); `SubGameWorld`
-  (5c-6's free functions; U4); `UfoInteriorWorld` (5d-3; U5).
+  (5c-6's free functions; U4); `UfoInteriorWorld` (U5: the stand-in of
+  5d-3's `generator_powered` and `power_level` and 5c-3's
+  `controller_marker`, called directly, P2-23).
 - **`Content::interactables` fields (K6):** `battery`, `beanstalk_patch`,
   `fire_torch`, `bubble_elevator`, `cable_car`, `dumbwaiter_lift`,
   `coin_box`, `link_pipe_fan`, `ufo_power_generator`.
 - **Message names used** (earlier plans' where they exist): `TOUCHED`,
   `HIT`, `SHOT`, `PRE_DRAW`, `ACTIVATED`, `AFTER_LOOP`, `PLAYER_ON`,
-  `DIALOG_ENDED`, `DIALOG_CAMERA`; provisional here (Q-5a1-10): 7
-  `APPEAR`, 11 `POD_SHOT_DONE`, 0x20 `OPTION_EVENT`, 0x44 `TAXI_EVENT`,
-  0x4B `GROW`, 0x4C `STALK_SHOWN`, 0xF `EXPLODER_READY`.
+  `DIALOG_ENDED`, `DIALOG_CAMERA`, `SHOT_END` (0x0B), `OPTION_EVENT`
+  (0x20, 4d L4's), `TAXI_EVENT` (0x44), `MUMBO_SPELL` (0x4B) and
+  `SPELL_DONE` (0x4C) (5a-2's; the sender is 5d-1's rainbow),
+  `SKELETON_EXPLODED` (0xF, 4d L5's), `STRUCK` (0x3F, 4a group 3's; was
+  `HIT`) (P1-03); module constants: 7 `bubble_elevator::messages::APPEAR`,
+  messages 1 and 2 `battery::messages::MESSAGE_1`, `MESSAGE_2` (P4-09).
 - **Questions against interface plans:** Q-5a4-2 (5a-1), Q-5a4-3 (4c-6),
   Q-5a4-4 (4a), Q-5a4-5 and Q-5a4-7 (5-0), Q-5a4-10 (4a/5-0, 5a-5),
   Q-5a4-11 (5a-2 / stage F), Q-5a4-14 (4d L6); demands: Q-5a4-1 (4d),

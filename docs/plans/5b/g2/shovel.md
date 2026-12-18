@@ -64,7 +64,7 @@ Exceptions: none of O6, O7, O9. O13 at C8, C9 (results dropped).
 | shovel data block 0 (0x14) | game state | `Shovel { steer, phase: HopPhase, jump_latch: bool }` |
 | shovel data block 1 | game state | the expression (4a g1's slot) |
 | nuts data block 0 (0x20) | game state | `NutsAndBolts { stun: StunFx, steer, steer_block, launched: bool, stun_timer, target_speed }` |
-| territory bit 16 (nuts) | game state | cleared on the nuts' death and when left behind; no reader in the group; no view yet (4a g2's Q-g2-8; Q-5b2-10) |
+| territory bit 16 (nuts) | game state | cleared on the nuts' death and when left behind; no reader in the group; the private view `set_present(bool)` (P) over stage F's neutral accessor of the bit (P1-17, Q-5b2-10) |
 | `D_80800FB4` (shovel), `D_80800E28`, `D_80800E70`, `D_80800EB8` (nuts), animation and respawn tables | initialised data | the descriptors' data |
 | shovel `D_80800FFC`, `D_80801008`, `D_80801018`, `D_80801024`, `D_80801034`, `D_8080104C`, `D_80801064`, `D_80801074`, `D_808010B0` | initialised data | `ShovelData::{shot_sound, land_sound, land_times, walk_sound, short_curve, long_curve, thud_sound, dust_particle, ice_chunks}` |
 | nuts `D_80800CC0`, `D_80800F00`, `D_80800F14`, `D_80800F2C`, `D_80800F3C`, `D_80800F48`, `D_80800F58`, `D_80800E04`, `D_80800E10` | initialised data | `NutsAndBoltsData::{step_sound, bounce_sound, speed_curve, wake_sound, wake_steps, give_up_sound, give_up_steps, ice_chunks, ice_chunks_large}` |
@@ -210,10 +210,10 @@ anchor. Not `in_cycle`, or `is_returning`:
 | `SHOT` | `explode_skeleton_at_short(the argument's position)`, `set_collidable(false)`, `play_one_shot` (shot), `rumble`, `alert` cleared | F30, F23(DEAD); reply 1 |
 | `SKELETON_EXPLODED` | `set_skeleton_section` on the skeleton (the message's pointer); `set_respawn_state(3)` else `mark_for_deletion` | – (0) |
 | `RESPAWN_STATE` | argument 0 → F8(IDLE) | – (0) |
-| `LEFT_BEHIND` | not refreshed → `set_respawn_state(1)` else fade-and-delete; refreshed → F8(RETURN) | not refreshed and `set_respawn_state(1)` refused → F23(LEFT), `start_fade_out_and_delete`, territory bit 16, `alert`, `blocks_routes` cleared |
+| `LEFT_BEHIND` (0x02; sender: Bottles' revenge, P4-09, §0.4 of `minjo.md`) | not refreshed → `set_respawn_state(1)` else fade-and-delete; refreshed → F8(RETURN) | not refreshed and `set_respawn_state(1)` refused → F23(LEFT), `start_fade_out_and_delete`, territory bit 16 (`set_present(false)`), `alert`, `blocks_routes` cleared |
 | `ICE_CHUNKS` | F17 | the large kind: the second list, reply 2; else the first, reply 1 |
 | `LOOK_ANGLES` | no expression → reply 0; else `look_angles` into a zeroed vector, `set_vector` | – (0) |
-| `WOKEN` | reply 1, nothing done | – (0) |
+| `WOKEN` (0x01; sender: Bottles' revenge, P4-09, §0.4 of `minjo.md`) | reply 1, nothing done | – (0) |
 | `LAUNCHED` (0x8E) | – (0) | the message's vector (`vector()`); velocity := from that point to the position, scaled to `next_f32_in` (launch speed); F23(FLY); `reset_activity_radius(true)`; launched set; `timer` 0 |
 
 **F30** (`SHOT`'s reward): the model centre. Not launched: `drops_reward`
@@ -228,7 +228,7 @@ is not the last. The last pushes the same deferred call.
 `play_animation(state)` first. FLY: `alert` cleared. IDLE: `alert` set.
 CHASE: target speed := `next_f32_in`, speed 0. STUNNED: the stun timer
 := `next_f32_in`. DEAD:
-- the territory group and volume := 0, territory bit 16 := 0, `alert`
+- the territory group and volume := 0, territory bit 16 := 0 (`set_present`), `alert`
   and `blocks_routes` := 0;
 - then `set_respawn_state(2)` refused → `set_collidable(false)`,
   `start_fade_out_and_delete`.
@@ -281,11 +281,17 @@ CHASE: target speed := `next_f32_in`, speed 0. STUNNED: the stun timer
   `move_actor_scaled` and then `move_actor(FALL_STEPS)` are or-ed into one
   result. Planned as written: two calls, each with the `Motion` copied
   out and back. The porter keeps both.
+  **Settled (2026-12-12, P3-12):** no decision asked; the two move calls
+  are kept as planned.
 - **Q-5b2-10. Territory bit 16** (L1): the nuts clear it on death and
   when left behind, together with `alert` and `blocks_routes`. 4a g2
   writes the same bits as `PRESENCE_BITS`, a private constant, with no
   view (Q-g2-8). Planned the same way: a private constant written
   through the word, until Q-g2-8 names the bit.
+  **Answered (2026-12-12, P1-17):** stage F's neutral accessor of
+  territory bit 16 in 4a's flag table (by position; wave-4 change, part
+  A's work item); the nuts wrap it in the private view `set_present`
+  (P); the private constant goes.
 
 ## 12. Checks
 

@@ -30,7 +30,7 @@ No stop, no wrap, no draw unless said. The local block is `Motion`
 | C5 | `func_80800188`; the shell's message slot | – | `SHOT` → C6, 1; `AFTER_LOOP` (any event) → C8, then the shell deleted (`func_800FFAB0`), 1; others 0 | – | each message |
 | C6 | `func_808001EC`; C4, C5 | – | the point 50 above; `emit_preset` (scale 1.4, count 1, the effects list's preset `_fxgenlist_entrypoint_2`); a quick sound there; `CameraWorld::start_shake_at(0, 20, 0.9, position)`; the rumble (`EngineWorld`, 0, 2.0, 0.25); 50 more up; C7(point); `set_collidable(false)`; `start_animation(2)`; `defer_message(0)` | – | [D] the shake's, rumble's and preset's floats are passed as their bit patterns from untyped calls (the values above) |
 | C7 | `func_808002CC`; C6 | a light | a light (allocate), its position, colour (`ShellData::flash_colour`), range 600 to 1000, handed to the light fader (`_chlightfader_entrypoint_1`, 1.4, 5) | – | [D] declared `int`, returns nothing (unread); the floats as bit patterns |
-| C8 | `func_80800330`; C5 | the bomblets | yaw := the yaw to the player (`func_8010CD28`; [D] called with no argument, the shell is in the first argument register) + the shell's `target_yaw` (+0x54, `split_yaw`); the point := the position, its height at least 7500, then 60 up; four times: spawn `BOMBLET_ID` at the point with the yaw as `i32` (`spawn_at_point`), its scale := the shell's, its model 0x905 + i (`set_model`), its `Motion::speed` := the shell's; yaw := normalised (yaw + 90) | – | **O6:** the C returns its argument, which C5 deletes; the port returns nothing and C5 deletes its own actor |
+| C8 | `func_80800330`; C5 | the bomblets | yaw := the yaw to the player (`func_8010CD28`; [D] called with no argument, the shell is in the first argument register) + the shell's `target_yaw` (+0x54, `split_yaw`); the point := the position, its height at least 7500, then 60 up; four times: spawn `BOMBLET_ID` at the point with the yaw as `i32` (`spawn_at_point`; none → panic "shell: bomblet spawn failed", P1-11's guard as for Q-5b2-12, `digger/bossshell.c`:137), its scale := the shell's, its model 0x905 + i (`set_model`), its `Motion::speed` := the shell's; yaw := normalised (yaw + 90) | – | **O6:** the C returns its argument, which C5 deletes; the port returns nothing and C5 deletes its own actor |
 | C9 | `func_8080044C`; the bomblet's first-update slot | `timer` | 1.75 | – | – |
 | C10 | `func_8080045C`; the bomblet's update slot | – | state 1 → the move steps (`PhysicsWorld`, the C's flags 0x400005) report a wall hit (0x20) → C12; `step_timer(timer)` ran out → `start_fade_out_and_delete` | – | state 1 and other; a wall hit and the timer's end in the same frame (C12 deleted it: the fade then runs on a deleted actor; stage F's deferred delete decides, the specification avoids it) |
 | C11 | `func_808004C8`; the bomblet's message slot | – | `SHOT` → C12, 1; others 0 | – | – |
@@ -106,6 +106,8 @@ as the descriptors (5-0's slots). No data block.
 - **Cases:** the arc to anchors above and below; the anchor's height
   crossed; `SHOT` in flight; the split with the floor at 7500 both
   ways; the bomblet's wall hit and timeout.
+
+- **DEVIATIONS rows (P1-11 as for Q-5b2-12):** C8 "shell: bomblet spawn failed" (`digger/bossshell.c`:137): the C writes through each spawn's result without a test; the spawn returns null only for a kind without the standard constructor (`P1-11_CHECKS.md` §1). Guards never hit.
 
 ## 10. Considered and rejected
 

@@ -110,15 +110,15 @@ C.
 
 ## 7. Idioms
 
-- Hooks of one kind carry its actor id as a suffix until Q-5c3-2 names
-  the kinds; the three kinds share C11 and C12.
+- Hooks of one kind carry its actor id as a suffix (kept, P2-22: the
+  author may name the kinds); the three kinds share C11 and C12.
 - C6 forwards to C11 with the message and the argument (the C relies on
   the registers; ported explicitly, [D]).
 
 ## 8. Names (ids N)
 
-N1 flags 0x3B (`JV_TOWER_OF_TRAGEDY_DONE`, the comment's reading,
-provisional), 0x1A5 (`JV_FAMILY_SECOND_VISIT`, provisional). N2 dialogs
+N1 flags 0x3B (`JV_TOWER_OF_TRAGEDY_DONE`, the comment's reading),
+0x1A5 (`JV_FAMILY_SECOND_VISIT`) (kept, the author may rename: P2-22). N2 dialogs
 0x1501, 0x1503, 0x1539, 0x1208 (other form). N3 map 0x142
 (`JV_JINJO_VILLAGE`), cutscene 0x66, ability 0x2B (4c). N4 expression
 models 0xAF..0xB1.
@@ -135,7 +135,7 @@ models 0xAF..0xB1.
 
 - Merging C20 into F-S2 with the framing passed in: the scale (× 3 for
   0x43B) and the direction (towards the player for 0x43C) differ from
-  F-S2's actor scale and rotation; see Q-5c3-9.
+  F-S2's actor scale and rotation; P1-04 keeps the copy (Q-5c3-9 (a)).
 - One update for 0x43B and 0x43D: they differ in the talk record and
   0x43D's loop sound.
 
@@ -145,7 +145,11 @@ models 0xAF..0xB1.
   with its own scale and direction. (a) keep the family's own copy
   (recommended; one original); (b) F-S2 gains `scale: f32` and
   `direction: &Vec3` (every caller passes the actor's).
+  **Answered (2026-12-12, P1-04):** (a): the family keeps its own copy of
+  the focus (C20, F23); the other shot helpers merge into 5c-5's.
 - Q-5c3-2 (names): the three kinds and the flags of N1.
+  **Answered (2026-12-12, P2-22):** the provisional names are kept; the
+  author renames at will.
 - `func_800C07F4` (C14) has no name in 4b g4's plan rows found; provisional
   `dialog_closing()` (§0.6).
 

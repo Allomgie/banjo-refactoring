@@ -32,7 +32,7 @@ is 4a's [D] row (`80102D78`).
 | C7 | `80800D20` / `80800B5C` (knock) | w speed, turn | speed := slow; turn := `random_in(0.9, 1.1)` × 45, negated when `random_unit` below one half; C6(`SPIN`); kick request on | none | – | – | – | – | – |
 | C8 | `808012E0` / `808010B8` | w the ids value, bit 24 | slot; `third_slot` when the slot is 2 | none | the ids value (9 bits) | – | slot 0 to 3 | – | – |
 | C9 | `80801320` / `808010F8` | r the ids value | – | none | – | – | – | – | – |
-| C10 | `808036C0` / `80803420` (message) | r reader, bits 28..27 | `BIND_CONTROLLER` (0x01) → `bind_reader(reader, controller_index())`, reply 1; others 0 | none | – | – | – | – | – |
+| C10 | `808036C0` / `80803420` (message) | r/w history, bits 28..27 | `BIND_CONTROLLER` (0x01; sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)) → `history.set_controller(controller_index())` (`func_800BD268`), reply 1; others 0 | none | – | – | – | – | – |
 | C11 | `80803FF4` / `80803D54` [K&R] (goal pick) | – | stages 0 to 2: `chance(the game's chance of the stage)` → 0; then `random_int_in(1, 4)` until it differs from the current | none | – | – | – | – | – |
 | C12 | `8080419C` / `80803EF4` [K&R] (aim at slot) | w target | a player slot → `player_position_of(slot)`; else the slot's kicker's position (`kicker_of`, `actor_of`) | none | – | – | non-player slots hold a kicker [O5: set by the controller] | – | – |
 | C13 | `80804218` / `80803F70` (aim or wait) | r holding; w target, `target_yaw`, timer | holding the game's own-goal ball → `goal_point(slot)`; `target_yaw := yaw_towards(target)` [D]; not facing 16 → turn 16; else not facing 4 → turn 4; else timer := `random_in(10, 16)`, kick request on, C6(`CHASE`) | none | – | – | – | – | – |
@@ -40,12 +40,13 @@ is 4a's [D] row (`80102D78`).
 | C15 | `80804B60` / `8080486C` (steer) | r/w yaw, speed, step, position | not `CONTROLLED`: `target_yaw := yaw_towards(target)` [D]; not facing 240 → C17 else C16; turn 16 or 4 by facing; `CONTROLLED`: turn 32, 16 or 4; holding and the carry speed below the speed → the carry speed; step := `set_xz_direction_keep_y(yaw, speed × frame time)`; position + step; the game's push; yaw `normalize_degrees` | none | – | – | – | the push as `fn` (I1) | the sum into a third vector (§0.2 (c)) |
 | C16 | `80804D40` / `80804A48` [K&R] | r/w speed | below top → + step, else top | none | – | – | – | – | – |
 | C17 | `80804DA0` / `80804AA8` [K&R] | r/w speed | above slow → − brake step | none | – | – | – | – | – |
-| C18 | `808047E8` / `808044F4` (on-remove) | r reader | `free_reader(reader)` | none | – | – | – | – | – |
+| C18 | `808047E8` / `808044F4` (on-remove) | w history | the history taken out of the block and dropped (`ButtonHistory::free`, `func_800BD09C`) | none | – | – | – | – | – |
 | C19 | `80800BCC` / `808032CC` (wander) | w target, speed, turn | the angle: yaw (or `yaw_towards(point)` [D]) + `random_in(110, 250)`; target := position + `set_xz_direction_keep_y(angle, 500)` from the code's zero vector; speed slow; target x and z clamped to ±720; turn := `random_in(0.25, 1)`; C6(`WANDER`) | none | – | – | – | – | – |
 
 The update's steps (no originals of their own; the statements of both
-updates): K-S1 `begin_update` (the reader's update, the footstep cooldown
-−= frame time); K-S2 `state_step` (the arms below but `CHASE`'s head);
+updates): K-S1 `begin_update` (`history.update(world.input())`
+(`func_800BD2D0`; the input state is `EngineWorld::input`), the footstep
+cooldown −= frame time); K-S2 `state_step` (the arms below but `CHASE`'s head);
 K-S3 `chase_rest`; K-S4 `end_update` (`keep_inside(previous)` moved the
 kicker → in `KICK` C6(`CHASE`), else not controlled → C19(none); not
 moved → previous := position).
@@ -54,9 +55,11 @@ The arms of K-S2 (each arm's calls in the C's order):
 
 - `CONTROLLED`: step y 0; speed := `stick_speed`, then
   `remap_clamped(speed, 0, 1, 0, carry or top by holding)`; holding and
-  `button_held(reader, 1)` → timer := `remap_clamped(hold frames × frame
-  time, 0, 1, 450, 900)`, kick request on; C15; `animate_walk(slow, top)`;
-  `button_released(reader, 9)` → C6(`KICK`).
+  `history.just_released(ControllerButton::Z)` (`func_800BCFC4`, button
+  1) → timer := `remap_clamped(history.state_duration(Z, 1)`
+  (`func_800BCD78`) `× frame time, 0, 1, 450, 900)`, kick request on;
+  C15; `animate_walk(slow, top)`; `history.just_pressed(ControllerButton::B)`
+  (`func_800BD030`, button 9) → C6(`KICK`).
 - `KICK`: phase 0: `has_passed(0.3077)` → the animation's playback
   "once" (stage F), phase 1, speed 1050, `spawn_dust_cloud` (ROM script);
   else phase += frame time, past 2.5 or speed below 150 → C6(`CHASE`),
@@ -90,13 +93,17 @@ Mayan (`kickball::mayan::kicker`) and Colosseum
 | C20 | `80803724` / `80803484` (update) | everything of the kicker | K-S1; `CHASE`'s head: controlled → Mayan: the state number `CONTROLLED` written raw, Colosseum: C6(`CONTROLLED`); timer 0; then K-S3; other states K-S2; K-S4 | none | the Mayan's state bits | – | – | – | – |
 | C21 | `808040B8` / `80803E18` (pick aim) | r holding, stage | by the held kind: the own-goal kind → `goal_point(slot)`; `BURSTING` → C12(C11(slot, stage)); the other → `goal_point(C11(slot, stage))`; none → nothing. Mayan: stage of the controller's block, own goal `SCORING`; Colosseum: the kicker's skill (its stage), own goal `PENALTY` [Mayan D: declared `int`, returns nothing; no caller reads it] | none | – | – | – | – | – |
 | C22 | `80804304` / `8080405C` (push others) | r/w both positions, speeds, states | per other slot below the team count: its position (kicker or `player_position_of`); `is_point_in_sphere(own, 90, other)`: own speed = `length(step)`, the other's step = frame time × `length` of `velocity_of` or its step; Mayan below, Colosseum at most the own speed → player: `separate(own, copy, 60)`, `place(player, copy)`, own `KICK` → `push_from(player, 3, own)`; kicker: `separate(own, its position, 60)`, own `KICK` → its timer 1.5, its kick request on, its C6(`SLIDE`), its speed own × 0.75, its `target_yaw` towards it [D], own speed × 0.5; else `separate(copy, own, 60)`, `random_unit` below one half and holding nothing → C19(copy); a player whose `attack_on(player, own marker)` is 2 → `target_yaw := lower::yaw_towards(player, own)`, C6(`SLIDE`), speed := the other's step × 0.75 / frame time; own timer 1.5, kick request on | none | – | – | slot 0 to 3 | – | the impulse vector both compute before `push_from` (unused) |
-| C23 | `808046C4` / `80804420` (first update) | w bits 31, 29, 28..27, scale, block 0 | `started` on; scale 0.5; `set_collidable(true)`; skill: Mayan by `current_map` (five maps → 0 to 4, other maps leave 0), Colosseum `stage_of_map`; the multiplayer map (Mayan) or stage (Colosseum) and slot below `player_count` → `controlled` on, `controller_index` := slot; reader := `new_reader(2)`, `bind_reader(reader, slot)`, `set_reader_mode(reader, 2)` | none | – | – | – | – | – |
+| C23 | `808046C4` / `80804420` (first update) | w bits 31, 29, 28..27, scale, block 0 | `started` on; scale 0.5; `set_collidable(true)`; skill: Mayan by `current_map` (five maps → 0 to 4, other maps leave 0), Colosseum `stage_of_map`; the multiplayer map (Mayan) or stage (Colosseum) and slot below `player_count` → `controlled` on, `controller_index` := slot; then (every kicker) history := `ButtonHistory::new(2)` (`func_800BD0DC`), `set_controller(slot)` (`func_800BD268`, the ids value), `set_mode(HistoryMode::Live)` (`func_800BD28C`, mode 2) (P2-30) | none | – | – | – | – | – |
 | C24 | `entrypoint_5` (both) | – | descriptor (K2): update C20, draw `draw_kicker`, on-remove C18's hook, first update C23, message C10's hook | – | – | – | – | registry row | – |
 
 ## 3. State
 
-Data block 0 is `KickerState` (T-K1 [fixed, R-block]: the reader
-handle, the footstep cooldown, the previous position, the skill); the
+Data block 0 is `KickerState` (T-K1 [fixed, R-block]: the input
+history as a value, `Option<ButtonHistory>` (4c's `bt_input::mapping`,
+P2-30): `None` in the zeroed block, `Some` from C23 on; the C's word
+holds a heap pointer, so a use before C23 is a null read and panics
+`"kicker: input history used before the first update"`; the footstep
+cooldown, the previous position, the skill); the
 local block is `Motion` (`kickball.md` T8: target, speed, step, turn);
 `timer` (T25) is the kick strength, `target_pitch` the kick phase,
 `target_yaw` the steering yaw. No `Content` state.
@@ -138,8 +145,8 @@ local block is `Motion` (`kickball.md` T8: target, speed, step, turn);
 (`…` as in `kickball_balls.md`.) Rows of this unit: Mayan 24 (K-F1 to
 K-F19, MK-F1 to MK-F5), Colosseum 16 (K-F6, K-F10 to K-F19, CK-F1 to
 CK-F5); the Colosseum's K-F1 to K-F5, K-F7 to K-F9 are rows of
-`kickball_controllers.md`. Bundle: `KickerWorld` = `ControllerWorld` +
-`ReaderWorld`.
+`kickball_controllers.md`. Bundle: `KickerWorld` = `ControllerWorld`
+(the history's input from `EngineWorld::input`; no `ReaderWorld`, P2-30).
 
 ## 6. Cut
 
@@ -171,7 +178,8 @@ CK-F5); the Colosseum's K-F1 to K-F5, K-F7 to K-F9 are rows of
 ## 9. Spec / adapter
 
 - Each arm of K-S2 with a kicker, its controller (team count, slots,
-  holding), a ball actor for C14 and stubs for the reader, the random
+  holding), a ball actor for C14, the history in the block (the adapter
+  maps the C's heap object to `ButtonHistory`), the random
   calls (sequences), `find_nearest`, the player calls.
 - C22 with a kicker slot and a player slot, both speed orders, both games
   (the compare differs).
@@ -184,6 +192,9 @@ CK-F5); the Colosseum's K-F1 to K-F5, K-F7 to K-F9 are rows of
   compare differs (copies that differ).
 - `find_ball` returning the ball (`Option<ActorIndex>`): no caller reads
   more than found or not.
+- A `ReaderWorld` with a `ButtonReader` handle in the block (Q-5c7-10
+  (a), the planner's choice): rejected by P2-30; the block holds 4c's
+  `ButtonHistory` value.
 
 ## 11. Open questions
 
@@ -195,6 +206,9 @@ CK-F5); the Colosseum's K-F1 to K-F5, K-F7 to K-F9 are rows of
   are its methods (no handle; the block's layout is the port's). Planned
   (a), recommended (a) provisionally: the reader's mode and depth
   (`new_reader(2)`, `set_reader_mode(2)`) are 4c's to model.
+  **Answered (2026-12-12, P2-30):** against the planner, (b): the block
+  holds a `ButtonHistory` value (`ButtonHistory::new(2)`), the calls are
+  its methods, no `ReaderWorld` handle.
 
 ## 12. Checks
 

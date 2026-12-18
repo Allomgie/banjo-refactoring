@@ -30,7 +30,7 @@ No stop, no wrap, no draw unless said. "The target" is `target_player`.
 | C3 | `func_80806B38`; C1, C2 | step, timer | `hatch_round` or `goes_on` → step 3, timer 0.15; else step 3, timer 1.75, the target faces her (4c, the direction from its position), `send_interrupt_with_word(target, 0x61, 1)` | – | – |
 | C4 | `func_80806C08`; C1 | step, timer | `hatch_round` → step 11, 0.15; else `send_interrupt(target, 0x63)`, `send_interrupt_with_word(target, 0x61, 2)`, `speaker_camera(5, 1)`, step 11, timer 1 | – | – |
 | C5 | `func_80806CA4`; Grunty's `PLAYER_LEFT` | step | 1 → 2; 9 → 10 | – | other steps unchanged |
-| C6 | `func_80806CF8`; Grunty's `AFTER_LOOP` 0 | spell, step, until-pause | spawn 0x4F2 at her (`spawn_at_actor`), its position := her bone 0x1E (`kit::skeleton`), spell := its marker, step 5, until-pause − 1 if > 0, `play_animation(7)` | – | **O5:** the C's second parameter is always 0 (dropped) |
+| C6 | `func_80806CF8`; Grunty's `AFTER_LOOP` 0 | spell, step, until-pause | spawn 0x4F2 at her (`spawn_at_actor`; none → panic "grunty: spell spawn failed", P1-11's guard as for Q-5b2-12, `digger/boss.c`:3877), its position := her bone 0x1E (`kit::skeleton`), spell := its marker, step 5, until-pause − 1 if > 0, `play_animation(7)` | – | **O5:** the C's second parameter is always 0 (dropped) |
 | C7 | `func_80806D84`; C1 | – | the spell's actor or none | – | – |
 | C8 | `func_80806DC4`; Grunty's `SHOT` | health, round's hit sound, step | the marker's kind: 0x26C → 1, 0x26D and 0x26E → 2, 0x26F → 3, other → return; health := the larger of health − damage and the floor (int); C10; at the floor → handlers off; `aim_point`, the hit's sparks (`func_8010963C`); steps 4, 7 and 5 with a spell: nothing; else `play_animation(9)`, step 7 | C10's | the four kinds and one other; health at and above the floor |
 | C9 | `func_80806EE4`; Grunty, C1 | `goes_on` | – | – | – |
@@ -50,9 +50,9 @@ No stop, no wrap, no draw unless said. "The target" is `target_player`.
 | C23 | `func_8080843C`; Grunty's on-remove | the **round's** hit sound (+0x78) | `kit::audio`'s release | – | **quirk, kept:** the C releases +0x78 again, never the carried item's sound (+0xD8) |
 | C24 | `func_80808470`; Grunty's update, `dialog_ended` | carrying, the carried hit sound, step | carrying; sound 0; `set_phase(phase, 8)`; the target faces her; `has_said(11)` false → `speaker_camera(3, 1)`, `say`, step 1; else handlers on, step 1 | – | – |
 | C25 | `func_80808560`; C22, `dialog_ended` | step, timer | the item's scale 0.8; `play_animation(0xB)`; `end_camera`; handlers on; step 4, timer 0.5 | – | [D] a result declared, none returned (unread); the item absent: panic (O9) |
-| C26 | `func_808085E0`; Grunty's `AFTER_LOOP` 5 | item, step | spawn 0x4F6 at her, item := its marker; C29; `say_once(11)` false → scale 0.1, animation 10, step 2; else scale 0.8, animation 11, step 4, timer 0.5 | – | – |
+| C26 | `func_808085E0`; Grunty's `AFTER_LOOP` 5 | item, step | spawn 0x4F6 at her (none → panic "grunty: item spawn failed", P1-11's guard as for Q-5b2-12, `digger/boss.c`:4605), item := its marker; C29; `say_once(11)` false → scale 0.1, animation 10, step 2; else scale 0.8, animation 11, step 4, timer 0.5 | – | – |
 | C27 | `func_808086A8`; C22, C25, C29 | – | the item's actor or none | – | – |
-| C28 | `func_808086E8`; Grunty's `SHOT` while carrying | the carried hit sound; phase; item; health | C10; an item and an egg kind (as C8) → handlers off, `set_phase(0x41, 0xD)`, `speaker_camera(3, 1)`, `say`, `send_interrupt(target, 0x63)`, `DROP_TO` to the item with her height + 200 (as `i32`, truncated), item none, step 0, health 0 | C10's | with and without an item; each kind |
+| C28 | `func_808086E8`; Grunty's `SHOT` while carrying | the carried hit sound; phase; item; health | C10; an item and an egg kind (as C8) → handlers off, `set_phase(0x41, 0xD)`, `speaker_camera(3, 1)`, `say`, `send_interrupt(target, 0x63)`, `DROP_TO` to the item with her height + 200 (as `i32`, truncated; the integer height 5b-5 reads, P4-03), item none, step 0, health 0 | C10's | with and without an item; each kind |
 | C29 | `func_808087F0`; C22, C26 | the item's position | an item and her bone 0x10 → bone 0x1E; the midpoint, 80 along her yaw + `look_yaw`, 80 up | – | – |
 
 Exceptions: O9 at C1, C18, C22, C25 (absent actors panic where the C
@@ -79,7 +79,9 @@ Declarations: `workers/p5/g5b4/src/hag1/attacks.rs` (compiled).
   Option<MarkerId>` +0x64, `table: RoundTable` +0x68, `hit_sound` +0x78.
 - **T2 `RoundTable`** (16 bytes): `casts: u8`, `health_floor: u8`,
   `spell_right: i16`, `spell_wrong: i16`, (pad), `cast_pause: f32`,
-  `long_pause: f32`.
+  `long_pause: f32`. `spell_right` and `spell_wrong` are the spell's
+  speed for `CAST`'s low half (P4-03's check against 5b-5's reading,
+  §6.1).
 - **T3 `RoundStep(u8)`** (O2: 0 to 11; the porter names the twelve
   values from §6.1: IDLE, FACING, …; p).
 - **T4 `ShellVolley`**: `step: i16` +0x7C, `shells_left: i16` +0x7E,
@@ -139,9 +141,11 @@ address; the copy is what the block holds).
 HUD item 0x10A (health). Steps: 2 → C3, the machine's hull off
 (`lamps::hold_uncollidable`). 3 → the same hold; the timer → handlers on,
 4. 4 → `defer_message(0)`. 5 → place the spell at her bone 0x1E moved
-80 along yaw + `look_yaw` (when present); `has_passed(0.33)` → `CAST`
-(the target in the high half, `spell_right` or `spell_wrong` by
-`quiz.answered_right`), spell none; `is_stopped` → `until_pause` 0:
+80 along yaw + `look_yaw` (when present); `has_passed(0.33)` →
+`hag1::messages::CAST` (the target's slot in the high half, the speed
+`spell_right` or `spell_wrong` by `quiz.answered_right` in the low half;
+P4-03: checked against 5b-5's reading, `grunty_fireball.md` Q-5b5-18,
+the layouts agree), spell none; `is_stopped` → `until_pause` 0:
 casts − 1, at 0 → 8 (timer 1), else animation 8, 6, until-pause 3,
 timer `long_pause`; otherwise animation 8, 6, timer `cast_pause`. 6 →
 health at the floor → 8; the timer → 4. 7 → stopped: at the floor → 8;
@@ -159,23 +163,26 @@ The destination: both sides → the target's predicted position (4a
 at the yaw to the target ± 90 (side 2: −90) plus a random −80..80;
 one side → the predicted position. Its height 0; beyond 1800 → scaled
 to 1800; the height := hers. Side 1: machine part 3 hidden, the
-machine's bone 11, spawn 0x4F3 there (`spawn_at_point`), its anchor :=
+machine's bone 11, spawn 0x4F3 there (`spawn_at_point`; none → panic "grunty: first-side shell spawn failed", P1-11's guard as for Q-5b2-12, `digger/boss.c`:4090), its anchor :=
 the destination, scale 0.25, its `target_yaw` 0, its speed random
 (slow..fast), the sound, shells − 1 when > 0. Side 2: part 4, bone 10,
-`target_yaw` 45, no count. Then: one side or side 2 → shells 0 → step
+`target_yaw` 45, no count (none → panic "grunty: second-side shell
+spawn failed", :4104). Then: one side or side 2 → shells 0 → step
 5; else step 4, timer `reload`.
 
 ### 6.3 The minion jump (C18, C21)
 
 C21: the angle from her to the arena's centre; none → the yaw to the
 target ± 45 (`chance(0.5)`); start := her position + 500 up; landing :=
-600 along the yaw; spawn 0x131 at the start, its behaviour byte +0x75
+600 along the yaw; spawn 0x131 at the start (none → panic "grunty: jump minion spawn
+failed", P1-11's guard as for Q-5b2-12, `digger/boss.c`:4392), its behaviour byte +0x75
 bit 1 cleared, its yaw, scale random 1.2..1.6, minion := its marker,
 timer 1, step 2, sound. C18: step 0 → enabled and fewer 0x131 than
 `below` (`kit::find`'s count) → 1, `defer_message(4)`. 2 → `step_timer`;
 the minion's position from the arc (the remap, lerp, sine × 500);
 the main player kept out (4c `func_800F4F34` by the minion's scale);
-done → dust, sound 0x419, the minion's `landed` (Q-5b4-4), 3. 3 →
+done → dust, sound 0x419, the minion's `landed` (5b-1's view,
+`pub(in crate::actors::bosses::hag1)`, P2-18; Q-5b4-4), 3. 3 →
 `ai::walker::lift_sight_limit::<W, Walker>(minion)`; enabled → 0,
 else 4; minion none. 4 → the beat delay down; at 0 every 0x131 gets
 `BEAT`, step 0.
@@ -186,8 +193,11 @@ HUD 0x10A; C29. 1 → `defer_message(5)`. 2 → the item's scale by the
 animation's time (0.1..0.8); stopped → `throw_now` → C25 and return;
 else animation 0xB, 3. 3 → `throw_now` → C25. 4 → timer → animation
 0xC, 5. 5 → `has_passed(0.33)` → the number register 800
-(`MessageReplies::set_value`), `CAST` to the item (target, text), item
-none; stopped → animation 8, 1, timer 0.5.
+(`MessageReplies::set_value`: the float the receiver reads through
+`value()`), `hag1::messages::CAST` to the item (the target's slot in the
+high half, a constant speed in the low half; P4-03: checked against 5b-5's
+reading, the layouts agree), item none; stopped → animation 8, 1, timer
+0.5.
 
 ## 7. Idioms
 
@@ -219,6 +229,8 @@ none; stopped → animation 8, 1, timer 0.5.
 - **Panics (O9):** C1 step 5 and C22 step 5 without the actor (the
   specification keeps them present); C18 without a minion.
 
+- **DEVIATIONS rows (P1-11 as for Q-5b2-12):** C6 "grunty: spell spawn failed" (`digger/boss.c`:3877), C14 "grunty: first-side shell spawn failed" (:4090) and "grunty: second-side shell spawn failed" (:4104), C21 "grunty: jump minion spawn failed" (:4392), C26 "grunty: item spawn failed" (:4605): the C writes through each spawn's result without a test; the spawn returns null only for a kind without the standard constructor (`P1-11_CHECKS.md` §1). Guards never hit.
+
 ## 10. Considered and rejected
 
 - **The tables by reference** (as the C's address): the block holds a
@@ -235,6 +247,10 @@ none; stopped → animation 8, 1, timer 0.5.
   Neither has a planned item the group could find. Recommendation: their
   owners name `bounce::set_next_yaw` and `baddie_setup::spawn_with(hook,
   kind, point)`; planned as stand-ins.
+  **Answered (2026-12-12, P4-04):** provisional names waiting for an
+  owner: the coordinator names the owners of `ch/bounce.c` and
+  `ch/baddiesetup.c`, and the owners' names win at port time (the porter
+  renames); `set_next_yaw` and `spawn_with` stay (P) until then.
 
 ## 12. Checks
 
