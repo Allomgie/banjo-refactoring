@@ -736,9 +736,6 @@ impl crate::actors::player::states::beak_barge::AttackServices for TestWorld {
     fn area_hit_at_player(&mut self, _player: PlayerSlot, _radius: f32) {
         self.visit("area_hit_at_player");
     }
-    fn answer_interrupt(&mut self, _player: PlayerSlot) {
-        self.visit("answer_interrupt");
-    }
 }
 
 impl crate::actors::player::states::walk::WalkServices for TestWorld {

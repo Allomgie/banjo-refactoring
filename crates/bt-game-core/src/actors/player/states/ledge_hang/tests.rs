@@ -3,6 +3,7 @@
 //! six state tables.
 
 use super::*;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::beak_barge::probe::{AttackProbe, SLOT};
 use crate::actors::player::states::walk::probe::{clear_answers, set_answer};
 use bt_assets::anim::AnimationSettings;
@@ -716,7 +717,7 @@ fn hook_is<W>(got: StateHook<W>, expected: StateHook<W>) -> bool {
 #[test]
 fn the_hooks_hand_out_their_four_functions() {
     type P = AttackProbe;
-    let interrupt: StateHook<P> = <P as AttackServices>::answer_interrupt;
+    let interrupt: StateHook<P> = <P as StateAnswers>::answer_interrupt;
     type Table = (fn(StateScript) -> StateHook<P>, [StateHook<P>; 3]);
     let tables: [Table; 6] = [
         (

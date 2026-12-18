@@ -14,13 +14,14 @@
 //! - The landing's "slow walk" is the state 2 (the original's `BS_STATE_1_SLOW_WALK`, the enum's second 1,
 //!   as in the flap flip's).
 //! - The state table (`D_80800510_bsbanbflip`) is the getter [`banjo_flip_hook`]; its interrupt entry is
-//!   `func_80099B94` ([`AttackServices::answer_interrupt`]).
+//!   `func_80099B94` ([`StateAnswers::answer_interrupt`]).
 //! - This is not the flap flip of `bs/bflip.c` ([`super::super::flap_flip`]): another group's state; no code
 //!   is shared.
 
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::movement::physics::set_physics_mode;
 use crate::actors::player::state_machine::StateScratch;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::beak_barge::AttackServices;
 use crate::actors::player::states::feathery_flap::FlightServices;
 use crate::actors::player::states::kazooie::hook_of;
@@ -229,7 +230,7 @@ pub fn banjo_flip_hook<W: BanjoFlipBounds>(script: StateScript) -> StateHook<W> 
         banjo_flip_exit::<W>,
         banjo_flip_enter::<W>,
         banjo_flip_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -324,7 +325,7 @@ mod tests {
         assert!(is(StateScript::Update, banjo_flip_update::<P>));
         assert!(is(
             StateScript::Interrupt,
-            <P as AttackServices>::answer_interrupt
+            <P as StateAnswers>::answer_interrupt
         ));
     }
 }

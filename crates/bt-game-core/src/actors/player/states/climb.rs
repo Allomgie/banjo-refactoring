@@ -41,6 +41,7 @@ use crate::actors::player::collision::CollisionMode;
 use crate::actors::player::movement::climb_target::ClimbKind;
 use crate::actors::player::movement::physics::set_physics_mode;
 use crate::actors::player::state_machine::DroneRequest;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     AbilityId, ControlLock, InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerPhysicsMode,
     PlayerSlot, PlayerStateId, PlayersState, StateClass, StateHook, StateScript, TurnMode,
@@ -516,7 +517,7 @@ pub fn climb_interrupt<W: ClimbBounds>(world: &mut W, player: PlayerSlot) {
     if world.interrupt_id(player) == InterruptId::CLIMB {
         world.player_mut(player).scratch.words[HELD_WORD] = 1;
     } else {
-        <W as AttackServices>::answer_interrupt(world, player);
+        <W as StateAnswers>::answer_interrupt(world, player);
         return;
     }
     world.set_reply(player, InterruptReply(1));

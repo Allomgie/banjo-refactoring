@@ -9,7 +9,7 @@
 //! - The hold pose's arm leaves at once on the floor (the original's `break`): the arm's later tests run
 //!   only in the air ([`flap_flip_update`]).
 //! - The state table (`D_80800620_bsbflip`) is the getter [`flap_flip_hook`]; its interrupt entry is
-//!   `func_80099B94` ([`AttackServices::answer_interrupt`]).
+//!   `func_80099B94` ([`StateAnswers::answer_interrupt`]).
 
 use super::beak_barge::AttackServices;
 use super::feathery_flap::FlightServices;
@@ -18,6 +18,7 @@ use crate::actors::player::input::Intent;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::movement::physics::set_physics_mode;
 use crate::actors::player::state_machine::StateScratch;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     AbilityId, PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, PlayersState,
     StateHook, StateScript, TurnMode, YawUpdateMode,
@@ -246,7 +247,7 @@ pub fn flap_flip_hook<W: FlapFlipBounds>(script: StateScript) -> StateHook<W> {
         flap_flip_exit::<W>,
         flap_flip_enter::<W>,
         flap_flip_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -317,7 +318,7 @@ mod tests {
         assert!(is(StateScript::Update, flap_flip_update::<P>));
         assert!(is(
             StateScript::Interrupt,
-            <P as AttackServices>::answer_interrupt
+            <P as StateAnswers>::answer_interrupt
         ));
     }
 }

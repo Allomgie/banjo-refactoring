@@ -38,6 +38,7 @@ use super::solo_tables::SoloStateTablesWorld;
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::world::SoundScriptRef;
 use crate::actors::player::input::stick::StickZone;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerFlagId, PlayerIntentId,
     PlayerPhysicsMode, PlayerSlot, PlayerStateId, PlayersState, StateClass, StateHook, StateScript,
@@ -533,7 +534,7 @@ pub fn taxi_pack_drop_off_hook<W: TaxiPackBounds>(script: StateScript) -> StateH
         taxi_pack_drop_off_exit::<W>,
         taxi_pack_drop_off_enter::<W>,
         taxi_pack_drop_off_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -720,7 +721,7 @@ pub fn taxi_pack_open_hook<W: TaxiPackBounds>(script: StateScript) -> StateHook<
         leave_taxi_pack_session::<W>,
         taxi_pack_open_enter::<W>,
         taxi_pack_open_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -854,7 +855,7 @@ pub fn taxi_pack_unload_hook<W: TaxiPackBounds>(script: StateScript) -> StateHoo
         taxi_pack_unload_exit::<W>,
         taxi_pack_unload_enter::<W>,
         taxi_pack_unload_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -992,7 +993,7 @@ pub fn taxi_pack_jump_hook<W: TaxiPackBounds>(script: StateScript) -> StateHook<
         taxi_pack_jump_exit::<W>,
         taxi_pack_jump_enter::<W>,
         taxi_pack_jump_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -1009,7 +1010,7 @@ fn taxi_ground_tail<W: TaxiPackBounds>(world: &mut W, player: PlayerSlot, next: 
     if world.in_water(player) {
         next = WATER;
     }
-    let state = world.state_from_flags(player, next);
+    let state = <W as TaxiPackServices>::state_from_flags(world, player, next);
     world.set_state(player, state);
 }
 
@@ -1052,7 +1053,7 @@ pub fn taxi_pack_walk_hook<W: TaxiPackBounds>(script: StateScript) -> StateHook<
         leave_taxi_pack_session::<W>,
         taxi_pack_walk_enter::<W>,
         taxi_pack_walk_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -1092,7 +1093,7 @@ pub fn taxi_pack_close_hook<W: TaxiPackBounds>(script: StateScript) -> StateHook
         leave_taxi_pack_session::<W>,
         taxi_pack_close_enter::<W>,
         taxi_pack_close_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -1361,7 +1362,7 @@ pub fn taxi_pack_idle_hook<W: TaxiPackBounds>(script: StateScript) -> StateHook<
         taxi_pack_idle_exit::<W>,
         taxi_pack_idle_enter::<W>,
         taxi_pack_idle_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -1669,7 +1670,7 @@ mod tests {
 
     #[test]
     fn every_hook_table_names_its_four_hooks() {
-        let default: Hook = <AttackProbe as AttackServices>::answer_interrupt;
+        let default: Hook = <AttackProbe as StateAnswers>::answer_interrupt;
         names_the_four(
             taxi_pack_drop_off_hook::<AttackProbe>,
             taxi_pack_drop_off_exit::<AttackProbe>,

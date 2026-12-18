@@ -12,13 +12,14 @@
 //!   next state without it; the player is still in the register.
 //! - The state tables (`D_80800870_bsbshock`, `D_80800880_bsbshock`) are the getters
 //!   [`shock_jump_charge_hook`] and [`shock_jump_hook`]; the interrupt entry of both is `func_80099B94`
-//!   ([`AttackServices::answer_interrupt`]).
+//!   ([`StateAnswers::answer_interrupt`]).
 
 use super::beak_barge::AttackServices;
 use super::feathery_flap::FlightServices;
 use super::kazooie::hook_of;
 use crate::actors::player::input::Intent;
 use crate::actors::player::state_machine::StateScratch;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     AbilityId, PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, PlayersState,
     StateHook, StateScript, TurnMode, YawUpdateMode,
@@ -238,7 +239,7 @@ pub fn shock_jump_charge_hook<W: ShockJumpBounds>(script: StateScript) -> StateH
         shock_jump_charge_exit::<W>,
         shock_jump_charge_enter::<W>,
         shock_jump_charge_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -332,7 +333,7 @@ pub fn shock_jump_hook<W: ShockJumpBounds>(script: StateScript) -> StateHook<W> 
         shock_jump_exit::<W>,
         shock_jump_enter::<W>,
         shock_jump_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -424,7 +425,7 @@ mod tests {
         assert!(charge(StateScript::Update, shock_jump_charge_update::<P>));
         assert!(charge(
             StateScript::Interrupt,
-            <P as AttackServices>::answer_interrupt
+            <P as StateAnswers>::answer_interrupt
         ));
         let jump = |script: StateScript, expected: StateHook<P>| {
             std::ptr::fn_addr_eq(shock_jump_hook::<P>(script), expected)
@@ -434,7 +435,7 @@ mod tests {
         assert!(jump(StateScript::Update, shock_jump_update::<P>));
         assert!(jump(
             StateScript::Interrupt,
-            <P as AttackServices>::answer_interrupt
+            <P as StateAnswers>::answer_interrupt
         ));
     }
 }

@@ -12,7 +12,7 @@
 //!   function pointers each: exit, enter, update, interrupt) became the three getters
 //!   [`rest_locked_hook`] (`bsrest_entrypoint_4`), [`rest_waiting_hook`] (`_8`) and
 //!   [`rest_listening_hook`] (`_12`) over `hook_of`. The interrupt of all three is the resident
-//!   answer `func_80099B94` ([`AttackServices::answer_interrupt`]) through [`rest_answer_interrupt`].
+//!   answer `func_80099B94` ([`StateAnswers::answer_interrupt`]) through [`rest_answer_interrupt`].
 //! - The identical updates `_2` and `_6` are [`rest_update`], the identical exits `_3` and `_7` are
 //!   [`rest_exit`]; the listening state's own update (`_10`) and exit (`_11`) are
 //!   [`rest_listening_update`] and [`rest_listening_exit`]. The three updates end in the same tests
@@ -40,6 +40,7 @@ use super::kazooie::hook_of;
 use super::walk::WalkServices;
 use crate::actors::player::state_machine::DroneRequest;
 use crate::actors::player::state_machine::form_data::{AnimationTable, StateAnimation};
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     ControlLock, FirstPersonMode, PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode,
     PlayerSlot, PlayerStateId, PlayersState, StateHook, StateScript, TurnMode, YawUpdateMode,
@@ -363,7 +364,7 @@ pub fn rest_listening_exit<W: RestBounds>(world: &mut W, player: PlayerSlot) {
 /// The interrupt of the three states (`func_80099B94`, the entry of their tables).
 #[doc(alias = "func_80099B94")]
 pub fn rest_answer_interrupt<W: RestBounds>(world: &mut W, player: PlayerSlot) {
-    <W as AttackServices>::answer_interrupt(world, player);
+    <W as StateAnswers>::answer_interrupt(world, player);
 }
 
 /// The locked state's table (`D_80800910_bsrest`, `bsrest_entrypoint_4`): the hook of a script.

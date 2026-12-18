@@ -9,8 +9,9 @@
 //!   the animation's timer, tested in the original's short-circuit order.
 //! - The state table (`D_80800400_bsclaw`) is the getter [`claw_swipe_hook`].
 
-use super::beak_barge::{AttackServices, BeakBargeBounds};
+use super::beak_barge::BeakBargeBounds;
 use super::kazooie::hook_of;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     AbilityId, PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId,
     StateHook, StateScript, StepTimerId, TurnMode, YawUpdateMode,
@@ -139,7 +140,7 @@ pub fn claw_swipe_hook<W: BeakBargeBounds>(script: StateScript) -> StateHook<W> 
         claw_swipe_exit::<W>,
         claw_swipe_enter::<W>,
         claw_swipe_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -278,7 +279,7 @@ mod tests {
         assert!(is(StateScript::Update, claw_swipe_update::<P>));
         assert!(is(
             StateScript::Interrupt,
-            <P as AttackServices>::answer_interrupt
+            <P as StateAnswers>::answer_interrupt
         ));
     }
 }

@@ -7,10 +7,11 @@
 //! - `set_barge_phase` stores the phase last, as the original does; the other states of the group
 //!   store theirs first (their originals do).
 //! - The state table (`D_80800630_bsbbarge`) is the getter [`beak_barge_hook`]; its interrupt entry is
-//!   `func_80099B94` ([`AttackServices::answer_interrupt`]).
+//!   `func_80099B94` ([`StateAnswers::answer_interrupt`]).
 
 use super::kazooie::hook_of;
 use crate::actors::player::input::RumbleRequest;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     AbilityId, PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId,
     PlayersState, StateHook, StateScript, StepTimerId, TurnMode, YawUpdateMode,
@@ -23,7 +24,7 @@ use bt_render::animation::controller::PlaybackType;
 /// What the six attack states ask of other owners' code: one method per original callee (the
 /// verification adapter answers each by a stub at the callee's address). A narrow trait of this
 /// group (note 12); the player's own blocks are used directly.
-pub trait AttackServices {
+pub trait AttackServices: StateAnswers {
     /// `bakey_held`. Whether the button is down.
     fn button_held(&mut self, player: PlayerSlot, button: ControllerButton) -> bool;
     /// `func_800C6E38`. Whether an ability is learned.
@@ -124,8 +125,6 @@ pub trait AttackServices {
     fn play_effect_with_volume(&mut self, player: PlayerSlot, sound: i32, pitch: f32, volume: i32);
     /// `func_8008EE88`. The player's hit on everything within a radius of the player.
     fn area_hit_at_player(&mut self, player: PlayerSlot, radius: f32);
-    /// `func_80099B94`. The default answer of an interrupt.
-    fn answer_interrupt(&mut self, player: PlayerSlot);
 }
 
 /// The bound of the beak barge's functions.
@@ -351,7 +350,7 @@ pub fn beak_barge_hook<W: BeakBargeBounds>(script: StateScript) -> StateHook<W> 
         beak_barge_exit::<W>,
         beak_barge_enter::<W>,
         beak_barge_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -686,9 +685,6 @@ pub(crate) mod probe {
         fn area_hit_at_player(&mut self, _player: PlayerSlot, radius: f32) {
             self.log(format!("area_hit_at_player{:?}", (radius,)));
         }
-        fn answer_interrupt(&mut self, _player: PlayerSlot) {
-            self.log("answer_interrupt".to_string());
-        }
     }
 
     impl BillDrillServices for AttackProbe {
@@ -990,7 +986,7 @@ mod tests {
         assert!(is(StateScript::Update, beak_barge_update::<P>));
         assert!(is(
             StateScript::Interrupt,
-            <P as AttackServices>::answer_interrupt
+            <P as StateAnswers>::answer_interrupt
         ));
     }
 }

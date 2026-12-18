@@ -12,12 +12,13 @@
 //! - The marks are `f32` literals (the original passes the floats as such).
 //! - The phase's `switch` has no arm for other values: nothing runs then.
 //! - The state table (`D_80800750_bsbflap`) is the getter [`feathery_flap_hook`]; its interrupt entry is
-//!   `func_80099B94` ([`AttackServices::answer_interrupt`]).
+//!   `func_80099B94` ([`StateAnswers::answer_interrupt`]).
 
 use super::beak_barge::AttackServices;
 use super::kazooie::hook_of;
 use crate::actors::player::input::Intent;
 use crate::actors::player::state_machine::StateScratch;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     AbilityId, PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId,
     PlayersState, StateHook, StateScript, StepTimerId, TurnMode, YawUpdateMode,
@@ -361,7 +362,7 @@ pub fn feathery_flap_hook<W: FeatheryFlapBounds>(script: StateScript) -> StateHo
         feathery_flap_exit::<W>,
         feathery_flap_enter::<W>,
         feathery_flap_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -558,7 +559,7 @@ mod tests {
         assert!(is(StateScript::Update, feathery_flap_update::<P>));
         assert!(is(
             StateScript::Interrupt,
-            <P as AttackServices>::answer_interrupt
+            <P as StateAnswers>::answer_interrupt
         ));
     }
 }

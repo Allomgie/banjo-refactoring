@@ -56,6 +56,7 @@ use crate::actors::player::movement::flight::{
     crash_launch, flight_next_state, landing_next_state, leave_flight, steer_flight, take_off,
     update_wing_sound,
 };
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::beak_barge::AttackServices;
 use crate::actors::player::states::feathery_flap::FlightCalls;
 use crate::actors::player::{PlayerSlot, PlayerStateId, StateHook, StateScript};
@@ -153,7 +154,7 @@ pub fn kazooie_flight_interrupt<W: KazooieFlightBounds>(world: &mut W, player: P
     if world.player(player).state.interrupt() == JIGGY_DANCE_REQUEST {
         take_jiggy_dance_request(world, player);
     } else {
-        <W as AttackServices>::answer_interrupt(world, player);
+        <W as StateAnswers>::answer_interrupt(world, player);
     }
 }
 

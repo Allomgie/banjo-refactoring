@@ -12,10 +12,13 @@
 //! - The dust function returns the particle run's result although the C has no `return`
 //!   (`func_80800158`): the emitter the run gave.
 
-use super::beak_barge::{AttackServices, BeakBargeBounds};
+use super::beak_barge::BeakBargeBounds;
 use super::kazooie::hook_of;
 use crate::actors::framework::world::SoundScriptRef;
 use crate::actors::player::input::RumbleRequest;
+use crate::actors::player::states::answers::StateAnswers;
+#[cfg(doc)]
+use crate::actors::player::states::beak_barge::AttackServices;
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId, StateHook,
     StateScratch, StateScript, StepTimerId, TurnMode, YawUpdateMode,
@@ -477,7 +480,7 @@ pub fn bill_drill_hook<W: BillDrillBounds>(script: StateScript) -> StateHook<W> 
         bill_drill_exit::<W>,
         bill_drill_enter::<W>,
         bill_drill_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -762,7 +765,7 @@ mod tests {
         assert!(is(StateScript::Update, bill_drill_update::<P>));
         assert!(is(
             StateScript::Interrupt,
-            <P as AttackServices>::answer_interrupt
+            <P as StateAnswers>::answer_interrupt
         ));
     }
 }

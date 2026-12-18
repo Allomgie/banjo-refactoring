@@ -11,12 +11,15 @@
 //!   [`PackWhackTablesWorld`]; the emitter turns by the player's yaw, truncated as the original's `(s16)` cast
 //!   does (a yaw the conversion cannot take stops the game, as the console does).
 //! - The state table (`D_8080050C_bsbanpackwhack`) is the getter [`pack_whack_hook`]; its interrupt entry is
-//!   `func_80099B94` ([`AttackServices::answer_interrupt`]).
+//!   `func_80099B94` ([`StateAnswers::answer_interrupt`]).
 
-use super::super::beak_barge::{AttackServices, BeakBargeBounds};
+use super::super::beak_barge::BeakBargeBounds;
 use super::super::breegull_bash::BashServices;
 use super::super::kazooie::hook_of;
 use crate::actors::player::appearance::backpack::BackpackState;
+use crate::actors::player::states::answers::StateAnswers;
+#[cfg(doc)]
+use crate::actors::player::states::beak_barge::AttackServices;
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId, StateHook,
     StateScript, TurnMode, YawUpdateMode,
@@ -222,7 +225,7 @@ pub fn pack_whack_hook<W: PackWhackBounds>(script: StateScript) -> StateHook<W> 
         pack_whack_exit::<W>,
         pack_whack_enter::<W>,
         pack_whack_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -417,7 +420,7 @@ mod tests {
         assert!(is(StateScript::Update, pack_whack_update::<P>));
         assert!(is(
             StateScript::Interrupt,
-            <P as AttackServices>::answer_interrupt
+            <P as StateAnswers>::answer_interrupt
         ));
     }
 }

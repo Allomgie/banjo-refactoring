@@ -32,7 +32,7 @@
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::state_machine::drone::DroneRequest;
-use crate::actors::player::states::beak_barge::AttackServices;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::rest::{enter_rest, leave_rest, state_after_rest, update_rest};
 use crate::actors::player::states::talon_trot::{TalonTrotBounds, TalonTrotSituations};
 use crate::actors::player::{
@@ -846,7 +846,7 @@ pub fn wonderwing_interrupt<W: WonderwingBounds>(world: &mut W, player: PlayerSl
         world.player_mut(player).state.set_reply(InterruptReply(1));
         return;
     }
-    <W as AttackServices>::answer_interrupt(world, player);
+    <W as StateAnswers>::answer_interrupt(world, player);
 }
 
 #[cfg(test)]

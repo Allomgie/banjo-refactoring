@@ -8,9 +8,10 @@
 //! - The still counter wraps as the byte does (`wrapping_add`); the update tests it against 4.
 //! - The state table (`D_80800730_bsbbuster`) is the getter [`beak_buster_hook`].
 
-use super::beak_barge::{AttackServices, BeakBargeBounds};
+use super::beak_barge::BeakBargeBounds;
 use super::kazooie::hook_of;
 use crate::actors::player::input::RumbleRequest;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     AbilityId, PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId,
     StateHook, StateScratch, StateScript, TurnMode, YawUpdateMode,
@@ -292,7 +293,7 @@ pub fn beak_buster_hook<W: BeakBargeBounds>(script: StateScript) -> StateHook<W>
         beak_buster_exit::<W>,
         beak_buster_enter::<W>,
         beak_buster_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -487,7 +488,7 @@ mod tests {
         assert!(is(StateScript::Update, beak_buster_update::<P>));
         assert!(is(
             StateScript::Interrupt,
-            <P as AttackServices>::answer_interrupt
+            <P as StateAnswers>::answer_interrupt
         ));
     }
 }

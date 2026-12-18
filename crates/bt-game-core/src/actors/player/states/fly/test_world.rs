@@ -437,8 +437,35 @@ impl crate::actors::player::states::beak_barge::AttackServices for TestWorld {
     fn area_hit_at_player(&mut self, _player: PlayerSlot, _radius: f32) {
         self.visit("area_hit_at_player");
     }
+}
+
+impl crate::actors::player::states::answers::StateAnswers for TestWorld {
     fn answer_interrupt(&mut self, _player: PlayerSlot) {
         self.visit("answer_interrupt");
+    }
+    fn answer_interrupt_later(&mut self, _player: PlayerSlot) {
+        unreachable!("the flight states do not defer an interrupt through this world's answers")
+    }
+    fn answer_interrupt_carrying(&mut self, _player: PlayerSlot) {
+        unreachable!("the flight states do not carry through this world's answers")
+    }
+    fn drone_state(
+        &mut self,
+        _player: PlayerSlot,
+        _request: crate::actors::player::state_machine::DroneRequest<'_>,
+    ) -> PlayerStateId {
+        unreachable!("the flight states ask no drone state")
+    }
+    fn state_from_flags(&mut self, _player: PlayerSlot, _state: PlayerStateId) -> PlayerStateId {
+        unreachable!("the flight states ask no state from the flags")
+    }
+    fn attack_state(
+        &mut self,
+        _player: PlayerSlot,
+        _state: PlayerStateId,
+        _in_air: bool,
+    ) -> PlayerStateId {
+        unreachable!("the flight states ask no attack state")
     }
 }
 

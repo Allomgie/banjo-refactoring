@@ -164,9 +164,6 @@ impl<W: UnreachableRestWorld> AttackServices for W {
     fn area_hit_at_player(&mut self, player: PlayerSlot, radius: f32) {
         unreachable!("AttackServices")
     }
-    fn answer_interrupt(&mut self, player: PlayerSlot) {
-        unreachable!("AttackServices")
-    }
 }
 
 impl<W: UnreachableRestWorld> WalkServices for W {

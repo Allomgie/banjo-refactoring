@@ -9,9 +9,12 @@
 //! - The hit sphere 2's anchor is the backpack's point function ([`BashServices::backpack_point`]).
 //! - The state table (`D_80800560_bsbreegullbash`) is the getter [`breegull_bash_hook`].
 
-use super::beak_barge::{AttackServices, BeakBargeBounds};
+use super::beak_barge::BeakBargeBounds;
 use super::kazooie::hook_of;
 use crate::actors::player::appearance::backpack::BackpackState;
+use crate::actors::player::states::answers::StateAnswers;
+#[cfg(doc)]
+use crate::actors::player::states::beak_barge::AttackServices;
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId, StateHook,
     StateScript, TurnMode, YawUpdateMode,
@@ -208,7 +211,7 @@ pub fn breegull_bash_hook<W: BreegullBashBounds>(script: StateScript) -> StateHo
         breegull_bash_exit::<W>,
         breegull_bash_enter::<W>,
         breegull_bash_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -321,7 +324,7 @@ mod tests {
         assert!(is(StateScript::Update, breegull_bash_update::<P>));
         assert!(is(
             StateScript::Interrupt,
-            <P as AttackServices>::answer_interrupt
+            <P as StateAnswers>::answer_interrupt
         ));
     }
 }

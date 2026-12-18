@@ -48,6 +48,7 @@ use crate::actors::player::movement::physics::{
     reset_gravity, reset_terminal_velocity, set_physics_mode,
 };
 use crate::actors::player::state_machine::StateScratch;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     FirstPersonMode, InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerFlagId,
     PlayerPhysicsMode, PlayerSlot, PlayerStateId, PlayersState, StateClass, StateHook, StateScript,
@@ -1222,7 +1223,7 @@ pub fn take_jiggy_dance_request<W: FlightBounds>(world: &mut W, player: PlayerSl
 
 /// F39. The default answer the state table names (`func_80099B94`).
 pub fn answer_interrupt_hook<W: FlightBounds>(world: &mut W, player: PlayerSlot) {
-    <W as AttackServices>::answer_interrupt(world, player);
+    <W as StateAnswers>::answer_interrupt(world, player);
 }
 
 /// F39. The deferring default answer the crash names (`func_80099AA8`).
@@ -1248,7 +1249,7 @@ pub fn flight_interrupt<W: FlightBounds>(world: &mut W, player: PlayerSlot) {
                 .set_reply(InterruptReply::ACCEPTED);
         }
     } else {
-        <W as AttackServices>::answer_interrupt(world, player);
+        <W as StateAnswers>::answer_interrupt(world, player);
     }
 }
 

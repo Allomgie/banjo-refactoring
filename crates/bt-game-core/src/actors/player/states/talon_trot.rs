@@ -88,6 +88,7 @@ use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::state_machine::drone::DroneRequest;
 use crate::actors::player::state_machine::form_data::locked_rest_state;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerFlagId, PlayerIntentId,
     PlayerPhysicsMode, PlayerSlot, PlayerStateId, PlayerStateTimerId, PlayersState, ShoesMode,
@@ -392,7 +393,7 @@ pub fn talon_trot_interrupt<W: TalonTrotBounds>(world: &mut W, player: PlayerSlo
                 }
             }
         }
-        _ => <W as AttackServices>::answer_interrupt(world, player),
+        _ => <W as StateAnswers>::answer_interrupt(world, player),
     }
 }
 
@@ -405,7 +406,7 @@ pub fn talon_trot_rest_interrupt<W: TalonTrotBounds>(world: &mut W, player: Play
         set_trot_end_requested(&mut world.player_mut(player).scratch, true);
         talon_trot_interrupt(world, player);
     } else {
-        <W as AttackServices>::answer_interrupt(world, player);
+        <W as StateAnswers>::answer_interrupt(world, player);
     }
 }
 
@@ -691,7 +692,7 @@ pub fn talon_trot_end_interrupt<W: TalonTrotBounds>(world: &mut W, player: Playe
     if IGNORED.contains(&world.player(player).state.interrupt()) {
         return;
     }
-    <W as AttackServices>::answer_interrupt(world, player);
+    <W as StateAnswers>::answer_interrupt(world, player);
 }
 
 // ============================================================= shared by movement

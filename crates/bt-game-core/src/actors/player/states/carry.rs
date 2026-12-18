@@ -28,11 +28,13 @@
 //! [`StateMachine::previous_has`]: crate::actors::player::state_machine::StateMachine::previous_has
 //! [`StateMachine::next_has`]: crate::actors::player::state_machine::StateMachine::next_has
 
-use super::beak_barge::AttackServices;
 use super::kazooie::hook_of;
 use super::rest::{RestBounds, enter_rest, leave_rest, update_rest};
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::player::input::stick::StickZone;
+use crate::actors::player::states::answers::StateAnswers;
+#[cfg(doc)]
+use crate::actors::player::states::beak_barge::AttackServices;
 use crate::actors::player::{
     InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot,
     PlayerStateId, PlayerStateTimerId, StateHook, StateScript, StateTraits, TurnMode,
@@ -119,7 +121,7 @@ pub fn carry_interrupt<W: CarryBounds>(world: &mut W, player: PlayerSlot) {
                     .set_reply(InterruptReply::IGNORED);
             }
         }
-        _ => <W as AttackServices>::answer_interrupt(world, player),
+        _ => <W as StateAnswers>::answer_interrupt(world, player),
     }
 }
 

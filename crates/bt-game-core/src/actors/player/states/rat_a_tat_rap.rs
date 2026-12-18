@@ -12,8 +12,9 @@
 //!   the register.
 //! - The state table (`D_808004A0_bsbpeck`) is the getter [`rat_a_tat_rap_hook`].
 
-use super::beak_barge::{AttackServices, BeakBargeBounds};
+use super::beak_barge::BeakBargeBounds;
 use super::kazooie::hook_of;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     AbilityId, PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId,
     StateHook, StateScript, TurnMode, YawUpdateMode,
@@ -163,7 +164,7 @@ pub fn rat_a_tat_rap_hook<W: BeakBargeBounds>(script: StateScript) -> StateHook<
         rat_a_tat_rap_exit::<W>,
         rat_a_tat_rap_enter::<W>,
         rat_a_tat_rap_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -290,7 +291,7 @@ mod tests {
         assert!(is(StateScript::Update, rat_a_tat_rap_update::<P>));
         assert!(is(
             StateScript::Interrupt,
-            <P as AttackServices>::answer_interrupt
+            <P as StateAnswers>::answer_interrupt
         ));
     }
 }

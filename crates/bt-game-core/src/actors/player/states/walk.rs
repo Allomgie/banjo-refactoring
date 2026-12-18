@@ -21,7 +21,7 @@
 //! - Every state table (`D_80801520_bswalk` to `D_80801560_bswalk`) is a getter: [`creep_hook`],
 //!   [`walk_hook`], [`walk_fast_hook`], [`run_hook`], [`walk_sticky_hook`]. The interrupt entry of
 //!   the first four is `func_8009AB78` ([`StateAnswers::answer_interrupt_carrying`]), the sticky
-//!   walk's the default answer `func_80099B94` ([`AttackServices::answer_interrupt`]).
+//!   walk's the default answer `func_80099B94` ([`StateAnswers::answer_interrupt`]).
 //! - `_bswalk_entrypoint_8` and `_12` (the walk's and the fast walk's exits) are equal and are
 //!   one item, [`walk_exit`].
 //! - The services of other owners that [`AttackServices`] does not name are the methods of
@@ -686,7 +686,7 @@ pub fn walk_sticky_hook<W: WalkBounds>(script: StateScript) -> StateHook<W> {
         walk_sticky_exit::<W>,
         walk_sticky_enter::<W>,
         walk_sticky_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -781,7 +781,7 @@ pub(crate) mod probe {
     }
     impl StateAnswers for AttackProbe {
         fn answer_interrupt(&mut self, _: PlayerSlot) {
-            unreachable!("StateAnswers::answer_interrupt is not reached by this file's tests")
+            log(self, "answer_interrupt".to_string());
         }
         fn answer_interrupt_later(&mut self, _: PlayerSlot) {
             log(self, "answer_interrupt_later".to_string());
@@ -1269,7 +1269,7 @@ mod tests {
         type P = AttackProbe;
         let is = |got: StateHook<P>, expected: StateHook<P>| std::ptr::fn_addr_eq(got, expected);
         let carrying: StateHook<P> = <P as StateAnswers>::answer_interrupt_carrying;
-        let answer: StateHook<P> = <P as AttackServices>::answer_interrupt;
+        let answer: StateHook<P> = <P as StateAnswers>::answer_interrupt;
         assert!(is(creep_hook::<P>(StateScript::Exit), creep_exit::<P>));
         assert!(is(creep_hook::<P>(StateScript::Enter), creep_enter::<P>));
         assert!(is(creep_hook::<P>(StateScript::Update), creep_update::<P>));

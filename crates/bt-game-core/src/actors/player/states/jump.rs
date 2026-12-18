@@ -21,7 +21,7 @@
 //! - Every state table (`D_80801110_bsjump`, `D_80801120_bsjump`, `D_80801130_bsjump`,
 //!   `D_80801140_bsjump`, `D_80801150_bsjump`) is a getter: [`jump_hook`], [`fall_hook`],
 //!   [`forced_jump_hook`], [`drop_hook`], [`tumble_hook`]. The interrupt entry of four of them is
-//!   the default answer `func_80099B94` ([`AttackServices::answer_interrupt`]), the drop's is
+//!   the default answer `func_80099B94` ([`StateAnswers::answer_interrupt`]), the drop's is
 //!   `func_80099AA8` ([`StateAnswers::answer_interrupt_later`]).
 //! - The services of the original's other owners that [`AttackServices`] does not name are the
 //!   methods of [`JumpServices`], one per original callee; the doc of each names the original
@@ -458,7 +458,7 @@ pub fn jump_hook<W: JumpBounds>(script: StateScript) -> StateHook<W> {
         jump_exit::<W>,
         jump_enter::<W>,
         jump_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -550,7 +550,7 @@ pub fn fall_hook<W: JumpBounds>(script: StateScript) -> StateHook<W> {
         fall_exit::<W>,
         fall_enter::<W>,
         fall_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -644,7 +644,7 @@ pub fn forced_jump_hook<W: JumpBounds>(script: StateScript) -> StateHook<W> {
         forced_jump_exit::<W>,
         forced_jump_enter::<W>,
         forced_jump_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -796,7 +796,7 @@ pub fn tumble_hook<W: JumpBounds>(script: StateScript) -> StateHook<W> {
         tumble_exit::<W>,
         tumble_enter::<W>,
         tumble_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -1142,7 +1142,7 @@ mod tests {
         type P = AttackProbe;
         let is = |got: StateHook<P>, expected: StateHook<P>| std::ptr::fn_addr_eq(got, expected);
         let later: StateHook<P> = <P as StateAnswers>::answer_interrupt_later;
-        let answer: StateHook<P> = <P as AttackServices>::answer_interrupt;
+        let answer: StateHook<P> = <P as StateAnswers>::answer_interrupt;
         assert!(is(jump_hook::<P>(StateScript::Exit), jump_exit::<P>));
         assert!(is(jump_hook::<P>(StateScript::Enter), jump_enter::<P>));
         assert!(is(jump_hook::<P>(StateScript::Update), jump_update::<P>));
@@ -1181,7 +1181,7 @@ mod tests {
     fn the_two_interrupt_answers_are_two_functions() {
         type P = AttackProbe;
         let later: StateHook<P> = <P as StateAnswers>::answer_interrupt_later;
-        let answer: StateHook<P> = <P as AttackServices>::answer_interrupt;
+        let answer: StateHook<P> = <P as StateAnswers>::answer_interrupt;
         assert!(!std::ptr::fn_addr_eq(later, answer));
     }
 }

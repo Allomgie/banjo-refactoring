@@ -23,7 +23,7 @@
 //!   [`ledge_attack_hook`], [`pull_up_hook`], [`ledge_grab_hook`], [`shimmy_hook`],
 //!   [`ledge_hang_hook`] and [`ledge_rest_hook`]; the rest table's two trailing null entries are
 //!   never reached (a script is 0 to 3). The interrupt entry of every table is
-//!   `func_80099B94` ([`AttackServices::answer_interrupt`]).
+//!   `func_80099B94` ([`StateAnswers::answer_interrupt`]).
 //! - The class tests, the collision, the ledge probe, the camera, the floor tint, the shadow, the
 //!   rest family and the random numbers are services, one method per original callee
 //!   ([`LedgeServices`]; `enter_rest_with` and `update_rest_with` redeclare `_bsrest_entrypoint_15`
@@ -36,12 +36,14 @@
 //! play has one). A fidget sound's index beyond the read table (3), a table's position beyond its
 //! read length and a state beyond the state table panic through the table's own index.
 
-use super::beak_barge::AttackServices;
 use super::kazooie::hook_of;
 use super::rest::{RestBounds, enter_rest_with, leave_rest, update_rest_with};
 use crate::actors::player::collision::CollisionMode;
 use crate::actors::player::collision::ledge_grab::LedgeProbe;
 use crate::actors::player::input::RumbleRequest;
+use crate::actors::player::states::answers::StateAnswers;
+#[cfg(doc)]
+use crate::actors::player::states::beak_barge::AttackServices;
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, PlayersState, StateClass,
     StateHook, StateScript, TransformationId, TurnMode, YawUpdateMode,
@@ -465,7 +467,7 @@ pub fn ledge_attack_hook<W: LedgeBounds>(script: StateScript) -> StateHook<W> {
         ledge_attack_exit::<W>,
         ledge_attack_enter::<W>,
         ledge_attack_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -530,7 +532,7 @@ pub fn pull_up_hook<W: LedgeBounds>(script: StateScript) -> StateHook<W> {
         pull_up_exit::<W>,
         pull_up_enter::<W>,
         pull_up_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -603,7 +605,7 @@ pub fn ledge_grab_hook<W: LedgeBounds>(script: StateScript) -> StateHook<W> {
         ledge_exit::<W>,
         ledge_grab_enter::<W>,
         ledge_grab_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -685,7 +687,7 @@ pub fn shimmy_hook<W: LedgeBounds>(script: StateScript) -> StateHook<W> {
         ledge_exit::<W>,
         shimmy_enter::<W>,
         shimmy_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -868,7 +870,7 @@ pub fn ledge_hang_hook<W: LedgeBounds>(script: StateScript) -> StateHook<W> {
         ledge_hang_exit::<W>,
         ledge_hang_enter::<W>,
         ledge_hang_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 
@@ -907,7 +909,7 @@ pub fn ledge_rest_hook<W: LedgeBounds>(script: StateScript) -> StateHook<W> {
         ledge_rest_exit::<W>,
         ledge_rest_enter::<W>,
         ledge_rest_update::<W>,
-        <W as AttackServices>::answer_interrupt,
+        <W as StateAnswers>::answer_interrupt,
     )
 }
 

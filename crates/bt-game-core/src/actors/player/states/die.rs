@@ -371,7 +371,7 @@ pub fn update_death_in_place<W: DieBounds>(world: &mut W, player: PlayerSlot) {
 #[doc(alias = "basudie_entrypoint_11")]
 pub fn answer_death_interrupt<W: DieBounds>(world: &mut W, player: PlayerSlot) {
     world.query_interrupt(player);
-    world.answer_interrupt_later(player);
+    <W as DieServices>::answer_interrupt_later(world, player);
 }
 
 /// In water the death's own terminal velocity, else the default (`basudie_entrypoint_12`).
