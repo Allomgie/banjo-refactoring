@@ -48,6 +48,9 @@ use super::kazooie::{KazooieBounds, KazooieServices, hook_of};
 use super::swim_underwater::ids::DIVE_PLUNGE;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::{DroneRequest, StateScratch};
+use crate::actors::player::states::rest::{
+    RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
+};
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId,
     PlayerStateTimerId, PlayersState, StateClass, StateHook, StateScript, StateTraits, StepTimerId,
@@ -1036,17 +1039,17 @@ pub fn slide_update<W: WadingBootsBounds>(world: &mut W, player: PlayerSlot) {
 /// The rest's exit (`bsblongleg_entrypoint_24`): the rest's end, then the session's exit.
 #[doc(alias = "bsblongleg_entrypoint_24")]
 #[doc(alias = "_bsblongleg_entrypoint_24")]
-pub fn rest_exit<W: WadingBootsBounds>(world: &mut W, player: PlayerSlot) {
-    KazooieServices::leave_rest(world, player);
+pub fn rest_exit<W: WadingBootsBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_session(world, player);
 }
 
 /// The rest's enter (`bsblongleg_entrypoint_25`): the session's enter, then the rest's start.
 #[doc(alias = "bsblongleg_entrypoint_25")]
 #[doc(alias = "_bsblongleg_entrypoint_25")]
-pub fn rest_enter<W: WadingBootsBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_enter<W: WadingBootsBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     enter_session(world, player);
-    KazooieServices::enter_rest(world, player);
+    enter_rest(world, player);
 }
 
 /// The rest's update (`bsblongleg_entrypoint_26`, `bskazstilt_entrypoint_26`): the alarm, the
@@ -1055,12 +1058,12 @@ pub fn rest_enter<W: WadingBootsBounds>(world: &mut W, player: PlayerSlot) {
 #[doc(alias = "_bsblongleg_entrypoint_26")]
 #[doc(alias = "bskazstilt_entrypoint_26")]
 #[doc(alias = "_bskazstilt_entrypoint_26")]
-pub fn rest_update<W: WadingBootsBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_update<W: WadingBootsBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
     tick_alarm(world, player);
-    world.align_to_floor(player, true);
-    if KazooieServices::update_rest(world, player) {
-        next = KazooieServices::state_after_rest(world, player);
+    WadingBootsServices::align_to_floor(world, player, true);
+    if update_rest(world, player) {
+        next = state_after_rest(world, player);
     }
     KazooieServices::set_state(world, player, next);
 }
@@ -1204,7 +1207,7 @@ pub fn slide_hook<W: WadingBootsBounds>(script: StateScript) -> StateHook<W> {
 #[doc(alias = "bsblongleg_entrypoint_27")]
 #[doc(alias = "_bsblongleg_entrypoint_27")]
 #[must_use]
-pub fn rest_hook<W: WadingBootsBounds>(script: StateScript) -> StateHook<W> {
+pub fn rest_hook<W: WadingBootsBounds + RestBounds>(script: StateScript) -> StateHook<W> {
     hook_of(
         script,
         rest_exit::<W>,

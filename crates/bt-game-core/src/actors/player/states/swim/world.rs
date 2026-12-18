@@ -286,19 +286,6 @@ impl KazooieServices for SwimWorld {
     fn drone_interrupt(&mut self, _player: PlayerSlot) {
         self.log.push("drone_interrupt".into());
     }
-    fn enter_rest(&mut self, _player: PlayerSlot) {
-        self.log.push("enter_rest".into());
-    }
-    fn leave_rest(&mut self, _player: PlayerSlot) {
-        self.log.push("leave_rest".into());
-    }
-    fn update_rest(&mut self, _player: PlayerSlot) -> bool {
-        self.log.push("update_rest".into());
-        self.rest_done
-    }
-    fn state_after_rest(&mut self, _player: PlayerSlot) -> PlayerStateId {
-        self.after_rest
-    }
     fn answer_interrupt(&mut self, _player: PlayerSlot) {
         self.log.push("answer".into());
     }

@@ -153,14 +153,6 @@ pub trait TrexServices {
     fn drone_update(&mut self, player: PlayerSlot);
     /// `_bsdrone_entrypoint_2`.
     fn drone_exit(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_14`.
-    fn leave_rest(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_16`.
-    fn enter_rest(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_20`: the rest's step; whether it is over.
-    fn update_rest(&mut self, player: PlayerSlot) -> bool;
-    /// `_bsrest_entrypoint_13`: the state after the rest.
-    fn state_after_rest(&mut self, player: PlayerSlot) -> PlayerStateId;
     /// `_basudie_entrypoint_3`. Starts a death with the camera (speed, height, drop, time).
     fn start_death_with_camera(
         &mut self,
@@ -981,18 +973,6 @@ mod tests {
         fn drone_exit(&mut self, _: PlayerSlot) {
             unreachable!()
         }
-        fn leave_rest(&mut self, _: PlayerSlot) {
-            unreachable!()
-        }
-        fn enter_rest(&mut self, _: PlayerSlot) {
-            unreachable!()
-        }
-        fn update_rest(&mut self, _: PlayerSlot) -> bool {
-            unreachable!()
-        }
-        fn state_after_rest(&mut self, _: PlayerSlot) -> PlayerStateId {
-            unreachable!()
-        }
         fn start_death_with_camera(&mut self, _: PlayerSlot, _: f32, _: f32, _: f32, _: f32) {
             unreachable!()
         }
@@ -1437,6 +1417,8 @@ mod row_tests {
         }
     }
 
+    impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for RowWorld {}
+
     impl TrexServices for RowWorld {
         fn button_pressed(&mut self, _: PlayerSlot, button: ControllerButton) -> bool {
             match button {
@@ -1489,18 +1471,6 @@ mod row_tests {
             unreachable!()
         }
         fn drone_exit(&mut self, _: PlayerSlot) {
-            unreachable!()
-        }
-        fn leave_rest(&mut self, _: PlayerSlot) {
-            unreachable!()
-        }
-        fn enter_rest(&mut self, _: PlayerSlot) {
-            unreachable!()
-        }
-        fn update_rest(&mut self, _: PlayerSlot) -> bool {
-            unreachable!()
-        }
-        fn state_after_rest(&mut self, _: PlayerSlot) -> PlayerStateId {
             unreachable!()
         }
         fn start_death_with_camera(&mut self, _: PlayerSlot, _: f32, _: f32, _: f32, _: f32) {

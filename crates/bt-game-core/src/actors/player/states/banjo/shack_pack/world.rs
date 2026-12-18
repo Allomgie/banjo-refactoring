@@ -349,24 +349,6 @@ impl crate::actors::player::states::kazooie::KazooieServices for ShackWorld {
         self.log("drone_interrupt".to_string());
     }
 
-    fn enter_rest(&mut self, _player: PlayerSlot) {
-        self.log("enter_rest".to_string());
-    }
-
-    fn leave_rest(&mut self, _player: PlayerSlot) {
-        self.log("leave_rest".to_string());
-    }
-
-    fn update_rest(&mut self, _player: PlayerSlot) -> bool {
-        self.log("update_rest".to_string());
-        self.flag("update_rest")
-    }
-
-    fn state_after_rest(&mut self, _player: PlayerSlot) -> PlayerStateId {
-        self.log("state_after_rest".to_string());
-        PlayerStateId(self.int("state_after_rest") as i32)
-    }
-
     fn answer_interrupt(&mut self, _player: PlayerSlot) {
         self.log("answer_interrupt".to_string());
     }

@@ -242,3 +242,54 @@ Every merged spec: `func_8009CC68` has `returns = "u8"`, the callee `_bafpctrl_e
 - **KzFlags block**: the shack/sack adapters (shared adapter edit) load and store the flags block at 0x80 only for specs that declare an object of struct `KzFlags`; other specs are untouched.
 - **`rest_stubs.rs`** is `#[cfg(test)]` (`#[cfg(test)] pub(crate) mod rest_stubs;`); `check_mapping.py tree` has no finding for it.
 - **The `.inc` file**: `actors_transformations_rest_services.inc` is included by `include!` in five adapters. Turning it into a `macro_rules!` helper module of port_tests (the coordinator's wish) is not done: the impls are for a different world type in each adapter (orphan rule: a blanket impl for a marker trait is not allowed in port_tests), so a macro would be needed anyway, but the change touches port_tests sources and would have invalidated the finished final mutation round. Follow-up for the integration step.
+
+# Stage 2b-1: trex, golden goliath, wading boots; `TrexServices` and `KazooieServices` lose their rest methods (worker w4, W4_P04)
+
+Brief `msg_fu-direct-calls-2b.txt`, split by the coordinator on 2026-12-18: 2b-1 (this section) is trex small/large, golden goliath, both wading-boots families and the roar consts; the seven `DetonatorStates` families (detonator, stony, vehicle_swim, submarine, mumbo rest, snowball rest, washing_machine rest) and the four methods of `DetonatorStates` are 2b-2 (W4_P02, w2). The detonator-family edits made before the split were reverted to main (crate, specs, adapters); the shared `state_hook_world` keeps only the 2b-1 hunks (the four rest methods of its `KazooieServices` and `TrexServices` impls).
+
+### Per-family cost
+
+| family (file) | rest bodies | what the direct call needed |
+|---|---|---|
+| trex/states/small.rs | exit, enter, update, hook getter | `W: TrexBounds + RestBounds`; `TrexServices::set_state(...)` (ambiguous with `AttackServices` otherwise) |
+| trex/states/large.rs | same | `TrexLargeBounds + RestBounds`; same UFCS; doc link of the module head tidied (`TrexServices` is imported now) |
+| golden_goliath.rs | same | `GoliathBounds + RestBounds`; UFCS; the adapter world is the trex adapter's `TrexWorld` |
+| states/wading_boots.rs | exit, enter, update, hook getter | `WadingBootsBounds + RestBounds`; `WadingBootsServices::align_to_floor(...)` (ambiguous with `RestServices`); `KazooieServices::set_state` |
+| states/kazooie/wading_boots.rs | kazooie_rest_exit, kazooie_rest_enter, hook getter | `+ RestBounds`; import only `RestBounds, enter_rest, leave_rest` (its update is Banjo's) |
+
+`TrexServices` and `KazooieServices` lost `enter_rest`, `leave_rest`, `update_rest`, `state_after_rest` with every impl (trex/states.rs DecisionWorld and RowWorld, golden_goliath/test_world.rs, swim, swim_underwater, crouch, banjo swim/sack_pack/shack_pack worlds, wading_boots test_world, kazooie hook_tests and glide tests, plus the adapter worlds in port_tests).
+
+### Crate edits
+
+- Roar consts: `LARGE_ROAR` (0x1B), `SMALL_ROAR_SHORT` (0x1D), `SMALL_ROAR_LONG` (0x1E) moved from `trex/states/small.rs` into `actors/framework/messages.rs` with doc lines. Reason: the receivers are other kinds (`ch/smalltrexdoor.c`, `ch/dino/roargrill.c`) and `bs/trexlarge.c` sends 0x1B; none of them is ported yet. The unit test `the_roars_messages_are_the_props_codes` stays. Renames need no mutants.
+- Test worlds whose tests never reach a rest body opt in with `rest_stubs::UnreachableRestWorld` (golden_goliath TestWorld, trex RowWorld, wading_boots TestWorld).
+- Unit tests removed (the old wrapper ordering through the service methods no longer exists; the rest ordering is now covered by the oracle only): `the_rest_asks_for_the_state_after_it_only_when_it_is_over` in states/wading_boots/tests.rs; the rest part of `the_rest_and_the_drone_order…` (now `the_drone_orders_the_session_and_its_own_calls`) in both wading_boots test files.
+
+### Specs (merged by script, `scratch/merge_generic.py` with the `drop`/`fix`/`extra` keys)
+
+trexsmall, trexlarge, statue, wading_boots, wading_boots_kazooie, kazooie_wading_boots. Every merged function: `func_8009CC68` and `_bafpctrl_entrypoint_4` return `u8`; the lock target `func_8009CC18` is fixed to 1 in enter/update.
+
+| spec | functions | narrowed / made real | why |
+|---|---|---|---|
+| all six | `*rest_exit` | `func_8009BF5C`/`baroll_setIdeal` stubs dropped (callees in `allow`); adapter sets the ideal on the member | allow-vs-stub overlap (as stage 3) |
+| trexsmall, trexlarge, statue | `rest_enter`, `rest_update` | b10 | yaw ideal -0.0 against 0.0 for subnormal values (console flushes subnormals) |
+| wading_boots | `rest_enter`, `rest_update` | b10 | same |
+| wading_boots_kazooie | `rest_update` | b10 | same |
+| kazooie_wading_boots | `kazooie_rest_enter` | b10 | same |
+| all six | rest functions | `func_8009CC68` and `_bafpctrl_entrypoint_4` `returns = "u8"` | `rest.rs` compares `FirstPersonMode(u8)` |
+
+Adapter modules: `mod rest_services` for the trex adapter's `TrexWorld` (`logged`, shared by trex_large, golden_goliath and statue); the wading-boots adapters use the stage-3 helper of `KzWorld`.
+
+### Shared-file edits (local hunks only)
+
+- `actors_player_states_state_hook_world.rs`: four rest methods deleted from the `KazooieServices` and `TrexServices` impls of `HookWorld`.
+- `actors_player_states_kazooie_world.rs`: four rest methods of the `KazooieServices` impl deleted.
+- Adapter worlds of other families whose `KazooieServices` impls lost the methods: swim, swim_underwater, crouch, banjo swim/sack/shack worlds (crate side).
+
+### Oracle runs
+
+22 tickets in w4 for stage 2b (w4-o0001 .. w4-o0022); o0001..o0010 were the detonator-family trials before the split (findings handed to 2b-2: exits need the `BF5C`/`baroll` drop and b10 in enter/update, submarine needs `func_8009C128` real in enter/update and `rest_position_is_real`, washer/snowball fp callee is named `bafpctrl_entrypoint_4`, and vehicle_swim's test must go through `golden_goliath::run_group` so the arcsine index is installed). Final green on the final specs: trex o0012, trex_large o0014, golden_goliath o0016, golden_goliath_statue o0017, wading_boots o0019, kazooie_wading_boots o0021, state_hook o0022. Failures on the way were all spec domain (b10), none a defect of a port.
+
+### Mutation
+
+Job `w4/scripts/mutants.toml` (`scratch/gen_mutants_2b1.py`, 82 mutants, frozen): per rest body statement deletions and swaps of adjacent statements, inverted/skipped/never `update_rest`, `state_after_rest` replaced by none, `align_to_floor` not reversed, and on the hook getters row swaps and the interrupt row replaced; each aimed at the test that reaches the function (`ACTORS_*_ONLY` lists the rest entries and the row). First round w4-0001: 80 caught, 2 survived, both equivalent: `ts-rest_enter-swap0` (`enter_small_trex_session` writes scratch, stick, shadow, hit spheres and collision only, `enter_rest` touches none of them) and `tl-rest_update-swap0` (`update_large_trex_session` only counts down a scratch byte, `set_state` is a logged call that does not read it). Final round w4-0002 (same tree, both with `expect = "equivalent"` and the reasons): 80 caught, 2 expected-equivalent, source hash of the result = source hash of the final tree: yes (e6dfead8e5bd). No build-error mutants.

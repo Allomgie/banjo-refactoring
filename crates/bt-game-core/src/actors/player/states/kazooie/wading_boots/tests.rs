@@ -467,20 +467,7 @@ fn the_jump_resets_the_gravity_on_its_exit_before_the_session() {
 }
 
 #[test]
-fn the_rest_and_the_drone_order_the_session_and_their_own_calls() {
-    let mut world = fresh();
-    world.player_mut(ME).state.previous = PlayerStateId(0x01);
-    kazooie_rest_enter(&mut world, ME);
-    assert_eq!(
-        world.log.first().map(String::as_str),
-        Some("enter_shoes_state")
-    );
-    assert_eq!(world.log.last().map(String::as_str), Some("enter_rest"));
-    let mut world = fresh();
-    world.player_mut(ME).state.next = PlayerStateId(0x01);
-    kazooie_rest_exit(&mut world, ME);
-    assert_eq!(world.log[0], "leave_rest");
-    assert_eq!(world.log[1], "free_alarm");
+fn the_drone_orders_the_session_and_its_own_calls() {
     let mut world = fresh();
     world.player_mut(ME).state.previous = PlayerStateId(0x01);
     kazooie_drone_enter(&mut world, ME);

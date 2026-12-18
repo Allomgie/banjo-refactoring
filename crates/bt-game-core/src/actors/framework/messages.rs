@@ -223,6 +223,15 @@ impl Message {
     /// Every actor gets it when the player's death fires, with the player's slot as the argument
     /// (the original's literal 0x96, `subsystems::..::death_trigger`); if no actor answers, the death goes on.
     pub const PLAYER_DIED: Message = Message(0x96);
+    /// The large T-Rex's roar, sent to the props near the player with the player's slot as the argument
+    /// (`bs/trexlarge.c`). No kind of the port answers it yet.
+    pub const LARGE_ROAR: Message = Message(0x1B);
+    /// The small T-Rex's short roar, sent to the props near the player with the player's slot as the
+    /// argument (`bs/trexsmall.c`). `ch/smalltrexdoor.c` (the door opens) and `ch/dino/roargrill.c` (the
+    /// grill's sequence) answer it; neither is ported yet.
+    pub const SMALL_ROAR_SHORT: Message = Message(0x1D);
+    /// The small T-Rex's long roar (`bs/trexsmall.c`); answered like [`Message::SMALL_ROAR_SHORT`].
+    pub const SMALL_ROAR_LONG: Message = Message(0x1E);
 }
 
 /// What the pointer register holds: what the replying kind chooses.

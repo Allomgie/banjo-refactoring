@@ -266,20 +266,6 @@ impl KazooieServices for TestWorld {
     fn drone_interrupt(&mut self, _player: PlayerSlot) {
         self.log.push("drone_interrupt".to_string());
     }
-    fn enter_rest(&mut self, _player: PlayerSlot) {
-        self.log.push("enter_rest".to_string());
-    }
-    fn leave_rest(&mut self, _player: PlayerSlot) {
-        self.log.push("leave_rest".to_string());
-    }
-    fn update_rest(&mut self, _player: PlayerSlot) -> bool {
-        self.log.push("update_rest".to_string());
-        self.truth("update_rest")
-    }
-    fn state_after_rest(&mut self, _player: PlayerSlot) -> PlayerStateId {
-        self.log.push("state_after_rest".to_string());
-        self.state("state_after_rest")
-    }
     fn answer_interrupt(&mut self, _player: PlayerSlot) {
         self.log.push("answer_interrupt".to_string());
     }
@@ -415,3 +401,5 @@ impl WadingBootsServices for TestWorld {
         self.floor
     }
 }
+
+impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for TestWorld {}

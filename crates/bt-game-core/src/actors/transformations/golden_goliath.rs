@@ -35,6 +35,9 @@ use crate::actors::player::appearance::animation::AnimationBounds;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::state_machine::drone::DroneRequest;
+use crate::actors::player::states::rest::{
+    RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
+};
 use crate::actors::player::{
     AbilityId, InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode,
     PlayerSlot, PlayerStateId, StateClass, StateHook, StateScript, TurnMode, YawUpdateMode,
@@ -801,33 +804,33 @@ pub fn kick_hook<W: GoliathBounds>(script: StateScript) -> Option<StateHook<W>> 
 
 /// The rest's exit (`func_80800C64_bsstatue`): the countdown runs again.
 #[doc(alias = "func_80800C64_bsstatue")]
-pub fn rest_exit<W: GoliathBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_exit<W: GoliathBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     set_timer_enabled(world, player, true);
-    world.leave_rest(player);
+    leave_rest(world, player);
     leave_golden_goliath_session(world, player);
 }
 
 /// The rest's enter (`func_80800C98_bsstatue`): the countdown stops.
 #[doc(alias = "func_80800C98_bsstatue")]
-pub fn rest_enter<W: GoliathBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_enter<W: GoliathBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     enter_golden_goliath_session(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
     set_timer_enabled(world, player, false);
 }
 
 /// The rest's update (`func_80800CCC_bsstatue`): the state the rest goes on to when it is over.
 #[doc(alias = "func_80800CCC_bsstatue")]
-pub fn rest_update<W: GoliathBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_update<W: GoliathBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
-    if world.update_rest(player) {
-        next = world.state_after_rest(player);
+    if update_rest(world, player) {
+        next = state_after_rest(world, player);
     }
-    world.set_state(player, next);
+    TrexServices::set_state(world, player, next);
 }
 
 /// The rest's row of the state table (`bsstatue_entrypoint_5`).
 #[doc(alias = "bsstatue_entrypoint_5")]
-pub fn rest_hook<W: GoliathBounds>(script: StateScript) -> Option<StateHook<W>> {
+pub fn rest_hook<W: GoliathBounds + RestBounds>(script: StateScript) -> Option<StateHook<W>> {
     row(
         script,
         rest_exit,

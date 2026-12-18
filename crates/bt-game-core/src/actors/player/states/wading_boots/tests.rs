@@ -692,32 +692,10 @@ fn kazooies_slide_goes_by_the_steep_floor_test() {
 // ---- the rest and the drone ----
 
 #[test]
-fn the_rest_asks_for_the_state_after_it_only_when_it_is_over() {
-    let mut world = fresh();
-    world
-        .states
-        .insert("state_after_rest".into(), PlayerStateId(0x30));
-    rest_update(&mut world, ME);
-    assert_eq!(asked(&world), PlayerStateId(0));
-    assert!(world.calls("state_after_rest").is_empty());
-    press(&mut world, "update_rest");
-    rest_update(&mut world, ME);
-    assert_eq!(asked(&world), PlayerStateId(0x30));
-}
-
-#[test]
-fn the_rest_and_the_drone_order_the_session_and_their_own_calls() {
+fn the_drone_orders_the_session_and_its_own_calls() {
     let mut world = fresh();
     world.player_mut(ME).state.previous = PlayerStateId(0x01);
     world.player_mut(ME).state.next = PlayerStateId(0x01);
-    rest_enter(&mut world, ME);
-    assert_eq!(world.log[0], "set_collision_height(1, -50.0)");
-    assert_eq!(world.log.last().map(String::as_str), Some("enter_rest"));
-    world.log.clear();
-    rest_exit(&mut world, ME);
-    assert_eq!(world.log[0], "leave_rest");
-    assert_eq!(world.log[1], "free_alarm");
-    world.log.clear();
     drone_enter(&mut world, ME);
     assert_eq!(world.log.last().map(String::as_str), Some("drone_enter"));
     world.log.clear();

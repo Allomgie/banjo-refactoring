@@ -283,14 +283,6 @@ pub trait KazooieServices {
     fn drone_exit(&mut self, player: PlayerSlot);
     /// `_bsdrone_entrypoint_3`. The drone state's interrupt hook.
     fn drone_interrupt(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_16`. The rest state's enter.
-    fn enter_rest(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_14`. The rest state's end.
-    fn leave_rest(&mut self, player: PlayerSlot);
-    /// The rest state's update; true once the control lock is out.
-    fn update_rest(&mut self, player: PlayerSlot) -> bool;
-    /// The state the rest ends in.
-    fn state_after_rest(&mut self, player: PlayerSlot) -> PlayerStateId;
     /// `func_80099B94`. The default answer of an interrupt.
     fn answer_interrupt(&mut self, player: PlayerSlot);
     /// `func_8009AB78`. The answer of an interrupt of a state that can carry.

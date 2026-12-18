@@ -315,20 +315,6 @@ impl crate::actors::transformations::trex::states::TrexServices for TestWorld {
     fn drone_exit(&mut self, _player: PlayerSlot) {
         self.visit("drone_exit");
     }
-    fn leave_rest(&mut self, _player: PlayerSlot) {
-        self.visit("leave_rest");
-    }
-    fn enter_rest(&mut self, _player: PlayerSlot) {
-        self.visit("enter_rest");
-    }
-    fn update_rest(&mut self, _player: PlayerSlot) -> bool {
-        self.visit("update_rest");
-        self.answer_bool
-    }
-    fn state_after_rest(&mut self, _player: PlayerSlot) -> PlayerStateId {
-        self.visit("state_after_rest");
-        Default::default()
-    }
     fn start_death_with_camera(
         &mut self,
         _player: PlayerSlot,
@@ -584,3 +570,5 @@ pub(crate) fn names_the_four(
         assert!(std::ptr::fn_addr_eq(got, expected), "{script:?}");
     }
 }
+
+impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for TestWorld {}

@@ -30,10 +30,14 @@ use crate::actors::framework::messages::Message;
 use crate::actors::framework::world::SoundScriptRef;
 use crate::actors::player::abilities::egg_selection::EggOptions;
 use crate::actors::player::input::RumbleRequest;
+use crate::actors::player::states::rest::{
+    RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
+};
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, StateClass, StateHook,
     StateScript, TurnMode, YawUpdateMode,
 };
+use crate::actors::transformations::trex::states::TrexServices;
 use bt_audio::sfx::SourceId;
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::scalar::{max_f32, max_i32};
@@ -41,15 +45,6 @@ use bt_core::math::vec3::Vec3;
 use bt_render::animation::controller::PlaybackType;
 
 // ===================================================================== names
-
-impl Message {
-    /// The large T-Rex's roar (wave 5's kinds answer it).
-    pub const LARGE_ROAR: Self = Self(0x1B);
-    /// The small T-Rex's short roar.
-    pub const SMALL_ROAR_SHORT: Self = Self(0x1D);
-    /// The small T-Rex's long roar.
-    pub const SMALL_ROAR_LONG: Self = Self(0x1E);
-}
 
 /// `D_80801AF0_bstrexsmall`: the roar's sound description (ROM content of the overlay).
 pub const ROAR_SOUND: SoundScriptRef = SoundScriptRef(0);
@@ -722,32 +717,32 @@ pub fn knockback_hook<W: TrexBounds>(script: StateScript) -> Option<StateHook<W>
 
 /// The rest's exit (`func_808011A8_bstrexsmall`).
 #[doc(alias = "func_808011A8_bstrexsmall")]
-pub fn rest_exit<W: TrexBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+pub fn rest_exit<W: TrexBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_small_trex_session(world, player);
 }
 
 /// The rest's enter (`func_808011D0_bstrexsmall`).
 #[doc(alias = "func_808011D0_bstrexsmall")]
-pub fn rest_enter<W: TrexBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_enter<W: TrexBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     enter_small_trex_session(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
 }
 
 /// The rest's update (`func_808011F8_bstrexsmall`): the state the rest goes on to when it is over.
 #[doc(alias = "func_808011F8_bstrexsmall")]
-pub fn rest_update<W: TrexBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_update<W: TrexBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
-    if world.update_rest(player) {
-        next = world.state_after_rest(player);
+    if update_rest(world, player) {
+        next = state_after_rest(world, player);
     }
     update_small_trex_session(world, player);
-    world.set_state(player, next);
+    TrexServices::set_state(world, player, next);
 }
 
 /// The rest's row of the state table (`bstrexsmall_entrypoint_11`).
 #[doc(alias = "bstrexsmall_entrypoint_11")]
-pub fn rest_hook<W: TrexBounds>(script: StateScript) -> Option<StateHook<W>> {
+pub fn rest_hook<W: TrexBounds + RestBounds>(script: StateScript) -> Option<StateHook<W>> {
     row(
         script,
         rest_exit,

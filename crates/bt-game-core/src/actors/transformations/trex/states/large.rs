@@ -32,10 +32,14 @@ use crate::actors::framework::world::BoneOverridesRef;
 use crate::actors::player::abilities::egg_selection::EggOptions;
 use crate::actors::player::input::RumbleRequest;
 use crate::actors::player::state_machine::StateScratch;
+use crate::actors::player::states::rest::{
+    RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
+};
 use crate::actors::player::{
     InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot,
     PlayerStateId, StateClass, StateHook, StateScript, TurnMode, YawUpdateMode,
 };
+use crate::actors::transformations::trex::states::TrexServices;
 use crate::subsystems::camera::shakes::{ShakeAxis, ShakeRef};
 use bt_core::math::scalar::{min_f32, remap_clamped};
 use bt_core::math::vec3::Vec3;
@@ -117,7 +121,7 @@ const GROUND_GRACE: usize = 3;
 // ================================================================== the services
 
 /// What the large T-Rex's states ask of other owners' code beyond the family's
-/// [`TrexServices`](super::TrexServices): the camera's zoom and shakes, the variant steps, the
+/// [`TrexServices`]: the camera's zoom and shakes, the variant steps, the
 /// model's list of bone overrides.
 pub trait TrexLargeServices {
     /// `func_800A4D6C`. The camera's zoom scales (flat and height) for the player.
@@ -666,32 +670,32 @@ pub fn knockback_hook<W: TrexLargeBounds>(script: StateScript) -> Option<StateHo
 
 /// The rest's exit (`func_80801060_bstrexlarge`).
 #[doc(alias = "func_80801060_bstrexlarge")]
-pub fn rest_exit<W: TrexLargeBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+pub fn rest_exit<W: TrexLargeBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_large_trex_session(world, player);
 }
 
 /// The rest's enter (`func_80801088_bstrexlarge`).
 #[doc(alias = "func_80801088_bstrexlarge")]
-pub fn rest_enter<W: TrexLargeBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_enter<W: TrexLargeBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     enter_large_trex_session(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
 }
 
 /// The rest's update (`func_808010B0_bstrexlarge`): the state the rest goes on to when it is over.
 #[doc(alias = "func_808010B0_bstrexlarge")]
-pub fn rest_update<W: TrexLargeBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_update<W: TrexLargeBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
-    if world.update_rest(player) {
-        next = world.state_after_rest(player);
+    if update_rest(world, player) {
+        next = state_after_rest(world, player);
     }
     update_large_trex_session(world, player);
-    world.set_state(player, next);
+    TrexServices::set_state(world, player, next);
 }
 
 /// The rest's row of the state table (`bstrexlarge_entrypoint_11`).
 #[doc(alias = "bstrexlarge_entrypoint_11")]
-pub fn rest_hook<W: TrexLargeBounds>(script: StateScript) -> Option<StateHook<W>> {
+pub fn rest_hook<W: TrexLargeBounds + RestBounds>(script: StateScript) -> Option<StateHook<W>> {
     row(
         script,
         rest_exit,

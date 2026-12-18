@@ -29,6 +29,7 @@
 
 use super::{KazooieServices, hook_of, leave_kazooie_state};
 use crate::actors::player::states::kazooie::{enter_kazooie_state, ids as kazooie_ids};
+use crate::actors::player::states::rest::{RestBounds, enter_rest, leave_rest};
 use crate::actors::player::states::wading_boots::{
     PUT_ON, TAKE_OFF, WadingBootsBounds, WadingBootsProfile, WadingBootsSlideTest,
     answer_interrupt_hook, begin_jump, begin_slide, boots_sound, drone_interrupt, drone_step,
@@ -377,17 +378,17 @@ pub fn kazooie_slide_update<W: WadingBootsBounds>(world: &mut W, player: PlayerS
 /// The rest's exit (`bskazstilt_entrypoint_24`): the rest's end, then the session's exit.
 #[doc(alias = "bskazstilt_entrypoint_24")]
 #[doc(alias = "_bskazstilt_entrypoint_24")]
-pub fn kazooie_rest_exit<W: WadingBootsBounds>(world: &mut W, player: PlayerSlot) {
-    KazooieServices::leave_rest(world, player);
+pub fn kazooie_rest_exit<W: WadingBootsBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     kazooie_leave_session(world, player);
 }
 
 /// The rest's enter (`bskazstilt_entrypoint_25`): the session's enter, then the rest's start.
 #[doc(alias = "bskazstilt_entrypoint_25")]
 #[doc(alias = "_bskazstilt_entrypoint_25")]
-pub fn kazooie_rest_enter<W: WadingBootsBounds>(world: &mut W, player: PlayerSlot) {
+pub fn kazooie_rest_enter<W: WadingBootsBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     kazooie_enter_session(world, player);
-    KazooieServices::enter_rest(world, player);
+    enter_rest(world, player);
 }
 
 /// The drone's enter (`bskazstilt_entrypoint_28`): the session's enter, then the drone's.
@@ -501,7 +502,7 @@ pub fn kazooie_slide_hook<W: WadingBootsBounds>(script: StateScript) -> StateHoo
 #[doc(alias = "bskazstilt_entrypoint_27")]
 #[doc(alias = "_bskazstilt_entrypoint_27")]
 #[must_use]
-pub fn kazooie_rest_hook<W: WadingBootsBounds>(script: StateScript) -> StateHook<W> {
+pub fn kazooie_rest_hook<W: WadingBootsBounds + RestBounds>(script: StateScript) -> StateHook<W> {
     hook_of(
         script,
         kazooie_rest_exit::<W>,
