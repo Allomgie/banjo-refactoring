@@ -356,3 +356,38 @@ Stony, the washing machine, mumbo and the detonator also carry `func_8009C128`/`
 | `w2-0003` | 1 (`--only`) | 1 expected-equivalent (`sub-rest_enter-swap4-c-eq`) |
 
 The eight survivors are swaps of statements on disjoint state, each with its reason in the job file (`expect = "equivalent"`): `tnt-rest_exit-swap0`, `tnt-rest_enter-swap0`, `tnt-rest_update-swap0`, `sub-rest_enter-swap0`, `sub-rest_enter-swap1`, `sub-rest_enter-swap3`, `wash-rest_exit-swap0`, `wash-rest_enter-swap0` (the washer's two exits set the pitch and roll ideals to 0 on both sides, the same value; the others write different fields and the stub calls come from one side only). The build-error `sub-rest_enter-swap4` (a borrow of `physics`) got the compiling copy, equivalent as well (the physics velocity against a scratch word). `mut.sh result w2-0003` ends with "source hash of the result = source hash of the final tree: yes".
+
+# Stage 4: `PlayerStatesWorld` loses its five rest methods (worker w4, W4_P04)
+
+Brief `msg_fu-direct-calls-4.txt`, on main 23cb723 / runner 162fda3 (2b-1 and 2b-2 are on main as 470 and 471). No survey round.
+
+### What was done
+
+- Grep and compile first: no caller of `state_after_rest`, `leave_rest`, `enter_rest`, `enter_rest_pose`, `update_rest` as a method of `PlayerStatesWorld` is left (removing the five from the trait compiles in `bt_game_core --lib --tests`; the only definitions of these names outside `states/rest.rs` were the trait and its impls).
+- Removed (only those methods and their doc lines, local hunks, no reformatting):
+
+| file | what |
+|---|---|
+| `actors/player/states.rs` | the five declarations of `PlayerStatesWorld` |
+| `subsystems/dialog.rs` | the five methods of its test world |
+| `actors/framework/test_stubs.rs` | the five `unreachable!` methods inside the macro `k0d_player_states_world_stubs` (35 invokers in the crate and in port_tests, they compile through the macro and are covered by the gate) |
+| `port_tests/src/framework_stubs.rs` | the same macro of port_tests |
+| `port_tests/src/actors_player_lifecycle_player.rs`, `actors_player_queries_rest.rs` | the five methods of their worlds |
+| `actors/transformations/submarine/states.rs` | `SubmarineStateServices::resting_state` (duplicate of `RestServices::resting_state`, both `_badata_entrypoint_34`); the call in `rest_update` is plain `world.resting_state(player)` now (unambiguous with the duplicate gone) |
+| `submarine/states/hook_tests.rs`, `port_tests/src/actors_transformations_submarine_states.rs`, `port_tests/src/actors_player_states_state_hook_world.rs` | the impls of the duplicate |
+
+No impl other than those existed (the "about 38 worlds" are the 35 macro invokers plus these files).
+
+### Oracle runs
+
+4 tickets (w4-o0001 .. w4-o0004), all green first time: `actors_player_lifecycle_player` (o0001), `actors_player_queries_rest` (o0002), `actors_player_states_state_hook` (o0003, the shared HookWorld), `actors_transformations_submarine_states` (o0004, covers the changed call). The macro invokers are compile-only changes (unreachable stubs) and are built by the gate. Unit tests: `actors::` and `subsystems::dialog` 2667 passed.
+
+### Mutation
+
+Pure removals (every file but one) need none. The only changed body is `submarine::states::rest_update` (the call became plain): 6 mutants (statement deletions and swap, inverted/never/always `update_rest`, resting state replaced by none), aimed at `actors_transformations_submarine_states` with `ACTORS_TRANSFORMATIONS_SUBMARINE_STATES_ONLY=func_80801518_bssub`. Ticket w4-0001: 6 caught, source hash of the result = source hash of the final tree: yes. No build-error mutants.
+
+# N4 summary: the end of the rest seams
+
+Gone (stages 1 to 4): every family's own rest wrapper trait method (`enter_rest`, `leave_rest`, `update_rest`, `state_after_rest`, `enter_rest_pose` on `DetonatorStates`, `TrexServices`, `KazooieServices`, the stage-1/2/3 family traits) and now the common seam on `PlayerStatesWorld`. Every rest state calls `states::rest::{enter_rest, enter_rest_pose, update_rest, leave_rest, state_after_rest}` directly with `RestBounds` on the calling function; the real world implements only `RestServices` (the leaf callees of the original's `bsrest` code). `SubmarineStateServices::resting_state` is gone too.
+
+What stays (same original callees declared again by other traits, none a rest wrapper; they are the callee seams of those families and not in N4's scope): `resting_state`/`first_person_mode`/`leave_first_person` in `drone.rs` (`DroneServices`) and `climb`/`swim_underwater`/`first_person` abilities (`control_lock_top`, `head_anchor`), `dynamic_camera` in `first_person/camera.rs`, `align_to_floor` in `fly`, `die`, `kazooie/die`, `taxi_pack`, `wading_boots`, `trex/states.rs` and `detonator/states.rs` (family-local signatures), `set_pitch_ideal` in `jump.rs` and `drone/transform.rs`, `set_expression_after` in `feathery_flap.rs`. Folding these into `RestServices` would need a spec merge per family like the stages; nothing in N4 requires it.

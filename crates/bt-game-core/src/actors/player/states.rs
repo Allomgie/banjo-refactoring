@@ -69,19 +69,6 @@ pub trait PlayerStatesWorld {
     fn drone_interrupt(&mut self, player: crate::actors::player::PlayerSlot);
     /// `_bsdronelook_entrypoint_2`. A first-person pitch held inside the look limits.
     fn clamp_look_pitch(&mut self, pitch: f32) -> f32;
-    /// `_bsrest_entrypoint_13`. The state a rest ends in: the drone state while the first person is active, else the transformation's resting state.
-    fn state_after_rest(
-        &mut self,
-        player: crate::actors::player::PlayerSlot,
-    ) -> crate::actors::player::PlayerStateId;
-    /// `_bsrest_entrypoint_14`. The end of a family's rest state: the pitch and roll targets to 0, the first-person look released.
-    fn leave_rest(&mut self, player: crate::actors::player::PlayerSlot);
-    /// `_bsrest_entrypoint_16`. The start of a family's rest state: the animation of the control lock in force, the modes, the stop, the turn to the lock's target.
-    fn enter_rest(&mut self, player: crate::actors::player::PlayerSlot);
-    /// `_bsrest_entrypoint_18`. As `enter_rest` without the animation.
-    fn enter_rest_pose(&mut self, player: crate::actors::player::PlayerSlot);
-    /// `_bsrest_entrypoint_20`. A frame of a family's rest state; `true` once no control lock is in force.
-    fn update_rest(&mut self, player: crate::actors::player::PlayerSlot) -> bool;
     /// `_basudie_entrypoint_0`. Sets the death trigger.
     fn trigger_death(&mut self, player: crate::actors::player::PlayerSlot);
     /// `_basudie_entrypoint_1`. With no other member of the party left: the message 0x9F to the actors, the party's death byte, the dialog's end.

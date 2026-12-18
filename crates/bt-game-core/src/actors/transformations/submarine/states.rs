@@ -136,9 +136,6 @@ pub trait SubmarineStateServices {
     fn debris_part(&mut self, index: usize) -> (i32, i32);
     /// `func_800A3048`. The player's size factor.
     fn size_factor(&mut self, player: PlayerSlot) -> f32;
-    /// `_badata_entrypoint_34`. The state in which the player's transformation rests (the
-    /// form table's row is ROM content the world holds).
-    fn resting_state(&mut self, player: PlayerSlot) -> PlayerStateId;
     /// `func_800961AC`. The collision mode.
     fn set_collision_mode(&mut self, player: PlayerSlot, mode: i32);
     /// `func_80095964`. Whether the player's collision skips the water surfaces.
@@ -970,7 +967,7 @@ pub fn rest_update<W: SubmarineBounds + RestBounds>(world: &mut W, player: Playe
     let mut next = PlayerStateId::NONE;
     update_form(world, player);
     if update_rest(world, player) {
-        next = SubmarineStateServices::resting_state(world, player);
+        next = world.resting_state(player);
     }
     DetonatorStates::set_state(world, player, next);
 }

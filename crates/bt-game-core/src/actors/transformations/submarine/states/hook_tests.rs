@@ -484,9 +484,6 @@ impl SubmarineStateServices for TestWorld {
     fn size_factor(&mut self, player: PlayerSlot) -> f32 {
         unreachable!()
     }
-    fn resting_state(&mut self, player: PlayerSlot) -> PlayerStateId {
-        unreachable!()
-    }
     fn set_collision_mode(&mut self, player: PlayerSlot, mode: i32) {
         unreachable!()
     }

@@ -10612,44 +10612,6 @@ macro_rules! k0d_player_states_world_stubs {
             ))
         }
         #[allow(unused_variables)]
-        fn state_after_rest(
-            &mut self,
-            player: crate::actors::player::PlayerSlot,
-        ) -> crate::actors::player::PlayerStateId {
-            unreachable!(concat!(
-                "PlayerStatesWorld::state_after_rest is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
-        fn leave_rest(&mut self, player: crate::actors::player::PlayerSlot) {
-            unreachable!(concat!(
-                "PlayerStatesWorld::leave_rest is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
-        fn enter_rest(&mut self, player: crate::actors::player::PlayerSlot) {
-            unreachable!(concat!(
-                "PlayerStatesWorld::enter_rest is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
-        fn enter_rest_pose(&mut self, player: crate::actors::player::PlayerSlot) {
-            unreachable!(concat!(
-                "PlayerStatesWorld::enter_rest_pose is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
-        fn update_rest(&mut self, player: crate::actors::player::PlayerSlot) -> bool {
-            unreachable!(concat!(
-                "PlayerStatesWorld::update_rest is not called by ",
-                $who
-            ))
-        }
-        #[allow(unused_variables)]
         fn trigger_death(&mut self, player: crate::actors::player::PlayerSlot) {
             unreachable!(concat!(
                 "PlayerStatesWorld::trigger_death is not called by ",
