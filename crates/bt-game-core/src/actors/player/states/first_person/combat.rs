@@ -37,7 +37,6 @@ use super::{
     tables,
 };
 use crate::actors::framework::markers::MarkerId;
-use crate::actors::player::collision::hit_spheres::SphereAnchor;
 use crate::actors::player::states::memory::StateMemory;
 use crate::actors::player::{
     InterruptId, PlayerFlagId, PlayerSlot, PlayerStateId, PlayersState, StepTimerId,
@@ -296,14 +295,6 @@ pub trait CombatServices {
     fn freeze_player(&mut self, slot: u32) -> Option<MarkerId>;
     /// `func_8010D930`: plays a sound at a point.
     fn play_sound_at(&mut self, pool: i32, pan_mode: i32, position: &Vec3, sound: &[u8]);
-    /// `func_8009E4E0`: sets or clears the anchor of a hit sphere.
-    fn set_hit_sphere_anchor(
-        &mut self,
-        player: PlayerSlot,
-        sphere: i32,
-        anchor: Option<SphereAnchor<Self>>,
-    ) where
-        Self: Sized;
     /// `func_8009E154`: where a hit sphere is.
     fn hit_sphere_position(&mut self, player: PlayerSlot, sphere: i32) -> Vec3;
     /// `func_8009E138`: the radius of a hit sphere.
@@ -792,18 +783,20 @@ const SPHERE_TRAIT: u32 = 0x20;
 /// [`hit_sphere_anchor`], the third none; the lean is 0.
 #[doc(alias = "func_80803A84_bsfirstp")]
 pub fn install_hit_spheres<W: CombatBounds>(world: &mut W, player: PlayerSlot) {
+    let spheres = &mut world.player_mut(player).hit_spheres;
     for sphere in 0..2 {
-        world.set_hit_sphere_anchor(player, sphere, Some(hit_sphere_anchor::<W>));
+        spheres.set_anchor(sphere, Some(hit_sphere_anchor::<W>));
     }
-    world.set_hit_sphere_anchor(player, 2, None);
+    spheres.set_anchor(2, None);
     set_lean(world, player, 0.0);
 }
 
 /// Takes the anchors off the three hit spheres (`func_80803B04`).
 #[doc(alias = "func_80803B04_bsfirstp")]
 pub fn remove_hit_spheres<W: CombatBounds>(world: &mut W, player: PlayerSlot) {
+    let spheres = &mut world.player_mut(player).hit_spheres;
     for sphere in 0..3 {
-        world.set_hit_sphere_anchor(player, sphere, None);
+        spheres.set_anchor(sphere, None);
     }
 }
 

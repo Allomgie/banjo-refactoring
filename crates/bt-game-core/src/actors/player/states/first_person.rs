@@ -72,8 +72,8 @@ use crate::actors::player::{
     StepTimerId,
 };
 use crate::actors::transformations::clockwork_kazooie::states::{
-    ClockworkSessionBounds, explode_clockwork_kazooie, leave_clockwork_session,
-    update_clockwork_session,
+    ClockworkSessionBounds, enter_clockwork_session, explode_clockwork_kazooie,
+    leave_clockwork_session, update_clockwork_session,
 };
 use crate::actors::transformations::clockwork_kazooie::stop_fuse_music;
 use bt_core::math::scalar::clamp_f32;
@@ -1271,7 +1271,10 @@ pub fn set_dash_phase<W: FirstPersonStatesBounds>(world: &mut W, player: PlayerS
             let radius = f32::from_bits(tables(world).profile(character(world, player)).words[2]);
             ViewModelServices::set_sphere_radius(world, player, 2, radius);
             world.set_sphere_bone(player, 2, 3);
-            world.set_hit_sphere_anchor(player, 2, Some(combat::hit_sphere_anchor::<W>));
+            world
+                .player_mut(player)
+                .hit_spheres
+                .set_anchor(2, Some(combat::hit_sphere_anchor::<W>));
             world.player_mut(player).flags.set(DASH_FLAG);
             CombatServices::play_reaction(world, player, 9);
         }
@@ -1772,11 +1775,6 @@ pub trait FirstPersonRestServices {
     fn drone_exit(&mut self, player: PlayerSlot);
     /// `_bsdrone_entrypoint_3`. The drone's answer to an interrupt.
     fn drone_interrupt(&mut self, player: PlayerSlot);
-    /// `_bsbabykaz_entrypoint_4`. The clockwork Kazooie's session starts: the one session call that stays a
-    /// service, because its hit-sphere set-up calls `func_8009E4E0`, which the first person's own
-    /// combat code reaches through a stub (a specification stubs a callee for every caller);
-    /// follow-up A10 makes that anchor call a `HitSpheres` data call, then this one goes direct.
-    fn enter_clockwork_session(&mut self, player: PlayerSlot);
     /// `_bababykaz_entrypoint_12`. The whole seconds left on the clockwork Kazooie's fuse (T2's
     /// [`crate::actors::transformations::clockwork_kazooie::ClockworkEggFuse::whole_seconds_left`]).
     fn clockwork_seconds_left(&mut self, player: PlayerSlot) -> i32;
@@ -2417,7 +2415,7 @@ pub fn clockwork_enter<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSl
     movement::set_movement_mode(world, player, MovementMode::Held);
     memory_mut(world, player).walk_zone = NO_WALK_ZONE;
     movement::update_walk_animation(world, player);
-    world.enter_clockwork_session(player);
+    enter_clockwork_session(world, player);
     camera::open_and_apply(world, player);
 }
 
@@ -2569,7 +2567,7 @@ pub fn detonate_exit<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot
 #[doc(alias = "func_80807208_bsfirstp")]
 pub fn detonate_enter<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) {
     enter_first_person_session(world, player);
-    world.enter_clockwork_session(player);
+    enter_clockwork_session(world, player);
     explode_clockwork_kazooie(world, player);
     stop_fuse_music(world, player);
     world
