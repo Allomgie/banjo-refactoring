@@ -248,44 +248,8 @@ impl EngineWorld for TestWorld {
 }
 
 impl crate::actors::player::states::talon_trot::TalonTrotStates for TestWorld {
-    fn button_pressed(&mut self, _player: PlayerSlot, _button: ControllerButton) -> bool {
-        self.visit("button_pressed");
-        self.answer_bool
-    }
-    fn button_released(&mut self, _player: PlayerSlot, _button: ControllerButton) -> bool {
-        self.visit("button_released");
-        self.answer_bool
-    }
-    fn set_state(&mut self, _player: PlayerSlot, _state: PlayerStateId) {
-        self.visit("set_state");
-    }
-    fn set_modes(
-        &mut self,
-        _player: PlayerSlot,
-        _animation: PlayerAnimUpdateMode,
-        _yaw: YawUpdateMode,
-        _turn: TurnMode,
-        _physics: PlayerPhysicsMode,
-    ) {
-        self.visit("set_modes");
-    }
     fn set_physics_mode(&mut self, _player: PlayerSlot, _mode: PlayerPhysicsMode) {
         self.visit("set_physics_mode");
-    }
-    fn align_to_floor(&mut self, _player: PlayerSlot) {
-        self.visit("align_to_floor");
-    }
-    fn about_to_land(&mut self, _player: PlayerSlot, _max_height: i32) -> bool {
-        self.visit("about_to_land");
-        self.answer_bool
-    }
-    fn is_stable(&mut self, _player: PlayerSlot) -> bool {
-        self.visit("is_stable");
-        self.answer_bool
-    }
-    fn in_water(&mut self, _player: PlayerSlot) -> bool {
-        self.visit("in_water");
-        self.answer_bool
     }
     fn falling_far(&mut self, _player: PlayerSlot) -> bool {
         self.visit("falling_far");
@@ -323,13 +287,6 @@ impl crate::actors::player::states::talon_trot::TalonTrotStates for TestWorld {
         self.visit("request_drone");
         Default::default()
     }
-    fn state_from_flags(&mut self, _player: PlayerSlot, _state: PlayerStateId) -> PlayerStateId {
-        self.visit("state_from_flags");
-        Default::default()
-    }
-    fn answer_interrupt(&mut self, _player: PlayerSlot) {
-        self.visit("answer_interrupt");
-    }
     fn attach_to_clamber(&mut self, _player: PlayerSlot, _point: &Vec3) -> bool {
         self.visit("attach_to_clamber");
         self.answer_bool
@@ -345,24 +302,9 @@ impl crate::actors::player::states::talon_trot::TalonTrotStates for TestWorld {
     fn set_wading_floor(&mut self, _player: PlayerSlot, _value: u8) {
         self.visit("set_wading_floor");
     }
-    fn reset_gravity(&mut self, _player: PlayerSlot) {
-        self.visit("reset_gravity");
-    }
 }
 
 impl crate::actors::player::states::talon_trot::TalonTrotEffects for TestWorld {
-    fn play_voice(&mut self, _player: PlayerSlot, _sound: i32, _pitch: f32) {
-        self.visit("play_voice");
-    }
-    fn play_squawk(&mut self, _player: PlayerSlot) {
-        self.visit("play_squawk");
-    }
-    fn refresh_footsteps(&mut self, _player: PlayerSlot) {
-        self.visit("refresh_footsteps");
-    }
-    fn step_at_frame(&mut self, _player: PlayerSlot, _frame: f32, _kind: i8) {
-        self.visit("step_at_frame");
-    }
     fn step_variant_at_frame(&mut self, _player: PlayerSlot, _frame: f32, _kind: i8) {
         self.visit("step_variant_at_frame");
     }
@@ -405,23 +347,6 @@ impl crate::actors::player::states::talon_trot::TalonTrotSituations for TestWorl
     fn drone_interrupt(&mut self, _player: PlayerSlot) {
         self.visit("drone_interrupt");
     }
-    fn leave_rest(&mut self, _player: PlayerSlot) {
-        self.visit("leave_rest");
-    }
-    fn enter_rest(&mut self, _player: PlayerSlot) {
-        self.visit("enter_rest");
-    }
-    fn enter_rest_pose(&mut self, _player: PlayerSlot) {
-        self.visit("enter_rest_pose");
-    }
-    fn update_rest(&mut self, _player: PlayerSlot) -> bool {
-        self.visit("update_rest");
-        self.answer_bool
-    }
-    fn state_after_rest(&mut self, _player: PlayerSlot) -> PlayerStateId {
-        self.visit("state_after_rest");
-        Default::default()
-    }
     fn select_hit_reaction(&mut self, _player: PlayerSlot, _kind: i32) {
         self.visit("select_hit_reaction");
     }
@@ -439,10 +364,6 @@ impl crate::actors::player::states::talon_trot::TalonTrotSituations for TestWorl
     }
     fn hit_reaction_gravity(&mut self, _player: PlayerSlot) -> f32 {
         self.visit("hit_reaction_gravity");
-        Default::default()
-    }
-    fn position(&mut self, _player: PlayerSlot) -> Vec3 {
-        self.visit("position");
         Default::default()
     }
     fn hit_origin(&mut self, _player: PlayerSlot) -> Vec3 {
@@ -601,24 +522,11 @@ impl crate::actors::player::states::wonderwing::WonderwingServices for TestWorld
     ) {
         self.visit("spend_item");
     }
-    fn play_voice_with_volume(
-        &mut self,
-        _player: PlayerSlot,
-        _sound: i32,
-        _pitch: f32,
-        _volume: i32,
-    ) {
-        self.visit("play_voice_with_volume");
-    }
     fn use_feather(&mut self, _slot: PlayerSlot, _kind: i32) {
         self.visit("use_feather");
     }
     fn play_hop_cycle(&mut self, _player: PlayerSlot, _pitch_min: f32, _pitch_max: f32) {
         self.visit("play_hop_cycle");
-    }
-    fn slip_requested(&mut self, _player: PlayerSlot) -> bool {
-        self.visit("slip_requested");
-        self.answer_bool
     }
     fn can_grip_grab(&mut self, _player: PlayerSlot) -> bool {
         self.visit("can_grip_grab");
@@ -647,5 +555,355 @@ pub(crate) fn names_the_four(
     ] {
         let got = getter(script).expect("the getter names a hook for each script");
         assert!(std::ptr::fn_addr_eq(got, expected), "{script:?}");
+    }
+}
+
+// ---- the services of the rest helpers' bound (RestBounds), which the trot's states now call directly ----
+
+impl crate::actors::player::states::beak_barge::AttackServices for TestWorld {
+    fn button_held(&mut self, _player: PlayerSlot, _button: ControllerButton) -> bool {
+        self.visit("button_held");
+        self.answer_bool
+    }
+    fn ability_learned(&mut self, _ability: crate::actors::player::AbilityId) -> bool {
+        self.visit("ability_learned");
+        self.answer_bool
+    }
+    fn apply_walk_speed(&mut self, _player: PlayerSlot) {
+        self.visit("apply_walk_speed");
+    }
+    fn reset_gravity(&mut self, _player: PlayerSlot) {
+        self.visit("reset_gravity");
+    }
+    fn reset_terminal_velocity(&mut self, _player: PlayerSlot) {
+        self.visit("reset_terminal_velocity");
+    }
+    fn impact_shake_quiet(&mut self, _player: PlayerSlot, _strength: i32, _duration: i32) {
+        self.visit("impact_shake_quiet");
+    }
+    fn step(&mut self, _player: PlayerSlot, _kind: i8) {
+        self.visit("step");
+    }
+    fn landing_rings(&mut self, _player: PlayerSlot, _height: f32) {
+        self.visit("landing_rings");
+    }
+    fn about_to_land(&mut self, _player: PlayerSlot, _max_height: i32) -> bool {
+        self.visit("about_to_land");
+        self.answer_bool
+    }
+    fn play_voice(&mut self, _player: PlayerSlot, _sound: i32, _pitch: f32) {
+        self.visit("play_voice");
+    }
+    fn rumble(
+        &mut self,
+        _player: PlayerSlot,
+        _request: crate::actors::player::input::RumbleRequest,
+    ) {
+        self.visit("rumble");
+    }
+    fn fall_damage(&mut self, _player: PlayerSlot) -> (i32, i32) {
+        self.visit("fall_damage");
+        <(i32, i32)>::default()
+    }
+    fn button_pressed(&mut self, _player: PlayerSlot, _button: ControllerButton) -> bool {
+        self.visit("button_pressed");
+        self.answer_bool
+    }
+    fn jump_state(&mut self, _player: PlayerSlot) -> PlayerStateId {
+        self.visit("jump_state");
+        <PlayerStateId>::default()
+    }
+    fn refresh_footsteps(&mut self, _player: PlayerSlot) {
+        self.visit("refresh_footsteps");
+    }
+    fn set_expression(&mut self, _player: PlayerSlot, _expression: i32) {
+        self.visit("set_expression");
+    }
+    fn set_dust_mode(&mut self, _player: PlayerSlot, _mode: i32) {
+        self.visit("set_dust_mode");
+    }
+    fn save_hit_spheres(&mut self, _player: PlayerSlot) {
+        self.visit("save_hit_spheres");
+    }
+    fn restore_hit_spheres(&mut self, _player: PlayerSlot) {
+        self.visit("restore_hit_spheres");
+    }
+    fn set_hit_radius(&mut self, _player: PlayerSlot, _sphere: i32, _radius: f32) {
+        self.visit("set_hit_radius");
+    }
+    fn set_hit_bone(&mut self, _player: PlayerSlot, _sphere: i32, _bone: i32) {
+        self.visit("set_hit_bone");
+    }
+    fn set_hit_height(&mut self, _player: PlayerSlot, _sphere: i32, _height: f32) {
+        self.visit("set_hit_height");
+    }
+    fn set_hit_orbit(
+        &mut self,
+        _player: PlayerSlot,
+        _sphere: i32,
+        _pitch: f32,
+        _angle: f32,
+        _radius: f32,
+    ) {
+        self.visit("set_hit_orbit");
+    }
+    fn clear_hit_anchor(&mut self, _player: PlayerSlot, _sphere: i32) {
+        self.visit("clear_hit_anchor");
+    }
+    fn previous_state(&mut self, _player: PlayerSlot) -> PlayerStateId {
+        self.visit("previous_state");
+        <PlayerStateId>::default()
+    }
+    fn fall_mode(&mut self, _player: PlayerSlot) -> i32 {
+        self.visit("fall_mode");
+        self.integer
+    }
+    fn set_fall_mode(&mut self, _player: PlayerSlot, _mode: i32) {
+        self.visit("set_fall_mode");
+    }
+    fn displacement(&mut self, _player: PlayerSlot) -> Vec3 {
+        self.visit("displacement");
+        Vec3::ZERO
+    }
+    fn invulnerability_state(&mut self, _player: PlayerSlot) -> u8 {
+        self.visit("invulnerability_state");
+        0
+    }
+    fn make_invulnerable(&mut self, _player: PlayerSlot, _time: f32) {
+        self.visit("make_invulnerable");
+    }
+    fn position(&mut self, _player: PlayerSlot) -> Vec3 {
+        self.visit("position");
+        Vec3::ZERO
+    }
+    fn button_released(&mut self, _player: PlayerSlot, _button: ControllerButton) -> bool {
+        self.visit("button_released");
+        self.answer_bool
+    }
+    fn frame_delta(&mut self) -> f32 {
+        self.visit("frame_delta");
+        0.0
+    }
+    fn animation_settings(&mut self) -> bt_assets::anim::AnimationSettings {
+        self.visit("animation_settings");
+        <bt_assets::anim::AnimationSettings>::default()
+    }
+    fn set_modes(
+        &mut self,
+        _player: PlayerSlot,
+        _animation: PlayerAnimUpdateMode,
+        _yaw: YawUpdateMode,
+        _turn: TurnMode,
+        _physics: PlayerPhysicsMode,
+    ) {
+        self.visit("set_modes");
+    }
+    fn set_state(&mut self, _player: PlayerSlot, _state: PlayerStateId) {
+        self.visit("set_state");
+    }
+    fn is_stable(&mut self, _player: PlayerSlot) -> bool {
+        self.visit("is_stable");
+        self.answer_bool
+    }
+    fn in_water(&mut self, _player: PlayerSlot) -> bool {
+        self.visit("in_water");
+        self.answer_bool
+    }
+    fn use_ability(&mut self, _ability: crate::actors::player::AbilityId) {
+        self.visit("use_ability");
+    }
+    fn play_squawk(&mut self, _player: PlayerSlot) {
+        self.visit("play_squawk");
+    }
+    fn play_voice_with_volume(
+        &mut self,
+        _player: PlayerSlot,
+        _sound: i32,
+        _pitch: f32,
+        _volume: i32,
+    ) {
+        self.visit("play_voice_with_volume");
+    }
+    fn play_effect_with_volume(
+        &mut self,
+        _player: PlayerSlot,
+        _sound: i32,
+        _pitch: f32,
+        _volume: i32,
+    ) {
+        self.visit("play_effect_with_volume");
+    }
+    fn area_hit_at_player(&mut self, _player: PlayerSlot, _radius: f32) {
+        self.visit("area_hit_at_player");
+    }
+    fn answer_interrupt(&mut self, _player: PlayerSlot) {
+        self.visit("answer_interrupt");
+    }
+}
+
+impl crate::actors::player::states::walk::WalkServices for TestWorld {
+    fn set_footsteps_volume(&mut self, _player: PlayerSlot, _volume: f32) {
+        self.visit("set_footsteps_volume");
+    }
+    fn step_at_frame(&mut self, _player: PlayerSlot, _frame: f32, _kind: i8) {
+        self.visit("step_at_frame");
+    }
+    fn puff_at(&mut self, _player: PlayerSlot, _yaw: f32, _speed: f32) {
+        self.visit("puff_at");
+    }
+    fn align_to_floor_scaled(&mut self, _player: PlayerSlot, _reversed: bool, _scale: f32) {
+        self.visit("align_to_floor_scaled");
+    }
+    fn apart_and_backpack_free(&mut self, _player: PlayerSlot) -> bool {
+        self.visit("apart_and_backpack_free");
+        self.answer_bool
+    }
+    fn set_backpack_pose(&mut self, _player: PlayerSlot, _pose: u32) {
+        self.visit("set_backpack_pose");
+    }
+    fn wants_first_person(&mut self, _player: PlayerSlot) -> bool {
+        self.visit("wants_first_person");
+        self.answer_bool
+    }
+    fn is_falling_far(&mut self, _player: PlayerSlot) -> bool {
+        self.visit("is_falling_far");
+        self.answer_bool
+    }
+    fn on_sticky_material(&mut self, _player: PlayerSlot) -> bool {
+        self.visit("on_sticky_material");
+        self.answer_bool
+    }
+    fn slip_requested(&mut self, _player: PlayerSlot) -> bool {
+        self.visit("slip_requested");
+        self.answer_bool
+    }
+    fn on_surface_kind(&mut self, _player: PlayerSlot) -> bool {
+        self.visit("on_surface_kind");
+        self.answer_bool
+    }
+    fn duo_meeting_and_together(&mut self, _player: PlayerSlot) -> bool {
+        self.visit("duo_meeting_and_together");
+        self.answer_bool
+    }
+    fn ready_for_duo(&mut self, _player: PlayerSlot) -> bool {
+        self.visit("ready_for_duo");
+        self.answer_bool
+    }
+    fn take_off_shoes_and_swap(&mut self, _player: PlayerSlot) {
+        self.visit("take_off_shoes_and_swap");
+    }
+}
+
+impl crate::actors::player::states::answers::StateAnswers for TestWorld {
+    fn answer_interrupt(&mut self, _player: PlayerSlot) {
+        self.visit("answer_interrupt");
+    }
+    fn answer_interrupt_later(&mut self, _player: PlayerSlot) {
+        self.visit("answer_interrupt_later");
+    }
+    fn answer_interrupt_carrying(&mut self, _player: PlayerSlot) {
+        self.visit("answer_interrupt_carrying");
+    }
+    fn drone_state(
+        &mut self,
+        _player: PlayerSlot,
+        _request: crate::actors::player::state_machine::DroneRequest<'_>,
+    ) -> PlayerStateId {
+        self.visit("drone_state");
+        <PlayerStateId>::default()
+    }
+    fn state_from_flags(&mut self, _player: PlayerSlot, _state: PlayerStateId) -> PlayerStateId {
+        self.visit("state_from_flags");
+        <PlayerStateId>::default()
+    }
+    fn attack_state(
+        &mut self,
+        _player: PlayerSlot,
+        _state: PlayerStateId,
+        _in_air: bool,
+    ) -> PlayerStateId {
+        self.visit("attack_state");
+        <PlayerStateId>::default()
+    }
+}
+
+impl crate::actors::player::states::rest::RestServices for TestWorld {
+    fn control_lock_top(&mut self, _player: PlayerSlot) -> crate::actors::player::ControlLock {
+        self.visit("control_lock_top");
+        <crate::actors::player::ControlLock>::default()
+    }
+    fn lock_target(&mut self, _player: PlayerSlot) -> Option<Vec3> {
+        self.visit("lock_target");
+        None
+    }
+    fn dynamic_camera(
+        &mut self,
+        _player: PlayerSlot,
+    ) -> Option<crate::subsystems::camera::CameraRef> {
+        self.visit("dynamic_camera");
+        None
+    }
+    fn set_camera_override(&mut self, _camera: crate::subsystems::camera::CameraRef, _value: i32) {
+        self.visit("set_camera_override");
+    }
+    fn enter_first_person(&mut self, _camera: crate::subsystems::camera::CameraRef) {
+        self.visit("enter_first_person");
+    }
+    fn leave_first_person(&mut self, _camera: crate::subsystems::camera::CameraRef) {
+        self.visit("leave_first_person");
+    }
+    fn set_first_person_position(
+        &mut self,
+        _camera: crate::subsystems::camera::CameraRef,
+        _position: &Vec3,
+    ) {
+        self.visit("set_first_person_position");
+    }
+    fn set_first_person_angles(
+        &mut self,
+        _camera: crate::subsystems::camera::CameraRef,
+        _angles: &Vec3,
+    ) {
+        self.visit("set_first_person_angles");
+    }
+    fn head_anchor(&mut self, _player: PlayerSlot) -> Vec3 {
+        self.visit("head_anchor");
+        Vec3::ZERO
+    }
+    fn rest_animation(
+        &mut self,
+        _player: PlayerSlot,
+        _table: crate::actors::player::state_machine::form_data::AnimationTable,
+    ) -> crate::actors::player::state_machine::form_data::StateAnimation {
+        self.visit("rest_animation");
+        <crate::actors::player::state_machine::form_data::StateAnimation>::default()
+    }
+    fn turns_in_rest(&mut self, _player: PlayerSlot) -> bool {
+        self.visit("turns_in_rest");
+        self.answer_bool
+    }
+    fn resting_state(&mut self, _player: PlayerSlot) -> PlayerStateId {
+        self.visit("resting_state");
+        <PlayerStateId>::default()
+    }
+    fn first_person_mode(&mut self, _player: PlayerSlot) -> crate::actors::player::FirstPersonMode {
+        self.visit("first_person_mode");
+        <crate::actors::player::FirstPersonMode>::default()
+    }
+    fn expression(&mut self, _player: PlayerSlot) -> i32 {
+        self.visit("expression");
+        self.integer
+    }
+    fn set_expression_after(&mut self, _player: PlayerSlot, _expression: i32, _delay: f32) {
+        self.visit("set_expression_after");
+    }
+    fn set_pitch_ideal(&mut self, _player: PlayerSlot, _pitch: f32) {
+        self.visit("set_pitch_ideal");
+    }
+    fn set_roll_ideal(&mut self, _player: PlayerSlot, _roll: f32) {
+        self.visit("set_roll_ideal");
+    }
+    fn align_to_floor(&mut self, _player: PlayerSlot, _reversed: bool) {
+        self.visit("align_to_floor");
     }
 }

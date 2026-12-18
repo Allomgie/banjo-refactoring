@@ -77,6 +77,8 @@ pub use situations::{
     talon_trot_rest_enter, talon_trot_rest_exit, talon_trot_rest_hook, talon_trot_rest_update,
 };
 
+use super::beak_barge::AttackServices;
+use super::rest::RestBounds;
 use crate::actors::framework::world::EngineWorld;
 use crate::actors::player::appearance::animation::AnimationBounds;
 use crate::actors::player::collision::Medium;
@@ -89,7 +91,7 @@ use crate::actors::player::state_machine::form_data::locked_rest_state;
 use crate::actors::player::{
     InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerFlagId, PlayerIntentId,
     PlayerPhysicsMode, PlayerSlot, PlayerStateId, PlayerStateTimerId, PlayersState, ShoesMode,
-    StateTraits, TurnMode, YawUpdateMode,
+    StateTraits,
 };
 use bt_core::math::scalar::{fmod, lerp, remap_clamped};
 use bt_core::math::vec3::Vec3;
@@ -155,31 +157,8 @@ const TROT_BUTTON: ControllerButton = ControllerButton::Z;
 /// What the trot asks of other owners' code about the player's conditions, the state machine and the
 /// controls: one method per original callee (the verification adapter answers by stubs).
 pub trait TalonTrotStates {
-    /// `bakey_pressed`. Whether the button went down in this frame; `false` while it is locked.
-    fn button_pressed(&mut self, player: PlayerSlot, button: ControllerButton) -> bool;
-    /// `bakey_released`. Whether the button went up in this frame.
-    fn button_released(&mut self, player: PlayerSlot, button: ControllerButton) -> bool;
-    /// `bs_setState`. Changes the state; [`PlayerStateId::NONE`] stays.
-    fn set_state(&mut self, player: PlayerSlot, state: PlayerStateId);
-    /// `func_8009FFD8`. The animation's update mode, the yaw's, the turn's and the physics'.
-    fn set_modes(
-        &mut self,
-        player: PlayerSlot,
-        animation: PlayerAnimUpdateMode,
-        yaw: YawUpdateMode,
-        turn: TurnMode,
-        physics: PlayerPhysicsMode,
-    );
     /// `baphysics_set_type`. Changes the physics' mode (the integrators' own enter and leave run).
     fn set_physics_mode(&mut self, player: PlayerSlot, mode: PlayerPhysicsMode);
-    /// `func_8009D3A8` (with 1). The ideal pitch and roll follow the floor's slope.
-    fn align_to_floor(&mut self, player: PlayerSlot);
-    /// `func_8008DF8C`. Whether the player lands within `max_height`.
-    fn about_to_land(&mut self, player: PlayerSlot, max_height: i32) -> bool;
-    /// `player_isStable`. Whether the player stands on a floor.
-    fn is_stable(&mut self, player: PlayerSlot) -> bool;
-    /// `player_inWater`. Whether the player is in water.
-    fn in_water(&mut self, player: PlayerSlot) -> bool;
     /// `func_8008DD04`. Whether the player falls from a great height.
     fn falling_far(&mut self, player: PlayerSlot) -> bool;
     /// `func_8008DF18`. Whether the player slides on a steep floor.
@@ -200,10 +179,6 @@ pub trait TalonTrotStates {
     fn wants(&mut self, player: PlayerSlot, intent: Intent) -> bool;
     /// `_badrone_entrypoint_24`. Asks the drone to look; the state it answers.
     fn request_drone(&mut self, player: PlayerSlot, request: DroneRequest<'_>) -> PlayerStateId;
-    /// `func_800A02DC`. The state a state change is turned into by the player's flags.
-    fn state_from_flags(&mut self, player: PlayerSlot, state: PlayerStateId) -> PlayerStateId;
-    /// `func_80099B94`. The answer most states give to an interrupt.
-    fn answer_interrupt(&mut self, player: PlayerSlot);
     /// `_bashoessuck_entrypoint_5`. Tries to attach the claw clamber boots to a wall path at the point.
     fn attach_to_clamber(&mut self, player: PlayerSlot, point: &Vec3) -> bool;
     /// `bastick_getAngleRelativeToBanjo`. The stick's angle turned by the view of the player's camera.
@@ -212,21 +187,11 @@ pub trait TalonTrotStates {
     fn floor_normal(&mut self, player: PlayerSlot) -> Vec3;
     /// `func_800962B0`. Sets the floor the collision tracker treats as wading (the byte as it comes).
     fn set_wading_floor(&mut self, player: PlayerSlot, value: u8);
-    /// `baphysics_reset_gravity`. The gravity back to the default.
-    fn reset_gravity(&mut self, player: PlayerSlot);
 }
 
 /// What the trot asks of the effects (the sounds, the footsteps and the dust) and of the shoes.
 pub trait TalonTrotEffects {
-    /// `func_8009DE38`. A sound on the player's voice source.
-    fn play_voice(&mut self, player: PlayerSlot, sound: i32, pitch: f32);
-    /// `func_8009D874`. The squawk of a trot's start.
-    fn play_squawk(&mut self, player: PlayerSlot);
-    /// `func_8009FE58`. Tells the footsteps the surface and the state's kind.
-    fn refresh_footsteps(&mut self, player: PlayerSlot);
-    /// `func_800A2CE8`. The step sound of the kind at a mark of the animation.
-    fn step_at_frame(&mut self, player: PlayerSlot, frame: f32, kind: i8);
-    /// `func_800A2D2C`. As [`TalonTrotEffects::step_at_frame`] for the claw clamber boots.
+    /// `func_800A2D2C`. As [`WalkServices::step_at_frame`](super::walk::WalkServices::step_at_frame) for the claw clamber boots.
     fn step_variant_at_frame(&mut self, player: PlayerSlot, frame: f32, kind: i8);
     /// `_badust_entrypoint_1`. A puff at one foot and then the other.
     fn puff_alternating(&mut self, player: PlayerSlot);
@@ -248,9 +213,15 @@ pub trait TalonTrotEffects {
 
 /// The trot's bound bundle: what the TU's functions call on the world (the second unit of the
 /// TU, the wonderwing's and the rest's states, shares it).
-pub trait TalonTrotBounds: AnimationBounds + TalonTrotStates + TalonTrotEffects {}
+pub trait TalonTrotBounds:
+    AnimationBounds + RestBounds + TalonTrotStates + TalonTrotEffects
+{
+}
 
-impl<W> TalonTrotBounds for W where W: AnimationBounds + TalonTrotStates + TalonTrotEffects {}
+impl<W> TalonTrotBounds for W where
+    W: AnimationBounds + RestBounds + TalonTrotStates + TalonTrotEffects
+{
+}
 
 // ================================================================ the scratch
 
@@ -322,7 +293,7 @@ pub fn by_shoes<W: PlayersState, T: Copy>(
 
 /// The trot's voice (`func_808000DC_bsbtrot`): the first foot's is lower than the second's.
 #[doc(alias = "func_808000DC_bsbtrot")]
-pub fn play_trot_voice<W: TalonTrotEffects>(world: &mut W, player: PlayerSlot, first: bool) {
+pub fn play_trot_voice<W: AttackServices>(world: &mut W, player: PlayerSlot, first: bool) {
     let pitch = if first { 0.96 } else { 1.04 };
     world.play_voice(player, 0x4433, pitch);
 }
@@ -421,7 +392,7 @@ pub fn talon_trot_interrupt<W: TalonTrotBounds>(world: &mut W, player: PlayerSlo
                 }
             }
         }
-        _ => world.answer_interrupt(player),
+        _ => <W as AttackServices>::answer_interrupt(world, player),
     }
 }
 
@@ -434,7 +405,7 @@ pub fn talon_trot_rest_interrupt<W: TalonTrotBounds>(world: &mut W, player: Play
         set_trot_end_requested(&mut world.player_mut(player).scratch, true);
         talon_trot_interrupt(world, player);
     } else {
-        world.answer_interrupt(player);
+        <W as AttackServices>::answer_interrupt(world, player);
     }
 }
 
@@ -720,7 +691,7 @@ pub fn talon_trot_end_interrupt<W: TalonTrotBounds>(world: &mut W, player: Playe
     if IGNORED.contains(&world.player(player).state.interrupt()) {
         return;
     }
-    world.answer_interrupt(player);
+    <W as AttackServices>::answer_interrupt(world, player);
 }
 
 // ============================================================= shared by movement

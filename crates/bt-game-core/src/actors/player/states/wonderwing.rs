@@ -32,6 +32,8 @@
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::state_machine::drone::DroneRequest;
+use crate::actors::player::states::beak_barge::AttackServices;
+use crate::actors::player::states::rest::{enter_rest, leave_rest, state_after_rest, update_rest};
 use crate::actors::player::states::talon_trot::{TalonTrotBounds, TalonTrotSituations};
 use crate::actors::player::{
     InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerIntentId, PlayerPhysicsMode,
@@ -140,15 +142,11 @@ pub trait WonderwingServices {
     /// `_suinv_entrypoint_0`. Spends an amount of an item for a state machine of a kind: stores the success
     /// state or, with too little of the item, the failure state (-1 stores nothing).
     fn spend_item(&mut self, state: &mut i32, failure: i32, success: i32, item: i32, amount: i32);
-    /// `func_8009DF18`. A sound on the voice source at a volume.
-    fn play_voice_with_volume(&mut self, player: PlayerSlot, sound: i32, pitch: f32, volume: i32);
     /// `_chusefeather_entrypoint_1`. Spends a feather of a kind (0 red, else golden) for the player of a
     /// slot.
     fn use_feather(&mut self, slot: PlayerSlot, kind: i32);
     /// `func_8009D7A4`. The sound of the hop cycle at a pitch between two.
     fn play_hop_cycle(&mut self, player: PlayerSlot, pitch_min: f32, pitch_max: f32);
-    /// `func_8008E148`. Whether the player slides on a slope it cannot hold.
-    fn slip_requested(&mut self, player: PlayerSlot) -> bool;
     /// `func_8008DA24`. Whether the player can grip a ledge.
     fn can_grip_grab(&mut self, player: PlayerSlot) -> bool;
 }
@@ -407,7 +405,7 @@ fn enable_camera_rotation<W: WonderwingBounds>(world: &mut W, player: PlayerSlot
 /// zones, the face, the timers 0, the music, no light, the squawk and the camera's rotation right off.
 #[doc(alias = "bsbwhirl_entrypoint_0")]
 pub fn wonderwing_start_enter<W: WonderwingBounds>(world: &mut W, player: PlayerSlot) {
-    let settings = *world.animation_settings();
+    let settings = world.animation_settings();
     world
         .player_mut(player)
         .animation
@@ -469,7 +467,7 @@ pub fn wonderwing_start_hook<W: WonderwingBounds>(script: StateScript) -> Option
 /// The idle's enter (`bsbwhirl_entrypoint_4`): the standing loop, the modes and the speed 0.
 #[doc(alias = "bsbwhirl_entrypoint_4")]
 pub fn wonderwing_idle_enter<W: WonderwingBounds>(world: &mut W, player: PlayerSlot) {
-    let settings = *world.animation_settings();
+    let settings = world.animation_settings();
     world
         .player_mut(player)
         .animation
@@ -524,7 +522,7 @@ pub fn wonderwing_idle_hook<W: WonderwingBounds>(script: StateScript) -> Option<
 /// The walk's enter (`bsbwhirl_entrypoint_8`): the walking loop, the animation's speed range and the modes.
 #[doc(alias = "bsbwhirl_entrypoint_8")]
 pub fn wonderwing_walk_enter<W: WonderwingBounds>(world: &mut W, player: PlayerSlot) {
-    let settings = *world.animation_settings();
+    let settings = world.animation_settings();
     let block = world.player_mut(player);
     block.animation.play_loop_smooth(&settings, 0x11, 0.53);
     block.animation.set_speed_range(80.0, 425.0, 0.56, 0.4);
@@ -594,7 +592,7 @@ pub fn wonderwing_walk_hook<W: WonderwingBounds>(script: StateScript) -> Option<
 /// -1200, the hop's sound and the phase 0.
 #[doc(alias = "bsbwhirl_entrypoint_12")]
 pub fn wonderwing_jump_enter<W: WonderwingBounds>(world: &mut W, player: PlayerSlot) {
-    let settings = *world.animation_settings();
+    let settings = world.animation_settings();
     let controller = world.player_mut(player).animation.controller_mut();
     controller.reset(&settings);
     controller.set_animation_index(0x1B);
@@ -705,7 +703,7 @@ pub fn wonderwing_jump_hook<W: WonderwingBounds>(script: StateScript) -> Option<
 /// the direction 0), the animation's update mode, the turn mode, the speed 0 and the music's fade out.
 #[doc(alias = "bsbwhirl_entrypoint_16")]
 pub fn wonderwing_end_enter<W: WonderwingBounds>(world: &mut W, player: PlayerSlot) {
-    let settings = *world.animation_settings();
+    let settings = world.animation_settings();
     let block = world.player_mut(player);
     let controller = block.animation.controller_mut();
     controller.reset(&settings);
@@ -799,14 +797,14 @@ pub fn wonderwing_drone_interrupt<W: WonderwingBounds>(world: &mut W, player: Pl
 /// The rest's exit (`bsbwhirl_entrypoint_24`): the shared rest's end, then the session's.
 #[doc(alias = "bsbwhirl_entrypoint_24")]
 pub fn wonderwing_rest_exit<W: WonderwingBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+    leave_rest(world, player);
     leave_wonderwing_session(world, player);
 }
 
 /// The rest's enter (`bsbwhirl_entrypoint_25`, K&R): the shared rest's start.
 #[doc(alias = "bsbwhirl_entrypoint_25")]
 pub fn wonderwing_rest_enter<W: WonderwingBounds>(world: &mut W, player: PlayerSlot) {
-    world.enter_rest(player);
+    enter_rest(world, player);
 }
 
 /// The rest's update (`bsbwhirl_entrypoint_26`): the sparkles, the light; the state the shared rest ends
@@ -816,8 +814,8 @@ pub fn wonderwing_rest_update<W: WonderwingBounds>(world: &mut W, player: Player
     let mut next = PlayerStateId::NONE;
     throw_sparkles(world, player);
     update_wonderwing_light(world, player);
-    if world.update_rest(player) {
-        next = world.state_after_rest(player);
+    if update_rest(world, player) {
+        next = state_after_rest(world, player);
     }
     world.set_state(player, next);
 }
@@ -848,7 +846,7 @@ pub fn wonderwing_interrupt<W: WonderwingBounds>(world: &mut W, player: PlayerSl
         world.player_mut(player).state.set_reply(InterruptReply(1));
         return;
     }
-    world.answer_interrupt(player);
+    <W as AttackServices>::answer_interrupt(world, player);
 }
 
 #[cfg(test)]

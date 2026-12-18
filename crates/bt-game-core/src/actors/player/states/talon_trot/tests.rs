@@ -45,3 +45,36 @@ fn the_states_names_are_the_tables_rows() {
     assert_eq!(PlayerStateId::TALON_TROT_SLIDE, PlayerStateId(0x45));
     assert_eq!(PlayerStateId::TALON_TROT_FALL, PlayerStateId(0x71));
 }
+
+// The four thin interrupt hooks of the movement states hand the interrupt to the shared answer
+// (`func_80099B94`): the stand-in world's `answer_interrupt` stops the test when it is reached.
+
+macro_rules! interrupt_asks_the_shared_answer {
+    ($name:ident, $hook:ident) => {
+        #[test]
+        #[should_panic(expected = "internal error: entered unreachable code")]
+        fn $name() {
+            $hook(
+                &mut crate::actors::player::states::talon_trot::test_world::TestWorld::default(),
+                PlayerSlot(0),
+            );
+        }
+    };
+}
+
+interrupt_asks_the_shared_answer!(
+    the_start_interrupt_asks_the_shared_answer,
+    talon_trot_start_interrupt
+);
+interrupt_asks_the_shared_answer!(
+    the_jump_interrupt_asks_the_shared_answer,
+    talon_trot_jump_interrupt
+);
+interrupt_asks_the_shared_answer!(
+    the_slide_interrupt_asks_the_shared_answer,
+    talon_trot_slide_interrupt
+);
+interrupt_asks_the_shared_answer!(
+    the_fall_interrupt_asks_the_shared_answer,
+    talon_trot_fall_interrupt
+);

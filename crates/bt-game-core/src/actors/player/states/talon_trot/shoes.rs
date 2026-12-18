@@ -33,6 +33,7 @@ use crate::actors::player::input::conditions::shoes_mode_is;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::state_machine::drone::DroneRequest;
+use crate::actors::player::states::beak_barge::AttackServices;
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId, ShoesMode,
     StateHook, StateScript, StateTraits, TurnMode, YawUpdateMode,
@@ -150,7 +151,7 @@ pub fn set_springy_jump_phase<W: TalonTrotShoesBounds>(
     match phase {
         0 => world.reset_gravity(player),
         1 => {
-            let settings = *world.animation_settings();
+            let settings = world.animation_settings();
             world
                 .player_mut(player)
                 .animation
@@ -243,7 +244,7 @@ pub fn springy_step_jump_hook<W: TalonTrotShoesBounds>(
 
 /// The springy jump's interrupt hook: the table's entry is the shared answer (`func_80099B94`).
 pub fn springy_step_jump_interrupt<W: TalonTrotShoesBounds>(world: &mut W, player: PlayerSlot) {
-    world.answer_interrupt(player);
+    <W as AttackServices>::answer_interrupt(world, player);
 }
 
 // ===================================================== the claw clamber jump
@@ -260,7 +261,7 @@ pub fn set_clamber_jump_phase<W: TalonTrotShoesBounds>(
 ) {
     match phase {
         1 => {
-            let settings = *world.animation_settings();
+            let settings = world.animation_settings();
             let controller = world.player_mut(player).animation.controller_mut();
             controller.reset(&settings);
             controller.set_animation_index(0x11F);
@@ -354,7 +355,7 @@ pub fn claw_clamber_jump_update<W: TalonTrotShoesBounds>(world: &mut W, player: 
             }
         }
         3 => {
-            world.align_to_floor(player);
+            world.align_to_floor(player, true);
             if world.is_stable(player) {
                 set_clamber_jump_phase(world, player, 4);
             }
@@ -442,7 +443,7 @@ pub fn claw_clamber_walk_enter<W: TalonTrotShoesBounds>(world: &mut W, player: P
     enter_talon_trot_session(world, player);
     enter_claw_clamber_session(world, player);
     let animation = super::walk_animation(world, player);
-    let settings = *world.animation_settings();
+    let settings = world.animation_settings();
     world
         .player_mut(player)
         .animation
@@ -536,7 +537,7 @@ pub fn claw_clamber_walk_hook<W: TalonTrotShoesBounds>(
 pub fn claw_clamber_idle_enter<W: TalonTrotShoesBounds>(world: &mut W, player: PlayerSlot) {
     enter_talon_trot_session(world, player);
     enter_claw_clamber_session(world, player);
-    let settings = *world.animation_settings();
+    let settings = world.animation_settings();
     world
         .player_mut(player)
         .animation

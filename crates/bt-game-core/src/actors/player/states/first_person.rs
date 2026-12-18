@@ -63,7 +63,9 @@ use crate::actors::player::abilities::egg_selection::EggOptions;
 use crate::actors::player::appearance::animation::AnimationBounds;
 use crate::actors::player::effects::sounds::{SoundsBounds, play_voice_with_volume};
 use crate::actors::player::movement::MovementDataAccess;
+use crate::actors::player::states::beak_barge::AttackServices;
 use crate::actors::player::states::memory::StateMemory;
+use crate::actors::player::states::rest::{RestBounds, enter_rest, leave_rest, update_rest};
 use crate::actors::player::{
     ControlLock, ControlMask, InterruptId, InterruptReply, OptionalComponent, PlayerFlagId,
     PlayerIntentId, PlayerSlot, PlayerStateId, PlayersState, StateClass, StateHook, StateScript,
@@ -566,10 +568,6 @@ pub trait FirstPersonStateServices {
     fn previous_is(&mut self, player: PlayerSlot, class: StateClass) -> bool;
     /// `func_8009E74C`. Whether the state the player changes to is of a class.
     fn next_is(&mut self, player: PlayerSlot, class: StateClass) -> bool;
-    /// `bs_setState`. Nothing for `NONE`; else the change of state.
-    fn set_state(&mut self, player: PlayerSlot, state: PlayerStateId);
-    /// `func_80099B94`. The answer most states give to an interrupt.
-    fn answer_interrupt(&mut self, player: PlayerSlot);
     /// `bastatemem_entrypoint_1`. Lets go of the player's state memory (the block goes back to
     /// the heap; the verification's adapter frees the served block after the memory's last
     /// state is read).
@@ -599,10 +597,6 @@ pub trait FirstPersonStateServices {
     fn split_off_in_first_person(&mut self, player: PlayerSlot, position: &Vec3);
     /// `func_8009E5A4`. Sets the bone of a hit sphere.
     fn set_sphere_bone(&mut self, player: PlayerSlot, sphere: i32, bone: i32);
-    /// `func_8008DF8C`. Whether the player is about to land within a height.
-    fn about_to_land(&mut self, player: PlayerSlot, max_height: i32) -> bool;
-    /// `player_isStable`. Whether the player stands firm.
-    fn is_stable(&mut self, player: PlayerSlot) -> bool;
     /// `_suegg_entrypoint_6`. What an egg's marker carries: its value, its position and its kind.
     fn egg_impact(&mut self, marker: Option<MarkerId>) -> EggImpact;
     /// `_gcegg_entrypoint_7`. The damage mode of an egg kind.
@@ -622,12 +616,17 @@ pub struct EggImpact {
 
 /// The first person's states' bound: the five units' bounds and the services above.
 pub trait FirstPersonStatesBounds:
-    CombatBounds + AimBounds + CameraBounds + FirstPersonStateServices + MovementDataAccess
+    CombatBounds + AimBounds + CameraBounds + FirstPersonStateServices + MovementDataAccess + RestBounds
 {
 }
 
 impl<W> FirstPersonStatesBounds for W where
-    W: CombatBounds + AimBounds + CameraBounds + FirstPersonStateServices + MovementDataAccess
+    W: CombatBounds
+        + AimBounds
+        + CameraBounds
+        + FirstPersonStateServices
+        + MovementDataAccess
+        + RestBounds
 {
 }
 
@@ -723,7 +722,7 @@ pub fn init_memory<W: FirstPersonStatesBounds>(world: &mut W, player: PlayerSlot
     memory.clockwork_child = PlayerSlot::NONE;
     memory.clockwork_owner = PlayerSlot::NONE;
     world.player_mut(player).physics.stop_horizontal();
-    world.set_modes(player, 1, 0, 0, 0x10);
+    <W as CombatServices>::set_modes(world, player, 1, 0, 0, 0x10);
     world
         .player_mut(player)
         .action_input
@@ -834,7 +833,7 @@ pub fn update_first_person_frame<W: FirstPersonStatesBounds>(world: &mut W, play
 /// actors around the player.
 #[doc(alias = "func_80808EF0_bsfirstp")]
 pub fn call_out<W: FirstPersonStatesBounds>(world: &mut W, player: PlayerSlot) {
-    if world.button_pressed(player, CALL_OUT_KEY) {
+    if <W as CombatServices>::button_pressed(world, player, CALL_OUT_KEY) {
         let position = world.player(player).position.get();
         world.send_message_around(&position, CALL_OUT, player.0);
     }
@@ -1097,7 +1096,7 @@ pub fn frozen_exit<W: FirstPersonStatesBounds>(world: &mut W, player: PlayerSlot
 #[doc(alias = "func_808037E4_bsfirstp")]
 pub fn frozen_update<W: FirstPersonStatesBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
-    let delta = world.frame_delta();
+    let delta = <W as AttackServices>::frame_delta(world);
     if world
         .player_mut(player)
         .step_timers
@@ -1243,7 +1242,8 @@ pub fn walk_hook<W: FirstPersonStatesBounds>(script: StateScript) -> Option<Stat
 /// Whether the dash is asked for (`func_80808630`): the ability is learned and its key went down.
 #[doc(alias = "func_80808630_bsfirstp")]
 pub fn dash_requested<W: FirstPersonStatesBounds>(world: &mut W, player: PlayerSlot) -> bool {
-    world.ability_learned(DASH_ABILITY) && world.button_pressed(player, DASH_KEY)
+    <W as FirstPersonStateServices>::ability_learned(world, DASH_ABILITY)
+        && <W as CombatServices>::button_pressed(world, player, DASH_KEY)
 }
 
 /// The interrupt that ends the dash (`func_80808678`; the original's second argument is unread):
@@ -1508,7 +1508,7 @@ fn play_pair<W: FirstPersonStatesBounds>(
         false,
         PlaybackType::Once,
     );
-    let settings = *world.animation_settings();
+    let settings = world.animation_settings();
     world.player_mut(player).animation.play_once_smooth(
         &settings,
         i32::from(second.animation),
@@ -1591,7 +1591,7 @@ pub fn answer_first_person_interrupt<W: FirstPersonStatesBounds>(
             }
         }
         _ => {
-            world.answer_interrupt(player);
+            <W as AttackServices>::answer_interrupt(world, player);
             return;
         }
     }
@@ -1752,8 +1752,6 @@ const DETONATE_KEY: i32 = 9;
 /// stub at the callee's address. The player's own blocks and the group's functions are used
 /// directly.
 pub trait FirstPersonRestServices {
-    /// `func_8009DE38`. Plays a sound on the player's voice source at the plain volume.
-    fn play_voice(&mut self, player: PlayerSlot, sound: i32, pitch: f32);
     /// `func_8009DB04`. Plays a sound at the player: the sound, the pitch and the volume.
     fn play_sound(&mut self, player: PlayerSlot, sound: i32, pitch: f32, volume: i32);
     /// `func_8009DBF0`. Plays a sound at the player at the plain volume.
@@ -1786,12 +1784,6 @@ pub trait FirstPersonRestServices {
     fn drone_exit(&mut self, player: PlayerSlot);
     /// `_bsdrone_entrypoint_3`. The drone's answer to an interrupt.
     fn drone_interrupt(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_16`. The rest's enter.
-    fn enter_rest(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_14`. The rest's leave.
-    fn leave_rest(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_20`. The rest's update; whether the rest is over.
-    fn update_rest(&mut self, player: PlayerSlot) -> bool;
     /// `_bsbabykaz_entrypoint_4`. The clockwork Kazooie's session starts: the one session call that stays a
     /// service, because its hit-sphere set-up calls `func_8009E4E0`, which the first person's own
     /// combat code reaches through a stub (a specification stubs a callee for every caller);
@@ -1977,7 +1969,7 @@ fn step_dying<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) {
             set_phase_word(world, player, 1);
         }
         1 => {
-            let delta = world.frame_delta();
+            let delta = <W as AttackServices>::frame_delta(world);
             if world
                 .player_mut(player)
                 .step_timers
@@ -2067,7 +2059,7 @@ pub fn raise_enter<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) 
         .set_transformation(FIRST_PERSON_TRANSFORMATION);
     viewmodel::switch_view_model(world, player);
     world.set_view_model_shown(player, 0);
-    let settings = *world.animation_settings();
+    let settings = world.animation_settings();
     world
         .player_mut(player)
         .animation
@@ -2219,7 +2211,7 @@ pub fn lower_hook<W: FirstPersonRestBounds>(script: StateScript) -> Option<State
 #[doc(alias = "func_80804F28_bsfirstp")]
 pub fn lower_enter<W: FirstPersonStatesBounds>(world: &mut W, player: PlayerSlot) {
     enter_first_person_session(world, player);
-    let settings = *world.animation_settings();
+    let settings = world.animation_settings();
     let animation = &mut world.player_mut(player).animation;
     animation.play_once_smooth_from(&settings, BODY_RAISE, PLAY_SECONDS, LOWER_START);
     animation
@@ -2491,7 +2483,7 @@ pub fn clockwork_update<W: FirstPersonRestBounds>(world: &mut W, player: PlayerS
             aim::update_yaw(world, player);
             movement::set_walk_targets(world, player, 1.0);
             call_out(world, player);
-            if world.button_pressed(player, DETONATE_KEY) {
+            if <W as CombatServices>::button_pressed(world, player, DETONATE_KEY) {
                 world.request_clockwork_detonation(player);
             }
         }
@@ -2545,7 +2537,7 @@ pub fn clockwork_interrupt<W: FirstPersonRestBounds>(world: &mut W, player: Play
                 let amount = world.player(player).interrupt.word(1);
                 world.give_owner_item_ammo(owner, item, amount);
             } else {
-                world.answer_interrupt(player);
+                <W as AttackServices>::answer_interrupt(world, player);
             }
         }
         interrupts::UNLIMITED_AMMO => {
@@ -2555,7 +2547,7 @@ pub fn clockwork_interrupt<W: FirstPersonRestBounds>(world: &mut W, player: Play
                 world.give_owner_unlimited_ammo(owner, time);
             }
         }
-        _ => world.answer_interrupt(player),
+        _ => <W as AttackServices>::answer_interrupt(world, player),
     }
 }
 
@@ -2599,7 +2591,7 @@ pub fn detonate_enter<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlo
 /// back from this player to the one that launched the clockwork Kazooie.
 #[doc(alias = "func_80807264_bsfirstp")]
 pub fn detonate_update<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) {
-    let delta = world.frame_delta();
+    let delta = <W as AttackServices>::frame_delta(world);
     let timers = &mut world.player_mut(player).step_timers;
     timers.count_down(STATE_TIMER, delta);
     if timers.is_zero(STATE_TIMER) {
@@ -2706,7 +2698,7 @@ pub fn rest_interrupt<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlo
 #[doc(alias = "func_808074D0_bsfirstp")]
 pub fn rest_exit<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) {
     world.set_view_model_shown(player, 1);
-    world.leave_rest(player);
+    leave_rest(world, player);
     leave_first_person_session(world, player);
 }
 
@@ -2727,19 +2719,19 @@ pub fn rest_enter<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) {
     movement::set_movement_mode(world, player, MovementMode::Plain);
     match phase_word(world, player) {
         2 => {
-            world.enter_rest(player);
+            enter_rest(world, player);
             enter_first_person_session(world, player);
             play_body_loop(world, player, BODY_REST_LOOP, PLAY_SECONDS);
             world.set_view_model_shown(player, 0);
             world.set_shown_in_own_view(player, 1);
         }
         0 => {
-            world.enter_rest(player);
+            enter_rest(world, player);
             enter_first_person_session(world, player);
             play_body_loop(world, player, BODY_REST_LOOP, PLAY_SECONDS);
         }
         1 => {
-            world.enter_rest(player);
+            enter_rest(world, player);
             enter_first_person_session(world, player);
         }
         _ => {}
@@ -2757,13 +2749,13 @@ pub fn rest_update<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) 
         0 | 2 => {
             show_view_model_unless_cutscene(world, player);
             update_rest_view(world, player);
-            if world.update_rest(player) {
+            if update_rest(world, player) {
                 enter_view_and_idle(world, player);
             }
         }
         1 => {
             update_rest_view(world, player);
-            if world.update_rest(player) {
+            if update_rest(world, player) {
                 enter_view_and_idle(world, player);
             }
         }
@@ -2779,14 +2771,14 @@ pub fn rest_update<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) 
                     .controller_mut()
                     .set_transition_duration(SLOW_TRANSITION);
                 arms_controller_mut(world, player).set_transition_duration(SLOW_TRANSITION);
-                world.enter_rest(player);
+                enter_rest(world, player);
                 set_phase_word(world, player, 4);
             }
             update_rest_view(world, player);
         }
         4 => {
             update_rest_view(world, player);
-            if world.update_rest(player) {
+            if update_rest(world, player) {
                 viewmodel::enter_view_by_interrupt(world, player);
                 enter_view_and_idle(world, player);
             }
@@ -2814,7 +2806,7 @@ pub fn locked_hook<W: FirstPersonRestBounds>(script: StateScript) -> Option<Stat
 #[doc(alias = "func_808077AC_bsfirstp")]
 pub fn locked_exit<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) {
     aim::request_cursor(world, player, CursorRequest::Resume);
-    world.leave_rest(player);
+    leave_rest(world, player);
     leave_first_person_session(world, player);
 }
 
@@ -2825,9 +2817,9 @@ pub fn locked_exit<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) 
 pub fn locked_enter<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot) {
     aim::request_cursor(world, player, CursorRequest::Suspend);
     enter_first_person_session(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
     if ViewModelServices::first_person_by_interrupt(world, player) != 0 {
-        let settings = *world.animation_settings();
+        let settings = world.animation_settings();
         world.player_mut(player).animation.play_loop_smooth(
             &settings,
             BODY_REST_LOOP,
@@ -2857,8 +2849,9 @@ pub fn locked_update<W: FirstPersonRestBounds>(world: &mut W, player: PlayerSlot
     }
     match phase_word(world, player) {
         0 => {
-            world.update_rest(player);
-            let delta = world.frame_delta();
+            // The original ignores whether the rest is over.
+            let _ = update_rest(world, player);
+            let delta = <W as AttackServices>::frame_delta(world);
             world.player_mut(player).yaw.update(delta);
             update_rest_view(world, player);
         }

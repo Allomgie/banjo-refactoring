@@ -214,7 +214,7 @@ inputs = [
   { name = "player", type = "RestPlayer*" },
 ]
 stubs = [
-  { callee = "func_8009CC68", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_8009CC68", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_8009C128", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 100.0, -100.0] }] },
   { callee = "func_8009CC18", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 100.0, -100.0] }], returns = "i32", value = "random_bool" },
   { callee = "func_800A4CA8", args = ["ptr"], returns = "i32", value = 0x33 },
@@ -258,7 +258,7 @@ inputs = [
   { name = "face_target", type = "i32", range = [0, 1], special = [0, 1, 2, -1] },
 ]
 stubs = [
-  { callee = "func_8009CC68", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_8009CC68", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "_badata_entrypoint_9", args = ["ptr", { out = "i32", range = [0, 400], special = [0, 0x50, 0x5B, 0x21, 0x4F] }, { out = "f32", range = [0.0, 20.0], special = [0.0, 1.0, 2.5] }] },
   { callee = "_badata_entrypoint_10", args = ["ptr", { out = "i32", range = [0, 400], special = [0, 0x50, 0x5B, 0x21, 0x4F] }, { out = "f32", range = [0.0, 20.0], special = [0.0, 1.0, 2.5] }] },
   { callee = "_badata_entrypoint_11", args = ["ptr", { out = "i32", range = [0, 400], special = [0, 0x50, 0x5B, 0x21, 0x4F] }, { out = "f32", range = [0.0, 20.0], special = [0.0, 1.0, 2.5] }] },
@@ -282,7 +282,7 @@ inputs = [
   { name = "player", type = "RestPlayer*" },
 ]
 stubs = [
-  { callee = "func_8009CC68", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_8009CC68", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "_badata_entrypoint_9", args = ["ptr", { out = "i32", range = [0, 400], special = [0, 0x50, 0x5B, 0x21, 0x4F] }, { out = "f32", range = [0.0, 20.0], special = [0.0, 1.0, 2.5] }] },
   { callee = "_badata_entrypoint_10", args = ["ptr", { out = "i32", range = [0, 400], special = [0, 0x50, 0x5B, 0x21, 0x4F] }, { out = "f32", range = [0.0, 20.0], special = [0.0, 1.0, 2.5] }] },
   { callee = "_badata_entrypoint_11", args = ["ptr", { out = "i32", range = [0, 400], special = [0, 0x50, 0x5B, 0x21, 0x4F] }, { out = "f32", range = [0.0, 20.0], special = [0.0, 1.0, 2.5] }] },
@@ -310,7 +310,7 @@ stubs = [
   { callee = "player_isStable", args = ["ptr"], returns = "i32", value = "random_bool" },
   { callee = "func_8009FFD8", args = ["ptr", "i32", "i32", "i32", "i32"] },
   { callee = "func_800A4CA8", args = ["ptr"], returns = "i32", value = 0x33 },
-  { callee = "func_8009CC68", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_8009CC68", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80110BF0", args = ["i32"] },
   { callee = "func_800F3BD0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 100.0, -100.0] }] },
   { callee = "_ncba1p_entrypoint_6", args = ["i32", "f32[3]"] },
@@ -330,7 +330,7 @@ stubs = [
   { callee = "player_isStable", args = ["ptr"], returns = "i32", value = "random_bool" },
   { callee = "func_8009FFD8", args = ["ptr", "i32", "i32", "i32", "i32"] },
   { callee = "func_800A4CA8", args = ["ptr"], returns = "i32", value = 0x33 },
-  { callee = "func_8009CC68", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_8009CC68", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_80110BF0", args = ["i32"] },
   { callee = "func_800F3BD0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 100.0, -100.0] }] },
   { callee = "_ncba1p_entrypoint_6", args = ["i32", "f32[3]"] },
@@ -349,7 +349,7 @@ inputs = [
   { name = "face_target", type = "i32", range = [0, 1], special = [0, 1, 2, -1] },
 ]
 stubs = [
-  { callee = "func_8009CC68", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_8009CC68", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_8009C128", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 100.0, -100.0] }] },
   { callee = "func_8009CC18", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 100.0, -100.0] }], returns = "i32", value = "random_bool" },
   { callee = "func_800A4CA8", args = ["ptr"], returns = "i32", value = 0x33 },
@@ -372,7 +372,7 @@ inputs = [
   { name = "player", type = "RestPlayer*" },
 ]
 stubs = [
-  { callee = "func_8009CC68", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_8009CC68", args = ["ptr"], returns = "u8", value = "random" },
   { callee = "func_8009C128", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 100.0, -100.0] }] },
   { callee = "func_8009CC18", args = ["ptr", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0, 100.0, -100.0] }], returns = "i32", value = "random_bool" },
   { callee = "func_800A4CA8", args = ["ptr"], returns = "i32", value = 0x33 },

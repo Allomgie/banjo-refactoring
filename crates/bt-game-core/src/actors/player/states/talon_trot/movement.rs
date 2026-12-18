@@ -24,6 +24,7 @@ use super::{
 };
 use crate::actors::player::input::Intent;
 use crate::actors::player::input::stick::StickZone;
+use crate::actors::player::states::beak_barge::AttackServices;
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, ShoesMode, StateHook,
     StateScript, StateTraits, TurnMode, YawUpdateMode,
@@ -63,7 +64,7 @@ pub fn talon_trot_enter<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot) {
     enter_talon_trot_session(world, player);
     update_turbo_floor(world, player);
     let animation = by_shoes(world, player, 0x16, 0x16, 0x29F, 0xA0);
-    let settings = *world.animation_settings();
+    let settings = world.animation_settings();
     world
         .player_mut(player)
         .animation
@@ -87,7 +88,7 @@ pub fn talon_trot_enter<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot) {
 pub fn talon_trot_update<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
     enable_camera_rotation(world, player, true);
-    world.align_to_floor(player);
+    world.align_to_floor(player, true);
     let controller = world.player(player).animation.controller();
     if controller.is_stopped() {
         next = PlayerStateId::TALON_TROT_IDLE;
@@ -119,7 +120,7 @@ pub fn talon_trot_hook<W: TalonTrotBounds>(script: StateScript) -> Option<StateH
 
 /// The start's interrupt hook: the table's entry is the shared answer (`func_80099B94`).
 pub fn talon_trot_start_interrupt<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot) {
-    world.answer_interrupt(player);
+    <W as AttackServices>::answer_interrupt(world, player);
 }
 
 // -------------------------------------------------------------- standing (0x15)
@@ -152,7 +153,7 @@ pub fn talon_trot_idle_update<W: TalonTrotBounds>(world: &mut W, player: PlayerS
     if shoes_are(world, player, ShoesMode::TURBO_TRAINERS) {
         world.turbo_dust(player);
     }
-    world.align_to_floor(player);
+    world.align_to_floor(player, true);
     let next = trot_next_state(world, player, PlayerStateId::NONE);
     let next = world.state_from_flags(player, next);
     world.set_state(player, next);
@@ -183,7 +184,7 @@ pub fn talon_trot_idle_hook<W: TalonTrotBounds>(script: StateScript) -> Option<S
 #[doc(alias = "bsbtrot_entrypoint_8")]
 pub fn talon_trot_walk_enter<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot) {
     let animation = walk_animation(world, player);
-    let settings = *world.animation_settings();
+    let settings = world.animation_settings();
     world
         .player_mut(player)
         .animation
@@ -211,7 +212,7 @@ pub fn talon_trot_walk_update<W: TalonTrotBounds>(world: &mut W, player: PlayerS
     update_turbo_floor(world, player);
     let animation = walk_animation(world, player);
     switch_trot_animation(world, player, animation);
-    world.align_to_floor(player);
+    world.align_to_floor(player, true);
     apply_trot_speed(world, player);
     trot_footsteps(world, player);
     let block = world.player(player);
@@ -260,7 +261,7 @@ pub fn talon_trot_walk_hook<W: TalonTrotBounds>(script: StateScript) -> Option<S
 /// Starts the animation of the jump and of the fall (the shared opening of `bsbtrot_entrypoint_12`,
 /// `_20` and `_24`: the controller reset, the animation 0x27).
 fn open_air_animation<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot) {
-    let settings = *world.animation_settings();
+    let settings = world.animation_settings();
     let controller = world.player_mut(player).animation.controller_mut();
     controller.reset(&settings);
     controller.set_animation_index(AIR_ANIMATION);
@@ -365,7 +366,7 @@ pub fn talon_trot_jump_hook<W: TalonTrotBounds>(script: StateScript) -> Option<S
 
 /// The jump's interrupt hook: the table's entry is the shared answer (`func_80099B94`).
 pub fn talon_trot_jump_interrupt<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot) {
-    world.answer_interrupt(player);
+    <W as AttackServices>::answer_interrupt(world, player);
 }
 
 // ---------------------------------------------------------------- the end (0x17)
@@ -374,7 +375,7 @@ pub fn talon_trot_jump_interrupt<W: TalonTrotBounds>(world: &mut W, player: Play
 /// the speed 0 and the model facing.
 #[doc(alias = "bsbtrot_entrypoint_16")]
 pub fn talon_trot_end_enter<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot) {
-    let settings = *world.animation_settings();
+    let settings = world.animation_settings();
     let block = world.player_mut(player);
     block.animation.play_once(&settings, 7, 0.6);
     block
@@ -493,7 +494,7 @@ pub fn talon_trot_slide_update<W: TalonTrotBounds>(world: &mut W, player: Player
         let normal = world.floor_normal(player);
         let yaw = yaw_of_xz_vector(&normal)
             .expect("talon trot: the slide's floor normal has no horizontal part");
-        world.align_to_floor(player);
+        world.align_to_floor(player, true);
         let pitch = world.player(player).pitch.ideal();
         let speed = remap_clamped(pitch, 20.0, 60.0, 550.0, 700.0);
         let block = world.player_mut(player);
@@ -535,7 +536,7 @@ pub fn talon_trot_slide_hook<W: TalonTrotBounds>(script: StateScript) -> Option<
 
 /// The slide's interrupt hook: the table's entry is the shared answer (`func_80099B94`).
 pub fn talon_trot_slide_interrupt<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot) {
-    world.answer_interrupt(player);
+    <W as AttackServices>::answer_interrupt(world, player);
 }
 
 // ---------------------------------------------------------------- the fall (0x71)
@@ -600,7 +601,7 @@ pub fn talon_trot_fall_hook<W: TalonTrotBounds>(script: StateScript) -> Option<S
 
 /// The fall's interrupt hook: the table's entry is the shared answer (`func_80099B94`).
 pub fn talon_trot_fall_interrupt<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot) {
-    world.answer_interrupt(player);
+    <W as AttackServices>::answer_interrupt(world, player);
 }
 
 // ---------------------------------------------------------- shared by the air states
@@ -654,7 +655,7 @@ fn update_landing<W: TalonTrotBounds>(
             }
         }
         1 => {
-            world.align_to_floor(player);
+            world.align_to_floor(player, true);
             if world.is_stable(player) {
                 world.refresh_footsteps(player);
                 let block = world.player_mut(player);
@@ -670,7 +671,7 @@ fn update_landing<W: TalonTrotBounds>(
         }
         2 | 3 => {
             slide_if_fast(world, player);
-            world.align_to_floor(player);
+            world.align_to_floor(player, true);
             let block = world.player_mut(player);
             let controller = block.animation.controller_mut();
             if controller.is_stopped() {
@@ -684,7 +685,7 @@ fn update_landing<W: TalonTrotBounds>(
         }
         4 => {
             slide_if_fast(world, player);
-            world.align_to_floor(player);
+            world.align_to_floor(player, true);
             if world.player(player).animation.controller().is_stopped() {
                 return PlayerStateId::TALON_TROT_IDLE;
             }

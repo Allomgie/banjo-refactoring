@@ -69,7 +69,8 @@ fn rest_enter_enters_the_rest_pose_before_the_idle_loop() {
     });
     world.me().animation.controller_mut().set_animation_index(7);
     talon_trot_rest_enter(&mut world, ME);
-    assert_eq!(world.seen("enter_rest_pose"), 7);
+    // the shared rest pose runs for real: its modes are its last service call before the loop's write
+    assert_eq!(world.seen_last("set_modes"), 7);
 }
 
 #[test]

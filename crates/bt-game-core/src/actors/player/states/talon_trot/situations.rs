@@ -24,6 +24,10 @@ use super::{
     update_turbo_floor,
 };
 use crate::actors::player::input::conditions::shoes_mode_is;
+use crate::actors::player::states::beak_barge::AttackServices;
+use crate::actors::player::states::rest::{
+    enter_rest_pose, leave_rest, state_after_rest, update_rest,
+};
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, ShoesMode, StateHook,
     StateScript, TurnMode, YawUpdateMode,
@@ -57,17 +61,6 @@ pub trait TalonTrotSituations {
     fn drone_exit(&mut self, player: PlayerSlot);
     /// `_bsdrone_entrypoint_3`. The drone state's interrupt: the mode's, if it has one.
     fn drone_interrupt(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_14`. The end of a family's rest state.
-    fn leave_rest(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_16`. The start of a family's rest state: the animation of the control lock in
-    /// force, the modes, the stop, the turn to the lock's target.
-    fn enter_rest(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_18`. The start of a family's rest state without the animation.
-    fn enter_rest_pose(&mut self, player: PlayerSlot);
-    /// `_bsrest_entrypoint_20`. A frame of a family's rest state; `true` once no control lock is in force.
-    fn update_rest(&mut self, player: PlayerSlot) -> bool;
-    /// `_bsrest_entrypoint_13`. The state a rest ends in.
-    fn state_after_rest(&mut self, player: PlayerSlot) -> PlayerStateId;
     /// `_bareact_entrypoint_1`. Takes the hit reaction of the kind (the interrupt's first word).
     fn select_hit_reaction(&mut self, player: PlayerSlot, kind: i32);
     /// `_bareact_entrypoint_2`. The class of the hit reaction.
@@ -78,8 +71,6 @@ pub trait TalonTrotSituations {
     fn hit_reaction_horizontal_speed(&mut self, player: PlayerSlot) -> f32;
     /// `_bareact_entrypoint_5`. The gravity of the hit reaction.
     fn hit_reaction_gravity(&mut self, player: PlayerSlot) -> f32;
-    /// `func_8009C128`. Where the player is.
-    fn position(&mut self, player: PlayerSlot) -> Vec3;
     /// `func_800A32C4`. Where the last hit came from.
     fn hit_origin(&mut self, player: PlayerSlot) -> Vec3;
     /// `func_8009D89C`. The sound of the step cycle at a pitch.
@@ -112,7 +103,7 @@ pub fn play_trot_idle_loop<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot
     } else {
         (0x26, 1.2)
     };
-    let settings = *world.animation_settings();
+    let settings = world.animation_settings();
     world
         .player_mut(player)
         .animation
@@ -124,7 +115,7 @@ pub fn play_trot_idle_loop<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot
 /// The rest's exit (`bsbtrot_entrypoint_28`): the shared rest's end, then the session's.
 #[doc(alias = "bsbtrot_entrypoint_28")]
 pub fn talon_trot_rest_exit<W: TalonTrotSituationBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+    leave_rest(world, player);
     leave_talon_trot_session(world, player);
 }
 
@@ -133,7 +124,7 @@ pub fn talon_trot_rest_exit<W: TalonTrotSituationBounds>(world: &mut W, player: 
 #[doc(alias = "bsbtrot_entrypoint_29")]
 pub fn talon_trot_rest_enter<W: TalonTrotSituationBounds>(world: &mut W, player: PlayerSlot) {
     enter_talon_trot_session(world, player);
-    world.enter_rest_pose(player);
+    enter_rest_pose(world, player);
     play_trot_idle_loop(world, player);
     world.player_mut(player).set_model_facing(2);
 }
@@ -144,11 +135,11 @@ pub fn talon_trot_rest_enter<W: TalonTrotSituationBounds>(world: &mut W, player:
 pub fn talon_trot_rest_update<W: TalonTrotSituationBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
     update_turbo_floor(world, player);
-    world.align_to_floor(player);
+    world.align_to_floor(player, true);
     if trot_end_requested(&world.player(player).scratch) {
         next = PlayerStateId::TALON_TROT_END;
-    } else if world.update_rest(player) {
-        next = world.state_after_rest(player);
+    } else if update_rest(world, player) {
+        next = state_after_rest(world, player);
     }
     world.set_state(player, next);
 }
@@ -179,7 +170,7 @@ pub fn talon_trot_knocked_enter<W: TalonTrotSituationBounds>(world: &mut W, play
     enter_talon_trot_session(world, player);
     let kind = world.player(player).interrupt.word(0);
     world.select_hit_reaction(player, kind);
-    let settings = *world.animation_settings();
+    let settings = world.animation_settings();
     world
         .player_mut(player)
         .animation
@@ -272,7 +263,7 @@ pub fn talon_trot_knocked_interrupt<W: TalonTrotSituationBounds>(
     world: &mut W,
     player: PlayerSlot,
 ) {
-    world.answer_interrupt(player);
+    <W as AttackServices>::answer_interrupt(world, player);
 }
 
 // ------------------------------------------------------------------ the drone (0x9A)
