@@ -40,6 +40,7 @@ use super::kazooie::hook_of;
 use super::walk::WalkServices;
 use crate::actors::player::state_machine::DroneRequest;
 use crate::actors::player::state_machine::form_data::{AnimationTable, StateAnimation};
+#[cfg(doc)]
 use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     ControlLock, FirstPersonMode, PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode,
@@ -364,7 +365,7 @@ pub fn rest_listening_exit<W: RestBounds>(world: &mut W, player: PlayerSlot) {
 /// The interrupt of the three states (`func_80099B94`, the entry of their tables).
 #[doc(alias = "func_80099B94")]
 pub fn rest_answer_interrupt<W: RestBounds>(world: &mut W, player: PlayerSlot) {
-    <W as StateAnswers>::answer_interrupt(world, player);
+    world.answer_interrupt(player);
 }
 
 /// The locked state's table (`D_80800910_bsrest`, `bsrest_entrypoint_4`): the hook of a script.

@@ -24,7 +24,6 @@ use super::{
     update_turbo_floor,
 };
 use crate::actors::player::input::conditions::shoes_mode_is;
-use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::rest::{
     enter_rest_pose, leave_rest, state_after_rest, update_rest,
 };
@@ -263,7 +262,7 @@ pub fn talon_trot_knocked_interrupt<W: TalonTrotSituationBounds>(
     world: &mut W,
     player: PlayerSlot,
 ) {
-    <W as StateAnswers>::answer_interrupt(world, player);
+    world.answer_interrupt(player);
 }
 
 // ------------------------------------------------------------------ the drone (0x9A)

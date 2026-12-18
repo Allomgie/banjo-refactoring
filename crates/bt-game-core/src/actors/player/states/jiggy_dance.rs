@@ -26,6 +26,7 @@
 //! - The held dance's exit and the second dance's exit are copies in a different order (the held one
 //!   cancels the signal first): two hooks.
 
+use super::answers::StateAnswers;
 use crate::actors::framework::ActorIndex;
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::player::appearance::animation::AnimationBounds;
@@ -83,7 +84,7 @@ const STAND_STATE: PlayerStateId = PlayerStateId(1);
 /// What the dances ask of other owners' code: one method per original callee that is not a block of the
 /// player (the verification adapter answers each by a stub at the callee's address). A narrow trait of this
 /// unit; the signal and the count are the collectibles' (wave 5, the unit's R-up).
-pub trait JiggyDanceServices {
+pub trait JiggyDanceServices: StateAnswers {
     /// `func_8009FFD8`. Sets the animation's, the yaw's, the turn's and the physics' mode at once.
     fn set_modes(
         &mut self,
@@ -95,10 +96,6 @@ pub trait JiggyDanceServices {
     );
     /// `bs_setState`. Asks for a state; `NONE` stays.
     fn set_state(&mut self, player: PlayerSlot, state: PlayerStateId);
-    /// `func_80099B94`. The answer most states give to an interrupt.
-    fn answer_interrupt(&mut self, player: PlayerSlot);
-    /// `func_80099AA8`. The interrupt hook of the states that take none now.
-    fn answer_interrupt_later(&mut self, player: PlayerSlot);
     /// `func_8009F308`. The yaw from the player to its camera's view.
     fn yaw_to_view(&mut self, player: PlayerSlot) -> f32;
     /// `D_8012762C`. The number of the world the player is in.

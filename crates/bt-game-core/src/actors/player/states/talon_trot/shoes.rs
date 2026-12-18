@@ -33,7 +33,6 @@ use crate::actors::player::input::conditions::shoes_mode_is;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::state_machine::drone::DroneRequest;
-use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId, ShoesMode,
     StateHook, StateScript, StateTraits, TurnMode, YawUpdateMode,
@@ -244,7 +243,7 @@ pub fn springy_step_jump_hook<W: TalonTrotShoesBounds>(
 
 /// The springy jump's interrupt hook: the table's entry is the shared answer (`func_80099B94`).
 pub fn springy_step_jump_interrupt<W: TalonTrotShoesBounds>(world: &mut W, player: PlayerSlot) {
-    <W as StateAnswers>::answer_interrupt(world, player);
+    world.answer_interrupt(player);
 }
 
 // ===================================================== the claw clamber jump

@@ -24,6 +24,7 @@
 //!   the port passes it: the two updates and the two exits are duplicates, one function each with both
 //!   aliases.
 
+use super::answers::StateAnswers;
 use crate::actors::player::appearance::animation::AnimationBounds;
 use crate::actors::player::movement::modes::goto::start_goto;
 use crate::actors::player::movement::physics::set_physics_mode;
@@ -95,7 +96,7 @@ const RECOIL_EXPRESSION: i32 = 1;
 /// What the split-up asks of other owners' code: one method per original callee that is not a block of the
 /// player (the verification adapter answers each by a stub at the callee's address). A narrow trait of this
 /// unit.
-pub trait SplitUpServices {
+pub trait SplitUpServices: StateAnswers {
     /// `func_8009FFD8`. Sets the animation's, the yaw's, the turn's and the physics' mode at once.
     fn set_modes(
         &mut self,
@@ -107,10 +108,6 @@ pub trait SplitUpServices {
     );
     /// `bs_setState`. Asks for a state; `NONE` stays.
     fn set_state(&mut self, player: PlayerSlot, state: PlayerStateId);
-    /// `func_80099B94`. The answer most states give to an interrupt.
-    fn answer_interrupt(&mut self, player: PlayerSlot);
-    /// `func_80099AA8`. The interrupt hook of the states that take none now.
-    fn answer_interrupt_later(&mut self, player: PlayerSlot);
     /// `func_800A3410`. Makes the player a transformation.
     fn set_transformation(&mut self, player: PlayerSlot, transformation: TransformationId);
     /// `func_80092778`. Loads the model of the player's transformation again.

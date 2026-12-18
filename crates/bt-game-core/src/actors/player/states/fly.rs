@@ -1221,12 +1221,12 @@ pub fn take_jiggy_dance_request<W: FlightBounds>(world: &mut W, player: PlayerSl
 
 /// F39. The default answer the state table names (`func_80099B94`).
 pub fn answer_interrupt_hook<W: FlightBounds>(world: &mut W, player: PlayerSlot) {
-    <W as StateAnswers>::answer_interrupt(world, player);
+    world.answer_interrupt(player);
 }
 
 /// F39. The deferring default answer the crash names (`func_80099AA8`).
 pub fn answer_interrupt_later_hook<W: FlightBounds>(world: &mut W, player: PlayerSlot) {
-    <W as StateAnswers>::answer_interrupt_later(world, player);
+    world.answer_interrupt_later(player);
 }
 
 // ------------------------------------------------------------ Banjo and Kazooie's hooks
@@ -1247,7 +1247,7 @@ pub fn flight_interrupt<W: FlightBounds>(world: &mut W, player: PlayerSlot) {
                 .set_reply(InterruptReply::ACCEPTED);
         }
     } else {
-        <W as StateAnswers>::answer_interrupt(world, player);
+        world.answer_interrupt(player);
     }
 }
 

@@ -270,8 +270,8 @@ pub(crate) fn names_the_four(
 
 // A11: StateAnswers impl
 impl crate::actors::player::states::answers::StateAnswers for TestWorld {
-    fn answer_interrupt(&mut self, _: PlayerSlot) {
-        unreachable!("StateAnswers")
+    fn answer_interrupt(&mut self, player: PlayerSlot) {
+        self.log(format!("answer_interrupt{:?}", (player,)));
     }
     fn answer_interrupt_later(&mut self, player: PlayerSlot) {
         self.log(format!("answer_interrupt_later{:?}", (player,)));
@@ -321,10 +321,6 @@ impl crate::actors::player::states::talk::TalkServices for TestWorld {
 
     fn set_state(&mut self, player: PlayerSlot, state: PlayerStateId) {
         self.log(format!("set_state{:?}", (player, state,)));
-    }
-
-    fn answer_interrupt(&mut self, player: PlayerSlot) {
-        self.log(format!("answer_interrupt{:?}", (player,)));
     }
 }
 
@@ -410,14 +406,6 @@ impl crate::actors::player::states::jiggy_dance::JiggyDanceServices for TestWorl
 
     fn set_state(&mut self, player: PlayerSlot, state: PlayerStateId) {
         self.log(format!("set_state{:?}", (player, state,)));
-    }
-
-    fn answer_interrupt(&mut self, player: PlayerSlot) {
-        self.log(format!("answer_interrupt{:?}", (player,)));
-    }
-
-    fn answer_interrupt_later(&mut self, player: PlayerSlot) {
-        self.log(format!("answer_interrupt_later{:?}", (player,)));
     }
 
     fn yaw_to_view(&mut self, player: PlayerSlot) -> f32 {
@@ -512,10 +500,6 @@ impl crate::actors::player::states::ride::RideServices for TestWorld {
         self.log(format!("set_state{:?}", (player, state,)));
     }
 
-    fn answer_interrupt(&mut self, player: PlayerSlot) {
-        self.log(format!("answer_interrupt{:?}", (player,)));
-    }
-
     fn find_vehicle(&mut self, actor_id: i32) -> Option<MarkerId> {
         self.log(format!("find_vehicle{:?}", (actor_id,)));
         (self.int("find_vehicle") != 0).then(|| MarkerId((self.int("find_vehicle") - 1) as u8))
@@ -578,14 +562,6 @@ impl crate::actors::player::states::split_up::SplitUpServices for TestWorld {
 
     fn set_state(&mut self, player: PlayerSlot, state: PlayerStateId) {
         self.log(format!("set_state{:?}", (player, state,)));
-    }
-
-    fn answer_interrupt(&mut self, player: PlayerSlot) {
-        self.log(format!("answer_interrupt{:?}", (player,)));
-    }
-
-    fn answer_interrupt_later(&mut self, player: PlayerSlot) {
-        self.log(format!("answer_interrupt_later{:?}", (player,)));
     }
 
     fn set_transformation(&mut self, player: PlayerSlot, transformation: TransformationId) {

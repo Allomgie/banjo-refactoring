@@ -24,7 +24,6 @@ use super::{
 };
 use crate::actors::player::input::Intent;
 use crate::actors::player::input::stick::StickZone;
-use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, ShoesMode, StateHook,
     StateScript, StateTraits, TurnMode, YawUpdateMode,
@@ -120,7 +119,7 @@ pub fn talon_trot_hook<W: TalonTrotBounds>(script: StateScript) -> Option<StateH
 
 /// The start's interrupt hook: the table's entry is the shared answer (`func_80099B94`).
 pub fn talon_trot_start_interrupt<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot) {
-    <W as StateAnswers>::answer_interrupt(world, player);
+    world.answer_interrupt(player);
 }
 
 // -------------------------------------------------------------- standing (0x15)
@@ -366,7 +365,7 @@ pub fn talon_trot_jump_hook<W: TalonTrotBounds>(script: StateScript) -> Option<S
 
 /// The jump's interrupt hook: the table's entry is the shared answer (`func_80099B94`).
 pub fn talon_trot_jump_interrupt<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot) {
-    <W as StateAnswers>::answer_interrupt(world, player);
+    world.answer_interrupt(player);
 }
 
 // ---------------------------------------------------------------- the end (0x17)
@@ -536,7 +535,7 @@ pub fn talon_trot_slide_hook<W: TalonTrotBounds>(script: StateScript) -> Option<
 
 /// The slide's interrupt hook: the table's entry is the shared answer (`func_80099B94`).
 pub fn talon_trot_slide_interrupt<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot) {
-    <W as StateAnswers>::answer_interrupt(world, player);
+    world.answer_interrupt(player);
 }
 
 // ---------------------------------------------------------------- the fall (0x71)
@@ -601,7 +600,7 @@ pub fn talon_trot_fall_hook<W: TalonTrotBounds>(script: StateScript) -> Option<S
 
 /// The fall's interrupt hook: the table's entry is the shared answer (`func_80099B94`).
 pub fn talon_trot_fall_interrupt<W: TalonTrotBounds>(world: &mut W, player: PlayerSlot) {
-    <W as StateAnswers>::answer_interrupt(world, player);
+    world.answer_interrupt(player);
 }
 
 // ---------------------------------------------------------- shared by the air states

@@ -14,6 +14,7 @@
 //!   (`func_800F1E6C` stores 0.0 then).
 //! - The exit (`bstalk_entrypoint_2`) is empty.
 
+use super::answers::StateAnswers;
 use crate::actors::player::appearance::animation::AnimationBounds;
 use crate::actors::player::movement::physics::set_physics_mode;
 use crate::actors::player::state_machine::StateScratch;
@@ -31,14 +32,12 @@ const STAND_STATE: PlayerStateId = PlayerStateId(1);
 
 /// What the talk asks of other owners' code: one method per original callee that is not a block of the
 /// player. A narrow trait of this unit.
-pub trait TalkServices {
+pub trait TalkServices: StateAnswers {
     /// `func_800A0110`. Plays the animation of the look the player's form has, over its duration (the
     /// original is called with the controller only, \[D\]).
     fn apply_look_animation(&mut self, player: PlayerSlot);
     /// `bs_setState`. Asks for a state; `NONE` stays.
     fn set_state(&mut self, player: PlayerSlot, state: PlayerStateId);
-    /// `func_80099B94`. The answer most states give to an interrupt.
-    fn answer_interrupt(&mut self, player: PlayerSlot);
 }
 
 /// The bound of the talk's state: the animation and the talk's services.

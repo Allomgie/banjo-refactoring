@@ -32,7 +32,6 @@ use super::kazooie::hook_of;
 use super::rest::{RestBounds, enter_rest, leave_rest, update_rest};
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::player::input::stick::StickZone;
-use crate::actors::player::states::answers::StateAnswers;
 #[cfg(doc)]
 use crate::actors::player::states::beak_barge::AttackServices;
 use crate::actors::player::{
@@ -121,7 +120,7 @@ pub fn carry_interrupt<W: CarryBounds>(world: &mut W, player: PlayerSlot) {
                     .set_reply(InterruptReply::IGNORED);
             }
         }
-        _ => <W as StateAnswers>::answer_interrupt(world, player),
+        _ => world.answer_interrupt(player),
     }
 }
 

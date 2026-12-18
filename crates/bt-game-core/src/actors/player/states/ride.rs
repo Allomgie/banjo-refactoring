@@ -31,6 +31,7 @@
 //! - The generic ride and the hand cart share an interrupt (`func_8011C`, `func_8066C`) and an exit
 //!   (`func_8016C`, `func_805B8`): duplicates, one function each with both aliases.
 
+use super::answers::StateAnswers;
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::player::abilities::egg_selection::EggOptions;
 use crate::actors::player::appearance::animation::AnimationBounds;
@@ -108,7 +109,7 @@ pub trait RideTablesWorld {
 /// What the rides ask of other owners' code: one method per original callee that is not a block of the
 /// player (the verification adapter answers each by a stub at the callee's address). A narrow trait of this
 /// unit; the two vehicle functions are wave 5's (the minigames).
-pub trait RideServices {
+pub trait RideServices: StateAnswers {
     /// `func_8009FFD8`. Sets the animation's, the yaw's, the turn's and the physics' mode at once.
     fn set_modes(
         &mut self,
@@ -120,8 +121,6 @@ pub trait RideServices {
     );
     /// `bs_setState`. Asks for a state; `NONE` stays.
     fn set_state(&mut self, player: PlayerSlot, state: PlayerStateId);
-    /// `func_80099B94`. The answer most states give to an interrupt.
-    fn answer_interrupt(&mut self, player: PlayerSlot);
     /// `_subaddiefind_entrypoint_2` and the read of the first word of the actor it finds: the marker of
     /// the first actor of an id (the last in the array), `None` for no actor.
     fn find_vehicle(&mut self, actor_id: i32) -> Option<MarkerId>;

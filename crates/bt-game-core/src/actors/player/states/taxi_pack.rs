@@ -559,9 +559,9 @@ pub fn taxi_hover_interrupt<W: TaxiPackBounds>(world: &mut W, player: PlayerSlot
             | 0x5B | 0x5C | 0x15 | 0x1C | 0x1D | 0x1E | 0x25 | 0x43,
         ) => {
             drop_off_here(world, player);
-            <W as StateAnswers>::answer_interrupt(world, player);
+            world.answer_interrupt(player);
         }
-        _ => <W as StateAnswers>::answer_interrupt(world, player),
+        _ => world.answer_interrupt(player),
     }
 }
 
@@ -1008,7 +1008,7 @@ fn taxi_ground_tail<W: TaxiPackBounds>(world: &mut W, player: PlayerSlot, next: 
     if world.in_water(player) {
         next = WATER;
     }
-    let state = <W as StateAnswers>::state_from_flags(world, player, next);
+    let state = world.state_from_flags(player, next);
     world.set_state(player, state);
 }
 
@@ -1181,7 +1181,7 @@ pub fn taxi_pick_up_interrupt<W: TaxiPackBounds>(world: &mut W, player: PlayerSl
                 return;
             }
             if world.player(player).scratch.words[1] == 0 {
-                <W as StateAnswers>::answer_interrupt(world, player);
+                world.answer_interrupt(player);
             }
         }
         InterruptId(0x15 | 0x1C | 0x1D | 0x1E | 0x25 | 0x43) => {
@@ -1207,7 +1207,7 @@ pub fn taxi_pick_up_interrupt<W: TaxiPackBounds>(world: &mut W, player: PlayerSl
             this.scratch.floats[0] = this.interrupt.value(0);
             this.state.set_reply(InterruptReply(2));
         }
-        _ => <W as StateAnswers>::answer_interrupt(world, player),
+        _ => world.answer_interrupt(player),
     }
 }
 

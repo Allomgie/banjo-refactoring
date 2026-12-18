@@ -63,7 +63,6 @@ use crate::actors::player::abilities::egg_selection::EggOptions;
 use crate::actors::player::appearance::animation::AnimationBounds;
 use crate::actors::player::effects::sounds::{SoundsBounds, play_voice_with_volume};
 use crate::actors::player::movement::MovementDataAccess;
-use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::beak_barge::AttackServices;
 use crate::actors::player::states::memory::StateMemory;
 use crate::actors::player::states::rest::{RestBounds, enter_rest, leave_rest, update_rest};
@@ -1590,7 +1589,7 @@ pub fn answer_first_person_interrupt<W: FirstPersonStatesBounds>(
             }
         }
         _ => {
-            <W as StateAnswers>::answer_interrupt(world, player);
+            world.answer_interrupt(player);
             return;
         }
     }
@@ -2528,7 +2527,7 @@ pub fn clockwork_interrupt<W: FirstPersonRestBounds>(world: &mut W, player: Play
                 let amount = world.player(player).interrupt.word(1);
                 world.give_owner_item_ammo(owner, item, amount);
             } else {
-                <W as StateAnswers>::answer_interrupt(world, player);
+                world.answer_interrupt(player);
             }
         }
         interrupts::UNLIMITED_AMMO => {
@@ -2538,7 +2537,7 @@ pub fn clockwork_interrupt<W: FirstPersonRestBounds>(world: &mut W, player: Play
                 world.give_owner_unlimited_ammo(owner, time);
             }
         }
-        _ => <W as StateAnswers>::answer_interrupt(world, player),
+        _ => world.answer_interrupt(player),
     }
 }
 
