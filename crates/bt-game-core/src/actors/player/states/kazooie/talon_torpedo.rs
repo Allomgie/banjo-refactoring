@@ -32,6 +32,8 @@ use crate::actors::player::appearance::face::BlinkSequence;
 use crate::actors::player::collision::CollisionMode;
 use crate::actors::player::movement::modes::goto::start_goto;
 use crate::actors::player::state_machine::answers::HitOrigin;
+use crate::actors::player::states::kazooie::KazooieServices;
+use crate::actors::player::states::rest::{RestBounds, enter_rest, leave_rest, update_rest};
 use crate::actors::player::{
     DuoState, FirstPersonMode, InterruptId, InterruptReply, PartyMode, PlayerAnimUpdateMode,
     PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId, StateHook, StateScript,
@@ -644,35 +646,46 @@ pub fn talon_torpedo_hook<W: TalonTorpedoBounds>(script: StateScript) -> StateHo
 
 /// The rest wrapper's exit (`func_80800D48_bskaztorpedo`).
 #[doc(alias = "func_80800D48_bskaztorpedo")]
-pub fn talon_torpedo_rest_exit<W: TalonTorpedoBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+pub fn talon_torpedo_rest_exit<W: TalonTorpedoBounds + RestBounds>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
+    leave_rest(world, player);
     leave_talon_torpedo_session(world, player);
 }
 
 /// The rest wrapper's enter (`func_80800D70_bskaztorpedo`).
 #[doc(alias = "func_80800D70_bskaztorpedo")]
-pub fn talon_torpedo_rest_enter<W: TalonTorpedoBounds>(world: &mut W, player: PlayerSlot) {
+pub fn talon_torpedo_rest_enter<W: TalonTorpedoBounds + RestBounds>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
     enter_talon_torpedo_session(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
     world.player_mut(player).physics.set_velocity(None);
 }
 
 /// The rest wrapper's update (`func_80800DA4_bskaztorpedo`): the swim when the rest is over.
 #[doc(alias = "func_80800DA4_bskaztorpedo")]
-pub fn talon_torpedo_rest_update<W: TalonTorpedoBounds>(world: &mut W, player: PlayerSlot) {
+pub fn talon_torpedo_rest_update<W: TalonTorpedoBounds + RestBounds>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
     let mut next = PlayerStateId::NONE;
-    if world.update_rest(player) {
+    if update_rest(world, player) {
         next = KAZOOIE_TORPEDO;
     }
     update_torpedo_block(world, player);
     track_banjo(world, player);
-    world.set_state(player, next);
+    <W as KazooieServices>::set_state(world, player, next);
 }
 
 /// The rest wrapper's state table (`D_80801750_bskaztorpedo`, `bskaztorpedo_entrypoint_2`).
 #[doc(alias = "bskaztorpedo_entrypoint_2")]
 #[must_use]
-pub fn talon_torpedo_rest_hook<W: TalonTorpedoBounds>(script: StateScript) -> StateHook<W> {
+pub fn talon_torpedo_rest_hook<W: TalonTorpedoBounds + RestBounds>(
+    script: StateScript,
+) -> StateHook<W> {
     hook_of(
         script,
         talon_torpedo_rest_exit::<W>,

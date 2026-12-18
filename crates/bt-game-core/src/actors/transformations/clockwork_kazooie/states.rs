@@ -35,6 +35,7 @@ use crate::actors::framework::messages::Message;
 use crate::actors::player::abilities::egg_selection::EggOptions;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::StateScratch;
+use crate::actors::player::states::rest::{RestBounds, enter_rest, leave_rest, update_rest};
 
 use crate::actors::player::state_machine::drone::DroneRequest;
 use crate::actors::player::{
@@ -42,7 +43,7 @@ use crate::actors::player::{
     PlayerPhysicsMode, PlayerSlot, PlayerStateId, PlayersState, StateHook, StateScript,
     StateTraits, StepTimerId, TurnMode, YawUpdateMode,
 };
-use crate::actors::transformations::detonator::states::DetonatorBounds;
+use crate::actors::transformations::detonator::states::{DetonatorBounds, DetonatorStates};
 use crate::world::manager::MapOptions;
 use bt_core::math::scalar::lerp;
 use bt_core::math::vec3::Vec3;
@@ -893,37 +894,37 @@ pub fn jump_hook<W: ClockworkBounds>(script: StateScript) -> Option<StateHook<W>
 
 /// The rest's exit (`func_80800D18_bsbabykaz`; `_bsrest_entrypoint_14()` gets the player).
 #[doc(alias = "func_80800D18_bsbabykaz")]
-pub fn rest_exit<W: ClockworkBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+pub fn rest_exit<W: ClockworkBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_clockwork_session(world, player);
 }
 
 /// The rest's enter (`func_80800D40_bsbabykaz`).
 #[doc(alias = "func_80800D40_bsbabykaz")]
-pub fn rest_enter<W: ClockworkBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_enter<W: ClockworkBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     enter_clockwork_session(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
 }
 
 /// The rest's update (`func_80800D68_bsbabykaz`): the idle when the rest is over, and the
 /// detonation when asked.
 #[doc(alias = "func_80800D68_bsbabykaz")]
-pub fn rest_update<W: ClockworkBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_update<W: ClockworkBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
-    if world.update_rest(player) {
+    if update_rest(world, player) {
         next = PlayerStateId::CLOCKWORK_IDLE;
     }
     update_clockwork_session(world, player);
     if world.player(player).egg_fuse.detonation() != 0 {
         next = PlayerStateId::CLOCKWORK_DETONATE;
     }
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The rest's row of the state table (`bsbabykaz_entrypoint_9`).
 #[doc(alias = "bsbabykaz_entrypoint_9")]
 #[doc(alias = "_bsbabykaz_entrypoint_9")]
-pub fn rest_hook<W: ClockworkBounds>(script: StateScript) -> Option<StateHook<W>> {
+pub fn rest_hook<W: ClockworkBounds + RestBounds>(script: StateScript) -> Option<StateHook<W>> {
     row(
         script,
         rest_exit,

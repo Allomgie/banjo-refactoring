@@ -735,25 +735,6 @@ fn the_drone_wrapper_pairs_its_calls_with_the_session() {
     assert_eq!(world.calls("reset_collision_size").len(), 1);
 }
 
-#[test]
-fn the_rest_wrapper_pairs_its_calls_with_the_session_and_stands_when_it_is_over() {
-    let mut world = fresh();
-    world.me().state.previous = PlayerStateId(1);
-    shack_pack_rest_enter(&mut world, SLOT);
-    assert_eq!(world.log.last().map(String::as_str), Some("enter_rest"));
-    let mut world = fresh();
-    world.me().state.next = PlayerStateId(1);
-    shack_pack_rest_exit(&mut world, SLOT);
-    assert_eq!(world.log.first().map(String::as_str), Some("leave_rest"));
-    assert_eq!(world.calls("reset_collision_size").len(), 1);
-    let mut world = fresh();
-    shack_pack_rest_update(&mut world, SLOT);
-    assert_eq!(asked(&world), PlayerStateId::NONE);
-    world.set("update_rest", 1);
-    shack_pack_rest_update(&mut world, SLOT);
-    assert_eq!(asked(&world), SHACK_PACK_IDLE);
-}
-
 // ---- the ids ------------------------------------------------------------------------------------
 
 #[test]

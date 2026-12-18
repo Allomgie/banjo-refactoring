@@ -50,6 +50,8 @@ pub mod wing_whack;
 
 #[cfg(test)]
 mod hook_tests;
+#[cfg(test)]
+pub(crate) mod rest_stubs;
 
 use super::solo_tables::SoloStateTablesWorld;
 use crate::actors::player::appearance::face::BlinkSequence;

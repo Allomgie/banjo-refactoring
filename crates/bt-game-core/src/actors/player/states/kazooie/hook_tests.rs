@@ -1687,3 +1687,5 @@ fn the_paddle_bubble_flies_up_from_the_point() {
     assert_eq!(world.log[1], "velocity_box [0, 100, 0] [0, 100, 0]");
     assert_eq!(world.log[2], "start_emitter 1");
 }
+
+impl super::rest_stubs::UnreachableRestWorld for TestWorld {}

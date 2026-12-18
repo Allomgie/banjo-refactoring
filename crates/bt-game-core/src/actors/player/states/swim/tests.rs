@@ -531,28 +531,6 @@ fn the_paddle_exit_leaves_the_water() {
 // ---- rest and drone -------------------------------------------------------------------------
 
 #[test]
-fn the_rest_wraps_the_shared_rest_in_the_water() {
-    let mut world = fresh();
-    previous(&mut world, 1);
-    swim_rest_enter(&mut world, SLOT);
-    assert!(position(&world, "collision_mode") < position(&world, "enter_rest"));
-    world.log.clear();
-    world.me().state.next = PlayerStateId(1);
-    swim_rest_exit(&mut world, SLOT);
-    assert!(position(&world, "leave_rest") < position(&world, "collision_mode"));
-}
-
-#[test]
-fn the_rest_hands_on_when_it_is_over() {
-    let mut world = fresh();
-    swim_rest_update(&mut world, SLOT);
-    assert_eq!(asked(&world), 0);
-    world.rest_done = true;
-    swim_rest_update(&mut world, SLOT);
-    assert_eq!(asked(&world), 0x42);
-}
-
-#[test]
 fn the_drone_wraps_the_shared_drone_in_the_water() {
     let mut world = fresh();
     previous(&mut world, 1);

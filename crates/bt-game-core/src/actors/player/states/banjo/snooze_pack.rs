@@ -27,11 +27,13 @@
 //! - The state tables (`D_80800A40_bsbansnooze` to `D_80800AA8_bsbansnooze`) are the six getters
 //!   `snooze_pack_*_hook`; no stop point.
 
+use super::super::rest::{RestBounds, enter_rest, leave_rest, update_rest};
 use super::sack_pack::ids::{SLIDE, WATER};
 use super::shack_pack::{
     ShackSnoozeBounds, play_loop_smooth, play_once_smooth, set_modes, stand_still, stick_out,
 };
 use crate::actors::player::input::stick::StickZone;
+use crate::actors::player::states::kazooie::KazooieServices;
 use crate::actors::player::states::kazooie::{
     hook_of, kazooie_drone_interrupt, kazooie_interrupt, released,
 };
@@ -335,33 +337,41 @@ pub fn snooze_pack_drone_hook<W: SnoozePackBounds>(script: StateScript) -> State
 
 /// The rest wrapper's exit hook (`func_808006D0_bsbansnooze`): the rest's end, the session's end.
 #[doc(alias = "func_808006D0_bsbansnooze")]
-pub fn snooze_pack_rest_exit<W: ShackSnoozeBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+pub fn snooze_pack_rest_exit<W: ShackSnoozeBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_snooze_pack_session(world, player);
 }
 
 /// The rest wrapper's enter hook (`func_808006F8_bsbansnooze`): the session, the rest's start.
 #[doc(alias = "func_808006F8_bsbansnooze")]
-pub fn snooze_pack_rest_enter<W: ShackSnoozeBounds>(world: &mut W, player: PlayerSlot) {
+pub fn snooze_pack_rest_enter<W: ShackSnoozeBounds + RestBounds>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
     enter_snooze_pack_session(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
 }
 
 /// The rest wrapper's update hook (`func_80800720_bsbansnooze`): the sleep when the rest is over.
 #[doc(alias = "func_80800720_bsbansnooze")]
-pub fn snooze_pack_rest_update<W: ShackSnoozeBounds>(world: &mut W, player: PlayerSlot) {
-    let next = if world.update_rest(player) {
+pub fn snooze_pack_rest_update<W: ShackSnoozeBounds + RestBounds>(
+    world: &mut W,
+    player: PlayerSlot,
+) {
+    let next = if update_rest(world, player) {
         SNOOZE_PACK_SLEEP
     } else {
         PlayerStateId::NONE
     };
-    world.set_state(player, next);
+    <W as KazooieServices>::set_state(world, player, next);
 }
 
 /// The rest wrapper's table (`D_80800A98_bsbansnooze`, `bsbansnooze_entrypoint_4`).
 #[doc(alias = "bsbansnooze_entrypoint_4")]
 #[must_use]
-pub fn snooze_pack_rest_hook<W: SnoozePackBounds>(script: StateScript) -> StateHook<W> {
+pub fn snooze_pack_rest_hook<W: SnoozePackBounds + RestBounds>(
+    script: StateScript,
+) -> StateHook<W> {
     hook_of(
         script,
         snooze_pack_rest_exit::<W>,

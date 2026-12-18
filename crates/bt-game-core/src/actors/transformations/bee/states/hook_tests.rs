@@ -941,3 +941,5 @@ fn the_answer_hook_asks_for_the_default_answer_of_its_player() {
     answer_hook(&mut world, PlayerSlot(3));
     assert_eq!(world.answered, [PlayerSlot(3)]);
 }
+
+impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for TestWorld {}

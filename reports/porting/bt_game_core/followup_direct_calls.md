@@ -153,3 +153,92 @@ Everything merged by script (`merge_generic.py`, the pilot's merger extended wit
 ## Lints (before the last mutation round)
 
 `cargo fmt --check`, clippy `-D warnings` (workspace, all targets), `cargo doc --workspace --no-deps` with `-D warnings`, `lint_port.py` (928 files, 0 findings), `check_mapping.py tree|coverage` (0 problems), `spec_skeleton.py --check` on the four specs: clean in `banjo-refactoring`. `mips-runner`: fmt and clippy of my port_tests targets clean; `cargo doc` there has errors in files that are not mine (`runner/src/spec.rs:829`, `actors_framework_animation.rs`, `…autospawn_snapshot_store.rs`, and others) and was red before this stage.
+
+# Stage 3: (worker w3, W4_P03, author's go 2026-12-17)
+
+Brief: `claude-workspace/wave4/coord/4d/msg_fu-direct-calls-3.txt`. Twelve families now call `states::rest::{enter_rest, leave_rest, update_rest, state_after_rest}` directly instead of through a service method of their own trait. Their bounds take `RestBounds` where they call the helpers (no new trait); with `RestBounds` in a bound the names `answer_interrupt` and `set_state` of `AttackServices`, `KazooieServices` and `DetonatorStates` are ambiguous, so those calls are written `<W as AttackServices>::answer_interrupt(world, player)`, `<W as KazooieServices>::set_state(...)` and `DetonatorStates::set_state(...)`.
+
+### Per-family cost
+
+| family (file) | rest bodies | what the direct call needed |
+|---|---|---|
+| banjo/snooze_pack.rs | exit, enter, update | `+ RestBounds`; unit tests of the old wrapper removed |
+| banjo/shack_pack.rs | exit, enter, update | same; adapter loader reads the flags block |
+| banjo/sack_pack.rs | exit, enter, update | same; wrapper test renamed (`the_drone_wraps_its_callees_in_the_session`), rest part removed |
+| kazooie/idle.rs | exit, enter, update | `<W as KazooieServices>::set_state` |
+| kazooie/swim.rs | exit, enter, update | yaw b10 and a lock target (below) |
+| kazooie/talon_torpedo.rs | exit, enter, update | real position in the world (below) |
+| states/swim.rs | exit, enter, update | b10, lock target; two wrapper tests removed |
+| van/states.rs | exit, enter, update | `DetonatorStates::set_state`; real position |
+| bee/states/ground.rs, fly.rs | exit, enter, update each | real position and members; hook getters take `RestBounds` |
+| mumbo/states/swim.rs | exit, enter, update | `DetonatorStates` import |
+| clockwork_kazooie/states.rs | exit, enter, update | real control lock in enter/update |
+
+Not done in this stage (agreed with the coordinator): `transformations/golden_goliath.rs` (its adapter world is the T-Rex adapter's `TrexWorld`) goes to W4_P04's stage 2b together with trex; the callers of `KazooieServices::{enter_rest, leave_rest, update_rest, state_after_rest}` in `states/wading_boots.rs` and `states/kazooie/wading_boots.rs` are deferred to stage 2b as well, so `kazooie.rs` keeps those four methods until then.
+
+### Crate edits
+
+- New test-only `kazooie/rest_stubs.rs` (`#[cfg(test)]`): marker `UnreachableRestWorld` with blanket impls of `AttackServices`, `WalkServices`, `StateAnswers`, `RestServices` that are `unreachable!`; the test worlds of shack, sack, swim, kazooie hook tests and the bee hook tests implement the marker (their tests never reach a rest body).
+- Hook getters of the rest rows carry `+ RestBounds`.
+
+### Specs (merged by script)
+
+Twelve specs got the rest helper's un-stubbed code merged into the family's `rest_exit/enter/update` functions (overlays += bsrest/batimer; leaf callees stubbed): snooze_pack_states, shack_pack_states, sack_pack_spin, kazooie_still, kazooie_swim, kazooie_talon_torpedo_cruise, swim, bsvan, bsbeemain, bsbeefly, bsmumswim, bsbabykaz. Every merged function has `func_8009CC68` (control lock) with `returns = "u8"`.
+
+Narrowed domains and realisations (each merged function, by reason):
+
+- **Real pitch/roll ideal in the exits** (all twelve): the exit's spec stubbed `func_8009BF5C`/`baroll_setIdeal` as well as the merged code calling them for real; the stub wins and the candidate's member access diverged. The exit functions drop the stub (callees move to `allow`), the adapter sets the ideal on the member.
+- **Real position** (torpedo enter/update, van update, bee enter/update, fly enter/update): same for `func_8009C128`; the adapter returns `player.position` (`rest_position_is_real`).
+- **Real expression/stable** (bee/fly enter): `func_800A0CF4`, `player_isStable` dropped from the stubs, adapter acts on the members (`rest_members_are_real`).
+- **Real control lock** (clockwork enter/update): `func_8009CC68` moved to `allow`, the candidate reads `control_locks.top()`.
+- **b10** (flush-to-zero of subnormals, `docs/VERIFICATION.md`) on kazooie_swim, swim and torpedo enter/update: yaw ideal came out -0.0 against 0.0 for subnormal position/target values.
+- **Lock target always present** (kazooie_swim, swim, torpedo update; bee/fly update): `rest.rs` has an `expect` on the first-person lock target while the original ignores the stub's value; the stub `func_8009CC18` is narrowed to a non-zero value there. Finding for the author: this `expect` is a place where a random stub value panics the candidate.
+- **First-person mode** (`_bafpctrl_entrypoint_4`, `returns = "u8"` in the merged functions): `rest.rs` compares the answer as `FirstPersonMode(u8)`; with the source spec's i32 stub a random value whose low byte is 3 took the other branch. Narrowed to u8. The bee specs name the callee `bafpctrl:bafpctrl_entrypoint_4` (overlay-qualified).
+- **Camera word**: the stub answer of `func_800A4CA8` is a full word; the world keeps it in a thread-local (`CAMERA_WORD`) and hands it back as the argument of the camera calls (the `CameraRef` token is a u8).
+
+### Shared-file edits
+
+- `port_tests/src/lib.rs`: `pub mod actors_player_states_kazooie_world_rest;`.
+- `actors_player_states_kazooie_world.rs`: `pub fn ask_out`, field `real_position` (default false). New `actors_player_states_kazooie_world_rest.rs` (inherent `rest_*` helpers for `KzWorld`) plus the shared text `actors_transformations_rest_services.inc` (the four service impls for `RestWorld`), included by the kazooie world and by the van, bee, mumbo and clockwork adapters (each in a `mod rest_services`).
+- shack/sack adapters: the flags block (0x80) is loaded and stored when the object is the `KzFlags` struct.
+- torpedo adapter: `world.real_position = true`.
+- Specs by the merge script (`scratch/tools_fu`, my copies of the N4 merge scripts, patched for qualified callees and empty stub lists).
+
+### Oracle runs
+
+28 oracle tickets (w3-o0001 .. w3-o0028; the failing ones were fixes of the adapter or of the merged specs, none a defect of a port). Final state, all green on the final specs: snooze, shack, sack, kazooie (idle/still), kazooie_swim, torpedo, swim, mumbo_states (o0026); van (o0021); bee states (o0024); clockwork (o0025); mumbo swim (o0028). Finding on the way: the mumbo swim rest functions are covered by `actors_transformations_mumbo_swim` (which uses the mumbo_states candidate), not by `actors_transformations_mumbo_states`; the first mutation round showed it (10 mumbo survivors against the wrong target), the spec then needed b10 on enter/update and the lock target always present like the other swims. Unit tests: `cargo test -p bt_game_core --lib actors::` 2509 passed.
+
+### Mutation
+
+Job file `w3/scripts/mutants.toml` (generated by `scratch/gen_mutants_s3.py`, frozen, appended only): per family the three rest bodies (statement deletions, swaps of adjacent statements, inverted/skipped/never `update_rest`, the hand-on state replaced by none) plus appended fixes. Final round on one unchanged tree (every ticket: source hash of the result = source hash of the final tree: yes), tickets w3-0004 .. w3-0007:
+
+| ticket | families | mutants | caught | other |
+|---|---|---|---|---|
+| w3-0004 | snooze, shack, sack, kazooie idle | 49 | 45 | 4 build-error (the `};` deletion and swap in snooze/shack `rest_update`; compiling copies `-c-set-state-removed`, `-c-branches-swapped` are in the same ticket and caught) |
+| w3-0005 | kazooie swim, torpedo, swim | 38 | 37 | 1 survivor: `torp-talon_torpedo_rest_enter-swap1` |
+| w3-0006 | van, bee ground, bee fly, clockwork | 54 | 51 | 3 survivors: `beeg-rest_enter-swap0`, `beeg-rest_exit-swap0`, `beef-fly_rest_enter-swap3` |
+| w3-0007 | mumbo (against the right test) + the equivalents | 14 | 10 | 4 expected-equivalent |
+
+The four survivors are equivalent mutants (swaps of independent statements) and run again as `-eq` copies with `expect = "equivalent"` and the reason in the job file: `enter_rest` reads no velocity (it writes the same value the wrapper writes), `enter_bee_session`/`leave_bee_session` write members only and make no call while `enter_rest`/`leave_rest` act through stubs and the look flag (leave: both set the ideals to 0), `set_gravity`/`set_velocity` write different members. The ten `mumbo-*` mutants of the first round ran against the wrong test (`mumbo-oracle`, mumbo_states) and survived there; they are not part of the final round and are replaced by `mumbo2-*` against `actors_transformations_mumbo_swim` (all caught).
+
+### Domain corrections of the merged specs (table)
+
+Every merged spec: `func_8009CC68` has `returns = "u8"`, the callee `_bafpctrl_entrypoint_4` has `returns = "u8"` (see below).
+
+| spec | functions | narrowed / made real | why |
+|---|---|---|---|
+| all twelve | `*rest_exit` | `func_8009BF5C` / `baroll_setIdeal` stubs dropped (callees in `allow`), adapter sets pitch/roll ideal on the member | the exit's own allow list had them real, the merged stub shadowed the real use and the candidate's member access diverged |
+| kazooie_swim, swim, kazooie_talon_torpedo_cruise, bsmumswim | `rest_enter`, `rest_update` | b10 (flush-to-zero of subnormals) | the yaw ideal came out -0.0 on the original against 0.0 on the candidate for subnormal position/target values; the console flushes subnormals |
+| kazooie_swim, swim, kazooie_talon_torpedo_cruise, bsmumswim, bsbeemain, bsbeefly | `rest_update` | `func_8009CC18` (lock target) always present | `rest.rs` `expect`s a lock target for the first-person look (named panic "the first-person look has no lock target") while the original ignores the stub's value; with a random stub the candidate panics |
+| bsvan, bsbeemain, bsbeefly, kazooie_talon_torpedo_cruise | `rest_update` (bee, fly, torpedo also `rest_enter`) | `func_8009C128` (position) stub dropped, adapter returns the member | allow-and-stub overlap: the stub shadowed the real position |
+| bsbeemain, bsbeefly | `rest_enter` | `func_800A0CF4`, `player_isStable` stubs dropped, adapter acts on the members | same overlap |
+| bsbabykaz | `rest_enter`, `rest_update` | `func_8009CC68` moved to `allow`, candidate reads `control_locks.top()` | the control lock is also read for real by the clockwork session code |
+| bsvan, kazooie_still, bsbeemain, bsbeefly, bsmumswim, bsbabykaz | rest functions | `_bafpctrl_entrypoint_4` `returns = "u8"` | `rest.rs` compares `FirstPersonMode(u8)`; with the source spec's i32 a random value whose low byte is 3 took the other branch (call `_badrone_entrypoint_24` against `_badata_entrypoint_34`) |
+| bsmumswim | `rest_enter`, `rest_update` | b10 and lock target (rows above) | found because `actors_transformations_mumbo_swim`, not `mumbo_states`, covers these functions; the first mutation round exposed the missing coverage |
+
+### Adapter helpers
+
+- **Camera word as a thread-local** (`CAMERA_WORD` in `actors_transformations_rest_services.inc`): the stub of `func_800A4CA8` answers a full word (an address), but `CameraRef` is a one-byte token and the camera calls must hand the whole word back as argument. The value is not a field of the world because the shared text implements the traits for five different world structs (one per adapter; a field would have to be added to each, and the kazooie world is shared with other tests); the thread-local keeps the one text independent of the worlds' fields. Each oracle case runs on one thread, so no case sees another's word.
+- **KzFlags block**: the shack/sack adapters (shared adapter edit) load and store the flags block at 0x80 only for specs that declare an object of struct `KzFlags`; other specs are untouched.
+- **`rest_stubs.rs`** is `#[cfg(test)]` (`#[cfg(test)] pub(crate) mod rest_stubs;`); `check_mapping.py tree` has no finding for it.
+- **The `.inc` file**: `actors_transformations_rest_services.inc` is included by `include!` in five adapters. Turning it into a `macro_rules!` helper module of port_tests (the coordinator's wish) is not done: the impls are for a different world type in each adapter (orphan rule: a blanket impl for a marker trait is not allowed in port_tests), so a macro would be needed anyway, but the change touches port_tests sources and would have invalidated the finished final mutation round. Follow-up for the integration step.

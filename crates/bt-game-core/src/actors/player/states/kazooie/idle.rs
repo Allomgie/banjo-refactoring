@@ -29,6 +29,10 @@ use crate::actors::player::appearance::face::BlinkSequence;
 use crate::actors::player::input::Intent;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::DroneRequest;
+use crate::actors::player::states::kazooie::KazooieServices;
+use crate::actors::player::states::rest::{
+    RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
+};
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, ShoesMode, StateHook,
     StateScript, TurnMode, YawUpdateMode,
@@ -355,33 +359,33 @@ pub fn kazooie_drone_hook<W: KazooieBounds>(script: StateScript) -> StateHook<W>
 
 /// The rest state's exit hook (`func_808007DC_bskazstill`): the rest's end, then the common exit.
 #[doc(alias = "func_808007DC_bskazstill")]
-pub fn kazooie_rest_exit<W: KazooieBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+pub fn kazooie_rest_exit<W: KazooieBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_kazooie_state(world, player);
 }
 
 /// The rest state's enter hook (`func_80800804_bskazstill`): the common enter, then the rest's.
 #[doc(alias = "func_80800804_bskazstill")]
-pub fn kazooie_rest_enter<W: KazooieBounds>(world: &mut W, player: PlayerSlot) {
+pub fn kazooie_rest_enter<W: KazooieBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     super::enter_kazooie_state(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
 }
 
 /// The rest state's update hook (`func_8080082C_bskazstill`): once no control lock is in force the
 /// state the rest ends in.
 #[doc(alias = "func_8080082C_bskazstill")]
-pub fn kazooie_rest_update<W: KazooieBounds>(world: &mut W, player: PlayerSlot) {
+pub fn kazooie_rest_update<W: KazooieBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
-    if world.update_rest(player) {
-        next = world.state_after_rest(player);
+    if update_rest(world, player) {
+        next = state_after_rest(world, player);
     }
-    world.set_state(player, next);
+    <W as KazooieServices>::set_state(world, player, next);
 }
 
 /// The rest state's table (`D_808008D4_bskazstill`, `bskazstill_entrypoint_10`).
 #[doc(alias = "bskazstill_entrypoint_10")]
 #[must_use]
-pub fn kazooie_rest_hook<W: KazooieBounds>(script: StateScript) -> StateHook<W> {
+pub fn kazooie_rest_hook<W: KazooieBounds + RestBounds>(script: StateScript) -> StateHook<W> {
     hook_of(
         script,
         kazooie_rest_exit::<W>,

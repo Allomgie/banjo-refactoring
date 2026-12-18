@@ -830,3 +830,5 @@ impl super::ShackSnoozeServices for ShackWorld {
         self.float("next_unit")
     }
 }
+
+impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for ShackWorld {}

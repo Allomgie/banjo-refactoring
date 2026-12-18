@@ -31,11 +31,13 @@ use crate::actors::player::state_machine::drone::DroneRequest;
 use crate::actors::player::states::kazooie::swim::{
     KazooieSwimServices, begin_entry, entry_exit, entry_step, set_paddle_speed,
 };
+use crate::actors::player::states::rest::{RestBounds, enter_rest, leave_rest, update_rest};
 use crate::actors::player::states::swim::{BreathBubbleBounds, spawn_breath_bubble};
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, StateHook, StateScript,
     StateTraits, TurnMode, YawUpdateMode,
 };
+use crate::actors::transformations::detonator::states::DetonatorStates;
 use bt_input::mapping::ControllerButton;
 use bt_render::animation::controller::PlaybackType;
 
@@ -279,26 +281,26 @@ pub fn paddle_exit<W: MumboSwimBounds>(world: &mut W, player: PlayerSlot) {
 
 /// The rest's exit (`func_808009D4_bsmumswim`): the rest's end, then the water's exit.
 #[doc(alias = "func_808009D4_bsmumswim")]
-pub fn rest_exit<W: MumboSwimBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+pub fn rest_exit<W: MumboSwimBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_water(world, player);
 }
 
 /// The rest's enter (`func_808009FC_bsmumswim`): the water, then the rest's start.
 #[doc(alias = "func_808009FC_bsmumswim")]
-pub fn rest_enter<W: MumboSwimBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_enter<W: MumboSwimBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     enter_water(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
 }
 
 /// The rest's update (`func_80800A24_bsmumswim`): Mumbo's swim idle when the rest is over.
 #[doc(alias = "func_80800A24_bsmumswim")]
-pub fn rest_update<W: MumboSwimBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_update<W: MumboSwimBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
-    if world.update_rest(player) {
+    if update_rest(world, player) {
         next = PlayerStateId::MUMBO_SWIM_IDLE;
     }
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The drone's enter (`func_80800A70_bsmumswim`): the water, then the drone's enter.
@@ -368,7 +370,7 @@ pub fn paddle_hook<W: MumboSwimBounds>(script: StateScript) -> Option<StateHook<
 /// The rest's row of the state table (`D_80800B60_bsmumswim`, `bsmumswim_entrypoint_6`).
 #[doc(alias = "bsmumswim_entrypoint_6")]
 #[doc(alias = "_bsmumswim_entrypoint_6")]
-pub fn rest_hook<W: MumboSwimBounds>(script: StateScript) -> Option<StateHook<W>> {
+pub fn rest_hook<W: MumboSwimBounds + RestBounds>(script: StateScript) -> Option<StateHook<W>> {
     row(script, rest_exit, rest_enter, rest_update, mumbo_interrupt)
 }
 

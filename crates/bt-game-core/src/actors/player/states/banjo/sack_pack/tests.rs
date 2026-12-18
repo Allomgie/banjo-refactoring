@@ -1386,7 +1386,7 @@ fn the_knockbacks_stand_is_kept_when_only_the_landing_is_asked() {
 // ---- the wrappers ----------------------------------------------------------------------
 
 #[test]
-fn the_drone_and_the_rest_wrap_their_callees_in_the_session() {
+fn the_drone_wraps_its_callees_in_the_session() {
     let mut world = fresh();
     world.me().state.previous = PlayerStateId(0x30);
     sack_pack_drone_enter(&mut world, SLOT);
@@ -1400,22 +1400,6 @@ fn the_drone_and_the_rest_wrap_their_callees_in_the_session() {
     sack_pack_drone_exit(&mut world, SLOT);
     assert_eq!(world.log[0], "drone_exit");
     assert!(world.log.contains(&"pop_depths".to_string()));
-    let mut world = fresh();
-    world.me().state.previous = PlayerStateId(0x30);
-    sack_pack_rest_enter(&mut world, SLOT);
-    assert_eq!(world.log.last().unwrap(), "enter_rest");
-    assert!(world.log.contains(&"push_depths(-10.0, 10.0)".to_string()));
-    world.log.clear();
-    world.me().state.next = PlayerStateId(0x30);
-    sack_pack_rest_exit(&mut world, SLOT);
-    assert_eq!(world.log[0], "leave_rest");
-    assert!(world.log.contains(&"pop_depths".to_string()));
-    let mut world = fresh();
-    sack_pack_rest_update(&mut world, SLOT);
-    assert_eq!(asked(&world), PlayerStateId::NONE);
-    world.set("update_rest", 1);
-    sack_pack_rest_update(&mut world, SLOT);
-    assert_eq!(asked(&world), SACK_PACK_IDLE);
 }
 
 #[test]

@@ -776,3 +776,5 @@ impl super::SackPackServices for SackWorld {
         self.log(format!("enable_intent{:?}", (intent, on,)));
     }
 }
+
+impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for SackWorld {}

@@ -23,6 +23,9 @@ use crate::actors::player::abilities::egg_selection::EggOptions;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::movement::physics::reset_gravity;
 use crate::actors::player::state_machine::drone::DroneRequest;
+use crate::actors::player::states::rest::{
+    RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
+};
 use crate::actors::player::{
     DroneMode, InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode,
     PlayerSlot, PlayerStateId, StateHook, StateScript, StepTimerId, TurnMode, YawUpdateMode,
@@ -762,34 +765,34 @@ pub fn die_hook<W: BeeBounds>(script: StateScript) -> Option<StateHook<W>> {
 
 /// The rest's enter (`func_80801080_bsbeemain`): the session, then the rest's start.
 #[doc(alias = "func_80801080_bsbeemain")]
-pub fn rest_enter<W: BeeBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_enter<W: BeeBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     enter_bee_session(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
 }
 
 /// The rest's update (`func_808010A8_bsbeemain`): the session; when the rest is over, the state
 /// it hands on to.
 #[doc(alias = "func_808010A8_bsbeemain")]
-pub fn rest_update<W: BeeBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_update<W: BeeBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
     update_bee_session(world, player);
-    if world.update_rest(player) {
-        next = world.state_after_rest(player);
+    if update_rest(world, player) {
+        next = state_after_rest(world, player);
     }
     set_state(world, player, next);
 }
 
 /// The rest's exit (`func_808010F4_bsbeemain`): the rest's end, then the session's.
 #[doc(alias = "func_808010F4_bsbeemain")]
-pub fn rest_exit<W: BeeBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+pub fn rest_exit<W: BeeBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_bee_session(world, player);
 }
 
 /// The rest's row of the state table (`bsbeemain_entrypoint_10`).
 #[doc(alias = "bsbeemain_entrypoint_10")]
 #[doc(alias = "_bsbeemain_entrypoint_10")]
-pub fn rest_hook<W: BeeBounds>(script: StateScript) -> Option<StateHook<W>> {
+pub fn rest_hook<W: BeeBounds + RestBounds>(script: StateScript) -> Option<StateHook<W>> {
     row(script, rest_exit, rest_enter, rest_update, answer_hook)
 }
 

@@ -42,10 +42,12 @@
 
 use crate::actors::player::collision::CollisionMode;
 use crate::actors::player::input::stick::StickZone;
+use crate::actors::player::states::kazooie::KazooieServices;
 use crate::actors::player::states::kazooie::die::{KazooieMovesBounds, KazooieMovesServices};
 use crate::actors::player::states::kazooie::{
     hook_of, kazooie_drone_interrupt, kazooie_interrupt, pressed, released,
 };
+use crate::actors::player::states::rest::{RestBounds, enter_rest, leave_rest, update_rest};
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerIntentId, PlayerPhysicsMode, PlayerSlot, PlayerStateId,
     PlayersState, StateClass, StateHook, StateScript, StepTimerId, TurnMode, YawUpdateMode,
@@ -1034,33 +1036,33 @@ pub fn sack_pack_drone_hook<W: SackPackBounds>(script: StateScript) -> StateHook
 
 /// The rest wrapper's exit hook (`func_808015E4_bsbansack`): the rest's end, the session's end.
 #[doc(alias = "func_808015E4_bsbansack")]
-pub fn sack_pack_rest_exit<W: SackPackBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+pub fn sack_pack_rest_exit<W: SackPackBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_sack_pack_session(world, player);
 }
 
 /// The rest wrapper's enter hook (`func_8080160C_bsbansack`): the session, the rest's enter.
 #[doc(alias = "func_8080160C_bsbansack")]
-pub fn sack_pack_rest_enter<W: SackPackBounds>(world: &mut W, player: PlayerSlot) {
+pub fn sack_pack_rest_enter<W: SackPackBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     enter_sack_pack_session(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
 }
 
 /// The rest wrapper's update hook (`func_80801634_bsbansack`): the stand once the rest's update
 /// says so.
 #[doc(alias = "func_80801634_bsbansack")]
-pub fn sack_pack_rest_update<W: SackPackBounds>(world: &mut W, player: PlayerSlot) {
+pub fn sack_pack_rest_update<W: SackPackBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
-    if world.update_rest(player) {
+    if update_rest(world, player) {
         next = SACK_PACK_IDLE;
     }
-    world.set_state(player, next);
+    <W as KazooieServices>::set_state(world, player, next);
 }
 
 /// The rest wrapper's table (`D_80801E80_bsbansack`, `bsbansack_entrypoint_7`).
 #[doc(alias = "bsbansack_entrypoint_7")]
 #[must_use]
-pub fn sack_pack_rest_hook<W: SackPackBounds>(script: StateScript) -> StateHook<W> {
+pub fn sack_pack_rest_hook<W: SackPackBounds + RestBounds>(script: StateScript) -> StateHook<W> {
     hook_of(
         script,
         sack_pack_rest_exit::<W>,

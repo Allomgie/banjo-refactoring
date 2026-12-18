@@ -46,6 +46,9 @@ use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::state_machine::drone::DroneRequest;
 use crate::actors::player::states::memory::StateMemory;
+use crate::actors::player::states::rest::{
+    RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
+};
 use crate::actors::player::{
     InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot,
     PlayerStateId, StateClass, StateHook, StateScript, StepTimerId, TurnMode, YawUpdateMode,
@@ -1139,32 +1142,32 @@ pub fn bounce_hook<W: VanBounds>(script: StateScript) -> Option<StateHook<W>> {
 
 /// The rest's exit (`func_8080130C_bsvan`).
 #[doc(alias = "func_8080130C_bsvan")]
-pub fn rest_exit<W: VanBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+pub fn rest_exit<W: VanBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_van_session(world, player);
 }
 
 /// The rest's enter (`func_80801334_bsvan`).
 #[doc(alias = "func_80801334_bsvan")]
-pub fn rest_enter<W: VanBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_enter<W: VanBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     enter_van_session(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
 }
 
 /// The rest's update (`func_8080135C_bsvan`; declared `s32` without a `return`: nothing).
 #[doc(alias = "func_8080135C_bsvan")]
-pub fn rest_update<W: VanBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_update<W: VanBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
-    if world.update_rest(player) {
-        next = world.state_after_rest(player);
+    if update_rest(world, player) {
+        next = state_after_rest(world, player);
     }
     update_van_session(world, player);
-    world.set_state(player, next);
+    DetonatorStates::set_state(world, player, next);
 }
 
 /// The rest's row of the state table (`bsvan_entrypoint_13`).
 #[doc(alias = "bsvan_entrypoint_13")]
-pub fn rest_hook<W: VanBounds>(script: StateScript) -> Option<StateHook<W>> {
+pub fn rest_hook<W: VanBounds + RestBounds>(script: StateScript) -> Option<StateHook<W>> {
     row(script, rest_exit, rest_enter, rest_update, van_interrupt)
 }
 

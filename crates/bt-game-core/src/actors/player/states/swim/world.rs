@@ -475,3 +475,5 @@ impl SwimTablesWorld for SwimWorld {
         TreadAnimations(self.table)
     }
 }
+
+impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for SwimWorld {}

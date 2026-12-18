@@ -37,6 +37,9 @@ use super::swim_underwater::ids::{DIVE_PLUNGE, OUT_OF_WATER};
 use crate::actors::player::input::Intent;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::{DroneRequest, state_has};
+use crate::actors::player::states::rest::{
+    RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
+};
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId, StateHook,
     StateScript, StateTraits, TurnMode, YawUpdateMode,
@@ -456,24 +459,24 @@ pub fn paddle_exit<W: SwimBounds>(world: &mut W, player: PlayerSlot) {
 
 /// The rest's exit (`func_80800A24_bsswim`): the rest's end, then the water's exit.
 #[doc(alias = "func_80800A24_bsswim")]
-pub fn swim_rest_exit<W: SwimBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+pub fn swim_rest_exit<W: SwimBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_water(world, player);
 }
 
 /// The rest's enter (`func_80800A4C_bsswim`): the water, then the rest's start.
 #[doc(alias = "func_80800A4C_bsswim")]
-pub fn swim_rest_enter<W: SwimBounds>(world: &mut W, player: PlayerSlot) {
+pub fn swim_rest_enter<W: SwimBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     enter_water(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
 }
 
 /// The rest's update (`func_80800A74_bsswim`): the state the rest hands on to when it is over.
 #[doc(alias = "func_80800A74_bsswim")]
-pub fn swim_rest_update<W: SwimBounds>(world: &mut W, player: PlayerSlot) {
+pub fn swim_rest_update<W: SwimBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
-    if world.update_rest(player) {
-        next = world.state_after_rest(player);
+    if update_rest(world, player) {
+        next = state_after_rest(world, player);
     }
     KazooieServices::set_state(world, player, next);
 }
@@ -552,7 +555,7 @@ pub fn paddle_hook<W: SwimBounds>(script: StateScript) -> StateHook<W> {
 #[doc(alias = "bsswim_entrypoint_2")]
 #[doc(alias = "_bsswim_entrypoint_2")]
 #[must_use]
-pub fn swim_rest_hook<W: SwimBounds>(script: StateScript) -> StateHook<W> {
+pub fn swim_rest_hook<W: SwimBounds + RestBounds>(script: StateScript) -> StateHook<W> {
     hook_of(
         script,
         swim_rest_exit::<W>,

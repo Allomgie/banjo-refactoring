@@ -26,6 +26,7 @@ use crate::actors::player::movement::flight::{
 };
 use crate::actors::player::movement::physics::{reset_gravity, reset_terminal_velocity};
 use crate::actors::player::state_machine::state_has;
+use crate::actors::player::states::rest::{RestBounds, enter_rest, leave_rest, update_rest};
 use crate::actors::player::{
     InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot,
     PlayerStateId, StateHook, StateScript, StateTraits, TurnMode, YawUpdateMode,
@@ -513,10 +514,10 @@ pub fn fly_hook<W: BeeBounds>(script: StateScript) -> Option<StateHook<W>> {
 /// The rest's enter (`func_80800B54_bsbeefly`): the session, the flight's session, the rest's
 /// start, no gravity and no velocity.
 #[doc(alias = "func_80800B54_bsbeefly")]
-pub fn fly_rest_enter<W: BeeBounds>(world: &mut W, player: PlayerSlot) {
+pub fn fly_rest_enter<W: BeeBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     enter_bee_session(world, player);
     enter_bee_flight(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
     let physics = &mut world.player_mut(player).physics;
     physics.set_gravity(0.0);
     physics.set_velocity(None);
@@ -524,10 +525,10 @@ pub fn fly_rest_enter<W: BeeBounds>(world: &mut W, player: PlayerSlot) {
 
 /// The rest's update (`func_80800BA4_bsbeefly`): the session; the flight when the rest is over.
 #[doc(alias = "func_80800BA4_bsbeefly")]
-pub fn fly_rest_update<W: BeeBounds>(world: &mut W, player: PlayerSlot) {
+pub fn fly_rest_update<W: BeeBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
     update_bee_session(world, player);
-    if world.update_rest(player) {
+    if update_rest(world, player) {
         next = PlayerStateId::BEE_FLY;
     }
     set_state(world, player, next);
@@ -535,8 +536,8 @@ pub fn fly_rest_update<W: BeeBounds>(world: &mut W, player: PlayerSlot) {
 
 /// The rest's exit (`func_80800BE8_bsbeefly`): the rest's end, the flight's, the session's.
 #[doc(alias = "func_80800BE8_bsbeefly")]
-pub fn fly_rest_exit<W: BeeBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+pub fn fly_rest_exit<W: BeeBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_bee_flight(world, player);
     leave_bee_session(world, player);
 }
@@ -544,7 +545,7 @@ pub fn fly_rest_exit<W: BeeBounds>(world: &mut W, player: PlayerSlot) {
 /// The rest's row of the state table (`bsbeefly_entrypoint_2`).
 #[doc(alias = "bsbeefly_entrypoint_2")]
 #[doc(alias = "_bsbeefly_entrypoint_2")]
-pub fn fly_rest_hook<W: BeeBounds>(script: StateScript) -> Option<StateHook<W>> {
+pub fn fly_rest_hook<W: BeeBounds + RestBounds>(script: StateScript) -> Option<StateHook<W>> {
     row(
         script,
         fly_rest_exit,

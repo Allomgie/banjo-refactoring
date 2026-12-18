@@ -34,6 +34,9 @@ use crate::actors::player::input::Intent;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::lifecycle::common::height_above_water;
 use crate::actors::player::state_machine::DroneRequest;
+use crate::actors::player::states::rest::{
+    RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
+};
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, PlayersState, StateHook,
     StateScript, StateTraits, TurnMode, YawUpdateMode,
@@ -491,24 +494,24 @@ pub fn one_shot_update<W: KazooieSwimBounds>(world: &mut W, player: PlayerSlot) 
 
 /// The rest's exit (`func_808008EC_bskazpaddle`): the rest's end, then the water's exit.
 #[doc(alias = "func_808008EC_bskazpaddle")]
-pub fn rest_exit<W: KazooieSwimBounds>(world: &mut W, player: PlayerSlot) {
-    world.leave_rest(player);
+pub fn rest_exit<W: KazooieSwimBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
+    leave_rest(world, player);
     leave_water(world, player);
 }
 
 /// The rest's enter (`func_80800914_bskazpaddle`): the water, then the rest's start.
 #[doc(alias = "func_80800914_bskazpaddle")]
-pub fn rest_enter<W: KazooieSwimBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_enter<W: KazooieSwimBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     enter_water(world, player);
-    world.enter_rest(player);
+    enter_rest(world, player);
 }
 
 /// The rest's update (`func_8080093C_bskazpaddle`): the state the rest hands on to when it is over.
 #[doc(alias = "func_8080093C_bskazpaddle")]
-pub fn rest_update<W: KazooieSwimBounds>(world: &mut W, player: PlayerSlot) {
+pub fn rest_update<W: KazooieSwimBounds + RestBounds>(world: &mut W, player: PlayerSlot) {
     let mut next = PlayerStateId::NONE;
-    if world.update_rest(player) {
-        next = world.state_after_rest(player);
+    if update_rest(world, player) {
+        next = state_after_rest(world, player);
     }
     KazooieServices::set_state(world, player, next);
 }
@@ -609,7 +612,7 @@ pub fn one_shot_hook<W: KazooieSwimBounds>(script: StateScript) -> StateHook<W> 
 #[doc(alias = "bskazpaddle_entrypoint_4")]
 #[doc(alias = "_bskazpaddle_entrypoint_4")]
 #[must_use]
-pub fn rest_hook<W: KazooieSwimBounds>(script: StateScript) -> StateHook<W> {
+pub fn rest_hook<W: KazooieSwimBounds + RestBounds>(script: StateScript) -> StateHook<W> {
     hook_of(
         script,
         rest_exit::<W>,
