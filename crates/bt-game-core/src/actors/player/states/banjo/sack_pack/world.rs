@@ -218,11 +218,6 @@ impl crate::actors::player::states::kazooie::KazooieServices for SackWorld {
         self.log("refresh_footsteps".to_string());
     }
 
-    fn state_from_flags(&mut self, _player: PlayerSlot, state: PlayerStateId) -> PlayerStateId {
-        self.log(format!("state_from_flags{:?}", (state,)));
-        PlayerStateId(self.int("state_from_flags") as i32)
-    }
-
     fn set_modes(
         &mut self,
         _player: PlayerSlot,
@@ -240,11 +235,6 @@ impl crate::actors::player::states::kazooie::KazooieServices for SackWorld {
 
     fn set_state(&mut self, _player: PlayerSlot, state: PlayerStateId) {
         self.log(format!("set_state{:?}", (state,)));
-    }
-
-    fn drone_state(&mut self, _player: PlayerSlot, _request: DroneRequest<'_>) -> PlayerStateId {
-        self.log("drone_state".to_string());
-        PlayerStateId(self.int("drone_state") as i32)
     }
 
     fn yaw_to_view(&mut self, _player: PlayerSlot) -> f32 {
@@ -342,14 +332,6 @@ impl crate::actors::player::states::kazooie::KazooieServices for SackWorld {
         self.log("drone_interrupt".to_string());
     }
 
-    fn answer_interrupt(&mut self, _player: PlayerSlot) {
-        self.log("answer_interrupt".to_string());
-    }
-
-    fn answer_interrupt_carrying(&mut self, _player: PlayerSlot) {
-        self.log("answer_interrupt_carrying".to_string());
-    }
-
     fn start_blink_sequence(&mut self, _player: PlayerSlot, _sequence: BlinkSequence) {
         self.log("start_blink_sequence".to_string());
     }
@@ -423,10 +405,6 @@ impl crate::actors::player::states::kazooie::die::KazooieMovesServices for SackW
 
     fn answer_death_interrupt(&mut self, _player: PlayerSlot) {
         self.log("answer_death_interrupt".to_string());
-    }
-
-    fn answer_interrupt_later(&mut self, _player: PlayerSlot) {
-        self.log("answer_interrupt_later".to_string());
     }
 
     fn set_death_terminal_velocity(&mut self, _player: PlayerSlot) {
@@ -759,4 +737,22 @@ impl super::SackPackServices for SackWorld {
     }
 }
 
-impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for SackWorld {}
+impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for SackWorld {
+    fn state_from_flags(&mut self, _player: PlayerSlot, state: PlayerStateId) -> PlayerStateId {
+        self.log(format!("state_from_flags{:?}", (state,)));
+        PlayerStateId(self.int("state_from_flags") as i32)
+    }
+    fn drone_state(&mut self, _player: PlayerSlot, _request: DroneRequest<'_>) -> PlayerStateId {
+        self.log("drone_state".to_string());
+        PlayerStateId(self.int("drone_state") as i32)
+    }
+    fn answer_interrupt(&mut self, _player: PlayerSlot) {
+        self.log("answer_interrupt".to_string());
+    }
+    fn answer_interrupt_carrying(&mut self, _player: PlayerSlot) {
+        self.log("answer_interrupt_carrying".to_string());
+    }
+    fn answer_interrupt_later(&mut self, _player: PlayerSlot) {
+        self.log("answer_interrupt_later".to_string());
+    }
+}

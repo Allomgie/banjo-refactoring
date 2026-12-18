@@ -29,6 +29,7 @@ use super::kazooie::{
 use crate::actors::player::input::Intent;
 use crate::actors::player::movement::physics::set_physics_mode;
 use crate::actors::player::state_machine::DroneRequest;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     AbilityId, PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, StateHook,
     StateScript, StepTimerId, TurnMode, YawUpdateMode,
@@ -474,7 +475,7 @@ fn crouch_decision_tail<W: CrouchBounds>(world: &mut W, player: PlayerSlot, ride
     match rider {
         Rider::Pair => {
             if world.slip_requested(player) {
-                next = KazooieServices::drone_state(world, player, DroneRequest::Slide);
+                next = StateAnswers::drone_state(world, player, DroneRequest::Slide);
             }
             if KazooieServices::is_falling_far(world, player) {
                 next = ids::FALL;
@@ -489,7 +490,7 @@ fn crouch_decision_tail<W: CrouchBounds>(world: &mut W, player: PlayerSlot, ride
         }
         Rider::Kazooie => {
             if KazooieServices::sliding_on_steep(world, player) {
-                next = KazooieServices::drone_state(world, player, DroneRequest::Slide);
+                next = StateAnswers::drone_state(world, player, DroneRequest::Slide);
             }
             next = super::kazooie::crouch::kazooie_crouch_next_state(world, player, next);
             if next == ids::KAZOOIE_IDLE && !world.player(player).step_timers.is_zero(START_TIMER) {
@@ -517,7 +518,7 @@ pub fn crouch_exit<W: CrouchBounds>(_world: &mut W, _player: PlayerSlot) {}
 
 /// The interrupt entry of the pair's crouch row (`func_8009AB78`, 4c's).
 pub fn crouch_interrupt<W: CrouchBounds>(world: &mut W, player: PlayerSlot) {
-    KazooieServices::answer_interrupt_carrying(world, player);
+    StateAnswers::answer_interrupt_carrying(world, player);
 }
 
 /// The crouch's row of the state table (`D_80800990_bscrouch`): the exit, the enter, the update
@@ -564,7 +565,7 @@ pub fn crouch_next_state<W: CrouchBounds>(
     if released(world, player, ControllerButton::Z) {
         let mut next = ids::IDLE;
         if pressed(world, player, ControllerButton::B) {
-            next = world.attack_state(player, next);
+            next = CrouchServices::attack_state(world, player, next);
         }
         if pressed(world, player, ControllerButton::A) {
             next = world.jump_state(player);

@@ -9,11 +9,12 @@
 //!   original's `switch`es have no default, so any other phase does nothing. `set_crash_phase`
 //!   stores the phase first, then sets it up, so a phase it does not know is stored too.
 //! - The state table `D_808003D0_bscrashout` is a getter ([`crash_out_hook`]); its interrupt
-//!   entry is `func_80099AA8` ([`DieServices::answer_interrupt_later`]).
+//!   entry is `func_80099AA8` ([`StateAnswers::answer_interrupt_later`]).
 
-use super::die::{DieBounds, DieServices, announce_death, trigger_death};
+use super::die::{DieBounds, announce_death, trigger_death};
 use super::kazooie::hook_of;
 use crate::actors::player::input::RumbleRequest;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, StateHook, StateScratch,
     StateScript, StepTimerId, TurnMode, YawUpdateMode,
@@ -207,7 +208,7 @@ pub fn crash_out_hook<W: DieBounds>(script: StateScript) -> StateHook<W> {
         crash_out_exit::<W>,
         crash_out_enter::<W>,
         crash_out_update::<W>,
-        <W as DieServices>::answer_interrupt_later,
+        <W as StateAnswers>::answer_interrupt_later,
     )
 }
 
@@ -285,7 +286,7 @@ mod tests {
     fn the_hook_hands_out_its_four_functions() {
         type P = AttackProbe;
         let is = |got: StateHook<P>, expected: StateHook<P>| std::ptr::fn_addr_eq(got, expected);
-        let later: StateHook<P> = <P as DieServices>::answer_interrupt_later;
+        let later: StateHook<P> = <P as StateAnswers>::answer_interrupt_later;
         assert!(is(
             crash_out_hook::<P>(StateScript::Exit),
             crash_out_exit::<P>

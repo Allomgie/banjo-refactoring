@@ -32,6 +32,7 @@ use crate::actors::player::appearance::face::BlinkSequence;
 use crate::actors::player::collision::CollisionMode;
 use crate::actors::player::movement::modes::goto::start_goto;
 use crate::actors::player::state_machine::answers::HitOrigin;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::kazooie::KazooieServices;
 use crate::actors::player::states::rest::{RestBounds, enter_rest, leave_rest, update_rest};
 use crate::actors::player::{
@@ -831,7 +832,7 @@ pub fn talon_torpedo_return_hook<W: TalonTorpedoBounds>(script: StateScript) -> 
         talon_torpedo_return_exit::<W>,
         talon_torpedo_return_enter::<W>,
         talon_torpedo_return_update::<W>,
-        <W as super::die::KazooieMovesServices>::answer_interrupt_later,
+        <W as StateAnswers>::answer_interrupt_later,
     )
 }
 

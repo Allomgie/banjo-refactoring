@@ -16,6 +16,7 @@ use super::super::crouch::{CrouchBounds, Rider, enter_crouch, ids, update_crouch
 use super::hook_of;
 use super::{KazooieServices, pressed, released};
 use crate::actors::player::input::Intent;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{PlayerSlot, PlayerStateId, StateHook, StateScript};
 use bt_input::mapping::ControllerButton;
 
@@ -80,7 +81,7 @@ pub fn kazooie_crouch_next_state<W: CrouchBounds>(
 
 /// The interrupt entry of Kazooie's crouch row (`func_80099B94`, 4c's).
 pub fn kazooie_crouch_interrupt<W: CrouchBounds>(world: &mut W, player: PlayerSlot) {
-    KazooieServices::answer_interrupt(world, player);
+    StateAnswers::answer_interrupt(world, player);
 }
 
 /// Kazooie's crouch's row of the state table (`D_808007C0_bskazcrouch`): the exit, the enter, the

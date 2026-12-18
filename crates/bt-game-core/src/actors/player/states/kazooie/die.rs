@@ -19,6 +19,7 @@ use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::messages::Message;
 use crate::actors::player::input::RumbleRequest;
 use crate::actors::player::movement::physics::set_physics_mode;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, StateHook, StateScript,
     StateTraits, StepTimerId, TurnMode, YawUpdateMode,
@@ -35,7 +36,7 @@ use bt_render::particles::manager::EmitterId;
 /// stubs each at its address; plan `kazooie_moves` §9). A new narrow trait (note 12): the concrete
 /// world forwards each method to its owner's function. The player's own blocks, the roster and the
 /// state's scratch are used directly.
-pub trait KazooieMovesServices {
+pub trait KazooieMovesServices: StateAnswers {
     /// `_badust_entrypoint_5`. A puff of dust along a yaw at a speed, 2 above the position.
     fn puff_low(&mut self, player: PlayerSlot, yaw: f32, speed: f32);
     /// `_badust_entrypoint_9`. A puff behind the feet at the next of three places.
@@ -46,8 +47,6 @@ pub trait KazooieMovesServices {
     fn announce_death(&mut self, player: PlayerSlot);
     /// `_basudie_entrypoint_11`. The interrupt hook of a death state.
     fn answer_death_interrupt(&mut self, player: PlayerSlot);
-    /// `func_80099AA8`. The default answer of an interrupt that defers it.
-    fn answer_interrupt_later(&mut self, player: PlayerSlot);
     /// `_basudie_entrypoint_12`. In water the death's own terminal velocity, else the default.
     fn set_death_terminal_velocity(&mut self, player: PlayerSlot);
     /// `func_8009D820`. One of two cries on the voice by a draw.

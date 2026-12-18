@@ -268,6 +268,32 @@ pub(crate) fn names_the_four(
     }
 }
 
+// A11: StateAnswers impl
+impl crate::actors::player::states::answers::StateAnswers for TestWorld {
+    fn answer_interrupt(&mut self, _: PlayerSlot) {
+        unreachable!("StateAnswers")
+    }
+    fn answer_interrupt_later(&mut self, player: PlayerSlot) {
+        self.log(format!("answer_interrupt_later{:?}", (player,)));
+    }
+    fn answer_interrupt_carrying(&mut self, _: PlayerSlot) {
+        unreachable!("StateAnswers")
+    }
+    fn drone_state(
+        &mut self,
+        _: PlayerSlot,
+        _: crate::actors::player::state_machine::DroneRequest<'_>,
+    ) -> PlayerStateId {
+        unreachable!("StateAnswers")
+    }
+    fn state_from_flags(&mut self, _: PlayerSlot, _: PlayerStateId) -> PlayerStateId {
+        unreachable!("StateAnswers")
+    }
+    fn attack_state(&mut self, _: PlayerSlot, _: PlayerStateId, _: bool) -> PlayerStateId {
+        unreachable!("StateAnswers")
+    }
+}
+
 impl crate::actors::player::states::silo_wait::SiloWaitServices for TestWorld {
     fn set_modes(
         &mut self,
@@ -285,10 +311,6 @@ impl crate::actors::player::states::silo_wait::SiloWaitServices for TestWorld {
 
     fn set_state(&mut self, player: PlayerSlot, state: PlayerStateId) {
         self.log(format!("set_state{:?}", (player, state,)));
-    }
-
-    fn answer_interrupt_later(&mut self, player: PlayerSlot) {
-        self.log(format!("answer_interrupt_later{:?}", (player,)));
     }
 }
 
@@ -368,10 +390,6 @@ impl crate::actors::player::states::timeout::TimeoutServices for TestWorld {
 
     fn apply_look_animation(&mut self, player: PlayerSlot) {
         self.log(format!("apply_look_animation{:?}", (player,)));
-    }
-
-    fn answer_interrupt_later(&mut self, player: PlayerSlot) {
-        self.log(format!("answer_interrupt_later{:?}", (player,)));
     }
 }
 

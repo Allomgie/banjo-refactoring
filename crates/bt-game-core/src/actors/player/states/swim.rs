@@ -37,6 +37,7 @@ use super::swim_underwater::ids::{DIVE_PLUNGE, OUT_OF_WATER};
 use crate::actors::player::input::Intent;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::{DroneRequest, state_has};
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::rest::{
     RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
 };
@@ -513,7 +514,7 @@ pub fn swim_drone_exit<W: SwimBounds>(world: &mut W, player: PlayerSlot) {
 
 /// The default answer of the family (the table entry `func_80099B94`, ported by 4c).
 pub fn answer_interrupt_hook<W: SwimBounds>(world: &mut W, player: PlayerSlot) {
-    KazooieServices::answer_interrupt(world, player);
+    StateAnswers::answer_interrupt(world, player);
 }
 
 /// The drone's interrupt (the table entry `_bsdrone_entrypoint_3`, s1/drone's).

@@ -42,8 +42,9 @@
 
 use crate::actors::player::collision::CollisionMode;
 use crate::actors::player::input::stick::StickZone;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::kazooie::KazooieServices;
-use crate::actors::player::states::kazooie::die::{KazooieMovesBounds, KazooieMovesServices};
+use crate::actors::player::states::kazooie::die::KazooieMovesBounds;
 use crate::actors::player::states::kazooie::{
     hook_of, kazooie_drone_interrupt, kazooie_interrupt, pressed, released,
 };
@@ -369,11 +370,7 @@ pub fn sack_drone_interrupt<W: SackPackBounds>(world: &mut W, player: PlayerSlot
 /// codes.
 #[doc(alias = "func_808001B0_bsbansack")]
 pub fn sack_interrupt_later<W: SackPackBounds>(world: &mut W, player: PlayerSlot) {
-    sack_dispatch(
-        world,
-        player,
-        <W as KazooieMovesServices>::answer_interrupt_later,
-    );
+    sack_dispatch(world, player, <W as StateAnswers>::answer_interrupt_later);
 }
 
 /// The speed the stick asks (`func_808001D4_bsbansack`): none in the dead zone, else the stick's

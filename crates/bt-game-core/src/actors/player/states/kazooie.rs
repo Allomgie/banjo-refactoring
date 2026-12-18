@@ -56,7 +56,7 @@ pub(crate) mod rest_stubs;
 use super::solo_tables::SoloStateTablesWorld;
 use crate::actors::player::appearance::face::BlinkSequence;
 use crate::actors::player::input::{Intent, MoveCheck};
-use crate::actors::player::state_machine::DroneRequest;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     AbilityId, PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, PlayersState,
     ShoesMode, StateHook, StateScript, TurnMode, YawUpdateMode,
@@ -195,7 +195,7 @@ pub trait KazooieMovesWorld {
 /// original callee (the oracle stubs each at its address; 4d plan s4/kazooie §9). A new narrow
 /// trait (note 12): the concrete world forwards each method to its owner's function. The player's
 /// own blocks, the roster and the state's scratch words are used directly.
-pub trait KazooieServices {
+pub trait KazooieServices: StateAnswers {
     /// `_bashoes_entrypoint_15`. The shoes' state of the common enter (the player in a0).
     fn enter_shoes_state(&mut self, player: PlayerSlot);
     /// `_bashoes_entrypoint_14`. The shoes' state of the common exit.
@@ -224,8 +224,6 @@ pub trait KazooieServices {
     fn stop_voice(&mut self, player: PlayerSlot);
     /// `func_8009FE58`. The footsteps' refresh on landing.
     fn refresh_footsteps(&mut self, player: PlayerSlot);
-    /// `func_800A02DC`. The state the player's flags ask for instead of `state`.
-    fn state_from_flags(&mut self, player: PlayerSlot, state: PlayerStateId) -> PlayerStateId;
     /// `func_8009FFD8`. The animation's, the yaw's, the turn's and the physics' mode.
     fn set_modes(
         &mut self,
@@ -239,8 +237,6 @@ pub trait KazooieServices {
     fn set_wading_floor(&mut self, player: PlayerSlot, value: u8);
     /// `bs_setState`. Asks for a state; `NONE` stays.
     fn set_state(&mut self, player: PlayerSlot, state: PlayerStateId);
-    /// `badrone_entrypoint_24` and `_25`: the drone state for a request.
-    fn drone_state(&mut self, player: PlayerSlot, request: DroneRequest<'_>) -> PlayerStateId;
     /// `func_8009F308`. The yaw from the player to its camera's view.
     fn yaw_to_view(&mut self, player: PlayerSlot) -> f32;
     /// `func_800A046C`. Cancels the held jiggy's dance.
@@ -283,10 +279,6 @@ pub trait KazooieServices {
     fn drone_exit(&mut self, player: PlayerSlot);
     /// `_bsdrone_entrypoint_3`. The drone state's interrupt hook.
     fn drone_interrupt(&mut self, player: PlayerSlot);
-    /// `func_80099B94`. The default answer of an interrupt.
-    fn answer_interrupt(&mut self, player: PlayerSlot);
-    /// `func_8009AB78`. The answer of an interrupt of a state that can carry.
-    fn answer_interrupt_carrying(&mut self, player: PlayerSlot);
     /// `func_8009097C` and its neighbours. Starts a blink sequence of the face.
     fn start_blink_sequence(&mut self, player: PlayerSlot, sequence: BlinkSequence);
     /// `func_80090A2C`. Stops the blink sequence.

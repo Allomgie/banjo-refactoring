@@ -165,10 +165,6 @@ impl KazooieServices for TestWorld {
     fn refresh_footsteps(&mut self, _player: PlayerSlot) {
         self.log.push("refresh_footsteps".to_string());
     }
-    fn state_from_flags(&mut self, _player: PlayerSlot, state: PlayerStateId) -> PlayerStateId {
-        self.log.push(format!("state_from_flags({:?})", state));
-        self.state("state_from_flags")
-    }
     fn set_modes(
         &mut self,
         _player: PlayerSlot,
@@ -187,10 +183,6 @@ impl KazooieServices for TestWorld {
     }
     fn set_state(&mut self, _player: PlayerSlot, state: PlayerStateId) {
         self.log.push(format!("set_state({:?})", state));
-    }
-    fn drone_state(&mut self, _player: PlayerSlot, _request: DroneRequest<'_>) -> PlayerStateId {
-        self.log.push("drone_state".to_string());
-        self.state("drone_state")
     }
     fn yaw_to_view(&mut self, _player: PlayerSlot) -> f32 {
         self.log.push("yaw_to_view".to_string());
@@ -265,12 +257,6 @@ impl KazooieServices for TestWorld {
     }
     fn drone_interrupt(&mut self, _player: PlayerSlot) {
         self.log.push("drone_interrupt".to_string());
-    }
-    fn answer_interrupt(&mut self, _player: PlayerSlot) {
-        self.log.push("answer_interrupt".to_string());
-    }
-    fn answer_interrupt_carrying(&mut self, _player: PlayerSlot) {
-        self.log.push("answer_interrupt_carrying".to_string());
     }
     fn start_blink_sequence(&mut self, _player: PlayerSlot, sequence: BlinkSequence) {
         self.log
@@ -402,4 +388,19 @@ impl WadingBootsServices for TestWorld {
     }
 }
 
-impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for TestWorld {}
+impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for TestWorld {
+    fn state_from_flags(&mut self, _player: PlayerSlot, state: PlayerStateId) -> PlayerStateId {
+        self.log.push(format!("state_from_flags({:?})", state));
+        self.state("state_from_flags")
+    }
+    fn drone_state(&mut self, _player: PlayerSlot, _request: DroneRequest<'_>) -> PlayerStateId {
+        self.log.push("drone_state".to_string());
+        self.state("drone_state")
+    }
+    fn answer_interrupt(&mut self, _player: PlayerSlot) {
+        self.log.push("answer_interrupt".to_string());
+    }
+    fn answer_interrupt_carrying(&mut self, _player: PlayerSlot) {
+        self.log.push("answer_interrupt_carrying".to_string());
+    }
+}

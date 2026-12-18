@@ -26,6 +26,7 @@ use crate::actors::player::abilities::talon_torpedo::TorpedoWorld;
 use crate::actors::player::collision::CollisionMode;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::answers::HitOrigin;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::solo_tables::{SoloStateTables, SoloStateTablesWorld};
 use crate::actors::player::{DuoState, FirstPersonMode, PartyMode};
 use crate::actors::player::{InterruptId, InterruptReply, PlayersState as _};
@@ -172,9 +173,6 @@ impl KazooieServices for TestWorld {
     fn refresh_footsteps(&mut self, _player: PlayerSlot) {
         unreachable!()
     }
-    fn state_from_flags(&mut self, _player: PlayerSlot, _state: PlayerStateId) -> PlayerStateId {
-        unreachable!()
-    }
     fn set_modes(
         &mut self,
         _player: PlayerSlot,
@@ -190,9 +188,6 @@ impl KazooieServices for TestWorld {
     }
     fn set_state(&mut self, _player: PlayerSlot, state: PlayerStateId) {
         self.log.push(format!("set_state {}", state.0));
-    }
-    fn drone_state(&mut self, _player: PlayerSlot, _request: DroneRequest<'_>) -> PlayerStateId {
-        unreachable!()
     }
     fn yaw_to_view(&mut self, _player: PlayerSlot) -> f32 {
         unreachable!()
@@ -257,12 +252,6 @@ impl KazooieServices for TestWorld {
     fn drone_interrupt(&mut self, _player: PlayerSlot) {
         unreachable!()
     }
-    fn answer_interrupt(&mut self, _player: PlayerSlot) {
-        self.log.push("answer".into());
-    }
-    fn answer_interrupt_carrying(&mut self, _player: PlayerSlot) {
-        unreachable!()
-    }
     fn start_blink_sequence(&mut self, _player: PlayerSlot, _sequence: BlinkSequence) {
         unreachable!()
     }
@@ -312,9 +301,6 @@ impl KazooieMovesServices for TestWorld {
         unreachable!()
     }
     fn answer_death_interrupt(&mut self, _player: PlayerSlot) {
-        unreachable!()
-    }
-    fn answer_interrupt_later(&mut self, _player: PlayerSlot) {
         unreachable!()
     }
     fn set_death_terminal_velocity(&mut self, _player: PlayerSlot) {
@@ -623,7 +609,7 @@ fn ow_table_names_its_four_hooks() {
         kazooie_ow_exit::<TestWorld> as Hook,
         kazooie_ow_enter::<TestWorld> as Hook,
         kazooie_ow_update::<TestWorld> as Hook,
-        <TestWorld as KazooieMovesServices>::answer_interrupt_later as Hook,
+        <TestWorld as StateAnswers>::answer_interrupt_later as Hook,
     );
     differ(
         kazooie_ow_exit::<TestWorld> as Hook,
@@ -642,7 +628,7 @@ fn ow_heavy_table_names_its_four_hooks() {
         kazooie_ow_exit::<TestWorld> as Hook,
         kazooie_ow_heavy_enter::<TestWorld> as Hook,
         kazooie_ow_update::<TestWorld> as Hook,
-        <TestWorld as KazooieMovesServices>::answer_interrupt_later as Hook,
+        <TestWorld as StateAnswers>::answer_interrupt_later as Hook,
     );
     differ(
         kazooie_ow_exit::<TestWorld> as Hook,
@@ -1056,7 +1042,7 @@ fn torpedo_return_table_names_its_four_hooks() {
         talon_torpedo_return_exit::<TestWorld>,
         talon_torpedo_return_enter::<TestWorld>,
         talon_torpedo_return_update::<TestWorld>,
-        <TestWorld as KazooieMovesServices>::answer_interrupt_later,
+        <TestWorld as StateAnswers>::answer_interrupt_later,
     );
 }
 
@@ -1101,7 +1087,7 @@ fn the_plain_and_the_boost_interrupts_differ() {
     );
     differ(
         torpedo_interrupt::<TestWorld> as TorpedoHook,
-        <TestWorld as KazooieMovesServices>::answer_interrupt_later,
+        <TestWorld as StateAnswers>::answer_interrupt_later,
     );
 }
 
@@ -1676,4 +1662,24 @@ fn the_paddle_bubble_flies_up_from_the_point() {
     assert_eq!(world.log[2], "start_emitter 1");
 }
 
-impl super::rest_stubs::UnreachableRestWorld for TestWorld {}
+impl super::rest_stubs::UnreachableRestWorld for TestWorld {
+    fn state_from_flags(&mut self, _player: PlayerSlot, _state: PlayerStateId) -> PlayerStateId {
+        unreachable!()
+    }
+    fn drone_state(
+        &mut self,
+        _player: PlayerSlot,
+        _request: crate::actors::player::state_machine::DroneRequest<'_>,
+    ) -> PlayerStateId {
+        unreachable!()
+    }
+    fn answer_interrupt(&mut self, _player: PlayerSlot) {
+        self.log.push("answer".into());
+    }
+    fn answer_interrupt_carrying(&mut self, _player: PlayerSlot) {
+        unreachable!()
+    }
+    fn answer_interrupt_later(&mut self, _player: PlayerSlot) {
+        unreachable!()
+    }
+}

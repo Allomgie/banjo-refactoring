@@ -18,6 +18,7 @@
 //!   their caller; the port returns nothing.
 
 use crate::actors::player::appearance::animation::AnimationBounds;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, StateHook, StateScript, StepTimerId,
     TurnMode, YawUpdateMode,
@@ -55,7 +56,7 @@ const WAIT_SECONDS: f32 = 2.9;
 
 /// What the time-outs ask of other owners' code: one method per original callee that is not a block of the
 /// player. A narrow trait of this unit.
-pub trait TimeoutServices {
+pub trait TimeoutServices: StateAnswers {
     /// `func_8009FFD8`. Sets the animation's, the yaw's, the turn's and the physics' mode at once.
     fn set_modes(
         &mut self,
@@ -88,9 +89,6 @@ pub trait TimeoutServices {
     /// `func_800A0110`. Plays the animation of the look the player's form has, over its duration (the
     /// original is called with the controller only, \[D\]).
     fn apply_look_animation(&mut self, player: PlayerSlot);
-    /// `func_80099AA8`. The interrupt hook of the states that take none now: some codes are queued, some
-    /// answered, the rest ignored.
-    fn answer_interrupt_later(&mut self, player: PlayerSlot);
 }
 
 /// The bound of the time-out states: the animation and the time-outs' services.

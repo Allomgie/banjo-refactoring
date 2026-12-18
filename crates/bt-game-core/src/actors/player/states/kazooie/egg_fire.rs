@@ -8,12 +8,13 @@
 use super::super::egg_fire::{
     EggFire, EggFireBounds, enter_egg_fire, exit_egg_fire, update_egg_fire,
 };
-use super::{KazooieServices, hook_of};
+use super::hook_of;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{PlayerSlot, StateHook, StateScript};
 
 /// The interrupt entry of Kazooie's egg rows (`func_80099B94`, 4c's).
 pub fn kazooie_egg_interrupt<W: EggFireBounds>(world: &mut W, player: PlayerSlot) {
-    KazooieServices::answer_interrupt(world, player);
+    StateAnswers::answer_interrupt(world, player);
 }
 
 /// The enter hook of Kazooie's rear egg.

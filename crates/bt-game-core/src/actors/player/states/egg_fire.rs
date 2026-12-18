@@ -25,6 +25,7 @@
 use super::crouch::{CrouchBounds, CrouchServices, Rider, ids};
 use super::kazooie::{KazooieServices, held, hook_of, scratch_word, set_scratch_word};
 use crate::actors::player::input::Intent;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     AbilityId, EggKind, PlayerAnimUpdateMode, PlayerIntentId, PlayerPhysicsMode, PlayerSlot,
     PlayerStateId, StateHook, StateScript, TurnMode, YawUpdateMode,
@@ -352,7 +353,7 @@ pub(crate) fn exit_egg_fire<W: EggFireBounds>(world: &mut W, player: PlayerSlot,
 
 /// The interrupt entry of the pair's egg rows (`func_8009AB78`, 4c's).
 pub fn egg_interrupt<W: EggFireBounds>(world: &mut W, player: PlayerSlot) {
-    KazooieServices::answer_interrupt_carrying(world, player);
+    StateAnswers::answer_interrupt_carrying(world, player);
 }
 
 /// The enter hook of the pair's rear egg.

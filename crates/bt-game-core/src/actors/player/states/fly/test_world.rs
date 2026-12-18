@@ -444,7 +444,7 @@ impl crate::actors::player::states::answers::StateAnswers for TestWorld {
         self.visit("answer_interrupt");
     }
     fn answer_interrupt_later(&mut self, _player: PlayerSlot) {
-        unreachable!("the flight states do not defer an interrupt through this world's answers")
+        self.visit("answer_interrupt_later");
     }
     fn answer_interrupt_carrying(&mut self, _player: PlayerSlot) {
         unreachable!("the flight states do not carry through this world's answers")
@@ -829,9 +829,6 @@ impl crate::actors::player::states::fly::FlightStateServices for TestWorld {
     fn drone_mode(&mut self, _player: PlayerSlot) -> i32 {
         self.visit("drone_mode");
         self.integer
-    }
-    fn answer_interrupt_later(&mut self, _player: PlayerSlot) {
-        self.visit("answer_interrupt_later");
     }
 }
 

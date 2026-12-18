@@ -27,6 +27,7 @@
 use super::beak_barge::AttackServices;
 use super::kazooie::hook_of;
 use crate::actors::player::input::RumbleRequest;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     ControlMask, PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, PlayersState,
     StateHook, StateScratch, StateScript, StepTimerId, TurnMode, YawUpdateMode,
@@ -40,7 +41,7 @@ use bt_render::animation::controller::PlaybackType;
 /// What the death helpers and the three deaths ask of other owners' code beside
 /// [`AttackServices`] (one method per original callee; the verification adapter answers each by a
 /// stub at the callee's address).
-pub trait DieServices {
+pub trait DieServices: StateAnswers {
     /// `func_80091EF0`. Lets the death run: the player's death is signalled.
     fn signal_death(&mut self, player: PlayerSlot);
     /// `func_800F8B64`. Whether the party's death byte is set.
@@ -87,8 +88,6 @@ pub trait DieServices {
     fn own_height(&mut self, player: PlayerSlot) -> f32;
     /// `func_8009E6EC`. The interrupt state machine's own answer (its result is unused).
     fn query_interrupt(&mut self, player: PlayerSlot);
-    /// `func_80099AA8`. The deferring answer of an interrupt.
-    fn answer_interrupt_later(&mut self, player: PlayerSlot);
     /// `func_8009D820`. A random cry of the player at a pitch.
     fn play_random_cry(&mut self, player: PlayerSlot, pitch: f32);
     /// `func_8009E058`. The low death cry.
@@ -371,7 +370,7 @@ pub fn update_death_in_place<W: DieBounds>(world: &mut W, player: PlayerSlot) {
 #[doc(alias = "basudie_entrypoint_11")]
 pub fn answer_death_interrupt<W: DieBounds>(world: &mut W, player: PlayerSlot) {
     world.query_interrupt(player);
-    <W as DieServices>::answer_interrupt_later(world, player);
+    <W as StateAnswers>::answer_interrupt_later(world, player);
 }
 
 /// In water the death's own terminal velocity, else the default (`basudie_entrypoint_12`).
@@ -845,9 +844,6 @@ pub(crate) mod probe {
         }
         fn query_interrupt(&mut self, _: PlayerSlot) {
             log(self, "query_interrupt".into());
-        }
-        fn answer_interrupt_later(&mut self, _: PlayerSlot) {
-            log(self, "answer_interrupt_later".into());
         }
         fn play_random_cry(&mut self, _: PlayerSlot, pitch: f32) {
             log(self, format!("play_random_cry{:?}", (pitch,)));

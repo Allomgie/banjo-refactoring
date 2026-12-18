@@ -48,6 +48,7 @@ use super::kazooie::{KazooieBounds, KazooieServices, hook_of};
 use super::swim_underwater::ids::DIVE_PLUNGE;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::{DroneRequest, StateScratch};
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::rest::{
     RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
 };
@@ -592,7 +593,7 @@ pub fn idle_step<W: WadingBootsBounds>(
         player,
         crate::actors::player::input::Intent::EnterFirstPerson,
     ) {
-        next = KazooieServices::drone_state(world, player, DroneRequest::Look);
+        next = StateAnswers::drone_state(world, player, DroneRequest::Look);
     }
     if KazooieServices::button_pressed(world, player, ControllerButton::B) {
         world.player_mut(player).state_timers.clear(BOOTS_TIMER);
@@ -1106,12 +1107,12 @@ pub fn drone_exit<W: WadingBootsBounds>(world: &mut W, player: PlayerSlot) {
 
 /// The carrying answer of the family (the table entry `func_8009AB78`, ported by 4c).
 pub fn answer_interrupt_carrying_hook<W: WadingBootsBounds>(world: &mut W, player: PlayerSlot) {
-    KazooieServices::answer_interrupt_carrying(world, player);
+    StateAnswers::answer_interrupt_carrying(world, player);
 }
 
 /// The default answer of the family (the table entry `func_80099B94`, ported by 4c).
 pub fn answer_interrupt_hook<W: WadingBootsBounds>(world: &mut W, player: PlayerSlot) {
-    KazooieServices::answer_interrupt(world, player);
+    StateAnswers::answer_interrupt(world, player);
 }
 
 /// The drone's interrupt (the table entry `_bsdrone_entrypoint_3`, s1/drone's stub).

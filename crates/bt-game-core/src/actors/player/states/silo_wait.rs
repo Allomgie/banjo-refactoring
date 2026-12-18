@@ -15,6 +15,7 @@
 use crate::actors::player::appearance::animation::AnimationBounds;
 use crate::actors::player::movement::MovementDataAccess;
 use crate::actors::player::movement::physics::{reset_gravity, reset_terminal_velocity};
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     ControlMask, InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot,
     PlayerStateId, StateHook, StateScript, TurnMode, YawUpdateMode,
@@ -35,7 +36,7 @@ const STAND_STATE: PlayerStateId = PlayerStateId(1);
 /// What the wait asks of other owners' code: one method per original callee that is not a block of the
 /// player (the verification adapter answers each by a stub at the callee's address). A narrow trait of this
 /// unit.
-pub trait SiloWaitServices {
+pub trait SiloWaitServices: StateAnswers {
     /// `func_8009FFD8`. Sets the animation's, the yaw's, the turn's and the physics' mode at once.
     fn set_modes(
         &mut self,
@@ -47,9 +48,6 @@ pub trait SiloWaitServices {
     );
     /// `bs_setState`. Asks for a state; `NONE` stays.
     fn set_state(&mut self, player: PlayerSlot, state: PlayerStateId);
-    /// `func_80099AA8`. The interrupt hook of the states that take none now: some codes are queued, some
-    /// answered, the rest ignored.
-    fn answer_interrupt_later(&mut self, player: PlayerSlot);
 }
 
 /// The bound of the wait's states: the animation, the movement's defaults and the wait's services.

@@ -41,6 +41,7 @@ use super::{
 };
 use crate::actors::player::input::Intent;
 use crate::actors::player::state_machine::answers::HitOrigin;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot,
     PlayerStateId, StateHook, StateScript, StateTraits, StepTimerId, TurnMode, YawUpdateMode,
@@ -260,7 +261,7 @@ pub fn glide_interrupt<W: KazooieGlideBounds>(world: &mut W, player: PlayerSlot)
         world.player_mut(player).state.set_reply(TAKEN);
         return;
     }
-    KazooieServices::answer_interrupt(world, player);
+    StateAnswers::answer_interrupt(world, player);
 }
 
 /// F4. The interrupt of the knock-back (`func_808001E8_bskazglide`): a push from a point (0x23)
@@ -271,12 +272,12 @@ pub fn knockback_interrupt<W: KazooieGlideBounds>(world: &mut W, player: PlayerS
         world.player_mut(player).state.set_reply(TAKEN);
         return;
     }
-    KazooieServices::answer_interrupt(world, player);
+    StateAnswers::answer_interrupt(world, player);
 }
 
 /// The default answer of the family (the table entry `func_80099B94`, ported by 4c).
 pub fn answer_interrupt_hook<W: KazooieGlideBounds>(world: &mut W, player: PlayerSlot) {
-    KazooieServices::answer_interrupt(world, player);
+    StateAnswers::answer_interrupt(world, player);
 }
 
 /// The drone's interrupt (the table entry `_bsdrone_entrypoint_3`, s1/drone's stub).

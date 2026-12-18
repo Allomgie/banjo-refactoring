@@ -65,7 +65,7 @@ use bt_render::animation::controller::PlaybackType;
 /// ([`FlightWorld`]) ask: one method per original callee (the verification adapter answers each by
 /// a stub at the callee's address). A narrow trait of group S3 (note 12); the player's own blocks
 /// are used directly.
-pub trait FlightStateServices {
+pub trait FlightStateServices: StateAnswers {
     /// `func_80093360`. Sets the height the model is lifted by.
     fn set_offset_height(&mut self, player: PlayerSlot, height: f32);
     /// `func_800959C8`. Sets the collision's lift and radius.
@@ -164,8 +164,6 @@ pub trait FlightStateServices {
     fn drone_interrupt(&mut self, player: PlayerSlot);
     /// `_badrone_entrypoint_3`. The drone's mode.
     fn drone_mode(&mut self, player: PlayerSlot) -> i32;
-    /// `func_80099AA8`. The default answer that defers.
-    fn answer_interrupt_later(&mut self, player: PlayerSlot);
 }
 
 /// The bound of the flight states' functions.
@@ -1228,7 +1226,7 @@ pub fn answer_interrupt_hook<W: FlightBounds>(world: &mut W, player: PlayerSlot)
 
 /// F39. The deferring default answer the crash names (`func_80099AA8`).
 pub fn answer_interrupt_later_hook<W: FlightBounds>(world: &mut W, player: PlayerSlot) {
-    <W as FlightStateServices>::answer_interrupt_later(world, player);
+    <W as StateAnswers>::answer_interrupt_later(world, player);
 }
 
 // ------------------------------------------------------------ Banjo and Kazooie's hooks

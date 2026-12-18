@@ -23,6 +23,7 @@ use super::kazooie::{
     KazooieBounds, KazooieServices, hook_of, pressed, released, scratch_word, set_scratch_word,
 };
 use crate::actors::player::abilities::flamethrower::FlameRaySource;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     AbilityId, PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, PlayersState,
     StateHook, StateScript, StepTimerId, TurnMode, YawUpdateMode,
@@ -329,7 +330,7 @@ pub fn flamethrower_update<W: FlamethrowerBounds>(world: &mut W, player: PlayerS
 
 /// The interrupt entry of the fire breath's rows (`func_80099B94`, 4c's).
 pub fn flame_interrupt<W: FlamethrowerBounds>(world: &mut W, player: PlayerSlot) {
-    KazooieServices::answer_interrupt(world, player);
+    StateAnswers::answer_interrupt(world, player);
 }
 
 /// The pair's fire breath's row of the state table (`D_80800450_bsbkflamethrower`).

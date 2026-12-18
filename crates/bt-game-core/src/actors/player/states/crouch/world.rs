@@ -158,6 +158,28 @@ impl KazooieMovesWorld for ClusterWorld {
     }
 }
 
+impl crate::actors::player::states::answers::StateAnswers for ClusterWorld {
+    fn answer_interrupt(&mut self, _player: PlayerSlot) {
+        self.log.push("answer_interrupt".into());
+    }
+    fn answer_interrupt_later(&mut self, _: PlayerSlot) {
+        unreachable!("StateAnswers")
+    }
+    fn answer_interrupt_carrying(&mut self, _player: PlayerSlot) {
+        self.log.push("answer_interrupt_carrying".into());
+    }
+    fn drone_state(&mut self, _player: PlayerSlot, _request: DroneRequest<'_>) -> PlayerStateId {
+        self.log.push(format!("drone_state {_request:?}"));
+        self.drone
+    }
+    fn state_from_flags(&mut self, _player: PlayerSlot, _state: PlayerStateId) -> PlayerStateId {
+        unreachable!()
+    }
+    fn attack_state(&mut self, _: PlayerSlot, _: PlayerStateId, _: bool) -> PlayerStateId {
+        unreachable!("StateAnswers")
+    }
+}
+
 impl KazooieServices for ClusterWorld {
     fn enter_shoes_state(&mut self, _player: PlayerSlot) {
         unreachable!()
@@ -208,9 +230,6 @@ impl KazooieServices for ClusterWorld {
     fn refresh_footsteps(&mut self, _player: PlayerSlot) {
         unreachable!()
     }
-    fn state_from_flags(&mut self, _player: PlayerSlot, _state: PlayerStateId) -> PlayerStateId {
-        unreachable!()
-    }
     fn set_modes(
         &mut self,
         _player: PlayerSlot,
@@ -229,10 +248,6 @@ impl KazooieServices for ClusterWorld {
     }
     fn set_state(&mut self, _player: PlayerSlot, state: PlayerStateId) {
         self.log.push(format!("set_state {}", state.0));
-    }
-    fn drone_state(&mut self, _player: PlayerSlot, _request: DroneRequest<'_>) -> PlayerStateId {
-        self.log.push(format!("drone_state {_request:?}"));
-        self.drone
     }
     fn yaw_to_view(&mut self, _player: PlayerSlot) -> f32 {
         unreachable!()
@@ -301,12 +316,6 @@ impl KazooieServices for ClusterWorld {
     }
     fn drone_interrupt(&mut self, _player: PlayerSlot) {
         self.log.push("drone_interrupt".into());
-    }
-    fn answer_interrupt(&mut self, _player: PlayerSlot) {
-        self.log.push("answer_interrupt".into());
-    }
-    fn answer_interrupt_carrying(&mut self, _player: PlayerSlot) {
-        self.log.push("answer_interrupt_carrying".into());
     }
     fn start_blink_sequence(&mut self, _player: PlayerSlot, _sequence: BlinkSequence) {
         unreachable!()

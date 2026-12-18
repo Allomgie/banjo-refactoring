@@ -25,7 +25,7 @@
 //! - The random draws (the idle's ripple) and the frame counter are the world's services, so the
 //!   oracle compares them.
 //! - The idle's interrupt answer and the one-shot's are the default answer of the family
-//!   ([`KazooieServices::answer_interrupt`]); the drone's is the drone's own.
+//!   ([`StateAnswers::answer_interrupt`]); the drone's is the drone's own.
 
 use super::ids::{IN_WATER, KAZOOIE_IDLE, KAZOOIE_JUMP};
 use super::{KazooieBounds, KazooieServices};
@@ -34,6 +34,7 @@ use crate::actors::player::input::Intent;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::lifecycle::common::height_above_water;
 use crate::actors::player::state_machine::DroneRequest;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::rest::{
     RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
 };
@@ -544,7 +545,7 @@ pub fn drone_exit<W: KazooieSwimBounds>(world: &mut W, player: PlayerSlot) {
 
 /// The default answer of the family (the table entry `func_80099B94`, ported by 4c).
 pub fn answer_interrupt_hook<W: KazooieSwimBounds>(world: &mut W, player: PlayerSlot) {
-    KazooieServices::answer_interrupt(world, player);
+    StateAnswers::answer_interrupt(world, player);
 }
 
 /// The drone's interrupt (the table entry `_bsdrone_entrypoint_3`, s1/drone's stub).

@@ -197,9 +197,6 @@ impl KazooieServices for SwimWorld {
     fn refresh_footsteps(&mut self, _player: PlayerSlot) {
         unreachable!()
     }
-    fn state_from_flags(&mut self, _player: PlayerSlot, _state: PlayerStateId) -> PlayerStateId {
-        unreachable!()
-    }
     fn set_modes(
         &mut self,
         _player: PlayerSlot,
@@ -218,10 +215,6 @@ impl KazooieServices for SwimWorld {
     }
     fn set_state(&mut self, _player: PlayerSlot, state: PlayerStateId) {
         self.log.push(format!("set_state {}", state.0));
-    }
-    fn drone_state(&mut self, _player: PlayerSlot, _request: DroneRequest<'_>) -> PlayerStateId {
-        self.log.push("drone_look".into());
-        self.drone_look
     }
     fn yaw_to_view(&mut self, _player: PlayerSlot) -> f32 {
         unreachable!()
@@ -285,12 +278,6 @@ impl KazooieServices for SwimWorld {
     }
     fn drone_interrupt(&mut self, _player: PlayerSlot) {
         self.log.push("drone_interrupt".into());
-    }
-    fn answer_interrupt(&mut self, _player: PlayerSlot) {
-        self.log.push("answer".into());
-    }
-    fn answer_interrupt_carrying(&mut self, _player: PlayerSlot) {
-        unreachable!()
     }
     fn start_blink_sequence(&mut self, _player: PlayerSlot, _sequence: BlinkSequence) {
         unreachable!()
@@ -463,4 +450,18 @@ impl SwimTablesWorld for SwimWorld {
     }
 }
 
-impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for SwimWorld {}
+impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for SwimWorld {
+    fn state_from_flags(&mut self, _player: PlayerSlot, _state: PlayerStateId) -> PlayerStateId {
+        unreachable!()
+    }
+    fn drone_state(&mut self, _player: PlayerSlot, _request: DroneRequest<'_>) -> PlayerStateId {
+        self.log.push("drone_look".into());
+        self.drone_look
+    }
+    fn answer_interrupt(&mut self, _player: PlayerSlot) {
+        self.log.push("answer".into());
+    }
+    fn answer_interrupt_carrying(&mut self, _player: PlayerSlot) {
+        unreachable!()
+    }
+}
