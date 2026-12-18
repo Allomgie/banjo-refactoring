@@ -38,6 +38,7 @@ use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::lifecycle::attach::ATTACH_EVENT_RELEASE;
 use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::state_machine::drone::DroneRequest;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::rest::{
     RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
 };
@@ -115,7 +116,7 @@ const LANDING_HEIGHT: i32 = 0x82;
 /// The services of other owners' code the Stony's states call (level 4), beside the detonator
 /// family's traits: the game's progress flags, the attach event, the map's skip mask, the
 /// voice, the footsteps, the death, the spin-out and the buttons' history.
-pub trait StonyServices {
+pub trait StonyServices: StateAnswers {
     /// `func_800DA298`. Whether a progress flag is set.
     fn progress_flag(&mut self, flag: GameFlag) -> bool;
     /// `_baattach_entrypoint_6`. Forwards an event (and two arguments) to the actor that drives
@@ -162,8 +163,6 @@ pub trait StonyServices {
     fn spin_out_step(&mut self, player: PlayerSlot) -> i32;
     /// `_badust_entrypoint_12` (`Player::set_dust_mode`). Sets the dust's mode (1 off, 2 the trail).
     fn set_dust_mode(&mut self, player: PlayerSlot, mode: i32);
-    /// `func_800A02DC`. The state the player's flags ask for instead of `next`.
-    fn state_from_flags(&mut self, player: PlayerSlot, next: PlayerStateId) -> PlayerStateId;
 }
 
 /// The family's bounds (T8): the detonator family's services and the Stony's own.
@@ -474,7 +473,7 @@ fn kick_ball_on_release<W: StonyBounds>(world: &mut W, player: PlayerSlot) {
 /// The interrupt hook of most states (`func_80099B94`, the table's entry): the answer a state
 /// gives.
 pub fn answer_interrupt_hook<W: StonyBounds>(world: &mut W, player: PlayerSlot) {
-    DetonatorStates::answer_interrupt(world, player);
+    StateAnswers::answer_interrupt(world, player);
 }
 
 /// The state table's four hooks of a state, as the getters hand them out (script 0 exit, 1 enter,

@@ -291,6 +291,31 @@ mod tests {
         }
     }
 
+    impl crate::actors::player::states::answers::StateAnswers for DecisionWorld {
+        fn answer_interrupt(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn answer_interrupt_later(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn answer_interrupt_carrying(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn drone_state(
+            &mut self,
+            _: PlayerSlot,
+            _: crate::actors::player::state_machine::DroneRequest<'_>,
+        ) -> PlayerStateId {
+            unreachable!()
+        }
+        fn state_from_flags(&mut self, _: PlayerSlot, _: PlayerStateId) -> PlayerStateId {
+            unreachable!()
+        }
+        fn attack_state(&mut self, _: PlayerSlot, _: PlayerStateId, _: bool) -> PlayerStateId {
+            unreachable!()
+        }
+    }
+
     impl DetonatorStates for DecisionWorld {
         fn button_pressed(&mut self, _: PlayerSlot, button: ControllerButton) -> bool {
             match button {
@@ -326,12 +351,6 @@ mod tests {
         }
         fn request_drone(&mut self, _: PlayerSlot, _: DroneRequest<'_>) -> PlayerStateId {
             self.drone_state
-        }
-        fn answer_interrupt(&mut self, _: PlayerSlot) {
-            unreachable!()
-        }
-        fn answer_interrupt_later(&mut self, _: PlayerSlot) {
-            unreachable!()
         }
         fn drone_enter(&mut self, _: PlayerSlot) {
             unreachable!()

@@ -26,15 +26,14 @@ use crate::actors::player::movement::flight::{
 };
 use crate::actors::player::movement::physics::{reset_gravity, reset_terminal_velocity};
 use crate::actors::player::state_machine::state_has;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::rest::{RestBounds, enter_rest, leave_rest, update_rest};
 use crate::actors::player::{
     InterruptId, InterruptReply, PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot,
     PlayerStateId, StateHook, StateScript, StateTraits, TurnMode, YawUpdateMode,
 };
 use crate::actors::transformations::bee::{start_buzz, sting, stop_buzz, update_buzz};
-use crate::actors::transformations::detonator::states::{
-    DetonatorStates, answer_interrupt_later_hook,
-};
+use crate::actors::transformations::detonator::states::answer_interrupt_later_hook;
 use bt_core::math::scalar::remap_clamped;
 use bt_core::math::trig::normalize_degrees;
 use bt_input::mapping::ControllerButton;
@@ -331,7 +330,7 @@ pub fn fly_interrupt<W: BeeBounds>(world: &mut W, player: PlayerSlot) {
         block.boost.start(BOOST_TIME);
         block.state.set_reply(InterruptReply::ACCEPTED);
     } else {
-        DetonatorStates::answer_interrupt(world, player);
+        StateAnswers::answer_interrupt(world, player);
     }
 }
 

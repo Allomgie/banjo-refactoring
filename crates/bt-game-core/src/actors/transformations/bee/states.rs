@@ -45,6 +45,7 @@ use crate::actors::framework::world::ParticleScriptRef;
 use crate::actors::player::abilities::egg_selection::EggOptions;
 use crate::actors::player::movement::MovementDataAccess;
 use crate::actors::player::movement::flight::FlightWorld;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     DroneMode, PlayerAnimUpdateMode, PlayerFlagId, PlayerPhysicsMode, PlayerSlot, PlayerStateId,
     StateClass, StateHook, StateScript, TurnMode, YawUpdateMode,
@@ -125,15 +126,13 @@ const SESSION_SHADOW: f32 = 1.099_990_8;
 
 /// What the bee's states ask of other owners' code, beyond the detonator's bundle, the flight's
 /// and the sting's and buzz's traits: one method per original function.
-pub trait BeeServices {
+pub trait BeeServices: StateAnswers {
     /// `func_8009DE38`. A voice of the player (sound, pitch).
     fn play_voice(&mut self, player: PlayerSlot, sound: i32, pitch: f32);
     /// `func_8009DF18`. A voice with a volume.
     fn play_voice_with_volume(&mut self, player: PlayerSlot, sound: i32, pitch: f32, volume: i32);
     /// `func_800A2CE8`. A footstep at an animation frame (frame, kind).
     fn step_at_frame(&mut self, player: PlayerSlot, frame: f32, kind: i8);
-    /// `func_800A02DC`. The state the player's flags ask for instead of `state`.
-    fn state_from_flags(&mut self, player: PlayerSlot, state: PlayerStateId) -> PlayerStateId;
     /// `func_8009D820`. One of two cries on the voice, by a draw (pitch).
     fn play_random_cry(&mut self, player: PlayerSlot, pitch: f32);
     /// `func_800A0180`. The music of a death.
@@ -223,7 +222,7 @@ pub(super) fn set_modes<W: BeeBounds>(
 /// A hook of a state that hands the interrupt to the default answer (`func_80099B94`): a thin
 /// hook of the family (G6).
 pub fn answer_hook<W: BeeBounds>(world: &mut W, player: PlayerSlot) {
-    DetonatorStates::answer_interrupt(world, player);
+    StateAnswers::answer_interrupt(world, player);
 }
 
 // ================================================================== the session

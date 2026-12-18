@@ -162,7 +162,11 @@ impl PlayersState for TestWorld {
     }
 }
 
-impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for TestWorld {}
+impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for TestWorld {
+    fn answer_interrupt(&mut self, _player: PlayerSlot) {
+        self.answered += 1;
+    }
+}
 
 impl DetonatorStates for TestWorld {
     fn button_pressed(&mut self, _player: PlayerSlot, _button: ControllerButton) -> bool {
@@ -194,12 +198,6 @@ impl DetonatorStates for TestWorld {
         unreachable!()
     }
     fn request_drone(&mut self, _player: PlayerSlot, _request: DroneRequest<'_>) -> PlayerStateId {
-        unreachable!()
-    }
-    fn answer_interrupt(&mut self, _player: PlayerSlot) {
-        self.answered += 1;
-    }
-    fn answer_interrupt_later(&mut self, _player: PlayerSlot) {
         unreachable!()
     }
     fn drone_enter(&mut self, _player: PlayerSlot) {
@@ -437,9 +435,6 @@ impl StonyServices for TestWorld {
         unreachable!()
     }
     fn set_dust_mode(&mut self, player: PlayerSlot, mode: i32) {
-        unreachable!()
-    }
-    fn state_from_flags(&mut self, player: PlayerSlot, next: PlayerStateId) -> PlayerStateId {
         unreachable!()
     }
 }

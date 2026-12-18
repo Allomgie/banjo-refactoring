@@ -198,12 +198,6 @@ impl DetonatorStates for TestWorld {
     fn request_drone(&mut self, _player: PlayerSlot, _request: DroneRequest<'_>) -> PlayerStateId {
         unreachable!()
     }
-    fn answer_interrupt(&mut self, player: PlayerSlot) {
-        self.answered.push(player);
-    }
-    fn answer_interrupt_later(&mut self, _player: PlayerSlot) {
-        unreachable!()
-    }
     fn drone_enter(&mut self, _player: PlayerSlot) {
         unreachable!()
     }
@@ -584,9 +578,6 @@ impl BeeServices for TestWorld {
     fn step_at_frame(&mut self, _player: PlayerSlot, _frame: f32, _kind: i8) {
         unreachable!()
     }
-    fn state_from_flags(&mut self, _player: PlayerSlot, _state: PlayerStateId) -> PlayerStateId {
-        unreachable!()
-    }
     fn play_random_cry(&mut self, _player: PlayerSlot, _pitch: f32) {
         unreachable!()
     }
@@ -930,4 +921,8 @@ fn the_answer_hook_asks_for_the_default_answer_of_its_player() {
     assert_eq!(world.answered, [PlayerSlot(3)]);
 }
 
-impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for TestWorld {}
+impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for TestWorld {
+    fn answer_interrupt(&mut self, player: PlayerSlot) {
+        self.answered.push(player);
+    }
+}

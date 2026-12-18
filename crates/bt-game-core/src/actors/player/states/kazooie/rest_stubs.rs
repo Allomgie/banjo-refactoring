@@ -17,8 +17,34 @@ use bt_assets::anim::AnimationSettings;
 use bt_core::math::vec3::Vec3;
 use bt_input::mapping::ControllerButton;
 
-/// The marker: the world's rest helpers are never reached in its tests.
-pub(crate) trait UnreachableRestWorld {}
+/// The marker of a test world whose rest bound is never reached. The interrupt answers are
+/// provided methods so that a marker world can override one (for example to log it); the
+/// blanket `StateAnswers` impl below forwards to them.
+pub(crate) trait UnreachableRestWorld {
+    fn answer_interrupt(&mut self, player: PlayerSlot) {
+        unreachable!("StateAnswers")
+    }
+    fn answer_interrupt_later(&mut self, player: PlayerSlot) {
+        unreachable!("StateAnswers")
+    }
+    fn answer_interrupt_carrying(&mut self, player: PlayerSlot) {
+        unreachable!("StateAnswers")
+    }
+    fn drone_state(&mut self, player: PlayerSlot, request: DroneRequest<'_>) -> PlayerStateId {
+        unreachable!("StateAnswers")
+    }
+    fn state_from_flags(&mut self, player: PlayerSlot, state: PlayerStateId) -> PlayerStateId {
+        unreachable!("StateAnswers")
+    }
+    fn attack_state(
+        &mut self,
+        player: PlayerSlot,
+        state: PlayerStateId,
+        in_air: bool,
+    ) -> PlayerStateId {
+        unreachable!("StateAnswers")
+    }
+}
 
 impl<W: UnreachableRestWorld> AttackServices for W {
     fn button_held(&mut self, player: PlayerSlot, button: ControllerButton) -> bool {
@@ -213,19 +239,19 @@ impl<W: UnreachableRestWorld> WalkServices for W {
 
 impl<W: UnreachableRestWorld> StateAnswers for W {
     fn answer_interrupt(&mut self, player: PlayerSlot) {
-        unreachable!("StateAnswers")
+        UnreachableRestWorld::answer_interrupt(self, player)
     }
     fn answer_interrupt_later(&mut self, player: PlayerSlot) {
-        unreachable!("StateAnswers")
+        UnreachableRestWorld::answer_interrupt_later(self, player)
     }
     fn answer_interrupt_carrying(&mut self, player: PlayerSlot) {
-        unreachable!("StateAnswers")
+        UnreachableRestWorld::answer_interrupt_carrying(self, player)
     }
     fn drone_state(&mut self, player: PlayerSlot, request: DroneRequest<'_>) -> PlayerStateId {
-        unreachable!("StateAnswers")
+        UnreachableRestWorld::drone_state(self, player, request)
     }
     fn state_from_flags(&mut self, player: PlayerSlot, state: PlayerStateId) -> PlayerStateId {
-        unreachable!("StateAnswers")
+        UnreachableRestWorld::state_from_flags(self, player, state)
     }
     fn attack_state(
         &mut self,
@@ -233,7 +259,7 @@ impl<W: UnreachableRestWorld> StateAnswers for W {
         state: PlayerStateId,
         in_air: bool,
     ) -> PlayerStateId {
-        unreachable!("StateAnswers")
+        UnreachableRestWorld::attack_state(self, player, state, in_air)
     }
 }
 

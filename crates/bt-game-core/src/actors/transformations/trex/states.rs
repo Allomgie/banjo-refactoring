@@ -38,6 +38,7 @@ use crate::actors::player::input::RumbleRequest;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::state_machine::drone::DroneRequest;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     AbilityId, InterruptId, PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId,
     PlayersState, StateHook, StateScript, TurnMode, YawUpdateMode,
@@ -117,7 +118,7 @@ pub const ROAR_BUTTON: ControllerButton = ControllerButton::B;
 /// The services of other owners' code the T-Rex states call (level 4): the state machine, the
 /// input, the drone, the rest, the death, the knockback, the sounds, the dust, the footsteps and
 /// the world's messages.
-pub trait TrexServices {
+pub trait TrexServices: StateAnswers {
     /// `bakey_pressed`. Whether the button went down since the last frame.
     fn button_pressed(&mut self, player: PlayerSlot, button: ControllerButton) -> bool;
     /// `bakey_released`. Whether the button is up.
@@ -145,8 +146,6 @@ pub trait TrexServices {
     fn first_person_requested(&mut self, player: PlayerSlot) -> bool;
     /// `_badrone_entrypoint_24`: asks the drone for a mode and hands out its state.
     fn request_drone(&mut self, player: PlayerSlot, request: DroneRequest<'_>) -> PlayerStateId;
-    /// `func_80099B94`. The answer most states give to an interrupt.
-    fn answer_interrupt(&mut self, player: PlayerSlot);
     /// `_bsdrone_entrypoint_0`.
     fn drone_enter(&mut self, player: PlayerSlot);
     /// `_bsdrone_entrypoint_1`.
@@ -919,6 +918,31 @@ mod tests {
         }
     }
 
+    impl crate::actors::player::states::answers::StateAnswers for DecisionWorld {
+        fn answer_interrupt(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn answer_interrupt_later(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn answer_interrupt_carrying(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn drone_state(
+            &mut self,
+            _: PlayerSlot,
+            _: crate::actors::player::state_machine::DroneRequest<'_>,
+        ) -> PlayerStateId {
+            unreachable!()
+        }
+        fn state_from_flags(&mut self, _: PlayerSlot, _: PlayerStateId) -> PlayerStateId {
+            unreachable!()
+        }
+        fn attack_state(&mut self, _: PlayerSlot, _: PlayerStateId, _: bool) -> PlayerStateId {
+            unreachable!()
+        }
+    }
+
     impl TrexServices for DecisionWorld {
         fn button_pressed(&mut self, _: PlayerSlot, button: ControllerButton) -> bool {
             match button {
@@ -959,9 +983,6 @@ mod tests {
             false
         }
         fn request_drone(&mut self, _: PlayerSlot, _: DroneRequest<'_>) -> PlayerStateId {
-            unreachable!()
-        }
-        fn answer_interrupt(&mut self, _: PlayerSlot) {
             unreachable!()
         }
         fn drone_enter(&mut self, _: PlayerSlot) {
@@ -1459,9 +1480,6 @@ mod row_tests {
             unreachable!()
         }
         fn request_drone(&mut self, _: PlayerSlot, _: DroneRequest<'_>) -> PlayerStateId {
-            unreachable!()
-        }
-        fn answer_interrupt(&mut self, _: PlayerSlot) {
             unreachable!()
         }
         fn drone_enter(&mut self, _: PlayerSlot) {

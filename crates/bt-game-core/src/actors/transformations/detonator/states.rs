@@ -41,6 +41,7 @@ use crate::actors::player::appearance::animation::AnimationBounds;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::state_machine::drone::DroneRequest;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::rest::{
     RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
 };
@@ -160,7 +161,7 @@ const DETONATE_BUTTON: ControllerButton = ControllerButton::B;
 
 /// The states of other owners' code the detonator's states call (level 4): the state machine's
 /// own services, the drone's and the death's states (the rest's helpers are called directly, N4).
-pub trait DetonatorStates {
+pub trait DetonatorStates: StateAnswers {
     /// `bakey_pressed`. The button went down since the last frame (and is not locked).
     fn button_pressed(&mut self, player: PlayerSlot, button: ControllerButton) -> bool;
     /// `bakey_released`. The button is up (and is not locked).
@@ -184,10 +185,6 @@ pub trait DetonatorStates {
     fn first_person_requested(&mut self, player: PlayerSlot) -> bool;
     /// `_badrone_entrypoint_24`, `_28`: asks the drone for a mode and hands out its state.
     fn request_drone(&mut self, player: PlayerSlot, request: DroneRequest<'_>) -> PlayerStateId;
-    /// `func_80099B94`. The answer most states give to an interrupt.
-    fn answer_interrupt(&mut self, player: PlayerSlot);
-    /// `func_80099AA8`. The interrupt hook of the states that take none now.
-    fn answer_interrupt_later(&mut self, player: PlayerSlot);
     /// `_bsdrone_entrypoint_0`.
     fn drone_enter(&mut self, player: PlayerSlot);
     /// `_bsdrone_entrypoint_1`.

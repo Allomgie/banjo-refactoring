@@ -213,6 +213,31 @@ mod tests {
         pulses: u32,
     }
 
+    impl crate::actors::player::states::answers::StateAnswers for AimWorld {
+        fn answer_interrupt(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn answer_interrupt_later(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn answer_interrupt_carrying(&mut self, _: PlayerSlot) {
+            unreachable!()
+        }
+        fn drone_state(
+            &mut self,
+            _: PlayerSlot,
+            _: crate::actors::player::state_machine::DroneRequest<'_>,
+        ) -> PlayerStateId {
+            unreachable!()
+        }
+        fn state_from_flags(&mut self, _: PlayerSlot, _: PlayerStateId) -> PlayerStateId {
+            unreachable!()
+        }
+        fn attack_state(&mut self, _: PlayerSlot, _: PlayerStateId, _: bool) -> PlayerStateId {
+            unreachable!()
+        }
+    }
+
     impl WasherServices for AimWorld {
         fn play_voice_with_volume(&mut self, _: PlayerSlot, _: i32, _: f32, _: i32) {
             unreachable!()
@@ -262,9 +287,6 @@ mod tests {
             unreachable!()
         }
         fn leave_death(&mut self, _: PlayerSlot) {
-            unreachable!()
-        }
-        fn state_from_flags(&mut self, _: PlayerSlot, _: PlayerStateId) -> PlayerStateId {
             unreachable!()
         }
         fn start_spin_out(&mut self, _: PlayerSlot, _: i32, _: f32, _: i32, _: i32) {

@@ -38,6 +38,7 @@ use super::component::{
 };
 use crate::actors::framework::world::ParticleScriptRef;
 use crate::actors::player::abilities::egg_selection::EggOptions;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::rest::{RestBounds, enter_rest, leave_rest, update_rest};
 use crate::actors::player::{
     InterruptId, PlayerAnimUpdateMode, PlayerPhysicsMode, PlayerSlot, PlayerStateId, StateClass,
@@ -278,7 +279,7 @@ pub fn submarine_interrupt<W: SubmarineBounds>(world: &mut W, player: PlayerSlot
             .set_reply(crate::actors::player::InterruptReply::ACCEPTED);
         world.set_state(player, PlayerStateId::SUBMARINE_KNOCKBACK);
     } else {
-        DetonatorStates::answer_interrupt(world, player);
+        StateAnswers::answer_interrupt(world, player);
     }
 }
 

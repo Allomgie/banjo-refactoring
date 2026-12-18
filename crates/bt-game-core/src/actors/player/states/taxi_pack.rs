@@ -162,7 +162,7 @@ impl TaxiPickUpStep {
 
 /// What the taxi pack states ask of other owners' code besides [`AttackServices`]: one method per
 /// original callee (the verification adapter answers each by a stub at the callee's address).
-pub trait TaxiPackServices {
+pub trait TaxiPackServices: StateAnswers {
     /// `func_8009D3A8`. The ideal pitch and roll follow the floor; the mode is the C's argument.
     fn align_to_floor(&mut self, player: PlayerSlot, mode: i32);
     /// `func_800A0CD0`. Shows or hides the backpack's model.
@@ -281,8 +281,6 @@ pub trait TaxiPackServices {
     fn slip_requested(&mut self, player: PlayerSlot) -> bool;
     /// `func_8008E260`. Whether the player will take damage from the fall.
     fn will_take_fall_damage(&mut self, player: PlayerSlot) -> bool;
-    /// `func_800A02DC`. The state the player's flags ask for.
-    fn state_from_flags(&mut self, player: PlayerSlot, state: PlayerStateId) -> PlayerStateId;
     /// `func_80090A2C`. Stops the idle's sound sequence.
     fn stop_idle_sequence(&mut self, player: PlayerSlot);
     /// `func_800909CC`. Starts the idle's sound sequence.
@@ -561,9 +559,9 @@ pub fn taxi_hover_interrupt<W: TaxiPackBounds>(world: &mut W, player: PlayerSlot
             | 0x5B | 0x5C | 0x15 | 0x1C | 0x1D | 0x1E | 0x25 | 0x43,
         ) => {
             drop_off_here(world, player);
-            world.answer_interrupt(player);
+            <W as StateAnswers>::answer_interrupt(world, player);
         }
-        _ => world.answer_interrupt(player),
+        _ => <W as StateAnswers>::answer_interrupt(world, player),
     }
 }
 
@@ -1010,7 +1008,7 @@ fn taxi_ground_tail<W: TaxiPackBounds>(world: &mut W, player: PlayerSlot, next: 
     if world.in_water(player) {
         next = WATER;
     }
-    let state = <W as TaxiPackServices>::state_from_flags(world, player, next);
+    let state = <W as StateAnswers>::state_from_flags(world, player, next);
     world.set_state(player, state);
 }
 
@@ -1183,7 +1181,7 @@ pub fn taxi_pick_up_interrupt<W: TaxiPackBounds>(world: &mut W, player: PlayerSl
                 return;
             }
             if world.player(player).scratch.words[1] == 0 {
-                world.answer_interrupt(player);
+                <W as StateAnswers>::answer_interrupt(world, player);
             }
         }
         InterruptId(0x15 | 0x1C | 0x1D | 0x1E | 0x25 | 0x43) => {
@@ -1209,7 +1207,7 @@ pub fn taxi_pick_up_interrupt<W: TaxiPackBounds>(world: &mut W, player: PlayerSl
             this.scratch.floats[0] = this.interrupt.value(0);
             this.state.set_reply(InterruptReply(2));
         }
-        _ => world.answer_interrupt(player),
+        _ => <W as StateAnswers>::answer_interrupt(world, player),
     }
 }
 
@@ -1600,10 +1598,6 @@ mod tests {
         fn will_take_fall_damage(&mut self, _: PlayerSlot) -> bool {
             self.log.push("will_take_fall_damage".to_string());
             asked("fall_damage") != 0.0
-        }
-        fn state_from_flags(&mut self, _: PlayerSlot, state: PlayerStateId) -> PlayerStateId {
-            self.log.push(format!("state_from_flags{}", state.0));
-            state
         }
         fn stop_idle_sequence(&mut self, _: PlayerSlot) {
             self.log.push("stop_idle_sequence".to_string());
@@ -2062,11 +2056,19 @@ mod tests {
         answer("slip", 1.0);
         taxi_pack_idle_update(&mut probe, SLOT);
         assert_eq!(probe.log.last().unwrap(), "set_state(PlayerStateId(1),)");
-        assert!(probe.log.contains(&"state_from_flags1".to_string()));
+        assert!(
+            probe
+                .log
+                .contains(&"state_from_flags(PlayerStateId(1),)".to_string())
+        );
         answer("fall_damage", 1.0);
         probe.log.clear();
         taxi_pack_idle_update(&mut probe, SLOT);
-        assert!(probe.log.contains(&"state_from_flags61".to_string()));
+        assert!(
+            probe
+                .log
+                .contains(&"state_from_flags(PlayerStateId(61),)".to_string())
+        );
         assert_eq!(
             probe
                 .log

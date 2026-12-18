@@ -36,11 +36,12 @@ use crate::actors::player::abilities::egg_selection::EggOptions;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::state_machine::drone::DroneRequest;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     PlayerFlagId, PlayerSlot, PlayerStateId, StateClass, StateHook, StateScript, TransformationId,
     YawUpdateMode,
 };
-use crate::actors::transformations::detonator::states::{DetonatorBounds, DetonatorStates};
+use crate::actors::transformations::detonator::states::DetonatorBounds;
 use bt_core::math::scalar::{fmod, lerp, remap_clamped};
 use bt_core::math::vec3::Vec3;
 use bt_input::mapping::ControllerButton;
@@ -131,7 +132,7 @@ const BOOST_SPEED: f32 = 1400.0;
 
 /// The services of other owners' code the snowball's states and block call (level 4), and the
 /// overlay's tables the world holds by symbol (G10).
-pub trait SnowballServices {
+pub trait SnowballServices: StateAnswers {
     /// `D_80801020_basnowball` (6 floats): the scale of a level.
     fn level_scale(&mut self, level: usize) -> f32;
     /// `D_80801038_basnowball` (6 pairs): the collision size of a level, `(lift, radius)`.
@@ -174,8 +175,6 @@ pub trait SnowballServices {
         pitch_max: f32,
         volume: i32,
     );
-    /// `func_800A02DC`. The state the player's flags ask for instead of `state`.
-    fn state_from_flags(&mut self, player: PlayerSlot, state: PlayerStateId) -> PlayerStateId;
     /// `_baspin_entrypoint_2`. Starts the spin-out.
     fn start_spin_out(
         &mut self,
@@ -445,7 +444,7 @@ pub(super) fn play_loop_smooth<W: SnowballBounds>(
 /// `func_80099B94()`, which gets the player): the family's answer of most states.
 #[doc(alias = "func_808008F0_bssnowball")]
 pub fn snowball_interrupt<W: SnowballBounds>(world: &mut W, player: PlayerSlot) {
-    DetonatorStates::answer_interrupt(world, player);
+    StateAnswers::answer_interrupt(world, player);
 }
 
 #[cfg(test)]

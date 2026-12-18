@@ -303,9 +303,6 @@ impl crate::actors::transformations::trex::states::TrexServices for TestWorld {
         self.visit("request_drone");
         Default::default()
     }
-    fn answer_interrupt(&mut self, _player: PlayerSlot) {
-        self.visit("answer_interrupt");
-    }
     fn drone_enter(&mut self, _player: PlayerSlot) {
         self.visit("drone_enter");
     }
@@ -571,4 +568,8 @@ pub(crate) fn names_the_four(
     }
 }
 
-impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for TestWorld {}
+impl crate::actors::player::states::kazooie::rest_stubs::UnreachableRestWorld for TestWorld {
+    fn answer_interrupt(&mut self, _player: PlayerSlot) {
+        self.visit("answer_interrupt");
+    }
+}

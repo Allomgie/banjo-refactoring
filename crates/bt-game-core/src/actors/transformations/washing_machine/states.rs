@@ -40,11 +40,12 @@ use crate::actors::player::abilities::egg_selection::EggOptions;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::state_machine::drone::DroneRequest;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::{
     InterruptId, PlayerFlagId, PlayerSlot, PlayerStateId, StateClass, StateHook, StateScript,
     StepTimerId, YawUpdateMode,
 };
-use crate::actors::transformations::detonator::states::{DetonatorBounds, DetonatorStates};
+use crate::actors::transformations::detonator::states::DetonatorBounds;
 use bt_audio::sfx::SourceId;
 use bt_core::math::angle::signed_angle_difference;
 use bt_core::math::scalar::{lerp, remap_clamped};
@@ -144,7 +145,7 @@ pub(super) const WALK_ANIMATION: i32 = 0x359;
 // ================================================================== services
 
 /// The services of other owners' code the washer's states and form call (level 4).
-pub trait WasherServices {
+pub trait WasherServices: StateAnswers {
     /// `func_8009DF18`. A sound on the voice source at a volume.
     fn play_voice_with_volume(&mut self, player: PlayerSlot, sound: i32, pitch: f32, volume: i32);
     /// `func_8009D820`. One of two cries on the voice.
@@ -202,8 +203,6 @@ pub trait WasherServices {
     fn update_death(&mut self, player: PlayerSlot);
     /// `_basudie_entrypoint_6`. The end of a death state.
     fn leave_death(&mut self, player: PlayerSlot);
-    /// `func_800A02DC`. The state the player's flags ask for instead of `state`.
-    fn state_from_flags(&mut self, player: PlayerSlot, state: PlayerStateId) -> PlayerStateId;
     /// `_baspin_entrypoint_2`. Starts the spin-out.
     fn start_spin_out(
         &mut self,
@@ -539,7 +538,7 @@ pub fn washer_interrupt<W: WasherBounds>(world: &mut W, player: PlayerSlot) {
         set_worker(&mut world.player_mut(player).scratch, marker);
         world.set_state(player, PlayerStateId::WASHER_WASH_WORKER);
     }
-    DetonatorStates::answer_interrupt(world, player);
+    StateAnswers::answer_interrupt(world, player);
 }
 
 #[cfg(test)]

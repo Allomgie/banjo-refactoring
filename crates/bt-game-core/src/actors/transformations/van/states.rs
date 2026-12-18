@@ -45,6 +45,7 @@ use crate::actors::player::abilities::egg_selection::EggOptions;
 use crate::actors::player::input::stick::StickZone;
 use crate::actors::player::state_machine::StateScratch;
 use crate::actors::player::state_machine::drone::DroneRequest;
+use crate::actors::player::states::answers::StateAnswers;
 use crate::actors::player::states::memory::StateMemory;
 use crate::actors::player::states::rest::{
     RestBounds, enter_rest, leave_rest, state_after_rest, update_rest,
@@ -171,7 +172,7 @@ pub struct VanMemory {
 }
 
 /// The services of other owners' code the van's states and form call (level 4).
-pub trait VanServices {
+pub trait VanServices: StateAnswers {
     /// `func_8009DE38`. A sound on the voice source at the plain volume.
     fn play_voice(&mut self, player: PlayerSlot, sound: i32, pitch: f32);
     /// `func_8009DF18`. A sound on the voice source at a volume.
@@ -215,8 +216,6 @@ pub trait VanServices {
     fn update_death(&mut self, player: PlayerSlot);
     /// `_basudie_entrypoint_6`. The end of a death state.
     fn leave_death(&mut self, player: PlayerSlot);
-    /// `func_800A02DC`. The state the player's flags ask for instead of `state`.
-    fn state_from_flags(&mut self, player: PlayerSlot, state: PlayerStateId) -> PlayerStateId;
 }
 
 /// Wave 5 (`interactables::coin_box`, R-outside; Q-4dT1-12): what the van asks of a coin box.
@@ -932,7 +931,7 @@ pub fn jump_hook<W: VanBounds>(script: StateScript) -> Option<StateHook<W>> {
 /// The fallback for the interrupts the van does not handle: the answer of most states
 /// (`func_80099B94`).
 fn answer_interrupt_hook<W: VanBounds>(world: &mut W, player: PlayerSlot) {
-    DetonatorStates::answer_interrupt(world, player);
+    StateAnswers::answer_interrupt(world, player);
 }
 
 /// The van's interrupt (`func_80800E60_bsvan`, K&R): a coin box (0x46) keeps its marker, asks

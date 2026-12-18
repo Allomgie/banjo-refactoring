@@ -196,12 +196,6 @@ impl DetonatorStates for TestWorld {
     fn request_drone(&mut self, _player: PlayerSlot, _request: DroneRequest<'_>) -> PlayerStateId {
         unreachable!()
     }
-    fn answer_interrupt(&mut self, _player: PlayerSlot) {
-        unreachable!()
-    }
-    fn answer_interrupt_later(&mut self, _player: PlayerSlot) {
-        unreachable!()
-    }
     fn drone_enter(&mut self, _player: PlayerSlot) {
         unreachable!()
     }
