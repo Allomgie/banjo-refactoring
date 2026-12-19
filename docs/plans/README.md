@@ -38,7 +38,7 @@ answers to wave 5's question catalog applied (December 2026). Wave 6's
 four group plans are in `6-1/` (the session core and the front ends),
 `6-W/` (the concrete `World`), `6-2/` (the game select) and `6-3/`
 (Bottles' revenge), with the author's answers applied; where they change
-a wave-5 plan, that plan carries an erratum line under its title. Questions
+a wave-5 plan, that plan carries an erratum line under its title. Group 7-L (`7-L/`) plans the rest of the lower crates (three units) and holds the check of the mapping's `none::*` targets (`none_check.md`). Questions
 that wave 4's catalog left to the plan check before porting are still
 open in their plans.
 
