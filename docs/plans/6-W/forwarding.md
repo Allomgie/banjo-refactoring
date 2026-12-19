@@ -1,5 +1,7 @@
 # Plan: `bt_game::world::forward` (the forwarding of every service trait; no translation unit, decomp `dd255b2`)
 
+> **Erratum (2026-12-19, early order, Q-6W-3):** W3a's generator run covers every World trait: for the owners outside W3a's set it writes stand-ins (`not_ported!`) for every method, so `World` meets every bundle from W3a on (`bundles_hold`, F-F10) and `World::step` can land with W3a (`world.md`'s erratum). W3b to W3e replace those stand-ins with generated forms and override rows. From W3a on, every later port unit re-runs the generator for its owner (the porters' standing note).
+
 The group's progress note, cut and open questions are in `world.md`.
 
 ## 1. Summary

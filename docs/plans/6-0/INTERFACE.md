@@ -1,5 +1,7 @@
 # Interface plan: wave 6 (6-0), the session (decomp `dd255b2`, port snapshot `af49620`)
 
+> **Erratum (2026-12-19, the group plans' answers):** where the group plans 6-1, 6-W, 6-2 and 6-3 answered against this plan, their answer holds: F3 loses the rows `start_map` (free functions, Q-61-1) and `status_map` (a free function, Q-61-7); `replay_entry_item` is `replay_entry_kind` and `start_special_replay_item(item, option)` is `start_front_end_item(entry, bottles_revenge)` (Q-61-9); T5's `end_requested` is a `bool` (Q-61-5); T8's `save_state` is `snapshot_state` and +0x06 is `snapshot` (Q-61-4); §3.3's "four tables of handler records" are one table of ten records (Q-62-1); §5.5's estimate of about 150 traits and 2,000 methods is about 590 and 7,400, forwarded by a generator (Q-6W-1, Q-6W-2); Q-6-2's order "6-W after 6-1" holds for the group, but W1, W2a and W3a are ported as early as possible, beside wave 5 (Q-6W-3). Messages 1 and 2 of Q-6-5 are `Message::POSSESSED` and `Message::RELEASED` (Q-63-1); the evil spirit also appears in story play, the module name stays.
+
 > **PROGRESS NOTE (keep current; a resumed run starts here)**
 >
 > - **State (2026-12-12, complete):** all sections written; the

@@ -1,5 +1,7 @@
 # Plan: `bt_game::world::load` (the ROM content of the `World`; no translation unit, decomp `dd255b2`)
 
+> **Erratum (2026-12-19, the overlay ranges):** wave 5's K0 has no overlay reader (5-0 §3.9 point 6 is a test condition, not a reader). By 5-0 T3 and the doc of `KindDataRef`, `bt_game`'s loader maps an `OverlayRef` (the overlay's index in `overlays.us.toml`, wave 5's D-W5-42) to its ROM range. W2a writes that mapping as part of `RomData::read` (the overlay table's layout as code, no value of data); W4's descriptor data and W2b's `<Module>Data` use it. Read T-L1 and §12's last line accordingly.
+
 The group's progress note, cut and open questions are in `world.md`.
 
 ## 1. Summary

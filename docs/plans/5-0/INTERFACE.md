@@ -1,5 +1,7 @@
 # Interface plan: wave 5 (5-0), the actor kinds and the level content (decomp `dd255b2`, port snapshot `af49620`)
 
+> **Erratum (2026-12-19, wave 6, Q-6W-13):** K7's form `Vec<(ActorId, KindEntry<W>)>` with the data read from the ROM holds for the lists of wave 5 and 6. The core's lists keep their committed form (`current_kinds` with the data in code, 4d L9): `bt_game`'s registry walk takes both, and its oracle (6-W W5) checks both kinds of descriptor against the original. Messages 1, 2 and 0x97 are global (`Message::POSSESSED`, `RELEASED`, `ATTACH_POINT`; 6-3, Q-63-1, Q-63-3).
+
 > **PROGRESS NOTE (keep current; a resumed run starts here)**
 >
 > - **State (2026-11-16, first pass, Fable):** complete as a first version;

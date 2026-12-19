@@ -2,6 +2,8 @@
 
 > **Answers applied (2026-12-19):** the author answered Q-6W-1 to Q-6W-14; each question of the group carries its answer line.
 
+> **Erratum (2026-12-19, early order, Q-6W-3):** W1 is ported before W2a, W3a and W4, so its cut is narrower than §5 and §6 say. **W1:** `World` without the fields `tables` and `kinds`; `QuietHost`; `World::blank` (F-W2); the state impls (F-W4); `ActorWorld` (F-W5) with `framework(_mut)`, its `kind_info` / `kind_of` as stand-ins naming W4; `PlatformWorld` (F-W6); `SessionDraw` (F-W7). W1's test: `World::blank(Box::new(QuietHost))` builds and the accessors reach their fields. **Later:** `World::step` (F-W3) and `bundles_hold` (F-W8) need `World` to meet the session's bundles, which it does from W3a on (`forwarding.md`'s erratum): they land with W3a. `World::new` (F-W1) and `WorldError` (T-W6, variant `Load`) need W2a and W3a: whichever of the two is integrated second adds them, with the field `tables` and the steps `RomData::read`, `CoreTables::load`, `load_embedded` and `main_loop::boot`. W4 adds the field `kinds`, the variant `Registry`, the step `Kinds::build` and the real `kind_info` / `kind_of`. The new files `world/host.rs`, `world/load*`, `world/forward/*` and `registry.rs` have no original TU: they are listed in `tools/check_mapping.py`'s `PORT_ONLY_TREES`.
+
 > **Progress note (group 6-W planner, Opus).** State 2026-12-19: done.
 > All inputs read (brief §3 list; 6-1's `session.md` with its group report,
 > 6-1's crate; 6-0; 5-0 §3.7 to §3.9; 4b §5.1, §14; 4a g2 `registry.md`;

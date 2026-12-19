@@ -179,6 +179,23 @@ TREE_DEPTH = {"bt_audio::engine": 3, "bt_game::actors": 3, "bt_game::actors::pla
 # author's go.
 ROOT_FILES = {"bt-game-content": {"kind", "state", "actor_ids", "handlers"}}
 
+# Module subtrees of a game crate that no original TU maps to: the concrete World's own
+# machinery (wave 6, group 6-W). Keyed by crate directory, path inside src/ without
+# ".rs". The listed file and every file below it are allowed. A listed tree must not
+# also be a mapped module (checked), so a TU can never land behind an exception. A new
+# entry needs the author's go and names its plan.
+PORT_ONLY_TREES = {"bt-game": {
+    "world/host": "6-W W1, the platform side",
+    "world/load": "6-W W2, the ROM loader",
+    "world/forward": "6-W W3, the generated forwarding and its override rows",
+    "registry": "6-W W4, the registry's walk",
+}}
+
+
+def port_only(crate_dir, parts):
+    path = "/".join(parts)[:-len(".rs")]
+    return any(path == t or path.startswith(t + "/") for t in PORT_ONLY_TREES.get(crate_dir, ()))
+
 
 def module_file(module, crate_of):
     crate = crate_of(module)
@@ -205,6 +222,11 @@ def tree():
         while depth < len(parts) and "::".join(parts[:depth]) in TREE_DEPTH:
             depth = TREE_DEPTH["::".join(parts[:depth])]
         required.add("::".join(parts[:depth]))
+    for crate_dir, trees in sorted(PORT_ONLY_TREES.items()):
+        for t in sorted(trees):
+            module = "bt_game::" + t.replace("/", "::")
+            if module in known:
+                problems.append(f"port-only tree {crate_dir}/src/{t} is also a mapped module {module}")
     for module in sorted(required):
         if not module_file(module, crate_of).exists():
             problems.append(f"missing module file for {module}: {module_file(module, crate_of).relative_to(ROOT)}")
@@ -214,6 +236,8 @@ def tree():
         if parts in (["lib.rs"], ["main.rs"]) or parts[0] == "bin":
             continue
         if len(parts) == 1 and parts[0][:-len(".rs")] in ROOT_FILES.get(crate_dir, ()):
+            continue
+        if port_only(crate_dir, parts):
             continue
         crate = "bt_" + crate_dir[len("bt-"):].replace("-", "_")
         root = "bt_game" if crate.startswith("bt_game") else crate
