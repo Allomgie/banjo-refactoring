@@ -10,7 +10,7 @@
 //!   the port, so a negative id or one above 0xFFFF cannot be asked (Q-g2-30).
 //!   The callers store ids in 12 and 16 bits.
 
-use super::kind::{ActorId, KindRef};
+use super::kind::{ActorId, ActorInfo, KindData, KindDataRef, KindEntry, KindPointers, KindRef};
 
 /// The table that gives an actor id its kind (`D_80800090_gemarkersDll`).
 /// The set of ids is open (mods add kinds, R-8.4) and entries can be NULL,
@@ -70,9 +70,105 @@ impl Default for KindRegistry {
     }
 }
 
+/// Reads descriptors' data from the ROM (the loader of `bt_game`
+/// implements it; the oracle tests feed it from the developer's build).
+pub trait KindDataSource {
+    /// The data words of the descriptor at `place`.
+    fn kind_data(&mut self, place: KindDataRef) -> KindData;
+}
+
+/// The table of descriptors behind [`KindRef`] with the registry in front of
+/// it (D-W5-2): the world's [`ActorWorld::kind_info`](super::world::ActorWorld::kind_info)
+/// is [`KindTable::info`] and its `kind_of` is [`KindTable::kind_of`].
+///
+/// The families' lists of kinds are walked in an order the caller fixes
+/// ([`KindTable::register_all`]): the order decides the numbers of the
+/// [`KindRef`]s, which no game code may depend on (R-4.10).
+pub struct KindTable<W> {
+    infos: Vec<ActorInfo<W>>,
+    registry: KindRegistry,
+}
+
+impl<W> KindTable<W> {
+    /// A table without kinds.
+    pub fn new() -> KindTable<W> {
+        KindTable {
+            infos: Vec::new(),
+            registry: KindRegistry::new(),
+        }
+    }
+
+    /// Adds a descriptor under an actor id and gives it its [`KindRef`]. An id
+    /// that has a kind already gets this one: the original's table has one
+    /// getter per id, the last entry wins.
+    ///
+    /// # Panics
+    ///
+    /// If the id is outside [`KindRegistry`]'s range, or the table holds
+    /// 65 536 kinds.
+    pub fn add(&mut self, actor_id: ActorId, info: ActorInfo<W>) -> KindRef {
+        let kind = KindRef(u16::try_from(self.infos.len()).expect("the table holds fewer kinds"));
+        self.registry.register(actor_id, kind);
+        self.infos.push(info);
+        kind
+    }
+
+    /// Walks a family's list of kinds: each entry's descriptor gets its data
+    /// from `source` (addresses mapped by `pointers`) and goes into the table
+    /// under the entry's actor id.
+    ///
+    /// # Panics
+    ///
+    /// As [`KindTable::add`].
+    pub fn register_all(
+        &mut self,
+        kinds: impl IntoIterator<Item = (ActorId, KindEntry<W>)>,
+        source: &mut impl KindDataSource,
+        pointers: &impl KindPointers,
+    ) {
+        for (actor_id, entry) in kinds {
+            let data = source.kind_data(entry.data);
+            self.add(actor_id, (entry.info)().with_data(&data, pointers));
+        }
+    }
+
+    /// The descriptor of a kind.
+    ///
+    /// # Panics
+    ///
+    /// If the kind is not in the table.
+    pub fn info(&self, kind: KindRef) -> &ActorInfo<W> {
+        &self.infos[usize::from(kind.0)]
+    }
+
+    /// The kind of an actor id ([`KindRegistry::kind_of`]).
+    pub fn kind_of(&self, actor_id: ActorId) -> Option<KindRef> {
+        self.registry.kind_of(actor_id)
+    }
+
+    /// The number of kinds in the table.
+    pub fn len(&self) -> usize {
+        self.infos.len()
+    }
+
+    /// Whether the table holds no kind.
+    pub fn is_empty(&self) -> bool {
+        self.infos.is_empty()
+    }
+}
+
+impl<W> Default for KindTable<W> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::actors::framework::kind::{AnimationTableRef, KindDataRef, OverlayRef};
+    use crate::actors::framework::markers::HandlersRef;
+    use crate::actors::framework::respawn::RespawnTableRef;
 
     #[test]
     fn a_new_table_has_a_slot_per_id_and_no_kind() {
@@ -138,5 +234,87 @@ mod tests {
     #[should_panic(expected = "a registered actor id lies inside the registry's range")]
     fn an_id_at_the_end_cannot_be_registered() {
         KindRegistry::new().register(KindRegistry::END, KindRef(1));
+    }
+
+    struct Source(Vec<u8>);
+
+    impl KindDataSource for Source {
+        fn kind_data(&mut self, place: KindDataRef) -> KindData {
+            KindData::parse(&self.0[place.offset as usize..])
+        }
+    }
+
+    struct Pointers;
+
+    impl KindPointers for Pointers {
+        fn animation_table(&self, address: u32) -> Option<AnimationTableRef> {
+            Some(AnimationTableRef(address as u16))
+        }
+
+        fn handlers(&self, address: u32) -> Option<HandlersRef> {
+            Some(HandlersRef(address as u16))
+        }
+
+        fn respawn_table(&self, address: u32) -> Option<RespawnTableRef> {
+            Some(RespawnTableRef(address as u16))
+        }
+    }
+
+    fn descriptor(actor_id: u16, animations: u32) -> Vec<u8> {
+        let mut bytes = vec![0; KindData::SIZE];
+        bytes[2..4].copy_from_slice(&actor_id.to_be_bytes());
+        bytes[8..12].copy_from_slice(&animations.to_be_bytes());
+        bytes
+    }
+
+    fn hooks() -> ActorInfo<()> {
+        ActorInfo {
+            update: Some(|_, _| {}),
+            ..ActorInfo::default()
+        }
+    }
+
+    #[test]
+    fn the_walk_numbers_the_kinds_in_order_and_registers_their_ids() {
+        let mut rom = descriptor(0x100, 0);
+        rom.extend(descriptor(0x200, 7));
+        let entry = |offset| KindEntry {
+            data: KindDataRef {
+                overlay: OverlayRef(1),
+                offset,
+            },
+            info: hooks,
+        };
+        let mut table = KindTable::<()>::new();
+        assert!(table.is_empty());
+        table.register_all(
+            [
+                (ActorId(0x100), entry(0)),
+                (ActorId(0x200), entry(KindData::SIZE as u32)),
+            ],
+            &mut Source(rom),
+            &Pointers,
+        );
+        assert_eq!(table.len(), 2);
+        assert_eq!(table.kind_of(ActorId(0x100)), Some(KindRef(0)));
+        assert_eq!(table.kind_of(ActorId(0x200)), Some(KindRef(1)));
+        assert_eq!(table.kind_of(ActorId(0x300)), None);
+        // The hooks are the entry's, the data the ROM's.
+        assert!(table.info(KindRef(1)).update.is_some());
+        assert_eq!(table.info(KindRef(1)).actor_id, ActorId(0x200));
+        assert_eq!(table.info(KindRef(0)).animations, None);
+        assert_eq!(
+            table.info(KindRef(1)).animations,
+            Some(AnimationTableRef(7))
+        );
+    }
+
+    #[test]
+    fn the_last_kind_of_an_id_wins() {
+        let mut table = KindTable::<()>::new();
+        table.add(ActorId(0x100), ActorInfo::default());
+        let second = table.add(ActorId(0x100), ActorInfo::default());
+        assert_eq!(table.kind_of(ActorId(0x100)), Some(second));
+        assert_eq!(table.len(), 2);
     }
 }

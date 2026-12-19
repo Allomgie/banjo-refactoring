@@ -145,7 +145,7 @@ impl ChunkIceLocal {
     pub fn read(actor: &Actor) -> ChunkIceLocal {
         let word = |n: usize| {
             f32::from_be_bytes(
-                actor.local[4 * n..4 * n + 4]
+                actor.local_raw()[4 * n..4 * n + 4]
                     .try_into()
                     .expect("four bytes"),
             )
@@ -171,7 +171,7 @@ impl ChunkIceLocal {
             self.size,
         ];
         for (n, word) in words.into_iter().enumerate() {
-            actor.local[4 * n..4 * n + 4].copy_from_slice(&word.to_be_bytes());
+            actor.local_raw_mut()[4 * n..4 * n + 4].copy_from_slice(&word.to_be_bytes());
         }
     }
 }

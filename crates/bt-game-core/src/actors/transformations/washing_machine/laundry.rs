@@ -188,7 +188,7 @@ fn store_state<W: ActorWorld>(world: &mut W, actor: ActorIndex, state: &LaundryS
 
 /// The actor's own block as the [`Motion`] the move steps take (eight big-endian floats).
 fn motion_of<W: ActorWorld>(world: &W, actor: ActorIndex) -> Motion {
-    let local = &world.actors().get(actor).local;
+    let local = &world.actors().get(actor).local_raw();
     let float = |index: usize| {
         f32::from_be_bytes(
             local[4 * index..4 * index + 4]
@@ -216,7 +216,7 @@ fn store_motion<W: ActorWorld>(world: &mut W, actor: ActorIndex, motion: &Motion
         motion.velocity.z,
         motion.vertical,
     ];
-    let local = &mut world.actors_mut().get_mut(actor).local;
+    let local = &mut world.actors_mut().get_mut(actor).local_raw_mut();
     for (index, value) in floats.into_iter().enumerate() {
         local[4 * index..4 * index + 4].copy_from_slice(&value.to_be_bytes());
     }

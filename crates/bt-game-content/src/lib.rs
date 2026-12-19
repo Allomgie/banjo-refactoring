@@ -4,6 +4,9 @@
 
 #![forbid(unsafe_code)]
 
+pub mod actor_ids;
 pub mod actors;
 pub mod interactables;
+pub mod kind;
+pub mod state;
 pub mod world;

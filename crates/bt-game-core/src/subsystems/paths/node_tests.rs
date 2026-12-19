@@ -120,7 +120,7 @@ fn an_action_node_of_kind_7_fades_and_opens_a_dialog() {
     let (w, _) = run(vec![node], 0);
     let actor = w.framework.actors.get(A);
     assert_eq!(actor.presentation.fade_state(), FadeState::OutAndDelete);
-    assert_eq!(actor.local[0..4], 1.5f32.to_be_bytes());
+    assert_eq!(actor.local_raw()[0..4], 1.5f32.to_be_bytes());
     assert_eq!(w.log, ["start_script_dialog 77 5 18 0"]);
     assert_eq!(
         w.hooks,
@@ -130,7 +130,7 @@ fn an_action_node_of_kind_7_fades_and_opens_a_dialog() {
     let (w, _) = run(vec![node], 0);
     let actor = w.framework.actors.get(A);
     assert_eq!(actor.presentation.fade_state(), FadeState::In);
-    assert_eq!(actor.local[0..4], 0.0f32.to_be_bytes());
+    assert_eq!(actor.local_raw()[0..4], 0.0f32.to_be_bytes());
     assert!(w.log.is_empty());
     // Neither bit: nothing happens.
     let (w, _) = run(vec![action(7, 0, 0, 0, 0)], 0);
@@ -421,7 +421,7 @@ fn a_fade_of_one_quarter_has_a_speed_and_one_of_none_has_none() {
         let actor = w.framework.actors.get(A);
         assert_eq!(actor.presentation.fade_state(), FadeState::OutAndDelete);
         assert_eq!(
-            actor.local[0..4],
+            actor.local_raw()[0..4],
             speed.to_be_bytes(),
             "quarters {quarters}"
         );

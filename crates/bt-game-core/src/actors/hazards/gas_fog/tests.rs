@@ -5,6 +5,7 @@ use super::*;
 use crate::actors::framework::array::Actors;
 use crate::actors::framework::draw::DrawHook;
 use crate::actors::framework::kind::{ActorHook, KindRef, MessageHook};
+use crate::actors::framework::local::KindBlock;
 use crate::actors::framework::world::Framework;
 use bt_core::time::FrameTime;
 use std::ptr::fn_addr_eq;
@@ -248,7 +249,7 @@ fn the_descriptor_holds_the_five_hooks() {
 #[test]
 fn the_local_block_round_trips_and_keeps_the_other_bytes() {
     let mut actor = Actor {
-        local: [0xAB; Actor::LOCAL_SIZE],
+        local: KindBlock::raw(&[0xAB; Actor::LOCAL_SIZE]),
         ..Actor::default()
     };
     let local = FogLocal {
@@ -259,14 +260,18 @@ fn the_local_block_round_trips_and_keeps_the_other_bytes() {
     };
     local.store(&mut actor);
     assert_eq!(FogLocal::of(&actor), local);
-    assert_eq!(actor.local[0x08..0x0C], [0xAB; 4], "the unused word stays");
-    assert_eq!(actor.local[0x00..0x04], 1.0f32.to_be_bytes());
-    assert_eq!(actor.local[0x04..0x08], (-1.0f32).to_be_bytes());
-    assert_eq!(actor.local[0x0C..0x10], 2.0f32.to_be_bytes());
-    assert_eq!(actor.local[0x10..0x14], 3.0f32.to_be_bytes());
-    assert_eq!(actor.local[0x14..0x18], 4.0f32.to_be_bytes());
-    assert_eq!(actor.local[0x18..0x1C], 5.0f32.to_be_bytes());
-    assert_eq!(actor.local[0x1C..0x20], 6.0f32.to_be_bytes());
+    assert_eq!(
+        actor.local_raw()[0x08..0x0C],
+        [0xAB; 4],
+        "the unused word stays"
+    );
+    assert_eq!(actor.local_raw()[0x00..0x04], 1.0f32.to_be_bytes());
+    assert_eq!(actor.local_raw()[0x04..0x08], (-1.0f32).to_be_bytes());
+    assert_eq!(actor.local_raw()[0x0C..0x10], 2.0f32.to_be_bytes());
+    assert_eq!(actor.local_raw()[0x10..0x14], 3.0f32.to_be_bytes());
+    assert_eq!(actor.local_raw()[0x14..0x18], 4.0f32.to_be_bytes());
+    assert_eq!(actor.local_raw()[0x18..0x1C], 5.0f32.to_be_bytes());
+    assert_eq!(actor.local_raw()[0x1C..0x20], 6.0f32.to_be_bytes());
 }
 
 #[test]
@@ -305,7 +310,7 @@ fn used(map: MapId) -> World {
         timer: 9.0,
     }
     .store(this);
-    this.local[0x08..0x0C].copy_from_slice(&[0xCD; 4]);
+    this.local_raw_mut()[0x08..0x0C].copy_from_slice(&[0xCD; 4]);
     world
 }
 
@@ -325,7 +330,7 @@ fn the_first_update_records_the_camera_and_clears_the_drift() {
     assert_eq!(local.speed, Vec3::default());
     assert_eq!(local.timer, 9.0, "the timer stays");
     assert_eq!(local.cleared_24, 5.0, "only the Quality Control clears it");
-    assert_eq!(this.local[0x08..0x0C], [0xCD; 4]);
+    assert_eq!(this.local_raw()[0x08..0x0C], [0xCD; 4]);
     assert_eq!(this.lifecycle.0, 0, "the latch is the Quality Control's");
 }
 

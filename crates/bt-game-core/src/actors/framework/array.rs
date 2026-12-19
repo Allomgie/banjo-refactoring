@@ -43,6 +43,7 @@ use super::flags::{
     TerritoryFlags,
 };
 use super::kind::KindRef;
+use super::local::{KindBlock, RawLocal};
 use super::markers::{MarkerId, Markers};
 use bt_audio::sfx::SourceId;
 use bt_core::math::color::Rgb8;
@@ -88,10 +89,12 @@ pub struct Actor {
     /// a `u32` until 4b names them (group 2).
     pub collision_filter: u32,
     /// The kind's own state (+0x18 to +0x37, [`Actor::LOCAL_SIZE`] bytes):
-    /// every kind casts it to its own struct (Q-4a-3: 4a keeps the bytes and
-    /// does not interpret them). Its neutral views are `velocity` (+0x28)
-    /// and `gravity` (+0x34), for the movement of 4d (P4-01).
-    pub local: [u8; Actor::LOCAL_SIZE],
+    /// every kind casts it to its own struct (Q-4a-3, decided in wave 5's
+    /// kind pattern: a [`KindBlock`], empty for the zeroed block, otherwise
+    /// the kind's typed state or [`RawLocal`] bytes).
+    /// Its neutral views are `velocity` (+0x28) and `gravity` (+0x34), for
+    /// the movement of 4d (P4-01).
+    pub local: KindBlock,
     /// The actor's scale (+0x38); a marker's radius and centre grow with it.
     pub scale: f32,
     /// A second actor's marker that a kind keeps (+0x3C; `ch/boxingglove.c`,
@@ -149,10 +152,10 @@ pub struct Actor {
     /// group 3 reads it); `None` for the stored 0.
     pub surface_attachment: Option<SurfaceAttachmentId>,
     /// The kind's three extra data blocks (+0x82, handles of the original's
-    /// movable heap blocks): owned buffers (decision A5 of stage F, D-20),
-    /// `None` where the original's handle is 0. Their length is the size
-    /// asked for, rounded up to a multiple of four.
-    pub local_data: [Option<Vec<u8>>; 3],
+    /// movable heap blocks): owned blocks (decision A5 of stage F, D-20),
+    /// empty where the original's handle is 0. A raw block's length is the
+    /// size asked for, rounded up to a multiple of four.
+    pub local_data: [KindBlock; 3],
     /// The lowest y of the actor's model (+0x88; group 1).
     pub model_min_y: i16,
     /// The highest y of the actor's model (+0x8A; group 1).
@@ -183,7 +186,7 @@ impl Default for Actor {
             position: Vec3::default(),
             kind: None,
             collision_filter: 0,
-            local: [0; Actor::LOCAL_SIZE],
+            local: KindBlock::default(),
             scale: 0.0,
             partner: None,
             link: None,
@@ -204,7 +207,11 @@ impl Default for Actor {
             presentation: PresentationFlags(0),
             activity: ActivityFlags(0),
             surface_attachment: None,
-            local_data: [None, None, None],
+            local_data: [
+                KindBlock::default(),
+                KindBlock::default(),
+                KindBlock::default(),
+            ],
             model_min_y: 0,
             model_max_y: 0,
             animation: None,
@@ -262,12 +269,15 @@ impl Actor {
     pub fn resize_local_data(&mut self, slot: usize, size: u32) -> Option<&mut [u8]> {
         let block = &mut self.local_data[slot];
         if size == 0 {
-            *block = None;
+            block.clear();
             return None;
         }
         // The original's mask also clears the sign bit.
         let rounded = (size.wrapping_add(3) & 0x7FFF_FFFC) as usize;
-        let data = block.get_or_insert_with(Vec::new);
+        if block.is_empty() {
+            block.set(RawLocal::default());
+        }
+        let data = &mut block.expect_mut::<RawLocal>().0;
         data.resize(rounded, 0);
         Some(data.as_mut_slice())
     }
@@ -276,19 +286,20 @@ impl Actor {
     ///
     /// # Panics
     ///
-    /// As [`Actor::resize_local_data`].
+    /// As [`Actor::resize_local_data`], and if the block holds a typed state
+    /// (R-raw: this function is for blocks no kind has typed).
     #[doc(alias = "func_80100094")]
     pub fn local_data(&self, slot: usize) -> Option<&[u8]> {
-        self.local_data[slot].as_deref()
+        self.local_data[slot].raw_bytes()
     }
 
     /// Extra data block `slot`, to change it.
     ///
     /// # Panics
     ///
-    /// As [`Actor::resize_local_data`].
+    /// As [`Actor::local_data`].
     pub fn local_data_mut(&mut self, slot: usize) -> Option<&mut [u8]> {
-        self.local_data[slot].as_deref_mut()
+        self.local_data[slot].raw_bytes_mut()
     }
 
     /// Extra data block `slot`, made with `size` bytes if it is missing;
@@ -296,13 +307,34 @@ impl Actor {
     ///
     /// # Panics
     ///
-    /// As [`Actor::resize_local_data`].
+    /// As [`Actor::local_data`].
     #[doc(alias = "func_801000D8")]
     pub fn local_data_or_new(&mut self, slot: usize, size: u32) -> Option<&mut [u8]> {
-        if self.local_data[slot].is_none() {
+        if self.local_data[slot].is_empty() {
             self.resize_local_data(slot, size);
         }
         self.local_data_mut(slot)
+    }
+
+    /// The local block's bytes, for the kinds no code has typed (R-raw): the
+    /// zeroed block reads as [`Actor::LOCAL_SIZE`] zero bytes.
+    ///
+    /// # Panics
+    ///
+    /// If the block holds a typed state.
+    pub fn local_raw(&self) -> &[u8] {
+        const ZEROED: [u8; Actor::LOCAL_SIZE] = [0; Actor::LOCAL_SIZE];
+        self.local.raw_bytes().unwrap_or(&ZEROED)
+    }
+
+    /// The local block's bytes, to change them: the zeroed block first
+    /// becomes [`Actor::LOCAL_SIZE`] raw zero bytes.
+    ///
+    /// # Panics
+    ///
+    /// As [`Actor::local_raw`].
+    pub fn local_raw_mut(&mut self) -> &mut [u8] {
+        self.local.zeroed_bytes_mut(Actor::LOCAL_SIZE)
     }
 }
 
@@ -544,6 +576,57 @@ mod tests {
         // Removing the last actor moves nothing.
         actors.remove(&mut markers, ActorIndex(2));
         assert_eq!(actors.count(), 2);
+    }
+
+    #[test]
+    fn the_data_blocks_are_told_apart_by_slot_and_sized_by_the_masked_size() {
+        let mut actor = Actor::default();
+        actor.resize_local_data(2, 6).expect("made").fill(7);
+        actor.resize_local_data(1, 4).expect("made").fill(1);
+        assert_eq!(actor.local_data(0), None);
+        assert_eq!(actor.local_data(1), Some(&[1; 4][..]));
+        assert_eq!(actor.local_data(2), Some(&[7; 8][..]), "6 rounds up to 8");
+        actor.local_data_mut(2).expect("block 2")[0] = 5;
+        assert_eq!(actor.local_data(2).expect("block 2")[0], 5);
+        assert_eq!(actor.local_data(1), Some(&[1; 4][..]));
+        // The mask clears the sign bit: 0x8000_0005 is a size of 8.
+        let rounded = actor.resize_local_data(0, 0x8000_0005).expect("made").len();
+        assert_eq!(rounded, 8);
+        // The raw local block of an actor that never made one is 32 bytes.
+        assert_eq!(Actor::default().local_raw_mut().len(), Actor::LOCAL_SIZE);
+    }
+
+    #[derive(Clone, Debug, Default, PartialEq)]
+    struct Mover {
+        speed: f32,
+    }
+    impl super::super::local::KindState for Mover {}
+
+    #[test]
+    fn a_typed_block_travels_with_its_actor_through_removal_and_copy() {
+        let (mut actors, mut markers) = (Actors::default(), Markers::default());
+        markers_for(&mut actors, &mut markers, 3);
+        // The last actor holds typed blocks in its local block and a data block.
+        let last = actors.get_mut(ActorIndex(2));
+        last.local.or_default::<Mover>().speed = 4.5;
+        last.local_data[1].set(Mover { speed: 9.0 });
+        // The snapshot's path copies the actors: the blocks are equal copies.
+        let copy = actors.clone();
+        assert_eq!(copy, actors);
+        actors
+            .get_mut(ActorIndex(2))
+            .local
+            .expect_mut::<Mover>()
+            .speed = 5.0;
+        assert_ne!(copy, actors, "the copy does not share the state");
+        assert_eq!(copy.get(ActorIndex(2)).local.expect::<Mover>().speed, 4.5);
+        // The swap-remove moves the whole actor, blocks included.
+        actors.remove(&mut markers, ActorIndex(0));
+        let moved = actors.get(ActorIndex(0));
+        assert_eq!(moved.marker, Some(MarkerId(12)));
+        assert_eq!(moved.local.expect::<Mover>().speed, 5.0);
+        assert_eq!(moved.local_data[1].expect::<Mover>().speed, 9.0);
+        assert!(moved.local_data[0].is_empty());
     }
 
     #[test]

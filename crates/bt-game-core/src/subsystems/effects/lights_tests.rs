@@ -793,7 +793,7 @@ fn halo_activation_with_a_light() {
     );
     let this = world.actors().get(ACTOR);
     assert_eq!(local_word(this, 0x0C), 6);
-    assert_eq!(this.local[0x1C], 9);
+    assert_eq!(this.local_raw()[0x1C], 9);
     assert_eq!(this.rotation.y, 50.0);
     assert_eq!(this.alpha, 0);
 }
@@ -825,11 +825,11 @@ fn halo_probe_follows_and_is_released() {
     move_halo_probe(&mut world, ACTOR);
     release_halo_probe(&mut world, ACTOR);
     assert!(world.log.is_empty());
-    world.actors_mut().get_mut(ACTOR).local[0x1C] = 9;
+    world.actors_mut().get_mut(ACTOR).local_raw_mut()[0x1C] = 9;
     move_halo_probe(&mut world, ACTOR);
     release_halo_probe(&mut world, ACTOR);
     assert_eq!(world.log, ["probe-at 9 10 20 30", "unregister 9"]);
-    assert_eq!(world.actors().get(ACTOR).local[0x1C], 0);
+    assert_eq!(world.actors().get(ACTOR).local_raw()[0x1C], 0);
 }
 
 #[test]
@@ -850,7 +850,7 @@ fn drawn_halo(visibility: Visibility, screen: [f32; 2], alpha: u8, was_drawn: bo
     let this = world.actors_mut().get_mut(ACTOR);
     this.alpha = alpha;
     this.scale = 1.0;
-    this.local[0x1C] = 9;
+    this.local_raw_mut()[0x1C] = 9;
     this.tint = bt_core::math::color::Rgb8::new(1, 2, 3);
     this.lifecycle.0 = if was_drawn { 1 << 20 } else { 0 };
     world

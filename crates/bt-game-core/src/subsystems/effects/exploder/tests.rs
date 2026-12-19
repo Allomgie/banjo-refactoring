@@ -26,6 +26,7 @@ use super::skeleton::{
 };
 use super::test_world::{ACTOR, SOURCE, TestWorld};
 use crate::actors::framework::deferred::{float_word, marker_word};
+use crate::actors::framework::local::KindBlock;
 use crate::actors::framework::markers::MarkerId;
 use crate::actors::framework::messages::Message;
 use bt_core::math::vec3::{ShortVec3, Vec3};
@@ -909,7 +910,7 @@ fn skeleton_world(pieces: Vec<SkeletonPiece>) -> TestWorld {
         .ids
         .set_piece_count(pieces.len());
     world.skeleton_pieces.0 = pieces;
-    world.actors_mut_for_test().local = [0; 32];
+    world.actors_mut_for_test().local = KindBlock::raw(&[0; 32]);
     let local = SkeletonLocal {
         gravity: -100.0,
         ..SkeletonLocal::default()
@@ -1087,7 +1088,7 @@ fn a_new_explosion_inherits_the_sources_look() {
 #[test]
 fn the_default_ranges_leave_the_other_bytes_alone() {
     let mut world = skeleton_world(vec![]);
-    world.actors_mut_for_test().local[4..16].fill(0xAB);
+    world.actors_mut_for_test().local_raw_mut()[4..16].fill(0xAB);
     let mut local = SkeletonLocal::read(world.actors_mut_for_test());
     local.set_default_ranges();
     local.write(world.actors_mut_for_test());
@@ -1116,11 +1117,11 @@ fn the_default_ranges_leave_the_other_bytes_alone() {
         (1.0, 2.0, 3.0, 4.0)
     );
     assert_eq!(
-        &world.actors_mut_for_test().local[16..20],
+        &world.actors_mut_for_test().local_raw()[16..20],
         &1.0f32.to_be_bytes()
     );
     assert_eq!(
-        &world.actors_mut_for_test().local[24..28],
+        &world.actors_mut_for_test().local_raw()[24..28],
         &3.0f32.to_be_bytes()
     );
 }

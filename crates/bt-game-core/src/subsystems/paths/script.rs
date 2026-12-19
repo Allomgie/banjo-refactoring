@@ -575,8 +575,8 @@ pub(crate) fn follower_of<'w, W: ActorWorld + PathState>(
 /// 0 in the first two words of its local block.
 pub(crate) fn set_fade(actor: &mut Actor, state: FadeState, speed: f32) {
     actor.presentation.set_fade_state(state);
-    actor.local[0..4].copy_from_slice(&speed.to_be_bytes());
-    actor.local[4..8].copy_from_slice(&0.0f32.to_be_bytes());
+    actor.local_raw_mut()[0..4].copy_from_slice(&speed.to_be_bytes());
+    actor.local_raw_mut()[4..8].copy_from_slice(&0.0f32.to_be_bytes());
 }
 
 /// The scripted dialog's hook: the collected count of category 1. The original has no `return`

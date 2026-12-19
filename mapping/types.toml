@@ -36279,3 +36279,69 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The overlay's initialised data: the eleven (item, category) pairs of the virtual rewards (D_80800BE0, 4 bytes each; the collectibles that a script gives out and no prop places) and the actor that is the collectible of each of the ten categories (D_80800C18, 4 bytes each, 0 for a category without one). Part of `CollectiblesData`."
+
+# K0a (wave 5): the kind pattern's shared types (5-0 §3, §4). Offsets are the
+# original's; `Actor::local` and `Actor::local_data` change their Rust type
+# (the `Actor` entry's other fields stay).
+
+[[type]]
+name = "KindBlock"
+module = "bt_game::actors::framework::local"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "mapping-evidence"
+confidence = "high"
+summary = "One of the four blocks a kind keeps its state in: the actor's local block (+0x18, 0x20 bytes) and the three data blocks behind the handles at +0x82. Empty is the zeroed block (a data block's handle of 0); otherwise a typed KindState or RawLocal bytes. Replaces the byte array and the Option<Vec<u8>> of wave 4."
+
+[[type.field]]
+offset = 0x18
+name = "Actor::local"
+c_name = "-"
+rust_type = "KindBlock"
+meaning = "the kind's own state, 0x20 bytes, cast to a struct per kind"
+confidence = "high"
+
+[[type.field]]
+offset = 0x82
+name = "Actor::local_data"
+c_name = "-"
+rust_type = "[KindBlock; 3]"
+meaning = "the three extra data blocks (handles of movable heap blocks, halfwords at +0x82, +0x84, +0x86)"
+confidence = "high"
+
+[[type]]
+name = "TimedFade"
+module = "bt_game::actors::framework::local"
+kind = "struct"
+size = 8
+origin = []
+source = "mapping-evidence"
+confidence = "high"
+summary = "The timed fade's view of the local block (+0x18): a duration and the elapsed time, two floats. Every state the fade can meet answers it (RawLocal from its bytes)."
+
+[[type.field]]
+offset = 0x0
+name = "duration"
+c_name = "-"
+rust_type = "f32"
+meaning = "duration of the fade in seconds (local block word 0)"
+confidence = "high"
+
+[[type.field]]
+offset = 0x4
+name = "elapsed"
+c_name = "-"
+rust_type = "f32"
+meaning = "time elapsed so far (local block word 1)"
+confidence = "high"
+
+[[type]]
+name = "KindData"
+module = "bt_game::actors::framework::kind"
+kind = "struct"
+size = 0x50
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The data words of an actor kind's descriptor as the ROM holds them (everything of ActorInfo that is not a hook). Parsed from the descriptor's 0x50 bytes; the three words that are addresses (animation table +0x08, handlers' getter +0x2C, respawn table +0x44) stay raw and are mapped by the loader (KindPointers). The hook slots (+0x0C, +0x10, +0x14, +0x28, +0x34, +0x38, +0x40) are code and not part of it."

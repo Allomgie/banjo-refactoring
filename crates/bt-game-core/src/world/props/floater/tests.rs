@@ -179,7 +179,7 @@ fn a_zeroed_floater_stops_at_its_first_step() {
 fn the_local_floats_are_the_state_words_after_the_block_pointers() {
     let mut actor = Actor::default();
     set_local_float(&mut actor, BASE_PITCH, 2.5);
-    assert_eq!(&actor.local[0x14..0x18], &2.5f32.to_be_bytes());
+    assert_eq!(&actor.local_raw()[0x14..0x18], &2.5f32.to_be_bytes());
     assert_eq!(local_float(&actor, BASE_PITCH), 2.5);
     assert_eq!((BASE_ROLL, BASE_PITCH, BASE_HEIGHT), (0x10, 0x14, 0x18));
 }

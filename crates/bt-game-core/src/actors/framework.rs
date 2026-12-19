@@ -14,6 +14,8 @@
 //!   removal (`core2/1ED8C80.c`).
 //! - [`messages`]: messages and the reply registers (`core2/1EDA900.c`).
 //! - [`kind`]: the descriptor of an actor kind and how an actor reaches it.
+//! - [`mod@local`]: the kind's own state, the four blocks of an actor (wave 5's
+//!   kind pattern).
 //! - [`markers`]: the marker pool (`core2/1EC4CC0.c`, in part): allocation,
 //!   release, the running number, the marker's setters, its prop in the cube
 //!   grid and its position.
@@ -65,6 +67,7 @@ pub mod floor;
 pub mod handlers;
 pub mod kind;
 pub mod kit;
+pub mod local;
 pub mod manager;
 pub mod markers;
 pub mod messages;
@@ -88,7 +91,12 @@ pub mod world;
 
 pub use array::{Actor, ActorCursor, ActorIndex, Actors};
 pub use handlers::MarkerHandlers;
-pub use kind::{ActorInfo, KindRef};
+pub use kind::{ActorInfo, KindData, KindDataRef, KindEntry, KindPointers, KindRef, OverlayRef};
+pub use local::{
+    Embeds, KindBlock, KindState, KindStateBase, RawLocal, TimedFade, block, block_mut, local,
+    local_mut, local_part_mut, set_block,
+};
 pub use markers::{HandlersRef, Marker, MarkerId, MarkerPacked, MarkerStamp, Markers};
 pub use messages::{Message, MessageReplies, ReplyRef};
+pub use registry::{KindDataSource, KindRegistry, KindTable};
 pub use world::{ActorWorld, Framework};

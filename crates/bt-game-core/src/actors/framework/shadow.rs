@@ -96,27 +96,27 @@ trait ShadowLocal {
 
 impl ShadowLocal for Actor {
     fn placed_frame(&self) -> i32 {
-        i32::from_be_bytes(self.local[0..4].try_into().expect("four bytes"))
+        i32::from_be_bytes(self.local_raw()[0..4].try_into().expect("four bytes"))
     }
 
     fn set_placed_frame(&mut self, frame: i32) {
-        self.local[0..4].copy_from_slice(&frame.to_be_bytes());
+        self.local_raw_mut()[0..4].copy_from_slice(&frame.to_be_bytes());
     }
 
     fn floor_flags(&self) -> u32 {
-        u32::from_be_bytes(self.local[4..8].try_into().expect("four bytes"))
+        u32::from_be_bytes(self.local_raw()[4..8].try_into().expect("four bytes"))
     }
 
     fn set_floor_flags(&mut self, flags: u32) {
-        self.local[4..8].copy_from_slice(&flags.to_be_bytes());
+        self.local_raw_mut()[4..8].copy_from_slice(&flags.to_be_bytes());
     }
 
     fn height_above(&self) -> f32 {
-        f32::from_be_bytes(self.local[0xC..0x10].try_into().expect("four bytes"))
+        f32::from_be_bytes(self.local_raw()[0xC..0x10].try_into().expect("four bytes"))
     }
 
     fn set_height_above(&mut self, height: f32) {
-        self.local[0xC..0x10].copy_from_slice(&height.to_be_bytes());
+        self.local_raw_mut()[0xC..0x10].copy_from_slice(&height.to_be_bytes());
     }
 }
 

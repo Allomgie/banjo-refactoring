@@ -16,6 +16,7 @@
 
 use super::array::ActorIndex;
 use super::draw::DrawHook;
+use super::local::KindBlock;
 use super::markers::HandlersRef;
 use super::messages::Message;
 use super::props::NodePropRef;
@@ -207,6 +208,13 @@ pub struct ActorInfo<W> {
     pub handlers: Option<HandlersRef>,
     /// The sizes of the first two extra data blocks (+0x30, +0x32).
     pub local_data_sizes: [u16; 2],
+    /// Makes the typed state of each of the first two extra data blocks
+    /// (R-zero of wave 5's kind pattern): the constructor calls it for a
+    /// block whose size is not 0, instead of making the block raw
+    /// ([`KindBlock`]'s `RawLocal`). A kind that has not typed the block
+    /// leaves it `None`; the size stays in [`ActorInfo::local_data_sizes`]
+    /// as the descriptor holds it.
+    pub data_blocks: [Option<fn() -> KindBlock>; 2],
     /// Runs once, before the first update (+0x34); `None` skips the whole
     /// one-time step.
     pub first_update: Option<ActorHook<W>>,
@@ -259,6 +267,7 @@ impl<W> Default for ActorInfo<W> {
             on_remove: None,
             handlers: None,
             local_data_sizes: [0; 2],
+            data_blocks: [None; 2],
             first_update: None,
             spawn: None,
             on_message: None,
@@ -268,6 +277,161 @@ impl<W> Default for ActorInfo<W> {
         }
     }
 }
+
+/// An overlay of the ROM: its place in the overlay table (the loader of
+/// `bt_game` maps it to the overlay's range, O14).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct OverlayRef(pub u16);
+
+/// Where a kind's descriptor lies in the ROM: the overlay and the offset of
+/// the descriptor in its data. Offsets describe the ROM (PORTING_GUIDE §8);
+/// the descriptor's content is read at run time ([`KindData`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct KindDataRef {
+    /// The overlay that holds the descriptor.
+    pub overlay: OverlayRef,
+    /// The descriptor's offset in the overlay's data.
+    pub offset: u32,
+}
+
+/// The data words of a descriptor as the ROM holds them: everything of
+/// [`ActorInfo`] that is not a hook. The words that are addresses in the
+/// original (the animation table, the handlers' getter, the respawn table)
+/// stay raw; the loader maps them to refs ([`KindPointers`], O14).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct KindData {
+    /// +0x00.
+    pub marker_kind: i16,
+    /// +0x02.
+    pub actor_id: ActorId,
+    /// +0x04.
+    pub model: u16,
+    /// +0x06.
+    pub initial_state: i16,
+    /// +0x08: the address of the animation table, 0 for none.
+    pub animations: u32,
+    /// +0x18.
+    pub activity_radius: u16,
+    /// +0x1A.
+    pub draw_distance: u16,
+    /// +0x1C.
+    pub shadow_scale: f32,
+    /// +0x20: the game flag that removes the actor, 0 for none.
+    pub removal_flag: u16,
+    /// +0x22.
+    pub animation_asset: u16,
+    /// +0x24 and +0x3C.
+    pub flags: KindFlags,
+    /// +0x2C: the address of the getter of the kind's own handlers, 0 for
+    /// none.
+    pub handlers: u32,
+    /// +0x30 and +0x32.
+    pub local_data_sizes: [u16; 2],
+    /// +0x44: the address of the respawn table, 0 for none.
+    pub respawn: u32,
+    /// +0x48.
+    pub unknown_48: u32,
+    /// +0x4C.
+    pub unknown_4c: u32,
+}
+
+impl KindData {
+    /// The size of a descriptor in the ROM.
+    pub const SIZE: usize = 0x50;
+
+    /// The data words of a descriptor from its 0x50 bytes (big-endian).
+    ///
+    /// # Panics
+    ///
+    /// If `bytes` is shorter than [`KindData::SIZE`].
+    pub fn parse(bytes: &[u8]) -> KindData {
+        let bytes = &bytes[..Self::SIZE];
+        let half = |at: usize| u16::from_be_bytes([bytes[at], bytes[at + 1]]);
+        let word = |at: usize| {
+            u32::from_be_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+        };
+        KindData {
+            marker_kind: half(0x00) as i16,
+            actor_id: ActorId(half(0x02)),
+            model: half(0x04),
+            initial_state: half(0x06) as i16,
+            animations: word(0x08),
+            activity_radius: half(0x18),
+            draw_distance: half(0x1A),
+            shadow_scale: f32::from_bits(word(0x1C)),
+            removal_flag: half(0x20),
+            animation_asset: half(0x22),
+            flags: KindFlags {
+                first: word(0x24),
+                second: word(0x3C),
+            },
+            handlers: word(0x2C),
+            local_data_sizes: [half(0x30), half(0x32)],
+            respawn: word(0x44),
+            unknown_48: word(0x48),
+            unknown_4c: word(0x4C),
+        }
+    }
+}
+
+/// Maps the addresses a descriptor holds to the refs of the port's tables
+/// (O14). The loader of `bt_game` implements it; a word of 0 is no address
+/// and never reaches it, and an address the loader does not know is no table.
+pub trait KindPointers {
+    /// The animation table at an address.
+    fn animation_table(&self, address: u32) -> Option<AnimationTableRef>;
+
+    /// The getter of the collision handlers at an address.
+    fn handlers(&self, address: u32) -> Option<HandlersRef>;
+
+    /// The respawn table at an address.
+    fn respawn_table(&self, address: u32) -> Option<RespawnTableRef>;
+}
+
+impl<W> ActorInfo<W> {
+    /// The descriptor with the data the ROM holds filled in: the kind's own
+    /// hooks (its entry's [`KindEntry::info`]) stay, every data field is the
+    /// ROM's.
+    pub fn with_data(mut self, data: &KindData, pointers: &impl KindPointers) -> ActorInfo<W> {
+        let address = |word: u32| (word != 0).then_some(word);
+        self.marker_kind = data.marker_kind;
+        self.actor_id = data.actor_id;
+        self.model = data.model;
+        self.initial_state = data.initial_state;
+        self.animations = address(data.animations).and_then(|a| pointers.animation_table(a));
+        self.activity_radius = data.activity_radius;
+        self.draw_distance = data.draw_distance;
+        self.shadow_scale = data.shadow_scale;
+        self.removal_flag = GameFlag::from_raw(data.removal_flag);
+        self.animation_asset = data.animation_asset;
+        self.flags = data.flags;
+        self.handlers = address(data.handlers).and_then(|a| pointers.handlers(a));
+        self.local_data_sizes = data.local_data_sizes;
+        self.respawn = address(data.respawn).and_then(|a| pointers.respawn_table(a));
+        self.unknown_48 = data.unknown_48;
+        self.unknown_4c = data.unknown_4c;
+        self
+    }
+}
+
+/// What a kind module hands the registry: where the descriptor's data lies
+/// in the ROM and the function that gives the descriptor with the kind's
+/// hooks (wave 5's kind pattern, K2).
+pub struct KindEntry<W> {
+    /// The descriptor's data in the ROM.
+    pub data: KindDataRef,
+    /// The descriptor with the kind's hooks (the original's getter); the
+    /// registry fills the data in ([`ActorInfo::with_data`]).
+    pub info: fn() -> ActorInfo<W>,
+}
+
+impl<W> Clone for KindEntry<W> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<W> Copy for KindEntry<W> {}
 
 /// The descriptor of an actor's kind.
 ///
@@ -299,6 +463,107 @@ pub fn kind_has<W: ActorWorld>(world: &mut W, actor: ActorIndex, flag: KindFlag)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct Table;
+
+    impl KindPointers for Table {
+        fn animation_table(&self, address: u32) -> Option<AnimationTableRef> {
+            Some(AnimationTableRef((address >> 4) as u16))
+        }
+
+        fn handlers(&self, address: u32) -> Option<HandlersRef> {
+            Some(HandlersRef((address >> 4) as u16))
+        }
+
+        fn respawn_table(&self, address: u32) -> Option<RespawnTableRef> {
+            Some(RespawnTableRef((address >> 4) as u16))
+        }
+    }
+
+    /// A descriptor's 0x50 bytes with a distinct value in every data field.
+    fn descriptor_bytes() -> [u8; KindData::SIZE] {
+        let mut bytes = [0u8; KindData::SIZE];
+        let mut put = |at: usize, value: &[u8]| bytes[at..at + value.len()].copy_from_slice(value);
+        put(0x00, &(-3i16).to_be_bytes());
+        put(0x02, &0x0250u16.to_be_bytes());
+        put(0x04, &0x0123u16.to_be_bytes());
+        put(0x06, &(-2i16).to_be_bytes());
+        put(0x08, &0x0000_0A00u32.to_be_bytes());
+        put(0x0C, &0x8080_0000u32.to_be_bytes());
+        put(0x18, &300u16.to_be_bytes());
+        put(0x1A, &400u16.to_be_bytes());
+        put(0x1C, &1.5f32.to_be_bytes());
+        put(0x20, &0x38Fu16.to_be_bytes());
+        put(0x22, &0x77u16.to_be_bytes());
+        put(0x24, &0x1234_5678u32.to_be_bytes());
+        put(0x2C, &0x0000_0B00u32.to_be_bytes());
+        put(0x30, &0x48u16.to_be_bytes());
+        put(0x32, &0x10u16.to_be_bytes());
+        put(0x3C, &0x8765_4321u32.to_be_bytes());
+        put(0x44, &0x0000_0C00u32.to_be_bytes());
+        put(0x48, &0xAAAA_AAAAu32.to_be_bytes());
+        put(0x4C, &0xBBBB_BBBBu32.to_be_bytes());
+        bytes
+    }
+
+    #[test]
+    fn the_data_words_are_read_from_the_descriptors_bytes() {
+        let data = KindData::parse(&descriptor_bytes());
+        assert_eq!(data.marker_kind, -3);
+        assert_eq!(data.actor_id, ActorId(0x250));
+        assert_eq!((data.model, data.initial_state), (0x123, -2));
+        assert_eq!(data.animations, 0xA00);
+        assert_eq!((data.activity_radius, data.draw_distance), (300, 400));
+        assert_eq!(data.shadow_scale, 1.5);
+        assert_eq!((data.removal_flag, data.animation_asset), (0x38F, 0x77));
+        assert_eq!(data.flags.first, 0x1234_5678);
+        assert_eq!(data.flags.second, 0x8765_4321);
+        assert_eq!(data.handlers, 0xB00);
+        assert_eq!(data.local_data_sizes, [0x48, 0x10]);
+        assert_eq!(data.respawn, 0xC00);
+        assert_eq!(
+            (data.unknown_48, data.unknown_4c),
+            (0xAAAA_AAAA, 0xBBBB_BBBB)
+        );
+    }
+
+    #[test]
+    #[should_panic]
+    fn a_descriptor_shorter_than_0x50_bytes_is_refused() {
+        let _ = KindData::parse(&[0; KindData::SIZE - 1]);
+    }
+
+    #[test]
+    fn the_filled_descriptor_keeps_its_hooks_and_takes_the_data() {
+        let hooked: ActorInfo<()> = ActorInfo {
+            update: Some(|_, _| {}),
+            ..ActorInfo::default()
+        };
+        let info = hooked.with_data(&KindData::parse(&descriptor_bytes()), &Table);
+        assert!(info.update.is_some());
+        assert_eq!(info.marker_kind, -3);
+        assert_eq!(info.actor_id, ActorId(0x250));
+        assert_eq!(info.animations, Some(AnimationTableRef(0xA0)));
+        assert_eq!(info.handlers, Some(HandlersRef(0xB0)));
+        assert_eq!(info.respawn, Some(RespawnTableRef(0xC0)));
+        assert_eq!(info.removal_flag, Some(GameFlag(0x38F)));
+        assert_eq!(
+            info.flags,
+            KindFlags {
+                first: 0x1234_5678,
+                second: 0x8765_4321
+            }
+        );
+        assert_eq!(info.local_data_sizes, [0x48, 0x10]);
+        assert_eq!(info.data_blocks, [None, None], "the kind's, not the ROM's");
+        // Addresses of 0 are none.
+        let none = hooked.with_data(&KindData::parse(&[0; KindData::SIZE]), &Table);
+        assert_eq!(
+            (none.animations, none.handlers, none.respawn),
+            (None, None, None)
+        );
+        assert_eq!(none.removal_flag, None);
+    }
 
     #[test]
     fn a_placement_is_the_node_index_plus_one() {

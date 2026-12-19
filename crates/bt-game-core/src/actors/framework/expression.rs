@@ -918,6 +918,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::actors::framework::local::KindBlock;
 
     fn table() -> ExpressionModels {
         ExpressionModels(
@@ -951,7 +952,7 @@ mod tests {
     fn the_expression_is_the_block_of_the_slot() {
         let mut actor = Actor::default();
         assert!(actor.expression().is_none());
-        actor.local_data[1] = Some(vec![1, 2, 3, 4]);
+        actor.local_data[1] = KindBlock::raw(&[1, 2, 3, 4]);
         actor.components.set_expression_slot(Some(1));
         assert_eq!(
             actor.expression().map(|block| block.bytes().to_vec()),
@@ -961,7 +962,7 @@ mod tests {
         actor.components.set_expression_slot(Some(2));
         assert!(actor.expression().is_none());
         // The slot is stored plus one in two bits: the value 3 is slot 2.
-        actor.local_data[2] = Some(vec![9]);
+        actor.local_data[2] = KindBlock::raw(&[9]);
         assert!(actor.expression().is_some());
     }
 }

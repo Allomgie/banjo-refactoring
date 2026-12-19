@@ -172,6 +172,13 @@ def diff(rev):
 TREE_DEPTH = {"bt_audio::engine": 3, "bt_game::actors": 3, "bt_game::actors::player": 4,
               "bt_game::subsystems": 3, "bt_game::world": 3}
 
+# Crate-root files of a game crate that no original TU maps to: the crate's own
+# framework (wave-5 INTERFACE §3, the kind pattern). Keyed by crate directory, not
+# by the shared bt_game namespace, so another game crate cannot reuse a name. Only
+# the top-level file itself is allowed, not files below it. A new entry needs the
+# author's go.
+ROOT_FILES = {"bt-game-content": {"kind", "state", "actor_ids", "handlers"}}
+
 
 def module_file(module, crate_of):
     crate = crate_of(module)
@@ -205,6 +212,8 @@ def tree():
         rel = file.relative_to(ROOT / "crates")
         crate_dir, _, *parts = rel.parts
         if parts in (["lib.rs"], ["main.rs"]) or parts[0] == "bin":
+            continue
+        if len(parts) == 1 and parts[0][:-len(".rs")] in ROOT_FILES.get(crate_dir, ()):
             continue
         crate = "bt_" + crate_dir[len("bt-"):].replace("-", "_")
         root = "bt_game" if crate.startswith("bt_game") else crate

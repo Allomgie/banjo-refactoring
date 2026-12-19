@@ -542,8 +542,12 @@ fn a_fade_takes_the_sign_and_the_magnitude_of_its_argument() {
         let w = run(vec![c(40, argument)]);
         let actor = w.framework.actors.get(A);
         assert_eq!(actor.presentation.fade_state(), state, "{argument:#x}");
-        assert_eq!(actor.local[0..4], speed.to_be_bytes(), "{argument:#x}");
-        assert_eq!(actor.local[4..8], 0.0f32.to_be_bytes());
+        assert_eq!(
+            actor.local_raw()[0..4],
+            speed.to_be_bytes(),
+            "{argument:#x}"
+        );
+        assert_eq!(actor.local_raw()[4..8], 0.0f32.to_be_bytes());
     }
 }
 

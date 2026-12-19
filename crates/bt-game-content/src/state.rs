@@ -1,0 +1,96 @@
+//! The content's own globals (wave 5's kind pattern, K6): what the overlays
+//! keep outside actors.
+//!
+//! One struct, [`Content`], with one field per family; each family is a
+//! struct with one field per module that has variables or ROM tables. A
+//! group adds the fields of its modules; [`Default`] is the state at
+//! start-up. [`ContentWorld`] is the crate's one state trait: an adapter
+//! builds `Content::default()` and fills its module's field.
+//!
+//! A variable of an overlay (its `.bss`, the variables of its data that the
+//! code writes) is a field named by meaning. Initialised data (scripts,
+//! parameter tables, dialog tables) is ROM content: a struct of typed tables
+//! per module, loaded by `bt_game`'s loader at start-up.
+
+/// Everything the overlays of the content keep outside actors.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Content {
+    /// Doors, switches, platforms.
+    pub interactables: Interactables,
+    /// The enemies and their shared AI.
+    pub enemies: Enemies,
+    /// The bosses.
+    pub bosses: Bosses,
+    /// The characters that talk.
+    pub npc: Npc,
+    /// The collectibles.
+    pub collectibles: Collectibles,
+    /// The minigames.
+    pub minigames: Minigames,
+    /// The code and data of single levels.
+    pub environments: Environments,
+}
+
+/// The state of `interactables` (a field per module that has state).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Interactables {}
+
+/// The state of `actors::enemies`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Enemies {}
+
+/// The state of `actors::bosses`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Bosses {}
+
+/// The state of `actors::npc`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Npc {}
+
+/// The state of the collectibles' kinds.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Collectibles {}
+
+/// The state of the minigames' kinds.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Minigames {}
+
+/// The state of `world::environments`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Environments {}
+
+/// The world's access to the content's state: the game's world holds one
+/// [`Content`], an oracle adapter builds one.
+pub trait ContentWorld {
+    /// The content's state, to read.
+    fn content(&self) -> &Content;
+
+    /// The content's state, to change.
+    fn content_mut(&mut self) -> &mut Content;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct World(Content);
+
+    impl ContentWorld for World {
+        fn content(&self) -> &Content {
+            &self.0
+        }
+
+        fn content_mut(&mut self) -> &mut Content {
+            &mut self.0
+        }
+    }
+
+    #[test]
+    fn the_content_starts_as_its_default_and_the_world_hands_it_out() {
+        let mut world = World(Content::default());
+        assert_eq!(world.content(), &Content::default());
+        let copy = world.content().clone();
+        *world.content_mut() = copy;
+        assert_eq!(world.content(), &Content::default());
+    }
+}

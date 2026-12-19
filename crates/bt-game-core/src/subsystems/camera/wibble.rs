@@ -44,7 +44,7 @@ impl Wibble {
     pub fn read(actor: &Actor) -> Self {
         Wibble {
             speed: f32::from_be_bytes(
-                actor.local[SPEED_AT..SPEED_AT + 4]
+                actor.local_raw()[SPEED_AT..SPEED_AT + 4]
                     .try_into()
                     .expect("four bytes"),
             ),
@@ -55,7 +55,7 @@ impl Wibble {
 
     /// Stores the words into an actor.
     pub fn write(&self, actor: &mut Actor) {
-        actor.local[SPEED_AT..SPEED_AT + 4].copy_from_slice(&self.speed.to_be_bytes());
+        actor.local_raw_mut()[SPEED_AT..SPEED_AT + 4].copy_from_slice(&self.speed.to_be_bytes());
         actor.target_yaw = self.amplitude;
         actor.timer = self.phase;
     }
@@ -121,11 +121,11 @@ mod tests {
         };
         let mut actor = Actor::default();
         wibble.write(&mut actor);
-        assert_eq!(actor.local[0xC..0x10], 1.5f32.to_be_bytes());
+        assert_eq!(actor.local_raw()[0xC..0x10], 1.5f32.to_be_bytes());
         assert_eq!(actor.target_yaw, 2.5);
         assert_eq!(actor.timer, 3.5);
         assert_eq!(Wibble::read(&actor), wibble);
-        assert!(actor.local[..0xC].iter().all(|&b| b == 0));
+        assert!(actor.local_raw()[..0xC].iter().all(|&b| b == 0));
     }
 
     struct World {

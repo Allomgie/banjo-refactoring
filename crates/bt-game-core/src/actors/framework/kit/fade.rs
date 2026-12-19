@@ -40,6 +40,7 @@
 use crate::actors::framework::array::{Actor, ActorIndex};
 use crate::actors::framework::flags::FadeState;
 use crate::actors::framework::floor::grey;
+use crate::actors::framework::local::TimedFade;
 use crate::actors::framework::respawn::{RespawnState, set_respawn_state};
 use crate::actors::framework::world::{
     ActorWorld, AnimationWorld, EngineWorld, LightingWorld, ManagerWorld, PhysicsWorld, SoundWorld,
@@ -82,13 +83,6 @@ const FADE_STEP: i32 = 7;
 
 /// The largest alpha.
 const ALPHA_MAX: u8 = 255;
-
-/// Where the timed fade keeps its duration in the actor's local block: the
-/// first word (+0x18).
-const TIMED_DURATION: usize = 0;
-
-/// Where the timed fade keeps the elapsed time: the second word (+0x1C).
-const TIMED_ELAPSED: usize = 4;
 
 impl Actor {
     /// The actor's alpha.
@@ -174,17 +168,6 @@ impl Actor {
         );
         colour
     }
-
-    /// A float of the local block (the timed fade's duration or elapsed
-    /// time).
-    fn local_f32(&self, at: usize) -> f32 {
-        f32::from_be_bytes(self.local[at..at + 4].try_into().expect("four bytes"))
-    }
-
-    /// Stores a float into the local block.
-    fn set_local_f32(&mut self, at: usize, value: f32) {
-        self.local[at..at + 4].copy_from_slice(&value.to_be_bytes());
-    }
 }
 
 /// Runs the actor's fade for one frame: the timed fade when the actor's
@@ -212,12 +195,13 @@ pub fn update_fade<W: FadeWorld>(world: &mut W, actor: ActorIndex) {
 /// [`FadeState::OutAndDelete`]; a duration of 0 jumps to the end). The other
 /// states do nothing, the fade out never deletes.
 fn fade_timed(actor: &mut Actor, delta: f32) {
-    let duration = actor.local_f32(TIMED_DURATION);
-    let mut elapsed = actor.local_f32(TIMED_ELAPSED) + delta;
-    actor.set_local_f32(TIMED_ELAPSED, elapsed);
+    // The block's first two words, through its view (R-view).
+    let TimedFade { duration, elapsed } = actor.local.timed_fade();
+    let mut elapsed = elapsed + delta;
+    actor.local.set_timed_fade(TimedFade { duration, elapsed });
     if duration < elapsed {
         elapsed = duration;
-        actor.set_local_f32(TIMED_ELAPSED, elapsed);
+        actor.local.set_timed_fade(TimedFade { duration, elapsed });
     }
     match actor.presentation.fade_state() {
         FadeState::In => {
@@ -433,8 +417,7 @@ mod tests {
     fn timed(state: FadeState, duration: f32, elapsed: f32) -> Actor {
         let mut actor = Actor::default();
         actor.presentation.set_fade_state(state);
-        actor.set_local_f32(TIMED_DURATION, duration);
-        actor.set_local_f32(TIMED_ELAPSED, elapsed);
+        actor.local.set_timed_fade(TimedFade { duration, elapsed });
         actor
     }
 
@@ -445,7 +428,7 @@ mod tests {
         assert_eq!(actor.alpha(), 127);
         assert_eq!(actor.presentation.fade_state(), FadeState::In);
         fade_timed(&mut actor, 5.0);
-        assert_eq!(actor.local_f32(TIMED_ELAPSED), 2.0, "cut at the duration");
+        assert_eq!(actor.local.timed_fade().elapsed, 2.0, "cut at the duration");
         assert_eq!(actor.alpha(), 255);
         assert_eq!(actor.presentation.fade_state(), FadeState::None);
 
@@ -471,7 +454,7 @@ mod tests {
         fade_timed(&mut actor, 0.5);
         assert_eq!(actor.alpha(), 99);
         assert_eq!(actor.presentation.fade_state(), FadeState::Out);
-        assert_eq!(actor.local_f32(TIMED_ELAPSED), 0.5);
+        assert_eq!(actor.local.timed_fade().elapsed, 0.5);
     }
 
     #[test]

@@ -200,7 +200,7 @@ impl<W> AmbientBounds for W where W: ActorWorld + AmbientBlocks + AmbientService
 /// Word `n` (0 to 7) of the actor's local block (+0x18), as the original's `actorData[n]`.
 pub fn local_word(actor: &Actor, n: usize) -> u32 {
     u32::from_be_bytes(
-        actor.local[4 * n..4 * n + 4]
+        actor.local_raw()[4 * n..4 * n + 4]
             .try_into()
             .expect("four bytes"),
     )
@@ -208,7 +208,7 @@ pub fn local_word(actor: &Actor, n: usize) -> u32 {
 
 /// Stores word `n` of the actor's local block.
 pub fn set_local_word(actor: &mut Actor, n: usize, value: u32) {
-    actor.local[4 * n..4 * n + 4].copy_from_slice(&value.to_be_bytes());
+    actor.local_raw_mut()[4 * n..4 * n + 4].copy_from_slice(&value.to_be_bytes());
 }
 
 /// Word `n` of the actor's local block as a float.

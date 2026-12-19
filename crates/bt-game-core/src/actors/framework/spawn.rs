@@ -435,7 +435,12 @@ fn init_actor_fields<W>(
     actor.lifecycle.0 |= 1 << 18;
     actor.scale = 1.0;
     actor.ids.set_actor_id(info.actor_id);
-    actor.local[Actor::LOCAL_SIZE - 4..].fill(0);
+    // The zeroed block already holds the 0.0 of its last word: only a block
+    // that has bytes needs the store (D-W5-1, an empty `KindBlock` is the
+    // zeroed block).
+    if !actor.local.is_empty() {
+        actor.local_raw_mut()[Actor::LOCAL_SIZE - 4..].fill(0);
+    }
     actor.behaviour.0 &= !0xF;
     actor.presentation.set_shadow_mode(1);
     actor.activity.set_radius(info.activity_radius);
@@ -588,6 +593,21 @@ where
     }
 }
 
+/// Allocates the new actor's extra data blocks from the descriptor's two
+/// sizes. A kind that has typed a block ([`ActorInfo::data_blocks`]) makes its
+/// state (R-zero; the size only says that the original allocates the block);
+/// any other block is raw bytes of the size, rounded up to four.
+fn make_data_blocks<W>(actor: &mut Actor, info: &ActorInfo<W>) {
+    for (slot, size) in info.local_data_sizes.into_iter().enumerate() {
+        match info.data_blocks[slot] {
+            Some(make) if size != 0 => actor.local_data[slot] = make(),
+            _ => {
+                actor.resize_local_data(slot, u32::from(size));
+            }
+        }
+    }
+}
+
 /// Makes an actor of a kind at a position, with a yaw and, if the actor
 /// comes from a placement node, that node: the actor is appended to the
 /// array and filled from the kind's descriptor; it gets its local data
@@ -625,12 +645,7 @@ where
         kind,
         &info,
     );
-    for (slot, size) in info.local_data_sizes.into_iter().enumerate() {
-        world
-            .actors_mut()
-            .get_mut(actor)
-            .resize_local_data(slot, u32::from(size));
-    }
+    make_data_blocks(world.actors_mut().get_mut(actor), &info);
     create_actor_marker(world, actor, position, &info);
     let this = world.actors_mut().get_mut(actor);
     this.behaviour.0 |= 1 << 16;
@@ -941,6 +956,66 @@ pub fn delete_flagged_kinds<W: ActorWorld + ProgressWorld>(world: &mut W) {
 mod tests {
     use super::*;
     use crate::actors::framework::kind::{ActorInfo, KindRef};
+    use crate::actors::framework::local::KindBlock;
+
+    #[derive(Clone, Debug, Default, PartialEq)]
+    struct Typed(u32);
+    impl crate::actors::framework::local::KindState for Typed {}
+
+    fn typed_block() -> KindBlock {
+        let mut block = KindBlock::default();
+        block.set(Typed(7));
+        block
+    }
+
+    #[test]
+    fn the_constructor_makes_raw_blocks_from_the_sizes() {
+        let info = ActorInfo::<()> {
+            local_data_sizes: [5, 0],
+            ..ActorInfo::default()
+        };
+        let mut actor = Actor::default();
+        make_data_blocks(&mut actor, &info);
+        assert_eq!(actor.local_data(0).map(<[u8]>::len), Some(8));
+        assert!(actor.local_data[1].is_empty());
+        assert!(actor.local_data[2].is_empty());
+    }
+
+    #[test]
+    fn a_typed_block_is_made_by_its_kind_where_the_size_asks_for_one() {
+        let info = ActorInfo::<()> {
+            local_data_sizes: [0x48, 0],
+            data_blocks: [Some(typed_block), Some(typed_block)],
+            ..ActorInfo::default()
+        };
+        let mut actor = Actor::default();
+        make_data_blocks(&mut actor, &info);
+        assert_eq!(actor.local_data[0].expect::<Typed>(), &Typed(7));
+        assert!(
+            actor.local_data[1].is_empty(),
+            "a size of 0 allocates nothing"
+        );
+    }
+
+    fn other_typed_block() -> KindBlock {
+        let mut block = KindBlock::default();
+        block.set(Typed(9));
+        block
+    }
+
+    #[test]
+    fn each_data_slot_is_made_by_its_own_maker() {
+        let info = ActorInfo::<()> {
+            local_data_sizes: [0x10, 0x20],
+            data_blocks: [Some(typed_block), Some(other_typed_block)],
+            ..ActorInfo::default()
+        };
+        let mut actor = Actor::default();
+        make_data_blocks(&mut actor, &info);
+        assert_eq!(actor.local_data[0].expect::<Typed>(), &Typed(7));
+        assert_eq!(actor.local_data[1].expect::<Typed>(), &Typed(9));
+    }
+
     use crate::actors::framework::props::{NodeLinks, NodeProp, PropRange};
     use crate::actors::framework::world::{CubeRef, Framework};
     use crate::world::spatial::{SurfaceFlags, TriangleHit};
@@ -1582,7 +1657,7 @@ mod tests {
                 ..ActorInfo::default()
             };
             let mut actor = Actor {
-                local: [0xFF; Actor::LOCAL_SIZE],
+                local: KindBlock::raw(&[0xFF; Actor::LOCAL_SIZE]),
                 ..Actor::default()
             };
             actor.behaviour.0 = 0xF;
@@ -1604,8 +1679,8 @@ mod tests {
             assert!(actor.lifecycle.visible());
             assert_eq!(actor.lifecycle.0, 1 << 16 | 1 << 18);
             assert_eq!(actor.scale, 1.0);
-            assert_eq!(actor.local[..0x1C], [0xFF; 0x1C]);
-            assert_eq!(actor.local[0x1C..], [0; 4]);
+            assert_eq!(actor.local_raw()[..0x1C], [0xFF; 0x1C]);
+            assert_eq!(actor.local_raw()[0x1C..], [0; 4]);
             assert_eq!(actor.presentation.shadow_mode(), 1);
             assert_eq!(actor.activity.radius(), 0x1234);
             assert!(actor.behaviour.has_blob_shadow());

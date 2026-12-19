@@ -258,7 +258,7 @@ impl ExploderLocal {
     pub fn read(actor: &crate::actors::framework::array::Actor) -> ExploderLocal {
         let word = |n: usize| {
             f32::from_be_bytes(
-                actor.local[4 * n..4 * n + 4]
+                actor.local_raw()[4 * n..4 * n + 4]
                     .try_into()
                     .expect("four bytes"),
             )
@@ -272,7 +272,7 @@ impl ExploderLocal {
     pub fn write(&self, actor: &mut crate::actors::framework::array::Actor) {
         let words = [self.centre.x, self.centre.y, self.centre.z];
         for (n, word) in words.into_iter().enumerate() {
-            actor.local[4 * n..4 * n + 4].copy_from_slice(&word.to_be_bytes());
+            actor.local_raw_mut()[4 * n..4 * n + 4].copy_from_slice(&word.to_be_bytes());
         }
     }
 }

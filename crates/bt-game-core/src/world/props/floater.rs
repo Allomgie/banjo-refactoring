@@ -211,12 +211,16 @@ fn write_wave(wave: &Wave, bytes: &mut [u8]) {
 
 /// A float of the actor's own state.
 fn local_float(actor: &Actor, at: usize) -> f32 {
-    f32::from_be_bytes(actor.local[at..at + 4].try_into().expect("four bytes"))
+    f32::from_be_bytes(
+        actor.local_raw()[at..at + 4]
+            .try_into()
+            .expect("four bytes"),
+    )
 }
 
 /// Stores a float into the actor's own state.
 fn set_local_float(actor: &mut Actor, at: usize, value: f32) {
-    actor.local[at..at + 4].copy_from_slice(&value.to_be_bytes());
+    actor.local_raw_mut()[at..at + 4].copy_from_slice(&value.to_be_bytes());
 }
 
 /// F1. The floater's descriptor (`chfloater_entrypoint_0`, `D_808002A0_chfloater`): its hooks. The rest of the

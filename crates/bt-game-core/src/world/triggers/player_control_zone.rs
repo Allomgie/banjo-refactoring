@@ -201,13 +201,13 @@ impl ZoneLocal {
     pub fn of(actor: &Actor) -> Self {
         let float = |word: usize| {
             f32::from_be_bytes(
-                actor.local[4 * word..4 * word + 4]
+                actor.local_raw()[4 * word..4 * word + 4]
                     .try_into()
                     .expect("four bytes"),
             )
         };
         let code = u32::from_be_bytes(
-            actor.local[4 * RULE_WORD..4 * RULE_WORD + 4]
+            actor.local_raw()[4 * RULE_WORD..4 * RULE_WORD + 4]
                 .try_into()
                 .expect("four bytes"),
         );
@@ -220,14 +220,14 @@ impl ZoneLocal {
             },
             timer: float(4),
             cooldown: float(5),
-            phase: actor.local[PHASE_BYTE],
+            phase: actor.local_raw()[PHASE_BYTE],
         }
     }
 
     /// Stores the block into an actor (the bytes of the block beside the fields stay).
     pub fn store(&self, actor: &mut Actor) {
         let mut put = |word: usize, value: f32| {
-            actor.local[4 * word..4 * word + 4].copy_from_slice(&value.to_be_bytes());
+            actor.local_raw_mut()[4 * word..4 * word + 4].copy_from_slice(&value.to_be_bytes());
         };
         put(0, self.player_position.x);
         put(1, self.player_position.y);
@@ -239,8 +239,9 @@ impl ZoneLocal {
             Some(CooldownRule::HotWaterFloor) => 1,
             Some(CooldownRule::HighAboveWater) => 2,
         };
-        actor.local[4 * RULE_WORD..4 * RULE_WORD + 4].copy_from_slice(&code.to_be_bytes());
-        actor.local[PHASE_BYTE] = self.phase;
+        actor.local_raw_mut()[4 * RULE_WORD..4 * RULE_WORD + 4]
+            .copy_from_slice(&code.to_be_bytes());
+        actor.local_raw_mut()[PHASE_BYTE] = self.phase;
     }
 }
 

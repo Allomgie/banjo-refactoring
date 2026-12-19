@@ -96,12 +96,12 @@ impl CoinState {
 /// kind's update).
 #[doc(alias = "func_80800000_chfaircoin")]
 pub fn update_coin<W: CoinBounds>(world: &mut W, actor: ActorIndex) {
-    let mut state = CoinState::read(&world.actors().get(actor).local);
+    let mut state = CoinState::read(world.actors().get(actor).local_raw());
     world.frame_time().step_timer(&mut state.time_left);
     let duration = world.actors().get(actor).timer;
     let t = remap_clamped(state.time_left, duration, 0.0, 0.0, 1.0);
     let record = world.actors_mut().get_mut(actor);
-    state.write(&mut record.local);
+    state.write(record.local_raw_mut());
     geometry::lerp(&mut record.position, &state.from, &state.to, t);
     record.position.y += sin_radians(t * std::f32::consts::PI) * ARC_HEIGHT;
     if state.time_left == 0.0 {
@@ -131,7 +131,7 @@ pub fn spawn_coin<W: CoinBounds>(
         time_left: duration,
         from: *from,
     }
-    .write(&mut record.local);
+    .write(record.local_raw_mut());
     record.timer = duration;
     world.play_sound_script(COIN_SOUND);
     coin

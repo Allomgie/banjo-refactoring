@@ -895,7 +895,7 @@ fn the_local_block_keeps_its_phase_in_the_byte_at_0x30() {
     };
     local.store(world.actor());
     // The block starts at +0x18: the phase byte is at +0x30, the word after the cooldown (+0x2C).
-    assert_eq!(world.actor().local[0x18], 2);
-    assert_eq!(world.actor().local[0x19], 0);
+    assert_eq!(world.actor().local_raw()[0x18], 2);
+    assert_eq!(world.actor().local_raw()[0x19], 0);
     assert_eq!(ZoneLocal::of(world.actor()).phase, 2);
 }

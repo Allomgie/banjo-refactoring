@@ -61,7 +61,7 @@ impl ScreenAdjust {
     pub fn of(actor: &Actor) -> Self {
         let float = |word: usize| {
             f32::from_be_bytes(
-                actor.local[4 * word..4 * word + 4]
+                actor.local_raw()[4 * word..4 * word + 4]
                     .try_into()
                     .expect("four bytes"),
             )
@@ -74,7 +74,7 @@ impl ScreenAdjust {
     /// Stores the block into an actor.
     pub fn store(&self, actor: &mut Actor) {
         for (word, value) in self.offset.iter().enumerate() {
-            actor.local[4 * word..4 * word + 4].copy_from_slice(&value.to_be_bytes());
+            actor.local_raw_mut()[4 * word..4 * word + 4].copy_from_slice(&value.to_be_bytes());
         }
     }
 }

@@ -91,7 +91,7 @@ const BOX_TWO: ([f32; 3], [f32; 3]) = ([0.0, 0.0, -700.0], [500.0, 1500.0, 700.0
 /// A vector of the actor's local block.
 fn local_vec3(actor: &Actor, offset: usize) -> Vec3 {
     let word = |at: usize| {
-        let bytes: [u8; 4] = actor.local[offset + at..offset + at + 4]
+        let bytes: [u8; 4] = actor.local_raw()[offset + at..offset + at + 4]
             .try_into()
             .expect("a word of the local block");
         f32::from_ne_bytes(bytes)
@@ -102,7 +102,8 @@ fn local_vec3(actor: &Actor, offset: usize) -> Vec3 {
 /// Stores a vector into the actor's local block.
 fn set_local_vec3(actor: &mut Actor, offset: usize, value: &Vec3) {
     for (at, part) in [value.x, value.y, value.z].into_iter().enumerate() {
-        actor.local[offset + 4 * at..offset + 4 * at + 4].copy_from_slice(&part.to_ne_bytes());
+        actor.local_raw_mut()[offset + 4 * at..offset + 4 * at + 4]
+            .copy_from_slice(&part.to_ne_bytes());
     }
 }
 

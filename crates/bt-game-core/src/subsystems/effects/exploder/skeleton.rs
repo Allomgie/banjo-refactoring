@@ -154,14 +154,14 @@ impl SkeletonLocal {
     pub fn read(actor: &Actor) -> SkeletonLocal {
         let word = |n: usize| {
             f32::from_be_bytes(
-                actor.local[4 * n..4 * n + 4]
+                actor.local_raw()[4 * n..4 * n + 4]
                     .try_into()
                     .expect("four bytes"),
             )
         };
         SkeletonLocal {
             spin_max: word(0),
-            unknown_1c: actor.local[4..16].try_into().expect("twelve bytes"),
+            unknown_1c: actor.local_raw()[4..16].try_into().expect("twelve bytes"),
             speed_min: word(4),
             speed_max: word(5),
             spin_min: word(6),
@@ -171,12 +171,12 @@ impl SkeletonLocal {
 
     /// Stores the block into the actor's local bytes.
     pub fn write(&self, actor: &mut Actor) {
-        actor.local[0..4].copy_from_slice(&self.spin_max.to_be_bytes());
-        actor.local[4..16].copy_from_slice(&self.unknown_1c);
-        actor.local[16..20].copy_from_slice(&self.speed_min.to_be_bytes());
-        actor.local[20..24].copy_from_slice(&self.speed_max.to_be_bytes());
-        actor.local[24..28].copy_from_slice(&self.spin_min.to_be_bytes());
-        actor.local[28..32].copy_from_slice(&self.gravity.to_be_bytes());
+        actor.local_raw_mut()[0..4].copy_from_slice(&self.spin_max.to_be_bytes());
+        actor.local_raw_mut()[4..16].copy_from_slice(&self.unknown_1c);
+        actor.local_raw_mut()[16..20].copy_from_slice(&self.speed_min.to_be_bytes());
+        actor.local_raw_mut()[20..24].copy_from_slice(&self.speed_max.to_be_bytes());
+        actor.local_raw_mut()[24..28].copy_from_slice(&self.spin_min.to_be_bytes());
+        actor.local_raw_mut()[28..32].copy_from_slice(&self.gravity.to_be_bytes());
     }
 
     /// F30. The defaults a new explosion gets: spins 15 to 15, speeds 800 to 1000, gravity -2000.

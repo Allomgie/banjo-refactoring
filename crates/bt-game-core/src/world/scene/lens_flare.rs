@@ -198,7 +198,7 @@ impl FlareLocal {
     /// Reads the block of an actor.
     pub fn of(actor: &Actor) -> Self {
         let word = |n: usize| -> [u8; 4] {
-            actor.local[4 * n..4 * n + 4]
+            actor.local_raw()[4 * n..4 * n + 4]
                 .try_into()
                 .expect("four bytes")
         };
@@ -210,8 +210,10 @@ impl FlareLocal {
 
     /// Stores the block into an actor (the bytes beside the two words stay).
     pub fn store(&self, actor: &mut Actor) {
-        actor.local[4 * INDEX_WORD..4 * INDEX_WORD + 4].copy_from_slice(&self.index.to_be_bytes());
-        actor.local[4 * FADE_WORD..4 * FADE_WORD + 4].copy_from_slice(&self.fade.to_be_bytes());
+        actor.local_raw_mut()[4 * INDEX_WORD..4 * INDEX_WORD + 4]
+            .copy_from_slice(&self.index.to_be_bytes());
+        actor.local_raw_mut()[4 * FADE_WORD..4 * FADE_WORD + 4]
+            .copy_from_slice(&self.fade.to_be_bytes());
     }
 }
 

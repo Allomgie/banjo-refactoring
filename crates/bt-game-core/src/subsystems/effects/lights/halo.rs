@@ -99,7 +99,7 @@ impl<W> LightHaloBounds for W where
 
 /// The probe's handle of a halo.
 fn probe_of<W: ActorWorld>(world: &W, actor: ActorIndex) -> u8 {
-    world.actors().get(actor).local[PROBE_AT]
+    world.actors().get(actor).local_raw()[PROBE_AT]
 }
 
 /// F12. The update: the probe follows the actor, if it has one.
@@ -118,7 +118,7 @@ pub fn release_halo_probe<W: LightHaloBounds>(world: &mut W, actor: ActorIndex) 
     let probe = probe_of(world, actor);
     if probe != 0 {
         world.unregister_probe(probe);
-        world.actors_mut().get_mut(actor).local[PROBE_AT] = 0;
+        world.actors_mut().get_mut(actor).local_raw_mut()[PROBE_AT] = 0;
     }
 }
 
@@ -255,7 +255,7 @@ pub fn light_halo_on_message<W: LightHaloBounds>(
         world.set_light_lit(light, 1);
     }
     let probe = world.register_probe(ProbeMode::DEPTH);
-    world.actors_mut().get_mut(actor).local[PROBE_AT] = probe;
+    world.actors_mut().get_mut(actor).local_raw_mut()[PROBE_AT] = probe;
     let position = world.actors().get(actor).position;
     world.set_probe_position(probe, &position);
     world.actors_mut().get_mut(actor).rotation.y += YAW_TURN;

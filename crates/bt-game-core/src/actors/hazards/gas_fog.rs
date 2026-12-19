@@ -130,7 +130,11 @@ impl FogLocal {
     /// Reads the block of an actor.
     pub fn of(actor: &Actor) -> Self {
         let word = |at: usize| -> f32 {
-            f32::from_be_bytes(actor.local[at..at + 4].try_into().expect("four bytes"))
+            f32::from_be_bytes(
+                actor.local_raw()[at..at + 4]
+                    .try_into()
+                    .expect("four bytes"),
+            )
         };
         FogLocal {
             direction: [word(DIRECTION_AT), word(DIRECTION_AT + 4)],
@@ -143,7 +147,7 @@ impl FogLocal {
     /// Stores the block into an actor (the bytes beside the words stay).
     pub fn store(&self, actor: &mut Actor) {
         let mut put = |at: usize, value: f32| {
-            actor.local[at..at + 4].copy_from_slice(&value.to_be_bytes());
+            actor.local_raw_mut()[at..at + 4].copy_from_slice(&value.to_be_bytes());
         };
         put(DIRECTION_AT, self.direction[0]);
         put(DIRECTION_AT + 4, self.direction[1]);

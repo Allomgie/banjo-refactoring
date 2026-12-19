@@ -1093,7 +1093,7 @@ pub fn free_path_followers<W: PathState>(world: &mut W) {
 
 /// The 0x20 bytes of an actor's local block as the `Motion` the move steps
 /// take (eight big-endian floats, `Motion`'s fields in order).
-fn motion_of(local: &[u8; 0x20]) -> Motion {
+fn motion_of(local: &[u8]) -> Motion {
     let float = |index: usize| {
         f32::from_be_bytes(
             local[4 * index..4 * index + 4]
@@ -1118,7 +1118,7 @@ fn motion_of(local: &[u8; 0x20]) -> Motion {
 }
 
 /// Stores a `Motion` back into the local block it came from.
-fn store_motion(local: &mut [u8; 0x20], motion: &Motion) {
+fn store_motion(local: &mut [u8], motion: &Motion) {
     let floats = [
         motion.anchor.x,
         motion.anchor.y,
@@ -1141,9 +1141,9 @@ fn with_motion<W: ActorWorld>(
     actor: ActorIndex,
     step: impl FnOnce(&mut W, &mut Motion),
 ) {
-    let mut motion = motion_of(&world.actors().get(actor).local);
+    let mut motion = motion_of(world.actors().get(actor).local_raw());
     step(world, &mut motion);
-    store_motion(&mut world.actors_mut().get_mut(actor).local, &motion);
+    store_motion(world.actors_mut().get_mut(actor).local_raw_mut(), &motion);
 }
 
 /// The move word of a follower that snaps to the floor.
@@ -1528,6 +1528,7 @@ mod tests {
     use crate::actors::framework::components::PathFollowerId;
     use crate::actors::framework::flags::{ActivityFlags, BehaviourFlags};
     use crate::actors::framework::kind::{ActorId, ActorInfo, KindRef};
+    use crate::actors::framework::local::KindBlock;
     use crate::actors::framework::markers::MarkerId;
     use crate::actors::framework::world::Framework;
     use crate::subsystems::paths::registry::{
@@ -2595,7 +2596,7 @@ mod tests {
     fn the_move_step_runs_on_the_motion_of_the_local_block() {
         let mut world = world(vec![]);
         world.framework.actors.get_mut(A).local =
-            local_with(&[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
+            KindBlock::raw(&local_with(&[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]));
         with_motion(&mut world, A, |_, motion| {
             assert_eq!(motion.anchor, point(1.0, 2.0, 3.0));
             assert_eq!(motion.speed, 4.0);
@@ -2605,7 +2606,7 @@ mod tests {
             motion.velocity.y = 0.5;
         });
         assert_eq!(
-            world.framework.actors.get(A).local,
+            world.framework.actors.get(A).local_raw(),
             local_with(&[1.0, 2.0, 3.0, 4.0, 5.0, 0.5, 7.0, -9.0])
         );
     }

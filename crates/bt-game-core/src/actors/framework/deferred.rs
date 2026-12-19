@@ -233,6 +233,17 @@ pub fn word_float(word: u32) -> f32 {
     f32::from_bits(word)
 }
 
+/// The signed word of a float: the integer a kind keeps in a float field of
+/// the actor (the target pitch or yaw) is the same bits (O3, T26).
+pub fn word_of(value: f32) -> i32 {
+    i32::from_ne_bytes(value.to_bits().to_ne_bytes())
+}
+
+/// The float of a signed word ([`word_of`]).
+pub fn float_of_word(word: i32) -> f32 {
+    f32::from_bits(u32::from_ne_bytes(word.to_ne_bytes()))
+}
+
 /// The word of a marker: its slot plus one (0 stands for no marker).
 pub fn marker_word(marker: MarkerId) -> u32 {
     u32::from(marker.0) + 1
@@ -253,6 +264,18 @@ pub fn word_marker(word: u32) -> Option<MarkerId> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_float_and_its_signed_word_are_the_same_bits() {
+        assert_eq!(word_of(1.0), 0x3F80_0000);
+        assert_eq!(word_of(-2.0), -0x4000_0000);
+        assert_eq!(word_of(0.0), 0);
+        assert_eq!(float_of_word(0x4048_0000), 3.125);
+        assert_eq!(float_of_word(i32::MIN), -0.0);
+        for value in [0.0_f32, 1.5, -77.25, 1e-30, f32::MAX] {
+            assert_eq!(float_of_word(word_of(value)).to_bits(), value.to_bits());
+        }
+    }
     use crate::actors::framework::world::DeferredWorld;
 
     #[test]

@@ -49,7 +49,7 @@ pub trait LightServices {
 /// The word at `at` (a multiple of 4) of an actor's local block (+0x18), as the original's pointer-sized slot holds it.
 pub(crate) fn local_word(actor: &Actor, at: usize) -> u32 {
     u32::from_be_bytes(
-        actor.local[at..at + 4]
+        actor.local_raw()[at..at + 4]
             .try_into()
             .expect("four bytes of the local block"),
     )
@@ -57,5 +57,5 @@ pub(crate) fn local_word(actor: &Actor, at: usize) -> u32 {
 
 /// Stores a word at `at` of an actor's local block.
 pub(crate) fn set_local_word(actor: &mut Actor, at: usize, value: u32) {
-    actor.local[at..at + 4].copy_from_slice(&value.to_be_bytes());
+    actor.local_raw_mut()[at..at + 4].copy_from_slice(&value.to_be_bytes());
 }

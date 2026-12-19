@@ -70,7 +70,7 @@ impl Actor {
     /// handles at +0x82 is set; `func_80800F98_subaddiestore`).
     #[doc(alias = "func_80800F98_subaddiestore")]
     pub fn has_local_data(&self) -> bool {
-        self.local_data.iter().any(Option::is_some)
+        self.local_data.iter().any(|block| !block.is_empty())
     }
 }
 
@@ -178,6 +178,7 @@ pub fn has_no_live_actor<W: ActorWorld>(world: &W, record: &Actor) -> bool {
 mod tests {
     use super::*;
     use crate::actors::framework::flags::ActorIds;
+    use crate::actors::framework::local::KindBlock;
     use crate::actors::framework::snapshot::test_world::{kept, world_of};
     use crate::actors::framework::snapshot::{ActorRecord, MarkerRecord};
 
@@ -218,8 +219,8 @@ mod tests {
         let mut actor = Actor::default();
         assert!(!actor.has_local_data());
         for slot in 0..3 {
-            actor.local_data = [None, None, None];
-            actor.local_data[slot] = Some(vec![0; 4]);
+            actor.local_data = Default::default();
+            actor.local_data[slot] = KindBlock::raw(&[0; 4]);
             assert!(actor.has_local_data(), "slot {slot}");
         }
     }

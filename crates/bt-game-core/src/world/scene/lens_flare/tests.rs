@@ -5,6 +5,7 @@ use super::*;
 use crate::actors::framework::array::Actors;
 use crate::actors::framework::draw::DrawHook;
 use crate::actors::framework::kind::{ActorHook, ActorId, KindRef, MessageHook};
+use crate::actors::framework::local::KindBlock;
 use crate::actors::framework::world::Framework;
 use crate::world::scene::Scene;
 use std::ptr::fn_addr_eq;
@@ -303,7 +304,7 @@ fn the_query_is_false_without_a_sky_or_without_a_row() {
 fn the_first_update_stores_the_row_and_the_hidden_fade_and_nothing_else() {
     let mut world = World::new();
     world.map = 9;
-    world.actor().local = [0xAA; Actor::LOCAL_SIZE];
+    world.actor().local = KindBlock::raw(&[0xAA; Actor::LOCAL_SIZE]);
     flare_first_update(&mut world, FLARE);
     assert_eq!(
         world.local(),
@@ -312,7 +313,7 @@ fn the_first_update_stores_the_row_and_the_hidden_fade_and_nothing_else() {
             fade: HIDDEN
         }
     );
-    let local = world.actor().local;
+    let local = world.actor().local_raw().to_vec();
     assert!(local[..12].iter().all(|b| *b == 0xAA));
     assert!(local[16..28].iter().all(|b| *b == 0xAA));
     assert_eq!(world.calls(), ["current_map"]);
@@ -322,9 +323,9 @@ fn the_first_update_stores_the_row_and_the_hidden_fade_and_nothing_else() {
 fn a_map_without_a_row_marks_the_actor_for_deletion_and_writes_nothing() {
     let mut world = World::new();
     world.map = 8;
-    world.actor().local = [0x55; Actor::LOCAL_SIZE];
+    world.actor().local = KindBlock::raw(&[0x55; Actor::LOCAL_SIZE]);
     flare_first_update(&mut world, FLARE);
-    assert_eq!(world.actor().local, [0x55; Actor::LOCAL_SIZE]);
+    assert_eq!(world.actor().local_raw(), &[0x55; Actor::LOCAL_SIZE]);
     assert_eq!(world.calls(), ["current_map", "mark_for_deletion 0"]);
 }
 
@@ -700,7 +701,7 @@ fn the_descriptor_names_the_three_hooks() {
 #[test]
 fn the_block_keeps_the_bytes_beside_its_two_words() {
     let mut actor = Actor {
-        local: [0x77; Actor::LOCAL_SIZE],
+        local: KindBlock::raw(&[0x77; Actor::LOCAL_SIZE]),
         ..Actor::default()
     };
     FlareLocal {
@@ -715,12 +716,12 @@ fn the_block_keeps_the_bytes_beside_its_two_words() {
             fade: 0.25
         }
     );
-    assert_eq!(&actor.local[12..16], (-2i32).to_be_bytes());
-    assert_eq!(&actor.local[28..32], 0.25f32.to_be_bytes());
+    assert_eq!(&actor.local_raw()[12..16], (-2i32).to_be_bytes());
+    assert_eq!(&actor.local_raw()[28..32], 0.25f32.to_be_bytes());
     assert!(
-        actor.local[..12]
+        actor.local_raw()[..12]
             .iter()
-            .chain(&actor.local[16..28])
+            .chain(&actor.local_raw()[16..28])
             .all(|b| *b == 0x77)
     );
 }
