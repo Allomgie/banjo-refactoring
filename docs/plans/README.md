@@ -1,6 +1,7 @@
 # Plans
 
-The design plans of waves 4 and 5 of the game core (`bt-game-core`). A
+The design plans of waves 4 and 5 of the game core (`bt-game-core`) and of
+wave 6, the session and the concrete `World` of the game (`bt-game`). A
 plan fixes the shape of the code before it is ported: the types, the
 signatures, the cut into files and the names, under the oracle's contract
 (`VERIFICATION.md`) and the rules (`RULES.md`). The porter of a unit writes
@@ -33,7 +34,11 @@ progress note and its open questions. Wave 5's group plans are named by
 the group of 5-0's cut (`5a/g1` is 5a-1, the doors; `5b/g1` the shared
 enemy AI; `5c/g6` the minigame shell). All 28 group plans of wave 5
 are here (5a/g1..g5, 5b/g1..g8, 5c/g1..g11, 5d/g1..g4), with the author's
-answers to wave 5's question catalog applied (December 2026). Questions
+answers to wave 5's question catalog applied (December 2026). Wave 6's
+four group plans are in `6-1/` (the session core and the front ends),
+`6-W/` (the concrete `World`), `6-2/` (the game select) and `6-3/`
+(Bottles' revenge), with the author's answers applied; where they change
+a wave-5 plan, that plan carries an erratum line under its title. Questions
 that wave 4's catalog left to the plan check before porting are still
 open in their plans.
 
