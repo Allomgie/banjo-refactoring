@@ -32,6 +32,7 @@ pub mod menu;
 use crate::actors::framework::world::{CollectiblesWorld, PlayerWorld};
 use crate::actors::player::AbilityId;
 use crate::actors::player::party::PartyWorld;
+use crate::collectibles::inventory::ItemId;
 use crate::subsystems::progress::{GameFlag, ProgressWorld};
 
 /// A cheat: the row of the cheat table (T29 of the 4b interface plan; O2:
@@ -117,12 +118,16 @@ pub trait CheatTablesQuery {
 /// The ability the capacity cheats of an item need; `None` for an item without one.
 pub type GatingAbility = Option<AbilityId>;
 
-/// The five egg items whose capacity the cheats change.
-pub const EGG_ITEMS: [i32; 5] = [0x40, 0x41, 0x42, 0x43, 0x44];
-/// The red feathers item.
-pub const RED_FEATHERS: i32 = 0x46;
-/// The gold feathers item.
-pub const GOLD_FEATHERS: i32 = 0x47;
+/// The items whose capacity the cheats change: the five eggs, then the red and gold feathers.
+const CHEAT_ITEMS: [ItemId; 7] = [
+    ItemId::BLUE_EGGS,
+    ItemId::FIRE_EGGS,
+    ItemId::ICE_EGGS,
+    ItemId::GRENADE_EGGS,
+    ItemId::CLOCKWORK_EGGS,
+    ItemId::RED_FEATHERS,
+    ItemId::GOLD_FEATHERS,
+];
 
 /// The gating table's "no ability" value.
 const NO_ABILITY: i16 = 0x3C;
@@ -311,7 +316,7 @@ pub fn apply_cheat_capacities<W: ProgressWorld + CollectiblesWorld + CheatTables
     let mut eggs_on = 0;
     let mut feathers_on = 0;
     if cheat_active(world, Cheat::NESTKING) {
-        for item in EGG_ITEMS.into_iter().chain([RED_FEATHERS, GOLD_FEATHERS]) {
+        for ItemId(item) in CHEAT_ITEMS {
             set_gated_unlimited(world, item, enable);
         }
         has_effect = true;
@@ -319,23 +324,23 @@ pub fn apply_cheat_capacities<W: ProgressWorld + CollectiblesWorld + CheatTables
         feathers_on = 1;
     } else {
         if cheat_active(world, Cheat::EGGS) {
-            for item in EGG_ITEMS {
+            for ItemId(item) in ItemId::EGGS {
                 set_gated_double_capacity(world, item, enable);
             }
             has_effect = true;
             eggs_on = 1;
         }
         if cheat_active(world, Cheat::FEATHERS) {
-            set_gated_double_capacity(world, RED_FEATHERS, enable);
+            set_gated_double_capacity(world, ItemId::RED_FEATHERS.0, enable);
             has_effect = true;
-            set_gated_double_capacity(world, GOLD_FEATHERS, enable);
+            set_gated_double_capacity(world, ItemId::GOLD_FEATHERS.0, enable);
             feathers_on = 1;
         }
     }
     if !has_effect {
         eggs_on = 1;
         feathers_on = 1;
-        for item in EGG_ITEMS.into_iter().chain([RED_FEATHERS, GOLD_FEATHERS]) {
+        for ItemId(item) in CHEAT_ITEMS {
             set_gated_base_capacity(world, item, enable);
         }
     }
@@ -343,11 +348,11 @@ pub fn apply_cheat_capacities<W: ProgressWorld + CollectiblesWorld + CheatTables
         eggs_on = 0;
         feathers_on = 0;
     }
-    for item in EGG_ITEMS {
+    for ItemId(item) in ItemId::EGGS {
         set_gated_infinite(world, item, eggs_on);
     }
-    set_gated_infinite(world, RED_FEATHERS, feathers_on);
-    set_gated_infinite(world, GOLD_FEATHERS, 0);
+    set_gated_infinite(world, ItemId::RED_FEATHERS.0, feathers_on);
+    set_gated_infinite(world, ItemId::GOLD_FEATHERS.0, 0);
 }
 
 #[cfg(test)]

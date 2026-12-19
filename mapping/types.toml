@@ -36222,3 +36222,49 @@ c_name = "-"
 rust_type = "i16"
 meaning = "the map the jiggy was spawned in"
 confidence = "high"
+
+# 5a-5 collectibles_inventory (core2/1EAAD80.c): the inventory's types.
+
+[[type]]
+name = "ItemId"
+module = "bt_game::collectibles::inventory"
+kind = "newtype"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "An item the counters count, 0x40 to 0x54: the five eggs (0x40 to 0x44), the red and gold feathers (0x46, 0x47), the Glowbos, honeycombs, Cheato pages, burgers, fries, tickets, doubloons and the rest. The home of the item constants."
+
+[[type]]
+name = "Inventory"
+module = "bt_game::collectibles::inventory"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The 21 item counters: the counts (D_8012B250.counts, 21 halfwords; the original masks them with halfwords of its own code and moves the block between the heap sides, the port keeps them plain), the capacities (D_8011AF52, -2 infinite, -1 default cap 50) and the HUD counter of each item (D_8011AF50 rows of 4 bytes: HUD counter, capacity)."
+
+[[type.field]]
+offset = 0x0
+name = "counts"
+c_name = "-"
+rust_type = "[i16; 21]"
+meaning = "the count of each item, plain"
+confidence = "high"
+
+[[type.field]]
+offset = 0x0
+name = "hud_items"
+c_name = "-"
+rust_type = "[HudItem; 21]"
+meaning = "the HUD counter of each item, the halfword at +0 of its D_8011AF50 row (ROM)"
+confidence = "high"
+[[type.field]]
+offset = 0x2
+name = "capacities"
+c_name = "-"
+rust_type = "[i16; 21]"
+meaning = "the capacity of each item, the halfword at +2 of its D_8011AF50 row"
+confidence = "high"
+

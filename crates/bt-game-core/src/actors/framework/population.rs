@@ -818,6 +818,31 @@ mod tests {
         ) -> i32 {
             unreachable!("CollectiblesWorld::count_in_save is not called by the lifecycle")
         }
+
+        #[allow(unused_variables)]
+        fn capacity(&mut self, item: i32) -> i32 {
+            unreachable!("CollectiblesWorld::capacity is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn has_no_items(&mut self, item: i32) -> bool {
+            unreachable!("CollectiblesWorld::has_no_items is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn hud_item(&mut self, item: i32) -> crate::subsystems::ui::HudItem {
+            unreachable!("CollectiblesWorld::hud_item is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn refresh_all_items(&mut self) {
+            unreachable!("CollectiblesWorld::refresh_all_items is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn reset_items(&mut self) {
+            unreachable!("CollectiblesWorld::reset_items is not called by the lifecycle")
+        }
     }
 
     impl MinigameWorld for World {

@@ -43,6 +43,9 @@
 //!   The marker an actor holds is the word the original keeps in the first
 //!   field of the actor.
 
+pub mod inventory;
+#[cfg(test)]
+mod inventory_tests;
 pub mod registry;
 #[cfg(test)]
 mod registry_tests;
@@ -789,6 +792,22 @@ pub trait CollectiblesWorld {
     /// How many items of a category a save image has collected
     /// (`func_800D04A0`).
     fn count_in_save(&mut self, save: &[u8], category: CollectibleCategory) -> i32;
+
+    /// The most of an item the player can hold: 999 if infinite, 50 for the
+    /// default cap (`func_800D1A6C`).
+    fn capacity(&mut self, item: i32) -> i32;
+
+    /// Whether the player has none of an item (`func_800D1C38`).
+    fn has_no_items(&mut self, item: i32) -> bool;
+
+    /// The HUD counter of an item (`func_800D1C5C`).
+    fn hud_item(&mut self, item: i32) -> HudItem;
+
+    /// Refreshes the HUD counter of every item (`func_800D162C`).
+    fn refresh_all_items(&mut self);
+
+    /// Sets every count to 0 (`func_800D1490`).
+    fn reset_items(&mut self);
 }
 
 #[cfg(test)]
