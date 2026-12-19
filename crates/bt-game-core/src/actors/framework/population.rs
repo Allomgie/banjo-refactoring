@@ -644,13 +644,13 @@ mod tests {
         fn set_item_count(&mut self, _: i32, _: u32, _: bool) {
             unreachable!("the rules stop at the cutscene")
         }
-        fn item_counter(&mut self, _: i32) -> i32 {
+        fn item_for_actor(&mut self, _: i32) -> i32 {
             unreachable!("the lifecycle counts no item")
         }
         fn add_to_counter(&mut self, _: i32, _: i32) {
             unreachable!("the lifecycle counts no item")
         }
-        fn set_infinite(&mut self, _: i32, _: i32) {
+        fn refresh_item(&mut self, _: i32, _: i32) {
             unreachable!("the lifecycle sets no capacity")
         }
         fn set_capacity(&mut self, _: i32, _: i32, _: i32) {
@@ -658,6 +658,165 @@ mod tests {
         }
         fn base_capacity(&mut self, _: i32) -> i32 {
             unreachable!("the lifecycle sets no capacity")
+        }
+        #[allow(unused_variables)]
+        fn is_spawned(&mut self, item: crate::collectibles::CollectibleRef) -> bool {
+            unreachable!("CollectiblesWorld::is_spawned is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn collected_state(&mut self, item: crate::collectibles::CollectibleRef) -> i32 {
+            unreachable!("CollectiblesWorld::collected_state is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn mark_collected(&mut self, item: crate::collectibles::CollectibleRef) {
+            unreachable!("CollectiblesWorld::mark_collected is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn collect_jiggy(&mut self, jiggy: crate::collectibles::CollectibleRef, silent: bool) {
+            unreachable!("CollectiblesWorld::collect_jiggy is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn collected_in_world(
+            &mut self,
+            category: crate::collectibles::CollectibleCategory,
+            world: i32,
+        ) -> i32 {
+            unreachable!("CollectiblesWorld::collected_in_world is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn located_in_world(
+            &mut self,
+            category: crate::collectibles::CollectibleCategory,
+            world: i32,
+        ) -> i32 {
+            unreachable!("CollectiblesWorld::located_in_world is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn spawn_collectible(
+            &mut self,
+            item: crate::collectibles::CollectibleRef,
+            position: Option<&bt_core::math::vec3::Vec3>,
+            mode: u32,
+            parent: Option<crate::actors::framework::markers::MarkerId>,
+        ) {
+            unreachable!("CollectiblesWorld::spawn_collectible is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn spawn_collectible_now(
+            &mut self,
+            item: crate::collectibles::CollectibleRef,
+            position: Option<&bt_core::math::vec3::Vec3>,
+            mode: u32,
+            parent: Option<crate::actors::framework::markers::MarkerId>,
+        ) -> Option<crate::actors::framework::markers::MarkerId> {
+            unreachable!("CollectiblesWorld::spawn_collectible_now is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn despawn_collectible(&mut self, item: crate::collectibles::CollectibleRef) {
+            unreachable!("CollectiblesWorld::despawn_collectible is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn collectible_marker(
+            &mut self,
+            item: crate::collectibles::CollectibleRef,
+        ) -> Option<crate::actors::framework::markers::MarkerId> {
+            unreachable!("CollectiblesWorld::collectible_marker is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn collectible_position(
+            &mut self,
+            item: crate::collectibles::CollectibleRef,
+        ) -> Option<bt_core::math::vec3::Vec3> {
+            unreachable!("CollectiblesWorld::collectible_position is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn move_collectible(
+            &mut self,
+            item: crate::collectibles::CollectibleRef,
+            position: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!("CollectiblesWorld::move_collectible is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn jinjo_family(&mut self, jinjo: u32) -> u32 {
+            unreachable!("CollectiblesWorld::jinjo_family is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn jinjos_total(&mut self, family: u32) -> i32 {
+            unreachable!("CollectiblesWorld::jinjos_total is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn jinjos_found(&mut self, family: u32) -> i32 {
+            unreachable!("CollectiblesWorld::jinjos_found is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn notes_before_world(
+            &mut self,
+            category: crate::collectibles::CollectibleCategory,
+            world: i32,
+        ) -> i32 {
+            unreachable!("CollectiblesWorld::notes_before_world is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn set_jiggy_marker(
+            &mut self,
+            jiggy: u32,
+            marker: Option<crate::actors::framework::markers::MarkerId>,
+        ) {
+            unreachable!("CollectiblesWorld::set_jiggy_marker is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn set_jiggy_position(&mut self, jiggy: u32, position: &bt_core::math::vec3::Vec3) {
+            unreachable!("CollectiblesWorld::set_jiggy_position is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn light_row(&mut self, item: crate::collectibles::CollectibleRef) -> Option<u8> {
+            unreachable!("CollectiblesWorld::light_row is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn set_up_light(
+            &mut self,
+            item: crate::collectibles::CollectibleRef,
+            light: bt_render::lighting::light_list::LightId,
+        ) {
+            unreachable!("CollectiblesWorld::set_up_light is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn collected_in_save(
+            &mut self,
+            save: &[u8],
+            item: crate::collectibles::CollectibleRef,
+        ) -> Option<bool> {
+            unreachable!("CollectiblesWorld::collected_in_save is not called by the lifecycle")
+        }
+
+        #[allow(unused_variables)]
+        fn count_in_save(
+            &mut self,
+            save: &[u8],
+            category: crate::collectibles::CollectibleCategory,
+        ) -> i32 {
+            unreachable!("CollectiblesWorld::count_in_save is not called by the lifecycle")
         }
     }
 

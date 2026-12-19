@@ -259,7 +259,7 @@ pub fn set_gated_infinite<W: ProgressWorld + CollectiblesWorld + CheatTablesQuer
     value: i32,
 ) {
     let value = gated_value(world, item, value);
-    world.set_infinite(item, value);
+    world.refresh_item(item, value);
 }
 
 /// Sets the item's capacity to the "unlimited" capacity -2 (gated).

@@ -36149,3 +36149,76 @@ globals = ["src/overlays/bs/kaz/still.c:D_808008A0_bskazstill", "src/overlays/bs
 source = "decomp"
 confidence = "medium"
 summary = "T3. The ROM tables of the solo states, one field per symbol: Kazooie's fidget order (D_808008A0_bskazstill), the snooze pack's crawl curve (D_80800A60_bsbansnooze), the taxi pack's three drop sound scripts (D_808020D0/F0/110_bstaxi) and hover particle script (D_80802140_bstaxi), the torpedo's rejoin script (D_80801770_bskaztorpedo) and three boost scripts (D_808017F4/1824/1854_bskaztorpedo), the shock pad's spark script (D_80800770_bskazshock), the wing whack's trail script (D_80800A80_bskazwingwhack) and speed curve (D_80800920_bskazwingwhack); the world supplies them through SoloStateTablesWorld, no value is in the code (D-11, R-1.10)."
+
+# 5a-5 collectibles (core2/1EA9160.c): the registry's types. Offsets are the
+# original's.
+
+[[type]]
+name = "CollectibleRef"
+module = "bt_game::collectibles"
+kind = "struct"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "An item of the registry: its number within the category (1-based, 16 bits) and its category 0 to 8. The original passes the pair as two arguments, or packed as (index << 16) | category in messages and deferred calls."
+
+[[type.field]]
+offset = 0x0
+name = "index"
+c_name = "-"
+rust_type = "u32"
+meaning = "the item's number, 1-based, in the high halfword of the packed word"
+confidence = "high"
+
+[[type.field]]
+offset = 0x2
+name = "category"
+c_name = "-"
+rust_type = "CollectibleCategory"
+meaning = "the category (Jinjo 0, jiggy 1, honeycomb 2, Glowbo 3, Cheato page 4, Jade statue 5, note nest 6, doubloon 7, ticket 8), the low halfword of the packed word"
+confidence = "high"
+
+[[type]]
+name = "CollectiblesData"
+module = "bt_game::collectibles"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The registry's ROM tables: the worlds and spawn-flag bytes of the 45 Jinjos (D_8011AB40, 3 bytes each), 90 jiggies (ABC8), 25 honeycombs (AC7C), 17 Glowbos (ACB0), 25 Cheato pages (ACD4), 153 note nests (AD08, world and treble-clef byte), 30 doubloons (AE3B+i) and 4 tickets (AE5B+i), the light rows (AE74, 16 bytes), the always-active and falling items (AE64, AE6C) and the flag bases (AF04, AF28)."
+
+[[type]]
+name = "Collectibles"
+module = "bt_game::collectibles"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The registry's state: the first movable jiggy (D_8011AE60, -1 = none), the ten movable jiggies' position, marker and map (D_8012B180, 0x14 bytes each), the Jinjos' families (the middle byte of each D_8011AB40 record) and the ROM tables."
+
+[[type.field]]
+offset = 0x0
+name = "MovableJiggy::position"
+c_name = "-"
+rust_type = "Vec3"
+meaning = "the slot's position (D_8012B180 + 0x14 * slot)"
+confidence = "high"
+
+[[type.field]]
+offset = 0xC
+name = "MovableJiggy::marker"
+c_name = "-"
+rust_type = "Option<MarkerId>"
+meaning = "the marker word of the jiggy's actor, 0 = none"
+confidence = "high"
+
+[[type.field]]
+offset = 0x10
+name = "MovableJiggy::map"
+c_name = "-"
+rust_type = "i16"
+meaning = "the map the jiggy was spawned in"
+confidence = "high"

@@ -673,40 +673,7 @@ pub use crate::actors::player::party::PartyWorld;
 pub use crate::actors::player::state_machine::StateMachineWorld;
 pub use crate::actors::player::vitals::VitalsWorld;
 
-/// Up-calls into `collectibles`.
-pub trait CollectiblesWorld {
-    /// Registers the map's collectibles (`_gccollectDll_entrypoint_4`).
-    fn register_map_collectibles(&mut self);
-
-    /// How many of a category the player has collected (`func_800D035C`,
-    /// `func_800D1A04`, `func_800D1864`).
-    fn collected_count(&mut self, category: i32) -> i32;
-
-    /// How many of an item the player has.
-    fn item_count(&mut self, item: i32) -> i32;
-
-    /// Sets the count of an item, showing it or not.
-    fn set_item_count(&mut self, item: i32, count: u32, show: bool);
-
-    /// The counter an item id is counted in (`func_800D1B34`). Step R-D,
-    /// `g3/talk_control.md` C19.
-    fn item_counter(&mut self, item: i32) -> i32;
-
-    /// Adds to a counter (`func_800D175C`). Step R-D, `g3/talk_control.md`
-    /// C19.
-    fn add_to_counter(&mut self, counter: i32, amount: i32);
-
-    /// Switches an item's infinite flag (`func_800D192C`). `g4/cheats.md`
-    /// C4, step `rest_cheats`, D-4b-5; owner: `bt_game::collectibles`.
-    fn set_infinite(&mut self, item: i32, on: i32);
-
-    /// Sets an item's capacity (`-2`: unlimited) and whether it is on
-    /// (`func_800D1960`). Same step; same owner.
-    fn set_capacity(&mut self, item: i32, capacity: i32, on: i32);
-
-    /// An item's base capacity (`func_800D1ACC`). Same step; same owner.
-    fn base_capacity(&mut self, item: i32) -> i32;
-}
+pub use crate::collectibles::CollectiblesWorld;
 
 /// Up-calls into `subsystems::minigame`.
 pub trait MinigameWorld: Sized {

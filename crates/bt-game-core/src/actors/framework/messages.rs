@@ -238,6 +238,20 @@ impl Message {
     pub const SMALL_ROAR_SHORT: Message = Message(0x1D);
     /// The small T-Rex's long roar (`bs/trexsmall.c`); answered like [`Message::SMALL_ROAR_SHORT`].
     pub const SMALL_ROAR_LONG: Message = Message(0x1E);
+    /// Sent to the parent that holds a spawned collectible, with the packed item (`func_800D0DAC`; the
+    /// name is its one receiver's, 5c-5's Ssslumber).
+    pub const RELEASE_HELD: Message = Message(0x0D);
+    /// Sent to a collectible of the "falls" table: it drops in (`func_800CFBC8`, argument 1).
+    pub const COLLECTIBLE_FALLS: Message = Message(0x12);
+    /// Sent to a new collectible with its number as the argument (`func_800CFBC8`).
+    pub const COLLECTIBLE_NUMBER: Message = Message(0x13);
+    /// Sent to a collectible spawned with the effect: it sparkles (`func_800D0DAC`, argument 1).
+    pub const COLLECTIBLE_SPARKLES: Message = Message(0x14);
+    /// Sent to a collectible that has a light row (`func_800CFBC8`, argument 1).
+    pub const COLLECTIBLE_LIGHT: Message = Message(0x55);
+    /// Sent to every actor when a Jinjo or a jiggy is collected: the argument is the packed item
+    /// (`func_800D0BD4`).
+    pub const COLLECTIBLE_COLLECTED: Message = Message(0xB7);
 }
 
 /// What the pointer register holds: what the replying kind chooses.

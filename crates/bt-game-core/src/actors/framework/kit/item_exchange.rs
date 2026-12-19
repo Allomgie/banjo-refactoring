@@ -278,7 +278,7 @@ impl ItemExchange {
         }
         self.carried.clear();
         if self.count != 0 {
-            let counter = world.item_counter(i32::from(self.item));
+            let counter = world.item_for_actor(i32::from(self.item));
             world.add_to_counter(counter, -i32::from(self.count));
         }
         send_message(
