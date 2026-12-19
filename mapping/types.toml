@@ -36466,3 +36466,173 @@ c_name = "-"
 rust_type = "f32"
 meaning = "the fade level, 0 to 1"
 confidence = "high"
+
+# 5a-3 U1 breakables (overlays/ch): the ROM content of the fourteen overlays and the roof panel's state.
+
+[[type]]
+name = "CodeChamberDoorData"
+module = "bt_game::interactables::code_chamber_door"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the Mayahem Temple code chamber door (overlays/ch/coderoomdoor.c): the particle script of its debris (D_80800128) and its sound (D_80800170). A field of `Content.interactables`."
+
+[[type]]
+name = "CrackedArchWallData"
+module = "bt_game::interactables::cracked_arch_wall"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the cracked arch wall (overlays/ch/crackarwall.c): the particle script of its debris (D_808000F0) and its sound script (D_80800130)."
+
+[[type]]
+name = "TalonTorpedoWallData"
+module = "bt_game::interactables::talon_torpedo_wall"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the Talon Torpedo wall (overlays/ch/TalTorpWall.c): its sound (D_80800080)."
+
+[[type]]
+name = "UfoExteriorDoorData"
+module = "bt_game::interactables::ufo_exterior_door"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the outer UFO door (overlays/ch/ufoextdoor.c): its sound (D_80800100) and the particle script of its debris (D_80800114)."
+
+[[type]]
+name = "CaveOfHorrorsDoorsData"
+module = "bt_game::interactables::cave_of_horrors_doors"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the Cave of Horrors doors (overlays/ch/caveofhorrorsdoors.c): the sound script of a destroyed door (D_80800208)."
+
+[[type]]
+name = "EggGrateData"
+module = "bt_game::interactables::spiral_mountain_egg_grate"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the Spiral Mountain egg grate (overlays/ch/spiralgrill.c): its sound (D_808001C8)."
+
+[[type]]
+name = "BoulderShotRow"
+module = "bt_game::interactables::talon_torpedo_boulder"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One row of the boulders' table of camera shots (overlays/ch/talontorpedoboulder.c, D_80800314, 4 bytes each): the variant less 0x32 and the node camera of the shot (TalonEntry)."
+
+[[type]]
+name = "TalonTorpedoBoulderData"
+module = "bt_game::interactables::talon_torpedo_boulder"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the Talon Torpedo boulders (overlays/ch/talontorpedoboulder.c): the particle script of the debris (D_80800240), the sound (D_808002FC) and the table of camera shots (D_80800314)."
+
+[[type]]
+name = "FakeWallData"
+module = "bt_game::interactables::mumbo_skull::fake_wall"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the fake wall panel of Mumbo's skull (overlays/ch/mumbo/skullfakearchpanellava.c): the particle script of its debris (D_80800160) and its sound script (D_808001CC)."
+
+[[type]]
+name = "SkullDecorData"
+module = "bt_game::interactables::mumbo_skull::decor"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of Mumbo's decorative skulls (overlays/ch/mumbo/skulls.c): the model of each of the four skulls (D_80800108, u16 each)."
+
+[[type]]
+name = "ChainLinksData"
+module = "bt_game::interactables::exploding_chain_links"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the exploding chain links (overlays/ch/explodingainlinks.c): the particle script of the dust (D_808001B8)."
+
+[[type]]
+name = "StoneBuildingData"
+module = "bt_game::interactables::breakables::hfp_stone_building"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the Hailfire Peaks stone building (overlays/ch/lava/explodbuild.c): its sound script (D_80800290) and the particle script of its dust (D_808002A4)."
+
+[[type]]
+name = "PosterData"
+module = "bt_game::interactables::poster"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the factory poster (overlays/ch/factory/poster.c): its sound (D_80800158)."
+
+[[type]]
+name = "RoofBreakablesData"
+module = "bt_game::interactables::roof_breakables"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the factory's roof breakables (overlays/ch/factory/roofbits.c): the particle scripts and sounds of the piece (D_80800920, D_80800968) and of the panels (D_808009BC, D_808009FC)."
+
+[[type]]
+name = "RoofPanel"
+module = "bt_game::interactables::roof_breakables"
+kind = "struct"
+size = 12
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The state of a roof panel: local block of its actor (overlays/ch/factory/roofbits.c). The extra scale of its model, in the words 4 to 6 of the actor's local block (+0x28 of the actor), read by the draw and by the shot."
+
+[[type.field]]
+offset = 16
+name = "extra_scale"
+c_name = "-"
+rust_type = "Vec3"
+meaning = "the scale of the panel's model along each axis, on top of the actor's own (func_800DF500's three arguments)"
+confidence = "high"
+
+[[type]]
+name = "RoofPanelRow"
+module = "bt_game::interactables::roof_breakables"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What a roof panel is placed with, by its placement value (the `switch` of func_808001C0 and of func_8080015C): the flag that stays set once it is broken, its position, the extra scale of its model and its pitch. The five rows are constants of the module."

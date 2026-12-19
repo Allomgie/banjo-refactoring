@@ -12,6 +12,20 @@
 //! parameter tables, dialog tables) is ROM content: a struct of typed tables
 //! per module, loaded by `bt_game`'s loader at start-up.
 
+use crate::interactables::breakables::hfp_stone_building::StoneBuildingData;
+use crate::interactables::cave_of_horrors_doors::CaveOfHorrorsDoorsData;
+use crate::interactables::code_chamber_door::CodeChamberDoorData;
+use crate::interactables::cracked_arch_wall::CrackedArchWallData;
+use crate::interactables::exploding_chain_links::ChainLinksData;
+use crate::interactables::mumbo_skull::decor::SkullDecorData;
+use crate::interactables::mumbo_skull::fake_wall::FakeWallData;
+use crate::interactables::poster::PosterData;
+use crate::interactables::roof_breakables::RoofBreakablesData;
+use crate::interactables::spiral_mountain_egg_grate::EggGrateData;
+use crate::interactables::talon_torpedo_boulder::TalonTorpedoBoulderData;
+use crate::interactables::talon_torpedo_wall::TalonTorpedoWallData;
+use crate::interactables::ufo_exterior_door::UfoExteriorDoorData;
+
 /// Everything the overlays of the content keep outside actors.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Content {
@@ -33,7 +47,34 @@ pub struct Content {
 
 /// The state of `interactables` (a field per module that has state).
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Interactables {}
+pub struct Interactables {
+    /// The code chamber door's ROM content.
+    pub code_chamber_door: CodeChamberDoorData,
+    /// The cracked arch wall's ROM content.
+    pub cracked_arch_wall: CrackedArchWallData,
+    /// The Talon Torpedo wall's ROM content.
+    pub talon_torpedo_wall: TalonTorpedoWallData,
+    /// The UFO exterior door's ROM content.
+    pub ufo_exterior_door: UfoExteriorDoorData,
+    /// The Cave of Horrors doors' ROM content.
+    pub cave_of_horrors_doors: CaveOfHorrorsDoorsData,
+    /// The Spiral Mountain egg grate's ROM content.
+    pub spiral_mountain_egg_grate: EggGrateData,
+    /// The Talon Torpedo boulders' ROM content.
+    pub talon_torpedo_boulder: TalonTorpedoBoulderData,
+    /// Mumbo's skull's fake wall's ROM content.
+    pub fake_wall: FakeWallData,
+    /// Mumbo's skull's decor's ROM content.
+    pub skull_decor: SkullDecorData,
+    /// The exploding chain links' ROM content.
+    pub chain_links: ChainLinksData,
+    /// The Hailfire Peaks stone building's ROM content.
+    pub stone_building: StoneBuildingData,
+    /// The poster's ROM content.
+    pub poster: PosterData,
+    /// The roof breakables' ROM content.
+    pub roof_breakables: RoofBreakablesData,
+}
 
 /// The state of `actors::enemies`.
 #[derive(Clone, Debug, Default, PartialEq)]

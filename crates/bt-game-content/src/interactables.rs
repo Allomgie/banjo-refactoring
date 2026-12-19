@@ -4,18 +4,45 @@
 //! receives are listed under `bt_game::interactables` in `docs/TU_MAP.md` and
 //! `docs/TU_MAP_OVERLAYS.md`.
 
-use bt_game_core::actors::framework::{KindEntry, kind::ActorId};
-
+pub mod breakables;
+pub mod cave_of_horrors_doors;
+pub mod code_chamber_door;
+pub mod cracked_arch_wall;
+pub mod exploding_chain_links;
 pub mod fire_torch;
+pub mod loggo_breakable;
+pub mod mumbo_skull;
+pub mod poster;
+pub mod roof_breakables;
+pub mod spiral_mountain_egg_grate;
+pub mod talon_torpedo_boulder;
+pub mod talon_torpedo_wall;
+pub mod ufo_exterior_door;
 
+use bt_game_core::actors::framework::{KindDataRef, KindEntry, OverlayRef, kind::ActorId};
+
+/// The descriptor reference of a kind: the index of its overlay in
+/// `overlays.us.toml` and the address of the descriptor's symbol. The offset is
+/// the address less the overlays' base `0x80800000` (not relative to `.data`).
+pub(crate) const fn kind_data(overlay: u16, symbol_address: u32) -> KindDataRef {
+    KindDataRef {
+        overlay: OverlayRef(overlay),
+        offset: symbol_address - OVERLAY_BASE,
+    }
+}
+
+/// Where the overlays are loaded.
+const OVERLAY_BASE: u32 = 0x8080_0000;
+
+use breakables::{BreakablesWorld, breakables_kinds};
 use fire_torch::{FireTorchBounds, fire_torch_kinds};
 
 /// What the interactables reach, all kinds together: the union of the kinds'
 /// bundles (T27). `bt_game`'s world satisfies it; an adapter implements the
 /// traits of one kind's bundle.
-pub trait InteractablesWorld: FireTorchBounds {}
+pub trait InteractablesWorld: BreakablesWorld + FireTorchBounds {}
 
-impl<W: FireTorchBounds> InteractablesWorld for W {}
+impl<W: BreakablesWorld + FireTorchBounds> InteractablesWorld for W {}
 
 /// The kinds of the family, each with the actor id it is registered under
 /// (the rows of the original's table of getters, `ge/markersDll.c`).
@@ -23,6 +50,7 @@ impl<W: FireTorchBounds> InteractablesWorld for W {}
 /// table of kinds from them.
 pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     let mut kinds = Vec::new();
+    kinds.extend(breakables_kinds::<W>());
     kinds.extend(fire_torch_kinds::<W>());
     kinds
 }
