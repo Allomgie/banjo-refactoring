@@ -1717,6 +1717,12 @@ mod rest_tests {
             self.log.push("camera".into());
             Vec3::new(-1.0, -2.0, -3.0)
         }
+        fn current_view_rotation(&mut self) -> bt_core::math::vec3::Vec3 {
+            unreachable!("ViewWorld::current_view_rotation is not called by the K0-D test world")
+        }
+        fn current_view_sees_sphere(&mut self, _: &bt_core::math::vec3::Vec3, _: f32) -> bool {
+            unreachable!("ViewWorld::current_view_sees_sphere is not called by the K0-D test world")
+        }
     }
 
     impl crate::actors::framework::world::CameraWorld for Party {

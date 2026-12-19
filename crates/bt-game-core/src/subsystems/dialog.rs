@@ -1194,6 +1194,9 @@ mod tests {
         fn init_game(&mut self, _: bool) {
             unreachable!("init_game is not called by dialog")
         }
+        fn unlock_frontend_entry(&mut self, _: i32) {
+            unreachable!("SessionWorld::unlock_frontend_entry is not called by this test world")
+        }
     }
 
     impl MusicWorld for World {

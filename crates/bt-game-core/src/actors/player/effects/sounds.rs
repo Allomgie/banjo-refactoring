@@ -104,23 +104,10 @@ pub trait SoundWorldAdditions {
     fn reinitialize_source(&mut self, source: SourceId);
     /// `func_800C431C`. Sets whether the source's volume falls off with the distance.
     fn set_source_falloff(&mut self, source: SourceId, falloff: i32);
-    /// `func_800C35E8`. Sets the source's position and makes it positional.
-    fn set_source_position(&mut self, source: SourceId, position: &Vec3);
     /// `func_800C368C`. Makes the source positional or not.
     fn set_source_positional(&mut self, source: SourceId, positional: bool);
     /// `func_800C33DC`. Sets the source's positional flag byte only.
     fn set_source_positional_flag(&mut self, source: SourceId, positional: i32);
-    /// `func_800C4208`. Plays a positional sound with the listener mode 1 (muffled above water),
-    /// unless the listener is `far` or more away; [`SoundWorld::play_positional_sound`] is mode 0.
-    fn play_positional_sound_muffled(
-        &mut self,
-        sound: i32,
-        pitch: f32,
-        volume: i32,
-        position: &Vec3,
-        near: f32,
-        far: f32,
-    );
 }
 
 /// The bounds of the player's sounds.
@@ -262,8 +249,6 @@ pub trait SoundSourceServices {
     /// `func_800C3394`. Registers [`on_slide_loop_end`] as the function the source calls when its
     /// voice stops, with the player's slot as its argument.
     fn set_slide_loop_stop_callback(&mut self, source: SourceId, slot: i32);
-    /// `func_800C3CE8`. Stops a source's voice and runs its stop callback.
-    fn stop_source(&mut self, source: SourceId);
     /// `func_800C3D78`. Whether the source's voice is playing.
     fn source_is_playing(&mut self, source: SourceId) -> bool;
     /// `func_800C39A0`. The release policy of a source.

@@ -278,6 +278,12 @@ mod tests {
         fn camera_yaw(&mut self) -> f32 {
             unreachable!("the fill does not ask the yaw")
         }
+        fn current_view_rotation(&mut self) -> bt_core::math::vec3::Vec3 {
+            unreachable!("ViewWorld::current_view_rotation is not called by the K0-D test world")
+        }
+        fn current_view_sees_sphere(&mut self, _: &bt_core::math::vec3::Vec3, _: f32) -> bool {
+            unreachable!("ViewWorld::current_view_sees_sphere is not called by the K0-D test world")
+        }
     }
 
     fn hook(world: &mut Drawing, actor: ActorIndex, _: &mut DisplayList) {

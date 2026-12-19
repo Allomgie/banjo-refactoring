@@ -2804,6 +2804,18 @@ macro_rules! unreached_model_render_world {
                     $who
                 ))
             }
+            fn set_extra_scale(&mut self, _: f32, _: f32, _: f32) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_extra_scale is not called by ",
+                    $who
+                ))
+            }
+            fn set_fade_color(&mut self, _: i32, _: i32) {
+                unreachable!(concat!(
+                    "ModelRenderWorld::set_fade_color is not called by ",
+                    $who
+                ))
+            }
         }
     };
 }

@@ -82,4 +82,10 @@ pub trait SessionWorld {
     /// multiplayer or replay game with it; the interface plan puts it in
     /// `SessionWorld`).
     fn return_to_replay_menu(&mut self);
+
+    /// Unlocks an entry of the replay menu (`_gcfrontend_entrypoint_9`; added
+    /// by the wave-5 pre-step PS-2, D-W5-19: the temple's replay unlock and
+    /// the jiggy's unlock notice call it). The code chamber's local
+    /// declaration of the same call stays.
+    fn unlock_frontend_entry(&mut self, entry: i32);
 }

@@ -491,6 +491,9 @@ mod tests {
         fn init_game(&mut self, with_fixups: bool) {
             unreachable!("SessionWorld::init_game is not called by this test world")
         }
+        fn unlock_frontend_entry(&mut self, _: i32) {
+            unreachable!("SessionWorld::unlock_frontend_entry is not called by this test world")
+        }
     }
 
     fn point(map: u16, entrance: i16) -> ReturnPoint {

@@ -885,6 +885,12 @@ mod tests {
         fn camera_position(&mut self) -> Vec3 {
             unreachable!("no cutscene")
         }
+        fn current_view_rotation(&mut self) -> bt_core::math::vec3::Vec3 {
+            unreachable!("ViewWorld::current_view_rotation is not called by the K0-D test world")
+        }
+        fn current_view_sees_sphere(&mut self, _: &bt_core::math::vec3::Vec3, _: f32) -> bool {
+            unreachable!("ViewWorld::current_view_sees_sphere is not called by the K0-D test world")
+        }
     }
 
     impl crate::actors::framework::world::CameraWorld for TestWorld {
@@ -1106,6 +1112,77 @@ mod tests {
         }
         fn source_pitch(&mut self, _: bt_audio::sfx::SourceId) -> f32 {
             unreachable!("no sound is played")
+        }
+        fn set_default_sound(&mut self, _: u32) {
+            unreachable!("SoundWorld::set_default_sound is not called by this test world")
+        }
+        fn set_default_volume(&mut self, _: i32) {
+            unreachable!("SoundWorld::set_default_volume is not called by this test world")
+        }
+        fn set_default_pitch(&mut self, _: f32) {
+            unreachable!("SoundWorld::set_default_pitch is not called by this test world")
+        }
+        fn play_sound_list(&mut self, _: i32) {
+            unreachable!("SoundWorld::play_sound_list is not called by this test world")
+        }
+        fn play_sound_with_pitch_and_volume(&mut self, _: i32, _: f32, _: i32) {
+            unreachable!(
+                "SoundWorld::play_sound_with_pitch_and_volume is not called by this test world"
+            )
+        }
+        fn play_packed_sound(&mut self, _: u32) {
+            unreachable!("SoundWorld::play_packed_sound is not called by this test world")
+        }
+        fn play_packed_positional_sound(&mut self, _: i32, _: &bt_core::math::vec3::Vec3, _: i32) {
+            unreachable!(
+                "SoundWorld::play_packed_positional_sound is not called by this test world"
+            )
+        }
+        fn play_sound_script(
+            &mut self,
+            _: Option<&bt_core::math::vec3::Vec3>,
+            _: Option<crate::actors::framework::world::SoundScriptRef>,
+        ) {
+            unreachable!("SoundWorld::play_sound_script is not called by this test world")
+        }
+        fn play_positional_sound_muffled(
+            &mut self,
+            _: i32,
+            _: f32,
+            _: i32,
+            _: &bt_core::math::vec3::Vec3,
+            _: f32,
+            _: f32,
+        ) {
+            unreachable!(
+                "SoundWorld::play_positional_sound_muffled is not called by this test world"
+            )
+        }
+        fn play_positional_sound_muffled_underwater(
+            &mut self,
+            _: i32,
+            _: f32,
+            _: i32,
+            _: &bt_core::math::vec3::Vec3,
+            _: f32,
+            _: f32,
+        ) {
+            unreachable!(
+                "SoundWorld::play_positional_sound_muffled_underwater is not called by this test world"
+            )
+        }
+        fn set_source_position(
+            &mut self,
+            _: bt_audio::sfx::SourceId,
+            _: &bt_core::math::vec3::Vec3,
+        ) {
+            unreachable!("SoundWorld::set_source_position is not called by this test world")
+        }
+        fn set_source_audible_range(&mut self, _: bt_audio::sfx::SourceId, _: f32, _: f32) {
+            unreachable!("SoundWorld::set_source_audible_range is not called by this test world")
+        }
+        fn stop_source(&mut self, _: bt_audio::sfx::SourceId) {
+            unreachable!("SoundWorld::stop_source is not called by this test world")
         }
     }
 

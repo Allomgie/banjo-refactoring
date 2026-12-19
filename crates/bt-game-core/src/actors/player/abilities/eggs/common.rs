@@ -1089,6 +1089,9 @@ pub(crate) mod tests {
             free_game();
             init_game(with_fixups: bool);
         }
+        fn unlock_frontend_entry(&mut self, _: i32) {
+            unreachable!("SessionWorld::unlock_frontend_entry is not called by this test world")
+        }
     }
 
     impl ProgressWorld for World {

@@ -563,4 +563,12 @@ pub trait ViewWorld {
     /// rotation from a view's camera space to the world, of its last rebuild.
     /// `g3/collision.md` F15 (`update_probes` sets the matrix stack to it).
     fn view_camera_to_world(&mut self, view: ViewHandle) -> bt_core::math::matrix::Mat4;
+    /// NEW, wave-5 pre-step PS-2 (D-W5-19). `func_800E3A58` (owner:
+    /// `bt_render::camera::view::View::rotation`): the rotation (pitch, yaw,
+    /// roll in degrees) of the view the frame draws or updates now.
+    fn current_view_rotation(&mut self) -> Vec3;
+    /// NEW, wave-5 pre-step PS-2 (D-W5-19). `func_800E3E8C`
+    /// (`bt_render::camera::current::sphere_is_visible`): whether a sphere may
+    /// be visible in the view the frame draws or updates now.
+    fn current_view_sees_sphere(&mut self, centre: &Vec3, radius: f32) -> bool;
 }

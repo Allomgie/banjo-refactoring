@@ -984,6 +984,12 @@ mod marker_tests {
         fn add_lens_shake(&mut self, pane: i32, first: f32, second: f32);
         fn view_camera_to_world(&mut self, view: ViewHandle) -> bt_core::math::matrix::Mat4;
         }
+        fn current_view_rotation(&mut self) -> bt_core::math::vec3::Vec3 {
+            unreachable!("ViewWorld::current_view_rotation is not called by this test world")
+        }
+        fn current_view_sees_sphere(&mut self, _: &bt_core::math::vec3::Vec3, _: f32) -> bool {
+            unreachable!("ViewWorld::current_view_sees_sphere is not called by this test world")
+        }
     }
 
     impl Default for MarkerWorld {

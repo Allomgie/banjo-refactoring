@@ -807,6 +807,88 @@ pub trait SoundWorld {
         near: f32,
         far: f32,
     );
+
+    /// Sets the sound the next script plays by default
+    /// (`func_800C4B7C`, `bt_audio::sfx`'s `SoundSources::set_default_sound`).
+    /// Added by the wave-5 pre-step PS-2 (D-W5-19) with the methods below, up
+    /// to [`SoundWorld::stop_source`].
+    fn set_default_sound(&mut self, sound: u32);
+
+    /// Sets the volume the next script plays at by default (`func_800C4B70`,
+    /// `SoundSources::set_default_volume`).
+    fn set_default_volume(&mut self, volume: i32);
+
+    /// Sets the pitch the next script plays at by default (`func_800C4B64`,
+    /// `SoundSources::set_default_pitch`).
+    fn set_default_pitch(&mut self, pitch: f32);
+
+    /// Plays sound `index` of the sound list (`gcaudiolist_entrypoint_0`,
+    /// `bt_audio::sfx::sound_list::SoundList::play`).
+    fn play_sound_list(&mut self, index: i32);
+
+    /// Plays a sound at a pitch and volume, muffled underwater
+    /// (`func_800C3FC0`, `SoundSources::play_with_pitch_and_volume`; the
+    /// listener mode 2). [`SoundWorld::play_sound_with_value`] is the same
+    /// call whatever the listener.
+    fn play_sound_with_pitch_and_volume(&mut self, sound: i32, pitch: f32, volume: i32);
+
+    /// Plays the sound of a packed word, muffled underwater (`func_800C3F48`,
+    /// `SoundSources::play_packed`): the sound in bits 0 to 10, the volume
+    /// in bits 11 to 20, the pitch in 1/1024 in bits 21 to 31.
+    fn play_packed_sound(&mut self, packed: u32);
+
+    /// Plays a packed sound at a position, muffled underwater, unless the
+    /// listener is farther than the far distance (`func_800C4140`,
+    /// `SoundSources::play_packed_positional`): `packed_distances` holds the
+    /// near distance in its low 16 bits and the far one in its high 16.
+    fn play_packed_positional_sound(
+        &mut self,
+        packed_sound: i32,
+        position: &Vec3,
+        packed_distances: i32,
+    );
+
+    /// Runs a script on a new source and plays it, positional with a position
+    /// (`func_800C4AF0`, `SoundSources::play_script`).
+    fn play_sound_script(&mut self, position: Option<&Vec3>, script: Option<SoundScriptRef>);
+
+    /// Plays a positional sound unless the listener is `far` or more away,
+    /// with the listener mode 1: muffled above water (`func_800C4208`,
+    /// `SoundSources::play_positional`; [`SoundWorld::play_positional_sound`]
+    /// is mode 0).
+    fn play_positional_sound_muffled(
+        &mut self,
+        sound: i32,
+        pitch: f32,
+        volume: i32,
+        position: &Vec3,
+        near: f32,
+        far: f32,
+    );
+
+    /// [`SoundWorld::play_positional_sound_muffled`] with the listener mode 2:
+    /// muffled underwater (`func_800C4104`).
+    fn play_positional_sound_muffled_underwater(
+        &mut self,
+        sound: i32,
+        pitch: f32,
+        volume: i32,
+        position: &Vec3,
+        near: f32,
+        far: f32,
+    );
+
+    /// Sets a source's position, makes it positional and records the map it is
+    /// on (`func_800C35E8`, `SoundSources::set_position`).
+    fn set_source_position(&mut self, source: SourceId, position: &Vec3);
+
+    /// Sets the distances of full volume and of silence of a source and makes
+    /// it positional (`func_800C3584`, `SoundSources::set_audible_range`).
+    fn set_source_audible_range(&mut self, source: SourceId, near: f32, far: f32);
+
+    /// Stops a source's voice and runs its stop callback (`func_800C3CE8`,
+    /// `SoundSources::stop`).
+    fn stop_source(&mut self, source: SourceId);
 }
 
 /// Up-calls into `bt_render::particles` (R-lower, form 2; owner: group 1).
@@ -1283,6 +1365,17 @@ pub trait ModelRenderWorld: PoseBuffers + Sized {
     /// D-4b-7, `world::scene`'s plan `g1/scene_map.md` H1: the opaque layer
     /// of the map passes the map's zone set, or none).
     fn set_zone_state(&mut self, zones: Option<ZoneSetRef>);
+
+    /// Sets the extra transform of the next draw to a scale along the three
+    /// axes (`func_800DF500`, `bt_render::model::settings::ModelSettings::set_extra_scale`).
+    /// Added by the wave-5 pre-step PS-2 (D-W5-19).
+    fn set_extra_scale(&mut self, x: f32, y: f32, z: f32);
+
+    /// Sets the primitive colour to one value (at most 255) in all four
+    /// channels and the fade alpha (`func_800DF6BC`,
+    /// `bt_render::model::settings::ModelSettings::set_fade_color`). Added by
+    /// the wave-5 pre-step PS-2 (D-W5-19).
+    fn set_fade_color(&mut self, value: i32, env_alpha: i32);
 
     /// Sets the draw's environment colour and alpha (`func_800DF5D8`; D-4b-7,
     /// the map's layers pass the map's tint with alpha 255).

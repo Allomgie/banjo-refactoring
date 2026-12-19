@@ -1,0 +1,26 @@
+# Harness specification for bt_game_content::world::environments::grunty_industries::tannoy (wave 5, pre-step PS-2,
+# D-W5-20; plan 5d/g1/tannoy.md F1; docs/VERIFICATION.md section 4).
+#
+# The one function of overlays/ch/mrtannoy.c (overlay chmrtannoy): the tannoy's jingle. It has no state and no
+# input: it calls the sound player (func_800C3FC0) with the chime, a pitch and a volume, then the cutscene's queue of
+# delayed sounds (func_800C9BB4) with the delay, the chime, the second pitch and the volume. Both callees are stubs:
+# the log compares their order, their arguments and the values of the literals (R-7.3).
+#
+# Verification kind: snapshot (R-6.5); confirmed (no state, no input; the calls and their arguments are the whole
+# observable behaviour).
+module = "bt_game_content::world::environments::grunty_industries::tannoy"
+tu = "overlays/ch/mrtannoy.c"
+overlay = "chmrtannoy"
+verification = "snapshot"
+callees = "function"
+cases = 1
+
+[[function]]
+original = "chmrtannoy_entrypoint_0"
+rust = "announce"
+inputs = []
+stubs = [
+  { callee = "func_800C3FC0", args = ["i32", "f32", "i32"] },
+  { callee = "func_800C9BB4", args = ["f32", "i32", "f32", "i32"] },
+]
+notes = "Plays sound 0x3E9 at pitch 0.75 and volume 0x7FFF, then queues it 0.2 s later at 0.58 and the same volume."
