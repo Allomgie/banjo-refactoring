@@ -245,7 +245,7 @@ def validate(checkout, entries):
     problems += [f"header type without a catalogue entry: {e['file']}:{e['name']}"
                  for e in entries if e["cls"] == "header"]
     # A type lives in a mapped module, a parent of one, or a file a mapped module
-    # is split into (the rule of check_mapping.py tree).
+    # is split into (the rule of check_mapping.py tree), or an exception of that tool.
     known, mapped = set(), set()
     for name in ("core.toml", "overlays.toml"):
         for tu in tomllib.loads((ROOT / "mapping" / name).read_text(encoding="utf-8"))["tu"]:
@@ -253,9 +253,21 @@ def validate(checkout, entries):
                 parts = t["module"].split("::")
                 mapped.add(t["module"])
                 known.update("::".join(parts[:i]) for i in range(1, len(parts) + 1))
+    # The exceptions of check_mapping.py: crate-root files and port-only subtrees
+    # without an original TU (one list, kept there).
+    from check_mapping import PORT_ONLY_TREES, ROOT_FILES
+
+    def namespace(crate_dir):
+        return "bt_game" if crate_dir.startswith("bt-game") else "bt_" + crate_dir[len("bt-"):].replace("-", "_")
+    roots = {f"{namespace(c)}::{n}" for c, names in ROOT_FILES.items() for n in names}
+    trees = {f"{namespace(c)}::{s.replace('/', '::')}" for c, subs in PORT_ONLY_TREES.items() for s in subs}
+
+    def port_only(module):
+        return module in roots or any(module == s or module.startswith(s + "::") for s in trees)
     problems += [f"{t['name']}: module {t['module']} is not in the mapping"
                  for t in cat.get("type", []) + cat.get("enum", [])
-                 if t["module"] not in known and t["module"].rsplit("::", 1)[0] not in mapped]
+                 if t["module"] not in known and t["module"].rsplit("::", 1)[0] not in mapped
+                 and not port_only(t["module"])]
     return problems
 
 
