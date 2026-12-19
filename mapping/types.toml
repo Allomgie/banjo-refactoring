@@ -36688,3 +36688,66 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The kind of a special sequence: none, the Jiggywiggy challenge or the attract demo (a byte of the sequence functions in the game's block)."
+
+# 6-W W1 world: the concrete World of bt_game (no translation unit).
+
+[[type]]
+name = "World"
+module = "bt_game::world"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The game's one concrete world (6-0 T15, D-27): every state of the game as one field, the host as a boxed `PlatformWorld`, and the frame's input. Not `Default`, not `Clone`. The fields `tables` (W2a) and `kinds` (W4) are added by those units."
+
+[[type]]
+name = "EngineState"
+module = "bt_game::world"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What the accessors of `EngineWorld` reach, one field each (T-W2): the random sequences, the frame time and counter, the matrix stack, the pose cache, the input, the rumble, the actors' lighting, the animation settings, the model point buffers, the frame pacing and throttle, and the timed calls."
+
+[[type]]
+name = "RenderState"
+module = "bt_game::world"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The singletons of `bt_render` that the service traits reach (T-W3); empty until W3a's accessor report fills it."
+
+[[type]]
+name = "AudioState"
+module = "bt_game::world"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The singletons of `bt_audio` that the service traits reach (T-W3); empty until W3a's accessor report fills it."
+
+[[type]]
+name = "AssetState"
+module = "bt_game::world"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The singletons of `bt_assets` that the service traits reach (T-W3); empty until W3a's accessor report fills it."
+
+[[type]]
+name = "FrameInput"
+module = "bt_game::world"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What the driver hands the game for one frame (T-W5, B-4): the retraces since the last frame, the four pads and the processor's cycle counter (the frame's input, not the host's answer, Q-6-15)."
+
