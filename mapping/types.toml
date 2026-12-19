@@ -36345,3 +36345,75 @@ origin = []
 source = "decomp"
 confidence = "medium"
 summary = "The data words of an actor kind's descriptor as the ROM holds them (everything of ActorInfo that is not a hook). Parsed from the descriptor's 0x50 bytes; the three words that are addresses (animation table +0x08, handlers' getter +0x2C, respawn table +0x44) stay raw and are mapped by the loader (KindPointers). The hook slots (+0x0C, +0x10, +0x14, +0x28, +0x34, +0x38, +0x40) are code and not part of it."
+
+# Wave 5 unit 5a-5 pickups (overlays/ch/pickups.c, bt_game::collectibles::pickups).
+
+[[type]]
+name = "ThrownPickup"
+module = "bt_game::collectibles::pickups"
+kind = "struct"
+size = 0x1C
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The kind block of a thrown pickup: the local words of the actor (+0x18 to +0x37) that the pickups' code uses, a view of PickupsData of include/ch/pickups.h (which owns the header struct; its other words, 0xC and 0x14 to 0x1C, no code touches and the port does not keep). The landing point of a throw and the velocity of the flight. The plan's words 3 to 5 for the velocity are wrong: the header has the velocity second, from word 4."
+
+[[type.field]]
+offset = 0x0
+name = "landing"
+c_name = "unk0"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the point the pickup lands at (func_808001A0 copies the throw's target here; the flight stops at its height)"
+confidence = "high"
+evidence = "func_808001A0_chpickups stores the target with func_800EE7F8; func_80800364_chpickups reads landing.y"
+
+[[type.field]]
+offset = 0x10
+name = "velocity"
+c_name = "unk10"
+c_type = "f32[3]"
+rust_type = "Vec3"
+meaning = "the velocity of the throw or the flight, per second"
+confidence = "high"
+evidence = "func_808001A0_chpickups sets it from the arc and scales it by 30; func_80800364_chpickups adds gravity and moves the actor by it"
+
+[[type]]
+name = "PickupsData"
+module = "bt_game::collectibles::pickups"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the thrown pickups: the two landing sound scripts of the overlay's data (D_80800AA8 for the bean, D_80800AB8 for the other kinds that make a sound), as references to the sound scripts. A field of the content crate's Collectibles."
+
+[[type.field]]
+offset = 0x0
+name = "bean_landing"
+c_name = "D_80800AA8_chpickups"
+c_type = "s32[4]"
+rust_type = "SoundScriptRef"
+meaning = "the landing sound of the thrown bean"
+confidence = "high"
+evidence = "func_80800364_chpickups passes it to _subaddieaudioquick_entrypoint_2 for actor id 0x481"
+
+[[type.field]]
+offset = 0x10
+name = "landing"
+c_name = "D_80800AB8_chpickups"
+c_type = "s32[6]"
+rust_type = "SoundScriptRef"
+meaning = "the landing sound of every other kind that makes one"
+confidence = "high"
+evidence = "func_80800364_chpickups passes it for the ids it has no case for"
+
+[[type]]
+name = "CollectStep"
+module = "bt_game::collectibles::pickups::collect"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "local-matches"
+confidence = "high"
+summary = "One thing a simple pickup's collection does (decision D1, N-15): a first-time dialog, the later dialog, a talk, a progress flag, the registry's collected flag, one more of an item, a fanfare, a track, a track at a volume, a particle burst, a one-shot sound, a sparkle, not collidable, delete, delete by marker. New code: the helper runs a list of them in the order the kind gives, as each original does it. No original struct."

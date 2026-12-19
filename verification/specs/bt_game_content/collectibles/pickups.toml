@@ -1,0 +1,326 @@
+# Harness specification for bt_game_content::collectibles::pickups (docs/VERIFICATION.md §4; wave 5 unit 5a-5, plan
+# g5/pickups.md): the thrown pickups of overlays/ch/pickups.c (overlay chpickups): 21 functions, the message hook,
+# the collection, the throw, the rest, the flight, the held pickup, the deflector, the update, the doubloon's two
+# hooks and the eleven descriptor getters.
+#
+# A pickup is an actor object the input points to: the marker (+0x00), the position (+0x04), the kind's local
+# block (+0x18: the landing point in words 0 to 2; the throw's velocity in words 4 to 6, +0x28; the plan's words
+# 3 to 5 are wrong, `ch/pickups.h` has the velocity second), the rotation (+0x44), the timer (+0x58), the
+# lifecycle word (+0x64: bit 17 pending delete, bit 22 the throw, bit 23 the hand-over), the ids word (+0x6C:
+# the actor id in bits 20..9) and the territory word (+0x70: the kind state in bits 15..10). The marker carries
+# its kind in the top ten bits of the word at +0x24. The functions of the same translation unit, the vector
+# helpers and the frame's time step run as they are (`allow`); everything else (the player, the music, the
+# sparkles, the sound, the animation, the deletion and the lookup of an actor by its marker) is a stub of the
+# port's PickupsServices.
+#
+# Domains [O5]: positions +-500, the targets of a throw +-3000 (the arc takes at most about 100 frames), the
+# kind state 0 to 7, the ids word covers the eleven kinds with the other bits as specials, the marker kind has
+# the three kinds the code tests as specials. The held-item stub's marker is never the actor's (the original
+# compares the two pointers; two objects of a case are two addresses), so the branch where the pickup is still
+# the player's is covered by the unit tests only (the report names it).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::collectibles::pickups"
+tu = "overlays/ch/pickups.c"
+overlays = ["chpickups"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "tag", range = "any", special = [0, 1] },
+  { offset = 0x24, type = "u32", name = "packed_hi", range = [0.0, 4.0e9], special = [0, 0x19C00000, 0x77400000, 0x0DC00000, 0xFFC00000, 0x19FFFFFF, 0x77400001] },
+]
+
+[[layout]]
+name = "PickupActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x18, type = "f32[3]", name = "landing", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x24, type = "u32", name = "local_pad", special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0x28, type = "f32[3]", name = "velocity", range = [-500.0, 500.0], special = [0.0, -0.0, -1.0] },
+  { offset = 0x34, type = "u32", name = "local_pad_2", special = [0, 1, 0xFFFFFFFF] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [0.0, 100.0], special = [0.0, 1.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", range = [0.0, 16777215.0], special = [0, 0x20000, 0x400000, 0x800000, 0xC00000, 0xFFFFFFFF] },
+  { offset = 0x6C, type = "u32", name = "ids", range = [118272.0, 670000.0], special = [0x3b200, 0xffe3b3ff, 0x79400, 0xffe795ff, 0x79600, 0xffe797ff, 0x90200, 0xffe903ff, 0x9c400, 0xffe9c5ff, 0x9c600, 0xffe9c7ff, 0x9c800, 0xffe9c9ff, 0x9ae00, 0xffe9afff, 0xa2a00, 0xffea2bff, 0xa2c00, 0xffea2dff, 0x96e00, 0xffe96fff, 0x20000, 0x0, 0xffffffff] },
+  { offset = 0x70, type = "u32", name = "territory", range = [0.0, 8191.0], special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0xFC00, 0xFFFFFFFF] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[function]]
+original = "func_80800084_chpickups"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "PickupActor*" },
+  { name = "message", type = "i32", range = [0.0, 200.0], special = [0, 0x3E, 0x95, 0x3D, 0x96, 0x7D] },
+  { name = "argument", type = "i32", special = [0, 1, -1] },
+]
+allow = ["func_80800110_chpickups"]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "u32"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800F6388", args = ["i32", "i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_800F822C", args = ["i32", "f32", "f32"] },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+]
+notes = "The touch collects the pickup, the activation hands a held-on-set-up pickup to the player."
+
+[[function]]
+original = "func_80800110_chpickups"
+rust = "collect"
+inputs = [
+  { name = "actor", type = "PickupActor*" },
+]
+allow = []
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "u32"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800F6388", args = ["i32", "i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+]
+notes = "A touch gives the player the item (states 1 and 2); the 0x1D9 kind sparkles first."
+
+[[function]]
+original = "func_808001A0_chpickups"
+rust = "throw_to"
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "target", type = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, -0.0, 1.0, -1.0] },
+]
+allow = ["func_800EE904", "func_800EE7F8", "func_800EF334"]
+stubs = [
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = "PickupActor*" },
+  { callee = "func_800900D0", args = ["i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+]
+notes = "Throws the pickup of a marker at a point: the velocity and the time of the arc."
+
+[[function]]
+original = "func_80800344_chpickups"
+rust = "rest"
+inputs = [
+  { name = "actor", type = "PickupActor*" },
+]
+allow = []
+stubs = [
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+]
+notes = "A new pickup comes to rest."
+
+[[function]]
+original = "func_80800364_chpickups"
+rust = "fly"
+inputs = [
+  { name = "actor", type = "PickupActor*" },
+]
+allow = ["func_800D8FF8"]
+stubs = [
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_80101180", args = ["i32", "i32", "i32"], returns = "i32", value = 0 },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+]
+notes = "A step of the flight and the landing."
+
+[[function]]
+original = "func_80800528_chpickups"
+rust = "follow_holder"
+inputs = [
+  { name = "actor", type = "PickupActor*" },
+]
+allow = ["func_808001A0_chpickups", "func_800EE904", "func_800EE7F8", "func_800EF334"]
+stubs = [
+  { callee = "func_8008FDEC", args = [], returns = "ptr", object = { type = "Marker*", nullable = true } },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F63E0", args = ["i32", "u32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_800F5D44", args = ["i32", { out = "f32[3]", range = [-500.0, 500.0], special = [0.0, 1.0] }] },
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = "PickupActor*" },
+  { callee = "func_800900D0", args = ["i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+]
+notes = "The held pickup: lost when not carried any more, thrown again on request."
+
+[[function]]
+original = "func_808005B8_chpickups"
+rust = "deflect"
+inputs = [
+  { name = "actor", type = "PickupActor*" },
+  { name = "on", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+allow = []
+stubs = [
+  { callee = "func_8010A5B0", args = ["ptr", "i32"] },
+  { callee = "func_80103EF4", args = ["ptr"], returns = "f32", value = 34.5 },
+  { callee = "func_80103EAC", args = ["ptr"], returns = "f32", value = 12.25 },
+  { callee = "_sudeflect_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32", "i32"] },
+]
+notes = "Sets the collision and, at rest, pushes the player out of the cylinder."
+
+[[function]]
+original = "func_80800638_chpickups"
+rust = "update"
+inputs = [
+  { name = "actor", type = "PickupActor*" },
+]
+allow = ["func_80800344_chpickups", "func_80800364_chpickups", "func_80800528_chpickups", "func_808005B8_chpickups", "func_808001A0_chpickups", "func_800EE904", "func_800EE7F8", "func_800EF334", "func_800D8FF8"]
+stubs = [
+  { callee = "func_8008FDEC", args = [], returns = "ptr", object = { type = "Marker*", nullable = true } },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F63E0", args = ["i32", "u32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_800F5D44", args = ["i32", { out = "f32[3]", range = [-500.0, 500.0], special = [0.0, 1.0] }] },
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = "PickupActor*" },
+  { callee = "func_800900D0", args = ["i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_80101180", args = ["i32", "i32", "i32"], returns = "i32", value = 0 },
+  { callee = "func_8010A5B0", args = ["ptr", "i32"] },
+  { callee = "func_80103EF4", args = ["ptr"], returns = "f32", value = 34.5 },
+  { callee = "func_80103EAC", args = ["ptr"], returns = "f32", value = 12.25 },
+  { callee = "_sudeflect_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80090178", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The update of each frame by kind state."
+
+[[function]]
+original = "func_80800734_chpickups"
+rust = "first_update_spinning"
+inputs = [
+  { name = "actor", type = "PickupActor*" },
+]
+allow = []
+notes = "The thrown doubloon starts upright."
+
+[[function]]
+original = "func_80800740_chpickups"
+rust = "update_spinning"
+inputs = [
+  { name = "actor", type = "PickupActor*" },
+]
+allow = ["func_80800344_chpickups", "func_80800364_chpickups", "func_80800528_chpickups", "func_808005B8_chpickups", "func_808001A0_chpickups", "func_800EE904", "func_800EE7F8", "func_800EF334", "func_800D8FF8", "func_80800638_chpickups"]
+stubs = [
+  { callee = "func_8008FDEC", args = [], returns = "ptr", object = { type = "Marker*", nullable = true } },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F63E0", args = ["i32", "u32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_800F5D44", args = ["i32", { out = "f32[3]", range = [-500.0, 500.0], special = [0.0, 1.0] }] },
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = "PickupActor*" },
+  { callee = "func_800900D0", args = ["i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_80101180", args = ["i32", "i32", "i32"], returns = "i32", value = 0 },
+  { callee = "func_8010A5B0", args = ["ptr", "i32"] },
+  { callee = "func_80103EF4", args = ["ptr"], returns = "f32", value = 34.5 },
+  { callee = "func_80103EAC", args = ["ptr"], returns = "f32", value = 12.25 },
+  { callee = "_sudeflect_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80090178", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_chdoubloon_entrypoint_1", args = ["ptr"] },
+]
+notes = "The thrown doubloon's update: the pickup's, then the doubloon's spin."
+
+[[function]]
+original = "chpickups_entrypoint_0"
+rust = "thrown_1d9_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The descriptor getter of the thrown 1d9."
+
+[[function]]
+original = "chpickups_entrypoint_1"
+rust = "thrown_3ca_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The descriptor getter of the thrown 3ca."
+
+[[function]]
+original = "chpickups_entrypoint_2"
+rust = "thrown_3cb_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The descriptor getter of the thrown 3cb."
+
+[[function]]
+original = "chpickups_entrypoint_3"
+rust = "thrown_bean_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The descriptor getter of the thrown bean."
+
+[[function]]
+original = "chpickups_entrypoint_4"
+rust = "thrown_ticket_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The descriptor getter of the thrown ticket."
+
+[[function]]
+original = "chpickups_entrypoint_5"
+rust = "thrown_cheato_page_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The descriptor getter of the thrown cheato page."
+
+[[function]]
+original = "chpickups_entrypoint_6"
+rust = "thrown_doubloon_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The descriptor getter of the thrown doubloon."
+
+[[function]]
+original = "chpickups_entrypoint_7"
+rust = "thrown_4d7_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The descriptor getter of the thrown 4d7."
+
+[[function]]
+original = "chpickups_entrypoint_8"
+rust = "thrown_blue_egg_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The descriptor getter of the thrown blue egg."
+
+[[function]]
+original = "chpickups_entrypoint_9"
+rust = "thrown_pink_egg_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The descriptor getter of the thrown pink egg."
+
+[[function]]
+original = "chpickups_entrypoint_10"
+rust = "thrown_honeycomb_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The descriptor getter of the thrown honeycomb."

@@ -49,7 +49,10 @@ pub struct Npc {}
 
 /// The state of the collectibles' kinds.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Collectibles {}
+pub struct Collectibles {
+    /// The thrown pickups' ROM content.
+    pub pickups: crate::collectibles::pickups::PickupsData,
+}
 
 /// The state of the minigames' kinds.
 #[derive(Clone, Debug, Default, PartialEq)]
