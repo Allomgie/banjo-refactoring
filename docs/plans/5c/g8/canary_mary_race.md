@@ -1,5 +1,7 @@
 # Plan: `bt_game_content::subsystems::minigame::canary_mary_race` (from `ch/handcart.c`, part 1 of 2; decomp `dd255b2`)
 
+> **Erratum (2026-12-19, wave-6 answers):** Lifecycle bit 24 means "may be possessed"; its only reader is Bottles' revenge (Q-63-4). 6-3's porter renames `lifecycle_bit_24` / `set_lifecycle_bit_24` to `possessable` / `set_possessable` at every call site; until then the live name is used.
+
 > **PROGRESS NOTE of group 5c-8 (keep current; a resumed run starts here)**
 >
 > - **State (2026-11-22): done.** U1 to U6 written, the questions

@@ -1,5 +1,7 @@
 # Plan: `actors::enemies::{hillbilly, baddy_2d, burrowing}` (from `ch/hillbilly.c`, `ch/2dbaddy.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-19, wave-6 answers):** Bottles' revenge (6-3) is the only sender of messages 1, 2 and 0x97, so they are global `Message` constants (P1-01, Q-63-1, Q-63-3): `WOKEN` → `Message::POSSESSED` (1); `LEFT_BEHIND` → `Message::RELEASED` (2) (the message constants only; a state-change reason `WOKEN` stays). The provisional module constants are not declared; the first porter who needs one adds it to 4a's `impl Message` under the global name.
+
 Read `walker.md` §0 first, and its §5 and §8 (the library's functions,
 states and reasons).
 

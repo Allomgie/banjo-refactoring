@@ -1,5 +1,7 @@
 # Plan: `actors::npc::transparent_fish` (from `ch/transparentfish.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-19, wave-6 answers):** Bottles' revenge (6-3) is the only sender of messages 1, 2 and 0x97, so they are global `Message` constants (P1-01, Q-63-1, Q-63-3): `RESUME` → `Message::POSSESSED` (1); `RESPAWN` → `Message::RELEASED` (2). The provisional module constants are not declared; the first porter who needs one adds it to 4a's `impl Message` under the global name.
+
 Group conventions: `chuffy.md` §0 (5c-4). 12 functions; 459 lines.
 
 ## 1. Summary

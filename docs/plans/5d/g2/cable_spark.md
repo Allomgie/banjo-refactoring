@@ -1,5 +1,7 @@
 # Plan: `world::environments::witchyworld::cable_spark` (from `ch/cablespark.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-19, wave-6 answers):** Bottles' revenge (6-3) is the only sender of messages 1, 2 and 0x97, so they are global `Message` constants (P1-01, Q-63-1, Q-63-3): `POINT_QUERY` → `Message::ATTACH_POINT` (0x97). The provisional module constants are not declared; the first porter who needs one adds it to 4a's `impl Message` under the global name. Lifecycle bit 24 means "may be possessed"; its only reader is Bottles' revenge (Q-63-4). 6-3's porter renames `lifecycle_bit_24` / `set_lifecycle_bit_24` to `possessable` / `set_possessable` at every call site; until then the live name is used.
+
 Group 5d-2; shared sections in `power_huts.md` §0.
 
 ## 1. Summary

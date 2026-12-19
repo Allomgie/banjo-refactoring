@@ -1,5 +1,7 @@
 # Plan: `actors::npc::chuffy::{self, cab, glow}` (from `ch/uffy.c`, `ch/uffyglow.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-19, wave-6 answers):** Bottles' revenge (6-3) is the only sender of messages 1, 2 and 0x97, so they are global `Message` constants (P1-01, Q-63-1, Q-63-3): `RESUME` → `Message::POSSESSED` (1); `RESPAWN` → `Message::RELEASED` (2). The provisional module constants are not declared; the first porter who needs one adds it to 4a's `impl Message` under the global name.
+
 > **Progress note (group planner 5c-4, updated 2026-11-21).**
 > - Cut into 9 units (§0.1): `chuffy` (this), `sabreman`, `gobi`,
 >   `heggy`, `dippy`, `floaty`, `roysten`, `george_ice_cube`,

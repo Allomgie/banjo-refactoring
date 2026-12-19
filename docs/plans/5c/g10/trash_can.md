@@ -1,5 +1,7 @@
 # Plan: `subsystems::minigame::trash_can` (from `ch/trashcangame.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-19, wave-6 answers):** Presentation +0x78 bits 23..20 are the live accessor `PresentationFlags::kind_index` / `set_kind_index` (PS-1); read `kind_presentation_field` as that accessor (Q-61-10, Q-62-6).
+
 Group 5c-10; the group's conventions, flag views, messages and questions
 are in `chompas_belly.md` §0.
 

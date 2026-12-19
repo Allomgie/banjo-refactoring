@@ -1,5 +1,7 @@
 # Unit plan 5a-3 U1: `interactables::breakables` (the library) and the small breakables `interactables::{code_chamber_door, cracked_arch_wall, talon_torpedo_wall, ufo_exterior_door, cave_of_horrors_doors, loggo_breakable, spiral_mountain_egg_grate, talon_torpedo_boulder, mumbo_skull::{fake_wall, decor}, exploding_chain_links, breakables::hfp_stone_building, poster, roof_breakables}` (from `ch/coderoomdoor.c`, `ch/crackarwall.c`, `ch/TalTorpWall.c`, `ch/ufoextdoor.c`, `ch/caveofhorrorsdoors.c`, `ch/loggo.c` (part), `ch/spiralgrill.c`, `ch/talontorpedoboulder.c`, `ch/mumbo/skullfakearchpanellava.c`, `ch/mumbo/skulls.c`, `ch/explodingainlinks.c`, `ch/lava/explodbuild.c`, `ch/factory/poster.c`, `ch/factory/roofbits.c` (part); decomp `dd255b2`)
 
+> **Erratum (2026-12-19, wave-6 answers):** Bottles' revenge (6-3) is the only sender of messages 1, 2 and 0x97, so they are global `Message` constants (P1-01, Q-63-1, Q-63-3): `WOKEN` → `Message::POSSESSED` (1); `LEFT_BEHIND` → `Message::RELEASED` (2) (the message constants only; a state-change reason `WOKEN` stays). The provisional module constants are not declared; the first porter who needs one adds it to 4a's `impl Message` under the global name.
+
 > **Decision round 5a (2026-12-19, provisional):** the decisions in the
 > section "Decision round 5a" at the end of this plan override its text
 > where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).

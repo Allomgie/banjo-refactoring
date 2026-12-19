@@ -1,5 +1,7 @@
 # Plan 5a-4 U1: `interactables::battery` (from `ch/factory/battery.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-19, wave-6 answers):** Q-5a4-5 is answered by 6-3 (Q-63-1): messages 1 and 2 to the battery are `Message::POSSESSED` and `Message::RELEASED`. Bottles' revenge (6-3) is the only sender of messages 1, 2 and 0x97, so they are global `Message` constants (P1-01, Q-63-1, Q-63-3): `WOKEN` → `Message::POSSESSED` (1); `LEFT_BEHIND` → `Message::RELEASED` (2) (the message constants only; a state-change reason `WOKEN` stays). The provisional module constants are not declared; the first porter who needs one adds it to 4a's `impl Message` under the global name. Lifecycle bit 24 means "may be possessed"; its only reader is Bottles' revenge (Q-63-4). 6-3's porter renames `lifecycle_bit_24` / `set_lifecycle_bit_24` to `possessable` / `set_possessable` at every call site; until then the live name is used.
+
 > **Decision round 5a (2026-12-19, provisional):** the decisions in the
 > section "Decision round 5a" at the end of this plan override its text
 > where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).

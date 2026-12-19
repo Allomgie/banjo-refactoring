@@ -2,6 +2,8 @@
 
 > **Erratum (2026-12-19, 6-0 N15, Q-6-12):** session methods renamed by wave 6's interface plan; the porter uses the fixed names: `replay_active` → `in_replay_mode`.
 
+> **Erratum (2026-12-19, wave-6 answers):** Presentation +0x78 bits 23..20 are the live accessor `PresentationFlags::kind_index` / `set_kind_index` (PS-1); read `kind_presentation_field` as that accessor (Q-61-10, Q-62-6).
+
 Group 5c-8, unit U4. Progress note, group report and all open questions:
 `canary_mary_race.md`. The car is U5 (`dodgem_car.md`), the target
 light and the doors U6 (`dodgem_lights_and_doors.md`); the three kinds of

@@ -1,5 +1,7 @@
 # Plan: `actors::npc::jamjars` and `jamjars::dummy` (from `overlays/su/mole.c`, `overlays/ch/jamjarsdummy.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-19, wave-6 answers):** Presentation +0x78 bits 23..20 are the live accessor `PresentationFlags::kind_index` / `set_kind_index` (PS-1); read `kind_presentation_field` as that accessor (Q-61-10, Q-62-6).
+
 > **PROGRESS NOTE of group 5c-1 (keep current; a resumed run starts here)**
 >
 > - **Cut into 8 units** (196 functions, 5,586 lines by `groups.py`):

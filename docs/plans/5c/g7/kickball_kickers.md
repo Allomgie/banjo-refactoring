@@ -1,5 +1,7 @@
 # Plan: `kickball::{kicker, mayan::kicker, colosseum::kicker}` (from `ch/stoneballcontrol.c`, `ch/collballcontrol.c`: the kickers; decomp `dd255b2`)
 
+> **Erratum (2026-12-19, wave-6 answers):** Bottles' revenge (6-3) is the only sender of messages 1, 2 and 0x97, so they are global `Message` constants (P1-01, Q-63-1, Q-63-3): `BIND_CONTROLLER` → `Message::POSSESSED` (1). The provisional module constants are not declared; the first porter who needs one adds it to 4a's `impl Message` under the global name.
+
 Group 5c-7, unit 4 of 4. The group's conventions, flag views, messages,
 the twins' comparison and the demand are §0 of `kickball.md`.
 

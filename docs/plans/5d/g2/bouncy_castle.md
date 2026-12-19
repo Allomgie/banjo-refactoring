@@ -1,5 +1,7 @@
 # Plan: `world::environments::witchyworld::bouncy_castle` (from `ch/bouncycastle.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-19, wave-6 answers):** Presentation +0x78 bits 23..20 are the live accessor `PresentationFlags::kind_index` / `set_kind_index` (PS-1); read `kind_presentation_field` as that accessor (Q-61-10, Q-62-6).
+
 Group 5d-2; shared sections in `power_huts.md` §0.
 
 ## 1. Summary

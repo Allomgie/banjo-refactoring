@@ -1,5 +1,7 @@
 # Plan: `subsystems::minigame::twinkly_packing` (from `ch/factory/twinklies.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-19, wave-6 answers):** Lifecycle bit 24 means "may be possessed"; its only reader is Bottles' revenge (Q-63-4). 6-3's porter renames `lifecycle_bit_24` / `set_lifecycle_bit_24` to `possessable` / `set_possessable` at every call site; until then the live name is used.
+
 Group 5c-10; the group's conventions, flag views, messages and questions
 are in `chompas_belly.md` §0.
 

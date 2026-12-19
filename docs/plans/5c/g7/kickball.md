@@ -1,5 +1,7 @@
 # Plan: `bt_game_content::subsystems::minigame::kickball` (from `su/kickball.c` and the shared parts of `ch/stoneballcontrol.c`, `ch/collballcontrol.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-19, wave-6 answers):** Bottles' revenge (6-3) is the only sender of messages 1, 2 and 0x97, so they are global `Message` constants (P1-01, Q-63-1, Q-63-3): `BIND_CONTROLLER` → `Message::POSSESSED` (1). The provisional module constants are not declared; the first porter who needs one adds it to 4a's `impl Message` under the global name. Lifecycle bit 24 means "may be possessed"; its only reader is Bottles' revenge (Q-63-4). 6-3's porter renames `lifecycle_bit_24` / `set_lifecycle_bit_24` to `possessable` / `set_possessable` at every call site; until then the live name is used.
+
 > **PROGRESS NOTE of group 5c-7 (keep current; a resumed run starts here)**
 >
 > - **Answers applied (2026-12-12):** Q-5c7-1..10 (`QUESTIONS_W5.md`

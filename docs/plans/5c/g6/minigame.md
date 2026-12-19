@@ -2,6 +2,8 @@
 
 > **Erratum (2026-12-19, 6-0 N15, Q-6-12):** session methods renamed by wave 6's interface plan; the porter uses the fixed names: `replay_active` → `in_replay_mode`.
 
+> **Erratum (2026-12-19, wave-6 answers):** Presentation +0x78 bits 23..20 are the live accessor `PresentationFlags::kind_index` / `set_kind_index` (PS-1); read `kind_presentation_field` as that accessor (Q-61-10, Q-62-6). Lifecycle bit 24 means "may be possessed"; its only reader is Bottles' revenge (Q-63-4). 6-3's porter renames `lifecycle_bit_24` / `set_lifecycle_bit_24` to `possessable` / `set_possessable` at every call site; until then the live name is used. `tournament::start_next_round` (F-M23) has a caller after all: the game select (6-2) hands it to the timed-call queue (Q-62-4). It is `pub` and of the timed-call hook's type; if the type does not fit, 6-2 wraps it.
+
 > **PROGRESS NOTE of group 5c-6 (keep current; a resumed run starts here)**
 >
 > - **State (2026-11-16):** all nine plans are written; the declarations of

@@ -1,5 +1,7 @@
 # Plan: `actors::bosses::klungo` (from `ch/klungo.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-19, wave-6 answers):** Lifecycle bit 24 means "may be possessed"; its only reader is Bottles' revenge (Q-63-4). 6-3's porter renames `lifecycle_bit_24` / `set_lifecycle_bit_24` to `possessable` / `set_possessable` at every call site; until then the live name is used.
+
 > **PROGRESS NOTE (group planner 5b-5; a resumed run starts here)**
 >
 > - **State (2026-11-21, done).** All five unit plans are written with

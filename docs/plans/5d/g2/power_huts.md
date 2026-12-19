@@ -1,5 +1,7 @@
 # Plan: `world::environments::witchyworld::power_huts` (from `ch/powerhut.c`, `ch/powerhutwity.c` (the huts' part), decomp `dd255b2`)
 
+> **Erratum (2026-12-19, wave-6 answers):** Bottles' revenge (6-3) is the only sender of messages 1, 2 and 0x97, so they are global `Message` constants (P1-01, Q-63-1, Q-63-3): `POINT_QUERY` → `Message::ATTACH_POINT` (0x97). The provisional module constants are not declared; the first porter who needs one adds it to 4a's `impl Message` under the global name.
+
 > **Progress note (group 5d-2; updated at each clean point)**
 >
 > - Cut (10 units, 235 functions): `power_huts.md` (23), `star_spinner.md`
