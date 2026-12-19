@@ -12,15 +12,17 @@
 //! ([`host::QuietHost`]). What later units add:
 //!
 //! - W2a: the field `tables`, `World::new`, the load steps;
-//! - W3a: the forwarding of the service traits (the lower crates' environment
-//!   traits among them: the stand-ins of [`PoseBuffers`] and
-//!   [`AnimationEvaluator`] below go), `World::step`, `bundles_hold`;
+//! - W3a: the forwarding of the service traits (`forward`: generated files, one
+//!   per owner, with stand-ins for what is not ported), [`World::step`] and
+//!   [`bundles_hold`]; W3b to W3e replace the stand-ins;
 //! - W4: the field `kinds`, the real [`ActorWorld::kind_info`] and
 //!   [`ActorWorld::kind_of`].
 
+pub mod forward;
 pub mod host;
 
-use crate::session::{PlatformWorld, Session, SessionDraw, SessionState};
+pub use self::forward::bundles_hold;
+use crate::session::{PlatformWorld, Session, SessionDraw, SessionState, run_frame};
 use bt_assets::anim::AnimationSettings;
 use bt_core::math::matrix_stack::MatrixStack;
 use bt_core::math::rng::Rng;
@@ -54,7 +56,6 @@ use bt_game_core::world::transit::{Transit, TransitState};
 use bt_game_core::world::triggers::{TriggerState, Triggers};
 use bt_input::controller::{InputState, PadData, Rumble};
 use bt_render::animation::pose_cache::PoseCache;
-use bt_render::animation::{AnimationEvaluator, PoseBuffers, PoseHandle};
 use bt_render::model::actor_lighting::ActorLighting;
 use bt_render::model::points::ModelPoints;
 
@@ -256,6 +257,15 @@ impl World {
     }
 }
 
+impl World {
+    /// One frame of the game (C3, 6-0 F8): stores what the driver hands the
+    /// frame and runs the main loop's frame once; nothing else.
+    pub fn step(&mut self, input: FrameInput) {
+        self.frame_input = input;
+        run_frame(self);
+    }
+}
+
 /// Implements a state trait by naming the field: the accessor and nothing
 /// else (T-W1).
 macro_rules! state_accessors {
@@ -351,51 +361,6 @@ impl ActorWorld for World {
     }
 }
 
-// The stand-ins of the lower crates' animation environment: W3a's forwarding
-// replaces them with the pose cache's and the asset loader's calls. `Players`
-// and `ActorAnimations` need them to name `World`.
-impl PoseBuffers for World {
-    type Buffer = PoseHandle;
-
-    fn allocate_pose(&mut self) -> PoseHandle {
-        unimplemented!("PoseBuffers is forwarded by W3a (the pose cache)")
-    }
-
-    fn release_pose(&mut self, _handle: PoseHandle) {
-        unimplemented!("PoseBuffers is forwarded by W3a (the pose cache)")
-    }
-
-    fn pose_buffer(&mut self, _handle: PoseHandle) -> PoseHandle {
-        unimplemented!("PoseBuffers is forwarded by W3a (the pose cache)")
-    }
-
-    fn reset_pose_to_identity(&mut self, _pose: PoseHandle) {
-        unimplemented!("PoseBuffers is forwarded by W3a (the pose cache)")
-    }
-
-    fn blend_poses(
-        &mut self,
-        _destination: PoseHandle,
-        _from: PoseHandle,
-        _to: PoseHandle,
-        _blend: f32,
-    ) {
-        unimplemented!("PoseBuffers is forwarded by W3a (the pose cache)")
-    }
-}
-
-impl AnimationEvaluator for World {
-    type Asset = i16;
-
-    fn animation_asset(&mut self, _animation_id: i16) -> i16 {
-        unimplemented!("AnimationEvaluator is forwarded by W3a (the animation assets)")
-    }
-
-    fn evaluate_animation(&mut self, _asset: i16, _time: f32, _use_span: bool, _pose: PoseHandle) {
-        unimplemented!("AnimationEvaluator is forwarded by W3a (the animation assets)")
-    }
-}
-
 impl SessionDraw for World {
     /// Draws nothing until the `bt_render::gfx` follow-up ports the frame's
     /// draw (`func_800A7840`, Q-6-13).
@@ -485,6 +450,32 @@ mod tests {
         let session = world.session.clone();
         world.draw_frame(0);
         assert_eq!(world.session, session);
+    }
+
+    #[test]
+    fn every_bundle_holds() {
+        bundles_hold();
+    }
+
+    /// A step keeps what the driver hands it and runs the main loop's frame: the frame stops at the first
+    /// original that is not ported yet, which the stand-in names.
+    #[test]
+    fn a_step_stores_the_input_and_runs_the_frame() {
+        let mut world = blank();
+        let input = FrameInput {
+            retraces: 2,
+            real_time_count: 7,
+            ..FrameInput::default()
+        };
+        let stopped = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| world.step(input)));
+        assert_eq!(world.frame_input, input);
+        let message = stopped.expect_err("the frame reaches a stand-in");
+        let message = message
+            .downcast_ref::<&str>()
+            .map(|text| text.to_string())
+            .or_else(|| message.downcast_ref::<String>().cloned())
+            .unwrap_or_default();
+        assert!(message.starts_with("not ported: "), "{message}");
     }
 
     /// A host that writes down each call it gets.

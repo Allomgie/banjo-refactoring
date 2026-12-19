@@ -36751,3 +36751,12 @@ source = "decomp"
 confidence = "high"
 summary = "What the driver hands the game for one frame (T-W5, B-4): the retraces since the last frame, the four pads and the processor's cycle counter (the frame's input, not the host's answer, Q-6-15)."
 
+[[type]]
+name = "QuietHost"
+module = "bt_game::world::host"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The host that does nothing and answers the quiet value to every platform call (T-W7): for adapters and tests."
