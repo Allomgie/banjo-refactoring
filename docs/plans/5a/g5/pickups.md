@@ -1,5 +1,9 @@
 # Plan: `collectibles::pickups` (from `ch/pickups.c`; decomp `3b88d22`) and the N-15 helper
 
+> **Decision round 5a (2026-12-19, provisional):** the decisions in the
+> section "Decision round 5a" at the end of this plan override its text
+> where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
+
 The group's progress note and group-wide questions are in `collectibles.md`.
 
 ## 1. Summary
@@ -27,7 +31,7 @@ one set of hooks (as `nests`).
 | C8 | `func_80800638_chpickups` (update) | r bit 17, state, marker's id | not bit 17: 5 → C4, 1 and 4 → C5, 3 → C6; marker 0x1DD: `progress_flag(0x5A)` → C7(false); `player_is(BK, BANJO)` (`func_80090178`) → C7(true); else C7(false) | none | – | – |
 | C9 | `func_80800734_chpickups` (first update of 0x4E4) | w pitch := 0 | – | none | – | – |
 | C10 | `func_80800740_chpickups` (update of 0x4E4) | – | C8, `doubloon::spin` (`chdoubloon_entrypoint_1`) | none | – | K&R |
-| C11 | `chpickups_entrypoint_0` … `_10` | – | – | – | – | unit tests (K2) |
+| C11 | `chpickups_entrypoint_0`, `chpickups_entrypoint_1`, `chpickups_entrypoint_2`, `chpickups_entrypoint_3`, `chpickups_entrypoint_4`, `chpickups_entrypoint_5`, `chpickups_entrypoint_6`, `chpickups_entrypoint_7`, `chpickups_entrypoint_8`, `chpickups_entrypoint_9`, `chpickups_entrypoint_10` | – | – | – | – | unit tests (K2) |
 | C12 | N-15 helper (`collect`) | the steps' state | runs D1's steps in order | none | – | new code; each member's order is its original's |
 
 Exceptions: **O8:** C3's loop (always ends). **O9:** none.
@@ -76,12 +80,17 @@ pub enum CollectStep {
 | F5 | C4 to C7 | `rest`, `fly`, `follow_holder`, `deflect(world, actor, on: bool)` | ported |
 | F6 | C12 | `pickups::collect::run<W: CollectWorld>(world, actor, index: u32, steps: &[CollectStep])` | new (D1) |
 
-`PickupsWorld`: the K3 bundle (`ActorWorld + LocalsWorld + ContentWorld
-+ PlayerWorld + ProgressWorld + MusicWorld + ParticleWorld +
-KitAudioWorld + PhysicsWorld + ViewWorld + RngWorld`: the doubloon's
-spin projects through the camera and draws twinkles).
+`PickupsWorld`: the K3 bundle (`ActorWorld + ContentWorld + PlayerWorld +
+ProgressWorld + MusicWorld + ParticleWorld + SoundWorld + AnimationWorld +
+PhysicsWorld + ViewWorld + EngineWorld`: the doubloon's spin projects
+through the camera and draws twinkles).
 `CollectWorld`: `ActorWorld + CollectiblesWorld + DialogWorld +
-MusicWorld + ParticleWorld + KitAudioWorld`.
+MusicWorld + ParticleWorld + SoundWorld + AnimationWorld`. Plan check 2026-12-19 (main at `bc2b2fe`): `LocalsWorld` dropped (K0's
+free accessors `local`, `local_mut`, `block`, `block_mut` in
+`actors::framework::local`, bounded by `ActorWorld`); `KitAudioWorld` → `SoundWorld + AnimationWorld` (the bounds of
+`kit::audio::play_one_shot` and `play_one_shot_at`); `RngWorld` →
+`EngineWorld`.
+`ContentWorld` is K0's (5-0 T4).
 
 ## 6. The cut
 
@@ -132,3 +141,27 @@ The brief's §10 list, ticked for this unit with what was not checked: `collecti
 Unit tests: C3's frame count for targets above, level with and below the
 start; C5's landing rows per id; D1's `run` against each member's
 sequence (call order recorded). Fuzz: C5, C6 with random positions.
+
+## 13. Main at `bc2b2fe` (plan check 2026-12-19)
+
+The group's table of callee names and main's items is `collectibles.md`
+§13; main's names hold. This unit's own points:
+
+- `give_carried`, `lose_carried`, `note_thrown`: main's
+  `actors::player::abilities::item_word`, `show_item` (`func_800F6388`,
+  `func_800F63E0`; 4c's names, Q-PC5-2) and
+  `PlayerWorld::main_player_use_held_item`.
+- `unused_6`, `unused_7` (T1): 5-0 §4.2 (L1) says bytes no code reads are
+  not fields; Q-PC5-6.
+- §2 C11 names `chdoubloon_entrypoint_1`, a callee of `pickup_kinds`
+  (the tool lists it as "of another TU"; it is not this unit's).
+
+## Decision round 5a (2026-12-19, provisional)
+
+Decided provisionally by the coordinator (the author's rule of 2026-12-19); rows in `claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`. Where this section and the text above differ, this section holds.
+
+- **Order (D-W5-33).** Before this unit: K0a, `collectibles`.
+- **Q-PC5-6.** Settled by L1: no `unused_*` fields; the adapter passes the words through.
+- **Flag names (D-W5-8, D-W5-9).** PS-1 (a pre-step before the group units) adds the neutral accessors by storage: lifecycle bit 20 `LifecycleFlags::kind_latch`, bit 19 `kind_latch_2` (main's `ambient_alternate` and `loop_volume_raised` become the effects kinds' private views), bit 24 `lifecycle_bit_24`, bits 28..27 the setter `set_controller`; ids bits 8..0 `ActorIds::kind_value` (no longer K0c's); presentation bits 23..20 `PresentationFlags::kind_index`, bit 2 `presentation_bit_2`; behaviour bit 29 `BehaviourFlags::kind_behaviour_bit_29`; the marker word +0x28 bits 12 and 13 `marker_bit_12`, `marker_bit_13`; the marker +0x18 bits 20..17 `contact_kind` (each with its setter). Where this plan calls one of them "not on main", "missing", "W-3" or "K0c adds it", PS-1 holds; each kind wraps the accessor in its private view by meaning. Bits main names after a framework decider keep main's name (territory 17 `cutscene_only`, behaviour 30 `talk_latched`, lifecycle 16 `visible`); the kind's view wraps them.
+- **Message 0x0B (D-W5-10).** `Message::SHOT_END`, added by PS-1 (with `pod.rs`'s literal and `heal.rs`'s local `CANCEL` pointed at it). Where this plan says it is not in the catalogue, PS-1 holds.
+- **Shared up-calls (D-W5-19).** PS-2 adds to the owner traits, with the stubs of every implementor: `SoundWorld::{set_default_sound, set_default_volume, set_default_pitch, play_sound_list, play_sound_with_pitch_and_volume, play_packed_sound, play_packed_positional_sound, play_sound_script, play_positional_sound_muffled, play_positional_sound_muffled_underwater, set_source_position, set_source_audible_range, stop_source}`, `ModelRenderWorld::{set_extra_scale, set_fade_color}`, `ViewWorld::{current_view_rotation, current_view_sees_sphere}`, `SessionWorld::unlock_frontend_entry`, and 5d-1's `tannoy::announce` with `TannoyWorld` (D-W5-20). Where this plan calls one of them missing, plans an R-up for it in this unit, or names it as if it were on main, PS-2 holds and this unit uses PS-2's name.

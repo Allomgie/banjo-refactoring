@@ -1,5 +1,9 @@
 # Plan: `interactables::door` (from `ch/door.c`, `ch/doormake.c`; decomp `dd255b2`)
 
+> **Decision round 5a (2026-12-19, provisional):** the decisions in the
+> section "Decision round 5a" at the end of this plan override its text
+> where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
+
 > **PROGRESS NOTE of group 5a-1 (keep current; a resumed run starts here)**
 >
 > - **State (2026-11-16, first pass, Fable):** complete as a first version.
@@ -112,21 +116,21 @@ the case the block as an object behind the handle at actor +0x82 (5-0
 |---|---|---|---|---|---|---|
 | C1 | `func_80800000_chdoormake` (the five builders) | w block: motion, options, flag, move time (the default), both delays 0, both events' `armed` false and `cutscene` 0; every other byte of an existing block stays | *block made or kept* (R-zero); `set_active(true)` if `FOLLOWS_FLAG` | none | the flag's low 16 bits are stored: `None` is the stored -1 | motion: the five constants; flag: §9. A: the two spare bits of +0x08, the byte +0x09 and +0x06 pass through |
 | C2 | `func_808000B8_chdoormake` (builders, twice each) | r state, options; w lifecycle bit 16 (`visible`, Q-5a1-3) | state `CLOSED`: `set_prop_flag` if `SOLID_PROP`, visible if `HIDDEN_WHEN_OPEN`; state `OPEN`: `clear_prop_flag`, not visible; other states nothing | none | – | states 0 to 63 |
-| C3 | `chdoormake_entrypoint_0`, `_1` (7 and 1 call sites) **[D]** | w block pose[0], pose[1]; yaw (or pitch) | C1; `normalize_degrees(angle + own angle)`; C8; then by C6a | **the conversions of the open and of the closed angle to whole degrees, each after C1's stores; the second after the first's store** (O9: §9) | the angles' low 16 bits (wrap named: `as i32 as i16`) | [D] confirmed from the assembly: the options and the flag reach C1 as the callers' third and fourth argument (Q-4a-14) |
-| C4 | `chdoormake_entrypoint_3` (about 50 call sites), `_2` (1) | w block pose[0..6] (`_2`: pose[6]); position (`_2`: roll) | C1; `float_to_short` (closed pose); `add_assign_direction`; `float_to_short` (open pose); `_2`: `distance`, `scaled_model_radius`; C8; C6a | **each of the six position conversions, after C1's and the earlier components' stores; `_2`: the roll's conversion (a model radius of 0 gives an infinite quotient), after both poses** (O9) | as C3; the roll is stored in 1/256 degree | yaw, pitch, distance: any float; the position inside ±32,767 for a run without a stop |
+| C3 | `chdoormake_entrypoint_0`, `chdoormake_entrypoint_1` (7 and 1 call sites) **[D]** | w block pose[0], pose[1]; yaw (or pitch) | C1; `normalize_degrees(angle + own angle)`; C8; then by C6a | **the conversions of the open and of the closed angle to whole degrees, each after C1's stores; the second after the first's store** (O9: §9) | the angles' low 16 bits (wrap named: `as i32 as i16`) | [D] confirmed from the assembly: the options and the flag reach C1 as the callers' third and fourth argument (Q-4a-14) |
+| C4 | `chdoormake_entrypoint_3` (about 50 call sites), `chdoormake_entrypoint_2` (1) | w block pose[0..6] (`_2`: pose[6]); position (`_2`: roll) | C1; `float_to_short` (closed pose); `add_assign_direction`; `float_to_short` (open pose); `_2`: `distance`, `scaled_model_radius`; C8; C6a | **each of the six position conversions, after C1's and the earlier components' stores; `_2`: the roll's conversion (a model radius of 0 gives an infinite quotient), after both poses** (O9) | as C3; the roll is stored in 1/256 degree | yaw, pitch, distance: any float; the position inside ±32,767 for a run without a stop |
 | C5 | `chdoormake_entrypoint_4` (3 call sites) | – | C1; C8; C6a with `set_alpha_and_stop_fade(0)` | none | – | – |
 | C6a | (the builders' common end; helper F6a) | r state; w state, the open pose | if C8 or state `OPEN`: with `DELETE_WHEN_OPEN` `mark_for_deletion` → `Deleted`; else the open pose, `start_animation(OPEN)`, (slide, roll: `sync_marker_rotation`), C2 → `Open`; else C2 → `Closed` | none | – | the state before the call: 1 and 4 are what the members set; N: in `_0`/`_1` the open pose is written without `sync_marker_rotation`, as the original |
-| C7 | `chdoormake_entrypoint_5`, `_6`, `_7` | w move time, open delay, close delay | – | **the conversion of 256 × seconds, before the one store** | the low 16 bits of the truncated product (wrap from 128 s) | seconds 0 to 9 at the call sites; `_5` also from the message hook (C28) |
+| C7 | `chdoormake_entrypoint_5`, `chdoormake_entrypoint_6`, `chdoormake_entrypoint_7` | w move time, open delay, close delay | – | **the conversion of 256 × seconds, before the one store** | the low 16 bits of the truncated product (wrap from 128 s) | seconds 0 to 9 at the call sites; `_5` also from the message hook (C28) |
 | C8 | `func_808008C4_chdoormake` | r flag, options | none without a flag; `FLAG_MEANS_CLOSED`: `!flag(f)`; else `flag(f) && flag(DOORS_MAY_OPEN)` (the second only if the first is set) | none | – | stub results: both flags both ways |
 | C9 | `chdoormake_entrypoint_8` (40 call sites) | w block's three sound records | – | none | the preset indexes the three tables as it comes | presets 1 to 16 at the call sites and two table-driven members (Klungo's doors): panic outside `sound_presets` (Q-5a1-2) |
 | C10 | `chdoormake_entrypoint_9` (24) | w event: shot, shot options, `armed` true, shown flag 0 | – | none | shot: the low byte; options: the low 16 bits | index 0 or 1 at every call site: panic otherwise (Q-5a1-2) |
 | C11 | `chdoormake_entrypoint_10` (6) | w event's shown flag | – | none | the low 15 bits | as C10 |
-| C12 | `chdoormake_entrypoint_11` (2) | w event's delay | – | **the conversion, before the store** | as C7 | as C10 |
+| C12 | `chdoormake_entrypoint_11` (2) | w event's mark (provisional, D-W5-16) | – | **the conversion, before the store** | as C7 | as C10 |
 | C13 | `chdoormake_entrypoint_12` (5) | w event's cutscene | – | none | the low byte | as C10 |
 | C14 | `chdoor_entrypoint_0` (a hook; 13 members call it) | – | C15, C17 | – | – | – |
 | C15 | `func_80800028_chdoor` | r/w timer; r block | `CLOSED`: `FOLLOWS_FLAG`: `flag(f)` → C20; else event 0's cutscene ≠ 0 and `cutscene_runs` → C20. `OPEN_DELAY`: `step_timer` → C23(`OPENING`). `OPENING`: C15a. `OPEN` with `CLOSES`: `FOLLOWS_FLAG`: `!flag(f)` → C21; else event 1's cutscene as above → C21; then `CLOSES_AT_ONCE` → C21 (a second time is possible). `CLOSE_DELAY`, `CLOSING`: the mirror. Other states: nothing | none of its own | a door with `FOLLOWS_FLAG` and without a flag asks flag −1 in the original; no caller makes one: panic (Q-5a1-2) | states 0 to 63 |
 | C15a | (the two motion states; helper F18a) | r/w timer | `step_timer`; `remap_cosine_eased(timer, 0, move time, …)`; C16; C19 when the timer crosses the lead time downwards; when the timer ran out: C23 (`OPEN` or `CLOSED`), `send_message` to itself (`DOOR_OPENED` or `DOOR_CLOSED`) | C16's | – | the band of the lead time: §9 |
-| C16 | `func_8080032C_chdoor` | w yaw, pitch, position, roll or alpha by motion | by motion: `signed_angle_difference`; or `short_to_float` ×2, `lerp`; fade: `set_alpha_and_stop_fade`; then `sync_marker_rotation`; with `PUSHES_OUT`: `scaled_model_bounds`, `push_out_of_box(position, rotation, low, high, 2)` | **fade: the conversion of the alpha, before the alpha's store** (unreachable for an amount in 0 to 1) | the alpha as it converts | amount 0 to 1 from C15a; motions outside the five: only the sync and the push (O2) |
+| C16 | `func_8080032C_chdoor` | w yaw, pitch, position, roll or alpha by motion | by motion: `signed_angle_difference`; or `short_to_float` ×2, `lerp`; fade: `set_alpha_and_stop_fade`; then `sync_marker_rotation`; with `PUSHES_OUT`: `scaled_model_bounds`, `keep_out_of_turned_box(position, rotation, low, high, 2)` | **fade: the conversion of the alpha, before the alpha's store** (unreachable for an amount in 0 to 1) | the alpha as it converts | amount 0 to 1 from C15a; motions outside the five: only the sync and the push (O2) |
 | C17 | `func_8080050C_chdoor` | r state, loop sound, the actor's loop source (+0x5F) | if the record has a sound and (the door moves or a source runs): `set_default_sound`, `set_default_volume`, `set_default_pitch`, `update_loop_sound(position, moving, script)` | none | pitch: the value / 256 | – |
 | C18, C19 | `func_808005E4_chdoor`, `func_8080069C_chdoor` | r start / end sound | if the record has a sound and plays for the direction: the three defaults, `play_one_shot(position, script)` | none | – | – |
 | C20 | `func_80800754_chdoor` | r block; w state, the closed pose | `flag(DOORS_MAY_OPEN)`: unset → nothing at all; state by the open delay; `WAITS_FOR_SHOT` and (no `SHOT_ONCE` or `!flag(event 0's shown flag)`) → `AWAITING_OPENING_SHOT`; C23; the closed pose by motion; `sync_marker_rotation` | none | the shown flag is asked as stored, also 0 | – |
@@ -134,7 +138,7 @@ the case the block as an object behind the handle at actor +0x82 (5-0
 | C22 | `func_808009F4_chdoor` | r state, timer; w timer | `CLOSED`, `OPEN_DELAY`, `AWAITING_OPENING_SHOT`: C20 without delay; `CLOSING`: C23(`OPENING`), timer = move time − old timer; `OPENING`: the mirror; `OPEN`, `CLOSE_DELAY`, `AWAITING_CLOSING_SHOT`: C21 without delay | none | – | N: the original zeroes the delay in the block around the call and restores it; no call in between can observe it (§10) |
 | C23 | `func_80800B14_chdoor` | r block, old state; w state, timer, `reverse_pending`, lifecycle bit 16 | with `reverse_pending`: C23a and return. Else `start_animation(state)`, then by state (§7): `stop_loop_sound`, `set_active`, C25, the shake and the rumble, C24, the jingles, C18, the prop flag, `mark_for_deletion` | none | the timer is the stored time / 256 | states 1 to 8 from the callers; others: only `start_animation` (O2) |
 | C23a | (helper F26a) | w state, timer, `reverse_pending` false | old state `OPENING`: `start_animation(CLOSING)`, C24(1), timer = move time; `CLOSING`: `start_animation(OPENING)`, C24(0) if no open delay, timer; any other old state: nothing but the cleared bit | none | – | N: the state asked for is dropped, as the original |
-| C24 | `func_80800FC0_chdoor` | r event | if `armed`: with `SHOT_ONCE` and a shown flag ≠ 0: `replace_progress_flag(flag, true)`, the shot only if it was clear; else the shot: `start_node_camera(marker, none, shot, options)` | none | options zero-extended from 16 bits | A: the marker is the actor's own, an object of the case |
+| C24 | `func_80800FC0_chdoor` | r event | if `armed`: with `SHOT_ONCE` and a shown flag ≠ 0: `replace_progress_flag(flag, true)`, the shot only if it was clear; else the shot: `main_enter_pod_with_node_camera(marker, none, shot, options)` | none | options zero-extended from 16 bits | A: the marker is the actor's own, an object of the case |
 | C25 | `func_80801330_chdoor` | r flag, options | with a flag and without `KEEPS_FLAG`: `store_progress_flag(f, open)`, inverted by `FLAG_MEANS_CLOSED` | none | – | – |
 | C26 | `func_808013C0_chdoor` | r position, yaw, block | `player_position_of`; `abs_f32`; `sin_cos_degrees`; `yaw_of`; `set_xz_direction`; `add_assign`; `segments_intersect_xz`; C22 | none | – | the bands of the height test and of the line: §9 |
 | C28 | `chdoor_entrypoint_1` (a hook; 21 members call it) | r/w block | §7's table of messages | **`OPEN` with an argument and a move time of 0: C7's conversion, before its store** (O9) | the argument becomes the seconds as a float | messages: all; the argument of `OPEN`: 0 and the seconds the opening sequence sends |
@@ -179,7 +183,7 @@ there are the plan's; not repeated here in full).
 | T2 | `DoorOptions(pub u32)` with sixteen constants, `has`, `with` | the word as the builder got it | O1/O2: a raw word, bits tested; bits no constant names are kept (0x8000 is passed by two members and tested by nobody: a raw value until its reader is known, P2-13; the top byte: `targitzan_temple.md`) |
 | T3 | `DoorMotion(pub u8)`: `YAW` 1, `SLIDE` 2, `PITCH` 3, `ROLL` 4, `FADE` 5 | six bits | O2 as 5-0 fixes it (a newtype: the bits are stored as they come; other values move nothing) |
 | T4 | `DoorStart { Deleted, Closed, Open }`, `exists()` | the builders' 0, 1, 2 | O2: produced by the builders alone |
-| T5 | `DoorEvent` | `shot_options: i16` +0; `cutscene: u8` +2; `shot: u8` +3; `armed: bool` +4 bit 15; `shown_flag: GameFlag` +4 bits 14..0; `delay: i16` +6 | O1 (`armed`); O4 (`cutscene`: 0 is "none" in the update, asked as it is by the cutscene's message; `shown_flag`: 0 is "none" for the shot and flag 0 for the wait: neither is an `Option`) |
+| T5 | `DoorEvent` | `shot_options: u16` +0 (provisional, D-W5-15); `cutscene: u8` +2; `shot: u8` +3; `armed: bool` +4 bit 15; `shown_flag: GameFlag` +4 bits 14..0; `mark: i16` +6 (provisional, D-W5-16; was `delay`) | O1 (`armed`); O4 (`cutscene`: 0 is "none" in the update, asked as it is by the cutscene's message; `shown_flag`: 0 is "none" for the shot and flag 0 for the wait: neither is an `Option`) |
 | T6, T7 | `DoorLoopSound { sound, volume, pitch: i16 }`, `DoorCueSound { on_opening, on_closing, sound, volume, pitch: i16 }`, `plays(opening)` | the block's three records, copied from the ROM rows | O1: `on_opening`, `on_closing` and `sound` are words of ROM rows, only tested: raw with predicates |
 | T8, T9 | `DoorSounds`, `DoorData { sound_presets: Vec<DoorSounds>, sound_script: SoundScriptRef }` | §3 | R-rows, R-1.10; `Content::interactables.door` |
 | T10 | eight `pub const … : AnimationIndex` (`CLOSED` … `AWAITING_CLOSING_SHOT`), `DEFAULT_MOVE_TIME: i16`, `END_SOUND_LEAD: f32` | literals of the code | K2's state numbers; the members use `door::OPEN` and `door::CLOSED` |
@@ -197,8 +201,9 @@ headers where they have one): the module constants
 `door::messages::{OPEN (7), CLOSE (8)}` (P1-01 rule 2, P1-03: 0x07/0x08
 have other meanings; the switches' are 5a-2's `switch::messages`); the
 global `POD_NODE_REACHED` (0xE, P1-03; was `SHOT_CUE`), 4a group 2's
-`MAP_LOADED` (0x49, P1-02; was `CUTSCENE_STEP`), `PLAYER_PASSES` (0x6F),
-`DOOR_OPENED` (0x9D), `DOOR_CLOSED` (0x9E); `GameFlag::DOORS_MAY_OPEN`
+`MAP_LOADED` (0x49, P1-02; was `CUTSCENE_STEP`; on main), `CALL_OUT`
+(0x6F; on main: its doc names this hook as the receiver; was
+`PLAYER_PASSES`), `DOOR_OPENED` (0x9D), `DOOR_CLOSED` (0x9E); `GameFlag::DOORS_MAY_OPEN`
 (0x9CC); the two jingles' track numbers as constants of the type
 `MusicWorld` has for a track.
 
@@ -218,9 +223,9 @@ first. Signatures: `src/door.rs`. "pub" are 5-0's F1 rows; all are fixed.
 | F8 | `func_808008C4_chdoormake` | `fn flag_says_open(…) -> bool` | ported | C8 |
 | F9–F11 | `chdoormake_entrypoint_5`, `_6`, `_7` | `pub fn set_move_time(…, seconds: f32)`, `set_open_delay`, `set_close_delay` | ported; copies that differ in the field; shared: F11a `fn to_ticks(seconds: f32) -> i16` (the conversion and the wrap) | C7 |
 | F12 | `chdoormake_entrypoint_8` | `pub fn use_sound_preset(…, preset: usize)` | ported | C9 |
-| F13 | `chdoormake_entrypoint_9` | `pub fn set_event(…, index: usize, shot: u8, shot_options: i16)` | ported (5-0's types; Q-5a1-1) | C10 |
+| F13 | `chdoormake_entrypoint_9` | `pub fn set_event(…, index: usize, shot: u8, shot_options: u16)` | ported (Q-5a1-1; provisional, D-W5-15: `u16`, the call converts with `PodFlags(u32::from(options))`; 5-0's F1 row changes) | C10 |
 | F14 | `chdoormake_entrypoint_10` | `pub fn set_event_flag(…, index: usize, flag: GameFlag)` | ported | C11 |
-| F15 | `chdoormake_entrypoint_11` | `pub fn set_event_delay(…, index: usize, seconds: f32)` | ported | C12 |
+| F15 | `chdoormake_entrypoint_11` | `pub fn set_event_mark(…, index: usize, mark: f32)` (provisional, D-W5-16; was 5-0's `set_event_delay`) | ported | C12 |
 | F16 | `chdoormake_entrypoint_12` | `pub fn set_event_cutscene(…, index: usize, cutscene: u8)` | ported | C13 |
 | F17 | `chdoor_entrypoint_0` | `pub fn update(…)` | ported; a hook value | C14 |
 | F18 | `func_80800028_chdoor` | `fn step_state(…)` with F18a `fn step_motion(…, opening: bool)` | ported; the two motion arms are one helper (O7: same order in both) | C15, C15a |
@@ -240,24 +245,29 @@ helpers); none merged, deferred or dropped. Private items are
 `pub(crate)` where a member's test needs them; no member calls them.
 
 The bundle: `DoorWorld: ActorWorld + ContentWorld + ProgressWorld +
-CutsceneWorld + CameraWorld + PlayerWorld + PhysicsWorld + EngineWorld +
+CutsceneWorld + CameraWorld + PlayerWorld + DeflectWorld + EngineWorld +
 SoundWorld + FrameworkWorld` plus the bounds of the kit functions it
 calls directly (`start_animation`, `set_active`, `sync_marker_rotation`,
 `set_prop_flag`, `clear_prop_flag`, `set_alpha_and_stop_fade`,
 `play_one_shot`, `update_loop_sound`, `stop_loop_sound`,
 `scaled_model_radius`, `scaled_model_bounds`).
 
-**Demand (R-up; the owner names the method):** `ProgressWorld`: the
-flag's store by value (`func_800DA3B8`). `SoundWorld` (4a group 1): the
-default volume and pitch beside its `set_default_sound`
-(`func_800C4B70`, `func_800C4B64`). `CameraWorld`: the shake at a point
-and its range (`func_800E1610`, `func_800E148C`); 4d's
-`start_node_camera` and `set_node_camera_value` are used as named, with
-this evidence for their provisional parameters: the first argument is
-the door's marker, the second none, and the result of the second
-function is only tested for non-zero. `PhysicsWorld`:
-`_sudeflect_entrypoint_3` (position, rotation, two corners, the literal
-2). `PlayerWorld`: `player_position_of`, `yaw_of` as 4c names them.
+**Demand (R-up; the owner names the method; checked against main
+2026-12-19):** on main: `ProgressWorld::store_progress_flag(flag, i32)`
+(`func_800DA3B8`); `CameraWorld::start_shake_at` and `set_shake_range`
+(`func_800E1610`, `func_800E148C`); `CameraWorld::main_enter_pod_with_node_camera(track:
+Option<MarkerId>, target: Option<MarkerId>, node: i32, flags: PodFlags) -> bool`
+(`capod_entrypoint_13`: the door passes its own marker, none, the shot,
+the shot's options as `PodFlags`) and `CameraWorld::main_node_camera_passed(mark:
+f32) -> bool` (`capod_entrypoint_17`: the event's word / 256 as the
+mark); `physics::deflect::keep_out_of_turned_box(world, position,
+rotation, min, max, KeepOutMask) -> KeepOutMask` (`_sudeflect_entrypoint_3`,
+bound `DeflectWorld`; the literal 2 is a `KeepOutMask`); `PlayerWorld`:
+`player_position_of`, `yaw_of`. **Missing on main:** `SoundWorld`'s
+default sound, volume and pitch (`func_800C4B7C`, `func_800C4B70`,
+`func_800C4B64`: only `bt_audio`'s `Sfx::set_default_*` and local
+service traits of 4d modules; the kit's `play_one_shot` path needs them
+too): three `SoundWorld` methods.
 
 ## 6. The cut
 
@@ -289,8 +299,8 @@ lines; if the porter splits it, `door/build.rs` (F1 to F16) and
   | `OPEN` | with a non-zero argument and a move time of 0: `set_move_time(argument as f32)`. Then `CLOSING`: `reverse_pending` set; `CLOSED`: `begin_opening` | 1 |
   | `CLOSE` | without `CLOSES`: 0. `OPENING`: `reverse_pending`; `OPEN`: `begin_closing` | 1 |
   | `MAP_LOADED` | `cutscene_runs(event 0's cutscene)` → `begin_opening`, 1; else the same for event 1 and `begin_closing`, 1; else 0. The ids are asked as stored, also 0 (the original's "not −1" test of a byte is always true) | 1 or 0 |
-  | `PLAYER_PASSES` | without the option 0; else `player_crossed(argument as the player's slot)` | its result |
-  | `POD_NODE_REACHED` | without `WAITS_FOR_SHOT`: 2. The argument is event 0's shot: `set_node_camera_value(delay)` non-zero → `enter_state(OPENING)`; else the argument is event 1's shot: the same → `enter_state(CLOSING)` | 3 |
+  | `CALL_OUT` | without the option 0; else `player_crossed(argument as the player's slot)` | its result |
+  | `POD_NODE_REACHED` | without `WAITS_FOR_SHOT`: 2. The argument is event 0's shot: `main_node_camera_passed(mark)` (provisional, D-W5-16) non-zero → `enter_state(OPENING)`; else the argument is event 1's shot: the same → `enter_state(CLOSING)` | 3 |
 
 - **`enter_state`'s arms**, in the original's order of calls: `CLOSED`:
   stop the loop, `set_active(FOLLOWS_FLAG or STAYS_ACTIVE)`,
@@ -320,7 +330,7 @@ lines; if the porter splits it, `door/build.rs` (F1 to F16) and
 | the block | the door's **state** (`Door`); "block" only for the storage |
 | `flags` (+0x00) | **options** (5-0 N11: "options is a flag word") |
 | `flag_id` | the door's **flag** |
-| the record at +0x1E | an **event** (5-0's word): its **shot**, its **cutscene**, its **shown flag**, its **delay** (Q-5a1-4) |
+| the record at +0x1E | an **event** (5-0's word): its **shot**, its **cutscene**, its **shown flag**, its **mark** (Q-5a1-4; provisional, D-W5-16) |
 | states 7, 8 | **awaiting the opening / closing shot** (the decompilation's "locked") |
 | option 0x800 with `func_8010A624` / `func_8010A63C` | **solid prop**, with 4a group 3's names for the two setters |
 | option 0x10000 with `_sudeflect_entrypoint_3` | **pushes out** |
@@ -359,10 +369,10 @@ a row of sounds.
 - **Stubs, with results:** `progress_flag` (`"random_bool"`, the flag as
   an argument: `DOORS_MAY_OPEN` and the door's own must differ in at
   least one case), `replace_progress_flag` (bool), `cutscene_runs`
-  (bool), `start_node_camera` (bool, unused), `set_node_camera_value`
+  (bool), `main_enter_pod_with_node_camera` (bool, unused), `main_node_camera_passed`
   (the integer as it is: 0 and non-zero), `player_position_of`, `yaw_of`,
   `scaled_model_radius` (specials 0), `scaled_model_bounds`,
-  `push_out_of_box`, the three sound defaults, the shake's two calls,
+  `keep_out_of_turned_box`, the three sound defaults, the shake's two calls,
   the rumble, `start_track`. The kit and `bt_core::math` run for real.
 - **Messages to itself:** the two "motion ended" messages reach the
   member's hook: a callback stub of the kind (I19).
@@ -546,3 +556,19 @@ Group-wide questions are written here once.
       call sites; which of `func_8010A570` / `func_8010A590` and of
       `func_8010A624` / `func_8010A63C` switches on (4a group 3's names
       are used as they stand); the meaning of option 0x8000.
+
+## Decision round 5a (2026-12-19, provisional)
+
+Decided provisionally by the coordinator (the author's rule of 2026-12-19); rows in `claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`. Where this section and the text above differ, this section holds.
+
+- **Order (D-W5-33).** Before this unit: K0b, PS-2.
+- **Q-PC-1 (D-W5-14).** The drawbridge's delayed call goes through `EngineWorld::timed_calls_mut().schedule(delay, TimedCall::OneArg(callee::<W>, word))` with a monomorphised `fn` item, as `subsystems::cutscene` does; no `DelayedCall` enum. Q-5a1-9's answer stands for the timers (`TimerExpiry` ids); the expiry calls are the free functions over `TimerState`.
+- **Q-5a1-1 (D-W5-15).** `shot_options: u16` in `set_event` and in `DoorEvent`; the call converts with `PodFlags(u32::from(options))`. 5-0's F1 row changes.
+- **Q-5a1-4 (D-W5-16).** The event's last word is `mark`, the setter `set_event_mark` (5-0's `set_event_delay`); it is passed to `main_node_camera_passed(mark: f32)` (the porter confirms the conversion at the call).
+- **Q-5a1-10 (D-W5-10).** The list is accepted with the catalogue's names; 0x0B is `Message::SHOT_END` (PS-1).
+- **Keep-out (D-W5-18).** The free function `physics::deflect::keep_out_of_turned_box` with `DeflectWorld` in the bundle; no `PhysicsWorld` method.
+- **M1 (D-W5-19).** The default sound, volume and pitch are PS-2's `SoundWorld::set_default_sound`, `set_default_volume`, `set_default_pitch` (not K0b's).
+- **K0's share (D-W5-4, D-W5-32).** K0b ports the 21 door-library functions of K0_SCOPE §2.2 (with the slab door); this unit keeps the other 9 (the yaw, pitch, rolling and fading builders, `set_close_delay`, the four event setters). §2 and the count are cut after K0b's commit.
+- **Flag names (D-W5-8, D-W5-9).** PS-1 (a pre-step before the group units) adds the neutral accessors by storage: lifecycle bit 20 `LifecycleFlags::kind_latch`, bit 19 `kind_latch_2` (main's `ambient_alternate` and `loop_volume_raised` become the effects kinds' private views), bit 24 `lifecycle_bit_24`, bits 28..27 the setter `set_controller`; ids bits 8..0 `ActorIds::kind_value` (no longer K0c's); presentation bits 23..20 `PresentationFlags::kind_index`, bit 2 `presentation_bit_2`; behaviour bit 29 `BehaviourFlags::kind_behaviour_bit_29`; the marker word +0x28 bits 12 and 13 `marker_bit_12`, `marker_bit_13`; the marker +0x18 bits 20..17 `contact_kind` (each with its setter). Where this plan calls one of them "not on main", "missing", "W-3" or "K0c adds it", PS-1 holds; each kind wraps the accessor in its private view by meaning. Bits main names after a framework decider keep main's name (territory 17 `cutscene_only`, behaviour 30 `talk_latched`, lifecycle 16 `visible`); the kind's view wraps them.
+- **Message 0x0B (D-W5-10).** `Message::SHOT_END`, added by PS-1 (with `pod.rs`'s literal and `heal.rs`'s local `CANCEL` pointed at it). Where this plan says it is not in the catalogue, PS-1 holds.
+- **Shared up-calls (D-W5-19).** PS-2 adds to the owner traits, with the stubs of every implementor: `SoundWorld::{set_default_sound, set_default_volume, set_default_pitch, play_sound_list, play_sound_with_pitch_and_volume, play_packed_sound, play_packed_positional_sound, play_sound_script, play_positional_sound_muffled, play_positional_sound_muffled_underwater, set_source_position, set_source_audible_range, stop_source}`, `ModelRenderWorld::{set_extra_scale, set_fade_color}`, `ViewWorld::{current_view_rotation, current_view_sees_sphere}`, `SessionWorld::unlock_frontend_entry`, and 5d-1's `tannoy::announce` with `TannoyWorld` (D-W5-20). Where this plan calls one of them missing, plans an R-up for it in this unit, or names it as if it were on main, PS-2 holds and this unit uses PS-2's name.

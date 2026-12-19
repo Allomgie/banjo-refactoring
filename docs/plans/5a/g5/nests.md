@@ -1,5 +1,9 @@
 # Plan: `collectibles::nests` (from `ch/nests.c`, decomp `3b88d22`)
 
+> **Decision round 5a (2026-12-19, provisional):** the decisions in the
+> section "Decision round 5a" at the end of this plan override its text
+> where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
+
 The group's progress note and group-wide questions are in `collectibles.md`.
 
 ## 1. Summary
@@ -42,7 +46,7 @@ shared animations (three messages).
 | C21 | `func_80800BA0_chnests` | w word 1, the marker's id bits | – | none | – | – |
 | C22 | `func_80800BD8_chnests`, `func_80800ED8`, `func_80800F08` (cycling, first update) | w the marker's id, words 4, 5, bit 20 | C1, C19 | none | – | the two start types |
 | C23 | `func_80800C3C_chnests` (cycling update) | r/w word 6, `timer`, `unk6C` (the next row) | 0: not hidden (+0x78 bits 1..0) and expired → C18; same → C19; else timer 0.25, phase 1. 1: expired → C21, C19, `set_hidden(1)` (`func_8010A828`). 2: expired → `kit::fade::fade_in`, not collidable, `clear_activity_radius(false)`, bit 16, state := word 0, C19 | none | – | – |
-| C24 | `chnests_entrypoint_0` to `_12` | – | – | – | – | unit tests (13 descriptors) |
+| C24 | `chnests_entrypoint_0`, `chnests_entrypoint_1`, `chnests_entrypoint_2`, `chnests_entrypoint_3`, `chnests_entrypoint_4`, `chnests_entrypoint_5`, `chnests_entrypoint_6`, `chnests_entrypoint_7`, `chnests_entrypoint_8`, `chnests_entrypoint_9`, `chnests_entrypoint_10`, `chnests_entrypoint_11`, `chnests_entrypoint_12` | – | – | – | – | unit tests (13 descriptors) |
 | C25 | `chnests_entrypoint_13` | rows | – | none | 0 for an unknown id | the registry's `nest_value` (R-up through the root) |
 | C26 | `func_80801014_chnests`, `func_808010A0_chnests` | r the actor id | – | none | – | egg kinds / feather kinds |
 
@@ -74,9 +78,16 @@ hooks (one `ActorInfo` per kind, 13 `nests_<n>_entry`).
 | F5 | C17 | – | empty; not ported (no hook) |
 | F6 | C18 | `next_learned_row(world, row: usize) -> usize` | ported |
 
-`NestsWorld`: K3 bundle (`ActorWorld + LocalsWorld + ContentWorld +
-CollectiblesWorld + ProgressWorld + PlayerWorld + MovesWorld +
-ParticleWorld + MusicWorld + DialogWorld + KitAudioWorld + ManagerWorld`).
+`NestsWorld`: K3 bundle (`ActorWorld + ContentWorld + CollectiblesWorld +
+ProgressWorld + PlayerWorld + StateMachineWorld + ParticleWorld +
+MusicWorld + DialogWorld + SoundWorld + AnimationWorld + ManagerWorld +
+EngineWorld`). Plan check 2026-12-19 (main at `bc2b2fe`): `LocalsWorld` dropped (K0's
+free accessors `local`, `local_mut`, `block`, `block_mut` in
+`actors::framework::local`, bounded by `ActorWorld`); `MovesWorld` → `ProgressWorld::ability_learned` (`func_800C6E38`);
+`StateMachineWorld` added for `give_item` (`func_800F7664`, the plan's
+`give_ammo`); `KitAudioWorld` → `SoundWorld + AnimationWorld`;
+`EngineWorld` added (random).
+`ContentWorld` is K0's (5-0 T4).
 
 ## 6. The cut
 
@@ -125,3 +136,28 @@ The brief's §10 list, ticked for this unit with what was not checked: `collecti
 
 Unit tests: C1 over the 14 ids and one unknown; C18 over each group with
 every ability set and none; C25. Fuzz: the cycle's phases with the timer.
+
+## 13. Main at `bc2b2fe` (plan check 2026-12-19)
+
+The group's table of callee names and main's items is `collectibles.md`
+§13; main's names hold. This unit's own points:
+
+- `MovesWorld::has_ability` → `ProgressWorld::ability_learned`;
+  `give_ammo` → `StateMachineWorld::give_item`; `set_target_class(0x44)` →
+  `LifecycleFlags::set_ignored_hit_sources`; `set_hidden` →
+  `framework::draw::set_target_classes`; the interrupt with the yaw →
+  `StateMachineWorld::send_interrupt_with_value`.
+- 0x76 `REAPPEAR` is new (this unit adds it to `impl Message`); 0x1F,
+  0x29, 0x2A are main's `PRE_DRAW`, `RESOURCES_ACQUIRED`,
+  `RESOURCES_RELEASED`.
+- `nest_value` (the registry's up-call for category 6) is declared by
+  `collectibles.md`; this unit implements it in the content.
+
+## Decision round 5a (2026-12-19, provisional)
+
+Decided provisionally by the coordinator (the author's rule of 2026-12-19); rows in `claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`. Where this section and the text above differ, this section holds.
+
+- **Order (D-W5-33).** Before this unit: K0a, `collectibles`.
+- **Flag names (D-W5-8, D-W5-9).** PS-1 (a pre-step before the group units) adds the neutral accessors by storage: lifecycle bit 20 `LifecycleFlags::kind_latch`, bit 19 `kind_latch_2` (main's `ambient_alternate` and `loop_volume_raised` become the effects kinds' private views), bit 24 `lifecycle_bit_24`, bits 28..27 the setter `set_controller`; ids bits 8..0 `ActorIds::kind_value` (no longer K0c's); presentation bits 23..20 `PresentationFlags::kind_index`, bit 2 `presentation_bit_2`; behaviour bit 29 `BehaviourFlags::kind_behaviour_bit_29`; the marker word +0x28 bits 12 and 13 `marker_bit_12`, `marker_bit_13`; the marker +0x18 bits 20..17 `contact_kind` (each with its setter). Where this plan calls one of them "not on main", "missing", "W-3" or "K0c adds it", PS-1 holds; each kind wraps the accessor in its private view by meaning. Bits main names after a framework decider keep main's name (territory 17 `cutscene_only`, behaviour 30 `talk_latched`, lifecycle 16 `visible`); the kind's view wraps them.
+- **Message 0x0B (D-W5-10).** `Message::SHOT_END`, added by PS-1 (with `pod.rs`'s literal and `heal.rs`'s local `CANCEL` pointed at it). Where this plan says it is not in the catalogue, PS-1 holds.
+- **Shared up-calls (D-W5-19).** PS-2 adds to the owner traits, with the stubs of every implementor: `SoundWorld::{set_default_sound, set_default_volume, set_default_pitch, play_sound_list, play_sound_with_pitch_and_volume, play_packed_sound, play_packed_positional_sound, play_sound_script, play_positional_sound_muffled, play_positional_sound_muffled_underwater, set_source_position, set_source_audible_range, stop_source}`, `ModelRenderWorld::{set_extra_scale, set_fade_color}`, `ViewWorld::{current_view_rotation, current_view_sees_sphere}`, `SessionWorld::unlock_frontend_entry`, and 5d-1's `tannoy::announce` with `TannoyWorld` (D-W5-20). Where this plan calls one of them missing, plans an R-up for it in this unit, or names it as if it were on main, PS-2 holds and this unit uses PS-2's name.

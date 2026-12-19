@@ -1,5 +1,9 @@
 # Plan: `collectibles::honeycomb_energy` (from `ch/honey.c`; decomp `3b88d22`)
 
+> **Decision round 5a (2026-12-19, provisional):** the decisions in the
+> section "Decision round 5a" at the end of this plan override its text
+> where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
+
 The group's progress note and group-wide questions are in `collectibles.md`.
 
 ## 1. Summary
@@ -27,7 +31,7 @@ The group's progress note and group-wide questions are in `collectibles.md`.
 | C11 | `func_80800A5C_chhoney` (update) | r/w as above | C13; bit 20 ≠ bit 3 of +0x78 → release the old shared animation if bit 19, acquire the other (`acquire_shared`, F41), bit 20 := bit 3, bit 19 := 1. By state: 1: `set_collidable(max_health() ≠ 0)`; drops within 500 of the player and max ≠ 0 → `show_health_hud(true)` (`func_8008FBE0`); C8. 7, 8: show. 2 / 3: show; C10 / C12; `skip_allowed()` (`func_80090080`) and `hold_frames(0, 1)` → `enable_timer(6, false)`, C2(5), return; `timer_expired(6)` (`func_800CEAD0`) → C2(5). 5: show; `set_hud_extra(0, 1)`; timer += 4·dt; above 0.2 → blinks += 1; above 10 → C2(4), else C2(6); `kit::audio::update_loop_sound(actor, position, 1, row)`. 6: as 5 with extra 2, above 0.2 → C2(5). 4: show; timer −= dt; ≤ 0 → health := shown + 1, timer 0.2, `play_with_pitch_and_volume(0x66C, remap(health, 1, 10, 0.8, 1.5), 0x3E80)` (`func_800C3FC0`), `set_shown_health(health)`; = target_health → `set_main_player_control_lock(0)`, `mark_for_deletion` | none | – | – |
 | C12 | `func_808009BC_chhoney` (count up) | r/w `timer`, tick | timer, tick −= dt; ≤ 0 → health := shown + 1, above max → 1; set; C9; timer := step | none | – | – |
 | C13 | `func_80800EB0_chhoney` (lifetime) | r disabled, +0x64 bits 17, 16; r/w lifetime | disabled or bit 17 → 0; `map_flag(2)` (`func_800EA068`) → 0; `step_timer_or_expire(lifetime)` and bit 16 → `kit::fade::fade_out`, 1; else 0 | none | – | – |
-| C14 | `chhoney_entrypoint_0` … `_2` | – | – | – | – | unit tests (K2) |
+| C14 | `chhoney_entrypoint_0`, `chhoney_entrypoint_1`, `chhoney_entrypoint_2` | – | – | – | – | unit tests (K2) |
 
 Exceptions: **O8:** C10. **O9:** none.
 
@@ -60,9 +64,15 @@ T2 `HoneyDrop` (`impl KindState`); T3 `HoneycombEnergyData { found_ids:
 | F3 | C2..C13 | hooks; `enter(world, actor, state: u32)`, `collect(world, actor, toucher)`, `cap(world, actor)`, `twinkle`, `tick(world, actor, health: i32)`, `roll`, `count_up`, `lifetime_over(world, actor) -> bool` | ported |
 | F4 | – | `CollectiblesWorld::reset_honey_drops(&mut self)` (R-up; `framework::manager::free` calls it instead of writing `Framework::honey_drops`, which goes) | new (D1) |
 
-`HoneyWorld`: K3 bundle (`ActorWorld + LocalsWorld + ContentWorld +
-CollectiblesWorld + ProgressWorld + PlayerWorld + UiWorld + DialogWorld +
-MusicWorld + ParticleWorld + KitAudioWorld + SessionWorld + RngWorld`).
+`HoneyWorld`: K3 bundle (`ActorWorld + ContentWorld + CollectiblesWorld +
+ProgressWorld + PlayerWorld + UiWorld + DialogWorld + MusicWorld +
+ParticleWorld + SoundWorld + AnimationWorld + SessionWorld + EngineWorld +
+ManagerWorld`). Plan check 2026-12-19 (main at `bc2b2fe`): `LocalsWorld` dropped (K0's
+free accessors `local`, `local_mut`, `block`, `block_mut` in
+`actors::framework::local`, bounded by `ActorWorld`); `KitAudioWorld` → `SoundWorld + AnimationWorld` (the bounds of
+`kit::audio::play_one_shot` and `play_one_shot_at`); `RngWorld` →
+`EngineWorld`; `ManagerWorld` added for `map_has` (C's `map_flag`).
+`ContentWorld` is K0's (5-0 T4).
 
 ## 6. The cut
 
@@ -107,3 +117,28 @@ The brief's §10 list, ticked for this unit with what was not checked: `collecti
 
 Unit tests: C1 per level; C7 with ties and with none flagged; C10's
 redraw; the counter over spawn, cap and free. Fuzz: C11's states.
+
+## 13. Main at `bc2b2fe` (plan check 2026-12-19)
+
+The group's table of callee names and main's items is `collectibles.md`
+§13; main's names hold. This unit's own points:
+
+- `Framework::honey_drops` is still on main (`actors::framework::world`,
+  `manager`): W-17 is this unit's (Q-5a5-13 answered).
+- `Actor::word_of(target_yaw)` → K0's `kind::word_of` (T26).
+- `shown_health` … `refill_health` → `actors::player::api::main_player`
+  (`main_player_health`, `set_main_player_health`, `show_health_display`,
+  `main_player_gain_health`); `set_hud_extra` (`func_800FA9F4`) →
+  `UiWorld::set_slot_option`; `map_flag` → `ManagerWorld::map_has`;
+  `clear_activity_radius` → `kit::util::reset_activity_radius`.
+- `unused_0_2`, `unused_7`: Q-PC5-6 (L1).
+
+## Decision round 5a (2026-12-19, provisional)
+
+Decided provisionally by the coordinator (the author's rule of 2026-12-19); rows in `claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`. Where this section and the text above differ, this section holds.
+
+- **Order (D-W5-33).** Before this unit: K0a, `collectibles`.
+- **Q-PC5-6.** Settled by L1: no `unused_*` fields; the adapter passes the words through.
+- **Flag names (D-W5-8, D-W5-9).** PS-1 (a pre-step before the group units) adds the neutral accessors by storage: lifecycle bit 20 `LifecycleFlags::kind_latch`, bit 19 `kind_latch_2` (main's `ambient_alternate` and `loop_volume_raised` become the effects kinds' private views), bit 24 `lifecycle_bit_24`, bits 28..27 the setter `set_controller`; ids bits 8..0 `ActorIds::kind_value` (no longer K0c's); presentation bits 23..20 `PresentationFlags::kind_index`, bit 2 `presentation_bit_2`; behaviour bit 29 `BehaviourFlags::kind_behaviour_bit_29`; the marker word +0x28 bits 12 and 13 `marker_bit_12`, `marker_bit_13`; the marker +0x18 bits 20..17 `contact_kind` (each with its setter). Where this plan calls one of them "not on main", "missing", "W-3" or "K0c adds it", PS-1 holds; each kind wraps the accessor in its private view by meaning. Bits main names after a framework decider keep main's name (territory 17 `cutscene_only`, behaviour 30 `talk_latched`, lifecycle 16 `visible`); the kind's view wraps them.
+- **Message 0x0B (D-W5-10).** `Message::SHOT_END`, added by PS-1 (with `pod.rs`'s literal and `heal.rs`'s local `CANCEL` pointed at it). Where this plan says it is not in the catalogue, PS-1 holds.
+- **Shared up-calls (D-W5-19).** PS-2 adds to the owner traits, with the stubs of every implementor: `SoundWorld::{set_default_sound, set_default_volume, set_default_pitch, play_sound_list, play_sound_with_pitch_and_volume, play_packed_sound, play_packed_positional_sound, play_sound_script, play_positional_sound_muffled, play_positional_sound_muffled_underwater, set_source_position, set_source_audible_range, stop_source}`, `ModelRenderWorld::{set_extra_scale, set_fade_color}`, `ViewWorld::{current_view_rotation, current_view_sees_sphere}`, `SessionWorld::unlock_frontend_entry`, and 5d-1's `tannoy::announce` with `TannoyWorld` (D-W5-20). Where this plan calls one of them missing, plans an R-up for it in this unit, or names it as if it were on main, PS-2 holds and this unit uses PS-2's name.

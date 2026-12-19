@@ -1,5 +1,9 @@
 # Plan: `collectibles::doubloon`, `big_top_ticket`, `cheato_page`, `empty_honeycomb`, `invisibility_pot`, `bean_seed` (from `ch/doubloon.c`, `ch/bigtopticket.c`, `ch/eatopage.c`, `ch/honeycarrier.c`, `ch/transparencypot.c`, `ch/beanstalkseed.c` (the seed); decomp `3b88d22`)
 
+> **Decision round 5a (2026-12-19, provisional):** the decisions in the
+> section "Decision round 5a" at the end of this plan override its text
+> where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
+
 The group's progress note and group-wide questions are in `collectibles.md`.
 The collection's steps use the N-15 helper of `pickups.md` (D1).
 
@@ -81,10 +85,13 @@ None of the kinds has a block of its own (no `KindState`).
 | F3 | the hooks C1..C3, C5, C7..C15, C17..C29 | private hooks per module (`first_update`, `update`, `draw`, `on_message`); `cheato_page::collect(world, actor, toucher)`, `excluded(data, index) -> bool`; `empty_honeycomb::collect(world, actor, toucher)`; `invisibility_pot::set_state(world, actor, mode: u32)`, `touched(world, actor, toucher)` | ported |
 
 Bundles: `DoubloonWorld` (`ActorWorld + ContentWorld + CollectWorld +
-ViewWorld + RngWorld + ParticleWorld`); the others `PickupKindsWorld`
+ViewWorld + EngineWorld + ParticleWorld`); the others `PickupKindsWorld`
 (`ActorWorld + ContentWorld + CollectWorld + ProgressWorld +
-PlayerWorld + CutsceneWorld + LightingWorld + RngWorld + ParticleWorld
-+ KitAudioWorld`).
+PlayerWorld + CutsceneWorld + LightServices + EngineWorld + ParticleWorld
++ SoundWorld + AnimationWorld`). Plan check 2026-12-19 (main at `bc2b2fe`): `LightingWorld` → `LightServices` (`free_light`, `func_800C8B84`);
+`RngWorld` → `EngineWorld`; `KitAudioWorld` → `SoundWorld +
+AnimationWorld`.
+`ContentWorld` is K0's (5-0 T4).
 
 ## 6. The cut
 
@@ -132,3 +139,25 @@ The brief's §10 list, ticked for this unit with what was not checked: `collecti
 Unit tests: C16 with the row's value and others; C14's branches (fifth
 page, excluded, flag already set); C23's modes; D1's call order per
 kind. Fuzz: C4 and C20 with random draws.
+
+## 13. Main at `bc2b2fe` (plan check 2026-12-19)
+
+The group's table of callee names and main's items is `collectibles.md`
+§13; main's names hold. This unit's own points:
+
+- `Actor::word_of(target_yaw)` → K0's `bt_game_content::kind::word_of`
+  (5-0 T26).
+- `request_player`, `release_player` → `PlayerWorld::set_control_lock`;
+  `angles_to` → `bt_core::math::angle::pitch_and_yaw_between_points`;
+  `free_light` → `LightServices::free_light`.
+- `beanstalkseed`: the tool counts 4 of `ch/beanstalkseed.c`'s 10
+  functions here (the other 6 are 5a-4's `beanstalk_patch`).
+
+## Decision round 5a (2026-12-19, provisional)
+
+Decided provisionally by the coordinator (the author's rule of 2026-12-19); rows in `claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`. Where this section and the text above differ, this section holds.
+
+- **Order (D-W5-33).** Before this unit: `pickups`.
+- **Flag names (D-W5-8, D-W5-9).** PS-1 (a pre-step before the group units) adds the neutral accessors by storage: lifecycle bit 20 `LifecycleFlags::kind_latch`, bit 19 `kind_latch_2` (main's `ambient_alternate` and `loop_volume_raised` become the effects kinds' private views), bit 24 `lifecycle_bit_24`, bits 28..27 the setter `set_controller`; ids bits 8..0 `ActorIds::kind_value` (no longer K0c's); presentation bits 23..20 `PresentationFlags::kind_index`, bit 2 `presentation_bit_2`; behaviour bit 29 `BehaviourFlags::kind_behaviour_bit_29`; the marker word +0x28 bits 12 and 13 `marker_bit_12`, `marker_bit_13`; the marker +0x18 bits 20..17 `contact_kind` (each with its setter). Where this plan calls one of them "not on main", "missing", "W-3" or "K0c adds it", PS-1 holds; each kind wraps the accessor in its private view by meaning. Bits main names after a framework decider keep main's name (territory 17 `cutscene_only`, behaviour 30 `talk_latched`, lifecycle 16 `visible`); the kind's view wraps them.
+- **Message 0x0B (D-W5-10).** `Message::SHOT_END`, added by PS-1 (with `pod.rs`'s literal and `heal.rs`'s local `CANCEL` pointed at it). Where this plan says it is not in the catalogue, PS-1 holds.
+- **Shared up-calls (D-W5-19).** PS-2 adds to the owner traits, with the stubs of every implementor: `SoundWorld::{set_default_sound, set_default_volume, set_default_pitch, play_sound_list, play_sound_with_pitch_and_volume, play_packed_sound, play_packed_positional_sound, play_sound_script, play_positional_sound_muffled, play_positional_sound_muffled_underwater, set_source_position, set_source_audible_range, stop_source}`, `ModelRenderWorld::{set_extra_scale, set_fade_color}`, `ViewWorld::{current_view_rotation, current_view_sees_sphere}`, `SessionWorld::unlock_frontend_entry`, and 5d-1's `tannoy::announce` with `TannoyWorld` (D-W5-20). Where this plan calls one of them missing, plans an R-up for it in this unit, or names it as if it were on main, PS-2 holds and this unit uses PS-2's name.

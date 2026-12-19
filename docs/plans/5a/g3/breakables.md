@@ -1,4 +1,8 @@
-# Unit plan 5a-3 U1: `interactables::breakables` (the library) and the small breakables
+# Unit plan 5a-3 U1: `interactables::breakables` (the library) and the small breakables `interactables::{code_chamber_door, cracked_arch_wall, talon_torpedo_wall, ufo_exterior_door, cave_of_horrors_doors, loggo_breakable, spiral_mountain_egg_grate, talon_torpedo_boulder, mumbo_skull::{fake_wall, decor}, exploding_chain_links, breakables::hfp_stone_building, poster, roof_breakables}` (from `ch/coderoomdoor.c`, `ch/crackarwall.c`, `ch/TalTorpWall.c`, `ch/ufoextdoor.c`, `ch/caveofhorrorsdoors.c`, `ch/loggo.c` (part), `ch/spiralgrill.c`, `ch/talontorpedoboulder.c`, `ch/mumbo/skullfakearchpanellava.c`, `ch/mumbo/skulls.c`, `ch/explodingainlinks.c`, `ch/lava/explodbuild.c`, `ch/factory/poster.c`, `ch/factory/roofbits.c` (part); decomp `dd255b2`)
+
+> **Decision round 5a (2026-12-19, provisional):** the decisions in the
+> section "Decision round 5a" at the end of this plan override its text
+> where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
 
 > **Progress note (group 5a-3).** Cut into 5 units: U1 `breakables.md`
 > (this), U2 `tnt.md`, U3 `bill_drill.md`, U4 `crate_and_beehives.md`,
@@ -63,23 +67,23 @@ stated.
 | C1 | `func_8080000C_chcoderoomdoor` | – | `SHOT`: F2(−100, none, 0xF); `EXPLODED`: F3(1.0, debris, one-shot), set 0x366 | none | – | – | – | – | – |
 | C2 | `func_80800000_chcrackarchwall` | r variant | `ACTIVATED`: `progress_flag(variant)` → `mark_for_deletion`; `SHOT`: set flag (variant), `explode(position, 0xC)`; `EXPLODED`: F3(scale, debris, script) | none | the variant used as the flag | – | variant 0..511 (fits `GameFlag`, no narrowing) | – | – |
 | C3 | `func_80800008_chTalTorpWall` | – | `SHOT`: `explode(position, 0xE)`, one-shot, set 0x3AA | none | – | – | – | – | the empty first update `func_80800000` (dropped) |
-| C4 | `func_80800000_chufoextdoor` | – | `TOUCHED` with the contact marker: `marker_kind ≠ 0` → 0; `attack_kind_on(player_of(contact), own marker) ≠ 0x14` → 0; else F2(−100, none, 0xE) → point, `create_from_script(position, point, 0.8, 5, debris)`, one-shot at the position, set 0x3AB → 1 | none | – | – | the argument is a marker | – | – |
+| C4 | `func_80800000_chufoextdoor` | – | `TOUCHED` with the contact marker: its kind (`Marker::packed.kind()`) ≠ 0 → 0; `PlayerWorld::attack_on(the contact's `Marker::player()`, own marker) ≠ 0x14` → 0; else F2(−100, none, 0xE) → point, `create_from_script(position, point, 0.8, 5, debris)`, one-shot at the position, set 0x3AB → 1 | none | – | – | the argument is a marker | – | – |
 | C5 | `func_8080000C_chcaveofhorrorsdoors` (first update), `func_808001A4` (flag) | r variant | flag = variant + 0x65; set → `mark_for_deletion`; else `set_ignored_hit_sources(0x40)`, `set_tint_from_ambient`, `set_prop_flag` | none | – | – | variant 0..511 | – | the extra copies of the flag |
-| C6 | `func_8080006C_chcaveofhorrorsdoors`, `func_80800144` (destroyed) | r variant | `SHOT`: F2(−80, 150, 7); variant < 0x34 → `set_control_lock_at(main, 2, position)`; `EXPLODED`: F1's `set_exploder_radius(0x3C)`, `play_script_at(position, sound)`, set the flag, `mark_for_deletion` | none | – | – | – | – | – |
+| C6 | `func_8080006C_chcaveofhorrorsdoors`, `func_80800144` (destroyed) | r variant | `SHOT`: F2(−80, 150, 7); variant < 0x34 → `PlayerWorld::set_control_lock_at(main, 2, Some(position))`; `EXPLODED`: F1's `set_exploder_radius(0x3C)`, `play_script_at(position, sound)` (`func_800C4AF0`; not on `SoundWorld` yet: missing item), set the flag, `mark_for_deletion` | none | – | – | – | – | – |
 | C7 | `func_808004F8_chloggo`, `func_80800528_chloggo` | – | first update: `ending_cutscene_runs` → `mark_for_deletion`; `SHOT`: F2(−200, none, 0xF), set 0x181; `EXPLODED`: `set_exploder_impact_sound(F1, 1)` | none | – | – | – | – | the first update's missing `return` |
-| C8 | `func_8080000C_chspiralgrill`, `func_8080003C` | – | first: `set_target_class(0)`, `set_ignored_hit_sources(0x40)`; `SHOT`: F2(300, 120, 0xC), `first_of_id(0x51A)`: found → shot tracks its marker, options 0x11, else the own marker, 0x10; `main_enter_pod_with_node_camera(that, own, 0x1A, options)`, set 0x33; `EXPLODED`: F1, one-shot, `set_exploder_speed(600, 800)`, `set_exploder_max_bounces(3)` | none | – | – | – | – | – |
+| C8 | `func_8080000C_chspiralgrill`, `func_8080003C` | – | first: `set_draw_layer(DrawLayer::DEFAULT)` (`markers::set_draw_layer`, `func_8010A800`), `set_ignored_hit_sources(0x40)`; `SHOT`: F2(300, 120, 0xC), `first_of_id(0x51A)`: found → shot tracks its marker, options 0x11, else the own marker, 0x10; `main_enter_pod_with_node_camera(that, own, 0x1A, options)`, set 0x33; `EXPLODED`: F1, one-shot, `set_exploder_speed(600, 800)`, `set_exploder_max_bounces(3)` | none | – | – | – | – | – |
 | C9 | `func_8080000C_chtalontorpedoboulder`, `func_808001CC` (flag), `func_808001F8` (shot) | r variant, scale | flag: variant − 0x32 in 0..4 → 0x3EF + it, else none; shot: the rows' variant key → its shot, else none; first: flag set → `mark_for_deletion`, else `set_scale(scale + scale)` | none | – | – | – | – | – |
-| C10 | `func_80800070_chtalontorpedoboulder`, `func_80800194` (draw) | – | `SHOT`: `explode(position, 0xF)`, `run_script(shared, position, position, scale, debris)`, one-shot, flag if any, shot if any → `main_enter_pod_with_node_camera(own, none, shot, 0x10)`; `EXPLODED`: F1's sections (1, 2), (2, 0); draw: `set_part_selector(2, 1)`, standard draw | none | – | – | – | – | the draw's missing `return` |
+| C10 | `func_80800070_chtalontorpedoboulder`, `func_80800194` (draw) | – | `SHOT`: `explode(position, 0xF)`, `ParticleWorld::run_particle_script(shared, position, position, scale, debris)`, one-shot, flag if any, shot if any → `main_enter_pod_with_node_camera(own, none, shot, 0x10)`; `EXPLODED`: F1's `set_exploder_section` (1, 2), (2, 0); draw: `ModelRenderWorld::set_part_selector(2, 1)`, standard draw | none | – | – | – | – | the draw's missing `return` |
 | C11 | `func_80800000_chmumboskullfakearchpanellava` (flag), `func_80800054` (first), `func_8080008C`, `func_8080012C` (anchor's first) | r map | flag: map 0x134 → 0x39C, 0xEF → 0x39D, else flag 0; first: flag set → `mark_for_deletion`; `SHOT`: `explode(position, 0xC)`, F3(scale, debris, script), set the flag; anchor: position := zero | none | – | – | – | – | flag 0 is read and set on other maps as in the C |
-| C12 | `func_8080000C_chmumboskulls`, `func_80800034`, `func_8080007C` | r variant | first: `set_target_class(1)`; `ACTIVATED`: `set_model(models[variant − 0x32], 0)`, `set_prop_flag` | none | – | – | variant 0x32..0x35 (Q-5a3-9) | the model table | the empty update `func_8080002C` (dropped) |
-| C13 | `func_80800014_chexplodingchainlinks`, `func_80800034` (draw), `func_80800070`, `func_8080010C` (dust) | w yaw | update: `shake(actor, 0xB)`; draw: yaw := `view_rotation().y`, standard draw; `TARGET_DETONATE`: point := `message_vector()`, dust at (own x, point y, own z) with `create_from_script(…, 0.8, 4, dust)`, `explode(point, 8)`; `EXPLODED`: `set_exploder_speed(F1, 300, 400)` | none | – | – | – | – | the empty first update (dropped); the dust's extra argument |
+| C12 | `func_8080000C_chmumboskulls`, `func_80800034`, `func_8080007C` | r variant | first: `set_draw_layer(DrawLayer::SOLID)`; `ACTIVATED`: `set_model(models[variant − 0x32], 0)`, `set_prop_flag` | none | – | – | variant 0x32..0x35 (Q-5a3-9) | the model table | the empty update `func_8080002C` (dropped) |
+| C13 | `func_80800014_chexplodingchainlinks`, `func_80800034` (draw), `func_80800070`, `func_8080010C` (dust) | w yaw | update: `shake(actor, 0xB)`; draw: yaw := the current view's rotation y (`func_800E3A58`; no shared world method on main yet: missing item), standard draw; `TARGET_DETONATE`: point := `MessageReplies::vector`, dust at (own x, point y, own z) with `create_from_script(…, 0.8, 4, dust)`, `explode(point, 8)`; `EXPLODED`: `set_exploder_speed(F1, 300, 400)` | none | – | – | – | – | the empty first update `func_8080000C_chexplodingchainlinks` (dropped); the dust's extra argument |
 | C14 | `func_80800000_chlavaexplodbuild` (first), `func_80800048` (update), `func_80800084` (removal) | w yaw, position | first: yaw := 45, position := a code point, `sync_marker_rotation`; update: `store_progress_flag(0xA24, player_within_cylinder(position, 0x708, 0x7D0, −0x1F4))`; removal: clear 0xA24 | none | – | – | – | – | the missing `return`s |
-| C15 | `func_808000A8_chlavaexplodbuild`, `func_80800138` (dust ring) | – | `SHOT`: `explode(position, 0xC)`, ring, `play_script_at`, `start_shake(0, 80, 0.95)`, `rumble(0, 4, 0.45)`, set 0x49; ring: `add_emitter(10)`; ten times: velocity point = direction(i·36, random 300..400) + position, y + random 400..600, `run_script(emitter, point, origin, 2.25, dust)` | none | – | – | – | – | – |
-| C16 | `func_8080000C_chfactoryposter`, `func_8080005C` | r state | first: 0x3D set → `set_map_part(2, 2)`, `mark_for_deletion`; else `set_map_part(2, 1)`; update: state 1, main player present, its x < own x → one-shot, `set_map_part(2, 2)`, set 0x3D, `mark_for_deletion` | none | – | – | – | – | – |
+| C15 | `func_808000A8_chlavaexplodbuild`, `func_80800138` (dust ring) | – | `SHOT`: `explode(position, 0xC)`, ring, `play_script_at` (missing on `SoundWorld`, as C6), `CameraWorld::start_shake(0, 80, 0.95)`, `EngineWorld::rumble_mut().request_constant(0, 4, 0.45)`, set 0x49; ring: `ParticleWorld::add_emitter(10)`; ten times: velocity point = direction(i·36, `next_float_in` 300..400) + position, y + `next_float_in` 400..600, `ParticleWorld::run_particle_script(emitter, point, origin, 2.25, dust)` | none | – | – | – | – | – |
+| C16 | `func_8080000C_chfactoryposter`, `func_8080005C` | r state | first: 0x3D set → `SceneWorld::set_map_part(2, 2)`, `mark_for_deletion`; else `set_map_part(2, 1)`; update: state 1, main player present (`PlayerWorld::is_present`), its x (`player_position_of`) < own x → one-shot, `set_map_part(2, 2)`, set 0x3D, `mark_for_deletion` | none | – | – | – | – | – |
 | C17 | `func_80800000_chfactoryroofbits`, `func_8080003C`, `func_808000D4` (piece) | – | first: position := a code point; `SHOT`: F2(−150, −50, 0xC); `EXPLODED`: `set_exploder_speed(F1, 600, 800)`, set 0x196, F3(scale, debris, one-shot) | none | – | – | – | – | – |
 | C18 | `func_8080015C_chfactoryroofbits`, `func_808001C0`, `func_808003C4` (panel's first) | w position, local words 4..6, pitch | the row of the placement (T3); none → the marker deleted; else position, extra scale, pitch from the row in this order, then the row's flag set → `mark_marker_for_deletion` | none | – | – | placement 0..2047 | – | – |
-| C19 | `func_80800414_chfactoryroofbits`, `func_808005DC` (draw) | r local words 4..6 | `SHOT` with the attacker marker: marker has an actor and its id is 0x15D → emitter of 32, `run_script(emitter, position, none, word 6 · 0.5, debris)`, velocity ranges, emit 32; has an actor → 16 at word 6; none → 8 at word 6 · 1.25; then one-shot, set the row's flag, `mark_for_deletion` → 1; draw: `set_extra_scale(words 4..6)`, standard draw | none | – | – | – | – | – |
-| C20 | the 17 getters | – | – | none | – | – | – | descriptors ↔ `ActorInfo`; word 15 of five is a text symbol (Q-5a3-7) | – |
+| C19 | `func_80800414_chfactoryroofbits`, `func_808005DC` (draw) | r local words 4..6 | `SHOT` with the attacker marker: marker has an actor and its id is 0x15D → emitter of 32 (`ParticleWorld::add_emitter`), `run_particle_script(emitter, position, none, word 6 · 0.5, debris)`, velocity ranges (`ParticleWorld::configure_emitter`), emit 32 (`spawn_particles`); has an actor → 16 at word 6; none → 8 at word 6 · 1.25; then one-shot, set the row's flag, `mark_for_deletion` → 1; draw: `set_extra_scale(words 4..6)` (`func_800DF500`; `bt_render`'s model settings, not on `ModelRenderWorld` yet: missing item), standard draw | none | – | – | – | – | – |
+| C20 | the 16 getters: `chcoderoomdoor_entrypoint_0`, `chcrackarchwall_entrypoint_0`, `chTalTorpWall_entrypoint_0`, `chufoextdoor_entrypoint_0`, `chcaveofhorrorsdoors_entrypoint_0`, `chloggo_entrypoint_1`, `chspiralgrill_entrypoint_0`, `chtalontorpedoboulder_entrypoint_0`, `chmumboskullfakearchpanellava_entrypoint_0`, `chmumboskullfakearchpanellava_entrypoint_1`, `chmumboskulls_entrypoint_0`, `chexplodingchainlinks_entrypoint_0`, `chlavaexplodbuild_entrypoint_0`, `chfactoryposter_entrypoint_0`, `chfactoryroofbits_entrypoint_0`, `chfactoryroofbits_entrypoint_1` | – | – | none | – | – | – | descriptors ↔ `ActorInfo`; word 15 of five is a text symbol (Q-5a3-7) | – |
 
 No exception by stop point (O6, O7, O9): none of these hooks has a stop
 point; F2 and F3 keep the statements' order (the rise touches y only, the
@@ -117,7 +121,10 @@ step along the yaw x and z only, so their order cannot differ).
   `::BLOWN_UP`, `poster::TORN`, `roof_breakables::PIECE_BROKEN`; the
   ids `SHOT_TRACK` (0x51A), `BIG_BURST_ATTACKER` (0x15D), the attack
   `OPENING_ATTACK` (0x14).
-- Bundle `BreakablesWorld` (K3): the other units' bundles extend it.
+- Bundle `BreakablesWorld` (K3): the other units' bundles extend it. It
+  names 4d L5's `ExploderBounds` (`subsystems::effects::exploder`): the
+  exploder's entry points on main are free functions of `exploder::api`
+  and `exploder::skeleton` with that bound, not `EffectsWorld` methods.
 
 ## 5. Functions
 
@@ -243,14 +250,16 @@ The library is the parent of the stone building, as the mapping has it.
 (`set_model_of_variant`); `exploding_chain_links` (`dust`);
 `hfp_stone_building` (`dust_ring`, `PLAYER_NEAR`); `poster` (`TORN`);
 `roof_breakables` (`piece`, `panel`, `RoofPanel`, `RoofPanelRow`,
-`panel_row`, `place_panel`, `piece_destroyed`). Messages: this group's
-list is in `breakables::messages` (§2 of U2..U5 use it; P1-03): 4d L5's
+`panel_row`, `place_panel`, `piece_destroyed`). Messages: all are
+constants of the catalogue `Message` (`actors::framework::messages`; P1-03:
+one constant per number, no second home; §2 of U2..U5 use them): 4d L5's
 `EXPLODED` (0x90), 4a group 1's `PRE_DRAW` (0x1F), 4d T1's
 `TARGET_DETONATE` (0x05), `TARGET_STAND_POINT`, 4d L5's
 `SKELETON_EXPLODED`, `DRAW_NOW`, `ACTIVATED`, `ICE_CHUNKS`, 4d T3's
 `SMALL_ROAR_SHORT`, `SMALL_ROAR_LONG` (0x1D, 0x1E), 4a group 2's
-`MAP_LOADED` (0x49, P1-02), and NEW `HIVE_BROKEN` (0x53, into stage F's
-`Message`). Messages 1 and 2 (`WOKEN`, `LEFT_BEHIND`, 5b-1's
+`MAP_LOADED` (0x49, P1-02), and NEW `HIVE_BROKEN` (0x53, into the catalogue;
+U4 adds it). The catalogue on main also has `SHOT` (0x40), `TOUCHED`
+(0x3E) and `STRUCK` (0x3F). Messages 1 and 2 (`WOKEN`, `LEFT_BEHIND`, 5b-1's
 provisional names) are module constants of `beehive::walking` (U4),
 their only receiver here; sender: Bottles' revenge
 (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09).
@@ -334,12 +343,27 @@ The group's questions are listed here once; the other units cite them.
   **Answered (2026-12-12, P1-17):** (a): one neutral accessor per field,
   named by position in 4a's flag table (stage F's words); each kind
   wraps a private view (wave-4 change: work item W-3).
+  *On main (plan check 2026-12-19):* named are lifecycle 16 `visible`,
+  19 and 20 under the waterfall's and the ambient kinds' names (PS-1
+  renames them `kind_latch_2`, `kind_latch`; provisional, D-W5-8), 29
+  `player_driven`;
+  behaviour 5 `marker_fixed`, 20 `has_blob_shadow`; presentation 3
+  `bounces`, 18 `kind_latch` (+ `Actor::take_presentation_latch`);
+  territory 0 `sounds_are_positional`, 15..10 `kind_state`, 17
+  `cutscene_only`; the fields +0x3C `Actor::partner`, +0x5F
+  `Actor::loop_sound`. Not on main: lifecycle 24, presentation 2,
+  presentation 23..20, ids 8..0 (K0c adds it), the marker's bit 13
+  (PC_5a-3 §5).
 - **Q-5a3-5 (DEMAND on 4d L5).** The TNT targets aim their debris at the
   exploder's centre (its local block). Options: (a)
   `EffectsWorld::exploder_centre(exploder) -> Vec3`; (b) the exploder's
   local type public and read through `kind::local`. Recommended (a).
   **Answered (2026-12-12, P2-31):** (a): 4d L5's
   `exploder_centre(exploder) -> Vec3` (wave-4 change: work item W-12).
+  *On main (plan check 2026-12-19):* W-12 made `explode_at` with
+  `&ShortVec3`, not `exploder_centre`; the local block is public as
+  `subsystems::effects::exploder::kind::ExploderLocal` (`read(actor)
+  .centre`), which U2 uses (PC_5a-3 §4, §5).
 - **Q-5a3-6 (against 4a g2 F63, `DeferredCalls`).** The reward boulder
   defers `chbaddiesetup_entrypoint_9` with four words (id, the float bits
   of a point); the crate defers its own `chcrate_entrypoint_3` with five
@@ -349,6 +373,9 @@ The group's questions are listed here once; the other units cite them.
   **Answered (2026-12-12, P2-25):** (a): the hook-and-words form with a
   words-form `spawn_bounced` in 4a group 2 (wave-4 change: work item
   W-7); the crate's `spawn_content` decodes its words.
+  *On main (plan check 2026-12-19):* the queue is
+  `DeferredCalls::push(hook, words)`; `deferred::spawn_bounced` takes a
+  `SpawnAt`, no words-form hook exists (W-7 not made; PC_5a-3 §5).
 - **Q-5a3-7 (P2-168, P4-18, as Q-5a2-4).** Word 15 of the descriptors of
   the cave doors, the fake wall, the lagoon rubble (`_bsbtrot_entrypoint_8`
   or `_10`), the boulders (3), the crates (3) and Loggo's breakable
@@ -377,6 +404,9 @@ The group's questions are listed here once; the other units cite them.
   the owner names it neutrally (`prop_value`) or documents both uses.
   **Answered (2026-12-12, P2-31):** 4d L7 names the prop's value 12
   neutrally, `prop_value` (wave-4 change: work item W-13).
+  *On main (plan check 2026-12-19):* the value is
+  `NodeParameter::high()` (`gspropctrl_entrypoint_12`, bits 31..23 of
+  the node's word +0x0C); U3 uses that name.
 - **Q-5a3-11 (DEMAND on 4a g3, the route block).** The walking hive
   copies the route's halfword +6 into its word +0xC and reads that word
   as a float. Recommended: 4a g3 names both fields; the word stays bits
@@ -384,12 +414,19 @@ The group's questions are listed here once; the other units cite them.
   **Answered (2026-12-12, P2-24):** 4a group 3 names the route block's
   two fields in its block, (P) until its plan check; 4a's names win
   where it has them (wave-4 change: work item W-6); the word stays bits.
+  *On main (plan check 2026-12-19):* the block is `kit::route::SteerResult`
+  (+0x00 `obstacle_position`, +0x06 `block`, +0x08 `obstacle`); the word
+  +0xC is the hive's copy of `block`, passed as `turn_after_step`'s
+  `SteerBlock` (no float is read).
 - **Q-5a3-12 (DEMAND on 4c).** `func_8008FAC8` (→ `func_800F4D74`) has
   no name in 4c; the cage calls it with a point and three floats.
   Recommended: 4c names it; the scratch has `PlayerMore::set_talk_cylinder`.
   **Answered (2026-12-12, P2-28):** `set_talk_cylinder` (P) goes into
   4c's block; 4c's name wins at its plan check (wave-4 change: work item
   W-10).
+  *On main (plan check 2026-12-19):* 4c's name is
+  `PlayerWorld::main_player_push_out_of_centred_box(centre, half_x,
+  half_y, half_z)` (`func_8008FAC8` → `func_800F4D74`); U5 uses it.
 
 ## 12. Checks
 
@@ -548,3 +585,13 @@ taken from the overlay's symbol layout, not from a run.
     small hooks, which O7 makes load-bearing.
   - The ice cube's states (2..8) are left for the porter to name (N12,
     `scene_breakables.md` §4).
+
+## Decision round 5a (2026-12-19, provisional)
+
+Decided provisionally by the coordinator (the author's rule of 2026-12-19); rows in `claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`. Where this section and the text above differ, this section holds.
+
+- **Order (D-W5-33).** Before this unit: K0a, PS-2.
+- **Q-PC3-4 (D-W5-19).** M1, M5 and M7 are added by PS-2, not by this unit: `SoundWorld::play_sound_script`, `ViewWorld::current_view_rotation`, `ModelRenderWorld::set_extra_scale`.
+- **Flag names (D-W5-8, D-W5-9).** PS-1 (a pre-step before the group units) adds the neutral accessors by storage: lifecycle bit 20 `LifecycleFlags::kind_latch`, bit 19 `kind_latch_2` (main's `ambient_alternate` and `loop_volume_raised` become the effects kinds' private views), bit 24 `lifecycle_bit_24`, bits 28..27 the setter `set_controller`; ids bits 8..0 `ActorIds::kind_value` (no longer K0c's); presentation bits 23..20 `PresentationFlags::kind_index`, bit 2 `presentation_bit_2`; behaviour bit 29 `BehaviourFlags::kind_behaviour_bit_29`; the marker word +0x28 bits 12 and 13 `marker_bit_12`, `marker_bit_13`; the marker +0x18 bits 20..17 `contact_kind` (each with its setter). Where this plan calls one of them "not on main", "missing", "W-3" or "K0c adds it", PS-1 holds; each kind wraps the accessor in its private view by meaning. Bits main names after a framework decider keep main's name (territory 17 `cutscene_only`, behaviour 30 `talk_latched`, lifecycle 16 `visible`); the kind's view wraps them.
+- **Message 0x0B (D-W5-10).** `Message::SHOT_END`, added by PS-1 (with `pod.rs`'s literal and `heal.rs`'s local `CANCEL` pointed at it). Where this plan says it is not in the catalogue, PS-1 holds.
+- **Shared up-calls (D-W5-19).** PS-2 adds to the owner traits, with the stubs of every implementor: `SoundWorld::{set_default_sound, set_default_volume, set_default_pitch, play_sound_list, play_sound_with_pitch_and_volume, play_packed_sound, play_packed_positional_sound, play_sound_script, play_positional_sound_muffled, play_positional_sound_muffled_underwater, set_source_position, set_source_audible_range, stop_source}`, `ModelRenderWorld::{set_extra_scale, set_fade_color}`, `ViewWorld::{current_view_rotation, current_view_sees_sphere}`, `SessionWorld::unlock_frontend_entry`, and 5d-1's `tannoy::announce` with `TannoyWorld` (D-W5-20). Where this plan calls one of them missing, plans an R-up for it in this unit, or names it as if it were on main, PS-2 holds and this unit uses PS-2's name.

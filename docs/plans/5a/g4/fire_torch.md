@@ -1,5 +1,9 @@
 # Plan 5a-4 U2: `interactables::fire_torch` (from `ch/fire/gen.c`, decomp `dd255b2`)
 
+> **Decision round 5a (2026-12-19, provisional):** the decisions in the
+> section "Decision round 5a" at the end of this plan override its text
+> where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
+
 ## 1. Summary
 
 Three families of six kinds each, one per torch: the **torch** (0x1AA to
@@ -22,18 +26,18 @@ behind the one before only where the C's `&&` says so), C8 (two
 | Id | Original | Reads / writes | Calls, in order | Stop points | Raw values | Argument domain |
 |---|---|---|---|---|---|---|
 | C1 | `func_80800000` | flame frame | `PRE_DRAW`: the model's texture slot, standard pre-draw, the frame (slot 0: none); `SHOT`: C7 with the argument's marker | none | – | other messages: 0 |
-| C2 | `chfiregen_entrypoint_0` to `_17` | – | – | none | – | – |
-| C3 | `func_808000EC` | `TorchState`, lifecycle bit 19, flame frame, timer, ids bits 8..0, state, `target_yaw` (the loop's pitch), +0x5F, rotation (pitch := 1.0 on a flare; roll), `target_pitch` (read) | `unclamped_delta`; `deflect_projectiles(position, 80, 0, 75, 10)`; the flicker; `remap_clamped` → frame; timer step; counter + 1; by state (§7); the roll update; the morph when weight > 0.02 | **the frame's float→int (finite, 0..4.49)**; **`(s32) target_pitch`** (the torch stores −1.0 only) | the 9-bit counter wraps (as the field); the frame's low four bits | states 1, 2, 3; flare draws |
-| C4, C5 | `func_80800824`, `_890` | r actor id | – | none | 0 / −1 for other ids | the six torch ids |
-| C6 | `func_808008F4` | – | `store_progress_flag(torch flag, lit)`; lit and 0x678 clear: F5, `store_progress_flag(0x678, true)`, `main_enter_pod_with_node_camera(marker, None, row, 0x10)` | none | – | the sixth torch: no shot |
-| C7 | `func_80800978` | `TorchState::hits`, ids bits 8..0, timer | the attacker's marker kind; `start_track_at(14, …)` | **`(s32) hits` three times (0 to 3)** | the timer from the variant as an integer, then float | the marker kind 0x26D and others; hits 0, 1, 2, 3 |
-| C8 | `func_80800A78` | scale, `target_pitch` := −1.0, bit 20 := 0, words 3 and 0, bit 19, timer, state | two `next_float_in`, `chance(0.5)`, `progress_flag(torch flag)` | none | the state's six bits := 2 directly | flag set and not |
-| C9 | `func_80800B4C` | – | frame flag (activity bit 12); `points::get(bone 4)`; emitter, asset by `chance(0.7)`, script, spawn | none | – | count 1 and 3 |
-| C10 | light, glow `entrypoint_6` to `_17` | – | – | none | – | – |
-| C11 | `func_80800C44` | `GlowState`, state, rotation roll, `target_pitch` | `frame_delta`; `progress_flag(flag index)`; level step; `set_light_color` | **three float→int of colour × level; `(s32) target_pitch`** | – | the level 0 to 1 |
-| C12 | `func_80800E54` | base colour | `float_to_int`, `set_light_color` | **the conversions (finite colour)** | – | light −1.0: nothing |
-| C13 | `func_80800EB8` | word 3, `target_pitch` (the index as a float value), ids bits 8..0, base colour | `next_float_in`; `nearest_map_light`; `light_position`(!); `color_or_black`; `int_to_float`; black | none | the index converted int→float | Q-5a4-8: no map light |
-| C14–C17 | glow `105C`, `10B4`, `110C`, `12F8` | `GlowState`, state, roll | `find_controller(group)`; `fade_mesh_color(…, 5.0)` | none | – | **ids other than 0x2AA, 0x2AB: the group id is an undefined stack word** (asm checked, Q-5a4-6) |
+| C2 | `chfiregen_entrypoint_0`, `chfiregen_entrypoint_1`, `chfiregen_entrypoint_2`, `chfiregen_entrypoint_3`, `chfiregen_entrypoint_4`, `chfiregen_entrypoint_5` (the torch getters; C10 holds the other twelve) | – | – | none | – | – |
+| C3 | `func_808000EC` | `TorchState`, lifecycle bit 19, flame frame, timer, ids bits 8..0, state, `target_yaw` (the loop's pitch), +0x5F, rotation (pitch := 1.0 on a flare; roll), `target_pitch` (read) | `unclamped_delta`; `physics::deflect::keep_out_of_cylinder(world, &position, 80, 0, 75, KeepOutMask(10))` (`sudeflect_entrypoint_1`; the mask is `EGGS | PLAYERS`); the flicker; `remap_clamped` → frame; timer step; counter + 1; by state (§7); the roll update; the morph when weight > 0.02 | **the frame's float→int (finite, 0..4.49)**; **`(s32) target_pitch`** (the torch stores −1.0 only) | the 9-bit counter wraps (as the field); the frame's low four bits | states 1, 2, 3; flare draws |
+| C4, C5 | `func_80800824`, `func_80800890` | r actor id | – | none | 0 / −1 for other ids | the six torch ids |
+| C6 | `func_808008F4` | – | `store_progress_flag(torch flag, lit)`; lit and 0x678 clear: F5, `store_progress_flag(0x678, true)`, `CameraWorld::main_enter_pod_with_node_camera(Some(marker), None, row, PodFlags(0x10)) -> bool` (`capod_entrypoint_13`) | none | – | the sixth torch: no shot |
+| C7 | `func_80800978` | `TorchState::hits`, ids bits 8..0, timer | the attacker's marker kind; `MusicWorld::start_track_at(14, …)` (`func_800FC63C`) | **`(s32) hits` three times (0 to 3)** | the timer from the variant as an integer, then float | the marker kind 0x26D and others; hits 0, 1, 2, 3 |
+| C8 | `func_80800A78` | scale, `target_pitch` := −1.0, lifecycle bit 20 (`kind_latch` (provisional, D-W5-8)) := 0, words 3 and 0, bit 19 (`kind_latch_2`), timer, state | two `next_float_in`, `chance(0.5)`, `progress_flag(torch flag)` | none | the state's six bits := 2 directly | flag set and not |
+| C9 | `func_80800B4C` | – | `ActivityFlags::drawn_this_frame` (activity bit 12); `bt_render` model points `get(bone 4)` (`func_800DBEFC`); emitter, asset by `chance(0.7)`, script, spawn | none | – | count 1 and 3 |
+| C10 | `chfiregen_entrypoint_6`, `chfiregen_entrypoint_7`, `chfiregen_entrypoint_8`, `chfiregen_entrypoint_9`, `chfiregen_entrypoint_10`, `chfiregen_entrypoint_11`, `chfiregen_entrypoint_12`, `chfiregen_entrypoint_13`, `chfiregen_entrypoint_14`, `chfiregen_entrypoint_15`, `chfiregen_entrypoint_16`, `chfiregen_entrypoint_17` (light getters 6 to 11, glow getters 12 to 17) | – | – | none | – | – |
+| C11 | `func_80800C44` | `GlowState`, state, rotation roll, `target_pitch` | `frame_delta`; `progress_flag(flag index)`; level step; `LightServices::set_light_colour` | **three float→int of colour × level; `(s32) target_pitch`** | – | the level 0 to 1 |
+| C12 | `func_80800E54` | base colour | `float_to_int`, `LightServices::set_light_colour` | **the conversions (finite colour)** | – | light −1.0: nothing |
+| C13 | `func_80800EB8` | word 3, `target_pitch` (the index as a float value), ids bits 8..0, base colour | `next_float_in`; `nearest_map_light` (`func_800C9128`: on main only `bt_render::lighting::map_lights::nearest_light -> Option<LightId>`, no `LightServices` method yet); `LightServices::light_position`(!); `LightServices::light_colour` (`func_800C8900`, black for a free light); `int_to_float`; black | none | the index converted int→float | Q-5a4-8: no map light |
+| C14–C17 | `func_8080105C`, `func_808010B4`, `func_8080110C`, `func_808012F8` | `GlowState`, state, roll | `world::mesh_fx::registry` `find_controller(group)` (`idworld_entrypoint_3`, `-> Option<MapEffectIndex>`); `MeshFx::start_fade(from, to, 5.0, true)` (`func_800EDDDC`) | none | – | **ids other than 0x2AA, 0x2AB: the group id is an undefined stack word** (asm checked, Q-5a4-6) |
 | C18 | `func_80801300` | word 3, ids bits 8..0 | `next_float_in`; both controllers, each faded to word 6's level (0) | none | – | the six glow ids |
 
 C13: the light's position goes into the local block and is then
@@ -50,11 +54,13 @@ same words: the position is dead, kept as a call).
   as a float value: Q-5-4 (a) covers integers in floats by word; here the
   C converts the value, so the field stays an `f32` read with `as`),
   `rotation` pitch and roll (the roll caches the last level), `scale`,
-  +0x5F (the loop source, 4a g1's field), ids bits 8..0 (`kind_value`:
+  +0x5F (the loop source, 4a g1's field), ids bits 8..0 (`kind_value`, K0c:
   the torch's frame counter; the light's and glow's flag index),
-  lifecycle bits 19 (the flicker's direction, Q-5a4-7) and 20 (cleared),
-  presentation bits 23..20 (`kind_index`: the flame frame), activity bit
-  12 (stage F's `frame_flag`), the variant (the burn time + 50), the
+  lifecycle bits 19 (the flicker's direction, Q-5a4-7; the view
+  `LifecycleFlags::kind_latch_2` (PS-1; provisional, D-W5-8)) and 20 (cleared; PS-1's
+  `kind_latch`), presentation bits 23..20 (`kind_index`: the flame
+  frame; not on main, W-3), activity bit 12
+  (`ActivityFlags::drawn_this_frame`), the variant (the burn time + 50), the
   state (bits 15..10, written directly).
 - ROM: `FireTorchData` (T1).
 
@@ -63,8 +69,8 @@ same words: the position is dead, kept as a call).
 - **T1** `FireTorchData` [fixed K6]. **T2** `Torch(u8)` [fixed O2: the
   six indices; the id tables are code constants]. **T3** `TorchState`,
   **T4** `GlowState` [fixed]. **T5** `states` [fixed]: written with a
-  raw setter of the state number (`kind_state`'s setter, 4a group 2;
-  demand), not `start_animation`.
+  raw setter of the state number (`TerritoryFlags::set_kind_state`, on
+  main), not `start_animation`.
 
 ## 5. Functions (ids F…)
 
@@ -73,18 +79,18 @@ Declarations: `workers/p5/g5a4/src/fire_torch.rs`.
 | Id | Original | Rust item | Kind | C | fixed/preferred |
 |---|---|---|---|---|---|
 | F1 | `func_80800000` | `torch_on_message` | hook | C1 | fixed |
-| F2 | `chfiregen_entrypoint_0` to `_5` | `torch_info(Torch)` + six aliased getters | builder (R-param), merged | C2 | fixed |
+| F2 | `chfiregen_entrypoint_0`, `chfiregen_entrypoint_1`, `chfiregen_entrypoint_2`, `chfiregen_entrypoint_3`, `chfiregen_entrypoint_4`, `chfiregen_entrypoint_5` | `torch_info(Torch)` + six aliased getters | builder (R-param), merged | C2 | fixed |
 | F3 | `func_808000EC` | `torch_update` | hook | C3 | fixed |
-| F4, F5 | `func_80800824`, `_890` | `torch_of`, `first_light_shot -> Option<i32>` | fn | C4, C5 | fixed |
+| F4, F5 | `func_80800824`, `func_80800890` | `torch_of`, `first_light_shot -> Option<i32>` | fn | C4, C5 | fixed |
 | F6 | `func_808008F4` | `store_torch_flag(…, lit: bool)` | fn | C6 | fixed |
 | F7 | `func_80800978` | `on_shot(…, attacker: MarkerId)` | fn | C7 | fixed |
 | F8 | `func_80800A78` | `torch_first_update` | hook | C8 | fixed |
 | F9 | `func_80800B4C` | `emit_smoke(…, count)` | fn | C9 | fixed |
-| F10 | `chfiregen_entrypoint_6` to `_11` | `light_info(Torch)` + six getters | builder, merged | C10 | fixed |
-| F11–F13 | `func_80800C44`, `_E54`, `_EB8` | `light_update`, `light_on_remove`, `light_first_update` | hooks | C11–C13 | fixed |
-| F14 | `chfiregen_entrypoint_12` to `_17` | `glow_info(Torch)` + six getters | builder, merged | C10 | fixed |
+| F10 | `chfiregen_entrypoint_6`, `chfiregen_entrypoint_7`, `chfiregen_entrypoint_8`, `chfiregen_entrypoint_9`, `chfiregen_entrypoint_10`, `chfiregen_entrypoint_11` | `light_info(Torch)` + six getters | builder, merged | C10 | fixed |
+| F11–F13 | `func_80800C44`, `func_80800E54`, `func_80800EB8` | `light_update`, `light_on_remove`, `light_first_update` | hooks | C11–C13 | fixed |
+| F14 | `chfiregen_entrypoint_12`, `chfiregen_entrypoint_13`, `chfiregen_entrypoint_14`, `chfiregen_entrypoint_15`, `chfiregen_entrypoint_16`, `chfiregen_entrypoint_17` | `glow_info(Torch)` + six getters | builder, merged | C10 | fixed |
 | F15 | `func_8080105C`, `func_808010B4` | `glow_controller(…, second: bool)` | fn, merged (two copies that differ in two ids) | C14 | preferred (Q-5a4-6) |
-| F16–F18 | `func_8080110C`, `_12F8`, `_1300` | `glow_update`, `glow_on_remove` (empty), `glow_first_update` | hooks | C16–C18 | fixed |
+| F16–F18 | `func_8080110C`, `func_808012F8`, `func_80801300` | `glow_update`, `glow_on_remove` (empty), `glow_first_update` | hooks | C16–C18 | fixed |
 
 34 planned: 18 getters merged into three builders (each getter kept as
 an aliased one-line function, K2), F15 merges two; none deferred or
@@ -121,8 +127,10 @@ use, fixed).
 - **N1** `Torch::flag` returns `GameFlag(0..5)`: the scratch flags
   (`func_800DA3B8` stores them) — the light's and glow's ids bits 8..0
   hold the same index.
-- **N2** private views: `flicker_falling` (lifecycle bit 19, Q-5a4-7),
-  `flame_frame` (`kind_index`), `kind_value`, `light_index`.
+- **N2** private views: `flicker_falling` (lifecycle bit 19, Q-5a4-7;
+  wraps `LifecycleFlags::kind_latch_2` (PS-1; provisional, D-W5-8), P1-17's
+  `kind_latch_2`), `flame_frame` (`kind_index`, W-3, not on main),
+  `kind_value` (K0c), `light_index`.
 - **N3** `FIRE_EGG_MARKER` (0x26D, a marker kind of `MarkerPacked`),
   `FIRST_LIGHT_SEEN` (0x678) [fixed].
 
@@ -143,7 +151,7 @@ use, fixed).
 
 - One `Fire` enum over the three families: their blocks and hooks share
   nothing but `Torch`.
-- `light_index` as `Option<LightRef>`: the C stores and tests the float
+- `light_index` as `Option<LightId>`: the C stores and tests the float
   value (`(s32)` conversions); the stop-point conversion stays visible.
 
 ## 11. Open questions
@@ -179,3 +187,13 @@ use, fixed).
 - [x] Compiled: `cargo check` of `workers/p5/g5a4` (`src/fire_torch.rs`), no errors.
 - [ ] Not checked: whether 4b-4's F193 takes the colour as four floats
   (planned as the C passes them).
+
+## Decision round 5a (2026-12-19, provisional)
+
+Decided provisionally by the coordinator (the author's rule of 2026-12-19); rows in `claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`. Where this section and the text above differ, this section holds.
+
+- **Order (D-W5-33).** Before this unit: K0a, PS-1.
+- **M7.** This unit adds `LightServices::nearest_light` (bt_render's `map_lights::nearest_light`, `None` for no light).
+- **Flag names (D-W5-8, D-W5-9).** PS-1 (a pre-step before the group units) adds the neutral accessors by storage: lifecycle bit 20 `LifecycleFlags::kind_latch`, bit 19 `kind_latch_2` (main's `ambient_alternate` and `loop_volume_raised` become the effects kinds' private views), bit 24 `lifecycle_bit_24`, bits 28..27 the setter `set_controller`; ids bits 8..0 `ActorIds::kind_value` (no longer K0c's); presentation bits 23..20 `PresentationFlags::kind_index`, bit 2 `presentation_bit_2`; behaviour bit 29 `BehaviourFlags::kind_behaviour_bit_29`; the marker word +0x28 bits 12 and 13 `marker_bit_12`, `marker_bit_13`; the marker +0x18 bits 20..17 `contact_kind` (each with its setter). Where this plan calls one of them "not on main", "missing", "W-3" or "K0c adds it", PS-1 holds; each kind wraps the accessor in its private view by meaning. Bits main names after a framework decider keep main's name (territory 17 `cutscene_only`, behaviour 30 `talk_latched`, lifecycle 16 `visible`); the kind's view wraps them.
+- **Message 0x0B (D-W5-10).** `Message::SHOT_END`, added by PS-1 (with `pod.rs`'s literal and `heal.rs`'s local `CANCEL` pointed at it). Where this plan says it is not in the catalogue, PS-1 holds.
+- **Shared up-calls (D-W5-19).** PS-2 adds to the owner traits, with the stubs of every implementor: `SoundWorld::{set_default_sound, set_default_volume, set_default_pitch, play_sound_list, play_sound_with_pitch_and_volume, play_packed_sound, play_packed_positional_sound, play_sound_script, play_positional_sound_muffled, play_positional_sound_muffled_underwater, set_source_position, set_source_audible_range, stop_source}`, `ModelRenderWorld::{set_extra_scale, set_fade_color}`, `ViewWorld::{current_view_rotation, current_view_sees_sphere}`, `SessionWorld::unlock_frontend_entry`, and 5d-1's `tannoy::announce` with `TannoyWorld` (D-W5-20). Where this plan calls one of them missing, plans an R-up for it in this unit, or names it as if it were on main, PS-2 holds and this unit uses PS-2's name.

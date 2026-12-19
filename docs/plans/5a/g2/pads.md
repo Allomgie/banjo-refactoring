@@ -1,4 +1,8 @@
-# Unit plan 5a-2 U6: the move pads, the split-up pads and Swappy (`move_pads`, `split_up_pads`, `swappy`)
+# Unit plan 5a-2 U6: the move pads, the split-up pads and Swappy (`interactables::{move_pads, split_up_pads, swappy}`) (from `ch/shockjump.c`, `ch/podiumbankaz.c`, `ch/swappy.c`)
+
+> **Decision round 5a (2026-12-19, provisional):** the decisions in the
+> section "Decision round 5a" at the end of this plan override its text
+> where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
 
 Decomp `dd255b2`, port snapshot `af49620`. Rust: `workers/p5/g5a2/src/pads.rs`.
 
@@ -8,7 +12,7 @@ Three TUs (592 lines, 26 functions) of pads a player stands on to start
 a move:
 
 - `ch/shockjump.c` (7): the Shock Spring pad and the Flight pad: standing
-  on them (`PLAYER_ON`) sends the player interrupt 0x49 / 0x4A; they glow
+  on them (`STOOD_ON_TALK`) sends the player interrupt 0x49 / 0x4A; they glow
   when the move is learned; `entrypoint_2` shatters a pad (called by
   5d-2's Hell Ter Skelter).
 - `ch/podiumbankaz.c` (11): the two Split Up pads (Banjo's, Kazooie's):
@@ -28,41 +32,37 @@ their message hooks); split 0; deferred 0; dropped 0.
 
 | Id | Original | Reads / writes | Calls | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|---|
-| C1 | `func_80800018_chshockjump` (shock pad message), `func_808000AC_…` (flight pad message) | – | 0x90: `of_marker(reply_marker())`, 4d `set_exploder_speed(400, 600)`, `set_exploder_gravity(-600, -400)` → 1; `PLAYER_ON`: `send_interrupt(argument, 0x49 / 0x4A)` → 1; others 0 | none | – | – | 0x90 after a reply that names an exploder | – | **[D]** `func_80101080` gets the argument it does not take |
+| C1 | `func_80800018_chshockjump` (shock pad message), `func_808000AC_…` (flight pad message) | – | 0x90: `of_marker` of main's reply pointer (`MessageReplies::pointer()` → `ReplyRef::Marker`; `func_80101080`; formerly reply_marker()), 4d `set_exploder_speed(400, 600)`, `set_exploder_gravity(-600, -400)` → 1; `STOOD_ON_TALK`: `send_interrupt(argument, 0x49 / 0x4A)` → 1; others 0 | none | – | – | 0x90 after a reply that names an exploder | – | **[D]** `func_80101080` gets the argument it does not take |
 | C2 | `chshockjump_entrypoint_2` (shatter) | r the pad's position, yaw, scale | `of_marker(pad)`, 4d `explode_model(pad, 0x756, position, yaw, scale, 0xC)`, `play_one_shot` (ROM) | none | – | – | a live pad's marker | **[D]** the C declares no parameter and reads the marker from the first argument register: `shatter(pad: MarkerId)` | – |
 | C3 | `func_80800148_chshockjump` (draw) | r alpha, the actor id | `ability_learned(13 for id 0x210, else 9)`, `has_transformation_in(main, 0x401)`, `approach(alpha, 255 / 90, 5)`, `set_alpha_clamped`, `standard_draw` | **the approached alpha's truncation to a whole number** (O9) | – | – | – | – | – |
-| C4 | `func_80800228_chshockjump` (first update) | w local word 4 (section) | `section_of`; −1: variant ≠ 0x33 → `align_to_floor`; else `probe_section_floor(section, variant ≠ 0x33)`; `raise_prop_flag(progress_flag(0x661))` | none | – | – | – | – | – |
+| C4 | `func_80800228_chshockjump` (first update) | w local word 4 (section) | `section_of`; −1: variant ≠ 0x33 → `align_to_floor`; else `probe_section_floor(section, variant ≠ 0x33)`; `markers::replace_prop_flag(progress_flag(0x661))` | none | – | – | – | – | – |
 | C5 | `func_80800000_chpodiumbankaz` (first update), `func_808003C4` (ability) | – | `ability_learned(0x1C)` → `set_alpha_and_stop_fade(0xFF)`, else 0x87; on `ABILITY_LEARNED` with 0x1C: 0xFF | none | – | – | – | – | – |
-| C6 | `func_80800044_chpodiumbankaz` (first visit) | – | flag 0x4F4 clear, `can_talk_near(position, 250, 0)`, `say(own, 0xD82, 0xE, position, 0)` → `set_progress_flag(0x4F4)` | none | – | – | – | – | – |
-| C7 | `func_808000B8`, `func_80800170` (the two updates) | r state, presentation bits 23..20 (the player) | 1: C6; 2: state 3; 3: `!slot_in_use(player)` or `interrupt(player, 4 / 5) == 2` → state 1 | none | – | – | – | – | – |
-| C8 | `func_80800228_chpodiumbankaz` (Banjo's pad stepped on) | w presentation bits | `ability_learned(0x1C)`, `transformation_of` (1 or 10), state 3 or `send_interrupt_at_with_value(player, 0x3A, position, yaw) == 2`; 10: `player_position_of`, 4d `deflect_projectiles(…, 125, 0, 40, 0x1C)`; bits = player, state 2 | none | – | – | – | – | – |
+| C6 | `func_80800044_chpodiumbankaz` (first visit) | – | flag 0x4F4 clear, `kit::talk::can_talk(position, 250, 0)`, `say(own, 0xD82, 0xE, position, 0)` → `set_progress_flag(0x4F4)` | none | – | – | – | – | – |
+| C7 | `func_808000B8`, `func_80800170` (the two updates) | r state, presentation bits 23..20 (the player) | 1: C6; 2: state 3; 3: `!PlayerWorld::is_present(player)` or `send_interrupt(player, 4 / 5) == 2` → state 1 | none | – | – | – | – | – |
+| C8 | `func_80800228_chpodiumbankaz` (Banjo's pad stepped on) | w presentation bits | `ability_learned(0x1C)`, `transformation_of` (1 or 10), state 3 or `send_interrupt_at_with_value(player, 0x3A, position, yaw) == 2`; 10: `player_position_of`, 4d `physics::deflect::keep_out_of_cylinder(…, 125, 0, 40, 0x1C)`; bits = player, state 2 | none | – | – | – | – | – |
 | C9 | `func_80800318_chpodiumbankaz` (Kazooie's) | w presentation bits | as C8 with transformation 0xB and `send_interrupt_at(player, 0x3B, position)` | none | – | – | – | – | – |
-| C10 | `func_808003EC`, `func_80800464` (messages) | – | `ABILITY_LEARNED` (0x1A): C5 → 1; `PLAYER_ON`: flag 0xA84 / 0xAC2 → C8 / C9 → 1; others 0 | none | – | – | – | – | `x \| x` |
+| C10 | `func_808003EC`, `func_80800464` (messages) | – | `ABILITY_LEARNED` (0x1A): C5 → 1; `STOOD_ON_TALK`: flag 0xA84 / 0xAC2 → C8 / C9 → 1; others 0 | none | – | – | – | – | `x \| x` |
 | C11 | `func_80800000_chswappy` (first update), `func_808000B0` (enter a state) | w scale, alpha, active | `set_scale(scale × 0.6)`, `party_mode() == 2` → alpha 255, active, collidable on; else alpha 0, inactive, off; state 1. Enter: `start_animation(state)`; 1 → `reset_activity_radius(false)` | none | – | – | – | – | **[D]** the enter function calls `start_animation` with no argument: the registers hold the actor and the state (§9) |
-| C12 | `func_80800108_chswappy` (update) | r/w state, presentation bits 23..20; w activity bit 14 (cleared last) | 1: `slot_of(10)` → its position within 100 → `deflect_projectiles(…, 125, 0, 40, 28)`; 2: state 3; 3: `!slot_in_use` or `interrupt(player, 0x41) == 2` → state 1; party mode 2 → C15 (touched: state 2 at the start) | none | – | – | – | – | – |
+| C12 | `func_80800108_chswappy` (update) | r/w state, presentation bits 23..20; w activity bit 14 (cleared last) | 1: `slot_of(10)` → its position within 100 → `physics::deflect::keep_out_of_cylinder(…, 125, 0, 40, 28)`; 2: state 3; 3: `!is_present` or `send_interrupt(player, 0x41) == 2` → state 1; party mode 2 → C15 (touched: state 2 at the start) | none | – | – | – | – | – |
 | C13 | `func_80800234_chswappy` (touch), `func_80800300` (message) | w presentation bits | `TOUCHED`: the contact's marker kind 0, its player (actor slot field), `has_transformation_in(player, 0x600)`, variant ≠ 0x32 or `standing_on(player)`, state 3 or `send_interrupt_at(player, 0x40, position) == 2` → bits, state 2; `ACTIVATED`: state 1; 0x16: state 1, active, collidable, `start_fade_in`; 0x17: state 1, inactive, not collidable, `start_fade_out` → 1; others 0 | none | – | – | – | `TOUCHED`'s argument is the contact's marker | – |
 | C14 | `func_808003DC_chswappy` (draw) | w activity bits 12, 14 | `sphere_is_visible(position, 300)`, 4a's draw (`func_8010A73C`), party mode 2: `camera_position`, `distance_squared < 6,250,000` → bit 12; bit 14 | none | – | – | – | – | – |
-| C15 | `chswappy_entrypoint_0` (sparkle trail) | r activity bit 12 | `slot_emitter(0x1D)` + asset 0x9DE when touched, else `random_int_in(0, 3)` → `slot_emitter(0x1E + i)` + the ROM asset; `camera_position`, `pitch_and_yaw_between_points`, twice: `random_f32_in` (the yaw ±90, the height 0..100), `run_emitter_script(…, 1.0, ROM)` | none | – | – | – | – | the C's result |
+| C15 | `chswappy_entrypoint_0` (sparkle trail) | r activity bit 12 | `slot_emitter(0x1D)` + asset 0x9DE when touched, else `random_int_in(0, 3)` → `slot_emitter(0x1E + i)` + the ROM asset; `camera_position`, `pitch_and_yaw_between_points`, twice: `Rng::next_float_in` (`func_800DC178`; formerly random_f32_in) (the yaw ±90, the height 0..100), `run_emitter_script(…, 1.0, ROM)` | none | – | – | – | – | the C's result |
 | C16 | the five getters | – | – | none | – | – | – | descriptors | – |
 
 ## 3. State
 
 - **T1 `MovePad`** (local block): word 4 `section: i32` (−1 none).
-- **Views:** presentation bits 23..20 (P3-19) view `player` on the
-  split-up pads and Swappy (the player slot, four bits); activity bits 12
-  (stage F `frame_flag`) and 14 (`active`), read and written by Swappy;
+- **Views:** presentation bits 23..20 (P3-19) view `player` on the split-up pads and Swappy (the player slot, four bits; main's `PresentationFlags` has no accessor for these bits: plan check 5a-2 missing item); activity bits 12 (main's `ActivityFlags::drawn_this_frame`) and 14 (`active`), read and written by Swappy;
   `variant`; the actor id (`ids`); alpha (4a's accessors).
 
 ## 4. Types
 
 - **T2 `SplitUpSide { return_interrupt: InterruptId, enabled: GameFlag }`**
   (`BANJO`: 4, 0xA84; `KAZOOIE`: 5, 0xAC2).
-- Bundles: `PadsWorld` (K3).
-- Messages used: `PLAYER_ON`, `TOUCHED`, `ACTIVATED`, 0x90 `EXPLODED`
+- Bundles: `PadsWorld` (K3) over main's `ActorWorld + ProgressWorld + PlayerWorld + PartyWorld + StateMachineWorld + PhysicsWorld + EffectsWorld + TalkWorld + SoundWorld + EngineWorld`.
+- Messages used: `STOOD_ON_TALK`, `TOUCHED`, `ACTIVATED`, 0x90 `EXPLODED`
   (4d L5's: the exploder's message to its source; C1 reads the reply
-  marker as the exploder; P1-03); **added** to stage F's `Message`
-  (P1-03): 0x1A `ABILITY_LEARNED` (argument: the ability), 0x16
-  `PARTY_SPLIT`, 0x17 `PARTY_JOINED`.
+  marker as the exploder; P1-03); on main (P1-03): 0x1A `ABILITY_LEARNED` (argument: the ability), 0x16 `DUO_SPLIT_UP`, 0x17 `DUO_REJOINED` (formerly the working names PARTY_SPLIT / PARTY_JOINED; plan check 5a-2).
 
 ## 5. Functions
 
@@ -151,3 +151,12 @@ Read in full: the three TUs; the callers of `chshockjump_entrypoint_2`
 named (word 4, presentation bits 23..20, activity bits 12, 14, the
 contact marker's kind and slot). O7: F8, F12. O9: C3. Compiled (`cargo
 check`).
+
+## Decision round 5a (2026-12-19, provisional)
+
+Decided provisionally by the coordinator (the author's rule of 2026-12-19); rows in `claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`. Where this section and the text above differ, this section holds.
+
+- **Order (D-W5-33).** Before this unit: K0a, PS-1.
+- **Flag names (D-W5-8, D-W5-9).** PS-1 (a pre-step before the group units) adds the neutral accessors by storage: lifecycle bit 20 `LifecycleFlags::kind_latch`, bit 19 `kind_latch_2` (main's `ambient_alternate` and `loop_volume_raised` become the effects kinds' private views), bit 24 `lifecycle_bit_24`, bits 28..27 the setter `set_controller`; ids bits 8..0 `ActorIds::kind_value` (no longer K0c's); presentation bits 23..20 `PresentationFlags::kind_index`, bit 2 `presentation_bit_2`; behaviour bit 29 `BehaviourFlags::kind_behaviour_bit_29`; the marker word +0x28 bits 12 and 13 `marker_bit_12`, `marker_bit_13`; the marker +0x18 bits 20..17 `contact_kind` (each with its setter). Where this plan calls one of them "not on main", "missing", "W-3" or "K0c adds it", PS-1 holds; each kind wraps the accessor in its private view by meaning. Bits main names after a framework decider keep main's name (territory 17 `cutscene_only`, behaviour 30 `talk_latched`, lifecycle 16 `visible`); the kind's view wraps them.
+- **Message 0x0B (D-W5-10).** `Message::SHOT_END`, added by PS-1 (with `pod.rs`'s literal and `heal.rs`'s local `CANCEL` pointed at it). Where this plan says it is not in the catalogue, PS-1 holds.
+- **Shared up-calls (D-W5-19).** PS-2 adds to the owner traits, with the stubs of every implementor: `SoundWorld::{set_default_sound, set_default_volume, set_default_pitch, play_sound_list, play_sound_with_pitch_and_volume, play_packed_sound, play_packed_positional_sound, play_sound_script, play_positional_sound_muffled, play_positional_sound_muffled_underwater, set_source_position, set_source_audible_range, stop_source}`, `ModelRenderWorld::{set_extra_scale, set_fade_color}`, `ViewWorld::{current_view_rotation, current_view_sees_sphere}`, `SessionWorld::unlock_frontend_entry`, and 5d-1's `tannoy::announce` with `TannoyWorld` (D-W5-20). Where this plan calls one of them missing, plans an R-up for it in this unit, or names it as if it were on main, PS-2 holds and this unit uses PS-2's name.

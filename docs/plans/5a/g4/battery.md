@@ -1,5 +1,9 @@
 # Plan 5a-4 U1: `interactables::battery` (from `ch/factory/battery.c`, decomp `dd255b2`)
 
+> **Decision round 5a (2026-12-19, provisional):** the decisions in the
+> section "Decision round 5a" at the end of this plan override its text
+> where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
+
 > **Progress note (group planner 5a-4; updated at clean points).**
 > - **The cut (fixed):** U1 `battery.md` (battery, 22 with Q-5a1-8),
 >   U2 `fire_torch.md` (34), U3 `bubble_elevator.md` (bubble elevator,
@@ -47,28 +51,28 @@ of the shared variables only `floor_flag` (F8) crosses: 5a-1 calls it.
 
 ## 2. Contract (ids C…)
 
-No float wrap. Random draws: F15 (`random_int_in(1, 4)`), F14 (one
+No float wrap. Random draws: F15 (`Rng::next_int_in(1, 4)`), F14 (one
 `next_float_in`), F18 states 8 and 10 (F15's draw) — the number and order
 of draws are behaviour.
 
 | Id | Original | Reads / writes | Calls, in order | Stop points | Raw values | Argument domain |
 |---|---|---|---|---|---|---|
 | C1 | `chfactorybattery_entrypoint_0` | – | – | none | – | – |
-| C2 | `func_8080000C` | w position | `nearest_prop_point(0x28C, position, actor)`; copy | none | – | nothing found: `None` → panic (§9; P2-31) |
-| C3 | `func_80800050` (0x44) | w ids bits 8..0, scale, rotation y, lifecycle bit 24 | `taxi_slot_state(slot)`; by state: 1 → scale 0.45, C20(6), bit 24; 3 → scale, `taxi_start_drop(actor, 4)`; 4 → F11, rotation y, scale, `taxi_start_flight(actor, point, 3)`; 6 and others → nothing; then a placed actor (placement 0) stores the slot | none | the slot's low nine bits stored | slot from 4c-6's event (3 to 6); state 4 off the four maps: F11 `None` (panic, §9) |
-| C4 | `func_8080019C` | – | queue `taxi_spawn_passenger_later` with the slot, the point's three words, the yaw's bits, the extra | none | the point and yaw as words (O8) | as 4c-6 hands them |
-| C5 | `func_808001F8` (0x95) | w scale, collision scale, lifecycle bits 24, 28..27; state | presentation bit 5 decides (stage F's neutral view of the bit, P1-18; wave-4 change: work item W-2); F12, F10, `taxi_claim(actor, slot, BATTERY, 3)`, F7, `mark_for_deletion`; F13; C20(own state); off states 3, 4, 5, 13: no territory → C2, `route_at_position`; `reset_route` | none | – | the bit's two arms; slot 0 and not; flags set and not |
+| C2 | `func_8080000C` | w position | `world::spatial::prop_search::nearest_prop_position_by_id(world, 0x28C, &position) -> Option<Vec3>` (`gccubesearch_entrypoint_12`; W-13 is on main: the search answers `Option`); copy | none | – | nothing found: `None` → panic (§9; P2-31) |
+| C3 | `func_80800050` (0x44) | w ids bits 8..0, scale, rotation y, lifecycle bit 24 | `TaxiPack::state(slot)` (`func_800CB3E0`, the pack in `players().taxi_pack`); by state: 1 → scale 0.45, C20(6), bit 24; 3 → scale, `taxi_pack::start_drop(world, actor, &mut Motion, 4)` (`subaddietaxi_entrypoint_10`); 4 → F11, rotation y, scale, `taxi_pack::start_flight(…, point, 3)` (`subaddietaxi_entrypoint_0`); 6 and others → nothing; then a placed actor (placement 0) stores the slot | none | the slot's low nine bits stored | slot from 4c-6's event (3 to 6); state 4 off the four maps: F11 `None` (panic, §9) |
+| C4 | `func_8080019C` | – | queue `taxi_pack::spawn_passenger::<W>` (`subaddietaxi_entrypoint_16`) through `DeferredWorld::deferred_mut().push(hook, &words)` (`chbaddiesetup_entrypoint_6`) with the slot, the point's three words, the yaw's bits, the extra (main's `spawn_passenger` reads the six words in this order) | none | the point and yaw as words (O8) | as 4c-6 hands them |
+| C5 | `func_808001F8` (0x95) | w scale, collision scale, lifecycle bits 24, 28..27; state | presentation bit 5 decides (`PresentationFlags::overlay_resident`, the neutral view on main, P1-18, W-2); F12, F10, `taxi_pack::claim(world, actor, slot, …)` (`subaddietaxi_entrypoint_13`) with `BATTERY` and 3, F7, `mark_for_deletion`; F13; C20(own state); off states 3, 4, 5, 13: no territory → C2, `kit::util::assign_territory_here` (`subaddieDll_entrypoint_1`); `kit::route::acquire_route` (`subaddierouteDll_entrypoint_1`) | none | – | the bit's two arms; slot 0 and not; flags set and not |
 | C6 | `func_808003C0` | w socket | F7, F9, F11, `distance` | none | the point written only on the floor arm | inside 1000 and not |
-| C7–C9 | `func_80800444`, `_480`, `_4E8` | – | `current_map` (F9 calls it up to four times, in order), `progress_flag` | none | 0 for another map (F8) | the four maps and others |
+| C7–C9 | `func_80800444`, `func_80800480`, `func_808004E8` | – | `current_map` (F9 calls it up to four times, in order), `progress_flag` | none | 0 for another map (F8) | the four maps and others |
 | C10 | `func_80800558` [D] | – | F12 (the caller's actor passes through), `progress_flag(0x1B1 + slot)` | none | the flag test is the result (asm: `v0` passes) | slot 0 to 6 |
 | C11 | `func_80800580` [K&R] | out point | `current_map`; `set` with the map's literal point | none | – | others: point unwritten, yaw 0 → `None` |
 | C12 | `func_80800678` | r ids word | – | none | placement 0x51, 0x5C, 0x63, 0x65 → 3 to 6; placement 0 → bits 8..0; else 0 | every placement |
-| C13 | `func_808006E4` | w light (`target_pitch` bits) | `scaled_model_radius` twice; `new_light`; then flags 3, radii, unlit | none | the handle in the float's bits (Q-5-4 (a)) | a full list: `None` stored |
-| C14 | `func_80800760` | r light, state, spark part | `bone_position(4)`; light set: by state colour, place, lit; F14's random lerp | none | – | no bone or no light: nothing |
-| C15–C17 | `_8C8`, `_948`, `_9C8` | spark part; sounds; push-out | `random_int_in(1, 4)`; `play_one_shot_at(…, 0.5)`, `update_loop_sound`; `push_out_of_cylinder(main, position, height, 0, radius/4)` | none | – | each state |
-| C18 | `func_80800AB8` | state, timer, local `Motion`, blocks 0 and 1, yaw targets, bit 20, spark part, variant (route node) | by state (§7); then C17, C16, C15, C14, `taxi_store_position(slot)` | none | the variant field holds the route node (`unk74_7`, N22) | each state; `case 10` runs into 8 |
+| C13 | `func_808006E4` | w light (`target_pitch` bits) | `scaled_model_radius` twice; `LightServices::allocate_light` (`subsystems::effects::lights`, `func_800C8A98`); then `set_light_flags(3)`, `set_light_radii`, `set_light_lit(0)` | none | the `LightId`'s number in the float's bits (Q-5-4 (a)) | main's allocation always gives a light (the list grows): no `None` arm |
+| C14 | `func_80800760` | r light, state, spark part | `kit::skeleton::drawn_point(…, 4)` (`subaddieskeleton_entrypoint_2`); light set: by state `set_light_colour`, `set_light_position`, `set_light_lit` (`LightServices`); F14's random lerp (`next_float_in`, `bt_core::math::color::lerp_int_rgb`) | none | – | no bone or no light: nothing |
+| C15–C17 | `func_808008C8`, `func_80800948`, `func_808009C8` | spark part; sounds; push-out | `Rng::next_int_in(1, 4)`; `play_one_shot_at(…, 0.5)`, `update_loop_sound`; `PlayerWorld::push_out_of_cylinder(main, position, height, 0, radius/4)` | none | – | each state |
+| C18 | `func_80800AB8` | state, timer, local `Motion`, blocks 0 and 1, yaw targets, bit 20, spark part, variant (route node) | by state (§7); then C17, C16, C15, C14, `taxi_pack::store_position(world, actor, slot)` (`subaddietaxi_entrypoint_9`) | none | the variant field holds the route node (`unk74_7`, N22) | each state; `case 10` runs into 8 |
 | C19 | `func_80801040` | state | §7's message table | **0x29:** the float→int of collision scale × 120, before the store to the marker's `centre.y` (O9) | the low 16 bits stored | collision scale from 4a g3 (finite) |
-| C20 | `func_8080130C` | spark part, timer, `Motion::speed`, blocks 0 and 1, bit 20 | by state: 1, 9 timer 6; 6 speed 800, blocks made (R-zero), `start_route`, `stop_stun_fx`; 7, 10 `hit` (5) from the position, timer 1; 8 bit 20 off, part 0, timer 0, `stop_stun_fx`; 5 F8, set the floor flag and `0x1B1 + slot`, then 13: `set_collidable(false)`; `play_animation` | none | – | 1 to 13 |
+| C20 | `func_8080130C` | spark part, timer, `Motion::speed`, blocks 0 and 1, bit 20 | by state: 1, 9 timer 6; 6 speed 800, blocks made (R-zero), `SteerResult::reset` on block 1 (`subaddierouteDll_entrypoint_3`), `stop_stun_fx`; 7, 10 `StateMachineWorld::hit(main, 5, …)` from the position (4c's `hit_from_point`, `func_800F7A2C`), timer 1; 8 bit 20 off, part 0, timer 0, `stop_stun_fx`; 5 F8, set the floor flag and `0x1B1 + slot`, then 13: `set_collidable(false)`; `play_animation` | none | – | 1 to 13 |
 | C21 | `func_808014C0` [D: no result] | block 0 | `stop_stun_fx` when present | none | – | – |
 | C22 | `chfactorybattery_entrypoint_1` | – | – | none | – | – |
 
@@ -76,14 +80,16 @@ of draws are behaviour.
 
 - Local block (+0x18, 0x20 bytes): `Motion` (R-motion; word 3 is the
   speed the route and the drive set).
-- Data block 0: `StunFx` (4a g1 T9, 8 bytes); data block 1: `RouteState`
-  (`kit::route`, 12 bytes). The descriptor's sizes are 0: C20 makes both
+- Data block 0: `StunFx` (`kit::stun_fx`, 8 bytes); data block 1:
+  `kit::route::SteerResult` (the steer's result, 12 bytes; was `RouteState`). The descriptor's sizes are 0: C20 makes both
   (R-zero, `or_default`), in that order.
 - Actor fields (L1): `target_pitch` (the light, a word), `target_yaw`
   (the route's aim, f32), `timer`, `scale`, `rotation`, variant (the route
-  node), ids bits 8..0 (`kind_value`), lifecycle bits 20 (`kind_latch`),
-  24 and 28..27 (written only, §8), presentation bits 23..20
-  (`kind_index`) and bit 5 (read through stage F's neutral view, P1-18),
+  node: `BehaviourFlags::placement_value`), ids bits 8..0 (`kind_value`: not on
+  main, K0c adds it), lifecycle bits 20 (`LifecycleFlags::kind_latch`, PS-1; the
+  presentation word's own `kind_latch` is its bit 18; provisional, D-W5-8), 24 and 28..27 (written only,
+  §8; no setters on main), presentation bits 23..20 (`kind_index`: not on
+  main, W-3) and bit 5 (`PresentationFlags::overlay_resident`, P1-18),
   territory group and volume,
   the marker's `centre.y` (stage F, C4).
 - ROM: `BatteryData` (T1). No global of its own.
@@ -95,7 +101,9 @@ of draws are behaviour.
 - **T2, T3** the data blocks are the kits' types (aliases, fixed).
 - **T4** `states` [fixed O2: constants of `AnimationIndex`; the number
   feeds `play_animation`].
-- **T5** `messages::TAXI_EVENT` (0x44) [fixed]; the others are 5-0's
+- **T5** 0x44 is the catalogue's `Message::PASSENGER_ID` (sender
+  `taxi_pack::spawn_passenger`, the argument the passenger's number, here
+  the slot; was the module constant `TAXI_EVENT`); the others are 5-0's
   names (`TOUCHED`, `SHOT`, `PRE_DRAW`, `RESOURCES_ACQUIRED`, `ACTIVATED`,
   `FELL_OUT`). Messages 1 and 2 (the drive starts; respawn record 1)
   are the battery's module constants `messages::MESSAGE_1`, `MESSAGE_2`
@@ -115,14 +123,14 @@ Declarations: `workers/p5/g5a4/src/battery.rs`.
 | F3 | `func_80800050` | `on_taxi_event(world, actor, slot)` | fn | C3 | fixed |
 | F4 | `func_8080019C` | `place_passenger` (handler `place`) | pub fn | C4 | fixed |
 | F5 | `func_808001F8` | `activate -> bool` | fn | C5 | fixed |
-| F6 | `func_808003C0` | `pick_passenger(world, slot, target, socket: &mut Vec3) -> i32` | pub fn | C6 | fixed (P2-28: 4c-6's `pick` takes `&mut Vec3`; wave-4 change: work item W-10) |
+| F6 | `func_808003C0` | `pick_passenger(world, slot, target, socket: &mut Vec3) -> i32` | pub fn | C6 | fixed (P2-28: 4c-6's `pick` takes `&mut Vec3`; not on main: `PassengerHandlers::pick` and `taxi_pack::pick_passenger` still take `&Vec3`: missing on main, see the plan check's record) |
 | F7 | `func_80800444` | `floor_done` | fn | C7 | fixed |
 | F8 | `func_80800480` | `floor_flag<W: ManagerWorld>(world) -> Option<GameFlag>` (`None` off the four maps, O4; 5a-1's signature changes) | pub fn | C8 | fixed (P2-12) |
 | F9 | `func_808004E8` | `on_battery_floor` | fn | C9 | fixed |
 | F10 | `func_80800558` | `slot_delivered -> bool` | fn | C10 | fixed |
 | F11 | `func_80800580` | `socket(world) -> Option<(Vec3, f32)>` [O6] | fn | C11 | fixed |
 | F12 | `func_80800678` | `taxi_slot(world, actor) -> i32` | fn | C12 | fixed |
-| F13–F17 | `_6E4`, `_760`, `_8C8`, `_948`, `_9C8` | `make_light`, `update_light`, `update_spark_part`, `update_sounds`, `push_player_out` | fn | C13–C17 | fixed |
+| F13–F17 | `func_808006E4`, `func_80800760`, `func_808008C8`, `func_80800948`, `func_808009C8` | `make_light`, `update_light`, `update_spark_part`, `update_sounds`, `push_player_out` | fn | C13–C17 | fixed |
 | F18 | `func_80800AB8` | `update` | hook | C18 | fixed |
 | F19 | `func_80801040` | `on_message` | hook | C19 | fixed |
 | F20 | `func_8080130C` | `enter_state(world, actor, AnimationIndex)` | fn | C20 | fixed |
@@ -142,23 +150,27 @@ file; the shared function F8 is `pub`.
 ## 7. Idioms
 
 - **The update (C18), by state:** 1 and 9 run the stun effect on block 0
-  and count the timer (→ 6, → 8); 3 `taxi_fly` → 5; 4 `taxi_drop` then
-  `taxi_restore` → 6; 6 wanders: the speed from the curve at the
+  and count the timer (→ 6, → 8); 3 `taxi_pack::fly` → 5; 4 `taxi_pack::drop` then
+  `taxi_pack::restore` → 6; 6 wanders: the speed from the curve at the
   animation's time, on a due route either the yaw towards the player
   clamped to ±90 around the territory volume's centre (inside the
   territory) or a new node, then the aim, the variant := the route node,
-  the steer and the scaled move; 7 timer → 6; 10 timer → 8, then **runs
-  into 8**: the drive (bit 20 the burst, `joy_held`, the stick's speed,
+  the steer and the scaled move (the route kit's calls, in the C's order:
+  `kit::route::is_turn_frame`, `turn_randomly_unless_blocked`, `steer`,
+  `turn_after_step`); 7 timer → 6; 10 timer → 8, then **runs
+  into 8**: the drive (bit 20 the burst, `kit::joy::button_frames`, the
+  stick's speed (`kit::joy::steer_by_stick`),
   the hop at the animation's second half as `Motion::speed` and a move);
   5 and 13 send `TOUCHED` to itself when the player stands in the
   cylinder.
-- **The message table (C19):** `TOUCHED` by state (1, 4, 9: `taxi_can_pick_up`
+- **The message table (C19):** `TOUCHED` by state (1, 4, 9: `taxi_pack::can_pick_up`
   → 2; 6, 7 → 7; 8, 10 with a spark part → 10; 5, 13 hit the player), every
   arm answers 1; `SHOT` (1, 6 → 1; 8, 9, 10 → 9); 1 (1, 6, 7 → 8); 2
   `set_respawn_state(1)`; `PRE_DRAW` standard pre-draw, then model part 3
-  := the spark part; `TAXI_EVENT` → F3; `RESOURCES_ACQUIRED` the marker's
+  := the spark part (`ModelRenderWorld::set_part_selector`); `PASSENGER_ID` → F3; `RESOURCES_ACQUIRED` the marker's
   `centre.y`; `ACTIVATED` → F5; `FELL_OUT` → C2 and, off states 3, 4, 5,
-  13, the route's reset; others 0.
+  13, `kit::util::assign_territory_here` and `kit::route::acquire_route`
+  (the same pair as C5); others 0.
 - K5: F18 reads the state, calls with the world, writes back in short
   borrows; `Motion` is copied out around the moves (R-motion).
 - C3's last test reads the placement after the switch (any arm), as the
@@ -172,6 +184,8 @@ file; the shared function F8 is `pub`.
 - **N2** lifecycle bits 24 and 28..27: the battery only stores them (C3,
   C5); bit 24 through 4a's R-bit setter (the constructor's bit), 28..27
   through `kit::joy`'s owner (group 3; `JoyWorld::clear_joy_control`, demand).
+  Main has neither (only the reader `LifecycleFlags::controller` of
+  28..27): two setters to add with this unit (plan check 2026-12-19).
 - **N3** flags `0x1B0` to `0x1B3` (`floor_flag`) and `0x1B1 + slot`
   [fixed: `GameFlag` constants beside the type; the sum stays a sum].
 
@@ -188,7 +202,8 @@ file; the shared function F8 is `pub`.
 - **Panic (P2-31):** F2 when 4d L7's `prop_search` answers `None` (the
   original copies a point the search did not write): `"battery: no node
   prop to snap to"`, a DEVIATIONS row; dropped if 4d L7 shows the point
-  is always written (wave-4 change: work item W-13).
+  is always written (W-13 is on main: `nearest_prop_position_by_id`
+  answers `None` when no prop is found, so the panic stays).
 - Leak kept: no hook frees the light (C21 stops only the stun); the list
   is cleared with the map (as the original).
 
@@ -243,8 +258,9 @@ file; the shared function F8 is `pub`.
 - [x] No quoted C, no data values (the colours, curve and sounds are T1).
 - [x] Placeholder bytes named (L1): §3.
 - [x] Compiled: `cargo check` of the scratch crate (see the group report).
-- [ ] Not checked: `taxi_spawn_passenger_later`'s word order against 4c-6
-  F20 (the deferred args).
+- [x] `spawn_passenger`'s word order against main's `taxi_pack::spawn_passenger`
+  (passenger, x, y, z, yaw bits, nine-bit field): the same (plan check
+  2026-12-19).
 
 ## Group report
 
@@ -309,6 +325,13 @@ units' §11.
 
 ### For the group
 
+- **Main's items for the stand-ins** (plan check 2026-12-19; each plan's
+  tables name them): `KitActivityWorld` → `kit::util::reset_activity_radius`;
+  `PacingWorld` → `EngineWorld::frame_pacing_mut` (`bt_core::time::FramePacing`);
+  `LightingWorld`, `LightRef` → `LightServices`, `LightId`; `RouteWorld`,
+  `TaxiWorld` → `kit::route`, `taxi_pack`; `OptionMenuFull` →
+  `option_menu::create_option_menu`. `MeshVisitor`, `visit_mesh`,
+  `SubGameWorld`, `UfoInteriorWorld` have no item on main yet.
 - **Shared types (stand-ins in `src/ext.rs`):** `KitActivityWorld`
   (U3, U4, U5; Q-5a4-10); `PacingWorld` (4d L1; U3, U4); `LightingWorld`,
   `LightRef` (U1, U2, U5); `MeshVisitor`, `ModelRenderWorld::visit_mesh`
@@ -321,10 +344,12 @@ units' §11.
 - **`Content::interactables` fields (K6):** `battery`, `beanstalk_patch`,
   `fire_torch`, `bubble_elevator`, `cable_car`, `dumbwaiter_lift`,
   `coin_box`, `link_pipe_fan`, `ufo_power_generator`.
-- **Message names used** (earlier plans' where they exist): `TOUCHED`,
-  `HIT`, `SHOT`, `PRE_DRAW`, `ACTIVATED`, `AFTER_LOOP`, `PLAYER_ON`,
-  `DIALOG_ENDED`, `DIALOG_CAMERA`, `SHOT_END` (0x0B), `OPTION_EVENT`
-  (0x20, 4d L4's), `TAXI_EVENT` (0x44), `MUMBO_SPELL` (0x4B) and
+- **Message names used** (main's catalogue, plan check 2026-12-19):
+  `TOUCHED`, `SHOT`, `PRE_DRAW`, `ACTIVATED`, `AFTER_LOOP`,
+  `STOOD_ON_TALK` (0x91; was `PLAYER_ON`), `DIALOG_ENDED`,
+  `DIALOG_AIM_YOURSELF` (0x52; was `DIALOG_CAMERA`), `SHOT_END` (0x0B,
+  not on main), `OPTION_EVENT` (0x20), `PASSENGER_ID` (0x44; was
+  `TAXI_EVENT`), `MUMBO_SPELL` (0x4B) and
   `SPELL_DONE` (0x4C) (5a-2's; the sender is 5d-1's rainbow),
   `SKELETON_EXPLODED` (0xF, 4d L5's), `STRUCK` (0x3F, 4a group 3's; was
   `HIT`) (P1-03); module constants: 7 `bubble_elevator::messages::APPEAR`,
@@ -336,3 +361,14 @@ units' §11.
 - **Correction inside the group:** U3 first named `subaddieDll_entrypoint_4`
   "hold the player"; read in the decomp during U4, it sets the activity
   radius; U3's plan and files were corrected (Q-5a4-10).
+
+## Decision round 5a (2026-12-19, provisional)
+
+Decided provisionally by the coordinator (the author's rule of 2026-12-19); rows in `claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`. Where this section and the text above differ, this section holds.
+
+- **Order (D-W5-33).** Before this unit: K0a, PS-0 (M13), PS-1.
+- **PC-5a4-3 (D-W5-28).** This unit does W-10's leftover: `PassengerHandlers::pick` and `taxi_pack::pick_passenger` take the socket as `&mut Vec3` (taxi pack, its adapter, the crouch's caller). M2's setters (lifecycle 24, bits 28..27) come with PS-1.
+- **Mapping (D-W5-31).** PS-0 moves the battery's getter from `battery_door` to `battery` (then the tool counts 22).
+- **Flag names (D-W5-8, D-W5-9).** PS-1 (a pre-step before the group units) adds the neutral accessors by storage: lifecycle bit 20 `LifecycleFlags::kind_latch`, bit 19 `kind_latch_2` (main's `ambient_alternate` and `loop_volume_raised` become the effects kinds' private views), bit 24 `lifecycle_bit_24`, bits 28..27 the setter `set_controller`; ids bits 8..0 `ActorIds::kind_value` (no longer K0c's); presentation bits 23..20 `PresentationFlags::kind_index`, bit 2 `presentation_bit_2`; behaviour bit 29 `BehaviourFlags::kind_behaviour_bit_29`; the marker word +0x28 bits 12 and 13 `marker_bit_12`, `marker_bit_13`; the marker +0x18 bits 20..17 `contact_kind` (each with its setter). Where this plan calls one of them "not on main", "missing", "W-3" or "K0c adds it", PS-1 holds; each kind wraps the accessor in its private view by meaning. Bits main names after a framework decider keep main's name (territory 17 `cutscene_only`, behaviour 30 `talk_latched`, lifecycle 16 `visible`); the kind's view wraps them.
+- **Message 0x0B (D-W5-10).** `Message::SHOT_END`, added by PS-1 (with `pod.rs`'s literal and `heal.rs`'s local `CANCEL` pointed at it). Where this plan says it is not in the catalogue, PS-1 holds.
+- **Shared up-calls (D-W5-19).** PS-2 adds to the owner traits, with the stubs of every implementor: `SoundWorld::{set_default_sound, set_default_volume, set_default_pitch, play_sound_list, play_sound_with_pitch_and_volume, play_packed_sound, play_packed_positional_sound, play_sound_script, play_positional_sound_muffled, play_positional_sound_muffled_underwater, set_source_position, set_source_audible_range, stop_source}`, `ModelRenderWorld::{set_extra_scale, set_fade_color}`, `ViewWorld::{current_view_rotation, current_view_sees_sphere}`, `SessionWorld::unlock_frontend_entry`, and 5d-1's `tannoy::announce` with `TannoyWorld` (D-W5-20). Where this plan calls one of them missing, plans an R-up for it in this unit, or names it as if it were on main, PS-2 holds and this unit uses PS-2's name.

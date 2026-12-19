@@ -1,5 +1,9 @@
 # Plan: `interactables::station_doors` (from `ch/dino/traindoor.c`, `ch/dino/traindoorswitch.c`, `ch/lava/traindoor.c`, `ch/lava/traindoorswitch.c`, `ch/hagstraindoor.c`, `ch/hagstraindoorswit.c`, `ch/ghostdoor.c`, `ch/factory/stationdoors.c`; decomp `dd255b2`)
 
+> **Decision round 5a (2026-12-19, provisional):** the decisions in the
+> section "Decision round 5a" at the end of this plan override its text
+> where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
+
 The group's progress note, the shared types and the group-wide questions
 (Q-5a1-1 to Q-5a1-11) are in `door.md`.
 
@@ -32,16 +36,16 @@ variant is the actor's placement value (5-0 N22).
 | C4 | `func_80800000_chhagstraindoor` (first update) | r variant; w position | `clear`, `sync_marker_rotation`; L: `make_sliding(0 or half turn, 0, literal, KEEPS_FLAG + DELETE_WHEN_OPEN, IoH's flag)`; if it exists: L: `set_open_delay`, `set_move_time`; mirrored: L: `use_sound_preset`, `set_event` | none (the position is the origin, the distance a literal) | – | the builder can answer `Deleted` here |
 | C5 | `func_808000D4_chhagstraindoor` (message hook) | r variant | `ACTIVATED`: `set_model(one of two, 0)`; always L: `on_message` | none | – | – |
 | C6 | `func_80800018_chghostdoor` (first update) | r yaw, variant; w position | as C1 without the scale, the cutscene and the event; at the end `progress_flag(WW's flag)` → `mark_for_deletion` | none | – | – |
-| C7 | `func_808000F4_chghostdoor` (message hook) | r variant, the marker's halfword +0x16 | `ACTIVATED`: `set_model(one of two, the marker's halfword)`, then L: `on_message`; `DOOR_OPENED`: `mark_for_deletion`, reply 1 **without** the library; else L: `on_message` | none | – | A: the marker with its halfword (4a group 2 names the field) |
+| C7 | `func_808000F4_chghostdoor` (message hook) | r variant, `Marker::animation` (+0x16) | `ACTIVATED`: `set_model(one of two, the marker's halfword)`, then L: `on_message`; `DOOR_OPENED`: `mark_for_deletion`, reply 1 **without** the library; else L: `on_message` | none | – | A: the marker with its halfword (4a group 2 names the field) |
 | C8 | `func_8080003C_chdinotraindoorswitch`, `func_8080003C_chlavatraindoorswitch`, `func_80800040_chhagstraindoorswitch`, `func_80800190_chghostdoor` (first updates) | – | L: `bind_flag(flag)`, L: `deactivate_when_pressed`; TDL only: `probe_floor` | none | – | – |
 | C9 | `func_80800000_chdinotraindoorswitch`, `func_80800000_chlavatraindoorswitch` (message hooks) | – | `OPEN`: `start_cutscene(the station's map, cutscene)`, reply 1; else L: `on_message` | none | – | [D] both pass two of the three arguments on; the library's hook gets the third as it came |
 | C10 | `func_80800000_chhagstraindoorswitch` | – | `OPEN`: `send_to_actor_id(IoH's door, OPEN, 0)`, reply 1; else L: `on_message` | none | – | [D] no `return` on the second path: the reply is the library's (it is the last call) |
-| C11 | `func_808001BC_chghostdoor` | r marker | `OPEN`: `start_node_camera(marker, none, shot, flags)`, `send_to_actor_id(WW's door, OPEN, 0)`, reply 1; else L: `on_message` | none | – | – |
+| C11 | `func_808001BC_chghostdoor` | r marker | `OPEN`: `main_enter_pod_with_node_camera(marker, none, shot, flags)`, `send_to_actor_id(WW's door, OPEN, 0)`, reply 1; else L: `on_message` | none | – | – |
 | C12 | `func_80800000_chfactorystationdoors` (first update) | – | `cutscene_runs(GI's cutscene)`: if not: `progress_flag(GI's flag)` → `mark_for_deletion`, else `start_animation(GI_CLOSED)` | none | – | [D] declared with a result, returns none |
 | C13 | `func_80800054_chfactorystationdoors` (update) | r/w timer; r `closed_height`; w height | `GI_CLOSED`, `GI_OPEN`: `set_active(false)`. `GI_RISING`: `step_timer_or_expire`; ran out: `stop_loop_sound`, `play_one_shot(stop)`, `start_animation(GI_OPEN)`; else `update_loop_sound(rise loop)`; then in both cases `scaled_model_height`, `remap_clamped`, the height's store | none | – | states 0 to 63; the timer's band at 0 |
 | C14 | `func_80800158_chfactorystationdoors` (draw) | – | `set_model_extra_scale(three literals)`, the standard draw | none | – | display list: the standard draw's |
-| C15 | `func_8080019C_chfactorystationdoors` (message hook) | r height, yaw; w `closed_height`, timer | `MAP_LOADED` and `cutscene_runs`: store the height, `start_animation(GI_RISING)`, the timer, and for the leaf whose yaw **equals** a quarter turn `start_node_camera`; reply 1. Else 0 | none | – | yaw: the literal, its two neighbours, 0 |
-| C16 | the nine getters (`chdinotraindoor_entrypoint_0`, `chdinotraindoorswitch_entrypoint_0`, `chlavatraindoor_entrypoint_0`, `chlavatraindoorswitch_entrypoint_0`, `chhagstraindoor_entrypoint_0`, `chhagstraindoorswitch_entrypoint_0`, `chghostdoor_entrypoint_0`, `_1`, `chfactorystationdoors_entrypoint_0`) | – | – | – | – | unit tests (the hooks in their slots, 5-0 §9) |
+| C15 | `func_8080019C_chfactorystationdoors` (message hook) | r height, yaw; w `closed_height`, timer | `MAP_LOADED` and `cutscene_runs`: store the height, `start_animation(GI_RISING)`, the timer, and for the leaf whose yaw **equals** a quarter turn `main_enter_pod_with_node_camera`; reply 1. Else 0 | none | – | yaw: the literal, its two neighbours, 0 |
+| C16 | the nine getters (`chdinotraindoor_entrypoint_0`, `chdinotraindoorswitch_entrypoint_0`, `chlavatraindoor_entrypoint_0`, `chlavatraindoorswitch_entrypoint_0`, `chhagstraindoor_entrypoint_0`, `chhagstraindoorswitch_entrypoint_0`, `chghostdoor_entrypoint_0`, `chghostdoor_entrypoint_1`, `chfactorystationdoors_entrypoint_0`) | – | – | – | – | unit tests (the hooks in their slots, 5-0 §9) |
 
 No exception to O6 or O7. The order of the library's setters is each
 door's own (C3 and C4 differ from C1) and stays.
@@ -117,10 +121,12 @@ hook, the path hook as alternative update, the standard draw except the
 GI door (5-0 K2's table).
 
 **Demand:** `CutsceneWorld::start_cutscene` (4d's F4) and `cutscene_runs`
-(4b's F34) are used as named; `set_model`, `probe_floor`,
+(4b's F34) are used as named (both on main); `set_model`, `probe_floor`,
 `sync_marker_rotation` as 4a group 1 names them (through
-`FrameworkWorld` where 5-0 §3.5 says so); `RenderWorld`'s extra scale
-(`func_800DF500`, ported in `bt_render`): by R-lower.
+`FrameworkWorld` where 5-0 §3.5 says so); the extra scale
+(`func_800DF500`, ported in `bt_render` as `ModelSettings::set_extra_scale`):
+by R-lower; **missing on main** as a method of `ModelRenderWorld` (which
+has the part selector, render mode and colours, not the extra scale).
 
 ## 6. The cut
 
@@ -157,7 +163,7 @@ function is over 40 lines.
   `set_model`; the library's own stubs as in its specification.
 - **Variants:** the mirrored one, its two neighbours, 0.
 - **Switches:** the `Switch` part's model is 5a-2's; `start_cutscene`,
-  `start_node_camera` and the send's target (a callback stub of the
+  `main_enter_pod_with_node_camera` and the send's target (a callback stub of the
   door's kind) are compared as stub calls.
 - **GI door:** `closed_height` ↔ the float at actor +0x34; the timer
   around 0 and at the literal start; the yaw specials of C15; states 0
@@ -205,3 +211,13 @@ function is over 40 lines.
 - [x] The declarations compile (`src/station_doors.rs`).
 - [ ] Not checked: the placements' variants in the maps (the variant
       tests are planned as the code has them); 5a-2's signatures.
+
+## Decision round 5a (2026-12-19, provisional)
+
+Decided provisionally by the coordinator (the author's rule of 2026-12-19); rows in `claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`. Where this section and the text above differ, this section holds.
+
+- **Order (D-W5-33).** Before this unit: door, K0c (switch update, `LinkedSwitch`), PS-2.
+- **M2 (D-W5-19).** The extra scale is PS-2's `ModelRenderWorld::set_extra_scale`.
+- **Flag names (D-W5-8, D-W5-9).** PS-1 (a pre-step before the group units) adds the neutral accessors by storage: lifecycle bit 20 `LifecycleFlags::kind_latch`, bit 19 `kind_latch_2` (main's `ambient_alternate` and `loop_volume_raised` become the effects kinds' private views), bit 24 `lifecycle_bit_24`, bits 28..27 the setter `set_controller`; ids bits 8..0 `ActorIds::kind_value` (no longer K0c's); presentation bits 23..20 `PresentationFlags::kind_index`, bit 2 `presentation_bit_2`; behaviour bit 29 `BehaviourFlags::kind_behaviour_bit_29`; the marker word +0x28 bits 12 and 13 `marker_bit_12`, `marker_bit_13`; the marker +0x18 bits 20..17 `contact_kind` (each with its setter). Where this plan calls one of them "not on main", "missing", "W-3" or "K0c adds it", PS-1 holds; each kind wraps the accessor in its private view by meaning. Bits main names after a framework decider keep main's name (territory 17 `cutscene_only`, behaviour 30 `talk_latched`, lifecycle 16 `visible`); the kind's view wraps them.
+- **Message 0x0B (D-W5-10).** `Message::SHOT_END`, added by PS-1 (with `pod.rs`'s literal and `heal.rs`'s local `CANCEL` pointed at it). Where this plan says it is not in the catalogue, PS-1 holds.
+- **Shared up-calls (D-W5-19).** PS-2 adds to the owner traits, with the stubs of every implementor: `SoundWorld::{set_default_sound, set_default_volume, set_default_pitch, play_sound_list, play_sound_with_pitch_and_volume, play_packed_sound, play_packed_positional_sound, play_sound_script, play_positional_sound_muffled, play_positional_sound_muffled_underwater, set_source_position, set_source_audible_range, stop_source}`, `ModelRenderWorld::{set_extra_scale, set_fade_color}`, `ViewWorld::{current_view_rotation, current_view_sees_sphere}`, `SessionWorld::unlock_frontend_entry`, and 5d-1's `tannoy::announce` with `TannoyWorld` (D-W5-20). Where this plan calls one of them missing, plans an R-up for it in this unit, or names it as if it were on main, PS-2 holds and this unit uses PS-2's name.

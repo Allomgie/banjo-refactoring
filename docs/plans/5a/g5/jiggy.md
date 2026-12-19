@@ -1,12 +1,16 @@
 # Plan: `collectibles::jiggy`, `jiggy::collect`, `jiggy::dance`, `jiggy::bits`, `jiggy::unlock_notice`, `collectibles::dummy_jiggy` (from `ch/jigsaw.c`, `ch/jigsaw/collect.c`, `ch/jigsaw/dance.c`, `ch/jigsaw/bitcont.c`, `ch/dummyjigsaw.c`; decomp `3b88d22`)
 
+> **Decision round 5a (2026-12-19, provisional):** the decisions in the
+> section "Decision round 5a" at the end of this plan override its text
+> where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
+
 The group's progress note and group-wide questions are in `collectibles.md`.
 
 ## 1. Summary
 
 | Module | Kinds (actor id) | What |
 |---|---|---|
-| `jiggy` | the jiggy (0x21F) | spins, twinkles, may fall to the floor or follow the registry's movable slot, carries a light; collected on `TOUCHED` (registry, autobaddies notice) and on `COLLECT` (starts `collect`, deletes itself) |
+| `jiggy` | the jiggy (0x21F) | spins, twinkles, may fall to the floor or follow the registry's movable slot, carries a light; collected on `TOUCHED` (registry, autobaddies notice) and on `AFTER_LOOP` (0x3D, D-W5-25; starts `collect`, deletes itself) |
 | `jiggy::collect` | the collect sequence (0x4EF) | the jiggy circles above the player on a rising arc with rising-pitch sounds, then spins up and vanishes in sparkles; jingle, music restored. Owns 5-0 §5.2's `start` |
 | `jiggy::dance` | the dance jiggy (0x22C) | follows the player's hand and animation during the jiggy dance; driven by `bs/jig.c` (4d S2: `signal_jiggy_dance`) |
 | `jiggy::bits` | the container (0x180), the piece (0x17F) | a jiggy in pieces: the container spawns the missing pieces at three markers, each piece bounces and is picked up near; the last gives the jiggy |
@@ -24,7 +28,7 @@ The group's progress note and group-wide questions are in `collectibles.md`.
 | C5 | `func_808001D0_chjigsaw` (second update) | – | `update_animation` (`func_80105834`), C3 | none | – | – |
 | C6 | `func_808001F8_chjigsaw` (update) | r/w position, `timer`; r movable bit (+0x78 bit 3), `falls` (+0x64 bit 19), on-screen (+0x7C bit 12), state, light, local word 7 | movable: `set_jiggy_position`; else falls: floor probe ±100 (`func_800BEF00`) → snap or fall by local word 7 × dt; on screen: 4 × (`random < 0.015` → twinkle at a random point 40 from the centre); `timer > 0`: `random` against two thirds of it → emitter with the generic list, `timer -= dt`; state 1: the light above, C3 | none | – | the random draws: compared through the seed |
 | C7 | `func_808004A0_chjigsaw` (draw) | r `target_yaw`, scale | the standard pre-draw, `set_pre_draw_hook(func_801015D0)`, `draw_model(position, (0, spin, 0), scale, model_of(marker))` | none | – | display list |
-| C8 | `func_80800518_chjigsaw` (message hook) | w `falls`, `target_pitch`, `timer`, light | `TOUCHED` C1; `COLLECTIBLE_FALLS` (0x12) `falls := argument`; `COLLECTIBLE_NUMBER` (0x13) `target_pitch := argument as f32`; `COLLECTIBLE_SPARKLES` (0x14) `timer := 3 or 0`; `COLLECT` (0x3D) `collect::start(self, jiggy, territory bit 0)`, `mark_for_deletion`; `COLLECTIBLE_LIGHT` (0x55) `light := new_light`, `set_up_light`, the light above. Reply 1; else 0 | none | – | – |
+| C8 | `func_80800518_chjigsaw` (message hook) | w `falls`, `target_pitch`, `timer`, light | `TOUCHED` C1; `COLLECTIBLE_FALLS` (0x12) `falls := argument`; `COLLECTIBLE_NUMBER` (0x13) `target_pitch := argument as f32`; `COLLECTIBLE_SPARKLES` (0x14) `timer := 3 or 0`; `AFTER_LOOP` (0x3D, D-W5-25) `collect::start(self, jiggy, territory bit 0)`, `mark_for_deletion`; `COLLECTIBLE_LIGHT` (0x55) `light := new_light`, `set_up_light`, the light above. Reply 1; else 0 | none | – | – |
 | C9 | `func_808006CC_chjigsaw` (notice update) | – | `in_replay_mode` → delete; else `dialog_free` (`subaddiedialog_16`), `show_text(0xD0A at the position)` (`_11`) → `unlock_replay(0x85)` (`gcfrontend_9`), delete | none | – | – |
 | C10 | `func_8080000C_chjigsawcollect` (first update) | w `JiggyCollect` | `light_row(jiggy)` → `new_light`, `set_up_light`, light at the position; else light 0; angles; `start_track(0x1C)`, `start_track(5)`; bit 20 | none | – | K&R |
 | C11 | `func_808000CC_chjigsawcollect` (update) | r/w `JiggyCollect`, yaw, position | the player's position +120; state 1: orbit += 600·dt, arc += 60·dt; arc ≥ 90: `start_animation(2)`, bit 20 → `fade_track(0x1C)`, `restore_track`; quick sound; else a zero crossing of the orbit's sine below arc 70 → `set_sound_pitch(remap(…))`, quick sound; normalised angles; yaw to the player; C15 at a twinkle point. State 2: `approach(spin, 1600, dt·1000)`, yaw += dt·spin, 4 twinkle draws; every fourth frame C15; spin at 1600: sparkle burst, light fades (`chlightfader_1`), delete. Always: the position on the arc around the player, the light above | none | – | the frame counter's low bits (`func_8001210C(3)`) |
@@ -38,7 +42,7 @@ The group's progress note and group-wide questions are in `collectibles.md`.
 | C19 | `chjigsawdance_entrypoint_0` | w `target_pitch` | – | none | the number as a float | [D] `s32` without a result |
 | C20 | `chjigsawdance_entrypoint_1` (`signal_jiggy_dance`) | as C18 | 3 (in state 1): `start_animation(2)`, playback once; 2: state 3; 1: state 4; 4: as C18's state 4 once; 5: light freed, `delete_by_marker` | none | – | signals 1..5 and others (nothing) |
 | C21 | `func_80800000_chjigsawbitcont` | r the row's flag | `start_animation` [D: no arguments]; mode 2 and `!progress_flag(row.done)` → `set_progress_flag`, `defer_message(0)` | none | – | [D] the first call's arguments pass through |
-| C22 | `func_80800084_chjigsawbitcont` (container's message hook) | r/w `JiggyBits::collected` | `COLLECT` (0x3D): argument -1 → `collect::start(self, row.jiggy, false)`; else per piece: flag set → count, else C30(piece, argument). 0xA: `!` bit 21 of +0x74 → `func_80100120`; argument = variant and `!progress_flag(row.seen)` → C21(2). Reply 1; else 0 | none | – | K&R; [A] variant 0 only (one row) |
+| C22 | `func_80800084_chjigsawbitcont` (container's message hook) | r/w `JiggyBits::collected` | `AFTER_LOOP` (0x3D; provisional, D-W5-25): argument -1 → `collect::start(self, row.jiggy, false)`; else per piece: flag set → count, else C30(piece, argument). 0xA: `!` bit 21 of +0x74 → `func_80100120`; argument = variant and `!progress_flag(row.seen)` → C21(2). Reply 1; else 0 | none | – | K&R; [A] variant 0 only (one row) |
 | C23 | `func_80800214_chjigsawbitcont` (container update) | r/w local word 4 (the cue), bit 20 | cue -= dt; below 0: 0, bit 20 clear, missing pieces and `track_playing(5)` → `fade_track(5)`, `restore_track(5)` | none | – | – |
 | C24 | `func_808002E4_chjigsawbitcont` (container first update) | w the variant, `JiggyBits` | variant − 50 ≠ 0 → delete; `collected_state(row.jiggy)` → delete; count 0; `find_markers(0x312, 3)` → the points; `progress_flag(row.seen)` → `defer_message(1)` | none | – | [D] `D0B68` gets a third argument; [A] one row |
 | C25 | `func_8080040C_chjigsawbitcont` (piece collected) | r/w the container's count, cue, bit 20 | `actor_of_marker(partner)`; `set_progress_flag(row.pieces + number)`; last: `mark_collected`, `start_track(5)`, `defer_message(container, -1)`; else the cue from the ratio, `start_track(5)` or `set_track_volume(5, max, 8000)` | none | – | – |
@@ -49,7 +53,7 @@ The group's progress note and group-wide questions are in `collectibles.md`.
 | C30 | `func_80800890_chjigsawbitcont` (spawn a piece) | w the piece's number, home, partner, `timer` | `spawn_at_actor(0x17F, container)`; `random_in(row.delay)`; mode 0: `clear_activity_radius(true)`; 1: C26(4) | none | – | modes 0, 1, other (nothing) |
 | C31 | `func_80800000_chdummyjigsaw` (update) | r/w yaw | on screen: 4 twinkle draws (sprite 0x9E2); yaw += 230·dt, `normalize_degrees` | none | – | – |
 | C32 | `func_80800128_chdummyjigsaw` (message hook) | r bit 20 | `TOUCHED` and bit 20 → `delete_by_marker`; 1; else 0 | none | – | – |
-| C33 | the getters (`chjigsaw_entrypoint_0`, `_1`, `chjigsawcollect_entrypoint_0`, `chjigsawdance_entrypoint_2`, `chjigsawbitcont_entrypoint_0`, `_1`, `chdummyjigsaw_entrypoint_0`) | – | – | – | – | unit tests (K2) |
+| C33 | the getters (`chjigsaw_entrypoint_0`, `chjigsaw_entrypoint_1`, `chjigsawcollect_entrypoint_0`, `chjigsawdance_entrypoint_2`, `chjigsawbitcont_entrypoint_0`, `chjigsawbitcont_entrypoint_1`, `chdummyjigsaw_entrypoint_0`) | – | – | – | – | unit tests (K2) |
 
 Exceptions: **O9:** C2, C16 (the index's conversion; the actor exists,
 nothing else written). **O8:** none.
@@ -87,14 +91,21 @@ GameFlag, first_piece_flag: GameFlag }`. T6 the signal of the dance:
 | F10 | `chjigsawcollect_entrypoint_1` | **`collect::start<W: JiggyWorld>(world: &mut W, spawner: ActorIndex, jiggy: CollectibleRef, territory_bit0: bool)`** (5-0 §5.2) | ported; fixed |
 | F11 | C10 to C13, C15, `_entrypoint_0` | `collect_entry`, `_info`, hooks; `sparkle_at(world, point)` | ported |
 | F12 | `chjigsawdance_entrypoint_0` | `dance::set_jiggy(world, actor: ActorIndex, jiggy: u32)` | ported |
-| F13 | `chjigsawdance_entrypoint_1` | **`dance::signal(world, actor: ActorIndex, signal: DanceSignal)`**; 4d S2 calls it as `CollectiblesWorldS2::signal_jiggy_dance` (R-up, implemented by the root over this) | ported; fixed |
+| F13 | `chjigsawdance_entrypoint_1` | **`dance::signal(world, actor: ActorIndex, signal: DanceSignal)`**; 4d S2 calls it as `JiggyDanceServices::signal_jiggy_dance(jiggy: ActorIndex, signal: i32)` (on main in `actors::player::states::jiggy_dance`; was `CollectiblesWorldS2::signal_jiggy_dance`, plan check 2026-12-19); bt_game's impl forwards to this with `DanceSignal(signal)` | fixed |
 | F14 | C16 to C18, `_entrypoint_2` | `dance_entry`, `_info`, hooks | ported |
 | F15 | C21 to C30, the two getters | `bits::container_entry`, `piece_entry`, hooks; `piece_collected(world, piece)`, `set_piece_state(world, piece, state)`, `spawn_piece(world, container, number, mode)`, `try_pick_up(world, piece)`, `set_container_state(world, container, mode)` | ported |
 | F16 | C31, C32, getter | `dummy_jiggy_entry`, `_info`, hooks | ported |
 
-`JiggyWorld`: `ActorWorld + LocalsWorld + ContentWorld +
-CollectiblesWorld + ProgressWorld + MusicWorld + LightingWorld +
-ParticleWorld + PlayerWorld + FrameworkWorld` (K3 bundle, blanket impl).
+`JiggyWorld`: `ActorWorld + ContentWorld + CollectiblesWorld +
+ProgressWorld + MusicWorld + LightServices + ParticleWorld + PlayerWorld +
+FrameworkWorld + EngineWorld + SessionWorld + DialogWorld + EffectsWorld`
+(K3 bundle, blanket impl). Plan check 2026-12-19 (main at `bc2b2fe`): `LocalsWorld` dropped (K0's
+free accessors `local`, `local_mut`, `block`, `block_mut` in
+`actors::framework::local`, bounded by `ActorWorld`); `LightingWorld` → `LightServices` (`subsystems::effects::lights`, the point
+lights; `chlightfader_1` is `EffectsWorld::fade_out_light`); `EngineWorld`
+(random, frame time), `SessionWorld` (`in_replay_mode`) and `DialogWorld`
+(`kit::talk`) added.
+`ContentWorld` is K0's (5-0 T4).
 
 ## 6. The cut
 
@@ -113,8 +124,8 @@ sprite)` (R-helper, the draws in the original's order).
 
 N1 message constants (demand on `impl Message`, 4a N33):
 `COLLECTIBLE_FALLS` 0x12, `COLLECTIBLE_NUMBER` 0x13,
-`COLLECTIBLE_SPARKLES` 0x14, `COLLECT` 0x3D (a module alias of 4a
-group 2's `AFTER_LOOP`, P1-03), `COLLECTIBLE_LIGHT` 0x55,
+`COLLECTIBLE_SPARKLES` 0x14, 0x3D `Message::AFTER_LOOP` (no alias
+`COLLECT`; provisional, D-W5-25), `COLLECTIBLE_LIGHT` 0x55,
 `COLLECTIBLE_COLLECTED` 0xB7 (the registry's broadcast). N2 `DanceSignal`.
 N3 actor ids `JIGGY`, `JIGGY_COLLECT`, `JIGGY_PIECE` in `actor_ids`.
 
@@ -146,3 +157,32 @@ The brief's §10 list, ticked for this unit with what was not checked: `collecti
 Unit tests: the getters' descriptors; `DanceSignal` 1..5 and 6. Fuzz:
 the sequence's update over (state 1, 2) × arc and orbit near the marks;
 the piece's bounce counts 0..3.
+
+## 13. Main at `bc2b2fe` (plan check 2026-12-19)
+
+The group's table of callee names and main's items is `collectibles.md`
+§13; main's names hold. This unit's own points:
+
+- F13: main's `JiggyDanceServices::signal_jiggy_dance(jiggy:
+  ActorIndex, signal: i32)` and `collected_in_world(category: i32, world:
+  i32)` (`actors::player::states::jiggy_dance`), forwarded by bt_game.
+- Messages: 0x12, 0x13, 0x14, 0x55, 0xB7 are not in main's catalogue;
+  the registry (`collectibles.md`, the first unit that sends them) adds
+  them to `impl Message`. 0x3D: main's `Message::AFTER_LOOP`, no alias
+  (Q-PC5-5; provisional, D-W5-25).
+- `_gcfrontend_entrypoint_9` (C9's unlock): no game up-call on main (only
+  `TickerServices::unlock_in_frontend` of the intro ticker): one method in
+  `JiggyWorld` (record M-5).
+- K0: `KindEntry`, `Embeds<Bounce>` (`Bounce` is
+  `subsystems::physics::bounce::Bounce` on main), the local accessors.
+
+## Decision round 5a (2026-12-19, provisional)
+
+Decided provisionally by the coordinator (the author's rule of 2026-12-19); rows in `claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`. Where this section and the text above differ, this section holds.
+
+- **Order (D-W5-33).** Before this unit: K0a, `collectibles`, PS-2.
+- **M-5 (D-W5-19).** The unlock notice is PS-2's `SessionWorld::unlock_frontend_entry`; the bundle names `SessionWorld`.
+- **Q-PC5-5 (D-W5-25).** 0x3D is `Message::AFTER_LOOP`, no alias.
+- **Flag names (D-W5-8, D-W5-9).** PS-1 (a pre-step before the group units) adds the neutral accessors by storage: lifecycle bit 20 `LifecycleFlags::kind_latch`, bit 19 `kind_latch_2` (main's `ambient_alternate` and `loop_volume_raised` become the effects kinds' private views), bit 24 `lifecycle_bit_24`, bits 28..27 the setter `set_controller`; ids bits 8..0 `ActorIds::kind_value` (no longer K0c's); presentation bits 23..20 `PresentationFlags::kind_index`, bit 2 `presentation_bit_2`; behaviour bit 29 `BehaviourFlags::kind_behaviour_bit_29`; the marker word +0x28 bits 12 and 13 `marker_bit_12`, `marker_bit_13`; the marker +0x18 bits 20..17 `contact_kind` (each with its setter). Where this plan calls one of them "not on main", "missing", "W-3" or "K0c adds it", PS-1 holds; each kind wraps the accessor in its private view by meaning. Bits main names after a framework decider keep main's name (territory 17 `cutscene_only`, behaviour 30 `talk_latched`, lifecycle 16 `visible`); the kind's view wraps them.
+- **Message 0x0B (D-W5-10).** `Message::SHOT_END`, added by PS-1 (with `pod.rs`'s literal and `heal.rs`'s local `CANCEL` pointed at it). Where this plan says it is not in the catalogue, PS-1 holds.
+- **Shared up-calls (D-W5-19).** PS-2 adds to the owner traits, with the stubs of every implementor: `SoundWorld::{set_default_sound, set_default_volume, set_default_pitch, play_sound_list, play_sound_with_pitch_and_volume, play_packed_sound, play_packed_positional_sound, play_sound_script, play_positional_sound_muffled, play_positional_sound_muffled_underwater, set_source_position, set_source_audible_range, stop_source}`, `ModelRenderWorld::{set_extra_scale, set_fade_color}`, `ViewWorld::{current_view_rotation, current_view_sees_sphere}`, `SessionWorld::unlock_frontend_entry`, and 5d-1's `tannoy::announce` with `TannoyWorld` (D-W5-20). Where this plan calls one of them missing, plans an R-up for it in this unit, or names it as if it were on main, PS-2 holds and this unit uses PS-2's name.

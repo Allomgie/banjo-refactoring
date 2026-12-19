@@ -1,4 +1,8 @@
-# Unit plan 5a-2 U1: `interactables::switch` (the switch library)
+# Unit plan 5a-2 U1: `interactables::switch` (the switch library) (from `ch/swit.c`)
+
+> **Decision round 5a (2026-12-19, provisional):** the decisions in the
+> section "Decision round 5a" at the end of this plan override its text
+> where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
 
 > **Progress note (group 5a-2).** Cut into 8 units: U1 `switch.md` (this),
 > U2 `switch_sets.md`, U3 `dino_switches.md`, U4 `superstash.md`, U5
@@ -34,7 +38,7 @@ to 7 of its local block (`Switch`, embedded with `Embeds<Switch>`, R-embed);
 words 0 to 3 stay the host's. Four switch shapes share the words:
 
 - **flag switch** (`bind_flag`, `update`, `on_message`): a player of an
-  allowed transformation stands on it (message `PLAYER_ON` 0x91) and is
+  allowed transformation stands on it (message `STOOD_ON_TALK` 0x91) and is
   walked onto it; or a press (0x32) holds it down for the hold time; then the
   flag is set, message 7 (`SWITCH_PRESSED`) goes to the actor itself (the
   member's message hook forwards it), and a released switch comes up again
@@ -42,7 +46,7 @@ words 0 to 3 stay the host's. Four switch shapes share the words:
   `PLAYER_NOTICE`);
 - **pounded switch** (`bind_pounded`, `update_pounded`,
   `on_message_pounded`, `pound_handlers`): pressed by a touch attack or
-  `PLAYER_ON`; stays down;
+  `STOOD_ON_TALK`; stays down;
 - **timed switch** (`bind_timed`, `update_timed`, `toggle_handlers`):
   toggled by an attack or an egg, comes up after its timer;
 - **released by a second flag** (`bind_flag_with_reset`,
@@ -57,24 +61,24 @@ merged helpers.
 | Id | Original | Reads / writes | Calls | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|---|
 | C1 | `chswitch_entrypoint_0`, `_1`, `_2` | – | – | none | the three tables of five handler slots (touch, strike, shot, hit, accepts-hit): ep0 touch F4, shot F5, hit 4d's `apply_hit`; ep1 touch F7; ep2 touch F6 | – | – | the table addresses ↔ `HandlersRef` constants (Q-5-6 (a)) | – |
-| C2 | `func_80800024` (touch of ep0) | r timer; w lifecycle bit 20 (toggled), timer, active | `of_marker`; 4c `attack_on(main, own marker)` | none | attack kind 2 | – | any contact | contact = the touching marker | the second argument is not read |
+| C2 | `func_80800024` (touch of ep0) | r timer; w lifecycle bit 20 (toggled), timer, active | `of_marker`; 4c `PlayerWorld::main_player_attack_on(Some(own marker))` (`func_8008FCC8`) | none | attack kind 2 | – | any contact | contact = the touching marker | the second argument is not read |
 | C3 | `func_808000B8` (shot of ep0) | as C2 | `of_marker` | none | – | – | any | as C2 | as C2 |
-| C4 | `func_8080012C` (touch of ep2) | r state number; w presser (+0x28) | `attack_on(main, own)`, the sound list 0, `play_animation(2)`, 4c `set_input_frozen_of(presser, true)` | none | attack kind 1, state 1 | – | contact: a player's marker | presser = the contact marker's actor slot (bits 15..5 of +0x1A) | – |
+| C4 | `func_8080012C` (touch of ep2) | r state number; w presser (+0x28) | `main_player_attack_on(Some(own))`, the sound list 0, `play_animation(2)`, 4c `set_input_frozen_of(presser, true)` | none | attack kind 1, state 1 | – | contact: a player's marker | presser = the contact marker's actor slot (bits 15..5 of +0x1A) | – |
 | C5 | `chswitch_entrypoint_3` | w flag (+0x34), target_yaw 0.75, active 0 | `progress_flag`, `align_to_floor` | none | – | – | the members' literal flags | – | the empty test on the actor |
 | C6 | `chswitch_entrypoint_4` | r state, bit 20, target_yaw; w bit 20, target_yaw | `is_stopped`, `step_timer(target_yaw)`, `play_animation(3)`, `set_active`, `set_input_frozen_of(presser,false)`, `set_progress_flag`, `send_message(self, 7, 0)` | after the send (the member's hook) | state 2 | – | – | – | – |
-| C7 | `func_808002B4` (touch of ep1) | w presser, active | 4c `touch_attack(main)`, sound list 0, `play_animation(2)`, `set_collidable(false)`, `set_active`, `set_input_frozen_of` | none | touch attack 1 | – | as C4 | as C4 | K&R-style extra temporaries |
+| C7 | `func_808002B4` (touch of ep1) | w presser, active | 4c `PlayerWorld::main_player_touch_attack()` (`func_8008FCF4`), sound list 0, `play_animation(2)`, `set_collidable(false)`, `set_active`, `set_input_frozen_of` | none | touch attack 1 | – | as C4 | as C4 | K&R-style extra temporaries |
 | C8 | `chswitch_entrypoint_5` | r state, flag; w presser, bit 20 | C17; as C7; F15's flag test | none | 0x29, 0x91, 0x95 | – | argument: a player slot (0x91) | – | – |
-| C9 | `chswitch_entrypoint_6` | r/w state, bit 20, ids bits 8..0, target_pitch (word), target_yaw, timer | `is_stopped`, 4c `player_with_transformation` (`_plsu_entrypoint_1`), `step_timer`, `step_timer_or_expire`, sound list, `play_animation`, `set_active`, `set_input_frozen_of`, set/clear flag, `send_message(self, 7 / 8)` | after each send; the stores of bit 20 and `deactivates` come before | target_yaw 0.375, timer 0.15 | – | – | target_pitch's bits are the transformation (T26 `word_of`) | – |
+| C9 | `chswitch_entrypoint_6` | r/w state, bit 20, ids bits 8..0, target_pitch (word), target_yaw, timer | `is_stopped`, 4c `PartyWorld::slot_of_transformation` (`_plsu_entrypoint_1`), `step_timer`, `step_timer_or_expire`, sound list, `play_animation`, `set_active`, `set_input_frozen_of`, set/clear flag, `send_message(self, 7 / 8)` | after each send; the stores of bit 20 and `deactivates` come before | target_yaw 0.375, timer 0.15 | – | – | target_pitch's bits are the transformation (T26 `word_of`) | – |
 | C10 | `chswitch_entrypoint_7` | w flag, target_yaw, presser mask (-1: all), target_pitch word 0, deactivates 0 | `progress_flag`, `play_animation(3 or 1)`, `align_to_floor` | none | 0.375 / 0 | – | members' literal flags; the dino switches' ROM rows (U3) | – | – |
 | C11 | `chswitch_entrypoint_8` | w word 5 as the presser mask | – | none | – | – | literal masks (1, 2, 0x200, 0x400, 0x201, 0x601), a variant choice, U3's ROM rows: any mask | – | – |
 | C12 | `chswitch_entrypoint_9` | w deactivates 1 | – | none | – | – | – | stored as the word 1 | – |
-| C13 | `func_80800694` (0x95) | r flag, deactivates, ids bits 8..0; w active, bit 20, ids bits, target_pitch | 4c `nearest_player` (`_plsu_entrypoint_0`), `transformation_of`, `play_animation(3)` | none | – | – | – | the nearest player's position is not used | the out position |
-| C14 | `chswitch_entrypoint_10` | r state, presser mask, flag 0x9D4; w target_pitch, timer, target_yaw, ids bits 8..0 | C13, C17; `floor_flags`, `has_transformation_in`, `main_player`, `slot_in_use`, `is_stable`, `standing_on`, `call_to_actor`, sound list, `play_animation(2)`, `set_active`, `set_input_frozen_of` | none | 0x29, 0x32, 0x91, 0x95; the floor bit 27 (hidden floor); slots 0..7 | – | argument: a player slot | – | – |
+| C13 | `func_80800694` (0x95) | r flag, deactivates, ids bits 8..0; w active, bit 20, ids bits, target_pitch | 4c `PartyWorld::nearest_player` (`_plsu_entrypoint_0`), `transformation_of`, `play_animation(3)` | none | – | – | – | the nearest player's position is not used | the out position |
+| C14 | `chswitch_entrypoint_10` | r state, presser mask, flag 0x9D4; w target_pitch, timer, target_yaw, ids bits 8..0 | C13, C17; `PartyWorld::floor_flags_of`, `has_transformation_in`, `main_player`, `PlayerWorld::is_present` (`func_800F6438`), `is_stable`, `standing_on`, `call_to_actor` (main: only the free function `state_machine::requests::call_to_actor`, no world method; plan check 5a-2 missing item), sound list, `play_animation(2)`, `set_active`, `set_input_frozen_of` | none | 0x29, 0x32, 0x91, 0x95; the floor bit 27 (hidden floor); slots 0..7 | – | argument: a player slot | – | – |
 | C15 | `func_8080093C` (0x29) | r lifecycle bit 17, flag; w bit 20, ids bits | 4b `querier` (mode 1), `run_first_update`, `play_animation(3)`, `pose_vertices_now` | none | mode 1 | – | – | the querier's pair (4b F12, O6) | – |
 | C16 | `chswitch_entrypoint_11` | r state, flag, word 5 as reset flag | set/clear flags, sound list, `play_animation`, `set_input_frozen_of`, `send_message(self, 7 / 8)` | after the sends | – | – | the one member (U-5a-1 arch grill switch) has a zeroed block | – | state 2 falls into state 1's return [D] |
 | C17 | `chswitch_entrypoint_12` | w flag, word 5 as reset flag | `progress_flag`, `clear_progress_flag`, `play_animation`, `align_to_floor` | none | -1: no reset flag | – | no caller in the game | – | – |
-| C18 | `chswitch_entrypoint_13` | r/w state, bit 20, timer, active | `frame_delta`, sound list, `play_animation`, `has_passed(0.5)`, `set_animation_timer(0.5)`, `is_busy(main)`, flag set/clear, `send_message(self, 7 / 8)` | after the sends | 0.5 | – | – | – | – |
-| C19 | `chswitch_entrypoint_14` | w flag, bit 20, active | `progress_flag`, `play_animation`, `set_animation_timer(0.5)` | none | – | – | members' literal flags | – | – |
+| C18 | `chswitch_entrypoint_13` | r/w state, bit 20, timer, active | bt_core time `delta`, sound list, `play_animation`, `has_passed(0.5)`, `animation::playback::set_timer(0.5)` (`func_80101EE4`), `is_busy(main)`, flag set/clear, `send_message(self, 7 / 8)` | after the sends | 0.5 | – | – | – | – |
+| C19 | `chswitch_entrypoint_14` | w flag, bit 20, active | `progress_flag`, `play_animation`, `animation::playback::set_timer(0.5)` | none | – | – | members' literal flags | – | – |
 
 ## 3. State
 
@@ -90,26 +94,29 @@ merged helpers.
   (T26 `word_of`, Q-5-4): view `presser_transformation`; `target_yaw`
   (+0x54) the hold timer: view `hold_timer`; `timer` (+0x58, T25) the
   release timer of the flag switch and the cooldown of the toggles;
-  lifecycle bit 20 (`kind_latch`, P3-19) view `pressed`; ids bits 8..0
-  (P3-19 neutral accessor) view `stood_on` (set by `PLAYER_ON` from flag
+  lifecycle bit 20 (`LifecycleFlags::kind_latch`, PS-1's neutral accessor;
+  main's `ambient_alternate` becomes the ambient kinds' private view; the
+  behaviour and presentation words' own `kind_latch` is their bit 18;
+  provisional, D-W5-8) view `pressed`; ids bits 8..0
+  (P3-19 neutral accessor; not on main, `ActorIds` names only bits 31..21:
+  plan check 5a-2 missing item) view `stood_on` (set by `STOOD_ON_TALK` from flag
   0x9D4 and by the activation, cleared at the end of every update);
   lifecycle bit 17 (`pending_delete`) read by C15.
 
 ## 4. Types
 
-- **T2 `SwitchWorld`** [fixed]: the bundle (K3) `ActorWorld + LocalsWorld +
-  ProgressWorld + PlayerWorld + EngineWorld` and the 4c, kit and sound
-  calls (`PlayerQueries`, `KitWorld`, `ContentCalls` in the scratch crate's
-  stand-ins), blanket implementation; 5a-1's stand-in bundle grows by the
-  last three.
-- **T3** the presser mask's constant `TransformationMask::ALL` (-1) is 4c's
-  if it has one, else this module's `ANY_PRESSER`.
+- **T2 `SwitchWorld`** [fixed]: the bundle (K3) of main's traits `ActorWorld +
+  ProgressWorld + PlayerWorld + PartyWorld + StateMachineWorld +
+  EngineWorld + SoundWorld + CollisionWorld` plus K0's block accessors
+  (the scratch stand-ins `LocalsWorld`, `PlayerQueries`, `KitWorld`,
+  `ContentCalls` do not exist on main; kit calls are free functions), blanket implementation. Not on main and added with K0c (K0 scope sheet): `SoundWorld::play_sound_list` (the sound list, `_gcaudiolist_entrypoint_0`; main has `bt_audio::sfx::sound_list::play` only), `CollisionWorld::querier` (C15; main has the free function `subsystems::collision::querier`), `FrameworkWorld::run_first_update` (C15; main has `manager::run_first_update`), the 4c method `call_to_actor` and the neutral accessor of ids bits 8..0.
+- **T3** the presser mask's constant is this module's `ANY_PRESSER` (-1):
+  main's `TransformationMask` has no `ALL` constant.
 - Messages (P1-01, P1-03): 0x07 and 0x08 carry several meanings, so
   `SWITCH_PRESSED` (7) and `SWITCH_RELEASED` (8) are **module constants**
   `interactables::switch::messages::{SWITCH_PRESSED, SWITCH_RELEASED}`
   (every member imports them; 5a-1's doors have their own
-  `door::messages::{OPEN, CLOSE}` for the same numbers); `PLAYER_ON`
-  (0x91, one meaning) goes into stage F's `Message`; used: `PLAYER_NOTICE`
+  `door::messages::{OPEN, CLOSE}` for the same numbers); `Message::STOOD_ON_TALK` (0x91, one meaning; on main, plan check 5a-2: formerly PLAYER_ON); used: `PLAYER_NOTICE`
   (0x32, 4a group 3's name, Q-g3-21; the switch takes it as a press),
   `RESOURCES_ACQUIRED` (0x29), `ACTIVATED` (0x95).
 - Flag constant: `GameFlag::SWITCHES_ACCEPT_PLAYERS` (0x9D4) [preferred; the
@@ -119,7 +126,7 @@ merged helpers.
   `deactivates_when_pressed: bool`, `target: ActorId`, `on_pressed:
   Message` (sent to `target` with argument 0 on `SWITCH_PRESSED`),
   `on_released: Option<Message>` (on `SWITCH_RELEASED`), `shot:
-  Option<NodeShot>` (`start_node_camera(own marker, none, shot, flags)`
+  Option<NodeShot>` (`CameraWorld::main_enter_pod_with_node_camera(own marker, none, shot, flags)`
   after the send), `library_on_press: bool` (P1-16: true for this unit's
   members; false for 5a-1's slab switch, 5d-4's HFP bridge switch and
   5d-1's trash compactor switch, whose press arm replies 1 without the
@@ -195,7 +202,7 @@ functions (Q-5-6 (a)), each with its `HandlersRef` constant in
   clear, hold timer 0.375; standing on it resets the release timer to
   0.15; 4 stopped → inactive, animation 1, flag cleared, target_pitch word
   0, message 8. At the end the ids bits 8..0 are cleared.
-- **F16** `PLAYER_ON`: the floor's hidden bit, the 0x9D4 flag into ids bits
+- **F16** `STOOD_ON_TALK`: the floor's hidden bit, the 0x9D4 flag into ids bits
   8..0, the transformation into target_pitch; with state 1, an allowed
   transformation and flag 0x9D4 and the argument the main player: when no
   other present, stable player stands on this actor's marker (slots 0..7),
@@ -217,7 +224,7 @@ N: `Switch`, `presser`, `pressers` (view), `reset_flag` (view),
 ## 9. For spec and adapter
 
 - **Oracle trials**: a member with a zeroed block on `update_released_by_flag`
-  (flag 0, reset flag 0); `bind_flag` then `PLAYER_ON` from the main player
+  (flag 0, reset flag 0); `bind_flag` then `STOOD_ON_TALK` from the main player
   then 0.375 s of updates (message 7 order: flag set before the send);
   `PRESS` with a transformation outside the mask; F20 across the 0.5 s mark.
 - **Adapter**: block words 4..7 ↔ `Switch` (presser as the word, word 5 as
@@ -374,3 +381,14 @@ against the ROM (R-1.9).
     (about 4.5 MB) is unused and can be deleted by the coordinator.
   - The task message asked for `REPORT.md`; the tools refuse a separate
     report file (as the common part says), so the report is this section.
+
+## Decision round 5a (2026-12-19, provisional)
+
+Decided provisionally by the coordinator (the author's rule of 2026-12-19); rows in `claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`. Where this section and the text above differ, this section holds.
+
+- **Order (D-W5-33).** Before this unit: K0c (it ports 7 of the 21 functions).
+- **K0c's demand, changed (D-W5-9, D-W5-19).** The ids bits 8..0 accessor `ActorIds::kind_value` comes with PS-1 and the sound list `SoundWorld::play_sound_list` with PS-2; K0c keeps `CollisionWorld::querier`, `FrameworkWorld::run_first_update`, `call_to_actor`, `SWITCHES_ACCEPT_PLAYERS`, `switch::messages`, `LinkedSwitch`.
+- **0x91 (D-W5-5, D-W5-11).** `STOOD_ON_TALK` stays; PS-1 corrects its doc to the sender's behaviour (sent every frame to the actor a stable player stands on; argument the slot).
+- **Flag names (D-W5-8, D-W5-9).** PS-1 (a pre-step before the group units) adds the neutral accessors by storage: lifecycle bit 20 `LifecycleFlags::kind_latch`, bit 19 `kind_latch_2` (main's `ambient_alternate` and `loop_volume_raised` become the effects kinds' private views), bit 24 `lifecycle_bit_24`, bits 28..27 the setter `set_controller`; ids bits 8..0 `ActorIds::kind_value` (no longer K0c's); presentation bits 23..20 `PresentationFlags::kind_index`, bit 2 `presentation_bit_2`; behaviour bit 29 `BehaviourFlags::kind_behaviour_bit_29`; the marker word +0x28 bits 12 and 13 `marker_bit_12`, `marker_bit_13`; the marker +0x18 bits 20..17 `contact_kind` (each with its setter). Where this plan calls one of them "not on main", "missing", "W-3" or "K0c adds it", PS-1 holds; each kind wraps the accessor in its private view by meaning. Bits main names after a framework decider keep main's name (territory 17 `cutscene_only`, behaviour 30 `talk_latched`, lifecycle 16 `visible`); the kind's view wraps them.
+- **Message 0x0B (D-W5-10).** `Message::SHOT_END`, added by PS-1 (with `pod.rs`'s literal and `heal.rs`'s local `CANCEL` pointed at it). Where this plan says it is not in the catalogue, PS-1 holds.
+- **Shared up-calls (D-W5-19).** PS-2 adds to the owner traits, with the stubs of every implementor: `SoundWorld::{set_default_sound, set_default_volume, set_default_pitch, play_sound_list, play_sound_with_pitch_and_volume, play_packed_sound, play_packed_positional_sound, play_sound_script, play_positional_sound_muffled, play_positional_sound_muffled_underwater, set_source_position, set_source_audible_range, stop_source}`, `ModelRenderWorld::{set_extra_scale, set_fade_color}`, `ViewWorld::{current_view_rotation, current_view_sees_sphere}`, `SessionWorld::unlock_frontend_entry`, and 5d-1's `tannoy::announce` with `TannoyWorld` (D-W5-20). Where this plan calls one of them missing, plans an R-up for it in this unit, or names it as if it were on main, PS-2 holds and this unit uses PS-2's name.

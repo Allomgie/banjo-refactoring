@@ -1,5 +1,9 @@
 # Plan: `collectibles::jinjo`, `jinjo::family_cutscene` (from `ch/jinjo.c`, `ch/jinjovillagecamera1.c`; decomp `3b88d22`)
 
+> **Decision round 5a (2026-12-19, provisional):** the decisions in the
+> section "Decision round 5a" at the end of this plan override its text
+> where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
+
 The group's progress note and group-wide questions are in `collectibles.md`.
 
 ## 1. Summary
@@ -27,7 +31,7 @@ The group's progress note and group-wide questions are in `collectibles.md`.
 | C12 | `func_80800FC4_chjinjo` | – | `start_dialog(the family's line, 0x44, …, C2)` | none | – | – |
 | C13 | `func_8080102C_chjinjo` | r/w +0x74 bit 30 | pending → C5(`jinjo_family`, value), clear; 1 / 0 | none | – | K&R |
 | C14 | `func_80801098_chjinjo` | w bits 19, 30, local word 4 (the toucher) | `jinjo_family`; complete = `jinjos_found == jinjo_count`; `collected_count(JINJOS) == 1` → `store_flag_value(0x6D0, family, 4)`; else complete: pending; `!progress_flag(0x43D)` → bit 19, `request_player_cutscene(toucher, 2)`; else C12 | none | – | returns the pending bit |
-| C15 | `chjinjo_entrypoint_5`, `_6`; `chjinjovillagecamera1_entrypoint_0` | – | – | – | – | unit tests |
+| C15 | `chjinjo_entrypoint_5`, `chjinjo_entrypoint_6`; `chjinjovillagecamera1_entrypoint_0` | – | – | – | – | unit tests |
 | C16 | `func_80800000_chjinjovillagecamera1` (dialog reply) | w state, `timer` | 0x1522: `end_cutscene` (`glcutDll_17`); 0x1523, 0x1524, 0x1565: `start_animation(2)`, timer 1.5 | none | – | – |
 | C17 | `func_80800078_chjinjovillagecamera1` (message hook) | – | 0xB: `flag_value(0x6D0, 4)`; the village: `cutscene_to_map(map_of_family, current cutscene, 0x84)`; else the argument is the family's row (all rows 0 [A]) → `set_progress_flag(0x39E)`; reply 3. 0x49: `cutscene_step_reached(0x84)` false → 0; village: `start_shot(marker, row, 0x810)`; else `start_shot(…, 0x2830)`, first visit (`replace_progress_flag(0x43C, 1)` clear): complete → `set_progress_flag(0x43D)`, `say(0x1524)`, else `say(0x1522)`; else first thanks (0x43D): `say(0x1565 for family 0, else 0x1523)`. 0x2E: C16 with the halves of the argument | none | – | the dialog replies' ids |
 | C18 | `func_808002BC_chjinjovillagecamera1` | – | the current family: `set_map_part(9, 0)`, `set_map_part(row, 1)` | none | – | K&R, no argument |
@@ -66,10 +70,15 @@ families come as numbers from the registry (O2 newtype would differ from
 | F8 | C2, C11 to C14 | `character(world, actor) -> i16`, `idle_sound`, `wave_sound`, `turn_sound`, `family_dialog`, `award_if_pending(world, actor, silent) -> bool`, `after_collect(world, actor, toucher) -> bool` | ported |
 | F9 | camera C16 to C20, getter | `family_cutscene::entry`, `_info`, hooks `first_update`, `update`, `on_message`; `on_dialog_reply`, `show_family_house` | ported |
 
-`JinjoWorld`: the K3 bundle (`ActorWorld + LocalsWorld + ContentWorld +
+`JinjoWorld`: the K3 bundle (`ActorWorld + ContentWorld +
 CollectiblesWorld + ProgressWorld + CutsceneWorld + DialogWorld +
-MusicWorld + UiWorld + PlayerWorld + ParticleWorld + KitAudioWorld +
-ManagerWorld`).
+MusicWorld + UiWorld + PlayerWorld + ParticleWorld + SoundWorld +
+AnimationWorld + ManagerWorld + EngineWorld`). Plan check 2026-12-19 (main at `bc2b2fe`): `LocalsWorld` dropped (K0's
+free accessors `local`, `local_mut`, `block`, `block_mut` in
+`actors::framework::local`, bounded by `ActorWorld`); `KitAudioWorld` → `SoundWorld + AnimationWorld` (the bounds of
+`kit::audio::play_one_shot` and `play_one_shot_at`); `EngineWorld` added
+(random, frame time).
+`ContentWorld` is K0's (5-0 T4).
 
 ## 6. The cut
 
@@ -87,7 +96,8 @@ condition).
 N1 messages: 0x29 and 0x2A are 4a's `RESOURCES_ACQUIRED` and
 `RESOURCES_RELEASED` (the expression starts and ends with the model);
 demand on `impl Message`: 0x7E `JINJO_APPEAR` (0x95 is 4a's
-`ACTIVATED`, on which the Jinjo sets its text); 0x0B `SHOT_END`, 0x49
+`ACTIVATED`, on which the Jinjo sets its text); 0x0B `SHOT_END` (global, P1-03; not in main's catalogue yet:
+a missing item, §13), 0x49
 4a group 2's `MAP_LOADED` (P1-02), 0x2E `DIALOG_ENDED`. N2
 `award_family_jiggy`.
 
@@ -116,3 +126,36 @@ The brief's §10 list, ticked for this unit with what was not checked: `collecti
 
 Unit tests: C6 and C7 over the nine maps and -1; C14 with 1, some and all
 found. Fuzz: the update's states 1..9 and the animation marks.
+
+## 13. Main at `bc2b2fe` (plan check 2026-12-19)
+
+The group's table of callee names and main's items is `collectibles.md`
+§13; main's names hold. This unit's own points:
+
+- 0x0B `SHOT_END`: not in main's catalogue (main's camera pod tests
+  `Message(11)` as a literal in `subsystems::camera::pod`): the jinjo's
+  unit adds `Message::SHOT_END` (record M-2). 0x7E `JINJO_APPEAR` is new
+  (this unit adds it). 0x29, 0x2A, 0x95, 0x49, 0x2E, 0x1F: main's
+  `RESOURCES_ACQUIRED`, `RESOURCES_RELEASED`, `ACTIVATED`, `MAP_LOADED`,
+  `DIALOG_ENDED`, `PRE_DRAW`.
+- The cutscene calls by original: `_glcutDll_entrypoint_6` →
+  `CutsceneWorld::start_cutscene`, `_17` → `end_cutscene`, `_19` →
+  `cutscene_runs` (the plan's `cutscene_step_reached`), `_24` →
+  `start_cutscene_keeping_music` (the plan's `cutscene_to_map`), `_9` →
+  the director's `return_map`; `_capod_entrypoint_13` →
+  `CameraWorld::main_enter_pod_with_node_camera`; `subaddiedialog_11` →
+  `TalkWorld::say` / `kit::talk::start_dialog`; the loop sound
+  `kit::audio::update_loop_sound`, `stop_loop_sound`; `func_80101180` →
+  `framework::messages::send_to_actor_id`.
+- F13 of `collectibles.md`: `jinjos_total` (`D129C`) and `jinjos_found`
+  (`D1338`), main's `FixupServices` names.
+
+## Decision round 5a (2026-12-19, provisional)
+
+Decided provisionally by the coordinator (the author's rule of 2026-12-19); rows in `claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`. Where this section and the text above differ, this section holds.
+
+- **Order (D-W5-33).** Before this unit: K0a, `collectibles`, PS-1.
+- **M-2 (D-W5-10).** `Message::SHOT_END` comes with PS-1.
+- **Flag names (D-W5-8, D-W5-9).** PS-1 (a pre-step before the group units) adds the neutral accessors by storage: lifecycle bit 20 `LifecycleFlags::kind_latch`, bit 19 `kind_latch_2` (main's `ambient_alternate` and `loop_volume_raised` become the effects kinds' private views), bit 24 `lifecycle_bit_24`, bits 28..27 the setter `set_controller`; ids bits 8..0 `ActorIds::kind_value` (no longer K0c's); presentation bits 23..20 `PresentationFlags::kind_index`, bit 2 `presentation_bit_2`; behaviour bit 29 `BehaviourFlags::kind_behaviour_bit_29`; the marker word +0x28 bits 12 and 13 `marker_bit_12`, `marker_bit_13`; the marker +0x18 bits 20..17 `contact_kind` (each with its setter). Where this plan calls one of them "not on main", "missing", "W-3" or "K0c adds it", PS-1 holds; each kind wraps the accessor in its private view by meaning. Bits main names after a framework decider keep main's name (territory 17 `cutscene_only`, behaviour 30 `talk_latched`, lifecycle 16 `visible`); the kind's view wraps them.
+- **Message 0x0B (D-W5-10).** `Message::SHOT_END`, added by PS-1 (with `pod.rs`'s literal and `heal.rs`'s local `CANCEL` pointed at it). Where this plan says it is not in the catalogue, PS-1 holds.
+- **Shared up-calls (D-W5-19).** PS-2 adds to the owner traits, with the stubs of every implementor: `SoundWorld::{set_default_sound, set_default_volume, set_default_pitch, play_sound_list, play_sound_with_pitch_and_volume, play_packed_sound, play_packed_positional_sound, play_sound_script, play_positional_sound_muffled, play_positional_sound_muffled_underwater, set_source_position, set_source_audible_range, stop_source}`, `ModelRenderWorld::{set_extra_scale, set_fade_color}`, `ViewWorld::{current_view_rotation, current_view_sees_sphere}`, `SessionWorld::unlock_frontend_entry`, and 5d-1's `tannoy::announce` with `TannoyWorld` (D-W5-20). Where this plan calls one of them missing, plans an R-up for it in this unit, or names it as if it were on main, PS-2 holds and this unit uses PS-2's name.

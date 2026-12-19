@@ -1,5 +1,9 @@
 # Plan: `interactables::world_entry_doors` with its leaves, and `interactables::cauldron_energy_bars` (from `ch/lagoon/entrygate.c`, `ch/mayaentrydoor.c`, `ch/witchy/entrygates.c`, `ch/factory/entrydoors.c`, `ch/lava/entrydoor.c`, `ch/mine/entrygrille.c`, `ch/terryteeth.c`, `ch/worlddoors.c`, `ch/cauldronenergybars.c`; decomp `dd255b2`)
 
+> **Decision round 5a (2026-12-19, provisional):** the decisions in the
+> section "Decision round 5a" at the end of this plan override its text
+> where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
+
 The group's progress note and the group-wide questions are in `door.md`.
 
 ## 1. Summary
@@ -25,7 +29,7 @@ have small state machines of their own with typed local state.
 ## 2. Contract (ids C…)
 
 "L:" a call of the door library (run for real). `due(w)` is
-`world_opening_due` (`_sujiggy_entrypoint_20`), `cheat` is
+`entrance_may_open` (`_sujiggy_entrypoint_20`), `cheat` is
 `cheat_active(OPEN_ALL_WORLDS)`.
 
 | Id | Original | Reads / writes | Calls, in order | Stop points | Raw, wraps | Domain; adapter; not observable |
@@ -34,7 +38,7 @@ have small state machines of their own with typed local state.
 | C2 | `func_80800000_chlagoonentrygate` (first update) | – | C1; L: `make_yaw(literal, none, flag)`, L: `set_move_time(0)` | the builder's (a yaw outside the word range) | – | – |
 | C3 | `func_8080008C_chlagoonentrygate`, `func_808000B8_chwitchyentrygates` (update; the same statements) | r state, lifecycle bit 20; w it, `GateCreak::timer` | in `door::OPENING`: first time `play_packed(first creak)`, the bit, the timer; later `step_timer_or_expire(timer)` → `play_packed(second creak)`, the timer; always L: `update` | none | – | the timer's band at 0; states 0 to 8 |
 | C4 | `func_80800000_chwitchyentrygates` (first update) | r variant | C1; L: `make_yaw(± literal by variant, none, flag)`, L: `set_move_time(0)` | as C2 | – | one variant and any other |
-| C5 | `func_80800168_chwitchyentrygates`, `func_808000CC_chfactoryentrydoors` (message hooks; alike up to two models) | r variant, the marker's halfword +0x16 | `ACTIVATED`: `set_model(one of two, the halfword)`; always L: `on_message` | none | – | – |
+| C5 | `func_80800168_chwitchyentrygates`, `func_808000CC_chfactoryentrydoors` (message hooks; alike up to two models) | r variant, `Marker::animation` (+0x16) | `ACTIVATED`: `set_model(one of two, the halfword)`; always L: `on_message` | none | – | – |
 | C6 | `func_80800000_chfactoryentrydoors` (first update) | r variant | C1; L: `make_yaw`, L: `use_sound_preset`, L: `set_move_time(0)` | as C2 | – | – |
 | C7 | `func_80800000_chmayaentrydoor` (first update) | r scale | `!cutscene_runs(a)` then `due(world)` → `set_progress_flag`; `cheat` and `!cutscene_runs(b)` → `start_animation(door::OPEN)`, no flag; L: `make_sliding(0, quarter turn, scale × literal, DELETE_WHEN_OPEN, flag)`, L: `use_sound_preset`, L: `set_move_time(0)` | the builder's | – | N: the order of the first two tests differs from C1 (not F1) |
 | C8 | `func_8080014C_chfactoryentrydoors` (the lock's first update) | – | `progress_flag(opened)`, else `cheat`; if either: `!cutscene_runs` → `mark_for_deletion` | none | – | – |
@@ -42,17 +46,17 @@ have small state machines of their own with typed local state.
 | C10 | `func_808001F0_chfactoryentrydoors` (the lock's message hook) | w lifecycle bit 16, timer, `opening_time` | `OPEN`: `run_particle_script`, `play_script_at`, not visible, the timer, `set_active(true)`, `opening_time` = the argument as a float; reply 1. Else 0 | none | – | – |
 | C11 | `func_808000CC_chlavaentrydoor`, `func_808000C4_chmineentrygrille`, `func_80800000_chterryteeth` (first updates; alike up to three literals) | – | `due(world)` → `set_progress_flag(opened)`, `mark_for_deletion`, done; else `cheat` and `!cutscene_runs(opening)` → `mark_for_deletion` | none | – | – |
 | C12 | `func_80800000_chlavaentrydoor`, `func_80800000_chmineentrygrille`, `func_8080006C_chterryteeth` (message hooks) | r position, scale, the reply register's pointer | `OPEN`: `explode(actor, Some(position), options)` (4d L5's F15, P2-167; the literal is the options word) (GGM: then `set_progress_flag`); `EXPLODED` (4d L5's, the exploder's report; APPLY_ROUND2 D2): the exploder is the actor of the marker the reply register names: `set_exploder_impact_sound`, `set_exploder_dust` (4d L5's F21 names of entry points 13 and 15, P2-167), `run_particle_script`, `play_script_at` (HFP, TDL: then `set_progress_flag`); reply 1. Else 0 | none | – | A: the reply register with the exploder's marker (stage F's `ReplyRef`); the exploder as an actor of the case |
-| C13 | `func_80800000_chworlddoors` (the trail) | r `end`, pitch, yaw | `add_assign_direction`, `emit_particles(end, point, …, trail)` | none | – | – |
-| C14 | `func_80800068_chworlddoors` | r the world (presentation bits 23..20); w `start`, `end`, roll, pitch, yaw, `target_yaw`, `target_pitch` | `world_entrance_prop`; `props_with_id(first id, 2)`, per prop `prop_variant`, on a match `prop_position`, `prop_scale`, `prop_yaw`; the same for the second id; `pitch_and_yaw_between_points`, `set_direction_from_angles`, `add_assign` | none (whole numbers to floats) | – | [D] without a matching first prop the shot it answers is undefined: 0 (Q-5a1-13); props: a callback of the stubs |
+| C13 | `func_80800000_chworlddoors` (the trail) | r `end`, pitch, yaw | `add_assign_direction`, `ParticleWorld::create_from_script(end, point, …, trail)` | none | – | – |
+| C14 | `func_80800068_chworlddoors` | r the world (presentation bits 23..20); w `start`, `end`, roll, pitch, yaw, `target_yaw`, `target_pitch` | `world_entrance_prop`; `props_with_id(first id, 2)`, per prop `NodeProp::radius` (`_gspropctrl_entrypoint_8`: the door reads it as the prop's variant), on a match `prop_position`, `NodeParameter::low` (scale), `NodeParameter::high` (yaw); the same for the second id; `pitch_and_yaw_between_points`, `set_direction_from_angles`, `add_assign` | none (whole numbers to floats) | – | [D] without a matching first prop the shot it answers is undefined: 0 (Q-5a1-13); props: a callback of the stubs |
 | C15 | `func_80800214_chworlddoors` (enter a state) | w timer, position, `hum`, `shake_word`, state | §7's table; last `start_animation(state)` | **`DOOR_OPENS`: the conversion of `target_pitch` for the send, before the timer's store** | – | states 1 to 6 from the callers; others: only `start_animation` |
 | C16 | `func_80800388_chworlddoors` (update) | r/w timer, position, scale, `hum`, `shake_word` | §7 | **`APPROACH`: the conversion of the volume (a progress far outside 0 to 1), after the shake's stores** | the volume's truncation | states 0 to 63; the progress around its lower clamp |
-| C17 | `func_808006A8_chworlddoors` (message hook) | w the world, state | `MAP_LOADED` with an argument in the ten worlds' range: the world, `set_target_class(0)`, C15(`APPROACH`), reply 1; outside: `mark_for_deletion`, 0. `SHOT_END`: in `APPROACH` C15(`FLIGHT`); reply 3. Else 0 | none | the world is the low four bits of the difference | the argument at both ends of the range and beside them |
+| C17 | `func_808006A8_chworlddoors` (message hook) | w the world, state | `MAP_LOADED` with an argument in the ten worlds' range: the world, `set_draw_layer(0)`, C15(`APPROACH`), reply 1; outside: `mark_for_deletion`, 0. `SHOT_END`: in `APPROACH` C15(`FLIGHT`); reply 3. Else 0 | none | the world is the low four bits of the difference | the argument at both ends of the range and beside them |
 | C18 | `func_80800750_chworlddoors` (remove hook) | r `shake_word`, the loop source | word ≠ 0: `stop_shake(word − 1)`; a loop source: `stop_loop_sound` | none | the word minus one, wrapping | [D] declared with a result |
 | C19 | `func_80800798_chworlddoors` (draw) | r/w position (moved for the draw, restored) | `add_assign_direction(position, pitch, yaw, scaled_model_radius)`; `SHRINK`: two remaps, `set_render_mode`, the model's draw at `end`, the standard draw, the flash's tint; `FLIGHT`: the standard draw; `FLASH`: the tint | **the conversions of the two alphas** (unreachable inside the remaps' ranges) | – | O8: the standard draw reads the moved position from the actor |
 | C20 | `func_80800000_chcauldronenergybars` (first update) | r variant | by variant three literals; `due(world)` → `set_progress_flag`; `progress_flag` → `mark_for_deletion`, done; `cheat` and `!cutscene_runs` → `mark_for_deletion` | none | – | – |
 | C21 | `func_808000B8_chcauldronenergybars` (update) | r/w `shock_cooldown`, timer; w alpha | `BARS_IDLE`: `step_timer(shock_cooldown)` → `set_collidable` (on); `update_loop_sound`. `BARS_FADING`: `step_timer_or_expire(timer)` → `mark_for_deletion`; `update_loop_sound`; `set_loop_pitch(remap)`; alpha = remap | **the alpha's conversion, after the calls** (a `fade_time` that makes the remap leave 0 to 255 cannot occur: the remap clamps) | the alpha's low byte | a `fade_time` of 0 |
-| C22 | `func_808001C4_chcauldronenergybars` (message hook) | w `fade_time`, timer, `shock_cooldown`, state | `OPEN`: both times = the argument as a float, `start_animation(BARS_FADING)`, the kit's `clear_activity_radius(true)`, `set_collidable` (off), `set_progress_flag(by variant)`; reply 1. `STRUCK`: `marker_bounds(the argument's marker)`, `shock_at(actor, its point)`, the cooldown, `set_collidable` (off); reply 1. Else 0 | none | – | A: the argument as a marker (Q-g3-12's conversion) |
-| C23 | the ten getters (`chlagoonentrygate_entrypoint_0`, `chmayaentrydoor_entrypoint_0`, `chwitchyentrygates_entrypoint_0`, `chfactoryentrydoors_entrypoint_0`, `_1`, `chlavaentrydoor_entrypoint_0`, `chmineentrygrille_entrypoint_0`, `chterryteeth_entrypoint_0`, `chworlddoors_entrypoint_0`, `chcauldronenergybars_entrypoint_0`) | – | – | – | – | unit tests |
+| C22 | `func_808001C4_chcauldronenergybars` (message hook) | w `fade_time`, timer, `shock_cooldown`, state | `OPEN`: both times = the argument as a float, `start_animation(BARS_FADING)`, the kit's `reset_activity_radius(true)`, `set_collidable` (off), `set_progress_flag(by variant)`; reply 1. `STRUCK`: `markers::bounds(the argument's marker)`, `electric_zap(actor, its point)`, the cooldown, `set_collidable` (off); reply 1. Else 0 | none | – | A: the argument as a marker (Q-g3-12's conversion) |
+| C23 | the ten getters (`chlagoonentrygate_entrypoint_0`, `chmayaentrydoor_entrypoint_0`, `chwitchyentrygates_entrypoint_0`, `chfactoryentrydoors_entrypoint_0`, `chfactoryentrydoors_entrypoint_1`, `chlavaentrydoor_entrypoint_0`, `chmineentrygrille_entrypoint_0`, `chterryteeth_entrypoint_0`, `chworlddoors_entrypoint_0`, `chcauldronenergybars_entrypoint_0`) | – | – | – | – | unit tests |
 
 (Ten kinds: `ch/factory/entrydoors.c` has two descriptors, the other
 eight TUs one each; Witchyworld's and Grunty Industries' one door
@@ -81,7 +85,7 @@ is not set). **O8:** C19 (above).
 Compiled in `workers/p5/g5a1/src/world_entry_doors.rs` (T1 to T15 there).
 
 - **T1 to T3** the bundles `EntryGateWorld` (= `DoorWorld +
-  WorldUnlocksWorld + CheatWorld`), `EntryBarrierWorld`,
+  WorldUnlockServices + CheatWorld`), `EntryBarrierWorld`,
   `WorldOpeningWorld`.
 - **T4** `OPEN_ALL_WORLDS: Cheat` (beside 4b's `Cheat`).
 - **T5 `GateParams { world: u8, opened: GameFlag, opening_cutscene: i32 }`**
@@ -145,17 +149,21 @@ barriers: no update, their two hooks; the lock, the bars: three hooks;
 the sequence: update, draw, remove hook, message hook, no first update,
 the standard handlers' getter.
 
-**Demand (the owner names):** 4d `world_unlocks`: `_sujiggy_entrypoint_20`,
-`_22`, `_23` (a world's number in; "the opening is due", the entrance's
-prop variant, the entrance's actor id out). 4d `effects::exploder`:
+**Demand (the owner names):** 4d `world_unlocks` (on main):
+`entrance_may_open(world, WorldIndex) -> bool` (`_sujiggy_entrypoint_20`,
+bound `WorldUnlockServices`), and the world table's row fields
+`door_style` and `door_target` (`_sujiggy_entrypoint_22`, `_23`: the
+entrance's prop variant and actor id; `WorldUnlockServices::world_table()`). 4d `effects::exploder`:
 entry points 3, 13, 15 (L5's `explode`, `set_exploder_impact_sound`,
-`set_exploder_dust`; P2-167). `CameraWorld`: `_capod_entrypoint_18` (a float
-of the running node camera, clamped from below by the caller),
+`set_exploder_dust`; P2-167). `_capod_entrypoint_18` (a float
+of the running node camera, clamped from below by the caller; on main
+only the free function `pod::main_node_camera_progress<W: PodWorld>`,
+missing as a `CameraWorld` method),
 `func_800E15CC`, `func_800E13F0`, `func_800E1720`. 4a group 2 / 4d:
 `_gccubesearch_entrypoint_9` and the four prop readers
 (`_gspropctrl_entrypoint_8`, `_11`, `_12`, `_13`). The kit:
-`clear_activity_radius` (`subaddieDll_entrypoint_4`, P2-25), `update_source`, `stop_source`,
-`set_loop_pitch`, `marker_bounds`, `set_collidable`, `set_target_class`
+`reset_activity_radius` (`subaddieDll_entrypoint_4`, P2-25), `update_source`, `stop_source`,
+`set_loop_pitch`, `markers::bounds`, `set_collidable`, `set_draw_layer`
 as 4a names them. `bt_render`: the model's draw, the render mode, the
 tint (R-lower).
 
@@ -173,7 +181,7 @@ and the rest are below the limit.
   with its own marker as the target, timer 0. `FLIGHT`: `hum` none, the
   timer. `SHRINK`: the timer, `hum` none, one packed sound. `FLASH`:
   `stop_shake(shake_to_stop)` **without a test for "none"**,
-  `stop_loop_sound`, the timer, `set_target_class`. `DOOR_OPENS`: the
+  `stop_loop_sound`, the timer, `set_draw_layer`. `DOOR_OPENS`: the
   send to the entrance's actor with `target_pitch` as a whole number,
   the timer = `target_pitch`. `AFTERMATH`: for world 0 a new shake whose
   handle is stored as it is, and the rumble; the timer = `target_yaw`.
@@ -204,7 +212,7 @@ and the rest are below the limit.
 ## 9. For the specification and the adapter
 
 - **Gates:** the door's block by the library's model; `GateCreak` ↔ the
-  float at actor +0x34; stubs `world_opening_due`, `cheat_active`,
+  float at actor +0x34; stubs `entrance_may_open`, `cheat_active`,
   `cutscene_runs`, `progress_flag` as `"random_bool"`; `play_packed`
   compared with its word.
 - **Barriers:** one specification, run per entry; the reply register
@@ -213,7 +221,7 @@ and the rest are below the limit.
 - **The sequence:** `WorldOpening` ↔ the block's bytes as T11
   (`shake_word` over all words: 0, 1, a handle plus one, a handle);
   props as a list the stubs answer from (two ids, variants beside and
-  at the world's); `node_camera_progress` below, at and above its
+  at the world's); `main_node_camera_progress` below, at and above its
   clamp, and 1.0e6 for the stop; worlds 0 and 1 to 9; the argument of
   `MAP_LOADED` at the range's ends. The draw: display-list
   comparison in the three drawing states and one other.
@@ -274,3 +282,15 @@ and the rest are below the limit.
       for" (4d's reading decides the method's name); which of the two
       `set_collidable` originals switches on; the range of worlds the
       opening sequence is sent (ten by the code's test).
+
+## Decision round 5a (2026-12-19, provisional)
+
+Decided provisionally by the coordinator (the author's rule of 2026-12-19); rows in `claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`. Where this section and the text above differ, this section holds.
+
+- **Order (D-W5-33).** Before this unit: door, PS-1, PS-2.
+- **M3.** This unit adds `CameraWorld::main_node_camera_progress` (capod entry 18) beside the other `main_*` pod methods (R-up; the free function exists in `pod.rs`).
+- **M5 (D-W5-19).** The packed and script plays are PS-2's `play_packed_sound`, `play_packed_positional_sound`, `play_sound_script`.
+- **0x0B (D-W5-10).** `Message::SHOT_END`, from PS-1. The cheat constant and the other module constants stay this unit's.
+- **Flag names (D-W5-8, D-W5-9).** PS-1 (a pre-step before the group units) adds the neutral accessors by storage: lifecycle bit 20 `LifecycleFlags::kind_latch`, bit 19 `kind_latch_2` (main's `ambient_alternate` and `loop_volume_raised` become the effects kinds' private views), bit 24 `lifecycle_bit_24`, bits 28..27 the setter `set_controller`; ids bits 8..0 `ActorIds::kind_value` (no longer K0c's); presentation bits 23..20 `PresentationFlags::kind_index`, bit 2 `presentation_bit_2`; behaviour bit 29 `BehaviourFlags::kind_behaviour_bit_29`; the marker word +0x28 bits 12 and 13 `marker_bit_12`, `marker_bit_13`; the marker +0x18 bits 20..17 `contact_kind` (each with its setter). Where this plan calls one of them "not on main", "missing", "W-3" or "K0c adds it", PS-1 holds; each kind wraps the accessor in its private view by meaning. Bits main names after a framework decider keep main's name (territory 17 `cutscene_only`, behaviour 30 `talk_latched`, lifecycle 16 `visible`); the kind's view wraps them.
+- **Message 0x0B (D-W5-10).** `Message::SHOT_END`, added by PS-1 (with `pod.rs`'s literal and `heal.rs`'s local `CANCEL` pointed at it). Where this plan says it is not in the catalogue, PS-1 holds.
+- **Shared up-calls (D-W5-19).** PS-2 adds to the owner traits, with the stubs of every implementor: `SoundWorld::{set_default_sound, set_default_volume, set_default_pitch, play_sound_list, play_sound_with_pitch_and_volume, play_packed_sound, play_packed_positional_sound, play_sound_script, play_positional_sound_muffled, play_positional_sound_muffled_underwater, set_source_position, set_source_audible_range, stop_source}`, `ModelRenderWorld::{set_extra_scale, set_fade_color}`, `ViewWorld::{current_view_rotation, current_view_sees_sphere}`, `SessionWorld::unlock_frontend_entry`, and 5d-1's `tannoy::announce` with `TannoyWorld` (D-W5-20). Where this plan calls one of them missing, plans an R-up for it in this unit, or names it as if it were on main, PS-2 holds and this unit uses PS-2's name.

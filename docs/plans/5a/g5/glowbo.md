@@ -1,5 +1,9 @@
 # Plan: `collectibles::glowbo` (from `ch/glowbo.c`; decomp `3b88d22`)
 
+> **Decision round 5a (2026-12-19, provisional):** the decisions in the
+> section "Decision round 5a" at the end of this plan override its text
+> where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
+
 The group's progress note and group-wide questions are in `collectibles.md`.
 The collection's steps use the N-15 helper of `pickups.md` (D1).
 
@@ -9,7 +13,7 @@ The collection's steps use the N-15 helper of `pickups.md` (D1).
 |---|---|
 | the Glowbo (0x21B) | normal, or the Mega Glowbo when placed at scale 2. Wanders its route with a pulsing red light, flees the player near, twinkles; or circles in place when not on a route. On `TOUCHED`: sparkle; the Mega: a line, flag 0x56, item `MEGA_GLOWBOS`; the normal: first-time dialog, category 3, item `GLOWBOS`; a sound; it fades its light and is deleted |
 | the paid Glowbo (0x29F), the paid Mega Glowbo (0x523) | spawned by Humba and Mumbo when the player pays (the core maps them to `GLOWBOS` and `MEGA_GLOWBOS`): waits for its host's signal, flies in an arc to the host's point, sinks and fades, deleted |
-| the reward Glowbo (0x2A0) | hops out 400 away from the player in an arc, lands, sways, and fades when the player is away or an animation event comes; deleted by message 0x4D |
+| the reward Glowbo (0x2A0) | hops out 400 away from the player in an arc, lands, sways, and fades when the player is away or an animation event comes; deleted by message 0x4D (`Message::FELL_OUT`) |
 | entry points 4, 5, 6 | spawn the reward Glowbo at a fixed point (Humba's deferred call) or at the player; **`queue_glowbo_reward`** (ep 6) pushes the second as a deferred call: 12 caller TUs in wave 5 and 4d T2 (P2-169) |
 
 ## 2. Contract (ids C)
@@ -25,8 +29,8 @@ The collection's steps use the N-15 helper of `pickups.md` (D1).
 | C7 | `func_80800E28_chglowbo` (first update of 0x2A0) | w mega, scale, yaw, target, gravity, vertical speed | as C5's mega and scale; yaw := `player_yaw` (`func_80090010`) + `random_in(−110, 110)`; target := position + 400 along the yaw (`func_800EEB9C`, `func_800EF04C`); target.y := the player's y + 20; gravity −80; vertical speed 30; `play_sound_at(0.25, 0x4DE, 0.5, …)` | none | – | – |
 | C8 | `func_80800F64_chglowbo` (update of 0x2A0) | r/w as C7, `timer`, pitch | 8: C12; pitch += 18; above or rising → vertical speed += gravity × dt, `move_along_yaw(position, yaw, speed)`, y += vertical speed; landed → quick sound, y := target.y, speed 100, `normalize_degrees(pitch)`, timer 6, state 9. 9: pitch += (360 − pitch) × 0.1; `animation_events(actor, mask) & 0x24` (`func_8010B990`) → `kit::fade::fade_out`; `!player_present_within(position, 300)` (`func_8010CAC0`) → `fade_out` | none | – | – |
 | C9 | `func_80801118_chglowbo` (draw of 0x2A0) | – | `set_env_colour(0x80, 0x80, 0x80, kit::fade::alpha(actor))` (`func_800DF5D8`, `subaddiefade_0`), the standard draw | none | – | display list |
-| C10 | `func_8080115C_chglowbo` (message hook of 0x2A0) | – | 0x4D → `delete_by_marker`, 1; else 0 | none | – | – |
-| C11 | `chglowbo_entrypoint_0` … `_3` | – | – | – | – | unit tests (K2) |
+| C10 | `func_8080115C_chglowbo` (message hook of 0x2A0) | – | `Message::FELL_OUT` (0x4D) → `Framework::mark_marker_for_deletion` (`func_800FFA88`), 1; else 0 | none | – | – |
+| C11 | `chglowbo_entrypoint_0`, `chglowbo_entrypoint_1`, `chglowbo_entrypoint_2`, `chglowbo_entrypoint_3` | – | – | – | – | unit tests (K2) |
 | C12 | `func_80801258_chglowbo` (the arc's speed) | r position, target, vertical speed, gravity; w speed | count the steps of the arc from the position until below the target and not rising (vertical speed += gravity × dt each); speed := `distance(position, target)` / steps, 0 when no step | **the loop** ends while dt > 0 and gravity < 0 | – | O8: dt 0 with a rising start would not end [A: dt is never 0 in an update] |
 | C13 | `chglowbo_entrypoint_4` | – | `spawn(0x2A0, the fixed point row, random_in(0, 359))` (`func_80108474`) | none | the yaw to a whole number | Humba's deferred call (`humba.c`) |
 | C14 | `chglowbo_entrypoint_5` | – | `player_position_of(1)` (`func_8008FE94`), `spawn(0x2A0, it, random_in(0, 359) as whole)` | none | as C13 | – |
@@ -76,9 +80,15 @@ pub trait GlowboWorld {
 | F5 | C15 | `queue_reward<W: GlowboKindWorld>(world: &mut W)`; `GlowboWorld::queue_glowbo_reward(&mut self)` (fixed: 5-0, 4d T2) | ported |
 | F6 | – (NEW, P2-17) | `pub fn release_to_host<W: GlowboKindWorld>(world: &mut W, glowbo: ActorIndex, point: &Vec3)`: the host's writes of a paid Glowbo: `GlowboMotion::target` := point, the `released` bit (+0x74 bit 30) and `ends_at_host` (+0x64 bit 19), in the order of the hosts' C (Mumbo, Humba: 5c-1 D10) | NEW; fixed (P2-17) |
 
-`GlowboKindWorld`: K3 bundle (`ActorWorld + LocalsWorld + ContentWorld
-+ CollectWorld + ProgressWorld + PlayerWorld + LightingWorld +
-ParticleWorld + KitAudioWorld + DeferredWorld + SessionWorld + RngWorld`).
+`GlowboKindWorld`: K3 bundle (`ActorWorld + ContentWorld + CollectWorld +
+ProgressWorld + PlayerWorld + LightServices + ParticleWorld + SoundWorld +
+AnimationWorld + DeferredWorld + SessionWorld + EngineWorld`). Plan check 2026-12-19 (main at `bc2b2fe`): `LocalsWorld` dropped (K0's
+free accessors `local`, `local_mut`, `block`, `block_mut` in
+`actors::framework::local`, bounded by `ActorWorld`); `LightingWorld` → `LightServices` (`subsystems::effects::lights`, the point
+lights); `KitAudioWorld` → `SoundWorld + AnimationWorld` (the bounds of
+`kit::audio::play_one_shot` and `play_one_shot_at`); `RngWorld` →
+`EngineWorld` (`rng_mut`, `frame_time`).
+`ContentWorld` is K0's (5-0 T4).
 
 ## 6. The cut
 
@@ -92,8 +102,10 @@ paid kinds' two descriptors share hooks (as `pickups`).
 ## 8. Names (ids N)
 
 N1 `paid_glowbo`, `paid_mega_glowbo` (the core's item mapping names
-them), `reward_glowbo`. N2 message 0x4D: the module constant `glowbo::messages::DISMISS`
-(P1-03: not `Message::DISMISS`, which is 4d L9's 0x4F). N3 `queue_glowbo_reward` (5-0).
+them), `reward_glowbo`. N2 message 0x4D: main's catalogue constant `Message::FELL_OUT` (plan check
+2026-12-19; was the module constant `glowbo::messages::DISMISS`, P1-03:
+the catalogue has 0x4D, and its only senders are the fall step of
+`core2/1EE4270.c` and `ch/bounce`). N3 `queue_glowbo_reward` (5-0).
 
 ## 9. For the specification and the adapter
 
@@ -121,3 +133,28 @@ The brief's §10 list, ticked for this unit with what was not checked: `collecti
 
 Unit tests: C12 for targets above, level and below; C1 at the bounds;
 C4's two branches; C15 pushes one deferred call. Fuzz: C3's states.
+
+## 13. Main at `bc2b2fe` (plan check 2026-12-19)
+
+The group's table of callee names and main's items is `collectibles.md`
+§13; main's names hold. This unit's own points:
+
+- 0x4D is main's `Message::FELL_OUT` (N2, C10 corrected).
+- `GlowboWorld::queue_glowbo_reward`: main's callers already have their
+  own up-calls, `HealServices::queue_glowbo_reward()`
+  (`actors::transformations::mumbo::spells::heal`) and
+  `StatueServices::glowbo_appears()` (`_chglowbo_entrypoint_6`, the
+  Golden Goliath statue); bt_game's impls call `glowbo::queue_reward`.
+  Whether `GlowboWorld` is still needed: Q-PC5-4.
+- `kit::is_on_route` → `kit::util::assign_territory_here`; the route's
+  calls → `kit::route` by entry point (group table).
+
+## Decision round 5a (2026-12-19, provisional)
+
+Decided provisionally by the coordinator (the author's rule of 2026-12-19); rows in `claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`. Where this section and the text above differ, this section holds.
+
+- **Order (D-W5-33).** Before this unit: `pickups`.
+- **Q-PC5-4 (D-W5-24).** No `GlowboWorld`: F5's core trait is dropped; `bt_game`'s impls of the two 4d up-calls call `queue_reward`.
+- **Flag names (D-W5-8, D-W5-9).** PS-1 (a pre-step before the group units) adds the neutral accessors by storage: lifecycle bit 20 `LifecycleFlags::kind_latch`, bit 19 `kind_latch_2` (main's `ambient_alternate` and `loop_volume_raised` become the effects kinds' private views), bit 24 `lifecycle_bit_24`, bits 28..27 the setter `set_controller`; ids bits 8..0 `ActorIds::kind_value` (no longer K0c's); presentation bits 23..20 `PresentationFlags::kind_index`, bit 2 `presentation_bit_2`; behaviour bit 29 `BehaviourFlags::kind_behaviour_bit_29`; the marker word +0x28 bits 12 and 13 `marker_bit_12`, `marker_bit_13`; the marker +0x18 bits 20..17 `contact_kind` (each with its setter). Where this plan calls one of them "not on main", "missing", "W-3" or "K0c adds it", PS-1 holds; each kind wraps the accessor in its private view by meaning. Bits main names after a framework decider keep main's name (territory 17 `cutscene_only`, behaviour 30 `talk_latched`, lifecycle 16 `visible`); the kind's view wraps them.
+- **Message 0x0B (D-W5-10).** `Message::SHOT_END`, added by PS-1 (with `pod.rs`'s literal and `heal.rs`'s local `CANCEL` pointed at it). Where this plan says it is not in the catalogue, PS-1 holds.
+- **Shared up-calls (D-W5-19).** PS-2 adds to the owner traits, with the stubs of every implementor: `SoundWorld::{set_default_sound, set_default_volume, set_default_pitch, play_sound_list, play_sound_with_pitch_and_volume, play_packed_sound, play_packed_positional_sound, play_sound_script, play_positional_sound_muffled, play_positional_sound_muffled_underwater, set_source_position, set_source_audible_range, stop_source}`, `ModelRenderWorld::{set_extra_scale, set_fade_color}`, `ViewWorld::{current_view_rotation, current_view_sees_sphere}`, `SessionWorld::unlock_frontend_entry`, and 5d-1's `tannoy::announce` with `TannoyWorld` (D-W5-20). Where this plan calls one of them missing, plans an R-up for it in this unit, or names it as if it were on main, PS-2 holds and this unit uses PS-2's name.

@@ -1,5 +1,9 @@
 # Plan: `interactables::lobby_door`, `ggm_lobby_door`, `lift_doors`, `battery_door`, `roof_doors`, `main_entrance`, `washer_door`, `weldar_door` (from `ch/factory/lobbydoor.c`, `ch/mine/lobbydoor.c`, `ch/factory/liftdoor.c`, `ch/factory/battery.c` (part), `ch/factory/roofbits.c` (part), `ch/factory/maindoor.c`, `ch/factory/btwmdoor.c`, `ch/bosskogsdoor.c`; decomp `dd255b2`)
 
+> **Decision round 5a (2026-12-19, provisional):** the decisions in the
+> section "Decision round 5a" at the end of this plan override its text
+> where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
+
 The group's progress note and the group-wide questions are in `door.md`.
 This unit: Grunty Industries' doors, and Glitter Gulch Mine's lobby door,
 which is a near copy of GI's.
@@ -44,43 +48,43 @@ unit's.
 
 ## 2. Contract (ids C…)
 
-"L:" a library call run for real. `say` is `kit::talk`'s
+"L:" a library call run for real. `start_dialog` is `kit::talk`'s
 `subaddiedialog_entrypoint_11`, `approach` its entry point 7.
 
 | Id | Original | Reads / writes | Calls, in order | Stop points | Raw, wraps | Domain; adapter; not observable |
 |---|---|---|---|---|---|---|
-| C1 | `func_8080000C_chfactorylobbydoor`, `func_8080000C_chminelobbydoor` (first updates; alike up to a jiggy and a preset) | w state | `map_entrance() == 1`: `is_spawned(jiggy)` (P1-24: the name as 5a-5 reads `func_800D0A9C`); if set `handed_over_transformation()`; not set or not Banjo-Kazooie → `start_animation(door::CLOSED)`. L: `make_sliding(0, quarter turn, literal, STAYS_ACTIVE, none)`; exists: L: `set_move_time`, L: `use_sound_preset` | none (literals) | – | the kind starts in `door::OPEN` (its descriptor's first state): the builder then answers `Open` |
+| C1 | `func_8080000C_chfactorylobbydoor`, `func_8080000C_chminelobbydoor` (first updates; alike up to a jiggy and a preset) | w state | `map_entrance() == 1`: `is_spawned(jiggy)` (P1-24: the name as 5a-5 reads `func_800D0A9C`); if set `starting_transformation()`; not set or not Banjo-Kazooie → `start_animation(door::CLOSED)`. L: `make_sliding(0, quarter turn, literal, STAYS_ACTIVE, none)`; exists: L: `set_move_time`, L: `use_sound_preset` | none (literals) | – | the kind starts in `door::OPEN` (its descriptor's first state): the builder then answers `Open` |
 | C2 | `func_808000A8_chfactorylobbydoor`, `func_808000A8_chminelobbydoor` (updates) | – | the kind's talk (C3 or C4), L: `update` | – | – | – |
 | C3 | `func_808000D0_chfactorylobbydoor` | r the announcement's record | `approach(actor, position, record)`; if it started a dialog: `tannoy::announce` (5d-1) | none | – | [D] no `return` |
 | C4 | `func_808000D0_chminelobbydoor` | r/w the hint's record (its two texts) | `ability_learned(first)`, `ability_learned(second)`; the first alone: two texts; both: one text twice; else unchanged; `approach` | none | – | O8: the record is the overlay's (a static): the texts stay written |
 | C5 | `func_80800108_chfactorylobbydoor`, `func_8080018C_chminelobbydoor` (message hooks; alike up to the text) | – | `DIALOG_ENDED`: the argument's high half is the opening text → `send_message(self, OPEN, 0)`; reply 1 either way. Else L: `on_message` | none | the high 16 bits of the argument, signed | arguments with the text in the high half, in the low half, neither |
-| C6 | `func_80800018_chfactoryliftdoor` (first update) | r variant | L: `make_sliding(0, quarter turn, literal, DELETE_WHEN_OPEN, lift_flag(variant))`; exists: L: `set_move_time`, `use_sound_preset`; always `set_target_class(0)` | none | the flag is the variant plus a literal | variants 0 to 511 |
+| C6 | `func_80800018_chfactoryliftdoor` (first update) | r variant | L: `make_sliding(0, quarter turn, literal, DELETE_WHEN_OPEN, lift_flag(variant))`; exists: L: `set_move_time`, `use_sound_preset`; always `set_draw_layer(0)` | none | the flag is the variant plus a literal | variants 0 to 511 |
 | C7 | `func_8080008C_chfactoryliftdoor` (the call switch's first update) | r variant | `switch::bind_timed(lift_flag)`, `set_ignored_hit_sources`, `probe_floor_ahead`, `progress_flag(flag)` → `set_collidable` (off) | none | – | – |
 | C8 | `func_808000F0_chfactoryliftdoor` (its message hook) | – | `OPEN`: `send_to_actor_id(the lift doors, OPEN, 0)`, `set_collidable` (off); reply 1. Else 0 | none | – | N: the target id is the shaft door's own kind (its descriptor's id), not a lift |
 | C9 | `func_8080150C_chfactorybattery` (first update) | w behaviour bits 30, 29 | `current_map`; floor 1: `set_model`, `floor_flag`, L: `make_pitch(…, floor's flag)`, L: `set_event`; floors 2 to 4: `scaled_model_height`, `floor_flag`, L: `make_sliding`, L: `set_event`; then L: `use_sound_preset`, `set_move_time`, `set_open_delay`; `floor_flag`, `progress_flag` → both bits | the builders' | – | maps: the four floors; on any other map the original has no block and writes through a null handle: panic (Q-5-9's form) |
-| C10 | `func_80801728_chfactorybattery` (update) | r/w the two bits | `progress_flag(hint said)`; `noticeable_player_within_circle(position, literal)`; `floor_flag`, `progress_flag`; all three "no, yes, no": `set_progress_flag`, `say(hint)`, bit 30. Then `!bit 29`: `floor_flag`, `progress_flag` → `say(thanks)`, bit 29. L: `update` | none | – | `floor_flag` asks the map at every call (three times a frame): not cached |
+| C10 | `func_80801728_chfactorybattery` (update) | r/w the two bits | `progress_flag(hint said)`; `noticeable_player_within_circle(position, literal)`; `floor_flag`, `progress_flag`; all three "no, yes, no": `set_progress_flag`, `start_dialog(hint)`, bit 30. Then `!bit 29`: `floor_flag`, `progress_flag` → `start_dialog(thanks)`, bit 29. L: `update` | none | – | `floor_flag` asks the map at every call (three times a frame): not cached |
 | C11 | `func_80801804_chfactorybattery` (message hook) | – | `ACTIVATED`: `current_map`, floor 1 → `set_model`; always L: `on_message` | none | – | – |
 | C12 | `func_80800624_chfactoryroofbits` (double door, first update) | r yaw | `scaled_model_height`; L: `make_sliding(yaw, quarter turn, height, six options, the door's flag)`; L: `set_move_time`, `set_open_delay`, `use_sound_preset`, `set_event(0)`, `set_event_flag(0)`, `set_event(1)`, `set_event_flag(1)` | the builder's | – | the builder's answer is not tested |
 | C13 | `func_808006E8_chfactoryroofbits`, `func_808007B8_chfactoryroofbits` (switch first updates) | – | L: `bind_flag`; the station's: L: `deactivate_when_pressed` | none | – | – |
 | C14 | `func_80800708_chfactoryroofbits` (double door's switch, message hook) | r `double_door_place` | the deferred message: `spawn_at_point(the double door, place, literal yaw)`; `ACTIVATED`: `kit::find`'s first of the door's id: none → `defer_message(0)`; always L: `switch::on_message` | none | – | A: the spawn's stub hands out an actor |
 | C15 | `func_808007E4_chfactoryroofbits` (station switch, message hook) | – | `OPEN`: `start_cutscene(the station's map, cutscene)`; always L: `switch::on_message` | none | – | [D] no `return`: the library's reply |
 | C16 | `func_80800840_chfactoryroofbits` (cutscene door, first update) | – | L: `make_yaw(quarter turn, SHOT_ONCE, the door's flag)`, `set_move_time`, `set_open_delay`, `use_sound_preset` | the builder's | – | – |
-| C17 | `func_80800890_chfactoryroofbits` (its message hook) | – | `MAP_LOADED`: the argument is the door's cutscene → `start_node_camera`, L: `on_message(OPEN, 0)`'s reply; else 0. Other messages: L: `on_message` | none | – | – |
+| C17 | `func_80800890_chfactoryroofbits` (its message hook) | – | `MAP_LOADED`: the argument is the door's cutscene → `main_enter_pod_with_node_camera`, L: `on_message(OPEN, 0)`'s reply; else 0. Other messages: L: `on_message` | none | – | – |
 | C18 | `func_80800000_chfactorymaindoor` (first update) | w height, timer, `closed_height` | `progress_flag(entrance open)`: `start_animation(MAIN_OPEN)`, `scaled_model_height`, the raised height; else the timer. Then `closed_height` = the height (the raised one for an open door) | none | – | – |
-| C19 | `func_80800078_chfactorymaindoor` (update) | r/w timer, height | `MAIN_CLOSED`: `progress_flag(first)`, `progress_flag(second)` (the second only if the first): `set_return_point`, `start_animation(MAIN_RISING)`, `start_node_camera(marker, marker, …)`. `MAIN_RISING`: `step_timer_or_expire`; ran out: `start_animation(MAIN_OPEN)`, `play_one_shot`, `stop_loop_sound`, `scaled_model_height`, the height; else `update_loop_sound`, `scaled_model_height`, `remap_clamped`, the height. `MAIN_OPEN`: `set_progress_flag`, `set_active(false)` | none | – | states 0 to 63; the timer at 0 and its start value |
+| C19 | `func_80800078_chfactorymaindoor` (update) | r/w timer, height | `MAIN_CLOSED`: `progress_flag(first)`, `progress_flag(second)` (the second only if the first): `replace_return_point`, `start_animation(MAIN_RISING)`, `main_enter_pod_with_node_camera(marker, marker, …)`. `MAIN_RISING`: `step_timer_or_expire`; ran out: `start_animation(MAIN_OPEN)`, `play_one_shot`, `stop_loop_sound`, `scaled_model_height`, the height; else `update_loop_sound`, `scaled_model_height`, `remap_clamped`, the height. `MAIN_OPEN`: `set_progress_flag`, `set_active(false)` | none | – | states 0 to 63; the timer at 0 and its start value |
 | C20 | `func_808001F0_chfactorymaindoor` (message hook) | w timer, state | `MAP_LOADED` with the door's cutscene: `start_animation(MAIN_RISING)`, the timer from a remap of a literal, the shot; 1; else 0. `ACTIVATED`: `current_map` is the inside map and the state `MAIN_RISING`: the same with other literals; reply 1. `SHOT_END`: argument is the first shot and `current_map` the inside map → `start_cutscene`; reply 3. Else 0 | none | – | – |
 | C21 | `func_80800344_chfactorymaindoor` (the two switches' first update) | r variant | L: `bind_flag`, L: `set_pressers`, one pair of literals per variant | none | – | – |
-| C22 | `func_808003A8_chfactorymaindoor` (their message hook) | r variant, the marker's halfword +0x16 | `ACTIVATED` for one variant: `set_model`; always L: `switch::on_message` | none | – | – |
+| C22 | `func_808003A8_chfactorymaindoor` (their message hook) | r variant, `Marker::animation` (+0x16) | `ACTIVATED` for one variant: `set_model`; always L: `switch::on_message` | none | – | – |
 | C23 | `func_8080041C_chfactorymaindoor`, `func_8080043C_chfactorymaindoor` (the cutscene's switch) | – | L: `switch::bind_pounded(flag)`. Message hook: `OPEN` → `start_cutscene`; always L: `switch::on_message_pounded` | none | – | [D] no `return` |
 | C24 | `func_80800000_chfactorybtwmdoor` (first update) | w `closed_height`, timer | the height; `player_in_territory`, `main_player`, `has_transformation_in(washer)` (the last two only inside) → the timer at its open or its closed end | none | – | [D] the first callee gets the actor through the unchanged register |
 | C25 | `func_80800068_chfactorybtwmdoor` (update) | r/w `look_timer`, timer, behaviour bits 30, 29; w height | §7 | none | – | the exact comparisons of the timer with its two ends; `look_timer`'s band |
 | C26 | `func_80800000_chbosskogsdoor` (first update) | r variant; w timer, `closed_height` | `progress_flag(door open)`: the timer = the variant / 10, `start_animation(WELDAR_DOOR_OPEN)`; else 0 | none | – | variant 0: the remap of C27 has an empty range (the original's result stays, R-4.5a) |
 | C27 | `func_80800090_chbosskogsdoor` (update) | r/w `start_delay`, `spark_point`, timer; w height | §7; last in every state: `scaled_model_height`, `remap_clamped`, the height | none | – | states 0 to 63; the spark point at and beside each limit |
-| C28 | `func_80800458_chbosskogsdoor` (message hook) | w state, `spark_point`, `start_delay` | `MAP_LOADED` with the door's cutscene: `start_node_camera`, `start_animation(WELDAR_DOOR_WAITING)`, the point (three literals), the delay; 1. Else 0 | none | – | – |
+| C28 | `func_80800458_chbosskogsdoor` (message hook) | w state, `spark_point`, `start_delay` | `MAP_LOADED` with the door's cutscene: `main_enter_pod_with_node_camera`, `start_animation(WELDAR_DOOR_WAITING)`, the point (three literals), the delay; 1. Else 0 | none | – | – |
 | C29 | `func_808004F4_chbosskogsdoor` (switch, first update) | w behaviour bit 30 | `progress_flag(door open)`: `play_animation(SWITCH_DONE)`, the bit; else `play_animation(SWITCH_IDLE)` | none | – | `play_animation` draws random numbers for some table rows (4a group 1's C14) |
-| C30 | `func_80800544_chbosskogsdoor` (switch, update) | r lifecycle bit 20; r/w `dust_height`, timer | `SWITCH_IDLE`: touched → `play_animation(SWITCH_PULLED)`, `play_one_shot`, the dust at 0; else `set_active(false)`. `SWITCH_PULLED`: `has_passed(a)` → sound; else `has_passed(b)` → sound, `emit_particles`; `animation::timer` above b: a point from literals and `dust_height`, `frame_delta`, the height's step, `emit_particles`; `is_stopped` → the timer, `play_animation(SWITCH_HOLDING)`. Others: nothing | none | – | the animation timer at both marks |
-| C31 | `func_80800714_chbosskogsdoor` (switch, message hook) | r/w bits 20, 30 | `PLAYER_ON`: `main_player`, `has_transformation_in(washer)`: yes: `progress_flag(MAGNET_OFF)` and `SWITCH_IDLE` → the bit 20, `set_active(true)`, `start_node_camera`; no: `!bit 30` → `say`, the bit; reply 1. `ACTIVATED`: `play_animation(current state)`, `pose_vertices_now`; 1. `SHOT_END`: the switch's shot → `release_pod_camera`, `play_animation(SWITCH_DONE)`, `start_cutscene`; reply 4; another shot 3. Else 0 | none | – | – |
-| C32 | the sixteen getters: `chfactorylobbydoor_entrypoint_0`, `chminelobbydoor_entrypoint_0`, `chfactoryliftdoor_entrypoint_0`, `_1`, `chfactorybattery_entrypoint_2`, `chfactoryroofbits_entrypoint_2` to `_5`, `chfactorymaindoor_entrypoint_0` to `_2`, `chfactorybtwmdoor_entrypoint_0`, `chbosskogsdoor_entrypoint_0`, `_1` (fifteen), and `chfactorybattery_entrypoint_1` (Q-5a1-8: 5a-4's) | – | – | – | – | unit tests |
+| C30 | `func_80800544_chbosskogsdoor` (switch, update) | r lifecycle bit 20; r/w `dust_height`, timer | `SWITCH_IDLE`: touched → `play_animation(SWITCH_PULLED)`, `play_one_shot`, the dust at 0; else `set_active(false)`. `SWITCH_PULLED`: `has_passed(a)` → sound; else `has_passed(b)` → sound, `ParticleWorld::create_from_script`; `animation::timer` above b: a point from literals and `dust_height`, `frame_delta`, the height's step, `ParticleWorld::create_from_script`; `is_stopped` → the timer, `play_animation(SWITCH_HOLDING)`. Others: nothing | none | – | the animation timer at both marks |
+| C31 | `func_80800714_chbosskogsdoor` (switch, message hook) | r/w bits 20, 30 | `STOOD_ON_TALK`: `main_player`, `has_transformation_in(washer)`: yes: `progress_flag(MAGNET_OFF)` and `SWITCH_IDLE` → the bit 20, `set_active(true)`, `main_enter_pod_with_node_camera`; no: `!bit 30` → `start_dialog`, the bit; reply 1. `ACTIVATED`: `play_animation(current state)`, `pose_vertices_now`; 1. `SHOT_END`: the switch's shot → `main_release_pod`, `play_animation(SWITCH_DONE)`, `start_cutscene`; reply 4; another shot 3. Else 0 | none | – | – |
+| C32 | the sixteen getters: `chfactorylobbydoor_entrypoint_0`, `chminelobbydoor_entrypoint_0`, `chfactoryliftdoor_entrypoint_0`, `chfactoryliftdoor_entrypoint_1`, `chfactorybattery_entrypoint_2`, `chfactoryroofbits_entrypoint_2`, `chfactoryroofbits_entrypoint_3`, `chfactoryroofbits_entrypoint_4`, `chfactoryroofbits_entrypoint_5`, `chfactorymaindoor_entrypoint_0`, `chfactorymaindoor_entrypoint_1`, `chfactorymaindoor_entrypoint_2`, `chfactorybtwmdoor_entrypoint_0`, `chbosskogsdoor_entrypoint_0`, `chbosskogsdoor_entrypoint_1` (fifteen), and `chfactorybattery_entrypoint_1` (Q-5a1-8: 5a-4's) | – | – | – | – | unit tests |
 
 No exception to O6 or O7; no stop point of the unit's own. O8: C4.
 
@@ -129,8 +133,8 @@ and its two switches', the cutscene switch's, Weldar's door's two;
 station, its outside, the basement; 4c's `TransformationMask` constant of
 the washing machine (the mask the two kinds pass; Q of the mapping:
 confirmed only by 4c's table); `AbilityId` constants of the two moves;
-`Message::PLAYER_ON` (0x91; 5a-2's switch library handles it too: its
-name wins), `AFTER_LOOP` (0x3D, 4a group 2's deferred message),
+`Message::STOOD_ON_TALK` (0x91; on main, 4d's name after the sender;
+was `PLAYER_ON`; 5a-2's switch library handles it too), `AFTER_LOOP` (0x3D, 4a group 2's deferred message),
 `DIALOG_ENDED` exists.
 
 ## 5. Functions (ids F…)
@@ -165,11 +169,12 @@ washer door (no message hook), Weldar's door and the washing-machine switch: the
 of the floor's map, `None` on any other map (P2-12, O4; the C's flag 0);
 it asks the map at every call). 5d-1: `tannoy::announce(world)` (5-0's
 F3) with the bundle `TannoyWorld = SoundWorld + CutsceneWorld` (P1-07);
-this unit's bundle names `TannoyWorld`. 4c: `handed_over_transformation`
-(its `PlayerHandover::transformation`), `set_return_point`
-(`func_8009EC88`, four literals), the washing machine's mask. 5a-5:
+this unit's bundle names `TannoyWorld`. 4c: `LifecycleWorld::starting_transformation`
+(on main; `func_8009E958`, `PlayerHandover::transformation`),
+`TransitWorld::replace_return_point(old: ReturnPoint, new: ReturnPoint) -> bool`
+(on main; `func_8009EC88`, four literals: two `ReturnPoint`s), the washing machine's mask. 5a-5:
 `is_spawned` (`func_800D0A9C`, P1-24; was `is_collected`). 4b: `map_entrance` (`func_800EA090`). The kit:
-`approach`, `say` (4a group 3's `kit::talk`), `noticeable_player_within_circle`,
+`approach`, `start_dialog` (4a group 3's `kit::talk`), `noticeable_player_within_circle`,
 `player_in_territory`, `kit::find`'s entry point 2, `defer_message`,
 `spawn_at_point`, `set_ignored_hit_sources`, `probe_floor_ahead`,
 `pose_vertices_now`, the animation's `has_passed`, `is_stopped`, `timer`
@@ -222,7 +227,7 @@ arms. `roofbits.c`'s other ten functions are 5a-3's file
 | `liftdoor`'s second kind | the **call switch** |
 | roofbits' kinds 3 to 6 | the **double door**, its **switch**, the **station switch**, the **cutscene door** |
 | maindoor's kinds | the **main door**, the **entrance switches**, the **cutscene switch** |
-| message 0x91 | `PLAYER_ON` (working; 5a-2's name wins) |
+| message 0x91 | `STOOD_ON_TALK` (main's name) |
 
 ## 9. For the specification and the adapter
 
@@ -230,7 +235,7 @@ arms. `roofbits.c`'s other ten functions are 5a-3's file
   with `"random_bool"`: `is_spawned`, `progress_flag`,
   `ability_learned`, `has_transformation_in`, `player_in_territory`,
   `noticeable_player_within_circle`; drawn values: `map_entrance` (0, 1,
-  2), `handed_over_transformation` (0, 1, 2), `current_map` (the four
+  2), `starting_transformation` (0, 1, 2), `current_map` (the four
   floors for C9 to C11; any for C20), `scaled_model_height`.
 - **The hint's record (C4):** the content state before and after; the
   four combinations of the two abilities; the record's other words
@@ -301,3 +306,15 @@ arms. `roofbits.c`'s other ten functions are 5a-3's file
       the two records (the two texts are its `first_dialog` and
       `repeat_dialog` by its plan's offsets); 5a-4's reading of
       `battery.c`; the washing machine's mask in 4c's table.
+
+## Decision round 5a (2026-12-19, provisional)
+
+Decided provisionally by the coordinator (the author's rule of 2026-12-19); rows in `claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`. Where this section and the text above differ, this section holds.
+
+- **Order (D-W5-33).** Before this unit: door, targitzan_temple (the placement test), 5a-2 U1 (timed and pounded switches), 5a-4 U1 (`battery::floor_flag`), 5a-5 `collectibles` (`is_spawned`), PS-0 (mapping), PS-2.
+- **Tannoy (D-W5-20).** `tannoy::announce` comes with PS-2 (pulled forward from 5d-1); called directly, bound `TannoyWorld`. This unit no longer waits for 5d-1.
+- **Placement (D-W5-17).** Q-5a1-14's evidence is the ROM placement test `targitzan_temple`'s unit writes; C9's domain follows its counts.
+- **Mapping (D-W5-31).** PS-0 renames `boss_kogs_door` to `weldar_door` and moves the battery's getter to `battery` before this unit.
+- **Flag names (D-W5-8, D-W5-9).** PS-1 (a pre-step before the group units) adds the neutral accessors by storage: lifecycle bit 20 `LifecycleFlags::kind_latch`, bit 19 `kind_latch_2` (main's `ambient_alternate` and `loop_volume_raised` become the effects kinds' private views), bit 24 `lifecycle_bit_24`, bits 28..27 the setter `set_controller`; ids bits 8..0 `ActorIds::kind_value` (no longer K0c's); presentation bits 23..20 `PresentationFlags::kind_index`, bit 2 `presentation_bit_2`; behaviour bit 29 `BehaviourFlags::kind_behaviour_bit_29`; the marker word +0x28 bits 12 and 13 `marker_bit_12`, `marker_bit_13`; the marker +0x18 bits 20..17 `contact_kind` (each with its setter). Where this plan calls one of them "not on main", "missing", "W-3" or "K0c adds it", PS-1 holds; each kind wraps the accessor in its private view by meaning. Bits main names after a framework decider keep main's name (territory 17 `cutscene_only`, behaviour 30 `talk_latched`, lifecycle 16 `visible`); the kind's view wraps them.
+- **Message 0x0B (D-W5-10).** `Message::SHOT_END`, added by PS-1 (with `pod.rs`'s literal and `heal.rs`'s local `CANCEL` pointed at it). Where this plan says it is not in the catalogue, PS-1 holds.
+- **Shared up-calls (D-W5-19).** PS-2 adds to the owner traits, with the stubs of every implementor: `SoundWorld::{set_default_sound, set_default_volume, set_default_pitch, play_sound_list, play_sound_with_pitch_and_volume, play_packed_sound, play_packed_positional_sound, play_sound_script, play_positional_sound_muffled, play_positional_sound_muffled_underwater, set_source_position, set_source_audible_range, stop_source}`, `ModelRenderWorld::{set_extra_scale, set_fade_color}`, `ViewWorld::{current_view_rotation, current_view_sees_sphere}`, `SessionWorld::unlock_frontend_entry`, and 5d-1's `tannoy::announce` with `TannoyWorld` (D-W5-20). Where this plan calls one of them missing, plans an R-up for it in this unit, or names it as if it were on main, PS-2 holds and this unit uses PS-2's name.
