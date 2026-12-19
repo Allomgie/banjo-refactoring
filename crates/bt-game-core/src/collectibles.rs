@@ -46,6 +46,9 @@
 pub mod inventory;
 #[cfg(test)]
 mod inventory_tests;
+pub mod map_setup;
+#[cfg(test)]
+mod map_setup_tests;
 pub mod registry;
 #[cfg(test)]
 mod registry_tests;
@@ -255,6 +258,8 @@ pub struct CollectiblesData {
     pub doubloons: [u8; 30],
     /// `D_8011AE5B`: the Big Top tickets' spawned-flag bytes.
     pub big_top_tickets: [u8; 4],
+    /// The set-up overlay's tables (`gc/collectDll.c`'s data).
+    pub map_setup: map_setup::MapSetupData,
 }
 
 impl Default for CollectiblesData {
@@ -274,6 +279,7 @@ impl Default for CollectiblesData {
             nests: [NestRecord::default(); 153],
             doubloons: [0; 30],
             big_top_tickets: [0; 4],
+            map_setup: map_setup::MapSetupData::default(),
         }
     }
 }

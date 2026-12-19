@@ -36268,3 +36268,14 @@ rust_type = "[i16; 21]"
 meaning = "the capacity of each item, the halfword at +2 of its D_8011AF50 row"
 confidence = "high"
 
+# 5a-5 map_setup (overlays/gc/collectDll.c): the overlay's tables.
+
+[[type]]
+name = "MapSetupData"
+module = "bt_game::collectibles::map_setup"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The overlay's initialised data: the eleven (item, category) pairs of the virtual rewards (D_80800BE0, 4 bytes each; the collectibles that a script gives out and no prop places) and the actor that is the collectible of each of the ten categories (D_80800C18, 4 bytes each, 0 for a category without one). Part of `CollectiblesData`."
