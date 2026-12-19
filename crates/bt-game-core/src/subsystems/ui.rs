@@ -35,7 +35,7 @@
 //!
 //! The second rest declared the service methods its functions needed (decision
 //! D-4b-5): nine on `PlayerWorld` (the health table, the party's bytes, the
-//! air meter), `SessionWorld::game_sub_mode`, `ModelWorld::release_deferred_assets`
+//! air meter), `SessionWorld::memory_purged`, `ModelWorld::release_deferred_assets`
 //! and `collect_unused_assets`, [`ScreenEffectWorld::transition_finished`]
 //! (the one trait in stage F's `world.rs`, D-4b-9) and the trait
 //! [`InputWorld`] of this file. The transformation travels as the original's
@@ -905,7 +905,7 @@ where
         world.hud_mut().world_drawn = 1;
         return;
     }
-    if world.game_sub_mode() == 0 {
+    if world.memory_purged() == 0 {
         if world.hud().world_drawn != 0 {
             world.release_deferred_assets();
             keep_paused_frame(world, gfx);

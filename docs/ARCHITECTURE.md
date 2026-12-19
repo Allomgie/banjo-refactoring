@@ -682,10 +682,15 @@ hand-written assembly at `core2/1EF0140`, so it has to be bit-exact.
 
 ### 4.18 Game modes: Replay, multiplayer and the cut "Bottles' Revenge"
 
-Game mode 2 (`func_800D395C`) is the **Replay menu** (`gc/frontend`), which
+The four values of the byte `D_8012B3F2` are the **play modes** (normal,
+Bottles' Revenge, Replay, multiplayer; `PlayMode` in the port). They are not the
+"game mode" of the session's mode machine (loading, playing, paused, special
+sequence), which stays `GameCore::mode`.
+
+Play mode 2 (`func_800D395C`) is the **Replay menu** (`gc/frontend`), which
 answers Q-8. About 30 boss and minigame overlays check it, and leave through
-`gcfrontend` entrypoints 9/10/11. Game mode 3 (`func_800D3948`) is multiplayer.
-Game mode 1 is **"Bottles' Revenge"**, a two-player mode that was cut from the
+`gcfrontend` entrypoints 9/10/11. Play mode 3 (`func_800D3948`) is multiplayer.
+Play mode 1 is **"Bottles' Revenge"**, a two-player mode that was cut from the
 released game and can only be switched on through cheat devices or hacks. Player 2
 plays the evil spirit of Bottles the mole and takes over the enemies near player 1:
 

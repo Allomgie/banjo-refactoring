@@ -1,0 +1,175 @@
+# Harness specification for bt_game::session::game_init (overlays/gc/game.c; unit 6-1 U1 `session`, plan docs/plans/6-1/session.md;
+# docs/VERIFICATION.md section 4).
+#
+# The set-up and the shutdown of the game's subsystems (overlay gcgame).
+#
+# State. D_80043380, D_80043384 and D_800459CC are the main loop's three words, D_800459C8 the frame counter,
+# D_80127630 the game's block (0x20 bytes: the mode +0x02, the memory-purged halfword +0x04, the game's timer
+# +0x08 and the pause delay +0x0C are the session's; the warp request at +0x10 is the world manager's),
+# D_8012C760 the frame's time step (func_800D8FF8 runs for real) and D_8011A3F4/D_8011A3F0 the crash
+# debugger's switch and countdown.
+#
+# Callees. The session's own functions that another of the unit calls run for real (`allow`); every other
+# callee is a stub of a narrow service trait of the port (the manager's up-calls are the trait's methods of
+# bt_game_core). The calls the port does not make (D-20, D-21: the tidy, the heap, the overlay ageing, the
+# code check) are stubs too: the adapter logs them at the places where the original makes them [A], so the
+# comparison holds the order of what the port makes against them; it does not check that the port leaves them out.
+module = "bt_game::session::game_init"
+tu = "overlays/gc/game.c"
+overlays = ["gcgame"]
+verification = "snapshot"
+callees = "function"
+cases = 100
+
+# D_80127630: the game's block (0x20 bytes): the mode, the memory-purged halfword, the game's timer and the
+# pause delay (session's), the warp request at +0x10 and the queued mode.
+[[layout]]
+name = "GameBlock"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "i16", name = "carried_over", range = "any", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0x2, type = "i16", name = "mode", range = [0.0, 6.0], special = [2, 3, 4, 5, 0, 1, 6] },
+  { offset = 0x4, type = "i16", name = "memory_purged", range = "any", special = [0, 1, -1] },
+  { offset = 0x6, type = "i16", name = "keep_level", range = "any", special = [0, 1] },
+  { offset = 0x8, type = "f32", name = "timer", range = [0.0, 100.0], special = [0.0, 0.0001, 1.0] },
+  { offset = 0xC, type = "f32", name = "pause_delay", range = [0.0, 2.0], special = [0.0, 0.55, 0.5666667, 0.5833333, 0.59, 0.6, 0.6000001, 0.61, 0.65, 1.0] },
+  { offset = 0x10, type = "i16", name = "warp_map", range = [0.0, 32767.0], special = [0, 1, 0x7FFF] },
+  { offset = 0x12, type = "u8", name = "warp_kind", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x13, type = "u8", name = "warp_entrance", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x14, type = "u8", name = "warp_transition", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+  { offset = 0x15, type = "u8", name = "warp_reload_level", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x16, type = "u8", name = "warp_reset_game", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x17, type = "u8", name = "warp_transition_entry", range = [0.0, 255.0], special = [0, 1, 255] },
+  { offset = 0x18, type = "u8", name = "warp_reload_level_next", range = [0.0, 255.0] },
+  { offset = 0x19, type = "u8", name = "unknown_19", range = [0.0, 255.0] },
+  { offset = 0x1A, type = "u8", name = "queued_mode", range = [0.0, 7.0], special = [0, 1, 2, 3, 4, 5, 6, 7] },
+  { offset = 0x1B, type = "u8", name = "queued_mode_fade_in", range = [0.0, 255.0], special = [0, 1, 2, 255] },
+  { offset = 0x1C, type = "u8", name = "mode_after_load", range = [0.0, 255.0], special = [0, 2, 255] },
+  { offset = 0x1D, type = "u8[3]", name = "unknown_1d", range = [0.0, 255.0] },
+]
+
+[[state]]
+name = "main_mode"
+global = "D_80043380"
+type = "i32"
+range = [0.0, 2.0]
+special = [0, 1, 2]
+
+[[state]]
+name = "pending_main_mode"
+global = "D_80043384"
+type = "i32"
+range = [0.0, 2.0]
+special = [0, 1, 2]
+
+[[state]]
+name = "start_map"
+global = "D_800459CC"
+type = "i32"
+range = [0.0, 65535.0]
+special = [0, 175, 395, 65535]
+
+[[state]]
+name = "frame_counter"
+global = "D_800459C8"
+type = "i32"
+range = [0.0, 1000.0]
+special = [0, 1, 1023]
+
+[[state]]
+name = "game_block"
+global = "D_80127630"
+layout = "GameBlock"
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[state]]
+name = "crash_switch"
+global = "D_8011A3F4"
+type = "i32"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[state]]
+name = "crash_countdown"
+global = "D_8011A3F0"
+type = "i32"
+range = [0.0, 1.0]
+special = [0, 1]
+
+[[function]]
+original = "gcgame_entrypoint_0"
+rust = "init_game"
+inputs = [
+  { name = "arg0", type = "i32", range = "any", special = [0, 1, 2, -1] },
+]
+allow = ["func_80012128"]
+stubs = [
+  { callee = "func_80016864", args = [] },
+  { callee = "func_800DA0B4", args = [] },
+  { callee = "func_800DA0D8", args = [] },
+  { callee = "func_800F8E08", args = [] },
+  { callee = "func_8009E8D4", args = [] },
+  { callee = "func_800D2438", args = [] },
+  { callee = "func_800D1510", args = [] },
+  { callee = "func_800DACD0", args = [] },
+  { callee = "_gccollectDll_entrypoint_2", args = [] },
+  { callee = "func_800CB618", args = [] },
+  { callee = "func_800D2014", args = [] },
+  { callee = "func_800CEF6C", args = [] },
+  { callee = "func_800C7170", args = [] },
+  { callee = "func_800D37FC", args = [] },
+  { callee = "_gcgamefix_entrypoint_0", args = [] },
+  { callee = "func_800A1364", args = [] },
+  { callee = "func_800D3FD4", args = ["i32"] },
+  { callee = "func_800D162C", args = [] },
+  { callee = "func_800FE4E4", args = [] },
+  { callee = "func_800CB610", args = [] },
+  { callee = "_gccollectDll_entrypoint_3", args = [] },
+  { callee = "func_800D1604", args = [] },
+  { callee = "func_8009E8B4", args = [] },
+  { callee = "func_800F8DD8", args = [] },
+  { callee = "func_800DA188", args = [] },
+  { callee = "func_800DC310", args = [] },
+  { callee = "func_800EBB5C", args = [] },
+]
+notes = "The argument is only tested: a nonzero one applies the saved set-up and the fix-ups. func_800D1510 and func_800D1604 are the inventory's heap functions, `_gccollectDll_entrypoint_3` is empty: the port does not call them, the adapter logs them where the original does."
+
+[[function]]
+original = "gcgame_entrypoint_1"
+rust = "free_game"
+stubs = [
+  { callee = "func_80016864", args = [] },
+  { callee = "func_800DA0B4", args = [] },
+  { callee = "func_800DA0D8", args = [] },
+  { callee = "func_800F8E08", args = [] },
+  { callee = "func_8009E8D4", args = [] },
+  { callee = "func_800D2438", args = [] },
+  { callee = "func_800D1510", args = [] },
+  { callee = "func_800DACD0", args = [] },
+  { callee = "_gccollectDll_entrypoint_2", args = [] },
+  { callee = "func_800CB618", args = [] },
+  { callee = "func_800D2014", args = [] },
+  { callee = "func_800CEF6C", args = [] },
+  { callee = "func_800C7170", args = [] },
+  { callee = "func_800D37FC", args = [] },
+  { callee = "_gcgamefix_entrypoint_0", args = [] },
+  { callee = "func_800A1364", args = [] },
+  { callee = "func_800D3FD4", args = ["i32"] },
+  { callee = "func_800D162C", args = [] },
+  { callee = "func_800FE4E4", args = [] },
+  { callee = "func_800CB610", args = [] },
+  { callee = "_gccollectDll_entrypoint_3", args = [] },
+  { callee = "func_800D1604", args = [] },
+  { callee = "func_8009E8B4", args = [] },
+  { callee = "func_800F8DD8", args = [] },
+  { callee = "func_800DA188", args = [] },
+  { callee = "func_800DC310", args = [] },
+  { callee = "func_800EBB5C", args = [] },
+]
+

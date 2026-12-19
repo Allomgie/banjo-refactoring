@@ -196,13 +196,17 @@ pub struct GameCore {
     pub carried_over: i16,
     /// +0x02 \[O2\].
     pub mode: i16,
-    /// +0x04: `session`'s.
-    pub unknown_04: i16,
+    /// +0x04: set when memory ran out (`session::game::mark_memory_purged`);
+    /// the pause screen reads it.
+    pub memory_purged: i16,
     /// +0x06 [O1: the two setters store 1 and 0, the getter returns the
     /// halfword]: the next change of map neither leaves nor enters a level.
     pub keep_level: i16,
-    /// +0x08..+0x0F: `session`'s (the game's timer, the pause delay).
-    pub unknown_08: [u8; 8],
+    /// +0x08: seconds since the game started, stepped by every update.
+    pub timer: f32,
+    /// +0x0C: seconds in the playing mode since it was entered; pausing is
+    /// refused below the threshold.
+    pub pause_delay: f32,
     /// +0x10..+0x18.
     pub warp: WarpRequest,
     /// +0x19: `session`'s.
@@ -221,7 +225,11 @@ pub struct GameCore {
 impl GameCore {
     /// The modes group 1 tests (`session` owns the value space).
     pub const MODE_LOADING: i16 = 2;
+    /// The game plays (added by `session`).
+    pub const MODE_PLAYING: i16 = 3;
     pub const MODE_PAUSED: i16 = 4;
+    /// A special sequence (an intro, an ending, a demo) plays.
+    pub const MODE_SPECIAL_SEQUENCE: i16 = 5;
 }
 
 pub use level::{LevelRule, Levels};

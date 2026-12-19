@@ -433,6 +433,92 @@ mod tests {
     }
 
     impl SessionWorld for World {
+        fn game_timer(&mut self) -> f32 {
+            unreachable!("SessionWorld::game_timer is not called by this test world")
+        }
+        fn flush_saved_game(&mut self) {
+            unreachable!("SessionWorld::flush_saved_game is not called by this test world")
+        }
+        fn session_start_transformation(&mut self) -> crate::actors::player::TransformationId {
+            unreachable!(
+                "SessionWorld::session_start_transformation is not called by this test world"
+            )
+        }
+        fn current_replay_entry(&mut self) -> crate::session::ReplayEntry {
+            unreachable!("SessionWorld::current_replay_entry is not called by this test world")
+        }
+        fn player_controller(&mut self, _: i32) -> i32 {
+            unreachable!("SessionWorld::player_controller is not called by this test world")
+        }
+        fn joined_player_count(&mut self) -> i32 {
+            unreachable!("SessionWorld::joined_player_count is not called by this test world")
+        }
+        fn character_of(&mut self, _: i32) -> i32 {
+            unreachable!("SessionWorld::character_of is not called by this test world")
+        }
+        fn game_kind(&mut self) -> i32 {
+            unreachable!("SessionWorld::game_kind is not called by this test world")
+        }
+        fn designated_player(&mut self) -> i32 {
+            unreachable!("SessionWorld::designated_player is not called by this test world")
+        }
+        fn team_of(&mut self, _: i32) -> i32 {
+            unreachable!("SessionWorld::team_of is not called by this test world")
+        }
+        fn time_limit(&mut self) -> i32 {
+            unreachable!("SessionWorld::time_limit is not called by this test world")
+        }
+        fn score_limit(&mut self) -> i32 {
+            unreachable!("SessionWorld::score_limit is not called by this test world")
+        }
+        fn weapon_set(&mut self) -> i32 {
+            unreachable!("SessionWorld::weapon_set is not called by this test world")
+        }
+        fn match_mode(&mut self) -> i32 {
+            unreachable!("SessionWorld::match_mode is not called by this test world")
+        }
+        fn first_replay_entry(&mut self, _: i32) -> crate::session::ReplayEntry {
+            unreachable!("SessionWorld::first_replay_entry is not called by this test world")
+        }
+        fn start_replay_entry(&mut self, _: crate::session::ReplayEntry, _: i32) {
+            unreachable!("SessionWorld::start_replay_entry is not called by this test world")
+        }
+        fn leave_replay_entry(&mut self) {
+            unreachable!("SessionWorld::leave_replay_entry is not called by this test world")
+        }
+        fn restart_replay_entry(&mut self) {
+            unreachable!("SessionWorld::restart_replay_entry is not called by this test world")
+        }
+        fn quit_to_title(&mut self) {
+            unreachable!("SessionWorld::quit_to_title is not called by this test world")
+        }
+        fn prepare_special_sequence(&mut self) {
+            unreachable!("SessionWorld::prepare_special_sequence is not called by this test world")
+        }
+        fn set_special_sequence_return(&mut self, _: crate::world::manager::MapId, _: i32) {
+            unreachable!(
+                "SessionWorld::set_special_sequence_return is not called by this test world"
+            )
+        }
+        fn start_special_sequence(
+            &mut self,
+            _: crate::session::SequenceKind,
+            _: crate::world::manager::MapId,
+            _: i32,
+        ) {
+            unreachable!("SessionWorld::start_special_sequence is not called by this test world")
+        }
+        fn return_from_special_sequence(&mut self) {
+            unreachable!(
+                "SessionWorld::return_from_special_sequence is not called by this test world"
+            )
+        }
+        fn start_attract_mode(&mut self, _: i32) {
+            unreachable!("SessionWorld::start_attract_mode is not called by this test world")
+        }
+        fn show_attract_banner(&mut self, _: i32) {
+            unreachable!("SessionWorld::show_attract_banner is not called by this test world")
+        }
         fn return_to_replay_menu(&mut self) {
             unreachable!("SessionWorld::return_to_replay_menu is not called by this test world")
         }
@@ -457,8 +543,8 @@ mod tests {
             unreachable!("SessionWorld::player_count is not called by this test world")
         }
         #[allow(unused_variables)]
-        fn game_sub_mode(&mut self) -> i16 {
-            unreachable!("SessionWorld::game_sub_mode is not called by this test world")
+        fn memory_purged(&mut self) -> i16 {
+            unreachable!("SessionWorld::memory_purged is not called by this test world")
         }
         fn in_special_sequence(&mut self) -> bool {
             unreachable!("the rules stop at the cutscene")
@@ -467,14 +553,14 @@ mod tests {
             self.log.push("special_sequence".to_string());
             0
         }
-        fn in_story_mode(&mut self) -> bool {
+        fn in_bottles_revenge(&mut self) -> bool {
             unreachable!("the rules stop at the cutscene")
         }
         fn in_replay_mode(&mut self) -> bool {
             self.log.push("in_replay_mode".to_string());
             false
         }
-        fn replay_entry_unlocked(&mut self, _: i32) -> bool {
+        fn replay_entry_unlocked(&mut self, _: crate::session::ReplayEntry) -> bool {
             unreachable!("the rules stop at the cutscene")
         }
         fn population_suppressed(&mut self) -> bool {

@@ -36636,3 +36636,55 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "What a roof panel is placed with, by its placement value (the `switch` of func_808001C0 and of func_8080015C): the flag that stays set once it is broken, its position, the extra scale of its model and its pitch. The five rows are constants of the module."
+
+# 6-1 U1 session: the session's root state and the two wrapper types of its service trait
+
+[[type]]
+name = "Session"
+module = "bt_game::session"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The state of the session that no other module owns (T1): today the main loop's three globals."
+
+[[type]]
+name = "MainLoop"
+module = "bt_game::session"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The main loop's state (T2): the main mode (D_80043380), the pending switch (D_80043384) and the start map (D_800459CC), three separate globals of core1/1E29B60.c."
+
+[[type]]
+name = "MainMode"
+module = "bt_game::session"
+kind = "newtype"
+size = 1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The main loop's mode (D_80043380): none, before the boot's switch, or the game; it is not the game mode of the game's block."
+
+[[type]]
+name = "ReplayEntry"
+module = "bt_game::session"
+kind = "newtype"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A replay-gallery entry as the game's numbering gives it (an s32 of the original's functions)."
+
+[[type]]
+name = "SequenceKind"
+module = "bt_game::session"
+kind = "newtype"
+size = 1
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The kind of a special sequence: none, the Jiggywiggy challenge or the attract demo (a byte of the sequence functions in the game's block)."

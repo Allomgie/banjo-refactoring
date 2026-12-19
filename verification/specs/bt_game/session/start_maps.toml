@@ -1,0 +1,33 @@
+# Harness specification for bt_game::session::start_maps (overlays/co/section.c; unit 6-1 U1 `session`, plan docs/plans/6-1/session.md;
+# docs/VERIFICATION.md section 4).
+#
+# The two start maps: constants.
+#
+# State. D_80043380, D_80043384 and D_800459CC are the main loop's three words, D_800459C8 the frame counter,
+# D_80127630 the game's block (0x20 bytes: the mode +0x02, the memory-purged halfword +0x04, the game's timer
+# +0x08 and the pause delay +0x0C are the session's; the warp request at +0x10 is the world manager's),
+# D_8012C760 the frame's time step (func_800D8FF8 runs for real) and D_8011A3F4/D_8011A3F0 the crash
+# debugger's switch and countdown.
+#
+# Callees. The session's own functions that another of the unit calls run for real (`allow`); every other
+# callee is a stub of a narrow service trait of the port (the manager's up-calls are the trait's methods of
+# bt_game_core). The calls the port does not make (D-20, D-21: the tidy, the heap, the overlay ageing, the
+# code check) are stubs too: the adapter logs them at the places where the original makes them [A], so the
+# comparison holds the order of what the port makes against them; it does not check that the port leaves them out.
+module = "bt_game::session::start_maps"
+tu = "overlays/co/section.c"
+overlays = ["cosection"]
+verification = "pure"
+callees = "tu"
+cases = 20
+
+[[function]]
+original = "cosection_entrypoint_0"
+rust = "new_game_map"
+returns = "i32"
+
+[[function]]
+original = "cosection_entrypoint_1"
+rust = "intro_map"
+returns = "i32"
+

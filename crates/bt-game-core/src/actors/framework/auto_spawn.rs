@@ -12,7 +12,7 @@
 //! ([`spawn_lens_flare`]), `suautobaddies_entrypoint_3`
 //! ([`spawn_all_jiggies_actor`]) and the entry point
 //! `suautobaddies_entrypoint_0` ([`spawn_system_actors`]), with the world
-//! methods they need (`SessionWorld::{special_sequence, in_story_mode,
+//! methods they need (`SessionWorld::{special_sequence, in_bottles_revenge,
 //! in_replay_mode, replay_entry_unlocked}`, `ManagerWorld::map_has_lens_flare`);
 //! **the rest step ports** the last entry point, `suautobaddies_entrypoint_1`
 //! ([`broadcast_cutscene`]: the cutscene's id to every actor).
@@ -94,7 +94,7 @@ const JIGGY_CHALLENGE_SEQUENCE: u8 = 1;
 
 /// The replay menu's entry the jiggy rule asks about (0x85), the jiggy
 /// category (1) and the count that completes the collection (90).
-const JIGGY_REPLAY_ENTRY: i32 = 0x85;
+const JIGGY_REPLAY_ENTRY: crate::session::ReplayEntry = crate::session::ReplayEntry(0x85);
 const JIGGY_CATEGORY: i32 = 1;
 const ALL_JIGGIES: i32 = 90;
 
@@ -212,7 +212,7 @@ where
     {
         return;
     }
-    if world.in_story_mode() || map == SPIRAL_MOUNTAIN {
+    if world.in_bottles_revenge() || map == SPIRAL_MOUNTAIN {
         world.set_progress_flag(STORY_FLAG);
         queue_spawn(world, STORY_ACTOR);
         return;
