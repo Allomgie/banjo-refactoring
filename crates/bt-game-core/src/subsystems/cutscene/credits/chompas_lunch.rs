@@ -29,7 +29,6 @@ use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::kind::ActorInfo;
 use crate::actors::framework::messages::Message;
 use crate::actors::framework::world::ActorWorld;
-use crate::subsystems::effects::ambient_kit::{kind_value, set_kind_value};
 use bt_audio::sfx::SourceId;
 use bt_core::math::vec3::Vec3;
 use bt_core::time::countdown_step;
@@ -177,7 +176,11 @@ pub fn lunch_first_update<W: LunchBounds>(world: &mut W, actor: ActorIndex) {
     }
     world.actors_mut().get_mut(actor).timer = BITE_SECONDS;
     let variant = world.next_int_in(0, VARIANT_COUNT);
-    set_kind_value(world.actors_mut().get_mut(actor), variant as u32);
+    world
+        .actors_mut()
+        .get_mut(actor)
+        .ids
+        .set_kind_value(variant as u32);
 }
 
 /// A frame of the lunch (`func_80800070_chchompaslunch`): by kind state 1 the bite sounds until the timer runs out,
@@ -225,7 +228,7 @@ pub fn lunch_on_message<W: LunchBounds>(
 #[doc(alias = "func_8080017C_chchompaslunch")]
 pub fn apply_variant<W: LunchBounds>(world: &mut W, actor: ActorIndex) {
     world.draw_actor_model(actor);
-    let variant = kind_value(world.actors().get(actor)) as usize;
+    let variant = world.actors().get(actor).ids.kind_value() as usize;
     let row = world.variant_row(variant).0;
     world.set_part_selector(SELECTOR_FIRST, i32::from(row[0]));
     world.set_part_selector(SELECTOR_SECOND, i32::from(row[1]));
@@ -259,7 +262,7 @@ pub fn play_bite_sounds<W: LunchBounds>(world: &mut W, actor: ActorIndex) {
             break;
         }
     }
-    if kind_value(world.actors().get(actor)) == 0 {
+    if world.actors().get(actor).ids.kind_value() == 0 {
         let (first, second) = world.bite_quick_rows();
         world.play_quick_sound_4(actor, &position, &first, &second);
     }

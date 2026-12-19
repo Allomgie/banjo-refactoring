@@ -126,8 +126,10 @@ pub struct Marker {
     pub model: u16,
     /// The marker's animation asset (+0x16).
     pub animation: u16,
-    /// Bit 0: the marker belongs to an actor; bits 15 to 5: the radius,
-    /// measured once ([`Marker::cached_radius`]).
+    /// Bit 0: the marker belongs to an actor; bits 4 to 1: the contact kind
+    /// ([`Marker::contact_kind`]); bits 15 to 5: the radius, measured once
+    /// ([`Marker::cached_radius`]). The halfword is the high half of the
+    /// word at +0x18.
     pub flags: u16,
     /// The index of the marker's actor in bits 15 to 5; bits 4 to 0 are
     /// not the actor array's.
@@ -212,6 +214,9 @@ impl HandlersRef {
 /// - bits 63 to 54: the marker's kind (the descriptor's marker kind);
 /// - bits 47 to 39, 31 to 23 and 22 to 14: the rotation, three angles in
 ///   whole degrees (pitch, yaw, roll);
+/// - bits 13 and 12: two bits that the kinds use for their own purposes,
+///   named by their storage ([`marker_bit_12`](MarkerPacked::marker_bit_12),
+///   [`marker_bit_13`](MarkerPacked::marker_bit_13); D-W5-9);
 /// - bit 10: a move lets the marker set off triggers;
 /// - bit 9: set when the marker is made; the marker-bit accessors of group
 ///   3 (`func_8010A590`, `func_8010A5B0`) set and clear it, and the actor's
@@ -253,6 +258,30 @@ impl MarkerPacked {
     /// Sets bit 9.
     pub fn set_collidable(&mut self, collidable: bool) {
         self.0 = (self.0 & !(1 << 9)) | u64::from(collidable) << 9;
+    }
+
+    /// Bit 12 (bit 4 of the byte at +0x2A): a bit of the marker that the kinds use for their
+    /// own purposes. It is named by its storage (D-W5-9); each kind wraps it in a view named
+    /// by its meaning.
+    pub fn marker_bit_12(self) -> bool {
+        self.0 & 1 << 12 != 0
+    }
+
+    /// Sets or clears [`marker_bit_12`](Self::marker_bit_12); the other bits stay.
+    pub fn set_marker_bit_12(&mut self, on: bool) {
+        self.0 = (self.0 & !(1 << 12)) | u64::from(on) << 12;
+    }
+
+    /// Bit 13 (bit 5 of the byte at +0x2A): a bit of the marker that the kinds use for their
+    /// own purposes (the twinkly's "demonstration", the stony's "awake"). It is named by its
+    /// storage (D-W5-9); each kind wraps it in a view named by its meaning.
+    pub fn marker_bit_13(self) -> bool {
+        self.0 & 1 << 13 != 0
+    }
+
+    /// Sets or clears [`marker_bit_13`](Self::marker_bit_13); the other bits stay.
+    pub fn set_marker_bit_13(&mut self, on: bool) {
+        self.0 = (self.0 & !(1 << 13)) | u64::from(on) << 13;
     }
 
     /// The draw layers the marker's prop is drawn in (bits 8 to 1; eight
@@ -386,6 +415,19 @@ impl Marker {
     /// Whether the marker has a model asset (0 and 0xFFFF stand for none).
     pub fn has_model(&self) -> bool {
         self.model != 0 && self.model != 0xFFFF
+    }
+
+    /// Bits 4 to 1 of the flags (bits 20 to 17 of the word at +0x18): the contact kind, which
+    /// the kinds that use it read as the part of the model that was touched or the struck hit
+    /// volume. It is named by its storage (D-W5-9); each kind wraps it in a view named by its
+    /// meaning.
+    pub fn contact_kind(&self) -> u32 {
+        u32::from((self.flags >> 1) & 0xF)
+    }
+
+    /// Stores the contact kind: the low four bits of `kind`; the other bits of the flags stay.
+    pub fn set_contact_kind(&mut self, kind: u32) {
+        self.flags = (self.flags & !(0xF << 1)) | ((kind & 0xF) as u16) << 1;
     }
 
     /// The radius measured once, in whole units (bits 15 to 5 of the
@@ -1204,6 +1246,54 @@ mod tests {
         assert!(!marker.has_actor());
         marker.set_has_actor(true);
         assert_eq!(marker.flags, 0xFFFF);
+    }
+
+    #[test]
+    fn the_contact_kind_is_bits_four_to_one_of_the_flags() {
+        let mut marker = Marker {
+            flags: 0xF << 1,
+            ..Marker::default()
+        };
+        assert_eq!(marker.contact_kind(), 0xF);
+        marker.flags = !(0xF << 1);
+        assert_eq!(marker.contact_kind(), 0, "the other bits are not read");
+        marker.flags = 0xFFFF;
+        marker.set_contact_kind(0x5);
+        assert_eq!(marker.flags, !(0xF << 1) | 0x5 << 1);
+        assert_eq!(marker.contact_kind(), 5);
+        marker.set_contact_kind(0xFFFF_FFFA);
+        assert_eq!(marker.contact_kind(), 0xA, "the low four bits");
+        assert_eq!(marker.flags, !(0xF << 1) | 0xA << 1, "the other bits stay");
+        marker.flags = 0;
+        marker.set_contact_kind(0xF);
+        assert_eq!(marker.flags, 0x1E);
+        marker.flags = 0;
+        marker.set_contact_kind(0xFFFF_FFFA);
+        assert_eq!(marker.flags, 0xA << 1, "the value is cut to four bits");
+        assert!(!marker.has_actor());
+        assert_eq!(marker.cached_radius(), 0);
+    }
+
+    #[test]
+    fn the_marker_bits_are_bits_twelve_and_thirteen_of_the_second_word() {
+        let mut packed = MarkerPacked(1 << 12);
+        assert!(packed.marker_bit_12() && !packed.marker_bit_13());
+        packed = MarkerPacked(1 << 13);
+        assert!(!packed.marker_bit_12() && packed.marker_bit_13());
+        assert!(!MarkerPacked(!(3u64 << 12)).marker_bit_12());
+        assert!(!MarkerPacked(!(3u64 << 12)).marker_bit_13());
+        let mut packed = MarkerPacked(0);
+        packed.set_marker_bit_12(true);
+        assert_eq!(packed.0, 1 << 12);
+        packed.set_marker_bit_13(true);
+        assert_eq!(packed.0, 3 << 12);
+        let mut packed = MarkerPacked(u64::MAX);
+        packed.set_marker_bit_12(false);
+        assert_eq!(packed.0, !(1u64 << 12));
+        packed.set_marker_bit_13(false);
+        assert_eq!(packed.0, !(3u64 << 12));
+        packed.set_marker_bit_13(true);
+        assert_eq!(packed.0, !(1u64 << 12));
     }
 
     #[test]

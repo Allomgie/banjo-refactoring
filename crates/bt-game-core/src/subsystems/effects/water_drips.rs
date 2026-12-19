@@ -20,7 +20,7 @@
 //! - **\[G\]** A kind value past the drip points (the original reads beside the block) panics "drip point
 //!   outside the block".
 
-use super::ambient_kit::{AmbientBounds, AmbientScript, DripPoint, kind_value, set_kind_value};
+use super::ambient_kit::{AmbientBounds, AmbientScript, DripPoint};
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::kind::{ActorId, ActorInfo};
 use bt_core::math::float::{truncate_to_i32, truncate_to_u32};
@@ -143,7 +143,7 @@ pub fn release_drip<W: AmbientBounds>(world: &mut W, actor: ActorIndex) {
     if !world.chance(probability) {
         return;
     }
-    let index = kind_value(world.actors().get(actor)) as usize;
+    let index = world.actors().get(actor).ids.kind_value() as usize;
     let point = world
         .drip_point(actor, index)
         .expect("drip point outside the block");
@@ -164,7 +164,11 @@ pub fn release_drip<W: AmbientBounds>(world: &mut W, actor: ActorIndex) {
     world.spawn_particles(emitter, 1);
     let count = world.actors().get(actor).behaviour.instance_number();
     let next = world.random_int(0, count as i32);
-    set_kind_value(world.actors_mut().get_mut(actor), next as u32);
+    world
+        .actors_mut()
+        .get_mut(actor)
+        .ids
+        .set_kind_value(next as u32);
 }
 
 /// F32. The first update: an actor without a territory is removed. The instance number is the number

@@ -197,20 +197,6 @@ pub trait AmbientBounds: ActorWorld + AmbientBlocks + AmbientServices {}
 
 impl<W> AmbientBounds for W where W: ActorWorld + AmbientBlocks + AmbientServices {}
 
-/// The kind value of an actor: the low nine bits of its ids word (+0x6C), which the ambient kinds use
-/// as a small counter or selector of their own (Q-4dL5-15).
-pub fn kind_value(actor: &Actor) -> u32 {
-    actor.ids.0 & KIND_VALUE_MASK
-}
-
-/// Stores the kind value: the low nine bits of `value`; the other bits of the word stay.
-pub fn set_kind_value(actor: &mut Actor, value: u32) {
-    actor.ids.0 = (actor.ids.0 & !KIND_VALUE_MASK) | (value & KIND_VALUE_MASK);
-}
-
-/// The mask of the kind value in the ids word.
-const KIND_VALUE_MASK: u32 = 0x1FF;
-
 /// Word `n` (0 to 7) of the actor's local block (+0x18), as the original's `actorData[n]`.
 pub fn local_word(actor: &Actor, n: usize) -> u32 {
     u32::from_be_bytes(

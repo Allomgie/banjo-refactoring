@@ -85,7 +85,7 @@ fn the_first_update_stores_the_map_and_enters_the_pod_with_the_yaw_as_node() {
 #[test]
 fn the_update_checks_every_cue_of_the_map_in_order_and_fires_the_passed_ones() {
     let mut world = World::new();
-    set_kind_value(world.actors_mut().get_mut(ACTOR), 0xA4);
+    world.actors_mut().get_mut(ACTOR).ids.set_kind_value(0xA4);
     world.passed_from = 4200.0;
     intro_camera_update(&mut world, ACTOR);
     assert_eq!(
@@ -104,9 +104,9 @@ fn the_update_checks_every_cue_of_the_map_in_order_and_fires_the_passed_ones() {
 #[test]
 fn a_map_without_cues_asks_nothing() {
     let mut world = World::new();
-    set_kind_value(world.actors_mut().get_mut(ACTOR), 0x199);
+    world.actors_mut().get_mut(ACTOR).ids.set_kind_value(0x199);
     intro_camera_update(&mut world, ACTOR);
-    set_kind_value(world.actors_mut().get_mut(ACTOR), 0x17E);
+    world.actors_mut().get_mut(ACTOR).ids.set_kind_value(0x17E);
     intro_camera_update(&mut world, ACTOR);
     assert!(world.log.is_empty());
 }

@@ -17,8 +17,9 @@
 //!   as an `int` (the address of a vector): the port passes the vector.
 //! - **\[D\]** The hooks are `pub` so that the oracle's adapters reach them.
 
-use super::ambient_kit::{AmbientBounds, AmbientCue, AmbientScript, kind_value, set_kind_value};
+use super::ambient_kit::{AmbientBounds, AmbientCue, AmbientScript};
 use crate::actors::framework::array::ActorIndex;
+use crate::actors::framework::flags::LifecycleFlags;
 use crate::actors::framework::kind::{ActorId, ActorInfo};
 use bt_core::math::vec3::Vec3;
 use bt_core::time::countdown_step;
@@ -41,6 +42,19 @@ const VIEW_RADIUS: f32 = 500.0;
 const TARGET_DROP: f32 = 400.0;
 /// How far below the point the smoke starts.
 const START_DROP: f32 = 20.0;
+
+impl LifecycleFlags {
+    /// The floor smoke's view of [`kind_latch`](Self::kind_latch) (lifecycle bit 20): the smoke
+    /// plays its hiss where it is set (D-W5-8).
+    pub(super) fn hisses(self) -> bool {
+        self.kind_latch()
+    }
+
+    /// Sets or clears [`hisses`](Self::hisses); the other bits stay.
+    pub(super) fn set_hisses(&mut self, on: bool) {
+        self.set_kind_latch(on);
+    }
+}
 
 /// T5. The variant of the floor smoke, by the map (the kind value; open set).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -70,20 +84,21 @@ pub fn floor_smoke_entry<W: AmbientBounds>() -> ActorInfo<W> {
 /// variant 2 (and the hiss off), any other the variant 0.
 #[doc(alias = "func_8080000C_chhotfloorsmoke")]
 pub fn pick_floor_smoke_variant<W: AmbientBounds>(world: &mut W, actor: ActorIndex) {
-    world
-        .actors_mut()
-        .get_mut(actor)
-        .lifecycle
-        .set_ambient_alternate(true);
+    world.actors_mut().get_mut(actor).lifecycle.set_hisses(true);
     let map = world.current_map();
     let this = world.actors_mut().get_mut(actor);
     match map {
-        BOILER_MAP => set_kind_value(this, u32::from(FloorSmokeVariant::BOILER.0)),
+        BOILER_MAP => this
+            .ids
+            .set_kind_value(u32::from(FloorSmokeVariant::BOILER.0)),
         ARENA_MAP => {
-            this.lifecycle.set_ambient_alternate(false);
-            set_kind_value(this, u32::from(FloorSmokeVariant::ARENA.0));
+            this.lifecycle.set_hisses(false);
+            this.ids
+                .set_kind_value(u32::from(FloorSmokeVariant::ARENA.0));
         }
-        _ => set_kind_value(this, u32::from(FloorSmokeVariant::OTHER.0)),
+        _ => this
+            .ids
+            .set_kind_value(u32::from(FloorSmokeVariant::OTHER.0)),
     }
 }
 
@@ -112,7 +127,7 @@ pub fn update_floor_smoke<W: AmbientBounds>(world: &mut W, actor: ActorIndex) {
 /// sets the timer.
 #[doc(alias = "func_808000FC_chhotfloorsmoke")]
 pub fn emit_floor_smoke<W: AmbientBounds>(world: &mut W, actor: ActorIndex) {
-    let interval = match kind_value(world.actors().get(actor)) {
+    let interval = match world.actors().get(actor).ids.kind_value() {
         1 => {
             if !world.game_flag(BOILER_FLAG) {
                 return;
@@ -141,15 +156,16 @@ pub fn floor_smoke_at<W: AmbientBounds>(world: &mut W, actor: ActorIndex, positi
         low.y -= TARGET_DROP;
         let mut high = *position;
         high.y -= START_DROP;
-        let script =
-            if kind_value(world.actors().get(actor)) == u32::from(FloorSmokeVariant::ARENA.0) {
-                AmbientScript::FloorSmokeArena
-            } else {
-                AmbientScript::FloorSmoke
-            };
+        let script = if world.actors().get(actor).ids.kind_value()
+            == u32::from(FloorSmokeVariant::ARENA.0)
+        {
+            AmbientScript::FloorSmokeArena
+        } else {
+            AmbientScript::FloorSmoke
+        };
         world.run_script(None, &high, Some(&low), 1.0, script);
     }
-    if world.actors().get(actor).lifecycle.ambient_alternate() && !world.game_flag(BOILER_FLAG) {
+    if world.actors().get(actor).lifecycle.hisses() && !world.game_flag(BOILER_FLAG) {
         world.play_one_shot(actor, position, AmbientCue::FloorSmokeHiss);
     }
 }

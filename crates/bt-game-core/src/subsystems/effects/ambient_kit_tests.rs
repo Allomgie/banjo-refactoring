@@ -1,10 +1,9 @@
 //! Unit tests of the ambient kinds of part A: the descriptors' hooks, the decisions between two calls of
 //! one stub and the panics that the oracle's stubs (which answer every call alike) cannot tell apart.
 
-use super::ambient_kit::{
-    AmbientBounds, AmbientCue, AmbientScript, DripPoint, kind_value, set_kind_value,
-};
+use super::ambient_kit::{AmbientBounds, AmbientCue, AmbientScript, DripPoint};
 use super::ambient_kit_test_world::{ACTOR, TestWorld};
+use crate::actors::framework::flags::LifecycleFlags;
 use crate::actors::framework::world::ActorWorld;
 use crate::subsystems::effects::ambient_sounder::{
     AMBIENT_SOUNDER, ambient_sounder_entry, ambient_sounder_first_update,
@@ -157,8 +156,8 @@ fn the_sounder_plays_the_loop_of_its_instance_number_and_no_other() {
 fn the_kind_value_is_the_low_nine_bits_of_the_ids_word() {
     let mut world = TestWorld::new();
     world.actor().ids.0 = 0xFFFF_FE00;
-    set_kind_value(world.actor(), 0x2AB);
-    assert_eq!(kind_value(world.actor()), 0xAB);
+    world.actor().ids.set_kind_value(0x2AB);
+    assert_eq!(world.actor().ids.kind_value(), 0xAB);
     assert_eq!(world.actor().ids.0, 0xFFFF_FEAB);
 }
 
@@ -174,7 +173,7 @@ fn the_bubbles_move_their_point_only_after_a_burst_and_by_a_second_draw() {
     world.units = [0.05, 0.74].into();
     world.ints = [3, 6].into();
     release_floor_bubbles(&mut world, ACTOR);
-    assert_eq!(kind_value(world.actor()), 6);
+    assert_eq!(world.actor().ids.kind_value(), 6);
     assert_eq!(
         world.log.last().map(String::as_str),
         Some("random_int 0 10")
@@ -184,14 +183,14 @@ fn the_bubbles_move_their_point_only_after_a_burst_and_by_a_second_draw() {
     world.units = [0.05, 0.75].into();
     world.ints = [3].into();
     release_floor_bubbles(&mut world, ACTOR);
-    assert_eq!(kind_value(world.actor()), 6);
+    assert_eq!(world.actor().ids.kind_value(), 6);
 }
 
 #[test]
 #[should_panic(expected = "floor bubbles point outside the ten")]
 fn a_bubble_point_past_the_ten_panics() {
     let mut world = TestWorld::new();
-    set_kind_value(world.actor(), 10);
+    world.actor().ids.set_kind_value(10);
     world.units = [0.0].into();
     world.ints = [1].into();
     release_floor_bubbles(&mut world, ACTOR);
@@ -203,8 +202,8 @@ fn the_floor_smoke_picks_its_variant_by_the_map() {
         let mut world = TestWorld::new();
         world.map = map;
         pick_floor_smoke_variant(&mut world, ACTOR);
-        assert_eq!(kind_value(world.actor()), value);
-        assert_eq!(world.actor().lifecycle.ambient_alternate(), bit);
+        assert_eq!(world.actor().ids.kind_value(), value);
+        assert_eq!(world.actor().lifecycle.hisses(), bit);
     }
     assert_eq!(FloorSmokeVariant::BOILER.0, 1);
 }
@@ -212,7 +211,7 @@ fn the_floor_smoke_picks_its_variant_by_the_map() {
 #[test]
 fn the_boiler_smoke_waits_for_its_flag_and_draws_nothing_before() {
     let mut world = TestWorld::new();
-    set_kind_value(world.actor(), 1);
+    world.actor().ids.set_kind_value(1);
     world.flag = false;
     emit_floor_smoke(&mut world, ACTOR);
     assert_eq!(world.calls(), ["flag 0x66f"]);
@@ -226,7 +225,7 @@ fn the_smoke_intervals_differ_by_variant() {
         (2, "random_float 1 1.5"),
     ] {
         let mut world = TestWorld::new();
-        set_kind_value(world.actor(), value);
+        world.actor().ids.set_kind_value(value);
         world.flag = true;
         world.floats = [1.25].into();
         world.visible = false;
@@ -253,6 +252,30 @@ fn the_smoke_counts_down_and_restarts_its_emission() {
 }
 
 #[test]
+fn the_kinds_views_of_the_latches_sit_on_lifecycle_bits_20_and_19() {
+    let mut flags = LifecycleFlags(0);
+    flags.set_hisses(true);
+    assert_eq!(flags.0, 1 << 20);
+    assert!(flags.hisses() && flags.without_drops() && !flags.loop_volume_raised());
+    flags.set_hisses(false);
+    assert_eq!(flags.0, 0);
+    flags.set_without_drops(true);
+    assert_eq!(flags.0, 1 << 20);
+    assert!(flags.hisses() && flags.without_drops());
+    flags.set_without_drops(false);
+    assert_eq!(flags.0, 0);
+    flags.set_loop_volume_raised(true);
+    assert_eq!(flags.0, 1 << 19);
+    assert!(flags.loop_volume_raised() && !flags.hisses() && !flags.without_drops());
+    flags.set_loop_volume_raised(false);
+    assert_eq!(flags.0, 0);
+    let mut flags = LifecycleFlags(u32::MAX);
+    flags.set_hisses(false);
+    flags.set_loop_volume_raised(false);
+    assert_eq!(flags.0, !(3u32 << 19), "the other bits stay");
+}
+
+#[test]
 fn the_smoke_hisses_only_where_bit_20_is_set_and_the_flag_is_not() {
     for (bit, flag, hiss) in [
         (true, false, true),
@@ -260,7 +283,7 @@ fn the_smoke_hisses_only_where_bit_20_is_set_and_the_flag_is_not() {
         (false, false, false),
     ] {
         let mut world = TestWorld::new();
-        world.actor().lifecycle.set_ambient_alternate(bit);
+        world.actor().lifecycle.set_hisses(bit);
         world.flag = flag;
         floor_smoke_at(&mut world, ACTOR, &Vec3::ZERO);
         assert_eq!(world.log.iter().any(|l| l.contains("FloorSmokeHiss")), hiss);
@@ -271,7 +294,7 @@ fn the_smoke_hisses_only_where_bit_20_is_set_and_the_flag_is_not() {
 fn the_smoke_runs_the_arena_script_for_variant_two() {
     for (value, script) in [(2, "FloorSmokeArena"), (1, "FloorSmoke")] {
         let mut world = TestWorld::new();
-        set_kind_value(world.actor(), value);
+        world.actor().ids.set_kind_value(value);
         world.visible = true;
         floor_smoke_at(&mut world, ACTOR, &Vec3::new(0.0, 100.0, 0.0));
         let run = world
@@ -300,7 +323,7 @@ fn the_drips_hooks_are_chosen_by_the_water() {
     ];
     world.chances = [true].into();
     world.ints = [1].into();
-    set_kind_value(world.actor(), 0);
+    world.actor().ids.set_kind_value(0);
     world.actor().behaviour.set_placement_value(10);
     release_drip(&mut world, ACTOR);
     assert!(fn_addr_eq(

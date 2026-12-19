@@ -47,9 +47,7 @@ use crate::actors::framework::array::{Actor, ActorIndex};
 use crate::actors::framework::kind::ActorInfo;
 use crate::actors::framework::world::ActorWorld;
 use crate::subsystems::cutscene::CutsceneState;
-use crate::subsystems::effects::ambient_kit::{
-    kind_value, local_float, set_kind_value, set_local_float,
-};
+use crate::subsystems::effects::ambient_kit::{local_float, set_local_float};
 use crate::subsystems::progress::GameFlag;
 use crate::world::manager::MapId;
 use bt_core::math::float::{truncate_to_i32, truncate_to_u32};
@@ -678,7 +676,7 @@ fn set_hold(world: &mut impl ActorWorld, actor: ActorIndex, seconds: f32) {
 
 /// Stores the fade's alpha: the low nine bits of the conversion of a float.
 fn set_alpha(world: &mut impl ActorWorld, actor: ActorIndex, alpha: u32) {
-    set_kind_value(world.actors_mut().get_mut(actor), alpha);
+    world.actors_mut().get_mut(actor).ids.set_kind_value(alpha);
 }
 
 /// Counts the hold down by the frame's time; whether it was already run out (`false` after the subtraction).
@@ -910,7 +908,7 @@ pub fn draw_shot_text<W: CreditsBounds>(world: &mut W, actor: ActorIndex, gfx: &
     } else {
         (CREDITS_NAME_Y, CREDITS_ROLE_Y)
     };
-    let alpha = kind_value(world.actors().get(actor)) as i32;
+    let alpha = world.actors().get(actor).ids.kind_value() as i32;
     if lines.length(0) != 0 {
         if lines.length(1) != 0 {
             draw_centred_text(
@@ -954,7 +952,7 @@ const FILL_CLEAR_BELOW: i32 = 10;
 #[doc(alias = "func_80801108_chcredits")]
 pub fn credits_draw<W: CreditsBounds>(world: &mut W, actor: ActorIndex, gfx: &mut DisplayList) {
     if world.actors().get(actor).lifecycle.0 & FILL_OFF == 0 {
-        let mut alpha = 0xFF - kind_value(world.actors().get(actor)) as i32;
+        let mut alpha = 0xFF - world.actors().get(actor).ids.kind_value() as i32;
         if alpha >= FILL_OPAQUE_FROM {
             alpha = 0xFF;
         } else if alpha < FILL_CLEAR_BELOW {

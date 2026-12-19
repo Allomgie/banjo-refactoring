@@ -15,9 +15,7 @@
 //! - **\[G\]** The point of a burst is the one the actor's kind value names; a value past the ten points
 //!   (the original reads beside the block) panics "floor bubbles point outside the ten".
 
-use super::ambient_kit::{
-    AmbientBounds, AmbientScript, kind_value, local_float, set_kind_value, set_local_float,
-};
+use super::ambient_kit::{AmbientBounds, AmbientScript, local_float, set_local_float};
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::kind::{ActorId, ActorInfo};
 use bt_core::math::float::truncate_to_i32;
@@ -73,7 +71,10 @@ pub fn release_floor_bubbles<W: AmbientBounds>(world: &mut W, actor: ActorIndex)
         let size = world.random_int(0, BURST_SIZES);
         let emitter = world.add_emitter(size);
         let this = world.actors().get(actor);
-        let (index, surface) = (kind_value(this) as usize, local_float(this, SURFACE_WORD));
+        let (index, surface) = (
+            this.ids.kind_value() as usize,
+            local_float(this, SURFACE_WORD),
+        );
         let point = world
             .floor_point(actor, index)
             .expect("floor bubbles point outside the ten");
@@ -88,7 +89,11 @@ pub fn release_floor_bubbles<W: AmbientBounds>(world: &mut W, actor: ActorIndex)
         world.spawn_particles(emitter, size);
         if world.random_unit() < MOVE_CHANCE {
             let next = world.random_int(0, POINTS as i32);
-            set_kind_value(world.actors_mut().get_mut(actor), next as u32);
+            world
+                .actors_mut()
+                .get_mut(actor)
+                .ids
+                .set_kind_value(next as u32);
         }
     }
 }

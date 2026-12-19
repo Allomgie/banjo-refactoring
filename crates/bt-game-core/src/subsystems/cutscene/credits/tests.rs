@@ -637,11 +637,11 @@ fn the_fade_in_counts_down_and_sets_the_alpha() {
     world.actor().timer = 0.75;
     credits_update(&mut world, ACTOR);
     assert_eq!(world.actor().timer, 0.5);
-    assert_eq!(kind_value(world.actor()), 85);
+    assert_eq!(world.actor().ids.kind_value(), 85);
     world.actor().timer = 0.0;
     credits_update(&mut world, ACTOR);
     assert_eq!(world.actor().territory.kind_state(), 4);
-    assert_eq!(kind_value(world.actor()), 0xFF);
+    assert_eq!(world.actor().ids.kind_value(), 0xFF);
     assert_eq!(world.actor().timer, 7.0);
 }
 
@@ -669,7 +669,7 @@ fn the_show_runs_out_into_the_fade_out_and_the_next_shot() {
     world.map = 0x100;
     credits_update(&mut world, ACTOR);
     assert_eq!(world.cutscenes.credits.shot, 1, "the next shot began");
-    assert_eq!(kind_value(world.actor()), 0);
+    assert_eq!(world.actor().ids.kind_value(), 0);
     assert_eq!(calls(&world, "release_pod"), 1);
 }
 
@@ -824,7 +824,7 @@ fn the_fill_follows_the_inverse_alpha() {
     let mut world = World::new();
     let mut list = DisplayList::default();
     world.set_phase(CreditsPhase::SHOW);
-    set_kind_value(world.actor(), 0x30);
+    world.actor().ids.set_kind_value(0x30);
     credits_draw(&mut world, ACTOR, &mut list);
     let tint: Vec<&String> = world
         .log
@@ -843,7 +843,7 @@ fn the_lunch_is_removed_unless_the_ending_runs() {
     lunch_first_update(&mut world, ACTOR);
     assert_eq!(calls(&world, "remove_actor"), 0);
     assert_eq!(world.actor().timer, 8.0);
-    assert_eq!(kind_value(world.actor()), 2);
+    assert_eq!(world.actor().ids.kind_value(), 2);
     world.ending = false;
     lunch_first_update(&mut world, ACTOR);
     assert_eq!(calls(&world, "remove_actor"), 1);
@@ -873,7 +873,7 @@ fn the_bites_end_with_the_timer_and_the_chewing_with_the_animation() {
 fn the_first_passed_bite_frame_plays_its_sound() {
     let mut world = World::new();
     world.passed = [false, true, true, false];
-    set_kind_value(world.actor(), 1);
+    world.actor().ids.set_kind_value(1);
     play_bite_sounds(&mut world, ACTOR);
     assert_eq!(world.actor().loop_sound, Some(SourceId(7)));
     let sounds: Vec<&str> = world
@@ -906,7 +906,7 @@ fn the_first_variant_adds_the_quick_bite_sound_and_a_made_source_is_kept() {
 fn a_source_of_number_none_stays_none() {
     let mut world = World::new();
     world.source = SourceId::NONE.0;
-    set_kind_value(world.actor(), 2);
+    world.actor().ids.set_kind_value(2);
     play_bite_sounds(&mut world, ACTOR);
     assert_eq!(world.actor().loop_sound, None);
 }
@@ -914,7 +914,7 @@ fn a_source_of_number_none_stays_none() {
 #[test]
 fn the_variant_sets_the_part_selectors() {
     let mut world = World::new();
-    set_kind_value(world.actor(), 1);
+    world.actor().ids.set_kind_value(1);
     apply_variant(&mut world, ACTOR);
     assert_eq!(world.log[0], "draw_actor_model");
     assert_eq!(world.log.len(), 6);

@@ -10218,7 +10218,7 @@ summary = "Floor smoke/steam emitter actor. It picks a random point inside its z
 confidence = "medium"
 evidence = "func_800EA05C (current map) is compared with 0xD1 = MAP_D1_GGM_INSIDE_CHUFFY_BOILER and 0x12B = MAP_12B_HP_CHILLI_BILLI. Zone points come from func_800CD08C (zone bounds, 1EA5180), the visibility check from func_800E3E8C (viewport, 1EBCFC0), particles from func_800BABB8 (1E93440), and the sound from su/baddie/audioquick, gated by FLAG2_66F. The directory is 'hot' (Hailfire Peaks lava side), but the code serves at least two worlds."
 merge_with = []
-rust_notes = "A tiny actor: two states (emit, wait). The map variants become an enum chosen at init. It is very close to ch/hot/watersteam.c, so share an 'ambient vent emitter' helper. Ported (wave 4d l5/ambient_kinds): `subsystems::effects::floor_smoke` over the kit's `AmbientBounds`; the variant is `FloorSmokeVariant`, the particle scripts and the hiss are named by `AmbientScript` and `AmbientCue`; lifecycle bit 20 is `ambient_alternate`."
+rust_notes = "A tiny actor: two states (emit, wait). The map variants become an enum chosen at init. It is very close to ch/hot/watersteam.c, so share an 'ambient vent emitter' helper. Ported (wave 4d l5/ambient_kinds): `subsystems::effects::floor_smoke` over the kit's `AmbientBounds`; the variant is `FloorSmokeVariant`, the particle scripts and the hiss are named by `AmbientScript` and `AmbientCue`; lifecycle bit 20 is `LifecycleFlags::kind_latch`, which the kind views as `hisses`."
 asm_only = []
 open_questions = "What is FLAG2_66F (it gates the boiler variant)? It is probably 'boiler fight started/finished'."
 status = "ported"
@@ -15905,7 +15905,7 @@ summary = "Generic waterfall effect actor: from its marker it builds a line segm
 confidence = "medium"
 evidence = "func_800B5BE4(0x23) shared emitter slot (1E8F430), func_800BABB8 particle spawn (1E93440), camera distance check func_800E3980 + visibility func_800E3E8C (1EBCFC0), delta time func_800D8FF8, _subaddieaudioloop_entrypoint_5 + func_800C3058 (sound). No map id, flag or world-specific call."
 merge_with = ["overlays/ch/drips.c"]
-rust_notes = "Emission accumulator (unk58 += rate*dt, emit floor) -> keep exactly for parity. Uses the 'emitter script' data D_80800478 -> static ParticleSpec. Ported (wave 4d l5/ambient_kinds): `subsystems::effects::waterfall` over the kit's `AmbientBounds`; the local block is `WaterfallLocal`, the emission accumulator is kept exactly (timer += rate * frame time, one drop per whole unit), the drop counter lives in the actor's `target_yaw` as bits; lifecycle bits 19 and 20 are `loop_volume_raised` and `ambient_alternate`. The cull radius is the stored float (no conversion)."
+rust_notes = "Emission accumulator (unk58 += rate*dt, emit floor) -> keep exactly for parity. Uses the 'emitter script' data D_80800478 -> static ParticleSpec. Ported (wave 4d l5/ambient_kinds): `subsystems::effects::waterfall` over the kit's `AmbientBounds`; the local block is `WaterfallLocal`, the emission accumulator is kept exactly (timer += rate * frame time, one drop per whole unit), the drop counter lives in the actor's `target_yaw` as bits; lifecycle bits 19 and 20 are `LifecycleFlags::kind_latch_2` and `kind_latch`, which the kind views as `loop_volume_raised` and `without_drops`. The cull radius is the stored float (no conversion)."
 asm_only = []
 open_questions = "Which maps place it is not visible in code (probably GGM/TDL/JRL/HFP). merge_with drips.c is only a suggestion for a shared 'water ambient effects' file."
 status = "ported"

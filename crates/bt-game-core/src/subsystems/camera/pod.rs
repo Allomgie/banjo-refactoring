@@ -746,7 +746,7 @@ pub fn pass_event_to_camera<W: PodWorld>(
             let _ = pod_mut(world, camera).node_camera_mut();
             world.node_camera_block(camera);
             let status = world.node_camera_flags(camera);
-            if event == Message(11) {
+            if event == Message::SHOT_END {
                 if status.any(PodFlags::END_CUTSCENE) {
                     world.end_cutscene();
                 }
@@ -1883,7 +1883,7 @@ mod tests {
     #[test]
     fn a_node_camera_that_ends_leaves_the_pod_through_the_event_chain() {
         let mut world = node_pod_world(PodFlags(0));
-        let step = send_pod_event(&mut world, CAMERA, Message(11), 0, PodReply::None);
+        let step = send_pod_event(&mut world, CAMERA, Message::SHOT_END, 0, PodReply::None);
         assert_eq!(step, CameraStep::POD_LEFT);
         // The letterbox was off: no call for it.
         assert_eq!(
@@ -1907,7 +1907,7 @@ mod tests {
         let mut world = node_pod_world(PodFlags(0));
         world.node_flags =
             SubCameraFlags(PodFlags::HOLD_AT_END.0 as i16 | PodFlags::END_CUTSCENE.0 as i16);
-        let step = send_pod_event(&mut world, CAMERA, Message(11), 0, PodReply::None);
+        let step = send_pod_event(&mut world, CAMERA, Message::SHOT_END, 0, PodReply::None);
         assert_eq!(step, CameraStep::RUNNING);
         assert_eq!(world.log, ["node_block", "end_cutscene"].map(String::from));
         assert!(has_pod(&world, CAMERA));

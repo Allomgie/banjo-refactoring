@@ -29,6 +29,7 @@ use super::ambient_kit::{
     set_local_word,
 };
 use crate::actors::framework::array::{Actor, ActorIndex};
+use crate::actors::framework::flags::LifecycleFlags;
 use crate::actors::framework::kind::{ActorId, ActorInfo};
 use crate::actors::framework::messages::Message;
 use bt_core::math::float::truncate_to_i32;
@@ -105,6 +106,30 @@ impl WaterfallLocal {
     }
 }
 
+impl LifecycleFlags {
+    /// The waterfall's view of [`kind_latch`](Self::kind_latch) (lifecycle bit 20): no drops are
+    /// spawned where it is set (D-W5-8).
+    pub(super) fn without_drops(self) -> bool {
+        self.kind_latch()
+    }
+
+    /// Sets or clears [`without_drops`](Self::without_drops); the other bits stay.
+    pub(super) fn set_without_drops(&mut self, on: bool) {
+        self.set_kind_latch(on);
+    }
+
+    /// The waterfall's view of [`kind_latch_2`](Self::kind_latch_2) (lifecycle bit 19): the loop
+    /// sound's volume has been raised (D-W5-8).
+    pub(super) fn loop_volume_raised(self) -> bool {
+        self.kind_latch_2()
+    }
+
+    /// Sets or clears [`loop_volume_raised`](Self::loop_volume_raised); the other bits stay.
+    pub(super) fn set_loop_volume_raised(&mut self, on: bool) {
+        self.set_kind_latch_2(on);
+    }
+}
+
 /// F34. The waterfall's descriptor.
 #[doc(alias = "chwaterfallfx_entrypoint_0")]
 pub fn waterfall_entry<W: AmbientBounds>() -> ActorInfo<W> {
@@ -142,7 +167,7 @@ pub fn place_waterfall<W: AmbientBounds>(world: &mut W, actor: ActorIndex) {
     local.cull_radius = CULL_PER_LENGTH * length;
     this.target_yaw = f32::from_bits(0);
     this.lifecycle
-        .set_ambient_alternate(this.territory.sounds_are_positional());
+        .set_without_drops(this.territory.sounds_are_positional());
     this.territory.set_sounds_are_positional(false);
     local.drop_count = truncate_to_i32(length / LENGTH_PER_DROP + BASE_DROPS);
     local.write(this);
@@ -181,7 +206,7 @@ pub fn update_waterfall<W: AmbientBounds>(world: &mut W, actor: ActorIndex) {
             .lifecycle
             .set_loop_volume_raised(false),
     }
-    if !world.actors().get(actor).lifecycle.ambient_alternate() {
+    if !world.actors().get(actor).lifecycle.without_drops() {
         spawn_waterfall_drops(world, actor);
     }
 }

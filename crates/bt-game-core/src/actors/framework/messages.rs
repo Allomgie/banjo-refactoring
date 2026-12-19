@@ -147,11 +147,17 @@ impl Message {
     /// The pod's message that asks the target to frame the shot (`gc/dialog/camera.c`, \[F13\]); the
     /// kinds that frame it themselves (the monster's interior, Mumbo's hut ...) answer it.
     pub const DIALOG_FRAME_SHOT: Message = Message(0x57);
+    /// The end of the pod's node shot (message 0x0B), sent to the shot's owner; the argument is the node
+    /// (D-W5-10, the sender's meaning). The pod's own node camera ends its shot on it, and the pad of
+    /// Mumbo's heal spell takes it as its cancel.
+    pub const SHOT_END: Message = Message(0x0B);
     /// An option menu's event to its owner (`gcnewoption_entrypoint_35`, `gc/newoption.c`): the row and
     /// the event travel packed in the argument. The cheats menu and the train's controls own one.
     pub const OPTION_EVENT: Message = Message(0x20);
-    /// Sent to the actor the player stands on when the player talks (`core2/1E6F080.c`; the argument is
-    /// the player's slot). The name follows the sender; the train's controls answer it by talking.
+    /// Sent every frame to the actor a stable player stands on (`core2/1E6F080.c`; the argument is the
+    /// player's slot). The name follows the sender: the message does not mean that the player talks
+    /// (D-W5-11); the train's controls answer it by talking, and wave 5's switch library uses it too
+    /// (D-W5-5).
     pub const STOOD_ON_TALK: Message = Message(0x91);
 
     /// The exploder's message that draws the model with the frame's list (`ch/exploder.c`; the gas fog
@@ -420,6 +426,7 @@ mod tests {
             (Message::STAND_TO, 4),
             (Message::OWNER_GONE, 0x2C),
             (Message::TARGET_DETONATE, 5),
+            (Message::SHOT_END, 0x0B),
             (Message::RESOLVE_DIALOG, 0xB8),
             (Message::ITEM_RECEIVED, 0x2D),
             (Message::ICE_CHUNKS, 0x38),

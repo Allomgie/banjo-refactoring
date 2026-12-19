@@ -139,6 +139,21 @@ impl LifecycleFlags {
         ((self.0 >> 27) & 3) as usize
     }
 
+    /// Stores the controller in bits 28 and 27 (the low two bits of `controller`); the other
+    /// bits stay.
+    pub fn set_controller(&mut self, controller: usize) {
+        self.0 = with_field(self.0, 27, 2, controller as u32);
+    }
+
+    bit_view!(
+        /// Bit 24: the constructor sets it from the kind's flags; some kinds clear or set it
+        /// themselves. No code of the framework decides on it, so it is named by its storage
+        /// (D-W5-9) and the kinds that use it wrap it in a view named by its meaning there.
+        lifecycle_bit_24,
+        set_lifecycle_bit_24,
+        24
+    );
+
     bit_view!(
         /// Bit 23: a hand-over to the actor is pending
         /// (`kit::item_exchange`).
@@ -198,29 +213,34 @@ impl LifecycleFlags {
     );
 
     bit_view!(
-        /// Bit 20: the alternate mode of an ambient kind of `subsystems::effects`. Its meaning is
-        /// not known beyond those kinds, so it is named by what it does there: the floor smoke
-        /// (`func_80800000_chhotfloorsmoke` and `func_808001E8_chhotfloorsmoke`) plays its hiss
-        /// where it is set, and the waterfall (`func_8080000C_chwaterfallfx`,
-        /// `func_80800148_chwaterfallfx`) spawns no drops where it is set. The same bit stops
-        /// the spell bag's following and is the blob shadow's `blob` of the player's shadow.
-        ambient_alternate,
-        set_ambient_alternate,
+        /// Bit 20: the kind's first latch. The bit means what the kind that owns the actor says,
+        /// so it is named by its storage (D-W5-8) and each kind wraps it in a view named by its
+        /// meaning: the floor smoke's hiss and the waterfall's "no drops" (both in
+        /// `subsystems::effects`), the chunk ice's [`shattered`](Self::shattered); the same bit
+        /// also stops the spell bag's following and is the `blob` of the player's blob shadow.
+        /// The other words have a `kind_latch` of their own at bit 18
+        /// ([`BehaviourFlags::kind_latch`], [`PresentationFlags::kind_latch`]) and this word has
+        /// a second one, [`kind_latch_2`](Self::kind_latch_2).
+        kind_latch,
+        set_kind_latch,
         20
     );
 
     bit_view!(
-        /// Bit 19: the loop sound's volume has been raised (the waterfall's latch in
-        /// `func_80800148_chwaterfallfx`; no other original uses the bit so far).
-        loop_volume_raised,
-        set_loop_volume_raised,
+        /// Bit 19: the kind's second latch, named by its storage like
+        /// [`kind_latch`](Self::kind_latch); the waterfall's "the loop sound's volume has been
+        /// raised" is a view of it, and the path scripts write the same bit as their
+        /// `set_script_bit_19`.
+        kind_latch_2,
+        set_kind_latch_2,
         19
     );
 }
 
 /// The word at +0x6C. Bits 31 to 21 are the placement number, bits 20 to 9
-/// the actor id (the kind's number in the game's tables); bits 8 to 0 stay
-/// in the word (the neutral fields of wave 5's kinds, P3-19).
+/// the actor id (the kind's number in the game's tables); bits 8 to 0 are the
+/// kind's own value ([`kind_value`](ActorIds::kind_value): the neutral field
+/// of wave 5's kinds, P3-19).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ActorIds(pub u32);
 
@@ -245,6 +265,18 @@ impl ActorIds {
     pub fn set_placement(&mut self, placement: u32) {
         self.0 = with_field(self.0, 21, 11, placement);
     }
+
+    field_view!(
+        /// Bits 8 to 0: the kind's own value, a counter, a selector or a slot that the kind
+        /// defines (named by its storage, D-W5-9); each kind wraps it in a view named by its
+        /// meaning. The chunk ice's piece count and the block ice's sparkle countdown are such
+        /// views ([`piece_count`](Self::piece_count),
+        /// [`sparkle_countdown`](Self::sparkle_countdown)).
+        kind_value,
+        set_kind_value,
+        0,
+        9
+    );
 }
 
 /// The word at +0x70: the territory and options of the resource set-up.
@@ -396,6 +428,14 @@ impl BehaviourFlags {
     );
 
     bit_view!(
+        /// Bit 29: the kind's behaviour bit; named by its storage (D-W5-9), as the framework
+        /// does not decide on it. The kinds that use it wrap it in a view of their own.
+        kind_behaviour_bit_29,
+        set_kind_behaviour_bit_29,
+        29
+    );
+
+    bit_view!(
         /// Bit 28: the actor accepts messages.
         accepts_messages,
         set_accepts_messages,
@@ -450,7 +490,8 @@ impl BehaviourFlags {
 
     bit_view!(
         /// Bit 18: the kind's latch of `func_80102F14` (its meaning is
-        /// open, Q-g1-7).
+        /// open, Q-g1-7). The lifecycle word has latches of its own
+        /// ([`LifecycleFlags::kind_latch`], bit 20).
         kind_latch,
         set_kind_latch,
         18
@@ -563,10 +604,22 @@ impl PresentationFlags {
 
     bit_view!(
         /// Bit 18: the kind's latch of `func_80102F44` (its meaning is
-        /// open, Q-g1-7).
+        /// open, Q-g1-7). The lifecycle word has latches of its own
+        /// ([`LifecycleFlags::kind_latch`], bit 20).
         kind_latch,
         set_kind_latch,
         18
+    );
+
+    field_view!(
+        /// Bits 23 to 20 (the high nibble of the byte at +0x79): the kind's index, a row or a
+        /// selector that the kind defines; named by its storage (D-W5-9). Each kind wraps it in
+        /// a view named by its meaning. The ice's `saved_target_classes` is such a view of the
+        /// same bits.
+        kind_index,
+        set_kind_index,
+        20,
+        4
     );
 
     /// Bits 17 and 16, the fade's state.
@@ -655,6 +708,15 @@ impl PresentationFlags {
     pub fn clear_deletion_bit(&mut self) {
         self.0 &= !(1 << 2);
     }
+
+    bit_view!(
+        /// Bit 2, which [`clear_deletion_bit`](Self::clear_deletion_bit) clears: named by its
+        /// storage (D-W5-9) for the kinds that read and write it; each wraps it in a view named
+        /// by its meaning. The ice's `frozen` is the same bit.
+        presentation_bit_2,
+        set_presentation_bit_2,
+        2
+    );
 
     bit_view!(
         /// Bit 1: the actor is drawn in colour: the floor tint updates and
@@ -850,7 +912,8 @@ mod tests {
         single_bits!(LifecycleFlags:
             blocks_routes, 31; chases, 30; player_driven, 29; hand_over_pending, 23;
             hand_over_started, 22; thrown, 22; pending_delete, 17; visible, 16;
-            shadow_on_floor, 16; remove_hook_run, 26; ambient_alternate, 20; loop_volume_raised, 19);
+            shadow_on_floor, 16; remove_hook_run, 26; lifecycle_bit_24, 24; kind_latch, 20;
+            kind_latch_2, 19);
         setters!(LifecycleFlags:
             set_blocks_routes, blocks_routes, 31; set_chases, chases, 30;
             set_player_driven, player_driven, 29;
@@ -858,12 +921,30 @@ mod tests {
             set_pending_delete, pending_delete, 17; set_visible, visible, 16;
             set_shadow_on_floor, shadow_on_floor, 16;
             set_remove_hook_run, remove_hook_run, 26;
-            set_ambient_alternate, ambient_alternate, 20; set_loop_volume_raised, loop_volume_raised, 19);
+            set_lifecycle_bit_24, lifecycle_bit_24, 24; set_kind_latch, kind_latch, 20;
+            set_kind_latch_2, kind_latch_2, 19);
         assert_eq!(LifecycleFlags(0b00 << 27).controller(), 0);
         assert_eq!(LifecycleFlags(0b01 << 27).controller(), 1);
         assert_eq!(LifecycleFlags(0b10 << 27).controller(), 2);
         assert_eq!(LifecycleFlags(0b11 << 27).controller(), 3);
         assert_eq!(LifecycleFlags(!(3u32 << 27)).controller(), 0);
+    }
+
+    #[test]
+    fn the_controller_setter_stores_two_bits_and_keeps_the_others() {
+        for controller in 0..4 {
+            let mut flags = LifecycleFlags(u32::MAX);
+            flags.set_controller(controller);
+            assert_eq!(flags.0, !(3u32 << 27) | (controller as u32) << 27);
+            assert_eq!(flags.controller(), controller);
+            let mut flags = LifecycleFlags(0);
+            flags.set_controller(controller);
+            assert_eq!(flags.0, (controller as u32) << 27);
+        }
+        let mut flags = LifecycleFlags(u32::MAX);
+        flags.set_controller(0xFFFF_FFFE);
+        assert_eq!(flags.controller(), 2, "the low two bits");
+        assert_eq!(flags.0, !(1u32 << 27), "the other bits stay");
     }
 
     /// A view of `width` bits from `shift` reads exactly those bits: all of
@@ -894,10 +975,10 @@ mod tests {
         fields!(TerritoryFlags: kind_state, 10, 6);
         fields!(BehaviourFlags: placement_value, 7, 9; instance_number, 7, 9; draw_mode, 0, 4);
         fields!(PresentationFlags:
-            environment_zone, 24, 8; render_mode, 14, 2; shadow_mode, 14, 2;
+            environment_zone, 24, 8; kind_index, 20, 4; render_mode, 14, 2; shadow_mode, 14, 2;
             blink_state, 12, 2; blink_step, 9, 3; light_mode, 6, 2);
         fields!(ActivityFlags: radius, 16, 16);
-        fields!(ActorIds: placement, 21, 11);
+        fields!(ActorIds: placement, 21, 11; kind_value, 0, 9);
     }
 
     #[test]
@@ -917,6 +998,23 @@ mod tests {
         assert_eq!(ids.0, 0x123 << 21 | 0x1F_FFFF);
         ids.set_placement(0xFFFF_F123);
         assert_eq!(ids.placement(), 0x123, "the low eleven bits");
+    }
+
+    #[test]
+    fn the_kind_value_is_the_low_nine_bits_of_the_ids_word() {
+        let ids = ActorIds(0xFFE0_0000 | 0x243 << 9 | 0x1A5);
+        assert_eq!(ids.kind_value(), 0x1A5);
+        assert_eq!(ids.actor_id(), ActorId(0x243), "the actor id is untouched");
+        assert_eq!(ids.placement(), 0x7FF, "the placement is untouched");
+        let mut ids = ActorIds(u32::MAX);
+        ids.set_kind_value(0x0A5);
+        assert_eq!(ids.0, !0x1FFu32 | 0x0A5);
+        ids.set_kind_value(0xFFFF_FE5A);
+        assert_eq!(ids.kind_value(), 0x05A, "the low nine bits");
+        assert_eq!(ids.0 >> 9, u32::MAX >> 9, "the other bits stay");
+        let mut ids = ActorIds(0);
+        ids.set_kind_value(0x1FF);
+        assert_eq!(ids.0, 0x1FF);
     }
 
     #[test]
@@ -982,13 +1080,15 @@ mod tests {
     #[test]
     fn behaviour_bits_sit_where_the_plans_put_them() {
         single_bits!(BehaviourFlags:
-            hits_set_up, 31; talk_latched, 30; accepts_messages, 28; animates, 27;
+            hits_set_up, 31; talk_latched, 30; kind_behaviour_bit_29, 29; accepts_messages, 28;
+            animates, 27;
             shadow_keeps_size, 26; lit_alternative, 25; starts_animated, 23;
             first_update_done, 21; has_blob_shadow, 20; kind_latch, 18; in_snapshot, 17;
             lit_by_floor, 6; marker_fixed, 5; alternative_update, 4; snaps_turn, 4;
             fade_is_timed, 4);
         setters!(BehaviourFlags:
             set_hits_set_up, hits_set_up, 31; set_talk_latched, talk_latched, 30;
+            set_kind_behaviour_bit_29, kind_behaviour_bit_29, 29;
             set_accepts_messages, accepts_messages, 28; set_animates, animates, 27;
             set_shadow_keeps_size, shadow_keeps_size, 26;
             set_lit_alternative, lit_alternative, 25;
@@ -1022,10 +1122,11 @@ mod tests {
     fn presentation_bits_sit_where_the_plans_put_them() {
         single_bits!(PresentationFlags:
             animation_table_by_message, 19; kind_latch, 18; overlay_resident, 5; bounces, 3;
-            drawn_in_colour, 1; is_tinted, 1);
+            presentation_bit_2, 2; drawn_in_colour, 1; is_tinted, 1);
         setters!(PresentationFlags:
             set_animation_table_by_message, animation_table_by_message, 19;
             set_kind_latch, kind_latch, 18; set_overlay_resident, overlay_resident, 5;
+            set_presentation_bit_2, presentation_bit_2, 2;
             set_drawn_in_colour, drawn_in_colour, 1);
         assert_eq!(PresentationFlags(0xAB << 24).environment_zone(), 0xAB);
         assert_eq!(PresentationFlags(0x00FF_FFFF).environment_zone(), 0);
@@ -1035,6 +1136,31 @@ mod tests {
         let mut flags = PresentationFlags(u32::MAX);
         flags.clear_deletion_bit();
         assert_eq!(flags.0, !(1u32 << 2));
+    }
+
+    #[test]
+    fn the_kind_index_is_the_high_nibble_of_the_byte_at_0x79() {
+        let mut flags = PresentationFlags(u32::MAX);
+        flags.set_kind_index(0x5);
+        assert_eq!(flags.0, !(0xFu32 << 20) | 0x5 << 20);
+        flags.set_kind_index(0xFFFF_FFFA);
+        assert_eq!(flags.kind_index(), 0xA, "the low four bits");
+        assert_eq!(flags.0, !(0xFu32 << 20) | 0xA << 20);
+        let mut flags = PresentationFlags(0);
+        flags.set_kind_index(0xF);
+        assert_eq!(flags.0, 0x00F0_0000);
+        // The byte at +0x79 is bits 23 to 16: the index is its high nibble.
+        assert_eq!(PresentationFlags(0x0080_0000).kind_index(), 8);
+        assert_eq!(PresentationFlags(0x000F_0000).kind_index(), 0);
+    }
+
+    #[test]
+    fn presentation_bit_2_is_the_bit_that_the_deletion_clears() {
+        let mut flags = PresentationFlags(0);
+        flags.set_presentation_bit_2(true);
+        flags.clear_deletion_bit();
+        assert!(!flags.presentation_bit_2());
+        assert_eq!(flags.0, 0);
     }
 
     #[test]

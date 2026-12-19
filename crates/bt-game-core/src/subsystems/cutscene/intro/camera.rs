@@ -26,7 +26,6 @@ use crate::actors::framework::messages::Message;
 use crate::actors::framework::world::ActorWorld;
 use crate::subsystems::camera::pod::PodFlags;
 use crate::subsystems::cutscene::intro::cue_drivers::AudioTarget;
-use crate::subsystems::effects::ambient_kit::{kind_value, set_kind_value};
 use crate::world::manager::MapId;
 use bt_core::math::float::truncate_to_i32;
 
@@ -138,7 +137,11 @@ fn marker_of<W: ActorWorld>(world: &W, actor: ActorIndex) -> MarkerId {
 #[doc(alias = "func_80800000_chintrocam")]
 pub fn intro_camera_first_update<W: CameraBounds>(world: &mut W, actor: ActorIndex) {
     let map = world.current_map();
-    set_kind_value(world.actors_mut().get_mut(actor), u32::from(map.0));
+    world
+        .actors_mut()
+        .get_mut(actor)
+        .ids
+        .set_kind_value(u32::from(map.0));
     let this = world.actors().get(actor);
     let marker = this.marker;
     let node = truncate_to_i32(this.rotation.y);
@@ -152,7 +155,7 @@ pub fn intro_camera_on_remove<W: CameraBounds>(_world: &mut W, _actor: ActorInde
 /// The update (`func_8080005C_chintrocam`): fires the cues of the actor's map that the node camera has passed.
 #[doc(alias = "func_8080005C_chintrocam")]
 pub fn intro_camera_update<W: CameraBounds>(world: &mut W, actor: ActorIndex) {
-    let map = kind_value(world.actors().get(actor));
+    let map = world.actors().get(actor).ids.kind_value();
     let cues = camera_cues(map);
     if cues.is_empty() {
         return;

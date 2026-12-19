@@ -141,7 +141,6 @@ const BEAM_CAMERA: (i32, i32) = (0, 0x2900);
 
 /// The messages the actor handles.
 const ASK_TO_CAST: Message = Message(0x4B);
-const CANCEL: Message = Message(0xB);
 /// The message argument of the pad's cancel and of the beam.
 const CANCEL_ARGUMENT: i32 = HEAL_PAD;
 const BEAM_ARGUMENT: i32 = 0x71;
@@ -441,7 +440,7 @@ pub fn heal_on_message<W: HealBounds>(
             world.set_heal_active(actor, true);
             ANSWER_HANDLED
         }
-        CANCEL => {
+        Message::SHOT_END => {
             if argument == CANCEL_ARGUMENT {
                 world.release_pod_camera();
                 set_heal_phase(world, actor, HealPhase::CANCELLED);
@@ -986,7 +985,10 @@ mod tests {
     #[test]
     fn the_cancel_releases_the_camera_and_the_cancelled_phase_deletes_the_actor() {
         let mut world = HealWorld::new(3);
-        assert_eq!(heal_on_message(&mut world, ACTOR, Message(0xB), 0x10), 4);
+        assert_eq!(
+            heal_on_message(&mut world, ACTOR, Message::SHOT_END, 0x10),
+            4
+        );
         assert_eq!(phase(&world), 7);
         assert_eq!(
             world.calls,
@@ -997,7 +999,10 @@ mod tests {
         assert_eq!(world.calls, ["delete 3"]);
         // Another argument answers 3 and does nothing else.
         let mut world = HealWorld::new(3);
-        assert_eq!(heal_on_message(&mut world, ACTOR, Message(0xB), 0x11), 3);
+        assert_eq!(
+            heal_on_message(&mut world, ACTOR, Message::SHOT_END, 0x11),
+            3
+        );
         assert!(world.calls.is_empty());
     }
 
