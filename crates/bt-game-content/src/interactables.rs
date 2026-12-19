@@ -6,27 +6,23 @@
 
 use bt_game_core::actors::framework::{KindEntry, kind::ActorId};
 
+pub mod fire_torch;
+
+use fire_torch::{FireTorchBounds, fire_torch_kinds};
+
 /// What the interactables reach, all kinds together: the union of the kinds'
 /// bundles (T27). `bt_game`'s world satisfies it; an adapter implements the
 /// traits of one kind's bundle.
-pub trait InteractablesWorld {}
+pub trait InteractablesWorld: FireTorchBounds {}
 
-impl<W> InteractablesWorld for W {}
+impl<W: FireTorchBounds> InteractablesWorld for W {}
 
 /// The kinds of the family, each with the actor id it is registered under
 /// (the rows of the original's table of getters, `ge/markersDll.c`).
 /// `bt_game` walks the lists of all families in a fixed order and fills its
 /// table of kinds from them.
 pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
-    Vec::new()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_family_has_no_kind_yet() {
-        assert!(interactable_kinds::<()>().is_empty());
-    }
+    let mut kinds = Vec::new();
+    kinds.extend(fire_torch_kinds::<W>());
+    kinds
 }

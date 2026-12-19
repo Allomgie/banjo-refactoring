@@ -203,6 +203,9 @@ impl LightServices for TestWorld {
     fn light_radii(&mut self, _: LightId) -> [f32; 2] {
         [40.0, 80.0]
     }
+    fn nearest_light(&mut self, _: &Vec3) -> Option<LightId> {
+        None
+    }
 }
 
 impl LightDemonServices for TestWorld {

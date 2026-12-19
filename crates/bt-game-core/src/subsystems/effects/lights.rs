@@ -42,6 +42,9 @@ pub trait LightServices {
     fn light_flags(&mut self, light: LightId) -> i32;
     /// `func_800C8900`: the colour of a light (black for a free one).
     fn light_colour(&mut self, light: LightId) -> IntRgb;
+    /// `func_800C9128`: the map light nearest to a position; `None` where the map has none (the original
+    /// answers 0).
+    fn nearest_light(&mut self, position: &Vec3) -> Option<LightId>;
     /// `func_800C883C`: the inner and outer radius of a light.
     fn light_radii(&mut self, light: LightId) -> [f32; 2];
 }

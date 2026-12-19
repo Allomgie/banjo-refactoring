@@ -27936,43 +27936,6 @@ confidence = "high"
 summary = "The glow actor's phase: the six state bits at +0x72 (the territory's kind state): 2 rising, 3 pulsing, 4 fading, 5 gone."
 
 [[type]]
-name = "GlowState"
-module = "bt_game::actors::transformations::mumbo::wand_glow"
-kind = "struct"
-size = 0xC
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "The glow actor's local words 4 to 6 (+0x28 to +0x30; overlays/ch/wandglow.c reads them through casts of the actor): the timer, the level and the removal hook."
-
-[[type.field]]
-offset = 0x0
-name = "timer"
-c_type = "f32"
-rust_type = "f32"
-meaning = "the seconds the phase has left"
-confidence = "high"
-evidence = "func_80800218_chwandglow counts it with func_800D9078; func_8080011C_chwandglow sets it"
-
-[[type.field]]
-offset = 0x4
-name = "level"
-c_type = "f32"
-rust_type = "f32"
-meaning = "the glow's level, 0 to 1; the draw's alpha"
-confidence = "high"
-evidence = "func_80800000_chwandglow remaps it to 0 to 255"
-
-[[type.field]]
-offset = 0x8
-name = "on_removed"
-c_type = "s32 (*)(s32, s32, s32 *)"
-rust_type = "Option<GlowRemovedHook<W>>"
-meaning = "what the actor's removal calls with the marker, the owner and the actor; the spawn's callback"
-confidence = "high"
-evidence = "chwandglow_entrypoint_0 stores it, func_808000E8_chwandglow calls it"
-
-[[type]]
 name = "HealPhase"
 module = "bt_game::actors::transformations::mumbo::spells::heal"
 kind = "newtype"
@@ -36417,3 +36380,89 @@ origin = []
 source = "local-matches"
 confidence = "high"
 summary = "One thing a simple pickup's collection does (decision D1, N-15): a first-time dialog, the later dialog, a talk, a progress flag, the registry's collected flag, one more of an item, a fanfare, a track, a track at a volume, a particle burst, a one-shot sound, a sparkle, not collidable, delete, delete by marker. New code: the helper runs a list of them in the order the kind gives, as each original does it. No original struct."
+
+# 5a-4 U2: the fire torches (ch/fire/gen.c)
+
+[[type]]
+name = "TorchState"
+module = "bt_game::interactables::fire_torch"
+kind = "struct"
+size = 32
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The state of a fire torch: its actor's local block (ch/fire/gen.c); the words 1, 2 and 4 are not used."
+
+[[type.field]]
+offset = 0
+name = "flicker"
+c_name = "-"
+rust_type = "f32"
+meaning = "the flame flicker, 0 to 0.3"
+confidence = "high"
+
+[[type.field]]
+offset = 12
+name = "roll_delay"
+c_name = "-"
+rust_type = "f32"
+meaning = "the seconds until the roll is stored again"
+confidence = "high"
+
+[[type.field]]
+offset = 20
+name = "hits"
+c_name = "-"
+rust_type = "f32"
+meaning = "the fire eggs that hit the torch since it went out, kept as a float"
+confidence = "high"
+
+[[type.field]]
+offset = 24
+name = "level"
+c_name = "-"
+rust_type = "f32"
+meaning = "the flame level, 0 to 1"
+confidence = "high"
+
+[[type.field]]
+offset = 28
+name = "morph"
+c_name = "-"
+rust_type = "f32"
+meaning = "the weight of the flame morph"
+confidence = "high"
+
+[[type]]
+name = "GlowState"
+module = "bt_game::interactables::fire_torch"
+kind = "struct"
+size = 32
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The state of a torch's light and of its mesh glow: the actor's local block (ch/fire/gen.c); the light keeps the map light's colour in the words 0 to 2, the glow does not use them."
+
+[[type.field]]
+offset = 0
+name = "base_colour"
+c_name = "-"
+rust_type = "[f32; 3]"
+meaning = "the map light's own colour (the light only)"
+confidence = "high"
+
+[[type.field]]
+offset = 12
+name = "delay"
+c_name = "-"
+rust_type = "f32"
+meaning = "the seconds until the next step of the fade"
+confidence = "high"
+
+[[type.field]]
+offset = 24
+name = "level"
+c_name = "-"
+rust_type = "f32"
+meaning = "the fade level, 0 to 1"
+confidence = "high"

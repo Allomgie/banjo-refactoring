@@ -1,0 +1,350 @@
+# Harness specification for bt_game_content::interactables::fire_torch (docs/VERIFICATION.md §4; wave 5, unit 5a-4 U2, plan
+# 5a/g4/fire_torch.md): the fire torches, their lights and their mesh glows of overlays/ch/fire/gen.c (overlay chfiregen): the message
+# hook, the torch's update, the flag and the shot, the first updates, the smoke, the light's update and removal and the glow's update.
+# The 18 descriptor getters (chfiregen_entrypoint_0 to _17) are not here: they only hand out the address of a descriptor, and the unit
+# tests of the module check the hooks in their slots (INTERFACE §9).
+#
+# The actors are objects the inputs point to (the layouts TorchActor, LightActor and GlowActor): the marker (+0x00), position (+0x04),
+# the local block (+0x18; the torch's words 0, 3, 5, 6 and 7 are the flicker, the roll's delay, the fire eggs' hits, the level and the
+# morph; the light's words 0 to 2, 3 and 6 are its colour, the fade's delay and the level), scale (+0x38), rotation (+0x44), the two
+# targets (+0x50, +0x54: the light's index, the loop sound's pitch), the timer (+0x58), the loop sound's source (+0x5F) and the flag
+# words (+0x64 lifecycle, +0x6C id and counter, +0x70 state, +0x74 variant, +0x78 flame frame, +0x7C drawn). The marker (layout Marker)
+# is read for its pose (+0x04), model (+0x14) and kind (the word at +0x24). The ids are drawn from the range of the family's actors
+# (the torch ids are the even 0x1AA to 0x1B4, the lights' the odd 0x1AB to 0x1B5, the glows' 0x2AA and 0x2AB: the original passes an
+# uninitialised stack word for the other glows). The states are drawn from the range 0 to 4 of the word at +0x70.
+#
+# Every callee outside the TU is a stub whose calls (callee, arguments, order) are compared, except the maths that runs for real: the
+# frame time (func_800D8FF8, func_800D9004 over the state words frame_delta and vi_frames), the clamped remap (func_800F10B4) and the
+# vector copies. The random draws are stubs with a value per call (every draw of an update is its own). The ROM tables the original
+# passes (the loop sound's table D_80801580_chfiregen, the flare's D_80801570_chfiregen and the smoke's script D_80801784_chfiregen)
+# are named by the addresses of their symbols only. The file lists the overlay in `overlays` (relocated, I20).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::fire_torch"
+tu = "overlays/ch/fire/gen.c"
+overlays = ["chfiregen"]
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+# ---- layouts ----
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x4, type = "u32", name = "pose", special = [0, 1, 305419896] },
+  { offset = 0x14, type = "u16", name = "model", special = [0, 1, 0x7FFF, 0xFFFF] },
+  { offset = 0x24, type = "u32", name = "packed_high", special = [0x9B400000, 0x9B400001, 0x9B3FFFFF, 0x9B800000, 0] },
+]
+
+[[layout]]
+name = "TorchActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x18, type = "f32", name = "flicker", range = [-0.1, 0.5], special = [0.0, 0.3, 0.29999998, 0.01] },
+  { offset = 0x24, type = "f32", name = "roll_delay", range = [-0.5, 0.5], special = [0.0, -0.0, 0.25] },
+  { offset = 0x2C, type = "f32", name = "hits", range = [-1.0, 4.0], special = [0.0, 1.0, 2.0, 3.0, 0.5, 1.5, 2.5] },
+  { offset = 0x30, type = "f32", name = "level", range = [0.0, 1.0], special = [0.0, 0.95, 0.02, 1.0, 0.9500001, 0.025, 0.03] },
+  { offset = 0x34, type = "f32", name = "morph", range = [0.0, 1.0], special = [0.0, 0.02, 0.84, 0.16, 0.8400001, 0.15999997, 0.83999997, 0.84000003, 0.025, 0.03, 0.17, 0.159] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 5.0], special = [0.0, 1.0, 3.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-2.0, 2.0], special = [0.0, 1.0, 0.95, 0.02] },
+  { offset = 0x50, type = "f32", name = "target_pitch", range = [-3.0, 3.0], special = [-1.0, -1.0, 0.0, -0.5] },
+  { offset = 0x54, type = "f32", name = "target_yaw", range = [0.0, 1.5], special = [0.0, 0.6, 1.0, 0.9925, 0.62] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 8.0], special = [0.0, 0.016666668, 0.05, 0.3] },
+  { offset = 0x5F, type = "u8", name = "loop_sound", special = [0, 1, 5, 255] },
+  { offset = 0x64, type = "u32", name = "lifecycle" },
+  { offset = 0x6C, type = "u32", name = "ids", range = [218112.0, 224255.0], special = [218112, 218151, 218152, 219136, 219175, 219176, 224255] },
+  { offset = 0x70, type = "u32", name = "state", range = [0.0, 5119.0], special = [0, 1024, 2048, 3072, 4096] },
+  { offset = 0x74, type = "u32", name = "variant" },
+  { offset = 0x78, type = "u32", name = "presentation" },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 4096, 4294967295, 4294963199] },
+]
+
+# The torch's actor with the ids that map to a torch or a shot: also the ones around them.
+[[layout]]
+name = "IdActor"
+size = 0x9C
+fields = [
+  { offset = 0x6C, type = "u32", name = "ids", range = [217088.0, 225279.0], special = [218112, 219136, 220160, 221184, 222208, 223232, 218624, 0, 224767] },
+]
+
+[[layout]]
+name = "LightActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x18, type = "f32[3]", name = "colour", range = [0.0, 255.0], special = [0.0, 255.0, 1.0, 0.5] },
+  { offset = 0x24, type = "f32", name = "delay", range = [-0.2, 0.3], special = [0.0, -0.0, 0.15] },
+  { offset = 0x30, type = "f32", name = "level", range = [0.0, 1.0], special = [0.0, 0.85, 0.08, 1.0, 0.07999999, 0.8500001] },
+  { offset = 0x4C, type = "f32", name = "rotation_z", range = [0.0, 1.0], special = [0.0, 0.85, 0.08, 1.0, 0.3] },
+  { offset = 0x50, type = "f32", name = "light", range = [-3.0, 40.0], special = [-1.0, -1.0, 0.0, 1.0, 1.5, -0.5] },
+  { offset = 0x6C, type = "u32", name = "ids", range = [218112.0, 224255.0], special = [218624, 219648, 220672, 221696, 222720, 223744, 218112] },
+  { offset = 0x70, type = "u32", name = "state", range = [0.0, 5119.0], special = [0, 1024, 2048, 3072, 4096] },
+]
+
+[[layout]]
+name = "GlowActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x18, type = "f32[3]", name = "unused", range = [0.0, 255.0] },
+  { offset = 0x24, type = "f32", name = "delay", range = [-0.2, 0.3], special = [0.0, -0.0, 0.15] },
+  { offset = 0x30, type = "f32", name = "level", range = [0.0, 1.0], special = [0.0, 0.85, 0.08, 1.0, 0.07999999, 0.8500001] },
+  { offset = 0x4C, type = "f32", name = "rotation_z", range = [0.0, 1.0], special = [0.0, 0.85, 0.08, 1.0, 0.3] },
+  { offset = 0x6C, type = "u32", name = "ids", range = [349184.0, 350207.0], special = [349184, 350207, 349696, 349697] },
+  { offset = 0x70, type = "u32", name = "state", range = [0.0, 5119.0], special = [0, 1024, 2048, 3072, 4096] },
+]
+
+# ---- state ----
+
+# D_8012C764: the retraces of the last frame (func_800D9004 returns it times a sixtieth); D_8012C760: the frame time.
+[[state]]
+name = "vi_frames"
+global = "D_8012C764"
+type = "i32"
+range = [0.0, 4.0]
+special = [0, 1, 2, 3, 4, 20, 40]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.5, 3.0]
+
+# ---- functions ----
+
+[[function]]
+original = "func_80800000_chfiregen"
+rust = "torch_on_message"
+returns = "i32"
+allow = ["func_80800978_chfiregen"]
+stubs = [
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+  { callee = "func_800D731C", args = ["u16"], returns = "u32", value = "random_bool" },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DBE60", args = ["u8", "i32", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "TorchActor*" },
+  { name = "message", type = "i32", special = [31, 64, 0, 30, 32, 63, 65, -1] },
+  { name = "attacker", type = "Marker*" },
+]
+notes = "The message before the draw shows the flame's frame on the model's animated texture; a shot is handled by the torch's shot (the attacker's marker kind); every other message is not handled (0)."
+
+[[function]]
+original = "func_808000EC_chfiregen"
+rust = "torch_update"
+allow = ["func_800D9004", "func_800F10B4", "func_808008F4_chfiregen", "func_80800824_chfiregen", "func_80800890_chfiregen", "func_80800B4C_chfiregen"]
+stubs = [
+  { callee = "_sudeflect_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32", "i32"] },
+  { callee = "func_800C4350", args = ["u32", "ptr", "ptr"], returns = "u32", value = "random", per_call = 8 },
+  { callee = "func_800C31DC", args = ["u32", "f32"] },
+  { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_800DC0C0", returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_800DC298", args = ["f32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_80101CDC", args = ["ptr", "f32"] },
+  { callee = "func_80101D0C", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA3B8", args = ["i32", "i32"] },
+  { callee = "_capod_entrypoint_13", args = ["ptr", "i32", "i32", "i32"] },
+  { callee = "func_800DBEFC", args = ["u32", "i32", { out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }] },
+  { callee = "func_800B53A4", args = ["i32"], returns = "u32", value = "random", per_call = 8 },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "ptr", "f32", "ptr"], returns = "u32" },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+  { callee = "func_801039E4", args = ["ptr"], returns = "u32", value = "random" },
+  { callee = "func_80103CB8", args = ["ptr", "u32"], returns = "u32", value = "random" },
+  { callee = "func_800B2768", args = ["u32"], returns = "u32", value = "random" },
+  { callee = "func_800B2840", args = ["u32"], returns = "u32", value = "random" },
+  { callee = "_dbmorph_entrypoint_3", args = ["u32", "u32", "u32", "i32", "f32[1]"] },
+]
+inputs = [
+  { name = "actor", type = "TorchActor*" },
+]
+notes = "A frame of the torch: the eggs and players are pushed out of its cylinder, the flicker, the burn timer and the counter step, then the state (burning, out or flaring) acts and the morph is applied. The return value of func_80101D0C is 10000000.0 in a quarter of the cases (the test)."
+
+[[function]]
+original = "func_80800824_chfiregen"
+rust = "torch_of"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "IdActor*" },
+]
+notes = "The torch of a torch actor id (the first for every other)."
+
+[[function]]
+original = "func_80800890_chfiregen"
+rust = "first_light_shot"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "IdActor*" },
+]
+notes = "The camera shot of the first lighting for a torch actor id (-1 for the last torch and every other id)."
+
+[[function]]
+original = "func_808008F4_chfiregen"
+rust = "store_torch_flag"
+allow = ["func_80800824_chfiregen", "func_80800890_chfiregen"]
+stubs = [
+  { callee = "func_800DA3B8", args = ["i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_13", args = ["ptr", "i32", "i32", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "TorchActor*" },
+  { name = "lit", type = "bool" },
+]
+notes = "The torch's flag is stored; the first lighting of the game plays the torch's camera shot and remembers it."
+
+[[function]]
+original = "func_80800978_chfiregen"
+rust = "on_shot"
+stubs = [
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "TorchActor*" },
+  { name = "attacker", type = "Marker*" },
+]
+notes = "A fire egg lights the torch (the first two hits) or lights it longer (a third within 40 frames); every other attacker does nothing."
+
+[[function]]
+original = "func_80800A78_chfiregen"
+rust = "torch_first_update"
+allow = ["func_80800824_chfiregen"]
+stubs = [
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_800DC298", args = ["f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "actor", type = "TorchActor*" },
+]
+notes = "The torch starts at three times its size with random flicker and roll; a torch whose flag is set burns from the start."
+
+[[function]]
+original = "func_80800B4C_chfiregen"
+rust = "emit_smoke"
+stubs = [
+  { callee = "func_800DBEFC", args = ["u32", "i32", { out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }] },
+  { callee = "func_800B53A4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800DC298", args = ["f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "ptr", "f32", "ptr"], returns = "u32" },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "TorchActor*" },
+  { name = "count", type = "i32", special = [0, 1, 3, -1, 100] },
+]
+notes = "While the torch was drawn this frame smoke rises from its fourth bone."
+
+[[function]]
+original = "func_80800C44_chfiregen"
+rust = "light_update"
+allow = ["func_800D8FF8"]
+b10 = "A colour word just above the smallest normal float makes the product with the level subnormal: the console flushes it to zero when it converts it to an integer, the port stops at the subnormal conversion (DEVIATIONS section 5). Unreachable: the colour words are whole numbers from 0 to 255 (the map light's colour)."
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C8E84", args = ["i32", "i32[3]"] },
+]
+inputs = [
+  { name = "actor", type = "LightActor*" },
+]
+notes = "The light's fade follows the torch's flag; the map light takes its own colour times the level."
+
+[[function]]
+original = "func_80800E54_chfiregen"
+rust = "light_on_remove"
+allow = ["func_800EE904"]
+stubs = [
+  { callee = "func_800C8E84", args = ["i32", "i32[3]"] },
+]
+inputs = [
+  { name = "actor", type = "LightActor*" },
+]
+notes = "The map light gets its own colour back (unless the light found none)."
+
+[[function]]
+original = "func_80800EB8_chfiregen"
+rust = "light_first_update"
+allow = ["func_800EE7F8", "func_800EE84C", "func_800EFA88"]
+stubs = [
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random" },
+  { callee = "func_800C9128", args = ["f32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C8800", args = ["i32", { out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }] },
+  { callee = "func_800C8900", args = ["i32", { out = "i32[3]", range = [0, 255], special = [0, 255, 1] }] },
+  { callee = "func_800C8E84", args = ["i32", "i32[3]"] },
+]
+inputs = [
+  { name = "actor", type = "LightActor*" },
+]
+notes = "The light finds the map light nearest to it, saves its colour and switches it off."
+
+[[function]]
+original = "func_8080105C_chfiregen"
+rust = "glow_controller"
+returns = "u32"
+stubs = [
+  { callee = "_idworld_entrypoint_3", args = ["i32"], returns = "u32", value = "random_bool" },
+]
+inputs = [
+  { name = "actor", type = "GlowActor*" },
+]
+notes = "The map's controller of the glow's first mesh group (the first call of the port's glow_controller)."
+
+[[function]]
+original = "func_808010B4_chfiregen"
+rust = "glow_controller"
+returns = "u32"
+stubs = [
+  { callee = "_idworld_entrypoint_3", args = ["i32"], returns = "u32", value = "random_bool" },
+]
+inputs = [
+  { name = "actor", type = "GlowActor*" },
+]
+notes = "The controller of the glow's second mesh group (the second call)."
+
+[[function]]
+original = "func_8080110C_chfiregen"
+rust = "glow_update"
+allow = ["func_800D8FF8", "func_8080105C_chfiregen", "func_808010B4_chfiregen"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_idworld_entrypoint_3", args = ["i32"], returns = "u32", value = "random_bool", per_call = 8 },
+  { callee = "func_800EDDDC", args = ["u32", "f32[4]", "f32[4]", "f32"] },
+]
+inputs = [
+  { name = "actor", type = "GlowActor*" },
+]
+notes = "The glow's fade follows the torch's flag; its two mesh groups fade to the level."
+
+[[function]]
+original = "func_808012F8_chfiregen"
+rust = "glow_on_remove"
+inputs = [
+  { name = "actor", type = "u32", special = [0, 1] },
+]
+notes = "Nothing."
+
+[[function]]
+original = "func_80801300_chfiregen"
+rust = "glow_first_update"
+allow = ["func_8080105C_chfiregen", "func_808010B4_chfiregen"]
+stubs = [
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random" },
+  { callee = "_idworld_entrypoint_3", args = ["i32"], returns = "u32", value = "random_bool", per_call = 8 },
+  { callee = "func_800EDDDC", args = ["u32", "f32[4]", "f32[4]", "f32"] },
+]
+inputs = [
+  { name = "actor", type = "GlowActor*" },
+]
+notes = "The glow's counter is its torch's number; its two mesh groups fade to the level the glow has."
