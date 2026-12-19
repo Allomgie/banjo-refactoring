@@ -1,0 +1,3 @@
+# Line endings: LF in the repository and in every checkout, whatever an
+# editor or tool writes. Binary files are detected and left alone.
+* text=auto eol=lf
