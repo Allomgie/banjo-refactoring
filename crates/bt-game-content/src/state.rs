@@ -74,6 +74,8 @@ pub struct Interactables {
     pub poster: PosterData,
     /// The roof breakables' ROM content.
     pub roof_breakables: RoofBreakablesData,
+    /// The door library's tables (`interactables::door`).
+    pub door: crate::interactables::door::DoorData,
 }
 
 /// The state of `actors::enemies`.

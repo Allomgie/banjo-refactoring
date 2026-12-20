@@ -36842,3 +36842,253 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The tables the world's services hand out, one field per table type outside the states (T-L5); the world's field tables holds it after the load."
+
+# K0b: the door library's state (ch/door.c, ch/doormake.c)
+
+[[type]]
+name = "Door"
+module = "bt_game::interactables::door"
+kind = "struct"
+size = 72
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The state of a door: data block 0 of its actor (ch/door.c, ch/doormake.c). The two poses share seven words that each motion views its own way."
+
+[[type.field]]
+offset = 0
+name = "options"
+c_name = "-"
+rust_type = "DoorOptions"
+meaning = "the options word (bits named by DoorOptions)"
+confidence = "high"
+
+[[type.field]]
+offset = 4
+name = "flag"
+c_name = "-"
+rust_type = "Option<GameFlag>"
+meaning = "the game flag the door follows; -1 for none"
+confidence = "high"
+
+[[type.field]]
+offset = 8
+name = "motion"
+c_name = "-"
+rust_type = "DoorMotion"
+meaning = "top six bits of the byte at +0x08: how the door moves (1 yaw, 2 slide, 3 pitch, 4 roll, 5 fade)"
+confidence = "high"
+
+[[type.field]]
+offset = 8
+name = "reverse_pending"
+c_name = "-"
+rust_type = "bool"
+meaning = "bit 1 of the byte at +0x08: a message asked the running motion to turn round"
+confidence = "high"
+
+[[type.field]]
+offset = 10
+name = "move_time"
+c_name = "-"
+rust_type = "i16"
+meaning = "time of a motion in 1/256 s"
+confidence = "high"
+
+[[type.field]]
+offset = 12
+name = "open_delay"
+c_name = "-"
+rust_type = "i16"
+meaning = "delay before the door opens, 1/256 s"
+confidence = "high"
+
+[[type.field]]
+offset = 14
+name = "close_delay"
+c_name = "-"
+rust_type = "i16"
+meaning = "delay before the door closes, 1/256 s"
+confidence = "high"
+
+[[type.field]]
+offset = 16
+name = "pose"
+c_name = "-"
+rust_type = "[i16; 7]"
+meaning = "the two poses: angles, positions or roll by motion"
+confidence = "high"
+
+[[type.field]]
+offset = 30
+name = "events"
+c_name = "-"
+rust_type = "[DoorEvent; 2]"
+meaning = "what goes with the opening (0) and closing (1)"
+confidence = "high"
+
+[[type.field]]
+offset = 46
+name = "loop_sound"
+c_name = "-"
+rust_type = "DoorLoopSound"
+meaning = "sound that loops while the door moves"
+confidence = "high"
+
+[[type.field]]
+offset = 52
+name = "start_sound"
+c_name = "-"
+rust_type = "DoorCueSound"
+meaning = "sound at the start of a motion"
+confidence = "high"
+
+[[type.field]]
+offset = 62
+name = "end_sound"
+c_name = "-"
+rust_type = "DoorCueSound"
+meaning = "sound shortly before the end of a motion"
+confidence = "high"
+
+[[type]]
+name = "DoorEvent"
+module = "bt_game::interactables::door"
+kind = "struct"
+size = 8
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One of a door's two event records: camera shot and cutscene of a motion."
+
+[[type.field]]
+offset = 0
+name = "shot_options"
+c_name = "-"
+rust_type = "u16"
+meaning = "flags the shot is started with"
+confidence = "high"
+
+[[type.field]]
+offset = 2
+name = "cutscene"
+c_name = "-"
+rust_type = "u8"
+meaning = "cutscene whose running step starts the motion; 0 for none"
+confidence = "high"
+
+[[type.field]]
+offset = 3
+name = "shot"
+c_name = "-"
+rust_type = "u8"
+meaning = "the camera's shot"
+confidence = "high"
+
+[[type.field]]
+offset = 4
+name = "armed"
+c_name = "-"
+rust_type = "bool"
+meaning = "bit 15: the record has a shot"
+confidence = "high"
+
+[[type.field]]
+offset = 4
+name = "shown_flag"
+c_name = "-"
+rust_type = "GameFlag"
+meaning = "bits 14..0: flag that says the shot was shown"
+confidence = "high"
+
+[[type.field]]
+offset = 6
+name = "mark"
+c_name = "-"
+rust_type = "i16"
+meaning = "mark the running shot is asked about, 1/256 s"
+confidence = "high"
+
+[[type]]
+name = "DoorLoopSound"
+module = "bt_game::interactables::door"
+kind = "struct"
+size = 6
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The loop sound of a door."
+
+[[type.field]]
+offset = 0
+name = "sound"
+c_name = "-"
+rust_type = "i16"
+meaning = "sound; 0 for none"
+confidence = "high"
+
+[[type.field]]
+offset = 2
+name = "volume"
+c_name = "-"
+rust_type = "i16"
+meaning = "volume"
+confidence = "high"
+
+[[type.field]]
+offset = 4
+name = "pitch"
+c_name = "-"
+rust_type = "i16"
+meaning = "pitch in 1/256"
+confidence = "high"
+
+[[type]]
+name = "DoorCueSound"
+module = "bt_game::interactables::door"
+kind = "struct"
+size = 10
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A one-shot sound of a door at the start or near the end of a motion."
+
+[[type.field]]
+offset = 0
+name = "on_opening"
+c_name = "-"
+rust_type = "i16"
+meaning = "not 0: plays when the door opens"
+confidence = "high"
+
+[[type.field]]
+offset = 2
+name = "on_closing"
+c_name = "-"
+rust_type = "i16"
+meaning = "not 0: plays when the door closes"
+confidence = "high"
+
+[[type.field]]
+offset = 4
+name = "sound"
+c_name = "-"
+rust_type = "i16"
+meaning = "sound; 0 for none"
+confidence = "high"
+
+[[type.field]]
+offset = 6
+name = "volume"
+c_name = "-"
+rust_type = "i16"
+meaning = "volume"
+confidence = "high"
+
+[[type.field]]
+offset = 8
+name = "pitch"
+c_name = "-"
+rust_type = "i16"
+meaning = "pitch in 1/256"
+confidence = "high"

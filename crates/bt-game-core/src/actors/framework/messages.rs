@@ -252,6 +252,16 @@ impl Message {
     /// Sent to every actor when a Jinjo or a jiggy is collected: the argument is the packed item
     /// (`func_800D0BD4`).
     pub const COLLECTIBLE_COLLECTED: Message = Message(0xB7);
+
+    /// Sent to a door's own actor when its opening has ended (message 0x9D; `ch/door.c`). The members
+    /// of the door family and the actors that wait for a door answer it.
+    pub const DOOR_OPENED: Message = Message(0x9D);
+    /// Sent to a door's own actor when its closing has ended (message 0x9E; `ch/door.c`).
+    pub const DOOR_CLOSED: Message = Message(0x9E);
+    /// The camera tells the actor of a node camera's shot that the camera reached a node; the
+    /// argument is the node (message 0x0E; the pod's sender, `ch/door.c` answers it for the shots
+    /// it waits for).
+    pub const POD_NODE_REACHED: Message = Message(0x0E);
 }
 
 /// What the pointer register holds: what the replying kind chooses.

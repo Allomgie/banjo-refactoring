@@ -7256,10 +7256,10 @@ summary = "The generic door behaviour used by about 25 door/gate/grill actors in
 confidence = "high"
 evidence = "Called from 26 overlays (cauldronentrydoor, factory/*, mine/*, temple/*, witchy/entrygates, waterfall/grill, dino/*, ...) via _chdoor_entrypoint_0/1. Reads the door block created by ch/doormake.c (func_80100094(actor,0): flags at +0, flag id at +4, motion kind (u32 at +8)>>26 = 1 yaw, 2 slide, 3 pitch, 4 slide+roll, 5 fade, durations at +0xA/+0xC/+0xE in 1/256 s, sound records at +0x2E..). Flags 0x9CC (global 'doors may open'), func_800DA3B8 (flag set), func_800DA9E4; music func_800FC660(0x10/0x17); camera shake func_800E1610/E148C; messages 7/8 (open/close), 0x49 (cutscene), 0x6F (player passes), 0xE, 0x9D/0x9E sent when fully open/closed."
 merge_with = ["overlays/ch/doormake.c"]
-rust_notes = "One Door component with a typed DoorConfig (built by doormake) and enum DoorState { Closed, OpenDelay, Opening, Open, CloseDelay, Closing, LockedOpen, LockedClosed }, enum DoorMotion { Yaw, Pitch, Slide, SlideRoll, Fade }. Fixed-point 8.8 durations -> f32 seconds. Every per-world door overlay becomes a config plus optional hooks instead of its own code."
+rust_notes = "bt_game::interactables::door::{mod,run}: all 14 functions (update, on_message, step_state, ...). Oracle: verification/specs/bt_game_content/interactables/door.toml."
 asm_only = []
 open_questions = "func_800137AC/func_800137C4 (sin/cos of yaw) are unresolved core1 asm."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -7279,10 +7279,10 @@ summary = "The door builder for the generic door: allocates the per-actor door b
 confidence = "high"
 evidence = "func_80100074(actor,0,0x48) allocates the 0x48-byte block that ch/door.c reads; entrypoint_0 = yaw (kind 1), 1 = pitch (3), 2 = slide+roll (4), 3 = slide (2), 4 = fade (5); entrypoints 5/6/7 store open/close durations as 8.8 fixed point; 8 copies sound presets from D_808009A0/D_80800A0C/D_80800AC0 with rare_memcpy; 9/10/11/12 fill cutscene/camera records. func_808008C4 tests the door flag (inverted with bit 0x10) and global flag 0x9CC. Used by more than 50 overlays (fact sheet)."
 merge_with = ["overlays/ch/door.c"]
-rust_notes = "Becomes a DoorConfig builder (or plain struct literal) consumed by interactables::door; sound presets -> const table of named presets. Return codes 0/1/2 (despawned / closed / already open) -> enum."
+rust_notes = "K0b ported 7 of 16: make_block, apply_rest_state, flag_says_open, make_sliding, set_move_time, set_open_delay, use_sound_preset (bt_game::interactables::door::build); the other 9 stay with 5a-1 door. Oracle: door_make.toml, door_build.toml, door_slide.toml."
 asm_only = []
 open_questions = "func_800136E4 (angle wrap) is unresolved core1 asm."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -11855,10 +11855,10 @@ summary = "Slab door opened by FLAG_38F: generic doormake configuration (slides 
 confidence = "medium"
 evidence = "_chdoormake_entrypoint_3(…, 0, scale*430, 0, 0x38F), _6/_8."
 merge_with = ["overlays/ch/lava/slabswitch.c", "overlays/ch/doormake.c"]
-rust_notes = "Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine."
+rust_notes = "bt_game::interactables::slab_door: first update and kind getter (KindEntry data = KindDataRef{overlay 496, offset 0xA0}); registered in interactable_kinds. Oracle: slab_door.toml. Oracle point 6(ii) (spawn by id through the original registry) is not possible: the lookup is a DLL trampoline (syscall), see report."
 asm_only = []
 open_questions = "World: the 'lava' folder mixes Isle o' Hags objects around the HFP entrance (entry door, entrance bridge) with HFP Lava Side objects; this TU checks no map id, so the world is inferred from flag neighbourhood and folder name."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

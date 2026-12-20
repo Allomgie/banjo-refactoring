@@ -8,12 +8,14 @@ pub mod breakables;
 pub mod cave_of_horrors_doors;
 pub mod code_chamber_door;
 pub mod cracked_arch_wall;
+pub mod door;
 pub mod exploding_chain_links;
 pub mod fire_torch;
 pub mod loggo_breakable;
 pub mod mumbo_skull;
 pub mod poster;
 pub mod roof_breakables;
+pub mod slab_door;
 pub mod spiral_mountain_egg_grate;
 pub mod talon_torpedo_boulder;
 pub mod talon_torpedo_wall;
@@ -37,12 +39,15 @@ const OVERLAY_BASE: u32 = 0x8080_0000;
 use breakables::{BreakablesWorld, breakables_kinds};
 use fire_torch::{FireTorchBounds, fire_torch_kinds};
 
+use crate::actor_ids::SLAB_DOOR;
+use slab_door::{SlabDoorWorld, slab_door_entry};
+
 /// What the interactables reach, all kinds together: the union of the kinds'
 /// bundles (T27). `bt_game`'s world satisfies it; an adapter implements the
 /// traits of one kind's bundle.
-pub trait InteractablesWorld: BreakablesWorld + FireTorchBounds {}
+pub trait InteractablesWorld: BreakablesWorld + FireTorchBounds + SlabDoorWorld {}
 
-impl<W: BreakablesWorld + FireTorchBounds> InteractablesWorld for W {}
+impl<W: BreakablesWorld + FireTorchBounds + SlabDoorWorld> InteractablesWorld for W {}
 
 /// The kinds of the family, each with the actor id it is registered under
 /// (the rows of the original's table of getters, `ge/markersDll.c`).
@@ -51,6 +56,7 @@ impl<W: BreakablesWorld + FireTorchBounds> InteractablesWorld for W {}
 pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     let mut kinds = Vec::new();
     kinds.extend(breakables_kinds::<W>());
+    kinds.push((SLAB_DOOR, slab_door_entry::<W>()));
     kinds.extend(fire_torch_kinds::<W>());
     kinds
 }

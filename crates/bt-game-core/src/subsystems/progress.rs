@@ -197,6 +197,9 @@ impl GameFlag {
     pub const KICKBALL_NO_JUMP: Self = Self(0x65A);
     /// N9 \[P, P1-05: Q-4dL2-5\]. The director's warp into a cutscene (L2's name).
     pub const FORCE_CUTSCENE_WARP: Self = Self(0xA52);
+    /// N10 \[P, P1-05: `ch/door.c`\]. While it is clear, the doors that follow a game flag do not open,
+    /// and a flag that is set does not open one at its build (the door library's name).
+    pub const DOORS_MAY_OPEN: Self = Self(0x9CC);
 }
 
 impl GameFlag {

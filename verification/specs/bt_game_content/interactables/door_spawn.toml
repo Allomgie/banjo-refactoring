@@ -1,0 +1,43 @@
+# Harness specification for the spawn of the slab door by actor id (wave 5, unit K0b, oracle point 6(ii), D-W5-46).
+#
+# func_80108C90 looks the id up in the registry, calls the kind's getter, and calls the constructor the descriptor
+# names (+0x38) with the position, the yaw, the descriptor, the getter and the node. The lookup goes through the
+# game's DLL trampoline `_gemarkersDll_entrypoint_0` (0x80089750: `syscall 0x31a`, the dispatch is done by the game's
+# exception handler), which the runner does not run: the trampoline is a stub that hands out the getter of the slab
+# door, `chlavaslab_entrypoint_0`, at the address the runner relocates the overlay to (the first further overlay:
+# 0x80A00000 + the getter's offset 0x90 = 2157969552). The registry table's content is compared by registry.toml.
+# The getter runs for real; the constructor func_80107C2C is a stub that logs its five arguments (it has its own
+# specification, spawn_respawn_construct.toml). The port side asks the registry for the kind of the id, takes the
+# descriptor's place from the kind's data reference (overlay 496, offset 0xA0) and calls the constructor with the
+# descriptor's and the getter's addresses.
+module = "bt_game_content::interactables::slab_door"
+tu = "core2/1EE1510.c"
+overlays = ["chlavaslab"]
+verification = "snapshot"
+callees = "function"
+cases = 100
+
+[[layout]]
+name = "WholePosition"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i32[3]", name = "xyz", range = [-1000.0, 1000.0], special = [0, -1, 1, 0x7FFFFFFF, -2147483648] },
+]
+
+[[function]]
+original = "func_80108C90"
+rust = "spawn_slab_door"
+returns = "i32"
+traps = "float_to_int"
+allow = ["chlavaslab:chlavaslab_entrypoint_0"]
+inputs = [
+  { name = "id", type = "i32", range = [592.0, 592.0] },
+  { name = "position", type = "WholePosition*" },
+  { name = "yaw", type = "i32", special = [0, 1, -1, 90, 360, 0x7FFFFFFF, -2147483648] },
+  { name = "node", type = "ptr" },
+]
+stubs = [
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2157969552 },
+  { callee = "func_80107C2C", args = ["i32[3]", "i32", "ptr", "ptr", "ptr"], returns = "i32", value = "random" },
+]
+notes = "The slab door's id is 0x250 (592); other ids are not asked because the trampoline stub hands out the slab's getter whatever the id."
