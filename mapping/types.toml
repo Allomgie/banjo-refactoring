@@ -36760,3 +36760,85 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The host that does nothing and answers the quiet value to every platform call (T-W7): for adapters and tests."
+
+[[type]]
+name = "WorldError"
+module = "bt_game::world"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Why a world could not be built from the ROM (T-W6): a table of the ROM did not load (the registry's variant is W4's)."
+
+# 6-W W2a load: the ROM loader of bt_game (no translation unit).
+
+[[type]]
+name = "RomSegment"
+module = "bt_game::world::load"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A segment of the ROM the loader inflates: core1, core2, or an overlay by its index in overlays.us.toml (D-W5-42)."
+
+[[type]]
+name = "TablePlace"
+module = "bt_game::world::load"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Where a table lies: its segment and its link address (the address its decomp symbol carries); a place, never a value (R-1.10)."
+
+[[type]]
+name = "LoadFailure"
+module = "bt_game::world::load"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Why a table did not load: its segment did not inflate, its place lies outside the segment, or a byte is outside a closed set (C-L3)."
+
+[[type]]
+name = "LoadError"
+module = "bt_game::world::load"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A failed load: the table's type and the reason."
+
+[[type]]
+name = "RomData"
+module = "bt_game::world::load"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The segments of the ROM, inflated once: core1, core2 and the overlays the load rows read (T-L3). The tables are read from it by place."
+
+[[type]]
+name = "Row"
+module = "bt_game::world::load"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One row of a table in big-endian bytes: reads the fields at byte offsets, the row layout the load row names (R-4.8)."
+
+[[type]]
+name = "CoreTables"
+module = "bt_game::world::load"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The tables the world's services hand out, one field per table type outside the states (T-L5); the world's field tables holds it after the load."

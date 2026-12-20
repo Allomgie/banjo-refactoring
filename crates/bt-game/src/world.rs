@@ -20,6 +20,7 @@
 
 pub mod forward;
 pub mod host;
+pub mod load;
 
 pub use self::forward::bundles_hold;
 use crate::session::{PlatformWorld, Session, SessionDraw, SessionState, run_frame};
@@ -58,6 +59,7 @@ use bt_input::controller::{InputState, PadData, Rumble};
 use bt_render::animation::pose_cache::PoseCache;
 use bt_render::model::actor_lighting::ActorLighting;
 use bt_render::model::points::ModelPoints;
+use bt_rom::read::RomSource;
 
 /// What the driver hands the game for one frame (T-W5, B-4): the retraces the
 /// last frame took, the four pads and the processor's cycle counter.
@@ -144,8 +146,7 @@ pub struct AssetState {}
 /// The game's one world: every state as a field (T-W1).
 ///
 /// Not `Default` and not `Clone`: the host is a device. A test that needs a
-/// copy copies the states it compares. The fields `tables` (W2a) and `kinds`
-/// (W4) are not here yet.
+/// copy copies the states it compares. The field `kinds` (W4) is not here yet.
 pub struct World {
     /// The actor framework's state (`ActorWorld`).
     pub framework: Framework,
@@ -201,6 +202,9 @@ pub struct World {
     pub audio: AudioState,
     /// The assets crate's singletons (T-W3).
     pub assets: AssetState,
+    /// The ROM content the world's services hand out, read by the loader;
+    /// `None` in a blank world (see [`World::tables`]).
+    pub tables: Option<load::CoreTables>,
     /// The content's state (`ContentWorld`).
     pub content: Content,
     /// The session (`SessionState`).
@@ -211,7 +215,56 @@ pub struct World {
     pub frame_input: FrameInput,
 }
 
+/// Why a world could not be built from the ROM (T-W6).
+///
+/// The registry's variant (`Registry`) is W4's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorldError {
+    /// A table of the ROM did not load: the ROM is not the game's, or a byte
+    /// is outside what the game stores (the user's, R-1.2).
+    Load(load::LoadError),
+}
+
+impl From<load::LoadError> for WorldError {
+    fn from(error: load::LoadError) -> WorldError {
+        WorldError::Load(error)
+    }
+}
+
 impl World {
+    /// The game's world at power-on: every state at its start value, the
+    /// ROM's content filled in (F-W1, C2).
+    ///
+    /// The steps are the segments inflated once ([`load::RomData::read`]), the
+    /// tables ([`load::CoreTables`]) and the tables inside the states
+    /// ([`load::load_embedded`]). The kinds (W4's `Kinds::build`) and the
+    /// first `main_loop::boot` follow them where those units land; an error of
+    /// a step is returned, never a panic.
+    ///
+    /// # Errors
+    ///
+    /// The first table that does not load.
+    pub fn new(rom: &impl RomSource, host: Box<dyn PlatformWorld>) -> Result<World, WorldError> {
+        let data = load::RomData::read(rom, load::OVERLAYS)?;
+        let mut world = World::blank(host);
+        world.tables = Some(<load::CoreTables as load::LoadTable>::load(&data)?);
+        load::load_embedded(&mut world, &data)?;
+        Ok(world)
+    }
+
+    /// The tables the loader read.
+    ///
+    /// # Panics
+    ///
+    /// "the world holds no ROM content" on a [`World::blank`] world: the
+    /// game builds its world from the ROM, only the adapters and the tests
+    /// do not.
+    pub fn tables(&self) -> &load::CoreTables {
+        self.tables
+            .as_ref()
+            .expect("the world holds no ROM content")
+    }
+
     /// A world with every state at its start value, no ROM content and no
     /// kinds, over `host`.
     ///
@@ -249,6 +302,7 @@ impl World {
             render: RenderState::default(),
             audio: AudioState::default(),
             assets: AssetState::default(),
+            tables: None,
             content: Content::default(),
             session: Session::default(),
             host,
@@ -329,7 +383,9 @@ impl AnimationWorld for World {
         &self,
         _table: bt_game_core::actors::framework::kind::AnimationTableRef,
     ) -> &[bt_game_core::actors::framework::animation::AnimationEntry] {
-        unimplemented!("the animation tables are ROM content: W2a's `tables` field")
+        unimplemented!(
+            "a kind's animation table is named by a ref the kind registry (W4) hands out"
+        )
     }
 }
 

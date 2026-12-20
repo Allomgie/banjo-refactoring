@@ -63,7 +63,7 @@ traits = []
 traits = ["BoneMatrixEvaluator", "BonePose", "CicLink", "ClockworkInput", "CrcSource", "KeyframeEvaluator",
           "MatrixPoolWriter", "MusicRequests", "NodeStorage", "Oscillators", "PaletteReader", "RequestQueue",
           "RomSource", "SetupStream", "SoundHandles", "SwimVehicle", "TriggerNodeShape", "TypedEvent", "ViewSlots",
-          "ZoneQueries", "LetterboxSlots", "Embeds"]
+          "ZoneQueries", "LetterboxSlots", "Embeds", "LoadTable"]
 
 [state]
 # Form (e): "Trait::method" = the World's field the accessor hands out (no original function, or a global read).
