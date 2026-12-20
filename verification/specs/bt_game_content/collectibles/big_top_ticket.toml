@@ -1,0 +1,108 @@
+# Harness specification for bt_game_content::collectibles::big_top_ticket (docs/VERIFICATION.md §4; wave 5 unit 5a-5, plan
+# g5/pickup_kinds.md): the big top ticket of Witchyworld, overlays/ch/bigtopticket.c (overlay chbigtopticket): the first update (empty),
+# the update, the draw, the message hook and the descriptor getter (5 functions).
+#
+# An actor is an object the input points to (0x9C bytes): the marker (+0x00), the position (+0x04), the rotation (+0x44), the two targets (+0x50, +0x54), the timer (+0x58) and the flag words (+0x64 lifecycle, +0x6C ids, +0x70 territory with the kind state in bits 15..10, +0x74 behaviour, +0x78 presentation, +0x7C activity with the drawn-this-frame bit 12 and the active bit 14).
+# The registry index is a word in +0x54. The standard draw, the dialog, the registry, the item, the fanfare, the sparkle, the
+# collidable switch and the deletion are stubs of the port's PickupKindsServices; the frame's time step and the activity switch run as
+# they are.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_content::collectibles::big_top_ticket"
+tu = "overlays/ch/bigtopticket.c"
+overlays = ["chbigtopticket"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "tag", special = [0, 1] },
+  { offset = 0x1A, type = "u16", name = "packed", range = [0.0, 65535.0], special = [0, 0x20, 0x40, 0x60, 0xFFE0, 0xFFFF] },
+]
+
+[[layout]]
+name = "Ticket"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 360.0, -360.0] },
+  { offset = 0x54, type = "u32", name = "index", special = [0, 1, 5, 0x18, 0xFFFFFFFF, 0x7FFFFFFF, 0x3F800000] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 5.0], special = [0.0, 0.016666668, 0.033333335, 0.75, 1.0, 200.0, -200.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", range = [0.0, 16777215.0], special = [0, 0x10000, 0x80000, 0x100000, 0x20000, 0x190000, 0xFFFFFFFF] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 0x1FF, 0x200, 0xFFFFFFFF, 0x10, 0x1F3] },
+  { offset = 0x70, type = "u32", name = "territory", range = [0.0, 8191.0], special = [0, 0x400, 0x800, 0xC00, 0x1000, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [0.0, 1048575.0], special = [0, 0x80, 0x100, 0x7F80, 0xFFFFFFFF, 0x100000, 0xEFFFFF] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 65536, 131072, 196608, 0xFFFCFFFF] },
+  { offset = 0x7C, type = "u32", name = "activity", range = [0.0, 32767.0], special = [0, 0x1000, 0x4000, 0x5000, 0xFFFFFFFF, 0xFFFFEFFF, 0xFFFFBFFF] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[function]]
+original = "func_8080000C_chbigtopticket"
+rust = "first_update"
+inputs = [
+  { name = "actor", type = "Ticket*" },
+]
+allow = []
+notes = "Does nothing."
+
+[[function]]
+original = "func_80800014_chbigtopticket"
+rust = "update"
+inputs = [
+  { name = "actor", type = "Ticket*" },
+]
+allow = ["func_800D8FF8", "func_80103110"]
+notes = "The ticket turns back; it does not stay active."
+
+[[function]]
+original = "func_80800058_chbigtopticket"
+rust = "draw"
+inputs = [
+  { name = "actor", type = "Ticket*" },
+]
+allow = ["func_80103110"]
+stubs = [
+  { callee = "func_80101870", args = [] },
+]
+notes = "The standard draw; the ticket is active while it is on screen."
+
+[[function]]
+original = "func_8080008C_chbigtopticket"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Ticket*" },
+  { name = "message", type = "i32", range = [0.0, 100.0], special = [62, 19, 0, 20, 18, 61, 63, -1] },
+  { name = "argument", type = "i32", special = [0, 1, -1, 0x3F800000] },
+]
+allow = []
+stubs = [
+  { callee = "_sudialog_entrypoint_0", args = ["i32", "i32"] },
+  { callee = "func_800D0BD4", args = ["i32", "i32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "u32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+]
+notes = "A touch collects the ticket; message 0x13 stores the index."
+
+[[function]]
+original = "chbigtopticket_entrypoint_0"
+rust = "big_top_ticket_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The descriptor getter of the big top ticket."

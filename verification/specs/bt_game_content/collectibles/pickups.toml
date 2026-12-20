@@ -11,7 +11,9 @@
 # its kind in the top ten bits of the word at +0x24. The functions of the same translation unit, the vector
 # helpers and the frame's time step run as they are (`allow`); everything else (the player, the music, the
 # sparkles, the sound, the animation, the deletion and the lookup of an actor by its marker) is a stub of the
-# port's PickupsServices.
+# port's PickupsServices. The thrown doubloon's update also runs the doubloon's spin (chdoubloon_entrypoint_1, overlay
+# chdoubloon, unit 5a-5) for real, with the activity word (+0x7C, bit 12 on screen) as an input; its camera, random draws and
+# twinkle are stubs of the port's PickupKindsServices.
 #
 # Domains [O5]: positions +-500, the targets of a throw +-3000 (the arc takes at most about 100 frames), the
 # kind state 0 to 7, the ids word covers the eleven kinds with the other bits as specials, the marker kind has
@@ -22,7 +24,7 @@
 # Verification kind: snapshot (R-6.5); confirmed.
 module = "bt_game_content::collectibles::pickups"
 tu = "overlays/ch/pickups.c"
-overlays = ["chpickups"]
+overlays = ["chpickups", "chdoubloon"]
 verification = "snapshot"
 callees = "function"
 cases = 400
@@ -50,6 +52,7 @@ fields = [
   { offset = 0x64, type = "u32", name = "lifecycle", range = [0.0, 16777215.0], special = [0, 0x20000, 0x400000, 0x800000, 0xC00000, 0xFFFFFFFF] },
   { offset = 0x6C, type = "u32", name = "ids", range = [118272.0, 670000.0], special = [0x3b200, 0xffe3b3ff, 0x79400, 0xffe795ff, 0x79600, 0xffe797ff, 0x90200, 0xffe903ff, 0x9c400, 0xffe9c5ff, 0x9c600, 0xffe9c7ff, 0x9c800, 0xffe9c9ff, 0x9ae00, 0xffe9afff, 0xa2a00, 0xffea2bff, 0xa2c00, 0xffea2dff, 0x96e00, 0xffe96fff, 0x20000, 0x0, 0xffffffff] },
   { offset = 0x70, type = "u32", name = "territory", range = [0.0, 8191.0], special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 0x1000, 0x4000, 0x5000, 0xFFFFFFFF, 0xFFFFEFFF] },
 ]
 
 [[state]]
@@ -212,10 +215,11 @@ notes = "The thrown doubloon starts upright."
 [[function]]
 original = "func_80800740_chpickups"
 rust = "update_spinning"
+traps = "float_to_int"
 inputs = [
   { name = "actor", type = "PickupActor*" },
 ]
-allow = ["func_80800344_chpickups", "func_80800364_chpickups", "func_80800528_chpickups", "func_808005B8_chpickups", "func_808001A0_chpickups", "func_800EE904", "func_800EE7F8", "func_800EF334", "func_800D8FF8", "func_80800638_chpickups"]
+allow = ["func_80800344_chpickups", "func_80800364_chpickups", "func_80800528_chpickups", "func_808005B8_chpickups", "func_808001A0_chpickups", "func_800EE904", "func_800EE7F8", "func_800EF334", "func_800D8FF8", "func_80800638_chpickups", "chdoubloon_entrypoint_1", "func_800F18FC", "func_800EEC30", "func_800EFD24", "func_800EF214", "func_800EF04C", "func_80013B70", "func_80013ABC", "sqrtf", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
 stubs = [
   { callee = "func_8008FDEC", args = [], returns = "ptr", object = { type = "Marker*", nullable = true } },
   { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
@@ -233,9 +237,12 @@ stubs = [
   { callee = "_sudeflect_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32", "i32"] },
   { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
   { callee = "func_80090178", args = ["i32"], returns = "i32", value = "random_bool" },
-  { callee = "_chdoubloon_entrypoint_1", args = ["ptr"] },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800DC0C0", args = [], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "_fxtwinkle_entrypoint_1", args = ["f32[3]", "i32"] },
 ]
-notes = "The thrown doubloon's update: the pickup's, then the doubloon's spin."
+notes = "The thrown doubloon's update: the pickup's, then the doubloon's spin (chdoubloon_entrypoint_1 runs for real: unit 5a-5 moved the spin to the doubloon's module)."
 
 [[function]]
 original = "chpickups_entrypoint_0"

@@ -95,6 +95,16 @@ pub struct Npc {}
 pub struct Collectibles {
     /// The thrown pickups' ROM content.
     pub pickups: crate::collectibles::pickups::PickupsData,
+    /// The doubloon's ROM content.
+    pub doubloon: crate::collectibles::doubloon::DoubloonData,
+    /// The Cheato page's ROM content.
+    pub cheato_page: crate::collectibles::cheato_page::CheatoPageData,
+    /// The empty honeycomb's ROM content.
+    pub empty_honeycomb: crate::collectibles::empty_honeycomb::EmptyHoneycombData,
+    /// The invisibility pot's ROM content.
+    pub invisibility_pot: crate::collectibles::invisibility_pot::InvisibilityPotData,
+    /// The bean seed's ROM content.
+    pub bean_seed: crate::collectibles::bean_seed::BeanSeedData,
 }
 
 /// The state of the minigames' kinds.

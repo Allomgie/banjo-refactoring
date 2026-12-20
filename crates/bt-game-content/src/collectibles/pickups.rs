@@ -17,7 +17,12 @@
 //!
 //! - **One narrow service trait.** [`PickupsServices`] has one method per callee that the oracle replaces
 //!   by a stub (R-reach): the player's API, the animation, the effects and the sound. `bt_game` forwards
-//!   them to the owners' functions. The standard hooks of the descriptors (the alternative update, the draw,
+//!   them to the owners' functions. The methods the pickups share with the other kinds of the collectibles
+//!   (the frame's time step, the main player, the flag test, the animation start and the doubloon's
+//!   camera, random draws and twinkle) are declared once in [`shared::PickupKindsServices`], which
+//!   [`PickupsServices`] extends; the thrown doubloon's spin and draw are the doubloon's own
+//!   ([`crate::collectibles::doubloon`], D-W5-43): [`update_spinning`] calls [`crate::collectibles::doubloon::spin`]
+//!   directly, where the original calls the doubloon overlay's entry. The standard hooks of the descriptors (the alternative update, the draw,
 //!   the spawn and the handlers' getter, which are values of the core) are not named here; they are
 //!   descriptor data the registry's walk completes, as in the wave-4 kinds.
 //! - **The block's layout.** The header's `PickupsData` (`ch/pickups.h`) is `{ f32[3] landing, f32, f32[3]
@@ -30,7 +35,6 @@
 //!   ([`PickupsServices::actor_of_marker`]); [`follow_holder`] does the same lookup of its own marker.
 
 use bt_core::math::vec3::{self, IntVec3, Vec3};
-use bt_game_core::actors::framework::animation::playback::AnimationIndex;
 use bt_game_core::actors::framework::array::ActorIndex;
 use bt_game_core::actors::framework::kind::{ActorId, ActorInfo};
 use bt_game_core::actors::framework::markers::MarkerId;
@@ -43,9 +47,10 @@ use bt_game_core::subsystems::progress::GameFlag;
 use crate::kind::{KindState, local_mut};
 
 pub mod collect;
+pub mod shared;
 
-use crate::state::ContentWorld;
-use collect::CollectServices;
+use crate::collectibles::doubloon::{draw as doubloon_draw, spin};
+use shared::PickupKindsServices;
 
 /// The overlay of `ch/pickups.c` (overlay 177 of the build).
 const OVERLAY: OverlayRef = OverlayRef(177);
@@ -152,11 +157,7 @@ pub struct PickupsData {
 
 /// What the pickups ask of the rest of the game, one method per original callee that the oracle replaces
 /// by a stub (R-reach). `bt_game` forwards them to the owners' functions.
-pub trait PickupsServices: CollectServices + ContentWorld {
-    /// `func_800D8FF8`: the time of the last frame in seconds.
-    fn frame_delta(&mut self) -> f32;
-    /// `func_800F54E4`: the main player's slot.
-    fn main_player(&mut self) -> PlayerSlot;
+pub trait PickupsServices: PickupKindsServices {
     /// `func_8008FDEC`: the marker of what the main player carries.
     fn held_item_marker(&mut self) -> Option<MarkerId>;
     /// `func_800F5D44`: where the player is (the player's common vector).
@@ -171,8 +172,6 @@ pub trait PickupsServices: CollectServices + ContentWorld {
     fn note_thrown(&mut self, actor_id: ActorId);
     /// `func_80106790`: the actor of a marker.
     fn actor_of_marker(&mut self, marker: MarkerId) -> ActorIndex;
-    /// `func_80101FDC`: starts the animation (the kind state) of an actor.
-    fn start_state(&mut self, actor: ActorIndex, state: AnimationIndex);
     /// `func_80101180`: sends a message to the actors of an id.
     fn send_to_actor_id(&mut self, actor_id: ActorId, message: Message, argument: i32);
     /// `func_80103EAC`: the actor's scaled radius.
@@ -188,11 +187,6 @@ pub trait PickupsServices: CollectServices + ContentWorld {
         radius: f32,
         mask: u32,
     );
-    /// `_chdoubloon_entrypoint_1`: the doubloon's spin and twinkle of a frame (the doubloon's own port,
-    /// `pickup_kinds`; the thrown doubloon does it after its pickup update).
-    fn spin_doubloon(&mut self, actor: ActorIndex);
-    /// `func_800DA298`: whether a game flag is set.
-    fn flag_is_set(&mut self, flag: GameFlag) -> bool;
     /// `func_80090178`: whether the main player's transformation is in the mask.
     fn main_player_is_in(&mut self, forms: TransformationMask) -> bool;
 }
@@ -428,7 +422,7 @@ pub fn first_update_spinning<W: PickupsServices>(world: &mut W, actor: ActorInde
 #[doc(alias = "func_80800740_chpickups")]
 pub fn update_spinning<W: PickupsServices>(world: &mut W, actor: ActorIndex) {
     update(world, actor);
-    world.spin_doubloon(actor);
+    spin(world, actor);
 }
 
 /// The hooks every kind has: the update and the message hook.
@@ -446,6 +440,7 @@ pub fn thrown_doubloon_info<W: PickupsServices>() -> ActorInfo<W> {
     ActorInfo {
         update: Some(update_spinning::<W>),
         first_update: Some(first_update_spinning::<W>),
+        draw: Some(doubloon_draw::<W>),
         ..thrown_info(THROWN_DOUBLOON)
     }
 }
@@ -572,5 +567,7 @@ pub fn pickup_kinds<W: PickupsServices>() -> Vec<(ActorId, KindEntry<W>)> {
     ]
 }
 
+#[cfg(test)]
+mod kind_tests;
 #[cfg(test)]
 mod tests;

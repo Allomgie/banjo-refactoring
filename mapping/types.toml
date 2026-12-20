@@ -37092,3 +37092,125 @@ c_name = "-"
 rust_type = "i16"
 meaning = "pitch in 1/256"
 confidence = "high"
+
+# Unit 5a-5 pickup_kinds: the content tables of the pickup kinds (ROM data of their overlays, no C struct behind them).
+
+[[type]]
+name = "DoubloonData"
+module = "bt_game::collectibles::doubloon"
+kind = "struct"
+size = 0x10
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The doubloon's content: the one-shot sound script D_80800290_chdoubloon (ch/doubloon.c) that the collection plays."
+
+[[type.field]]
+offset = 0x0
+name = "collect_sound"
+c_name = "D_80800290_chdoubloon"
+c_type = "u8[16]"
+rust_type = "SoundScriptRef"
+meaning = "the sound script the collection plays (func_808001D4_chdoubloon)"
+confidence = "high"
+evidence = "D_80800290_chdoubloon is the sound argument of the one-shot call; read by the kind's functions"
+
+[[type]]
+name = "CheatoPageData"
+module = "bt_game::collectibles::cheato_page"
+kind = "struct"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The Cheato page's content: the row of page indices D_80800378_chcheatopage (ch/eatopage.c) that fly to the player no more (one entry, 0x18)."
+
+[[type.field]]
+offset = 0x0
+name = "excluded"
+c_name = "D_80800378_chcheatopage"
+c_type = "u8[1]"
+rust_type = "[u8; 1]"
+meaning = "the indices of the excluded pages (func_808002F0_chcheatopage)"
+confidence = "high"
+evidence = "D_80800378_chcheatopage in the kind's overlay; read by the kind's functions"
+
+[[type]]
+name = "EmptyHoneycombData"
+module = "bt_game::collectibles::empty_honeycomb"
+kind = "struct"
+size = 0x14
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The empty honeycomb's content: the light's colour D_808003E0_chhoneycarrier and radii D_808003EC_chhoneycarrier (ch/honeycarrier.c)."
+
+[[type.field]]
+offset = 0x0
+name = "light_colour"
+c_name = "D_808003E0_chhoneycarrier"
+c_type = "u32[3]"
+rust_type = "[u32; 3]"
+meaning = "the light's colour, 0xFF 0xFF 0xC0 (message 0x55)"
+confidence = "high"
+evidence = "D_808003E0_chhoneycarrier in the kind's overlay; read by the kind's functions"
+
+[[type.field]]
+offset = 0xC
+name = "light_radii"
+c_name = "D_808003EC_chhoneycarrier"
+c_type = "f32[2]"
+rust_type = "[f32; 2]"
+meaning = "the light's radii, 250 and 350 (message 0x55)"
+confidence = "high"
+evidence = "D_808003EC_chhoneycarrier in the kind's overlay; read by the kind's functions"
+
+[[type]]
+name = "InvisibilityPotData"
+module = "bt_game::collectibles::invisibility_pot"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The invisibility pot's content: the sound script D_808001F8_chtransparencypot (ch/transparencypot.c) that a touch plays at the pot."
+
+[[type.field]]
+offset = 0x0
+name = "touch_sound"
+c_name = "D_808001F8_chtransparencypot"
+c_type = "u8[]"
+rust_type = "SoundScriptRef"
+meaning = "the sound script of the touch (func_80800148_chtransparencypot)"
+confidence = "high"
+evidence = "D_808001F8_chtransparencypot in the kind's overlay; read by the kind's functions"
+
+[[type]]
+name = "BeanSeedData"
+module = "bt_game::collectibles::bean_seed"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The bean seed's content: the two lists of animation times at which it steps, D_80800BE0_chbeanstalkseed and D_80800BF4_chbeanstalkseed (ch/beanstalkseed.c), each ended by -1."
+
+[[type.field]]
+offset = 0x0
+name = "steps_a"
+c_name = "D_80800BE0_chbeanstalkseed"
+c_type = "f32[5]"
+rust_type = "[f32; 5]"
+meaning = "the animation times of the first footstep sound (func_8080003C_chbeanstalkseed)"
+confidence = "high"
+evidence = "D_80800BE0_chbeanstalkseed in the kind's overlay; read by the kind's functions"
+
+[[type.field]]
+offset = 0x14
+name = "steps_b"
+c_name = "D_80800BF4_chbeanstalkseed"
+c_type = "f32[3]"
+rust_type = "[f32; 3]"
+meaning = "the animation times of the second footstep sound (func_8080003C_chbeanstalkseed)"
+confidence = "high"
+evidence = "D_80800BF4_chbeanstalkseed in the kind's overlay; read by the kind's functions"

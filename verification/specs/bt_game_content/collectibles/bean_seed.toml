@@ -1,0 +1,130 @@
+# Harness specification for bt_game_content::collectibles::bean_seed (docs/VERIFICATION.md §4; wave 5 unit 5a-5, plan
+# g5/pickup_kinds.md): the bean seed of overlays/ch/beanstalkseed.c (overlay chbeanstalkseed): the seed's first update, update, message
+# hook and descriptor getter (4 of the TU's functions; the planting spot is unit 5a-4's).
+#
+# An actor is an object the input points to (0x9C bytes): the marker (+0x00), the position (+0x04), the rotation (+0x44), the two targets (+0x50, +0x54), the timer (+0x58) and the flag words (+0x64 lifecycle, +0x6C ids, +0x70 territory with the kind state in bits 15..10, +0x74 behaviour, +0x78 presentation, +0x7C activity with the drawn-this-frame bit 12 and the active bit 14).
+# The seed's variant is the placement value in bits 15..7 of the behaviour word (+0x74). The flag reads, the animation-time test, the
+# random pitch, the packed positional sound, the registry flags, the fanfare, the item, the player's form and the talk are stubs of the
+# port's services. The two lists of animation times are copies the original builds in its frame (D_80800BE0_chbeanstalkseed,
+# D_80800BF4_chbeanstalkseed), logged as stack pointers.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_content::collectibles::bean_seed"
+tu = "overlays/ch/beanstalkseed.c"
+overlays = ["chbeanstalkseed"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "tag", special = [0, 1] },
+  { offset = 0x1A, type = "u16", name = "packed", range = [0.0, 65535.0], special = [0, 0x20, 0x40, 0x60, 0xFFE0, 0xFFFF] },
+]
+
+[[layout]]
+name = "Seed"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 360.0, -360.0] },
+  { offset = 0x54, type = "f32", name = "target_yaw", range = [0.0, 1.0], special = [0.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 5.0], special = [0.0, 0.016666668, 0.033333335, 0.75, 1.0, 200.0, -200.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", range = [0.0, 16777215.0], special = [0, 0x10000, 0x80000, 0x100000, 0x20000, 0x190000, 0xFFFFFFFF] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 0x1FF, 0x200, 0xFFFFFFFF, 0x10, 0x1F3] },
+  { offset = 0x70, type = "u32", name = "territory", range = [0.0, 8191.0], special = [0, 0x400, 0x800, 0xC00, 0x1000, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [0.0, 1048575.0], special = [0, 0x80, 0x100, 0x7F80, 0xFFFFFFFF, 0x100000, 0xEFFFFF] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 65536, 131072, 196608, 0xFFFCFFFF] },
+  { offset = 0x7C, type = "u32", name = "activity", range = [0.0, 32767.0], special = [0, 0x1000, 0x4000, 0x5000, 0xFFFFFFFF, 0xFFFFEFFF, 0xFFFFBFFF] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[function]]
+original = "func_80800000_chbeanstalkseed"
+rust = "first_update"
+inputs = [
+  { name = "actor", type = "Seed*" },
+]
+allow = []
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800FFA88", args = ["ptr"] },
+]
+notes = "A seed whose flag is already set is deleted."
+
+[[function]]
+original = "func_8080003C_chbeanstalkseed"
+rust = "update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Seed*" },
+]
+allow = []
+stubs = [
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_800C4140", args = ["i32", "f32[3]", "i32"] },
+]
+notes = "A footstep sound of a random pitch at each of the animation times."
+
+[[function]]
+original = "func_8080026C_chbeanstalkseed"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Seed*" },
+  { name = "message", type = "i32", range = [0.0, 100.0], special = [62, 0, 61, 63, -1] },
+  { name = "argument", type = "i32", special = [0, 1, -1] },
+]
+allow = []
+stubs = [
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F5410", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_800FFA88", args = ["ptr"] },
+]
+notes = "A touch sets the flag, plays the fanfare, adds a bean and, the first time, speaks a line."
+
+[[function]]
+original = "func_8080026C_chbeanstalkseed"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Seed*" },
+  { name = "message", type = "i32", range = [0.0, 100.0], special = [62, 0, 61, 63, -1] },
+  { name = "argument", type = "i32", special = [0, 1, -1] },
+]
+allow = []
+stubs = [
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800FC6B0", args = ["u32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F5410", args = ["i32"], returns = "u32", value = 1 },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_800FFA88", args = ["ptr"] },
+]
+notes = "A touch sets the flag, plays the fanfare, adds a bean and, the first time, speaks a line. This entry has the player in the form of Banjo-Kazooie."
+
+[[function]]
+original = "chbeanstalkseed_entrypoint_0"
+rust = "bean_seed_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The descriptor getter of the bean seed."

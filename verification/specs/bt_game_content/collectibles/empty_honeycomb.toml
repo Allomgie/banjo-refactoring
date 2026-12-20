@@ -1,0 +1,166 @@
+# Harness specification for bt_game_content::collectibles::empty_honeycomb (docs/VERIFICATION.md §4; wave 5 unit 5a-5, plan
+# g5/pickup_kinds.md): the empty honeycomb, overlays/ch/honeycarrier.c (overlay chhoneycarrier): the collection, the message hook, the first
+# update, the update, the draw and the descriptor getter (6 functions).
+#
+# An actor is an object the input points to (0x9C bytes): the marker (+0x00), the position (+0x04), the rotation (+0x44), the two targets (+0x50, +0x54), the timer (+0x58) and the flag words (+0x64 lifecycle, +0x6C ids, +0x70 territory with the kind state in bits 15..10, +0x74 behaviour, +0x78 presentation, +0x7C activity with the drawn-this-frame bit 12 and the active bit 14).
+# The registry index is a float in +0x50 (the conversion to a whole number traps outside the range of an int); the light is the
+# id in the ids word's bits 8..0. The toucher is a marker (layout Marker) whose halfword at +0x1A holds the player's slot in bits
+# 15..5; the message hook has two entries, one for the touch (the original's `data` is the marker) and one for the other messages (a
+# number). The player's state test, the flag read, the lights, the registry, the music, the delayed dialog, the item, the sparkle, the
+# twinkle, the model's centre, the random draws and the deletion are stubs of the port's services; the frame's time step, the activity
+# switch, the vector copy, the direction and the angle's wrap run as they are. The light's colour (D_808003E0_chhoneycarrier) and radii
+# (D_808003EC_chhoneycarrier) are pointees of the light calls.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_content::collectibles::empty_honeycomb"
+tu = "overlays/ch/honeycarrier.c"
+overlays = ["chhoneycarrier"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "tag", special = [0, 1] },
+  { offset = 0x1A, type = "u16", name = "packed", range = [0.0, 65535.0], special = [0, 0x20, 0x40, 0x60, 0xFFE0, 0xFFFF] },
+]
+
+[[layout]]
+name = "Honeycomb"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 360.0, -360.0] },
+  { offset = 0x50, type = "f32", name = "index", range = [0.0, 100.0], special = [0.0, 1.0, 2.0, 24.0, 2.5, -1.0, 2147483648.0, 3.0e9, 16777216.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 5.0], special = [0.0, 0.016666668, 0.033333335, 0.75, 1.0, 200.0, -200.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", range = [0.0, 16777215.0], special = [0, 0x10000, 0x80000, 0x100000, 0x20000, 0x190000, 0xFFFFFFFF] },
+  { offset = 0x6C, type = "u32", name = "ids", range = [0.0, 511.0], special = [0, 1, 0x1FF, 0x200, 0xFFFFFFFF, 0x3FF200] },
+  { offset = 0x70, type = "u32", name = "territory", range = [0.0, 8191.0], special = [0, 0x400, 0x800, 0xC00, 0x1000, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [0.0, 1048575.0], special = [0, 0x80, 0x100, 0x7F80, 0xFFFFFFFF, 0x100000, 0xEFFFFF] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 65536, 131072, 196608, 0xFFFCFFFF] },
+  { offset = 0x7C, type = "u32", name = "activity", range = [0.0, 32767.0], special = [0, 0x1000, 0x4000, 0x5000, 0xFFFFFFFF, 0xFFFFEFFF, 0xFFFFBFFF] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[function]]
+original = "func_80800000_chhoneycarrier"
+rust = "collect"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Honeycomb*" },
+  { name = "info", type = "Marker*" },
+]
+allow = []
+stubs = [
+  { callee = "func_800F4B4C", args = ["u32"], returns = "u32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C8B84", args = ["i32"] },
+  { callee = "func_800D0BD4", args = ["i32", "i32"] },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+  { callee = "func_800C9E20", args = ["f32", "ptr", "i32", "i32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "u32"] },
+  { callee = "func_800FFA88", args = ["ptr"] },
+]
+notes = "The touch of a player who may collect the honeycomb while its flag is clear: the light is freed and the honeycomb is collected."
+
+[[function]]
+original = "func_808000C4_chhoneycarrier"
+rust = "on_message"
+traps = "float_to_int"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Honeycomb*" },
+  { name = "message", type = "i32", range = [62.0, 62.0], special = [62] },
+  { name = "data", type = "Marker*" },
+]
+allow = ["func_80800000_chhoneycarrier"]
+stubs = [
+  { callee = "func_800F4B4C", args = ["u32"], returns = "u32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C8B84", args = ["i32"] },
+  { callee = "func_800D0BD4", args = ["i32", "i32"] },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+  { callee = "func_800C9E20", args = ["f32", "ptr", "i32", "i32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "u32"] },
+  { callee = "func_800FFA88", args = ["ptr"] },
+]
+notes = "A touch collects the honeycomb (the marker input)."
+
+[[function]]
+original = "func_808000C4_chhoneycarrier"
+rust = "on_message"
+traps = "float_to_int"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Honeycomb*" },
+  { name = "message", type = "i32", range = [0.0, 61.0], special = [18, 19, 85, 0, 61, 63, -1] },
+  { name = "data", type = "i32", special = [0, 1, -1, 2, 24, 16777217] },
+]
+allow = ["func_800EE7F8"]
+stubs = [
+  { callee = "func_800C8A98", args = [], returns = "u32", value = "random" },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8D4C", args = ["i32", "f32[2]"] },
+  { callee = "func_800C8E84", args = ["i32", "u32[3]"] },
+]
+notes = "Messages 0x12 and 0x13 store whether it falls and its index; message 0x55 gives it a light; the others are not handled."
+
+[[function]]
+original = "func_80800210_chhoneycarrier"
+rust = "first_update"
+inputs = [
+  { name = "actor", type = "Honeycomb*" },
+]
+allow = []
+stubs = [
+  { callee = "func_800DC298", args = ["f32"], returns = "i32", value = "random_bool", per_call = 8 },
+]
+notes = "The honeycomb turns one way or the other, by chance."
+
+[[function]]
+original = "func_80800260_chhoneycarrier"
+rust = "update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Honeycomb*" },
+]
+allow = ["func_800136D0", "func_800EF214", "func_800D8FF8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80103110"]
+stubs = [
+  { callee = "func_800DC298", args = ["f32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-500.0, 500.0], special = [0.0] }] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "_fxtwinkle_entrypoint_0", args = ["f32[3]"] },
+]
+notes = "The honeycomb turns, wrapped to one turn; on screen up to four twinkles around its centre; it does not stay active."
+
+[[function]]
+original = "func_80800380_chhoneycarrier"
+rust = "draw"
+inputs = [
+  { name = "actor", type = "Honeycomb*" },
+]
+allow = ["func_80103110"]
+stubs = [
+  { callee = "func_80101870", args = [] },
+]
+notes = "The standard draw; a honeycomb on screen stays active."
+
+[[function]]
+original = "chhoneycarrier_entrypoint_0"
+rust = "empty_honeycomb_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The descriptor getter of the empty honeycomb."

@@ -1,0 +1,216 @@
+# Harness specification for bt_game_content::collectibles::cheato_page (docs/VERIFICATION.md §4; wave 5 unit 5a-5, plan
+# g5/pickup_kinds.md): the Cheato page, overlays/ch/eatopage.c (overlay chcheatopage): the first update, the update, the message hook,
+# the collection, the draw, the exclusion test and the descriptor getter (7 functions).
+#
+# An actor is an object the input points to (0x9C bytes): the marker (+0x00), the position (+0x04), the rotation (+0x44), the two targets (+0x50, +0x54), the timer (+0x58) and the flag words (+0x64 lifecycle, +0x6C ids, +0x70 territory with the kind state in bits 15..10, +0x74 behaviour, +0x78 presentation, +0x7C activity with the drawn-this-frame bit 12 and the active bit 14).
+# The registry index is a word in +0x50. The toucher is a marker (layout Marker) whose halfword at +0x1A holds the player's slot in bits
+# 15..5. The message hook and the collection each have two entries: the original's `info` is a marker for the touch (message 0x3E) and
+# a number for the others, so the touch has the marker input and the other messages the number; the collection has a second entry
+# whose count of the collected pages (func_800D035C) is 5. The standard draw, the flag reads, the collidable switch, the track, the
+# player's controls, the cutscene, the registry, the item, the sparkle, the talk, the sight test and the deletion are stubs of the
+# port's PickupKindsServices; the frame's time step, the countdown and the activity switch run as they are. The cutscene's entry
+# (_glcutDll_entrypoint_6) is a stub: the director needs state the case does not hold.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_content::collectibles::cheato_page"
+tu = "overlays/ch/eatopage.c"
+overlays = ["chcheatopage"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "tag", special = [0, 1] },
+  { offset = 0x1A, type = "u16", name = "packed", range = [0.0, 65535.0], special = [0, 0x20, 0x40, 0x60, 0xFFE0, 0xFFFF] },
+]
+
+[[layout]]
+name = "Page"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 360.0, -360.0] },
+  { offset = 0x50, type = "u32", name = "index", special = [0, 1, 5, 0x18, 0xFFFFFFFF, 0x7FFFFFFF, 0x3F800000] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 5.0], special = [0.0, 0.016666668, 0.033333335, 0.75, 1.0, 200.0, -200.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", range = [0.0, 16777215.0], special = [0, 0x10000, 0x80000, 0x100000, 0x20000, 0x190000, 0xFFFFFFFF] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 0x1FF, 0x200, 0xFFFFFFFF, 0x10, 0x1F3] },
+  { offset = 0x70, type = "u32", name = "territory", range = [0.0, 8191.0], special = [0, 0x400, 0x800, 0xC00, 0x1000, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [0.0, 1048575.0], special = [0, 0x80, 0x100, 0x7F80, 0xFFFFFFFF, 0x100000, 0xEFFFFF] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 65536, 131072, 196608, 0xFFFCFFFF] },
+  { offset = 0x7C, type = "u32", name = "activity", range = [0.0, 32767.0], special = [0, 0x1000, 0x4000, 0x5000, 0xFFFFFFFF, 0xFFFFEFFF, 0xFFFFBFFF] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[function]]
+original = "func_8080000C_chcheatopage"
+rust = "first_update"
+inputs = [
+  { name = "actor", type = "Page*" },
+]
+allow = ["func_80103110"]
+stubs = [
+  { callee = "func_8010A5B0", args = ["ptr", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800FC660", args = ["u32"] },
+]
+notes = "The page can be collected unless it was found; a page told to sparkle plays its track once."
+
+[[function]]
+original = "func_80800070_chcheatopage"
+rust = "update"
+inputs = [
+  { name = "actor", type = "Page*" },
+]
+allow = ["func_800D8FF8", "func_800D9078", "func_800F1574", "func_80103110"]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "_glcutDll_entrypoint_6", args = ["i32", "i32"] },
+]
+notes = "A spinning page turns; a flying page counts down and then frees the player, is deleted and starts the cutscene."
+
+[[function]]
+original = "func_80800124_chcheatopage"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Page*" },
+  { name = "message", type = "i32", range = [62.0, 62.0], special = [62] },
+  { name = "info", type = "Marker*" },
+]
+allow = ["func_80800194_chcheatopage", "func_808002F0_chcheatopage", "func_80103110"]
+stubs = [
+  { callee = "func_8010A6B0", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "u32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "func_800D0BD4", args = ["i32", "i32"] },
+  { callee = "func_800FC660", args = ["u32"] },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+]
+notes = "A touch collects the page (the marker input)."
+
+[[function]]
+original = "func_80800124_chcheatopage"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Page*" },
+  { name = "message", type = "i32", range = [0.0, 61.0], special = [19, 20, 0, 18, 61, 63, -1] },
+  { name = "info", type = "i32", special = [0, 1, 5, -1, 0x3F800000] },
+]
+allow = ["func_80800194_chcheatopage", "func_808002F0_chcheatopage", "func_80103110"]
+stubs = [
+  { callee = "func_8010A6B0", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "u32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "func_800D0BD4", args = ["i32", "i32"] },
+  { callee = "func_800FC660", args = ["u32"] },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+]
+notes = "Message 0x13 stores the index; message 0x14 tells the page to sparkle; the others are not handled."
+
+[[function]]
+original = "func_80800194_chcheatopage"
+rust = "collect"
+inputs = [
+  { name = "actor", type = "Page*" },
+  { name = "info", type = "Marker*" },
+]
+allow = ["func_808002F0_chcheatopage", "func_80103110"]
+stubs = [
+  { callee = "func_8010A6B0", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "u32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "func_800D0BD4", args = ["i32", "i32"] },
+  { callee = "func_800FC660", args = ["u32"] },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+]
+notes = "The player's touch: if the player sees the page it is collected; the first page outside the exclusion row flies to the player."
+
+[[function]]
+original = "func_80800194_chcheatopage"
+rust = "collect"
+inputs = [
+  { name = "actor", type = "Page*" },
+  { name = "info", type = "Marker*" },
+]
+allow = ["func_808002F0_chcheatopage", "func_80103110"]
+stubs = [
+  { callee = "func_8010A6B0", args = ["ptr", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "u32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "func_800D0BD4", args = ["i32", "i32"] },
+  { callee = "func_800FC660", args = ["u32"] },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = 5 },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+]
+notes = "The same with the registry counting the fifth page."
+
+[[function]]
+original = "func_808002A0_chcheatopage"
+rust = "draw"
+inputs = [
+  { name = "actor", type = "Page*" },
+]
+allow = ["func_80103110"]
+stubs = [
+  { callee = "func_80101870", args = [] },
+]
+notes = "The standard draw; a spinning page on screen stays active."
+
+[[function]]
+original = "func_808002F0_chcheatopage"
+rust = "excluded"
+returns = "i32"
+inputs = [
+  { name = "obj", type = "Page*" },
+]
+allow = []
+notes = "Whether the index is in the exclusion row."
+
+[[function]]
+original = "chcheatopage_entrypoint_0"
+rust = "cheato_page_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The descriptor getter of the Cheato page."

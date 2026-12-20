@@ -2,13 +2,20 @@
 
 use super::collect::{CollectServices, CollectStep, run};
 use super::*;
-use crate::state::Content;
+use crate::state::{Content, ContentWorld};
+use bt_core::math::color::IntRgb;
 use bt_game_core::actors::framework::ActorWorld;
+use bt_game_core::actors::framework::animation::playback::AnimationIndex;
 use bt_game_core::actors::framework::kind::KindRef;
 use bt_game_core::actors::framework::world::ParticleScriptRef;
 use bt_game_core::actors::framework::{Actor, Actors, Framework};
+use bt_game_core::actors::player::{InterruptId, TransformationId};
 use bt_game_core::collectibles::inventory::ItemId;
 use bt_game_core::collectibles::{CollectibleCategory, CollectibleRef};
+use bt_game_core::subsystems::effects::lights::LightServices;
+use bt_game_core::world::manager::MapId;
+use bt_render::gfx::display_list::DisplayList;
+use bt_render::lighting::light_list::LightId;
 
 #[derive(Debug, PartialEq)]
 enum Call {
@@ -34,7 +41,6 @@ enum Call {
     Cylinder(f32, f32, f32, u32),
     Flag(GameFlag),
     Form,
-    Spin,
     Dialog(GameFlag, i32),
     DialogLater(f32, GameFlag),
     Talk(u32, u32, bool, i16),
@@ -186,7 +192,7 @@ impl CollectServices for World {
     }
 }
 
-impl PickupsServices for World {
+impl PickupKindsServices for World {
     fn frame_delta(&mut self) -> f32 {
         self.calls.push(Call::Delta);
         self.delta
@@ -195,6 +201,81 @@ impl PickupsServices for World {
         self.calls.push(Call::MainPlayer);
         PlayerSlot(0)
     }
+    fn flag_is_set(&mut self, flag: GameFlag) -> bool {
+        self.calls.push(Call::Flag(flag));
+        self.flag_set
+    }
+    fn start_state(&mut self, actor: ActorIndex, state: AnimationIndex) {
+        self.framework
+            .actors
+            .get_mut(actor)
+            .territory
+            .set_kind_state(state.0);
+        self.calls.push(Call::State(state));
+    }
+    fn set_standard_draw(&mut self, _: ActorIndex, _: &mut DisplayList) {
+        unreachable!("the thrown pickups are not drawn");
+    }
+    fn camera_position(&mut self) -> Vec3 {
+        unreachable!("the thrown doubloon is not on screen in these tests");
+    }
+    fn next_unit(&mut self) -> f32 {
+        unreachable!("the thrown doubloon is not on screen in these tests");
+    }
+    fn next_float_in(&mut self, _: f32, _: f32) -> f32 {
+        unreachable!("the thrown doubloon is not on screen in these tests");
+    }
+    fn chance(&mut self, _: f32) -> bool {
+        unreachable!("the thrown pickups roll no chance");
+    }
+    fn spawn_twinkle(&mut self, _: &Vec3, _: i32) {
+        unreachable!("the thrown doubloon is not on screen in these tests");
+    }
+    fn spawn_gold_twinkle(&mut self, _: &Vec3) {
+        unreachable!("the thrown pickups twinkle only as the doubloon does");
+    }
+    fn model_centre(&mut self, _: ActorIndex) -> Vec3 {
+        unreachable!("the thrown pickups ask no centre");
+    }
+    fn step_timer(&mut self, _: &mut f32) -> bool {
+        unreachable!("the thrown pickups run no timer");
+    }
+    fn first_passed(&mut self, _: ActorIndex, _: &[f32]) -> Option<usize> {
+        unreachable!("the thrown pickups ask no animation time");
+    }
+    fn player_sees_actor(&mut self, _: ActorIndex, _: PlayerSlot) -> bool {
+        unreachable!("the thrown pickups do not ask whether the player sees them");
+    }
+    fn state_lacks_trait_200000(&mut self, _: PlayerSlot) -> bool {
+        unreachable!("the thrown pickups ask no trait");
+    }
+    fn player_form(&mut self, _: PlayerSlot) -> TransformationId {
+        unreachable!("the thrown pickups ask for no form");
+    }
+    fn set_control_lock(&mut self, _: PlayerSlot, _: i32) {
+        unreachable!("the thrown pickups lock no controls");
+    }
+    fn send_interrupt_with_value(&mut self, _: PlayerSlot, _: InterruptId, _: f32) {
+        unreachable!("the thrown pickups send no interrupt");
+    }
+    fn collected_count(&mut self, _: i32) -> i32 {
+        unreachable!("the thrown pickups count nothing");
+    }
+    fn replace_progress_flag(&mut self, _: GameFlag, _: bool) -> bool {
+        unreachable!("the thrown pickups replace no flag");
+    }
+    fn start_cutscene(&mut self, _: MapId, _: i32) {
+        unreachable!("the thrown pickups start no cutscene");
+    }
+    fn play_sound_script(&mut self, _: Option<&Vec3>, _: Option<SoundScriptRef>) {
+        unreachable!("the thrown pickups play no script");
+    }
+    fn play_packed_positional_sound(&mut self, _: i32, _: &Vec3, _: i32) {
+        unreachable!("the thrown pickups play no packed sound");
+    }
+}
+
+impl PickupsServices for World {
     fn held_item_marker(&mut self) -> Option<MarkerId> {
         self.calls.push(Call::Held);
         self.held
@@ -219,14 +300,6 @@ impl PickupsServices for World {
         self.calls.push(Call::ActorOfMarker(marker));
         ActorIndex(0)
     }
-    fn start_state(&mut self, actor: ActorIndex, state: AnimationIndex) {
-        self.framework
-            .actors
-            .get_mut(actor)
-            .territory
-            .set_kind_state(state.0);
-        self.calls.push(Call::State(state));
-    }
     fn send_to_actor_id(&mut self, id: ActorId, message: Message, argument: i32) {
         self.calls.push(Call::Send(id, message, argument));
     }
@@ -240,13 +313,6 @@ impl PickupsServices for World {
     }
     fn keep_out_of_cylinder(&mut self, _: &Vec3, y_max: f32, y_min: f32, radius: f32, mask: u32) {
         self.calls.push(Call::Cylinder(y_max, y_min, radius, mask));
-    }
-    fn spin_doubloon(&mut self, _: ActorIndex) {
-        self.calls.push(Call::Spin);
-    }
-    fn flag_is_set(&mut self, flag: GameFlag) -> bool {
-        self.calls.push(Call::Flag(flag));
-        self.flag_set
     }
     fn main_player_is_in(&mut self, _: TransformationMask) -> bool {
         self.calls.push(Call::Form);
@@ -705,11 +771,18 @@ fn a_collection_does_its_steps_in_order() {
     assert_eq!(other.calls, [Call::Delete(ActorIndex(0)), Call::Sparkle(1)]);
 }
 
+fn info_has_the_doubloons_draw() -> bool {
+    thrown_doubloon_info::<World>().draw.is_some() && thrown_bean_info::<World>().draw.is_none()
+}
+
 #[test]
 fn the_thrown_doubloon_spins_after_its_update() {
     let mut world = World::pickup(THROWN_DOUBLOON, phase::NEW, Vec3::default());
     update_spinning(&mut world, ActorIndex(0));
-    assert_eq!(world.calls, [Call::State(phase::RESTING), Call::Spin]);
+    // Off screen the spin only turns the coin by 300 degrees a second.
+    assert_eq!(world.calls, [Call::State(phase::RESTING), Call::Delta]);
+    assert_eq!(world.actor().rotation.y, world.delta * 300.0);
+    assert!(info_has_the_doubloons_draw());
     let info = thrown_doubloon_info::<World>();
     assert!(info.first_update.is_some());
     assert!(thrown_bean_info::<World>().first_update.is_none());
@@ -753,4 +826,63 @@ fn a_pickup_exactly_at_the_landing_height_has_not_landed() {
     };
     fly(&mut world, ActorIndex(0));
     assert_eq!(world.calls, [Call::Delta]);
+}
+
+impl LightServices for World {
+    fn allocate_light(&mut self) -> LightId {
+        unreachable!("the pickups' tests allocate no light");
+    }
+    fn set_light_position(&mut self, _: LightId, _: &Vec3) {
+        unreachable!("the pickups' tests set no light");
+    }
+    fn set_light_radii(&mut self, _: LightId, _: [f32; 2]) {
+        unreachable!("the pickups' tests set no light");
+    }
+    fn set_light_radii_pair(&mut self, _: LightId, _: f32, _: f32) {
+        unreachable!("the pickups' tests set no light");
+    }
+    fn set_light_colour(&mut self, _: LightId, _: &IntRgb) {
+        unreachable!("the pickups' tests set no light");
+    }
+    fn set_light_channels(&mut self, _: LightId, _: i32, _: i32, _: i32) {
+        unreachable!("the pickups' tests set no light");
+    }
+    fn set_light_flags(&mut self, _: LightId, _: i32) {
+        unreachable!("the pickups' tests set no light");
+    }
+    fn set_light_lit(&mut self, _: LightId, _: i32) {
+        unreachable!("the pickups' tests set no light");
+    }
+    fn free_light(&mut self, _: LightId) {
+        unreachable!("the pickups' tests free no light");
+    }
+    fn light_position(&mut self, _: LightId) -> Vec3 {
+        unreachable!("the pickups' tests read no light");
+    }
+    fn light_flags(&mut self, _: LightId) -> i32 {
+        unreachable!("the pickups' tests read no light");
+    }
+    fn light_colour(&mut self, _: LightId) -> IntRgb {
+        unreachable!("the pickups' tests read no light");
+    }
+    fn nearest_light(&mut self, _: &Vec3) -> Option<LightId> {
+        unreachable!("the pickups' tests look for no light");
+    }
+    fn light_radii(&mut self, _: LightId) -> [f32; 2] {
+        unreachable!("the pickups' tests read no light");
+    }
+}
+
+#[test]
+fn the_family_registers_each_kind_under_the_id_of_its_descriptor() {
+    let kinds = crate::collectibles::collectible_kinds::<World>();
+    let ids: Vec<u16> = kinds.iter().map(|(id, _)| id.0).collect();
+    for (id, entry) in &kinds {
+        assert_eq!((entry.info)().actor_id, *id);
+    }
+    // The eleven thrown kinds, then the doubloon, the ticket, the page, the honeycomb, the pot and the seed.
+    assert_eq!(ids.len(), 17);
+    for id in [0x4E5, 0x3C6, 0x136, 0x220, 0x2BB, 0x40D] {
+        assert_eq!(ids.iter().filter(|&&i| i == id).count(), 1, "{id:#x}");
+    }
 }

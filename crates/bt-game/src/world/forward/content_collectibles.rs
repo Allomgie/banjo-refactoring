@@ -3,24 +3,15 @@
 mod pickups_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
-    use bt_game_content::collectibles::pickups::collect::CollectServices;
+    use bt_game_content::collectibles::pickups::shared::PickupKindsServices;
     use bt_game_content::collectibles::pickups::*;
-    use bt_game_content::state::ContentWorld;
-    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
     use bt_game_core::actors::framework::array::ActorIndex;
     use bt_game_core::actors::framework::kind::ActorId;
     use bt_game_core::actors::framework::markers::MarkerId;
     use bt_game_core::actors::framework::messages::Message;
     use bt_game_core::actors::player::PlayerSlot;
     use bt_game_core::actors::player::TransformationMask;
-    use bt_game_core::subsystems::progress::GameFlag;
     impl bt_game_content::collectibles::pickups::PickupsServices for crate::world::World {
-        fn frame_delta(&mut self) -> f32 {
-            not_ported!("func 800D8FF8", "content_collectibles")
-        }
-        fn main_player(&mut self) -> PlayerSlot {
-            not_ported!("func 800F54E4", "content_collectibles")
-        }
         fn held_item_marker(&mut self) -> Option<MarkerId> {
             not_ported!("func 8008FDEC", "content_collectibles")
         }
@@ -42,9 +33,6 @@ mod pickups_services {
         fn actor_of_marker(&mut self, marker: MarkerId) -> ActorIndex {
             not_ported!("func 80106790", "content_collectibles")
         }
-        fn start_state(&mut self, actor: ActorIndex, state: AnimationIndex) {
-            not_ported!("func 80101FDC", "content_collectibles")
-        }
         fn send_to_actor_id(&mut self, actor_id: ActorId, message: Message, argument: i32) {
             not_ported!("func 80101180", "content_collectibles")
         }
@@ -63,12 +51,6 @@ mod pickups_services {
             mask: u32,
         ) {
             not_ported!("_sudeflect_entrypoint_1", "content_collectibles")
-        }
-        fn spin_doubloon(&mut self, actor: ActorIndex) {
-            not_ported!("_chdoubloon_entrypoint_1", "content_collectibles")
-        }
-        fn flag_is_set(&mut self, flag: GameFlag) -> bool {
-            not_ported!("func 800DA298", "content_collectibles")
         }
         fn main_player_is_in(&mut self, forms: TransformationMask) -> bool {
             not_ported!("func 80090178", "content_collectibles")
@@ -140,6 +122,107 @@ mod collect_services {
         }
         fn mark_marker_for_deletion(&mut self, marker: MarkerId) {
             not_ported!("func 800FFA88", "content_collectibles")
+        }
+    }
+}
+
+mod pickup_kinds_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::collectibles::pickups::collect::CollectServices;
+    use bt_game_content::collectibles::pickups::shared::*;
+    use bt_game_content::state::ContentWorld;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::world::SoundScriptRef;
+    use bt_game_core::actors::player::InterruptId;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::actors::player::TransformationId;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_game_core::world::manager::MapId;
+    use bt_render::gfx::display_list::DisplayList;
+    impl bt_game_content::collectibles::pickups::shared::PickupKindsServices for crate::world::World {
+        fn frame_delta(&mut self) -> f32 {
+            not_ported!("func 800D8FF8", "content_collectibles")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_collectibles")
+        }
+        fn flag_is_set(&mut self, flag: GameFlag) -> bool {
+            not_ported!("func 800DA298", "content_collectibles")
+        }
+        fn start_state(&mut self, actor: ActorIndex, state: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_collectibles")
+        }
+        fn set_standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_collectibles")
+        }
+        fn camera_position(&mut self) -> Vec3 {
+            not_ported!("func 800E3980", "content_collectibles")
+        }
+        fn next_unit(&mut self) -> f32 {
+            not_ported!("func 800DC0C0", "content_collectibles")
+        }
+        fn next_float_in(&mut self, low: f32, high: f32) -> f32 {
+            not_ported!("func 800DC178", "content_collectibles")
+        }
+        fn chance(&mut self, probability: f32) -> bool {
+            not_ported!("func 800DC298", "content_collectibles")
+        }
+        fn spawn_twinkle(&mut self, position: &Vec3, sprite: i32) {
+            not_ported!("_fxtwinkle_entrypoint_1", "content_collectibles")
+        }
+        fn spawn_gold_twinkle(&mut self, position: &Vec3) {
+            not_ported!("_fxtwinkle_entrypoint_0", "content_collectibles")
+        }
+        fn model_centre(&mut self, actor: ActorIndex) -> Vec3 {
+            not_ported!("func 80103DFC", "content_collectibles")
+        }
+        fn step_timer(&mut self, timer: &mut f32) -> bool {
+            not_ported!("func 800D9078", "content_collectibles")
+        }
+        fn first_passed(&mut self, actor: ActorIndex, times: &[f32]) -> Option<usize> {
+            not_ported!("func 80101E4C", "content_collectibles")
+        }
+        fn player_sees_actor(&mut self, actor: ActorIndex, player: PlayerSlot) -> bool {
+            not_ported!("func 8010A6B0", "content_collectibles")
+        }
+        fn state_lacks_trait_200000(&mut self, player: PlayerSlot) -> bool {
+            not_ported!("func 800F4B4C", "content_collectibles")
+        }
+        fn player_form(&mut self, player: PlayerSlot) -> TransformationId {
+            not_ported!("func 800F5410", "content_collectibles")
+        }
+        fn set_control_lock(&mut self, player: PlayerSlot, lock: i32) {
+            not_ported!("func 800F82D4", "content_collectibles")
+        }
+        fn send_interrupt_with_value(
+            &mut self,
+            player: PlayerSlot,
+            interrupt: InterruptId,
+            value: f32,
+        ) {
+            not_ported!("func 800F7C0C", "content_collectibles")
+        }
+        fn collected_count(&mut self, category: i32) -> i32 {
+            not_ported!("func 800D035C", "content_collectibles")
+        }
+        fn replace_progress_flag(&mut self, flag: GameFlag, on: bool) -> bool {
+            not_ported!("func 800DA9E4", "content_collectibles")
+        }
+        fn start_cutscene(&mut self, map: MapId, cutscene: i32) {
+            not_ported!("_glcutDll_entrypoint_6", "content_collectibles")
+        }
+        fn play_sound_script(&mut self, position: Option<&Vec3>, script: Option<SoundScriptRef>) {
+            not_ported!("func 800C4AF0", "content_collectibles")
+        }
+        fn play_packed_positional_sound(
+            &mut self,
+            packed_sound: i32,
+            position: &Vec3,
+            packed_distances: i32,
+        ) {
+            not_ported!("func 800C4140", "content_collectibles")
         }
     }
 }
