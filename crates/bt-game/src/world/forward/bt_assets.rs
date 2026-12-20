@@ -5,13 +5,13 @@ mod animated_textures {
     use bt_assets::cache::*;
     impl bt_assets::cache::AnimatedTextures for crate::world::World {
         fn allocate(&mut self) -> u8 {
-            not_ported!("func 800DBA84", "bt_assets")
+            self.render.anim_textures.allocate_slot()
         }
         fn set_animation(&mut self, slot: u8, asset: &AssetData, offset: i32) {
             not_ported!("func 800DBBF8", "bt_assets")
         }
         fn free(&mut self, slot: u8) {
-            not_ported!("func 800DBB9C", "bt_assets")
+            self.render.anim_textures.release_slot(slot)
         }
     }
 }

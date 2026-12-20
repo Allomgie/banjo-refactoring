@@ -5,58 +5,58 @@ mod synthesizer {
     use bt_audio::engine::*;
     impl bt_audio::engine::Synthesizer for crate::world::World {
         fn add_client(&mut self) -> ClientId {
-            not_ported!("Synthesizer::add_client", "bt_audio")
+            self.host.add_client()
         }
         fn fx_bus_count(&self) -> i32 {
-            not_ported!("Synthesizer::fx_bus_count", "bt_audio")
+            self.host.fx_bus_count()
         }
         fn allocate_voice(&mut self, voice: VoiceId, config: VoiceConfig) -> bool {
-            not_ported!("Synthesizer::allocate_voice", "bt_audio")
+            self.host.allocate_voice(voice, config)
         }
         fn start_voice(&mut self, voice: VoiceId, start: VoiceStart) {
-            not_ported!("Synthesizer::start_voice", "bt_audio")
+            self.host.start_voice(voice, start)
         }
         fn set_volume(&mut self, voice: VoiceId, volume: i16, ramp_time: i32) {
-            not_ported!("Synthesizer::set_volume", "bt_audio")
+            self.host.set_volume(voice, volume, ramp_time)
         }
         fn set_pan(&mut self, voice: VoiceId, pan: u8) {
-            not_ported!("Synthesizer::set_pan", "bt_audio")
+            self.host.set_pan(voice, pan)
         }
         fn set_pitch(&mut self, voice: VoiceId, ratio: f32) {
-            not_ported!("Synthesizer::set_pitch", "bt_audio")
+            self.host.set_pitch(voice, ratio)
         }
         fn set_fx_mix(&mut self, voice: VoiceId, mix: u8) {
-            not_ported!("Synthesizer::set_fx_mix", "bt_audio")
+            self.host.set_fx_mix(voice, mix)
         }
         fn set_fx_bus(&mut self, voice: VoiceId, bus: i16) {
-            not_ported!("Synthesizer::set_fx_bus", "bt_audio")
+            self.host.set_fx_bus(voice, bus)
         }
         fn stop_voice(&mut self, voice: VoiceId) {
-            not_ported!("Synthesizer::stop_voice", "bt_audio")
+            self.host.stop_voice(voice)
         }
         fn free_voice(&mut self, voice: VoiceId) {
-            not_ported!("Synthesizer::free_voice", "bt_audio")
+            self.host.free_voice(voice)
         }
         fn set_priority(&mut self, voice: VoiceId, priority: i16) {
-            not_ported!("Synthesizer::set_priority", "bt_audio")
+            self.host.set_priority(voice, priority)
         }
         fn set_filter_enabled(&mut self, voice: VoiceId, enabled: u8) {
-            not_ported!("Synthesizer::set_filter_enabled", "bt_audio")
+            self.host.set_filter_enabled(voice, enabled)
         }
         fn set_filter_frequency(&mut self, voice: VoiceId, frequency: f32) {
-            not_ported!("Synthesizer::set_filter_frequency", "bt_audio")
+            self.host.set_filter_frequency(voice, frequency)
         }
         fn set_delay(&mut self, voice: VoiceId, delay: u8) {
-            not_ported!("Synthesizer::set_delay", "bt_audio")
+            self.host.set_delay(voice, delay)
         }
         fn set_fx_parameter(&mut self, bus: u8, parameter: i16, value: i32) {
-            not_ported!("Synthesizer::set_fx_parameter", "bt_audio")
+            self.host.set_fx_parameter(bus, parameter, value)
         }
         fn set_fx_filter_parameter(&mut self, bus: u8, parameter: u8, value: i32) {
-            not_ported!("Synthesizer::set_fx_filter_parameter", "bt_audio")
+            self.host.set_fx_filter_parameter(bus, parameter, value)
         }
         fn samples_left(&self, client: ClientId) -> i32 {
-            not_ported!("Synthesizer::samples_left", "bt_audio")
+            self.host.samples_left(client)
         }
     }
 }
@@ -79,40 +79,42 @@ mod music_environment {
             not_ported!("func 800D738C", "bt_audio")
         }
         fn asset_is_cached(&mut self, id: i32) -> bool {
-            not_ported!("func 800D73CC", "bt_audio")
+            self.assets.cache.aged.contains(id)
         }
         fn mark_next_load_as_map_asset(&mut self) {
-            not_ported!("func 800D5B24", "bt_audio")
+            self.assets.cache.slots.mark_map_asset()
         }
         fn load_asset(&mut self, id: i32) -> Option<Vec<u8>> {
             not_ported!("func 800D674C", "bt_audio")
         }
         fn hold_last_asset(&mut self) {
-            not_ported!("func 800D70D0", "bt_audio")
+            crate::world::forward::overrides::bt_audio::music_environment::hold_last_asset(self)
         }
         fn pin_last_asset(&mut self) {
-            not_ported!("func 800D71F4", "bt_audio")
+            crate::world::forward::overrides::bt_audio::music_environment::pin_last_asset(self)
         }
         fn unpin_asset(&mut self, id: i32) {
-            not_ported!("func 800D721C", "bt_audio")
+            crate::world::forward::overrides::bt_audio::music_environment::unpin_asset(self, id)
         }
         fn release_asset(&mut self, id: i32) {
-            not_ported!("func 800D70F8", "bt_audio")
+            crate::world::forward::overrides::bt_audio::music_environment::release_asset(self, id)
         }
         fn evict_asset(&mut self, id: i32) {
             not_ported!("func 800D6CEC", "bt_audio")
         }
         fn set_progress_flag(&mut self, flag: i32) {
-            not_ported!("func 800DA544", "bt_audio")
+            crate::world::forward::overrides::bt_audio::music_environment::set_progress_flag(
+                self, flag,
+            )
         }
         fn progress_flag(&mut self, flag: i32) -> bool {
-            not_ported!("func 800DA298", "bt_audio")
+            crate::world::forward::overrides::bt_audio::music_environment::progress_flag(self, flag)
         }
         fn take_progress_flag(&mut self, flag: i32) -> bool {
             not_ported!("func 800DA9E4", "bt_audio")
         }
         fn current_map(&mut self) -> i32 {
-            not_ported!("func 800EA05C", "bt_audio")
+            crate::world::forward::overrides::bt_audio::music_environment::current_map(self)
         }
         fn game_mode(&mut self) -> u8 {
             not_ported!("D 8012762C", "bt_audio")
@@ -174,7 +176,9 @@ mod footstep_environment {
             not_ported!("FootstepEnvironment::actor_pan_flag", "bt_audio")
         }
         fn animation_at_frame(&mut self, actor: ActorRef, frame: f32) -> bool {
-            not_ported!("func 80101E14", "bt_audio")
+            crate::world::forward::overrides::bt_audio::footstep_environment::animation_at_frame(
+                self, actor, frame,
+            )
         }
         fn floor_flags(&mut self, actor: ActorRef) -> i32 {
             not_ported!("func 8010518C", "bt_audio")
@@ -183,10 +187,12 @@ mod footstep_environment {
             not_ported!("func 800D3948", "bt_audio")
         }
         fn player_position(&mut self) -> Vec3 {
-            not_ported!("func 8010D640", "bt_audio")
+            bt_game_core::actors::framework::player_sense::player_or_camera_position_in_play(self)
         }
         fn surface_of_flags(&mut self, flags: i32) -> i32 {
-            not_ported!("func 800C84B0", "bt_audio")
+            crate::world::forward::overrides::bt_audio::footstep_environment::surface_of_flags(
+                self, flags,
+            )
         }
         fn footstep_sound(&mut self, surface: i32, foot: i32) -> Option<FootstepSound> {
             not_ported!("_fxstep_entrypoint_15", "bt_audio")

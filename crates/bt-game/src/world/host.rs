@@ -7,7 +7,16 @@
 
 use super::World;
 use crate::session::PlatformWorld;
+use bt_audio::engine::{ClientId, Synthesizer, VoiceConfig, VoiceId, VoiceStart};
 use bt_game_core::actors::framework::world::PlatformWorld as FrameworkPlatformWorld;
+
+/// The device behind the world: the platform's calls ([`PlatformWorld`]) and the
+/// synthesizer the sound players drive ([`Synthesizer`]; Q-6W-8: a device's trait is
+/// the host's). A narrow trait of its own, so that `PlatformWorld` keeps the calls of
+/// the session only; every host that implements both is a `Device`.
+pub trait Device: PlatformWorld + Synthesizer {}
+
+impl<T: PlatformWorld + Synthesizer> Device for T {}
 
 /// The host that does nothing and answers the quiet value to every call: no
 /// device, a genuine cartridge, no debugger. For adapters and tests.
@@ -58,6 +67,53 @@ impl PlatformWorld for QuietHost {
     }
 
     fn real_time_count(&mut self) -> u32 {
+        0
+    }
+}
+
+/// The synthesizer without a sound device: no client, no voice, nothing left to play.
+impl Synthesizer for QuietHost {
+    fn add_client(&mut self) -> ClientId {
+        ClientId(0)
+    }
+
+    fn fx_bus_count(&self) -> i32 {
+        0
+    }
+
+    fn allocate_voice(&mut self, _voice: VoiceId, _config: VoiceConfig) -> bool {
+        false
+    }
+
+    fn start_voice(&mut self, _voice: VoiceId, _start: VoiceStart) {}
+
+    fn set_volume(&mut self, _voice: VoiceId, _volume: i16, _ramp_time: i32) {}
+
+    fn set_pan(&mut self, _voice: VoiceId, _pan: u8) {}
+
+    fn set_pitch(&mut self, _voice: VoiceId, _ratio: f32) {}
+
+    fn set_fx_mix(&mut self, _voice: VoiceId, _mix: u8) {}
+
+    fn set_fx_bus(&mut self, _voice: VoiceId, _bus: i16) {}
+
+    fn stop_voice(&mut self, _voice: VoiceId) {}
+
+    fn free_voice(&mut self, _voice: VoiceId) {}
+
+    fn set_priority(&mut self, _voice: VoiceId, _priority: i16) {}
+
+    fn set_filter_enabled(&mut self, _voice: VoiceId, _enabled: u8) {}
+
+    fn set_filter_frequency(&mut self, _voice: VoiceId, _frequency: f32) {}
+
+    fn set_delay(&mut self, _voice: VoiceId, _delay: u8) {}
+
+    fn set_fx_parameter(&mut self, _bus: u8, _parameter: i16, _value: i32) {}
+
+    fn set_fx_filter_parameter(&mut self, _bus: u8, _parameter: u8, _value: i32) {}
+
+    fn samples_left(&self, _client: ClientId) -> i32 {
         0
     }
 }

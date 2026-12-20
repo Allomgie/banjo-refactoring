@@ -28,7 +28,7 @@ mod demo_assets {
     use bt_input::playback::*;
     impl bt_input::playback::DemoAssets for crate::world::World {
         fn flag_next_acquire(&mut self) {
-            not_ported!("func 800D5B24", "bt_input")
+            self.assets.cache.slots.mark_map_asset()
         }
         fn section_of_map(&mut self, map: i32) -> i32 {
             not_ported!("_gcsectionDll_entrypoint_4", "bt_input")

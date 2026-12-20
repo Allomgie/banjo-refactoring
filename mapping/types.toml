@@ -36719,7 +36719,7 @@ size = "unknown"
 origin = []
 source = "decomp"
 confidence = "high"
-summary = "The singletons of `bt_render` that the service traits reach (T-W3); empty until W3a's accessor report fills it."
+summary = "The singletons of `bt_render` that the service traits reach (T-W3), one field each as W3a-3's accessor report lists them."
 
 [[type]]
 name = "AudioState"
@@ -36729,7 +36729,7 @@ size = "unknown"
 origin = []
 source = "decomp"
 confidence = "high"
-summary = "The singletons of `bt_audio` that the service traits reach (T-W3); empty until W3a's accessor report fills it."
+summary = "The singletons of `bt_audio` that the service traits reach (T-W3): the sound sources, the channels and the sound list; the music and the player follow with the ROM content."
 
 [[type]]
 name = "AssetState"
@@ -36739,7 +36739,7 @@ size = "unknown"
 origin = []
 source = "decomp"
 confidence = "high"
-summary = "The singletons of `bt_assets` that the service traits reach (T-W3); empty until W3a's accessor report fills it."
+summary = "The singletons of `bt_assets` that the service traits reach (T-W3): the asset cache."
 
 [[type]]
 name = "FrameInput"

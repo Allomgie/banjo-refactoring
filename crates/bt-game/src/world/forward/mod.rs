@@ -277,5 +277,6 @@ pub fn bundles_hold() {
         crate::session::GameWorld,
         crate::session::MainLoopWorld,
         crate::session::game_init::GameInitWorld,
+        crate::world::host::Device,
     );
 }

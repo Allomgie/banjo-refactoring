@@ -278,7 +278,7 @@ mod gfx_world {
             not_ported!("func 800A7180", "actors_framework")
         }
         fn pane_view(&mut self, pane: i32) -> Option<ViewHandle> {
-            not_ported!("func 800A8984", "actors_framework")
+            crate::world::forward::overrides::actors_framework::gfx_world::pane_view(self, pane)
         }
         fn open_pane(&mut self, pane: i32) {
             not_ported!("func 800A877C", "actors_framework")
@@ -290,7 +290,9 @@ mod gfx_world {
             not_ported!("func 800A88C4", "actors_framework")
         }
         fn unbind_pane_view(&mut self, pane: i32) {
-            not_ported!("func 800A8948", "actors_framework")
+            crate::world::forward::overrides::actors_framework::gfx_world::unbind_pane_view(
+                self, pane,
+            )
         }
     }
 }
@@ -327,7 +329,7 @@ mod lighting_world {
             not_ported!("_sulights_entrypoint_9", "actors_framework")
         }
         fn end_light_frame(&mut self) {
-            not_ported!("func 800C8A08", "actors_framework")
+            self.render.lights.end_frame()
         }
         fn update_map_point_lights(
             &mut self,
@@ -381,19 +383,21 @@ mod model_render_world {
     use bt_render::model::vertex_instances::InstanceId;
     impl bt_game_core::actors::framework::world::ModelRenderWorld for crate::world::World {
         fn set_env_alpha(&mut self, alpha: i32) {
-            not_ported!("func 800DF410", "actors_framework")
+            self.render.draw_settings.set_env_alpha(alpha)
         }
         fn set_bone_matrix_variant(&mut self, pose: Self::Buffer) {
             not_ported!("func 8008C27C,func 800DF41C", "actors_framework")
         }
         fn set_draw_distance(&mut self, distance: f32) {
-            not_ported!("func 800DF428", "actors_framework")
+            let _ = self.render.draw_settings.set_draw_distance(distance);
         }
         fn set_frustum_test(&mut self, on: bool) {
-            not_ported!("func 800DF440", "actors_framework")
+            crate::world::forward::overrides::actors_framework::model_render_world::set_frustum_test(
+                self, on,
+            )
         }
         fn set_distance_fade(&mut self, on: bool) {
-            not_ported!("func 800DF470", "actors_framework")
+            crate::world::forward::overrides::actors_framework::model_render_world::set_distance_fade(self, on)
         }
         fn set_pre_draw_hook(
             &mut self,
@@ -410,7 +414,7 @@ mod model_render_world {
             not_ported!("func 800DF47C", "actors_framework")
         }
         fn set_skin_matrices(&mut self, matrices: Option<MatrixSlot>) {
-            not_ported!("func 800DF714", "actors_framework")
+            self.render.draw_settings.set_skin_matrices(matrices)
         }
         fn set_packed_vertices_of(&mut self, instance: InstanceId) {
             not_ported!("func 800DF720,func 80100AC4", "actors_framework")
@@ -419,43 +423,47 @@ mod model_render_world {
             not_ported!("func 800AE080,func 800DF72C", "actors_framework")
         }
         fn set_point_buffer(&mut self, points: Option<ModelPointsHandle>) {
-            not_ported!("func 800DF738", "actors_framework")
+            self.render.draw_settings.set_point_buffer(points)
         }
         fn set_part_selector(&mut self, part: i32, value: i32) {
-            not_ported!("func 800DF744", "actors_framework")
+            self.render.draw_settings.set_part_selector(part, value)
         }
         fn clear_part_selectors(&mut self) {
-            not_ported!("func 800DF3E0", "actors_framework")
+            self.render.draw_settings.clear_part_selectors()
         }
         fn set_anim_texture_slot(&mut self, slot: u8) {
-            not_ported!("func 800DF7E8", "actors_framework")
+            self.render.draw_settings.set_anim_texture_slot(slot)
         }
         fn set_model_override(&mut self, model: u16, first_radius: f32, second_radius: f32) {
-            not_ported!("func 800DF7F8", "actors_framework")
+            crate::world::forward::overrides::actors_framework::model_render_world::set_model_override(self, model, first_radius, second_radius)
         }
         fn set_vertex_block(&mut self, vertices: Option<VertexBufferRef>) {
             not_ported!("func 800DF818", "actors_framework")
         }
         fn set_render_mode(&mut self, mode: u32) {
-            not_ported!("func 800DF830", "actors_framework")
+            crate::world::forward::overrides::actors_framework::model_render_world::set_render_mode(
+                self, mode,
+            )
         }
         fn set_zone_state(&mut self, zones: Option<ZoneSetRef>) {
             not_ported!("func 800DF83C", "actors_framework")
         }
         fn set_extra_scale(&mut self, x: f32, y: f32, z: f32) {
-            not_ported!("func 800DF500", "actors_framework")
+            self.render.draw_settings.set_extra_scale(x, y, z)
         }
         fn set_fade_color(&mut self, value: i32, env_alpha: i32) {
-            not_ported!("func 800DF6BC", "actors_framework")
+            self.render.draw_settings.set_fade_color(value, env_alpha)
         }
         fn set_env_colour(&mut self, red: u8, green: u8, blue: u8, alpha: i32) {
-            not_ported!("func 800DF5D8", "actors_framework")
+            crate::world::forward::overrides::actors_framework::model_render_world::set_env_colour(
+                self, red, green, blue, alpha,
+            )
         }
         fn set_texture_block(&mut self, textures: Option<TextureBlockRef>) {
             not_ported!("func 800DF7DC", "actors_framework")
         }
         fn select_geometry_table(&mut self, table: bt_render::model::settings::GeometryTable) {
-            not_ported!("func 800DF4B0", "actors_framework")
+            self.render.draw_settings.select_geometry_table(table)
         }
         fn draw_model(
             &mut self,
@@ -551,7 +559,7 @@ mod model_render_world {
             not_ported!("func 80100D24", "actors_framework")
         }
         fn release_vertex_instance(&mut self, instance: InstanceId) {
-            not_ported!("func 80100E18", "actors_framework")
+            self.render.vertex_instances.start_release(instance)
         }
         fn instance_buffer(
             &mut self,
@@ -659,10 +667,12 @@ mod model_world {
             not_ported!("func 800D674C", "actors_framework")
         }
         fn asset_in_cache(&mut self, id: u16) -> bool {
-            not_ported!("func 800D73CC", "actors_framework")
+            crate::world::forward::overrides::actors_framework::model_world::asset_in_cache(
+                self, id,
+            )
         }
         fn end_asset_use(&mut self, id: u16) {
-            not_ported!("func 800D62E4", "actors_framework")
+            crate::world::forward::overrides::actors_framework::model_world::end_asset_use(self, id)
         }
         fn free_asset(&mut self, id: u16) {
             not_ported!("func 800D6CEC", "actors_framework")
@@ -677,10 +687,14 @@ mod model_world {
             not_ported!("func 800D6B0C", "actors_framework")
         }
         fn hold_asset(&mut self, id: u16, hold: bool) {
-            not_ported!("func 800D70F8", "actors_framework")
+            crate::world::forward::overrides::actors_framework::model_world::hold_asset(
+                self, id, hold,
+            )
         }
         fn texture_slot_of(&mut self, id: u16) -> u8 {
-            not_ported!("func 800D731C", "actors_framework")
+            crate::world::forward::overrides::actors_framework::model_world::texture_slot_of(
+                self, id,
+            )
         }
         fn asset_type(&mut self, id: u16) -> u32 {
             not_ported!("func 800D58FC,func 800D738C", "actors_framework")
@@ -801,16 +815,16 @@ mod occlusion_world {
     use bt_render::occlusion::ProbeResult;
     impl bt_game_core::actors::framework::world::OcclusionWorld for crate::world::World {
         fn register_probe(&mut self, mode: ProbeMode) -> u8 {
-            not_ported!("func 800E8714", "actors_framework")
+            self.render.occlusion.register(mode)
         }
         fn set_probe_tolerance(&mut self, handle: u8, tolerance: f32) {
-            not_ported!("func 800E8870", "actors_framework")
+            self.render.occlusion.set_tolerance(handle, tolerance)
         }
         fn unregister_probe(&mut self, handle: u8) {
-            not_ported!("func 800E87E0", "actors_framework")
+            self.render.occlusion.unregister(handle)
         }
         fn set_probe_position(&mut self, handle: u8, position: &Vec3) {
-            not_ported!("func 800E8830", "actors_framework")
+            self.render.occlusion.set_position(handle, position)
         }
         fn probe_visibility(&mut self, handle: u8, pane: i32) -> ProbeResult {
             not_ported!("func 800E8918", "actors_framework")
@@ -891,16 +905,16 @@ mod screen_effect_world {
     use bt_render::gfx::display_list::DisplayList;
     impl bt_game_core::actors::framework::world::ScreenEffectWorld for crate::world::World {
         fn mirror_is_reflecting(&mut self) -> bool {
-            not_ported!("func 800BCC58", "actors_framework")
+            self.render.mirror.is_reflecting()
         }
         fn mirror_reflect(&mut self, point: &Vec3) -> Vec3 {
-            not_ported!("func 800BCC28", "actors_framework")
+            self.render.mirror.reflect(point)
         }
         fn main_transition_active(&mut self) -> bool {
-            not_ported!("func 800C954C", "actors_framework")
+            self.render.transitions.main_is_active()
         }
         fn transition_covers_screen(&mut self) -> bool {
-            not_ported!("func 800C9510", "actors_framework")
+            self.render.transitions.main_covers_screen()
         }
         fn start_exit_transition(&mut self) {
             not_ported!("func 800C9610", "actors_framework")
@@ -909,7 +923,7 @@ mod screen_effect_world {
             not_ported!("func 800C964C", "actors_framework")
         }
         fn transition_finished(&mut self) -> bool {
-            not_ported!("func 800C95D4", "actors_framework")
+            self.render.transitions.main_is_idle()
         }
         fn emit_fog(&mut self, list: &mut DisplayList) {
             not_ported!("func 800D2A44", "actors_framework")
@@ -951,10 +965,10 @@ mod sound_world {
             not_ported!("func 800C2FDC", "actors_framework")
         }
         fn set_source_volume(&mut self, source: SourceId, volume: u32) {
-            not_ported!("func 800C3058", "actors_framework")
+            self.audio.sources.set_volume(source, volume)
         }
         fn set_source_pitch(&mut self, source: SourceId, pitch: f32) {
-            not_ported!("func 800C31DC", "actors_framework")
+            self.audio.sources.set_pitch(source, pitch)
         }
         fn set_source_reverb(&mut self, source: Option<SourceId>, reverb: i32) {
             not_ported!("func 800C32C4", "actors_framework")
@@ -969,22 +983,22 @@ mod sound_world {
             not_ported!("func 800C2AB8", "actors_framework")
         }
         fn set_reverb_settings(&mut self, offset: f32, scale: f32) {
-            not_ported!("func 800C4308", "actors_framework")
+            self.audio.sources.set_reverb_settings(offset, scale)
         }
         fn allocate_source(&mut self) -> SourceId {
             not_ported!("func 800C2E04", "actors_framework")
         }
         fn set_source_sound(&mut self, source: SourceId, sound: i32) {
-            not_ported!("func 800C301C", "actors_framework")
+            self.audio.sources.set_sound(source, sound)
         }
         fn set_source_release_policy(&mut self, source: SourceId, policy: i32) {
-            not_ported!("func 800C330C", "actors_framework")
+            crate::world::forward::overrides::actors_framework::sound_world::set_source_release_policy(self, source, policy)
         }
         fn source_volume(&mut self, source: SourceId) -> i16 {
-            not_ported!("func 800C3920", "actors_framework")
+            self.audio.sources.volume(source)
         }
         fn source_pitch(&mut self, source: SourceId) -> f32 {
-            not_ported!("func 800C395C", "actors_framework")
+            self.audio.sources.pitch(source)
         }
         fn play_sound_with_value(&mut self, sound: i32, value: f32, volume: i32) {
             not_ported!("func 800C3FF0", "actors_framework")
@@ -1001,13 +1015,13 @@ mod sound_world {
             not_ported!("func 800C4244", "actors_framework")
         }
         fn set_default_sound(&mut self, sound: u32) {
-            not_ported!("func 800C4B7C", "actors_framework")
+            self.audio.sources.set_default_sound(sound)
         }
         fn set_default_volume(&mut self, volume: i32) {
-            not_ported!("func 800C4B70", "actors_framework")
+            self.audio.sources.set_default_volume(volume)
         }
         fn set_default_pitch(&mut self, pitch: f32) {
-            not_ported!("func 800C4B64", "actors_framework")
+            self.audio.sources.set_default_pitch(pitch)
         }
         fn play_sound_list(&mut self, index: i32) {
             not_ported!("gcaudiolist_entrypoint_0", "actors_framework")
@@ -1055,7 +1069,7 @@ mod sound_world {
             not_ported!("func 800C35E8", "actors_framework")
         }
         fn set_source_audible_range(&mut self, source: SourceId, near: f32, far: f32) {
-            not_ported!("func 800C3584", "actors_framework")
+            self.audio.sources.set_audible_range(source, near, far)
         }
         fn stop_source(&mut self, source: SourceId) {
             not_ported!("func 800C3CE8", "actors_framework")
@@ -1071,10 +1085,10 @@ mod sprite_world {
     use bt_render::gfx::display_list::DisplayList;
     impl bt_game_core::actors::framework::world::SpriteWorld for crate::world::World {
         fn set_sprite_draw_distance(&mut self, distance: i32) {
-            not_ported!("func 800E249C", "actors_framework")
+            self.render.sprites.set_draw_distance(distance)
         }
         fn set_sprite_distance_fade(&mut self, on: bool) {
-            not_ported!("func 800E24C0", "actors_framework")
+            crate::world::forward::overrides::actors_framework::sprite_world::set_sprite_distance_fade(self, on)
         }
         fn set_sprite_hook(
             &mut self,
@@ -1084,13 +1098,17 @@ mod sprite_world {
             not_ported!("func 800E24E4", "actors_framework")
         }
         fn set_sprite_colour(&mut self, r: u8, g: u8, b: u8) {
-            not_ported!("func 800E24F8", "actors_framework")
+            crate::world::forward::overrides::actors_framework::sprite_world::set_sprite_colour(
+                self, r, g, b,
+            )
         }
         fn set_sprite_alpha(&mut self, alpha: u8) {
-            not_ported!("func 800E257C", "actors_framework")
+            crate::world::forward::overrides::actors_framework::sprite_world::set_sprite_alpha(
+                self, alpha,
+            )
         }
         fn set_sprite_combine_mode(&mut self, mode: u32) {
-            not_ported!("func 800E2588", "actors_framework")
+            self.render.sprites.set_combine_mode(mode)
         }
         fn draw_billboard(
             &mut self,

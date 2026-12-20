@@ -129,6 +129,51 @@ class Traits(unittest.TestCase):
         self.assertEqual([m.name for m in t.methods], ["b"])
 
 
+class FormsOfAMethod(unittest.TestCase):
+    """A method of an accessor type: the call, the callee and the arguments are kept for the rows' draft."""
+
+    def setUp(self):
+        self.t = g.Trait("bt-game-core", "world/x.rs", "XWorld", "", "")
+        g.parse_trait_body(self.t, "    /// `func_80000001`\n    fn set(&mut self, id: u16, on: bool);\n")
+        self.cfg = {"state": {}, "reject": {}, "host": {"traits": []}, "accessor": {"Cache": "assets.cache"}, "locator": {}}
+        self.index = {
+            "func_80000001": [
+                {
+                    "kind": "method",
+                    "impl": "Cache",
+                    "name": "put",
+                    "recv": "&mut self",
+                    "takes_world": False,
+                    "private": False,
+                    "sig": "pub fn put(&mut self, id: i32, on: bool)",
+                    "crate_dir": "bt-assets",
+                    "rel": "cache.rs",
+                }
+            ]
+        }
+
+    def test_method_form_names_callee_and_arguments(self):
+        m = self.t.methods[0]
+        b = g.resolve(self.t, m, self.cfg, self.index, {"world"}, set())
+        self.assertEqual(b.form, "method")
+        self.assertEqual(b.callee, "self.assets.cache.put")
+        self.assertEqual(b.args, ["id", "on"])
+        self.assertEqual(b.text, "self.assets.cache.put(id, on)")
+
+    def test_a_rejected_form_is_a_stand_in_unless_asked(self):
+        self.cfg["reject"]["XWorld::set"] = "E0308: mismatch"
+        m = self.t.methods[0]
+        b = g.resolve(self.t, m, self.cfg, self.index, {"world"}, set())
+        self.assertTrue(b.why.startswith("rejected: E0308"))
+        b = g.resolve(self.t, m, self.cfg, self.index, {"world"}, set(), ignore_reject=True)
+        self.assertEqual(b.form, "method")
+
+    def test_a_receiver_the_trait_cannot_give_is_not_forwarded(self):
+        self.t.methods[0].recv = "&self"
+        b = g.resolve(self.t, self.t.methods[0], self.cfg, self.index, {"world"}, set())
+        self.assertEqual(b.why, "receiver")
+
+
 class Resolve(unittest.TestCase):
     def setUp(self):
         self.t = g.Trait("bt-game-core", "world/x.rs", "XWorld", "", "")
@@ -166,6 +211,11 @@ class Resolve(unittest.TestCase):
         m = next(m for m in self.t.methods if m.name == "field")
         b = g.resolve(self.t, m, self.cfg, {}, set(), set())
         self.assertEqual(b.why, "owner")
+
+    def test_host_trait_forwards_to_the_host(self):
+        self.cfg["host"]["traits"] = ["XWorld"]
+        b = self.body("lone")
+        self.assertEqual((b.form, b.text), ("host", "self.host.lone()"))
 
     def test_original_without_port_is_a_stand_in(self):
         self.assertEqual(self.body("one").why, "unported")

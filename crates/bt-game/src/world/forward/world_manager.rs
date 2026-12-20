@@ -109,7 +109,7 @@ mod map_load_services {
             not_ported!("_glglobalsettings_entrypoint_2", "world_manager")
         }
         fn free_map_buffers(&mut self) {
-            not_ported!("func 8001A63C", "world_manager")
+            self.render.arenas.free_map_buffers()
         }
         fn stop_pads(&mut self) {
             not_ported!("func 80018634", "world_manager")

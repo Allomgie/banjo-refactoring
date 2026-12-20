@@ -85,7 +85,9 @@ mod section_query_services {
             not_ported!("func 800D674C", "world_spatial")
         }
         fn end_model_use(&mut self, id: u16) {
-            not_ported!("func 800D62E4", "world_spatial")
+            crate::world::forward::overrides::world_spatial::section_query_services::end_model_use(
+                self, id,
+            )
         }
         fn model_collision(&mut self, model: AssetRef) -> Option<ModelSectionRef> {
             not_ported!("func 800B2720", "world_spatial")

@@ -27,7 +27,7 @@ mod flare_services {
             )
         }
         fn set_probe_position(&mut self, probe: u8, position: &Vec3) {
-            not_ported!("func 800E8830", "world_scene")
+            self.render.occlusion.set_position(probe, position)
         }
         fn probe_screen(&mut self, probe: u8) -> (i32, [f32; 2]) {
             not_ported!("func 800E88AC", "world_scene")
@@ -42,10 +42,12 @@ mod flare_services {
             not_ported!("func 800B99CC", "world_scene")
         }
         fn set_sprite_combine_mode(&mut self, mode: i32) {
-            not_ported!("func 800E2588", "world_scene")
+            crate::world::forward::overrides::world_scene::flare_services::set_sprite_combine_mode(
+                self, mode,
+            )
         }
         fn set_sprite_colour(&mut self, red: i32, green: i32, blue: i32) {
-            not_ported!("func 800E24F8", "world_scene")
+            self.render.sprites.set_primitive_color(red, green, blue)
         }
         fn cached_asset(&mut self, id: i32) -> AssetRef {
             not_ported!("func 800D674C", "world_scene")
@@ -54,7 +56,7 @@ mod flare_services {
             not_ported!("func 800E2594", "world_scene")
         }
         fn set_sprite_roll(&mut self, roll: f32) {
-            not_ported!("func 800E2530", "world_scene")
+            self.render.sprites.set_roll(roll)
         }
         fn draw_sprite(
             &mut self,
@@ -67,7 +69,7 @@ mod flare_services {
             not_ported!("func 800E2720", "world_scene")
         }
         fn end_sprites(&mut self, gfx: &mut DisplayList) {
-            not_ported!("func 800E2A14", "world_scene")
+            self.render.sprites.end_batch(gfx)
         }
     }
 }
@@ -114,25 +116,31 @@ mod map_model_services {
             not_ported!("func 800D674C", "world_scene")
         }
         fn hold_last_asset(&mut self, hold: bool) {
-            not_ported!("func 800D70D0", "world_scene")
+            self.assets.cache.aged.adjust_holds_of_last(hold)
         }
         fn pin_last_asset(&mut self, pin: bool) {
-            not_ported!("func 800D71F4", "world_scene")
+            self.assets.cache.aged.adjust_pins_of_last(pin)
         }
         fn hold_asset(&mut self, id: u16, hold: bool) {
-            not_ported!("func 800D70F8", "world_scene")
+            crate::world::forward::overrides::world_scene::map_model_services::hold_asset(
+                self, id, hold,
+            )
         }
         fn pin_asset(&mut self, id: u16, pin: bool) {
-            not_ported!("func 800D721C", "world_scene")
+            crate::world::forward::overrides::world_scene::map_model_services::pin_asset(
+                self, id, pin,
+            )
         }
         fn free_asset(&mut self, id: u16) {
             not_ported!("func 800D6CEC", "world_scene")
         }
         fn texture_slot_of(&mut self, id: u16) -> u8 {
-            not_ported!("func 800D731C", "world_scene")
+            crate::world::forward::overrides::world_scene::map_model_services::texture_slot_of(
+                self, id,
+            )
         }
         fn mark_map_asset(&mut self) {
-            not_ported!("func 800D5B24", "world_scene")
+            self.assets.cache.slots.mark_map_asset()
         }
         fn model_section(&mut self, model: AssetRef, section: Section) -> Option<ModelSectionRef> {
             not_ported!("func 800B2720", "world_scene")
@@ -273,10 +281,12 @@ mod map_sections_services {
     use bt_render::gfx::display_list::DisplayList;
     impl bt_game_core::world::scene::map_sections::MapSectionsServices for crate::world::World {
         fn asset_in_cache(&mut self, id: u16) -> bool {
-            not_ported!("func 800D73CC", "world_scene")
+            crate::world::forward::overrides::world_scene::map_sections_services::asset_in_cache(
+                self, id,
+            )
         }
         fn mark_map_asset(&mut self) {
-            not_ported!("func 800D5B24", "world_scene")
+            self.assets.cache.slots.mark_map_asset()
         }
         fn cached_asset(&mut self, id: u16) -> Option<AssetRef> {
             not_ported!("func 800D674C", "world_scene")
@@ -285,25 +295,35 @@ mod map_sections_services {
             not_ported!("func 800D6B0C", "world_scene")
         }
         fn adjust_holds_of(&mut self, id: u16, hold: bool) {
-            not_ported!("func 800D70F8", "world_scene")
+            crate::world::forward::overrides::world_scene::map_sections_services::adjust_holds_of(
+                self, id, hold,
+            )
         }
         fn free_entry(&mut self, id: u16) {
             not_ported!("func 800D6CEC", "world_scene")
         }
         fn end_asset_use(&mut self, id: u16) {
-            not_ported!("func 800D62E4", "world_scene")
+            crate::world::forward::overrides::world_scene::map_sections_services::end_asset_use(
+                self, id,
+            )
         }
         fn is_streaming(&mut self, id: u16) -> bool {
-            not_ported!("func 800E4AF0", "world_scene")
+            crate::world::forward::overrides::world_scene::map_sections_services::is_streaming(
+                self, id,
+            )
         }
         fn cancel_stream(&mut self, id: u16) {
-            not_ported!("func 800E4BB8", "world_scene")
+            crate::world::forward::overrides::world_scene::map_sections_services::cancel_stream(
+                self, id,
+            )
         }
         fn stream_step(&mut self, id: u16) -> bool {
             not_ported!("func 800E488C", "world_scene")
         }
         fn texture_slot_of(&mut self, id: u16) -> u8 {
-            not_ported!("func 800D731C", "world_scene")
+            crate::world::forward::overrides::world_scene::map_sections_services::texture_slot_of(
+                self, id,
+            )
         }
         fn has_texture_section(&mut self, model: AssetRef) -> bool {
             not_ported!("func 800B27FC", "world_scene")
@@ -339,10 +359,10 @@ mod map_sections_services {
             not_ported!("func 800BF774", "world_scene")
         }
         fn set_render_mode(&mut self, mode: i32) {
-            not_ported!("func 800DF830", "world_scene")
+            self.render.draw_settings.set_render_mode(mode)
         }
         fn set_anim_texture_slot(&mut self, slot: u8) {
-            not_ported!("func 800DF7E8", "world_scene")
+            self.render.draw_settings.set_anim_texture_slot(slot)
         }
         fn set_texture_block(&mut self, textures: Option<TextureBlockRef>) {
             not_ported!("func 800DF7DC", "world_scene")
@@ -351,10 +371,12 @@ mod map_sections_services {
             not_ported!("func 800DF818", "world_scene")
         }
         fn set_frustum_test(&mut self, on: bool) {
-            not_ported!("func 800DF440", "world_scene")
+            crate::world::forward::overrides::world_scene::map_sections_services::set_frustum_test(
+                self, on,
+            )
         }
         fn set_draw_distance(&mut self, distance: f32) {
-            not_ported!("func 800DF428", "world_scene")
+            let _ = self.render.draw_settings.set_draw_distance(distance);
         }
         fn select_geometry_table(&mut self, table: i32) {
             not_ported!("func 800DF4B0", "world_scene")
@@ -481,22 +503,22 @@ mod sky_services {
             not_ported!("func 800D674C", "world_scene")
         }
         fn hold_last_asset(&mut self, hold: bool) {
-            not_ported!("func 800D70D0", "world_scene")
+            self.assets.cache.aged.adjust_holds_of_last(hold)
         }
         fn pin_last_asset(&mut self, pin: bool) {
-            not_ported!("func 800D71F4", "world_scene")
+            self.assets.cache.aged.adjust_pins_of_last(pin)
         }
         fn hold_asset(&mut self, id: i16, hold: bool) {
-            not_ported!("func 800D70F8", "world_scene")
+            crate::world::forward::overrides::world_scene::sky_services::hold_asset(self, id, hold)
         }
         fn pin_asset(&mut self, id: i16, pin: bool) {
-            not_ported!("func 800D721C", "world_scene")
+            crate::world::forward::overrides::world_scene::sky_services::pin_asset(self, id, pin)
         }
         fn free_asset(&mut self, id: i16) {
             not_ported!("func 800D6CEC", "world_scene")
         }
         fn mark_map_asset(&mut self) {
-            not_ported!("func 800D5B24", "world_scene")
+            self.assets.cache.slots.mark_map_asset()
         }
         fn model_section(&mut self, model: AssetRef, section: Section) -> Option<ModelSectionRef> {
             not_ported!("func 800B274C", "world_scene")

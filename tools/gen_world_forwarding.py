@@ -585,8 +585,10 @@ def target_arity(x):
 class Body:
     """How one method is answered: form, the Rust expression and what it targets (for the report)."""
 
-    def __init__(self, form, text="", target="", why=""):
+    def __init__(self, form, text="", target="", why="", x=None, callee="", args=()):
         self.form, self.text, self.target, self.why = form, text, target, why
+        # for a form: the target (an `alias_index` entry), the callee and the arguments after the world / receiver
+        self.x, self.callee, self.args = x, callee, list(args)
 
 
 def impl_type(x):
@@ -619,8 +621,8 @@ def method_form(t, m, cfg, cands, names, args, standin):
             if m.recv == "&self" and x["recv"] == "&mut self":
                 why = "receiver"
                 continue
-            call = f"self.{cfg['accessor'][ty]}.{x['name']}({', '.join(names)})"
-            return finish_call(m, x, call, "method")
+            callee = f"self.{cfg['accessor'][ty]}.{x['name']}"
+            return finish_call(m, x, f"{callee}({', '.join(names)})", "method", callee, names)
         if ty in cfg["locator"] and names:
             loc = cfg["locator"][ty]
             if n_target != len(names) - 1:
@@ -634,8 +636,8 @@ def method_form(t, m, cfg, cands, names, args, standin):
                 why = "receiver"
                 continue
             located = loc["path"].format(names[0])
-            call = f"self.{located}.{x['name']}({', '.join(names[1:])})"
-            return finish_call(m, x, call, "locator")
+            callee = f"self.{located}.{x['name']}"
+            return finish_call(m, x, f"{callee}({', '.join(names[1:])})", "locator", callee, names[1:])
     return Body("stand-in", standin, why=why)
 
 
@@ -644,15 +646,15 @@ def param_types(sig):
     return [p.split(":", 1)[1].strip() for p in ps if ":" in p and not p.startswith("self:")]
 
 
-def finish_call(m, x, call, form):
+def finish_call(m, x, call, form, callee="", args=()):
     want = return_type(m.sig)
     has = re.search(r"\)\s*->", x["sig"]) is not None
     if not want and has:
-        return Body(form + "+discard", f"let _ = {call};", x["name"])
-    return Body(form, call, x["name"])
+        return Body(form + "+discard", f"let _ = {call};", x["name"], x=x, callee=callee, args=args)
+    return Body(form, call, x["name"], x=x, callee=callee, args=args)
 
 
-def resolve(t, m, cfg, index, forwarded, rows):
+def resolve(t, m, cfg, index, forwarded, rows, ignore_reject=False):
     """The body of one required method (F-F5 order: row, then form, then stand-in)."""
     tsnake = snake(t.name)
     sig, names = named_params(m.sig)
@@ -668,7 +670,7 @@ def resolve(t, m, cfg, index, forwarded, rows):
     field = cfg["state"].get(f"{t.name}::{m.name}")
     if field and not names and m.recv in ("&self", "&mut self"):  # form (e): a field read
         return Body("state", ("&mut " if m.recv == "&mut self" else "&") + f"self.{field}", why="state")
-    if f"{t.name}::{m.name}" in cfg["reject"]:
+    if f"{t.name}::{m.name}" in cfg["reject"] and not ignore_reject:
         return Body("stand-in", standin, why="rejected: " + cfg["reject"][f"{t.name}::{m.name}"])
     if t.name in cfg["host"]["traits"]:
         return Body("host", f"self.host.{m.name}({', '.join(names)})", why="host")
@@ -685,7 +687,10 @@ def resolve(t, m, cfg, index, forwarded, rows):
         return method_form(t, m, cfg, cands, names, args, standin)
     x = fns[0]
     ci, mod, parent = module_of(x["crate_dir"], x["rel"])
-    target = f"{mod}::{x['name']}"
+    home = VIS.home(mod, x["name"]) if VIS is not None else mod
+    if home is None:
+        return Body("stand-in", standin, why="private")
+    target = f"{home}::{x['name']}"
     n_params = len([n for n in names])
     if target_arity(x) - (1 if x["takes_world"] else 0) != n_params:
         return Body("stand-in", standin, why="arity")
@@ -702,7 +707,7 @@ def resolve(t, m, cfg, index, forwarded, rows):
     if not want and has:
         call = f"let _ = {call};"
         form += "+discard"
-    return Body(form, call, target)
+    return Body(form, call, target, x=x, callee=target, args=names)
 
 
 # --- the generated files ---------------------------------------------------------------------------------

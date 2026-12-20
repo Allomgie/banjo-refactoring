@@ -25,10 +25,10 @@ mod controller_timing {
     use bt_render::animation::*;
     impl bt_render::animation::ControllerTiming for crate::world::World {
         fn frame_delta(&mut self) -> f32 {
-            not_ported!("func 800D8FF8", "bt_render")
+            self.engine.frame_time.delta()
         }
         fn intro_sync_delta(&mut self) -> f32 {
-            not_ported!("_glintrosyncDll_entrypoint_5", "bt_render")
+            bt_game_core::subsystems::cutscene::intro_sync::scaled_frame_time(self)
         }
     }
 }
@@ -110,7 +110,7 @@ mod matrix_pool {
             not_ported!("MatrixPool::write_stack_top", "bt_render")
         }
         fn stack_top_exceeds_fixed_point(&mut self, stack: &MatrixStack) -> bool {
-            not_ported!("func 80018BC4", "bt_render")
+            bt_render::gfx::matrix::translation_exceeds_fixed_point(stack)
         }
     }
 }
@@ -121,10 +121,10 @@ mod mirror {
     use bt_render::camera::current::*;
     impl bt_render::camera::current::Mirror for crate::world::World {
         fn is_active(&mut self) -> bool {
-            not_ported!("func 800BCC58", "bt_render")
+            self.render.mirror.is_reflecting()
         }
         fn reflect(&mut self, point: &Vec3) -> Vec3 {
-            not_ported!("func 800BCC28", "bt_render")
+            self.render.mirror.reflect(point)
         }
     }
 }
@@ -134,7 +134,7 @@ mod fog_environment {
     use bt_render::effects::fog::*;
     impl bt_render::effects::fog::FogEnvironment for crate::world::World {
         fn current_map(&mut self) -> i32 {
-            not_ported!("func 800EA05C", "bt_render")
+            crate::world::forward::overrides::bt_render::fog_environment::current_map(self)
         }
         fn current_pane(&mut self) -> i32 {
             not_ported!("func 800A89F8", "bt_render")
@@ -143,7 +143,9 @@ mod fog_environment {
             not_ported!("func 800A9478", "bt_render")
         }
         fn player_in_use(&mut self, player: i32) -> bool {
-            not_ported!("func 800F6BE4", "bt_render")
+            crate::world::forward::overrides::bt_render::fog_environment::player_in_use(
+                self, player,
+            )
         }
         fn player_camera(&mut self, player: i32) -> i32 {
             not_ported!("func 800A93E4", "bt_render")
@@ -162,7 +164,7 @@ mod mirror_environment {
     use bt_render::effects::mirror::*;
     impl bt_render::effects::mirror::MirrorEnvironment for crate::world::World {
         fn current_map(&mut self) -> i32 {
-            not_ported!("func 800EA05C", "bt_render")
+            crate::world::forward::overrides::bt_render::mirror_environment::current_map(self)
         }
     }
 }
@@ -182,13 +184,13 @@ mod transition_environment {
     use bt_render::effects::transition::*;
     impl bt_render::effects::transition::TransitionEnvironment for crate::world::World {
         fn current_map(&mut self) -> i32 {
-            not_ported!("func 800EA05C", "bt_render")
+            crate::world::forward::overrides::bt_render::transition_environment::current_map(self)
         }
         fn frame_delta(&mut self) -> f32 {
-            not_ported!("func 800D8FF8", "bt_render")
+            self.engine.frame_time.delta()
         }
         fn intro_sync_delta(&mut self) -> f32 {
-            not_ported!("_glintrosyncDll_entrypoint_5", "bt_render")
+            bt_game_core::subsystems::cutscene::intro_sync::scaled_frame_time(self)
         }
         fn new_animation_controller(&mut self, kind: i32) -> Option<ControllerHandle> {
             not_ported!("func 8008AD80", "bt_render")
@@ -244,16 +246,16 @@ mod transition_environment {
             not_ported!("TransitionEnvironment::controller_is_stopped", "bt_render")
         }
         fn set_player_control_locked(&mut self, locked: bool) {
-            not_ported!("func 80090684", "bt_render")
+            crate::world::forward::overrides::bt_render::transition_environment::set_player_control_locked(self, locked)
         }
         fn set_world_update_enabled(&mut self, enabled: bool) {
-            not_ported!("func 800EA334", "bt_render")
+            crate::world::forward::overrides::bt_render::transition_environment::set_world_update_enabled(self, enabled)
         }
         fn set_world_draw_enabled(&mut self, enabled: bool) {
-            not_ported!("func 800EA34C", "bt_render")
+            crate::world::forward::overrides::bt_render::transition_environment::set_world_draw_enabled(self, enabled)
         }
         fn run_world_tick(&mut self) {
-            not_ported!("func 800EA170", "bt_render")
+            let _ = bt_game_core::world::manager::update_world(self);
         }
         fn set_screen_blank(&mut self, blank: bool) {
             not_ported!("osViBlack", "bt_render")
@@ -311,13 +313,13 @@ mod transition_renderer {
             not_ported!("func 8008B4D4", "bt_render")
         }
         fn set_bone_matrix_variant(&mut self, variant: i32) {
-            not_ported!("func 800DF41C", "bt_render")
+            self.render.draw_settings.set_bone_matrix_variant(variant)
         }
         fn set_render_mode(&mut self, mode: i32) {
-            not_ported!("func 800DF830", "bt_render")
+            self.render.draw_settings.set_render_mode(mode)
         }
         fn reset_model_settings(&mut self) {
-            not_ported!("func 800DE318", "bt_render")
+            self.render.draw_settings.reset()
         }
         fn load_model(&mut self, asset: i32) -> Self::Model {
             not_ported!("func 800D674C", "bt_render")
@@ -364,10 +366,10 @@ mod frame_environment {
             not_ported!("func 8001A0A8", "bt_render")
         }
         fn game_is_paused(&mut self) -> bool {
-            not_ported!("func 800A8184", "bt_render")
+            crate::world::forward::overrides::bt_render::frame_environment::game_is_paused(self)
         }
         fn world_is_drawn(&mut self) -> bool {
-            not_ported!("func 800EA358", "bt_render")
+            crate::world::forward::overrides::bt_render::frame_environment::world_is_drawn(self)
         }
     }
 }
@@ -399,7 +401,7 @@ mod view_environment {
             not_ported!("func 800CA364", "bt_render")
         }
         fn set_active_view(&mut self, view: Option<ViewHandle>) {
-            not_ported!("func 800E42B4", "bt_render")
+            self.render.view_context.set_current(view)
         }
         fn fit_view_to_viewport(&mut self, viewport: HandleId, view: ViewHandle) {
             not_ported!("func 80015CE8", "bt_render")
@@ -411,10 +413,10 @@ mod view_environment {
             not_ported!("func 800CA558", "bt_render")
         }
         fn set_pane_lens(&mut self, pane: usize, field_of_view: f32, zoom: f32) {
-            not_ported!("func 800C54CC", "bt_render")
+            self.render.lenses.store(pane, field_of_view, zoom)
         }
         fn reset_pane_lenses(&mut self) {
-            not_ported!("func 800C5464", "bt_render")
+            self.render.lenses.reset()
         }
         fn update_pane_lens(&mut self, pane: usize) {
             not_ported!("func 800C54F0", "bt_render")
@@ -473,7 +475,9 @@ mod player_lighting_environment {
     use bt_render::lighting::player::*;
     impl bt_render::lighting::player::PlayerLightingEnvironment for crate::world::World {
         fn map_number(&mut self) -> i32 {
-            not_ported!("func 800EA05C", "bt_render")
+            crate::world::forward::overrides::bt_render::player_lighting_environment::map_number(
+                self,
+            )
         }
         fn light_search(&mut self) -> (Vec3, f32) {
             not_ported!("func 80092B8C", "bt_render")
@@ -559,7 +563,7 @@ mod draw_environment {
             not_ported!("func 800D674C", "bt_render")
         }
         fn animated_texture_offset(&mut self, slot: u8, entry: i32) -> Option<i32> {
-            not_ported!("func 800DB9FC", "bt_render")
+            self.render.anim_textures.current_offset(slot, entry)
         }
         fn create_bone_matrices(
             &mut self,
@@ -609,7 +613,7 @@ mod draw_environment {
             not_ported!("_dbanim_entrypoint_0,_dbanim_entrypoint_1", "bt_render")
         }
         fn reload_projection(&mut self, list: &mut DisplayList) {
-            not_ported!("func 800E4640", "bt_render")
+            self.render.view_context.reload_projection(list)
         }
         fn run_hook(&mut self, hook: DrawHook, argument: i32) {
             not_ported!("D 8012C9A8,D 8012C9B0", "bt_render")
@@ -758,7 +762,7 @@ mod renderer_lifecycle {
             not_ported!("func 800ADF98", "bt_render")
         }
         fn free_light_set(&mut self) {
-            not_ported!("func 8010E390", "bt_render")
+            self.render.directional.free_light_set()
         }
         fn create_light_set(&mut self) {
             not_ported!("func 8010E334", "bt_render")
@@ -834,10 +838,14 @@ mod particle_renderer {
             not_ported!("func 800D674C", "bt_render")
         }
         fn set_model_color(&mut self, red: u8, green: u8, blue: u8, alpha: i32) {
-            not_ported!("func 800DF5D8", "bt_render")
+            crate::world::forward::overrides::bt_render::particle_renderer::set_model_color(
+                self, red, green, blue, alpha,
+            )
         }
         fn set_model_mode(&mut self, mode: u8) {
-            not_ported!("func 800DF830", "bt_render")
+            crate::world::forward::overrides::bt_render::particle_renderer::set_model_mode(
+                self, mode,
+            )
         }
         fn draw_model(
             &mut self,
@@ -850,25 +858,31 @@ mod particle_renderer {
             not_ported!("func 800DE448", "bt_render")
         }
         fn set_sprite_mode(&mut self, mode: i32) {
-            not_ported!("func 800E2588", "bt_render")
+            crate::world::forward::overrides::bt_render::particle_renderer::set_sprite_mode(
+                self, mode,
+            )
         }
         fn set_sprite_color(&mut self, red: i32, green: i32, blue: i32) {
-            not_ported!("func 800E24F8", "bt_render")
+            self.render.sprites.set_primitive_color(red, green, blue)
         }
         fn set_sprite_second_color(&mut self, red: i32, green: i32, blue: i32) {
-            not_ported!("func 800E2440", "bt_render")
+            self.render.sprites.set_environment_color(red, green, blue)
         }
         fn set_sprite_blend(&mut self, blend: i32) {
-            not_ported!("func 800E24B4", "bt_render")
+            crate::world::forward::overrides::bt_render::particle_renderer::set_sprite_blend(
+                self, blend,
+            )
         }
         fn set_sprite_flag(&mut self, flag: bool) {
-            not_ported!("func 800E24D8", "bt_render")
+            crate::world::forward::overrides::bt_render::particle_renderer::set_sprite_flag(
+                self, flag,
+            )
         }
         fn begin_sprites(&mut self, list: &mut DisplayList, sprite: Self::Asset) {
             not_ported!("func 800E2594", "bt_render")
         }
         fn set_sprite_rotation(&mut self, rotation: f32) {
-            not_ported!("func 800E2530", "bt_render")
+            self.render.sprites.set_roll(rotation)
         }
         fn draw_sprite(&mut self, list: &mut DisplayList, sprite: &SpriteInstance<'_>) -> bool {
             not_ported!("func 800E2720", "bt_render")
@@ -882,7 +896,7 @@ mod particle_renderer {
             not_ported!("func 800E28A4", "bt_render")
         }
         fn end_sprites(&mut self, list: &mut DisplayList) {
-            not_ported!("func 800E2A14", "bt_render")
+            self.render.sprites.end_batch(list)
         }
     }
 }
@@ -911,7 +925,7 @@ mod weather_environment {
             not_ported!("func 8008FFE8,func 800A5490,func 8010FFD8", "bt_render")
         }
         fn focus_position(&mut self) -> Vec3 {
-            not_ported!("func 8008FE68", "bt_render")
+            bt_game_core::actors::player::api::main_player::player_position(self)
         }
         fn camera_yaw(&mut self) -> f32 {
             not_ported!("func 800E3A80", "bt_render")
@@ -929,7 +943,7 @@ mod weather_environment {
             not_ported!("func 800D674C", "bt_render")
         }
         fn frame_buffers(&mut self) -> FrameBuffers<'_> {
-            not_ported!("func 800A7180", "bt_render")
+            self.render.arenas.current()
         }
     }
 }
@@ -1051,10 +1065,10 @@ mod leaves_environment {
     impl bt_render::particles::weather::leaves::LeavesEnvironment for crate::world::World {
         type Asset = u32;
         fn particles_held_back(&mut self) -> bool {
-            not_ported!("func 800A5490", "bt_render")
+            bt_game_core::subsystems::camera::facades::main_camera_submerged(self)
         }
         fn player_position(&mut self) -> Vec3 {
-            not_ported!("func 8008FE68", "bt_render")
+            bt_game_core::actors::player::api::main_player::player_position(self)
         }
         fn camera_forward(&mut self) -> Vec3 {
             not_ported!("func 800E3958", "bt_render")
@@ -1069,13 +1083,13 @@ mod leaves_environment {
             not_ported!("func 800D674C", "bt_render")
         }
         fn set_model_mode(&mut self, mode: i32) {
-            not_ported!("func 800DF830", "bt_render")
+            self.render.draw_settings.set_render_mode(mode)
         }
         fn draw_model(&mut self, position: &Vec3, rotation: &Vec3, scale: f32, model: Self::Asset) {
             not_ported!("func 800DE448", "bt_render")
         }
         fn model_draw_result(&mut self) -> i32 {
-            not_ported!("func 800DF350", "bt_render")
+            crate::world::forward::overrides::bt_render::leaves_environment::model_draw_result(self)
         }
     }
 }
@@ -1087,7 +1101,7 @@ mod rain_environment {
     impl bt_render::particles::weather::rain::RainEnvironment for crate::world::World {
         type Asset = u32;
         fn particles_held_back(&mut self) -> bool {
-            not_ported!("func 800A5490", "bt_render")
+            bt_game_core::subsystems::camera::facades::main_camera_submerged(self)
         }
         fn camera_position(&mut self) -> Vec3 {
             not_ported!("func 800E3980", "bt_render")
@@ -1105,31 +1119,41 @@ mod rain_environment {
             not_ported!("func 800D674C", "bt_render")
         }
         fn set_model_mode(&mut self, mode: i32) {
-            not_ported!("func 800DF830", "bt_render")
+            self.render.draw_settings.set_render_mode(mode)
         }
         fn draw_model(&mut self, position: &Vec3, scale: f32, model: Self::Asset) {
             not_ported!("func 800DE448", "bt_render")
         }
         fn model_draw_result(&mut self) -> i32 {
-            not_ported!("func 800DF350", "bt_render")
+            crate::world::forward::overrides::bt_render::rain_environment::model_draw_result(self)
         }
         fn allocate_sound_source(&mut self) -> u8 {
             not_ported!("func 800C2E04", "bt_render")
         }
         fn set_sound_release_policy(&mut self, source: u8, policy: i32) {
-            not_ported!("func 800C330C", "bt_render")
+            crate::world::forward::overrides::bt_render::rain_environment::set_sound_release_policy(
+                self, source, policy,
+            )
         }
         fn set_sound(&mut self, source: u8, sound: i32) {
-            not_ported!("func 800C301C", "bt_render")
+            crate::world::forward::overrides::bt_render::rain_environment::set_sound(
+                self, source, sound,
+            )
         }
         fn set_sound_pitch_wobble(&mut self, source: u8, low: f32, high: f32, step: f32) {
-            not_ported!("func 800C37E0", "bt_render")
+            crate::world::forward::overrides::bt_render::rain_environment::set_sound_pitch_wobble(
+                self, source, low, high, step,
+            )
         }
         fn start_sound_envelope(&mut self, source: u8, attack: f32, hold: f32, decay: f32) {
-            not_ported!("func 800C3A40", "bt_render")
+            crate::world::forward::overrides::bt_render::rain_environment::start_sound_envelope(
+                self, source, attack, hold, decay,
+            )
         }
         fn set_sound_listener_mode(&mut self, source: u8, mode: i32) {
-            not_ported!("func 800C3418", "bt_render")
+            crate::world::forward::overrides::bt_render::rain_environment::set_sound_listener_mode(
+                self, source, mode,
+            )
         }
         fn enable_sound_volume_envelope(
             &mut self,
@@ -1138,7 +1162,7 @@ mod rain_environment {
             maximum: i32,
             drift: f32,
         ) {
-            not_ported!("func 800C316C", "bt_render")
+            crate::world::forward::overrides::bt_render::rain_environment::enable_sound_volume_envelope(self, source, minimum, maximum, drift)
         }
         fn play_sound(&mut self, source: u8) {
             not_ported!("func 800C3BDC", "bt_render")
@@ -1158,7 +1182,7 @@ mod sprite_assets {
             not_ported!("func 800D674C", "bt_render")
         }
         fn is_cached(&mut self, id: i32) -> bool {
-            not_ported!("func 800D6C34", "bt_render")
+            self.assets.cache.aged.contains(id)
         }
     }
 }

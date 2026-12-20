@@ -8,7 +8,7 @@
 //! This is the first cut of the unit (the erratum at the top of
 //! `docs/plans/6-W/world.md`): the struct without the ROM tables and the
 //! kinds, the blank constructor, the state traits, [`ActorWorld`], the
-//! platform side ([`PlatformWorld`], [`SessionDraw`]) and the quiet host
+//! platform side ([`PlatformWorld`](crate::session::PlatformWorld), [`SessionDraw`]) and the quiet host
 //! ([`host::QuietHost`]). What later units add:
 //!
 //! - W2a: the field `tables`, `World::new`, the load steps;
@@ -23,8 +23,13 @@ pub mod host;
 pub mod load;
 
 pub use self::forward::bundles_hold;
-use crate::session::{PlatformWorld, Session, SessionDraw, SessionState, run_frame};
+pub use self::host::Device;
+use crate::session::{Session, SessionDraw, SessionState, run_frame};
 use bt_assets::anim::AnimationSettings;
+use bt_assets::cache::AssetCache;
+use bt_audio::sfx::channel_pool::{CATEGORY_COUNT, ChannelPool};
+use bt_audio::sfx::sound_list::SoundList;
+use bt_audio::sfx::{InitialSettings, SoundSources};
 use bt_core::math::matrix_stack::MatrixStack;
 use bt_core::math::rng::Rng;
 use bt_core::time::{FrameCounter, FramePacing, FrameThrottle, FrameTime, TimedQueue};
@@ -57,8 +62,28 @@ use bt_game_core::world::transit::{Transit, TransitState};
 use bt_game_core::world::triggers::{TriggerState, Triggers};
 use bt_input::controller::{InputState, PadData, Rumble};
 use bt_render::animation::pose_cache::PoseCache;
+use bt_render::camera::aspect::WidescreenSetting;
+use bt_render::camera::current::ViewContext;
+use bt_render::camera::lens::ViewLenses;
+use bt_render::effects::fog::FogState;
+use bt_render::effects::mirror::MirrorState;
+use bt_render::effects::transition_objects::TransitionPool;
+use bt_render::effects::underwater::UnderwaterView;
+use bt_render::gfx::arena::FrameArenas;
+use bt_render::gfx::screen::Screen;
+use bt_render::lighting::directional::DirectionalLighting;
+use bt_render::lighting::light_list::LightList;
 use bt_render::model::actor_lighting::ActorLighting;
+use bt_render::model::anim_textures::AnimTextures;
 use bt_render::model::points::ModelPoints;
+use bt_render::model::settings::DrawSettings;
+use bt_render::model::vertex_instances::VertexInstances;
+use bt_render::occlusion::OcclusionProbes;
+use bt_render::particles::manager::EmitterManager;
+use bt_render::particles::shared_emitters::SharedEmitterCache;
+use bt_render::particles::weather::WeatherEffects;
+use bt_render::sprite::frame_animator::FrameAnimators;
+use bt_render::sprite::renderer::SpriteRenderer;
 use bt_rom::read::RomSource;
 
 /// What the driver hands the game for one frame (T-W5, B-4): the retraces the
@@ -128,20 +153,129 @@ impl EngineState {
     }
 }
 
-/// The singletons of `bt_render` that the service traits reach (T-W3). W3a's
-/// accessor report fills it; until then the render crate's states have no home.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct RenderState {}
+/// The singletons of `bt_render` that the service traits reach (T-W3): one field per
+/// type of the render crate's `[accessor]` table (`world/forward/config.toml`). The
+/// states that the ROM's content shapes (the screen's pane layouts) start empty; the
+/// loader sets them.
+#[derive(Debug)]
+pub struct RenderState {
+    /// The occlusion probes (`OcclusionWorld`).
+    pub occlusion: OcclusionProbes,
+    /// The screen transitions' objects.
+    pub transitions: TransitionPool,
+    /// The particle emitters.
+    pub emitters: EmitterManager,
+    /// The emitters the maps share.
+    pub shared_emitters: SharedEmitterCache,
+    /// The frame's arenas.
+    pub arenas: FrameArenas,
+    /// The weather's effects.
+    pub weather: WeatherEffects,
+    /// The underwater view.
+    pub underwater: UnderwaterView,
+    /// The mirror.
+    pub mirror: MirrorState,
+    /// The fog.
+    pub fog: FogState,
+    /// The sprites' frame animators.
+    pub frame_animators: FrameAnimators,
+    /// The animated textures of the model renderer.
+    pub anim_textures: AnimTextures,
+    /// The vertex instances.
+    pub vertex_instances: VertexInstances,
+    /// The map's lights.
+    pub lights: LightList,
+    /// The directional lighting.
+    pub directional: DirectionalLighting,
+    /// The view the frame draws in.
+    pub view_context: ViewContext,
+    /// The views' lenses.
+    pub lenses: ViewLenses,
+    /// The widescreen setting.
+    pub widescreen: WidescreenSetting,
+    /// The model draw's settings.
+    pub draw_settings: DrawSettings,
+    /// The sprite renderer's settings.
+    pub sprites: SpriteRenderer,
+    /// The screen: the frame set-up, the render target, the viewports and the split screen.
+    pub screen: Screen,
+}
 
-/// The singletons of `bt_audio` that the service traits reach (T-W3); W3a
-/// fills it.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct AudioState {}
+impl RenderState {
+    /// The render crate's states before the ROM's content is read.
+    pub fn blank() -> RenderState {
+        RenderState {
+            occlusion: OcclusionProbes::new(),
+            transitions: TransitionPool::new(),
+            emitters: EmitterManager::new(),
+            shared_emitters: SharedEmitterCache::new(),
+            arenas: FrameArenas::new(),
+            weather: WeatherEffects::default(),
+            underwater: UnderwaterView::default(),
+            mirror: MirrorState::default(),
+            fog: FogState::new(),
+            frame_animators: FrameAnimators::new(),
+            anim_textures: AnimTextures::default(),
+            vertex_instances: VertexInstances::default(),
+            lights: LightList::new(),
+            directional: DirectionalLighting::new(),
+            view_context: ViewContext::new(),
+            lenses: ViewLenses::new(),
+            widescreen: WidescreenSetting::new(),
+            draw_settings: DrawSettings::default(),
+            sprites: SpriteRenderer::zeroed(),
+            screen: Screen::new(Vec::new()),
+        }
+    }
+}
 
-/// The singletons of `bt_assets` that the service traits reach (T-W3); W3a
-/// fills it.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct AssetState {}
+impl Default for RenderState {
+    fn default() -> RenderState {
+        RenderState::blank()
+    }
+}
+
+/// The singletons of `bt_audio` that the service traits reach (T-W3). The music
+/// and the sound player are not here: both start from the ROM (`Music::start_up`,
+/// `SoundPlayer::new` with the synthesizer), so W2a's load adds them.
+#[derive(Debug)]
+pub struct AudioState {
+    /// The sound sources and their voices.
+    pub sources: SoundSources,
+    /// The channel pool of the sound effects.
+    pub channels: ChannelPool,
+    /// The sound effects' scripts.
+    pub sound_list: SoundList,
+}
+
+impl AudioState {
+    /// The audio crate's states before the ROM's content is read: no script, no
+    /// channel, the sources' initial settings zero (the loader reads them).
+    pub fn blank() -> AudioState {
+        AudioState {
+            sources: SoundSources::new(&InitialSettings {
+                reverb_offset: 0.0,
+                reverb_scale: 0.0,
+                duck_factor: 0.0,
+            }),
+            channels: ChannelPool::new([0; CATEGORY_COUNT]),
+            sound_list: SoundList::new(Vec::new()),
+        }
+    }
+}
+
+impl Default for AudioState {
+    fn default() -> AudioState {
+        AudioState::blank()
+    }
+}
+
+/// The singletons of `bt_assets` that the service traits reach (T-W3).
+#[derive(Default)]
+pub struct AssetState {
+    /// The asset cache: its slots, the aged entries and the streams.
+    pub cache: AssetCache,
+}
 
 /// The game's one world: every state as a field (T-W1).
 ///
@@ -210,7 +344,7 @@ pub struct World {
     /// The session (`SessionState`).
     pub session: Session,
     /// The platform: the driver that runs the game, or [`host::QuietHost`].
-    pub host: Box<dyn PlatformWorld>,
+    pub host: Box<dyn Device>,
     /// What the driver handed the current frame (T-W5).
     pub frame_input: FrameInput,
 }
@@ -244,7 +378,7 @@ impl World {
     /// # Errors
     ///
     /// The first table that does not load.
-    pub fn new(rom: &impl RomSource, host: Box<dyn PlatformWorld>) -> Result<World, WorldError> {
+    pub fn new(rom: &impl RomSource, host: Box<dyn Device>) -> Result<World, WorldError> {
         let data = load::RomData::read(rom, load::OVERLAYS)?;
         let mut world = World::blank(host);
         world.tables = Some(<load::CoreTables as load::LoadTable>::load(&data)?);
@@ -273,7 +407,7 @@ impl World {
     ///
     /// For the adapters and the tests only: the game builds its world from the
     /// ROM (`World::new`, W2a/W3a), never from this (C5).
-    pub fn blank(host: Box<dyn PlatformWorld>) -> World {
+    pub fn blank(host: Box<dyn Device>) -> World {
         World {
             framework: Framework::default(),
             animations: ActorAnimations::default(),
@@ -427,6 +561,7 @@ impl SessionDraw for World {
 mod tests {
     use super::host::QuietHost;
     use super::*;
+    use crate::session::PlatformWorld;
     use std::cell::RefCell;
     use std::ptr::eq;
     use std::rc::Rc;
@@ -544,6 +679,57 @@ mod tests {
 
         fn note_map_loaded(&mut self) {
             self.0.borrow_mut().push("note_map_loaded");
+        }
+    }
+
+    /// The synthesizer of the recorder is the quiet one.
+    impl bt_audio::engine::Synthesizer for Recorder {
+        fn add_client(&mut self) -> bt_audio::engine::ClientId {
+            QuietHost.add_client()
+        }
+
+        fn fx_bus_count(&self) -> i32 {
+            QuietHost.fx_bus_count()
+        }
+
+        fn allocate_voice(
+            &mut self,
+            voice: bt_audio::engine::VoiceId,
+            config: bt_audio::engine::VoiceConfig,
+        ) -> bool {
+            QuietHost.allocate_voice(voice, config)
+        }
+
+        fn start_voice(&mut self, _: bt_audio::engine::VoiceId, _: bt_audio::engine::VoiceStart) {}
+
+        fn set_volume(&mut self, _: bt_audio::engine::VoiceId, _: i16, _: i32) {}
+
+        fn set_pan(&mut self, _: bt_audio::engine::VoiceId, _: u8) {}
+
+        fn set_pitch(&mut self, _: bt_audio::engine::VoiceId, _: f32) {}
+
+        fn set_fx_mix(&mut self, _: bt_audio::engine::VoiceId, _: u8) {}
+
+        fn set_fx_bus(&mut self, _: bt_audio::engine::VoiceId, _: i16) {}
+
+        fn stop_voice(&mut self, _: bt_audio::engine::VoiceId) {}
+
+        fn free_voice(&mut self, _: bt_audio::engine::VoiceId) {}
+
+        fn set_priority(&mut self, _: bt_audio::engine::VoiceId, _: i16) {}
+
+        fn set_filter_enabled(&mut self, _: bt_audio::engine::VoiceId, _: u8) {}
+
+        fn set_filter_frequency(&mut self, _: bt_audio::engine::VoiceId, _: f32) {}
+
+        fn set_delay(&mut self, _: bt_audio::engine::VoiceId, _: u8) {}
+
+        fn set_fx_parameter(&mut self, _: u8, _: i16, _: i32) {}
+
+        fn set_fx_filter_parameter(&mut self, _: u8, _: u8, _: i32) {}
+
+        fn samples_left(&self, client: bt_audio::engine::ClientId) -> i32 {
+            QuietHost.samples_left(client)
         }
     }
 
