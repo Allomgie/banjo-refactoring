@@ -498,9 +498,12 @@ the rest.
   A branch that reaches them and cannot run in the oracle is pinned in the
   specification, covered by a unit test and listed in the report as a
   coverage gap.
-- **DLL trampolines** (`_<name>Dll_entrypoint_<n>`, `syscall 0x31a`): the
-  runner models the dispatch to the export of the loaded overlay. Until it
-  does, a specification stubs the trampoline as K0b did (D-W5-46).
+- **DLL trampolines** (`_<name>Dll_entrypoint_<n>`, a `syscall` until the
+  game's loader patches it) are loader stubs like any other: the runner
+  leads them to the DLL's function when the specification names the DLL
+  in `overlays` (runner I14, I20; test I30). A specification stubs the
+  trampoline only where the DLL's function needs state the case does not
+  hold, as K0b did (D-W5-46).
 
 ### 3.6 K5 The pattern of a hook — fixed (compiled: `door.rs`, `slab.rs`)
 
