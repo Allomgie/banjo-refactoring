@@ -119,6 +119,8 @@ pub struct Collectibles {
     pub invisibility_pot: crate::collectibles::invisibility_pot::InvisibilityPotData,
     /// The bean seed's ROM content.
     pub bean_seed: crate::collectibles::bean_seed::BeanSeedData,
+    /// The jiggy's ROM content.
+    pub jiggy: crate::collectibles::jiggy::JiggyData,
 }
 
 /// The state of the minigames' kinds.

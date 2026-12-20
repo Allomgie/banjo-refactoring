@@ -873,6 +873,8 @@ impl LightServices for World {
     }
 }
 
+crate::collectibles::jiggy::shared::unreachable_jiggy_services!(World);
+
 #[test]
 fn the_family_registers_each_kind_under_the_id_of_its_descriptor() {
     let kinds = crate::collectibles::collectible_kinds::<World>();
@@ -880,9 +882,29 @@ fn the_family_registers_each_kind_under_the_id_of_its_descriptor() {
     for (id, entry) in &kinds {
         assert_eq!((entry.info)().actor_id, *id);
     }
-    // The eleven thrown kinds, then the doubloon, the ticket, the page, the honeycomb, the pot and the seed.
-    assert_eq!(ids.len(), 17);
-    for id in [0x4E5, 0x3C6, 0x136, 0x220, 0x2BB, 0x40D] {
+    // The eleven thrown kinds, then the doubloon, the ticket, the page, the honeycomb, the pot and the seed,
+    // then the jiggy, its unlock notice, the collect sequence, the dance, the container, the piece and the dummy.
+    assert_eq!(ids.len(), 24);
+    use crate::collectibles::dummy_jiggy::DUMMY_JIGGY;
+    use crate::collectibles::jiggy::JIGGY;
+    use crate::collectibles::jiggy::bits::{JIGGY_BITS_CONTAINER, JIGGY_BITS_PIECE};
+    use crate::collectibles::jiggy::collect::JIGGY_COLLECT;
+    use crate::collectibles::jiggy::dance::JIGGY_DANCE;
+    use crate::collectibles::jiggy::unlock_notice::JIGGY_NOTICE;
+    let jiggy_kinds = [
+        JIGGY,
+        JIGGY_NOTICE,
+        JIGGY_COLLECT,
+        JIGGY_DANCE,
+        JIGGY_BITS_CONTAINER,
+        JIGGY_BITS_PIECE,
+        DUMMY_JIGGY,
+    ]
+    .map(|id| id.0);
+    for id in [0x4E5, 0x3C6, 0x136, 0x220, 0x2BB, 0x40D]
+        .into_iter()
+        .chain(jiggy_kinds)
+    {
         assert_eq!(ids.iter().filter(|&&i| i == id).count(), 1, "{id:#x}");
     }
 }

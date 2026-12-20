@@ -177,6 +177,11 @@ pub fn clear_all_collectible_flags<W: CollectibleServices>(world: &mut W) {
     }
 }
 
+/// The original's empty hook (`gccollectDll_entrypoint_3`): its call is dropped.
+#[doc(alias = "gccollectDll_entrypoint_3")]
+#[doc(alias = "_gccollectDll_entrypoint_3")]
+pub fn collect_nothing() {}
+
 /// A map's start: finds the world's first movable jiggy and, if it has any, shuffles the Jinjo families (once per
 /// game), empties the ten slots and, outside a cutscene, awards the jiggies of the complete families
 /// (`gccollectDll_entrypoint_4`).

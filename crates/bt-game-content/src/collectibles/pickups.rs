@@ -463,9 +463,9 @@ fn thrown_entry<W: PickupsServices>(descriptor: u32, info: fn() -> ActorInfo<W>)
 }
 
 macro_rules! kinds {
-    ($(($entry:ident, $info:ident, $id:ident, $descriptor:literal, $original:literal)),* $(,)?) => {$(
+    ($($(#[$attr:meta])* ($entry:ident, $info:ident, $id:ident, $descriptor:literal)),* $(,)?) => {$(
         #[doc = concat!("The entry of the thrown pickup of id `", stringify!($id), "`.")]
-        #[doc(alias = $original)]
+        $(#[$attr])*
         pub fn $entry<W: PickupsServices>() -> KindEntry<W> {
             thrown_entry($descriptor, $info::<W>)
         }
@@ -478,75 +478,55 @@ macro_rules! kinds {
 }
 
 kinds!(
-    (
-        thrown_1d9_entry,
-        thrown_1d9_info,
-        THROWN_1D9,
-        0x8080_0790,
-        "chpickups_entrypoint_0"
-    ),
-    (
-        thrown_3ca_entry,
-        thrown_3ca_info,
-        THROWN_3CA,
-        0x8080_07D8,
-        "chpickups_entrypoint_1"
-    ),
-    (
-        thrown_3cb_entry,
-        thrown_3cb_info,
-        THROWN_3CB,
-        0x8080_0820,
-        "chpickups_entrypoint_2"
-    ),
+    #[doc(alias = "chpickups_entrypoint_0")]
+    (thrown_1d9_entry, thrown_1d9_info, THROWN_1D9, 0x8080_0790),
+    #[doc(alias = "chpickups_entrypoint_1")]
+    (thrown_3ca_entry, thrown_3ca_info, THROWN_3CA, 0x8080_07D8),
+    #[doc(alias = "chpickups_entrypoint_2")]
+    (thrown_3cb_entry, thrown_3cb_info, THROWN_3CB, 0x8080_0820),
+    #[doc(alias = "chpickups_entrypoint_3")]
     (
         thrown_bean_entry,
         thrown_bean_info,
         THROWN_BEAN,
-        0x8080_0868,
-        "chpickups_entrypoint_3"
+        0x8080_0868
     ),
+    #[doc(alias = "chpickups_entrypoint_4")]
     (
         thrown_ticket_entry,
         thrown_ticket_info,
         THROWN_TICKET,
-        0x8080_08B0,
-        "chpickups_entrypoint_4"
+        0x8080_08B0
     ),
+    #[doc(alias = "chpickups_entrypoint_5")]
     (
         thrown_cheato_page_entry,
         thrown_cheato_page_info,
         THROWN_CHEATO_PAGE,
-        0x8080_08F8,
-        "chpickups_entrypoint_5"
+        0x8080_08F8
     ),
-    (
-        thrown_4d7_entry,
-        thrown_4d7_info,
-        THROWN_4D7,
-        0x8080_0988,
-        "chpickups_entrypoint_7"
-    ),
+    #[doc(alias = "chpickups_entrypoint_7")]
+    (thrown_4d7_entry, thrown_4d7_info, THROWN_4D7, 0x8080_0988),
+    #[doc(alias = "chpickups_entrypoint_8")]
     (
         thrown_blue_egg_entry,
         thrown_blue_egg_info,
         THROWN_BLUE_EGG,
-        0x8080_09D0,
-        "chpickups_entrypoint_8"
+        0x8080_09D0
     ),
+    #[doc(alias = "chpickups_entrypoint_9")]
     (
         thrown_pink_egg_entry,
         thrown_pink_egg_info,
         THROWN_PINK_EGG,
-        0x8080_0A18,
-        "chpickups_entrypoint_9"
+        0x8080_0A18
     ),
+    #[doc(alias = "chpickups_entrypoint_10")]
     (
         thrown_honeycomb_entry,
         thrown_honeycomb_info,
         THROWN_HONEYCOMB,
-        0x8080_0A60,
-        "chpickups_entrypoint_10"
+        0x8080_0A60
     ),
 );
 

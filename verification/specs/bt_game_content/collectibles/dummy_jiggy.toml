@@ -1,0 +1,79 @@
+# Harness specification for bt_game_content::collectibles::dummy_jiggy (docs/VERIFICATION.md §4; wave 5 unit 5a-5, plan g5/jiggy.md):
+# the dummy jiggy, overlays/ch/dummyjigsaw.c (overlay chdummyjigsaw): the update, the message hook and the descriptor getter (3 functions).
+#
+# An actor is an object the input points to (0x9C bytes): the marker (+0x00), the position (+0x04), the rotation (+0x44) and the flag
+# words (+0x64 lifecycle with the latch in bit 20, +0x7C activity with the drawn-this-frame bit 12). The frame's time step is the state
+# word frame_delta (func_800D8FF8 runs for real); the random draws, the model's centre, the slow twinkle and the deletion by marker are
+# stubs of the port's services; the direction and the angle's wrap run as they are.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_content::collectibles::dummy_jiggy"
+tu = "overlays/ch/dummyjigsaw.c"
+overlays = ["chdummyjigsaw"]
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "tag", special = [0, 1] },
+]
+
+[[layout]]
+name = "Jiggy"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 360.0, -360.0, 359.99] },
+  { offset = 0x64, type = "u32", name = "lifecycle", range = [0.0, 16777215.0], special = [0, 0x100000, 0xFFFFFFFF, 0xFFEFFFFF] },
+  { offset = 0x7C, type = "u32", name = "activity", range = [0.0, 32767.0], special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[function]]
+original = "func_80800000_chdummyjigsaw"
+rust = "update"
+inputs = [
+  { name = "actor", type = "Jiggy*" },
+]
+allow = ["func_800136D0", "func_800EF214", "func_800D8FF8", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818"]
+stubs = [
+  { callee = "func_800DC0C0", args = [], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-500.0, 500.0], special = [0.0] }] },
+  { callee = "_fxtwinkle_entrypoint_2", args = ["f32[3]", "u32"] },
+]
+notes = "On screen up to four slow twinkles around the model's centre; the dummy turns about Y at 230 degrees a second, wrapped to one turn."
+
+[[function]]
+original = "func_80800128_chdummyjigsaw"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Jiggy*" },
+  { name = "message", type = "i32", range = [0.0, 100.0], special = [0x3E, 0x3D, 0, -1] },
+  { name = "data", type = "i32", special = [0, 1, -1] },
+]
+allow = []
+stubs = [
+  { callee = "func_800FFA88", args = ["ptr"] },
+]
+notes = "A touch of a latched dummy deletes its marker's actor."
+
+[[function]]
+original = "chdummyjigsaw_entrypoint_0"
+rust = "dummy_entry"
+returns = "ptr"
+inputs = []
+allow = []
+notes = "The descriptor getter of the dummy jiggy."

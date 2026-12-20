@@ -1,0 +1,194 @@
+# Harness specification for bt_game_content::collectibles::jiggy::collect (docs/VERIFICATION.md §4; wave 5 unit 5a-5, plan g5/jiggy.md): the
+# jiggy-collect sequence, overlays/ch/jigsaw/collect.c (overlay chjigsawcollect): the descriptor getter, the first update, the update, the
+# removal, the message hook, the sparkle and the spawn (7 functions).
+#
+# An actor is an object the input points to (0x9C bytes): the marker (+0x00), the position (+0x04), the rotation (+0x44) and the flag words
+# (+0x64 lifecycle with the ducked-music latch in bit 20, +0x70 territory with the kind state in bits 15..10). The sequence's state is the
+# actor's data block 0 (layout CollectBlock, 0x14 bytes: the arc, the orbit, the spin, the jiggy's number and the light), which the original
+# fetches with func_80100094: a stub that hands out the block's object. The frame's time step is the state word frame_delta
+# (func_800D8FF8 runs for real); the player's place, the registry, the lights, the music, the sounds, the particles, the random draws and
+# the deletion are stubs of the port's services; the angle's wrap, the vector copy, the direction, the clamped remap and the approach run as
+# they are. The sounds (D_808006B8_chjigsawcollect, D_808006C4_chjigsawcollect) and the sparkle's preset (D_808006D0_chjigsawcollect) are
+# pointees of the calls.
+#
+# The spawn (chjigsawcollect_entrypoint_1) runs the original's chain for real (func_80108528, func_80108474, func_800EE904, func_80108C90 and
+# the getter); the game's trampoline `_gemarkersDll_entrypoint_0` hands out the sequence's getter at the address the runner loads the overlay
+# to, the actor constructor func_80107C2C, the marker lookup func_80106790 and the data block fetch func_80100094 are stubs that hand out
+# objects. The port's spawn is the adapter's world: it logs what the original asks in the original's order (as door_spawn.toml does).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_content::collectibles::jiggy::collect"
+tu = "overlays/ch/jigsaw/collect.c"
+overlays = ["chjigsawcollect"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "tag", special = [0, 1] },
+]
+
+[[layout]]
+name = "Jiggy"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 360.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", range = [0.0, 16777215.0], special = [0, 0x100000, 0xFFFFFFFF, 0xFFEFFFFF] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 1, 0x400, 0x401, 0x800, 0x801, 0xC00, 0xFC00, 0xFFFFFFFF] },
+]
+
+# The data block 0 of the sequence.
+[[layout]]
+name = "CollectBlock"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "f32", name = "arc", range = [-100.0, 120.0], special = [-70.0, 0.0, 89.9, 90.0, 70.0, 69.9, -69.9, 29.0, 30.0, 270.0, -270.0, 180.0] },
+  { offset = 0x4, type = "f32", name = "orbit", range = [-400.0, 400.0], special = [0.0, -0.0, 360.0, -360.0, -1.0, 1.0, -10.0, 10.0, -0.01, 0.01, 179.99, 180.0] },
+  { offset = 0x8, type = "f32", name = "spin", range = [0.0, 1700.0], special = [0.0, 500.0, 1599.99, 1600.0, 1000.0, 1600.5] },
+  { offset = 0xC, type = "i32", name = "jiggy", special = [0, 1, 2, 24, 99, -1] },
+  { offset = 0x10, type = "i32", name = "light", range = [0.0, 511.0], special = [0, 1, 0x1FF] },
+]
+
+[[layout]]
+name = "Point"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "xyz", range = [-500.0, 500.0], special = [0.0, -0.0] },
+]
+
+[[layout]]
+name = "Spawner"
+size = 4
+fields = [
+  { offset = 0x0, type = "ptr", name = "actor", points_to = "Jiggy" },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[function]]
+original = "chjigsawcollect_entrypoint_0"
+rust = "collect_entry"
+returns = "ptr"
+inputs = [
+]
+allow = []
+stubs = [
+]
+notes = "The descriptor getter of the collect sequence."
+
+[[function]]
+original = "func_8080000C_chjigsawcollect"
+rust = "first_update"
+inputs = [
+  { name = "actor", type = "Jiggy*" },
+]
+allow = []
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "CollectBlock*" },
+  { callee = "func_800CFA70", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800CF9E4", args = ["i32", "i32", "i32"] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800FC660", args = ["u32"] },
+]
+notes = "A jiggy with a light row gets a light at the actor's place; the angles start; the jingle and the music's track start; the latch is set."
+
+[[function]]
+original = "func_808000CC_chjigsawcollect"
+rust = "update"
+inputs = [
+  { name = "actor", type = "Jiggy*" },
+]
+allow = ["func_800D8FF8", "func_800136D0", "func_800EF214", "func_800137AC", "func_800137F4", "func_80013788", "func_800137C4", "func_80013818", "func_80013728", "func_800EE7F8", "func_800EFA4C", "func_800F10B4", "func_800F15F8", "func_800F1DF4", "func_800F13F0", "func_80013B70", "func_80013ABC", "func_808005B8_chjigsawcollect", "func_800F0E00"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "CollectBlock*" },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-500.0, 500.0], special = [0.0] }] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FCA90", args = ["i32"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_800C4B64", args = ["f32"] },
+  { callee = "func_80103DFC", args = ["ptr", { out = "f32[3]", range = [-500.0, 500.0], special = [0.0] }] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_800DC0C0", args = [], returns = "f32", value = "random", per_call = 8 },
+  { callee = "_fxtwinkle_entrypoint_0", args = ["f32[3]"] },
+  { callee = "func_8001210C", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "u32"] },
+  { callee = "_chlightfader_entrypoint_1", args = ["i32", "f32", "i32"], returns = "i32", value = 0 },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800BBCB8", args = ["f32[3]", "f32[3]", "f32", "i32", "ptr"] },
+]
+notes = "State 1 circles the jiggy above the player on a rising arc, with a sound at each turn of the orbit and a sparkle; at the top of the arc state 2 starts and the music returns; state 2 spins the jiggy up with twinkles and sparkles and bursts it into sparkles at the top speed; the jiggy and its light follow the arc around the player."
+
+[[function]]
+original = "func_80800524_chjigsawcollect"
+rust = "on_remove"
+inputs = [
+  { name = "actor", type = "Jiggy*" },
+]
+allow = []
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "CollectBlock*" },
+  { callee = "func_800C8B84", args = ["i32"] },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FCA90", args = ["i32"] },
+]
+notes = "The light is freed; a latch still holding the music down fades the jingle's track out."
+
+[[function]]
+original = "func_808005A4_chjigsawcollect"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Jiggy*" },
+  { name = "message", type = "i32", special = [0, 0x3E, 0x3D, -1] },
+  { name = "data", type = "i32", special = [0, 1, -1] },
+]
+allow = []
+stubs = [
+]
+notes = "The hook handles no message."
+
+[[function]]
+original = "func_808005B8_chjigsawcollect"
+rust = "sparkle_at"
+inputs = [
+  { name = "actor", type = "Jiggy*" },
+  { name = "point", type = "Point*" },
+]
+allow = []
+stubs = [
+  { callee = "func_800BBCB8", args = ["f32[3]", "f32[3]", "f32", "i32", "ptr"] },
+]
+notes = "One sparkle of the sequence's preset at a point."
+
+[[function]]
+original = "chjigsawcollect_entrypoint_1"
+rust = "start"
+traps = "float_to_int"
+inputs = [
+  { name = "spawner", type = "Spawner*" },
+  { name = "jiggy", type = "i32", special = [0, 1, 2, 24, 99, -1] },
+  { name = "flag", type = "i32", special = [0, 1, 2, -1] },
+]
+allow = ["func_80108528", "func_80108474", "func_800EE904", "func_80108C90", "chjigsawcollect_entrypoint_0", "func_8001B798"]
+stubs = [
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2157969408 },
+  { callee = "func_80107C2C", args = ["i32[3]", "i32", "ptr", "ptr", "ptr"], returns = "ptr", object = "Jiggy*" },
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = "Jiggy*" },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "CollectBlock*" },
+]
+notes = "Spawns the collect sequence where the spawner is and gives it the jiggy's number and the territory bit."

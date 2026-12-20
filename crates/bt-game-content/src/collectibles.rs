@@ -9,19 +9,24 @@ pub mod bean_seed;
 pub mod big_top_ticket;
 pub mod cheato_page;
 pub mod doubloon;
+pub mod dummy_jiggy;
 pub mod empty_honeycomb;
 pub mod invisibility_pot;
+pub mod jiggy;
 pub mod pickups;
 
 /// What the collectibles' kinds reach, all kinds together: the union of the kinds' bundles (T27).
 /// `bt_game`'s world satisfies it; an adapter implements the traits of one kind's bundle.
 pub trait CollectiblesKindsWorld:
-    pickups::PickupsServices + empty_honeycomb::EmptyHoneycombServices
+    pickups::PickupsServices + empty_honeycomb::EmptyHoneycombServices + jiggy::shared::JiggyServices
 {
 }
 
-impl<W: pickups::PickupsServices + empty_honeycomb::EmptyHoneycombServices> CollectiblesKindsWorld
-    for W
+impl<
+    W: pickups::PickupsServices
+        + empty_honeycomb::EmptyHoneycombServices
+        + jiggy::shared::JiggyServices,
+> CollectiblesKindsWorld for W
 {
 }
 
@@ -44,5 +49,21 @@ pub fn collectible_kinds<W: CollectiblesKindsWorld>() -> Vec<(ActorId, KindEntry
         invisibility_pot::invisibility_pot_entry(),
     ));
     kinds.push((bean_seed::BEAN_SEED, bean_seed::bean_seed_entry()));
+    kinds.push((jiggy::JIGGY, jiggy::jiggy_entry()));
+    kinds.push((
+        jiggy::unlock_notice::JIGGY_NOTICE,
+        jiggy::unlock_notice::notice_entry(),
+    ));
+    kinds.push((
+        jiggy::collect::JIGGY_COLLECT,
+        jiggy::collect::collect_entry(),
+    ));
+    kinds.push((jiggy::dance::JIGGY_DANCE, jiggy::dance::dance_entry()));
+    kinds.push((
+        jiggy::bits::JIGGY_BITS_CONTAINER,
+        jiggy::bits::container_entry(),
+    ));
+    kinds.push((jiggy::bits::JIGGY_BITS_PIECE, jiggy::bits::piece_entry()));
+    kinds.push((dummy_jiggy::DUMMY_JIGGY, dummy_jiggy::dummy_entry()));
     kinds
 }

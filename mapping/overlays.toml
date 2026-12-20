@@ -7464,10 +7464,10 @@ summary = "A decorative 'dummy' Jiggy actor: it spins about Y (230 deg/s), rando
 confidence = "medium"
 evidence = "Only 3 functions. Update func_80800000 calls func_800D8FF8 (delta time, 1EB2840), RNG func_800DC0C0/func_800DC178 (1EB5980), func_80103DFC (actor centre, 1EDCA30) and _fxtwinkle_entrypoint_2(pos, 0x9E2). Message handler: 0x3E + unk64_20 -> func_800FFA88 (actor delete, 1ED8C80). No map id, flag or func_800D0xxx (collectible registry 1EA9160) calls; no callers from other TUs."
 merge_with = []
-rust_notes = "Trivial actor kind: update + message handler. func_800136E4 (core1 angle wrap, unresolved) maps to bt_core::math angle normalisation."
+rust_notes = "Trivial actor kind: update + message handler, ported in `collectibles::dummy_jiggy`; the angle wrap (func_800136E4) is `bt_core::math::trig::normalize_degrees`."
 asm_only = []
 open_questions = "Where the dummy jiggy is placed is unknown (no map check in the TU; placement comes from level setup data). It may share model/visuals with the real jiggy actor, so it could become a 'display only' variant of the jiggy collectible."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -10870,10 +10870,10 @@ summary = "The jiggy collectible actor: it spins (230 deg/s), twinkles, drops to
 confidence = "high"
 evidence = "It calls the collectible_registry core2/1EA9160 with category 1 (func_800D0B68, func_800D05E4, func_800D0778, func_800CF9E4, func_800D0BD4). The light list in core2/1EA1DA0 (func_800C8A98/C8CB8/C8B84). Floor probe func_800BEF00 (map_model core2/1E97EF0). fxtwinkle and fxgenlist particles, RNG core2/1EB5980, and _chjigsawcollect_entrypoint_1 on message 0x3D. _suautobaddies_entrypoint_3 and flag 0x665 on message 0x3E (spawned-by-enemy jiggies). func_800D395C (core2/1EAD060, the game-mode query) suppresses the notice; klungo.c uses the same query to return to the replay menu, so it is the replay-mode test."
 merge_with = ["overlays/ch/jigsaw/collect.c", "overlays/ch/jigsaw/dance.c", "overlays/ch/jigsaw/bitcont.c", "core2/1EA9160.c"]
-rust_notes = "Jiggy = collectible actor + optional light handle + optional sparkle emitter. Messages 0x12/0x13/0x14/0x3D/0x3E/0x55 become an enum. The unlock notice is a tiny one-shot script and could become a generic 'show text then unlock' helper."
+rust_notes = "Jiggy = collectible actor + optional light handle + optional sparkle emitter. Messages 0x12/0x13/0x14/0x3D/0x3E/0x55 become an enum. The unlock notice is a tiny one-shot script and could become a generic 'show text then unlock' helper. Ported in `collectibles::jiggy` (the jiggy kind over a narrow `JiggyServices` that extends `PickupKindsServices` and `LightServices`; the registry number stays a float in the actor's pitch word as in the original) and `collectibles::jiggy::unlock_notice` (the one-shot notice kind)."
 asm_only = []
 open_questions = "Text 0xD0A and front-end id 0x85 are unconfirmed (probably 'this can now be replayed'). This adds evidence to ARCHITECTURE Q-8: func_800D395C (game mode 2) looks like Replay mode."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -10898,11 +10898,11 @@ summary = "A jiggy assembled from pieces. The container (entrypoint_0) reads a p
 confidence = "medium"
 evidence = "Table D_808009A8 (0x10 bytes per puzzle: jiggy index, piece count, two float spawn delays, base flags), but only puzzle 0 survives (unk74_7-50 must be 0, otherwise the actor deletes itself). Collected-check func_800D0B68(index, 1), jiggy given with func_800D0BD4(.., 1) (core2/1EA9160). Pickup test func_8010C9B0(pos, 50) (actor_player_sensing core2/1EE5DF0). Bounces via subaddiebounce entrypoints 0..2, music track 5 volume via func_800FC660/func_800FCAE0 (core2/1ED4E30), spawn func_801084B0(0x17F)."
 merge_with = ["overlays/ch/jigsaw.c", "overlays/ch/jigsaw/collect.c", "overlays/ch/jigsaw/dance.c"]
-rust_notes = "Container + Vec of piece handles instead of actors that find each other through unk3C markers. The piece count and positions become data."
+rust_notes = "Container + piece kinds in `collectibles::jiggy::bits`: the container reads the puzzle's single table row (`JiggyBitsRow`), finds up to three piece positions from props with id 0x312 and spawns piece actors that hop with the kit's `Hop`. Pieces find their container through the marker kept as partner."
 asm_only = []
 open_questions = "Which jiggy and world use the single surviving table entry (puzzle 0)."
 asm_review_note = "func_80800214 is the container's music-cue timeout: when the timer at +0x28 runs out before all pieces are collected, it fades out and stops music track 5. No module change."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -10930,11 +10930,11 @@ summary = "The 'jiggy collected' sequence actor 0x4EF, spawned by chjigsawcollec
 confidence = "high"
 evidence = "Callers: overlays/ch/jigsaw.c, overlays/ch/jigsaw/bitcont.c and overlays/ch/oildrill.c (so it is shared by every jiggy source). It spawns via func_80108528(0x4EF) (actor_spawn core2/1EE1510), uses the light list core2/1EA1DA0 with collectible light slots (func_800CFA70/func_800CF9E4 in core2/1EA9160), music func_800FC660(0x1C)/(5), and func_800FCAE0(0x1C, 0, 500) on free."
 merge_with = ["overlays/ch/jigsaw.c", "overlays/ch/jigsaw/dance.c", "overlays/ch/jigsaw/bitcont.c"]
-rust_notes = "One CollectSequence object per collected jiggy, triggered by an event instead of a spawned actor. The asm-only update must be read from the assembly before porting."
+rust_notes = "One CollectSequence object per collected jiggy, triggered by an event instead of a spawned actor. Ported as a kind in `collectibles::jiggy::collect` (state in a typed block: arc, orbit, spin, jiggy number, light); `collect::start` is the spawn the jiggy and the container's last piece call."
 asm_only = []
 open_questions = "Which spawner starts the player's jig animation (the sequence itself does not)."
 asm_review_note = "func_808000CC is read. The jiggy orbits above the player on an arc with pitch-rising sounds and twinkles, then spins up to 1600 deg/s and vanishes with sparkles while its light fades. It does not start bs/jig. Summary and target description corrected, confidence raised."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -10962,10 +10962,10 @@ summary = "The jiggy shown during the player's jiggy dance. It copies the player
 confidence = "high"
 evidence = "Its only caller is overlays/bs/jig.c (_chjigsawdance_entrypoint_1). It uses the anctrl API (core2/anctrl.c: setIndex/getIndex/getAnimTimer/setStart/setDuration/start), player api func_8008FD20 (player anim ctrl), func_80090010 (yaw) and func_8008FE94(7, pos) (bone position) in core2/1E691A0, and the light list core2/1EA1DA0."
 merge_with = ["overlays/ch/jigsaw.c", "overlays/ch/jigsaw/collect.c", "overlays/ch/jigsaw/bitcont.c"]
-rust_notes = "Not a real actor in Rust: it becomes a 'held prop' of the jig player state that samples the player's AnimCtrl. Keep the copy of the animation timer (it relies on equal anim durations of 1000)."
+rust_notes = "A held prop of the jig player state that follows the player's animation. Ported as a kind in `collectibles::jiggy::dance` with `set_jiggy` and `signal` (`DanceSignal`) for the player state's calls; the follow-the-animation calls go through `JiggyServices::follow_player_animation`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

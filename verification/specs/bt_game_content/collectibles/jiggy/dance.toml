@@ -1,0 +1,176 @@
+# Harness specification for bt_game_content::collectibles::jiggy::dance (docs/VERIFICATION.md §4; wave 5 unit 5a-5, plan g5/jiggy.md): the dance
+# jiggy, overlays/ch/jigsaw/dance.c (overlay chjigsawdance): the first update, the removal, the update, the two entries the jiggy dance
+# (bs/jig.c) calls and the descriptor getter (6 functions).
+#
+# An actor is an object the input points to (0x9C bytes): the marker (+0x00), the position (+0x04), the rotation (+0x44), the jiggy's number as
+# a float (+0x50) and the flag words (+0x6C ids with the light in bits 8..0, +0x70 territory with the kind state in bits 15..10). The registry,
+# the lights, the player's yaw and hand anchor, the animation controllers (the anctrl_ calls and the two lookups of the controllers) and
+# the deletion are stubs of the port's services; the player-sense position runs as the original's `func_8010D254` copies it from the three
+# state words D_80136F50 to D_80136F58 (the port reads its `PlayerSense`).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_content::collectibles::jiggy::dance"
+tu = "overlays/ch/jigsaw/dance.c"
+overlays = ["chjigsawdance"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "tag", special = [0, 1] },
+]
+
+[[layout]]
+name = "Jiggy"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 360.0] },
+  { offset = 0x50, type = "f32", name = "index", range = [0.0, 100.0], special = [0.0, 1.0, 2.0, 24.0, 2.5, -1.0, 2147483648.0, 3.0e9] },
+  { offset = 0x6C, type = "u32", name = "ids", range = [0.0, 511.0], special = [0, 1, 0x1FF, 0x200, 0xFFFFFFFF, 0x3FF200] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0xFC00, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "Sense"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0xC, type = "i16", name = "active", special = [0, 1] },
+  { offset = 0xE, type = "i16", name = "ok", special = [0, 1, -1] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.016666668]
+
+[[state]]
+name = "sense"
+global = "D_80136F50"
+layout = "Sense"
+
+[[function]]
+original = "func_80800000_chjigsawdance"
+rust = "first_update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Jiggy*" },
+]
+allow = []
+stubs = [
+  { callee = "func_800CFA70", args = ["i32", "i32"], returns = "i32", value = -1 },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800CF9E4", args = ["i32", "i32", "i32"] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+]
+notes = "The jiggy has no light row."
+
+[[function]]
+original = "func_80800000_chjigsawdance"
+rust = "first_update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Jiggy*" },
+]
+allow = []
+stubs = [
+  { callee = "func_800CFA70", args = ["i32", "i32"], returns = "i32", value = 3 },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800CF9E4", args = ["i32", "i32", "i32"] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+]
+notes = "The jiggy has a light row."
+
+[[function]]
+original = "func_808000AC_chjigsawdance"
+rust = "on_remove"
+inputs = [
+  { name = "actor", type = "Jiggy*" },
+]
+allow = []
+stubs = [
+  { callee = "func_800C8B84", args = ["i32"] },
+]
+notes = "The light is freed and its bits are cleared."
+
+[[function]]
+original = "func_808000F0_chjigsawdance"
+rust = "update"
+inputs = [
+  { name = "actor", type = "Jiggy*" },
+]
+allow = ["func_8010D254", "func_800EE7F8"]
+stubs = [
+  { callee = "func_80101F24", args = [], returns = "f32", value = "random" },
+  { callee = "func_8008FE94", args = ["i32", { out = "f32[3]", range = [-500.0, 500.0], special = [0.0] }] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8B84", args = ["i32"] },
+  { callee = "func_80090010", args = [], returns = "f32", value = "random" },
+  { callee = "func_8008FD20", args = [], returns = "u32", value = "random" },
+  { callee = "func_80104248", args = ["ptr"], returns = "u32", value = "random" },
+  { callee = "anctrl_setSmoothTransition", args = ["ptr", "i32"] },
+  { callee = "anctrl_getIndex", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "anctrl_setIndex", args = ["ptr", "i32"] },
+  { callee = "anctrl_getAnimTimer", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "anctrl_setStart", args = ["ptr", "f32"] },
+  { callee = "anctrl_setDuration", args = ["ptr", "f32"] },
+  { callee = "anctrl_start", args = ["ptr"] },
+]
+notes = "The light is freed when the animation has run 85 percent, else it follows the hand; states 2, 3 and 4 follow the player's place and animation."
+
+[[function]]
+original = "chjigsawdance_entrypoint_0"
+rust = "set_jiggy"
+inputs = [
+  { name = "actor", type = "Jiggy*" },
+  { name = "jiggy", type = "i32", special = [0, 1, 2, 24, -1, 2147483647] },
+]
+allow = []
+stubs = [
+]
+notes = "Tells the dance jiggy which jiggy it is."
+
+[[function]]
+original = "chjigsawdance_entrypoint_1"
+rust = "signal"
+inputs = [
+  { name = "actor", type = "Jiggy*" },
+  { name = "signal", type = "i32", special = [0, 1, 2, 3, 4, 5, 6, -1] },
+]
+allow = ["func_8010D254", "func_800EE7F8"]
+stubs = [
+  { callee = "func_80090010", args = [], returns = "f32", value = "random" },
+  { callee = "func_8008FD20", args = [], returns = "u32", value = "random" },
+  { callee = "func_80104248", args = ["ptr"], returns = "u32", value = "random" },
+  { callee = "anctrl_setSmoothTransition", args = ["ptr", "i32"] },
+  { callee = "anctrl_getIndex", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "anctrl_setIndex", args = ["ptr", "i32"] },
+  { callee = "anctrl_getAnimTimer", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "anctrl_setStart", args = ["ptr", "f32"] },
+  { callee = "anctrl_setDuration", args = ["ptr", "f32"] },
+  { callee = "anctrl_start", args = ["ptr"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "anctrl_setPlaybackType", args = ["ptr", "i32"] },
+  { callee = "func_800C8B84", args = ["i32"] },
+  { callee = "func_800FFA88", args = ["ptr"] },
+]
+notes = "The signals of the jiggy dance: 3 (in state 1) raises it, 2 and 1 change its state, 4 follows once, 5 frees the light and deletes the jiggy's actor."
+
+[[function]]
+original = "chjigsawdance_entrypoint_2"
+rust = "dance_entry"
+returns = "ptr"
+inputs = [
+]
+allow = []
+stubs = [
+]
+notes = "The descriptor getter of the dance jiggy."

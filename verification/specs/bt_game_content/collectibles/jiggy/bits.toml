@@ -1,0 +1,333 @@
+# Harness specification for bt_game_content::collectibles::jiggy::bits (docs/VERIFICATION.md §4; wave 5 unit 5a-5, plan g5/jiggy.md): the
+# jiggy in parts, overlays/ch/jigsaw/bitcont.c (overlay chjigsawbitcont): the container that spawns the pieces and hands out the jiggy, and the
+# piece that hops out and is collected on contact (12 functions: ten of the two kinds, the two descriptor getters).
+#
+# An actor is an object the input points to (0x9C bytes): the marker (+0x00), the position (+0x04), the piece's hop (its local block from +0x18:
+# the target, the launch speed, the velocity, the gravity at +0x34), the scale (+0x38), the partner marker (+0x3C), the rotation (+0x44), the timer
+# (+0x58), and the flag words (+0x64 lifecycle with the container's tune latch in bit 20, +0x6C ids with the piece's number in bits 8..0, +0x70
+# territory with the kind state in bits 15..10, +0x74 behaviour with the placement value in bits 15..7, +0x78 presentation with the piece's bounce
+# count in bits 23..20, +0x7C activity). The container's data block 0 (layout ContainerBlock: the three places and the count of pieces
+# collected) is fetched with func_80100094, a stub that hands out the block's object; the container's cue is the float at +0x28 of its local block.
+# The table of the puzzles has one row (D_808009A8_chjigsawbitcont), so the placement value of every container the functions read a row for is 0.
+#
+# The registry, the flags, the lights, the music, the sounds, the particles, the animation start, the deletion, the lookup of a piece's container by
+# its marker (func_80106790; the port's `actor_of_marker`) and the framework's first update (func_80100120) are stubs of the port's services; the
+# player sense, the hop's three steps (overlay subaddiebounce) and the activity radius (overlay subaddieDll) run as they are. The cube search of the
+# places (`_gccubesearch_entrypoint_9`) stores at most one place here (its out-array of pointers holds the pointer of the first entry only); the
+# case with three places is a unit test of the port.
+#
+# The spawn of a piece (func_80800890) runs the original's chain (func_801084B0, func_80108C90, func_800EE904) with the trampoline, the constructor, the
+# lookup of the spawner and the block fetch as stubs of objects (as door_spawn.toml does); the original goes on with the spawner the lookup returned.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_content::collectibles::jiggy::bits"
+tu = "overlays/ch/jigsaw/bitcont.c"
+overlays = ["chjigsawbitcont", "subaddiebounce", "subaddieDll"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "tag", special = [0, 1] },
+]
+
+[[layout]]
+name = "Container"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x28, type = "f32", name = "cue", range = [-1.0, 3.0], special = [0.0, -0.0, 0.016666668, 0.033333335, 1.75, 0.5, -0.016666668] },
+  { offset = 0x64, type = "u32", name = "lifecycle", range = [0.0, 16777215.0], special = [0, 0x100000, 0xFFFFFFFF, 0xFFEFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [0.0, 127.0], special = [0, 0x200000, 0x7F, 0x20007F] },
+]
+
+# The container of the first update: the variant (the placement value) is what it tests, 50 stays.
+[[layout]]
+name = "ContainerFirst"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [0.0, 1048575.0], special = [0, 0x1900, 0x201900, 0x80, 0x1F80, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "ContainerBlock"
+size = 0x28
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "place_0", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0xC, type = "f32[3]", name = "place_1", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0x18, type = "f32[3]", name = "place_2", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0x24, type = "i16", name = "collected", range = [0.0, 4.0], special = [0, 1, 2, 3, 4, -1, 32767] },
+]
+
+[[layout]]
+name = "Place"
+size = 6
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "xyz", range = [-1000.0, 1000.0], special = [0, -1, 1, 32767, -32768] },
+]
+
+[[layout]]
+name = "Piece"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [150.0, 500.0], special = [200.0, 150.0] },
+  { offset = 0x18, type = "f32[3]", name = "target", range = [-500.0, 100.0], special = [0.0, -0.0] },
+  { offset = 0x24, type = "f32", name = "launch_speed", range = [1.0, 300.0], special = [1.0, 250.0, 840.0] },
+  { offset = 0x28, type = "f32[3]", name = "velocity", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0x34, type = "f32", name = "gravity", range = [-3000.0, -100.0], special = [-1500.0, -100.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 5.0], special = [0.0, 0.2] },
+  { offset = 0x3C, type = "ptr", name = "partner", points_to = "Marker" },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 360.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 3.0], special = [0.0, 0.016666668, 0.033333335, 0.5, 2.5, -0.016666668] },
+  { offset = 0x64, type = "u32", name = "lifecycle", range = [0.0, 16777215.0], special = [0, 0x10000, 0xFFFFFFFF, 0xFFFEFFFF] },
+  { offset = 0x6C, type = "u32", name = "ids", range = [0.0, 511.0], special = [0, 1, 2, 3, 0x1FF] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0xFC00, 0xFFFFFFFF, 0x1400] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0x100000, 0x200000, 0x300000, 0x400000, 0xF00000, 0xFFFFFFFF, 0x1000000] },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 0xFFFFFFFF, 0x10000, 0x7FFF0000] },
+]
+
+# The descriptor func_80100368 hands out: its halfword at +0x18 is the activity radius.
+[[layout]]
+name = "Descriptor"
+size = 0x40
+fields = [
+  { offset = 0x18, type = "u16", name = "radius", range = [0.0, 65535.0], special = [0, 1, 0x7FFF, 0xFFFF] },
+]
+
+# The player sense: the position, the active and the ok halfwords.
+[[layout]]
+name = "Sense"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0xC, type = "i16", name = "active", special = [0, 1] },
+  { offset = 0xE, type = "i16", name = "ok", special = [0, 1, -1] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[state]]
+name = "sense"
+global = "D_80136F50"
+layout = "Sense"
+
+[[function]]
+original = "func_80800000_chjigsawbitcont"
+rust = "set_container_state"
+inputs = [
+  { name = "actor", type = "Container*" },
+  { name = "state", type = "u32", special = [0, 1, 2, 3] },
+]
+allow = []
+stubs = [
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+]
+notes = "The container's animation; the first time state 2 is shown the container tells itself the pieces were shown."
+
+[[function]]
+original = "func_80800084_chjigsawbitcont"
+rust = "container_on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Container*" },
+  { name = "message", type = "i32", range = [0.0, 9.0], special = [10, 0, 1, 0x3E, -1] },
+  { name = "argument", type = "i32", special = [0, 1, -1, 2, 50] },
+]
+allow = ["func_80800000_chjigsawbitcont"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "ContainerBlock*" },
+  { callee = "func_80100120", args = ["ptr"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+]
+notes = "The message 0xA runs the first update early and asks for state 2; the message 0x3D (the pieces hop out or the jiggy comes) is a unit test of the port (it spawns)."
+
+[[function]]
+original = "func_80800214_chjigsawbitcont"
+rust = "container_update"
+inputs = [
+  { name = "actor", type = "Container*" },
+]
+allow = ["func_800D8FF8"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "ContainerBlock*" },
+  { callee = "func_800FCCD4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FCA90", args = ["i32"] },
+]
+notes = "The tune's cue runs down; when it is out and pieces are missing the tune fades out."
+
+[[function]]
+original = "func_808002E4_chjigsawbitcont"
+rust = "container_first_update"
+inputs = [
+  { name = "actor", type = "ContainerFirst*" },
+]
+allow = ["func_800EE88C"]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "ContainerBlock*" },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_800D0B68", args = ["i32", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gccubesearch_entrypoint_9", args = ["i32", { out = "ptr", object = "Place*" }, "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+]
+notes = "Only the variant 50 stays; a collected jiggy deletes the container; the place of the first piece is found and the container shows the pieces when the puzzle was seen."
+
+[[function]]
+original = "func_8080040C_chjigsawbitcont"
+rust = "piece_collected"
+inputs = [
+  { name = "actor", type = "Piece*" },
+]
+allow = []
+stubs = [
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = "Container*" },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "ContainerBlock*" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800D0BD4", args = ["i32", "i32"] },
+  { callee = "func_800FC660", args = ["u32"] },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+]
+notes = "A piece is collected: the container counts it and sets its flag; the last one collects the jiggy and tells the container, the others cue the tune."
+
+[[function]]
+original = "chjigsawbitcont_entrypoint_0"
+rust = "container_entry"
+returns = "ptr"
+inputs = [
+]
+allow = []
+stubs = [
+]
+notes = "The descriptor getter of the container."
+
+[[function]]
+original = "func_80800570_chjigsawbitcont"
+rust = "set_piece_state"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Piece*" },
+  { name = "state", type = "u32", special = [0, 1, 2, 3, 4] },
+]
+allow = ["subaddiebounce_entrypoint_0", "func_800EFB24", "func_800EF334", "func_800EE7F8", "func_800DC178", "subaddieDll_entrypoint_4"]
+stubs = [
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = 187.5 },
+  { callee = "func_80100368", args = [], returns = "ptr", object = "Descriptor*" },
+]
+notes = "State 2 starts the hops, 3 and 4 put the piece at its home."
+
+[[function]]
+original = "func_80800634_chjigsawbitcont"
+rust = "try_pick_up"
+inputs = [
+  { name = "actor", type = "Piece*" },
+]
+allow = ["func_8010C9B0", "func_800EFFB4", "func_800EFB24", "func_800EF334", "func_800EEFD4", "func_8080040C_chjigsawbitcont"]
+stubs = [
+  { callee = "func_800E3E8C", args = ["f32[3]", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8001211C", args = [], returns = "i32", value = "random" },
+  { callee = "func_800DC0C0", args = [], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_800BBCB8", args = ["f32[3]", "f32[3]", "f32", "i32", "ptr"] },
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = "Container*" },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "ContainerBlock*" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800D0BD4", args = ["i32", "i32"] },
+  { callee = "func_800FC660", args = ["u32"] },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+]
+notes = "A piece in view sparkles now and then; one the player is near is collected and deleted."
+
+[[function]]
+original = "func_808006D8_chjigsawbitcont"
+rust = "piece_update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Piece*" },
+]
+allow = ["func_800D8FF8", "func_80800634_chjigsawbitcont", "func_80800570_chjigsawbitcont", "func_8010C9B0", "func_800EFFB4", "func_800EFB24", "func_800EF334", "func_800EEFD4", "func_8080040C_chjigsawbitcont", "subaddiebounce_entrypoint_0", "func_800EFB24", "func_800EF334", "func_800EE7F8", "subaddiebounce_entrypoint_1", "subaddiebounce_entrypoint_2", "func_800EFA20", "func_800EF04C", "subaddieDll_entrypoint_4"]
+stubs = [
+  { callee = "func_800E3E8C", args = ["f32[3]", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8001211C", args = [], returns = "i32", value = "random" },
+  { callee = "func_800DC0C0", args = [], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_800BBCB8", args = ["f32[3]", "f32[3]", "f32", "i32", "ptr"] },
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = "Container*" },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "ContainerBlock*" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800D0BD4", args = ["i32", "i32"] },
+  { callee = "func_800FC660", args = ["u32"] },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = 187.5 },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_80100368", args = [], returns = "ptr", object = "Descriptor*" },
+]
+notes = "State 1 waits for the delay; state 2 hops, high at first and spinning, then lower until it rests; 3 and 4 wait to be picked up."
+
+[[function]]
+original = "func_80800868_chjigsawbitcont"
+rust = "piece_first_update"
+inputs = [
+  { name = "actor", type = "Piece*" },
+]
+allow = []
+stubs = [
+]
+notes = "The piece's size, gravity and launch speed."
+
+[[function]]
+original = "func_80800890_chjigsawbitcont"
+rust = "spawn_piece"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Container*" },
+  { name = "index", type = "i32", range = [0.0, 2.0], special = [0, 1, 2] },
+  { name = "mode", type = "i32", special = [0, 1, 2, -1] },
+]
+allow = ["chjigsawbitcont_entrypoint_1", "func_801084B0", "func_80108C90", "func_800EE904", "func_800EE7F8", "func_800DC178", "func_80800570_chjigsawbitcont", "subaddieDll_entrypoint_4", "subaddiebounce_entrypoint_0", "func_800EFB24", "func_800EF334", "func_800EFA20"]
+stubs = [
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2157971840 },
+  { callee = "func_80107C2C", args = ["i32[3]", "i32", "ptr", "ptr", "ptr"], returns = "ptr", object = "Piece*" },
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = "Container*" },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "ContainerBlock*" },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_80100368", args = [], returns = "ptr", object = "Descriptor*" },
+]
+notes = "Spawns a piece for a place: its home is the place, its delay is drawn from the row; mode 0 lets it wait, mode 1 puts it at once at rest."
+
+[[function]]
+original = "chjigsawbitcont_entrypoint_1"
+rust = "piece_entry"
+returns = "ptr"
+inputs = [
+]
+allow = []
+stubs = [
+]
+notes = "The descriptor getter of the piece."
