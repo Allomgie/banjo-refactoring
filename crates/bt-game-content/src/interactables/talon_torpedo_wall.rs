@@ -43,6 +43,10 @@ pub fn info<W: BreakablesWorld>() -> ActorInfo<W> {
     }
 }
 
+/// The wall's empty first function (`func_80800000`): the original does nothing, so the descriptor has no hook for it.
+#[doc(alias = "func_80800000_chTalTorpWall")]
+pub fn nothing() {}
+
 /// A shot (the Talon Torpedo) smashes the wall.
 #[doc(alias = "func_80800008_chTalTorpWall")]
 pub fn on_message<W: BreakablesWorld>(

@@ -37258,3 +37258,35 @@ c_name = "-"
 rust_type = "GameFlag"
 meaning = "the game flag the switch sets when it is down (+0x34 of the actor)"
 confidence = "high"
+
+# bt_game::interactables::tnt (5a-3 U2; the ROM content of the TNT and the detonator's state)
+
+[[type]]
+name = "DetonatorData"
+module = "bt_game::interactables::tnt::detonator"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the TNT detonator (overlays/ch/tnt/detonator.c): the loop sound of the fuse (D_80800798), the blast's sound (D_808006F0), the particle scripts of the sparks (D_80800704) and the smoke (D_80800754), and the node camera of each of the four blockage variants (D_80800790)."
+
+[[type]]
+name = "Detonator"
+module = "bt_game::interactables::tnt::detonator"
+kind = "struct"
+size = 0xC
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The detonator's state in the actor's local block (+0x18): the stand point where the glow is drawn, the position of bone 4 of the last drawn frame; zero until the first drawn frame."
+
+[[type]]
+name = "TntTargetsData"
+module = "bt_game::interactables::tnt::targets"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the TNT's blockage and hut (overlays/ch/tnt/blockage.c, hut.c): the blockage's sound (D_80800288) and debris (D_8080029C), the hut's debris (D_80800268) and the bones it keeps (D_808002D8, ended by -1)."

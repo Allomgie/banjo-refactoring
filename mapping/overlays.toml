@@ -4295,10 +4295,10 @@ summary = "Wall broken by a Talon Torpedo hit (message 0x40): explodes (chexplod
 confidence = "medium"
 evidence = "Only three functions: empty update, message handler for 0x40 calling _chexploder_entrypoint_3(actor, pos, 0xE), _subaddieaudioquick_entrypoint_2 and func_800DA544(0x3AA) = FLAG_3AA_PHYSICAL_SM_JinjoDoorSmashed; entrypoint_0 returns the ActorInfo."
 merge_with = []
-rust_notes = "Trivial actor; good candidate for a data-driven BreakableWall { flag, explosion_kind, sound } shared with ch/LagoonInnBlockedWall."
+rust_notes = "bt_game::interactables::talon_torpedo_wall: all 3 functions (5a-3 U1 breakables, 486; the empty one's alias added with tnt)."
 asm_only = []
 open_questions = "Name says Talon Torpedo while the flag is a Spiral Mountain Jinjo door; whether the same actor is placed in other maps (the flag is hard-coded, so probably not)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -7957,10 +7957,10 @@ summary = "Exploding chain links: a camera-facing chain-link prop that, when bro
 confidence = "medium"
 evidence = "Only 6 functions. func_80800034 sets yaw (+0x48) from func_800E3A58 (viewport rotation, 1EBCFC0) = billboard. Messages: 5 -> func_80101038 (mailbox position) + dust burst func_800BBCB8 + _chexploder_entrypoint_3(actor, pos, 8); 0x90 -> _chexploder_entrypoint_6(exploder actor, 300, 400). Init _subaddieDll_entrypoint_7(actor, 0xB). No map or flag checks."
 merge_with = ["overlays/ch/exploder.c"]
-rust_notes = "A thin client of the exploder; in Rust a breakable-prop config (model, particles, exploder options) rather than its own code. Could become one data-driven 'BreakableProp' kind together with similar wall/grille TUs that only call chexploder_entrypoint_3."
+rust_notes = "bt_game::interactables::exploding_chain_links: all 6 functions (5a-3 U1 breakables, 486; the empty one's alias added with tnt)."
 asm_only = []
 open_questions = "The world is unknown (the TU checks no map id); the name suggests chains that hold something (e.g. a cage or a bridge). The decomp file name drops the 'ch' ('explodingainlinks' = 'exploding chain links')."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -13065,10 +13065,10 @@ summary = "Decorative skulls around Mumbo's skull hut: one actor kind that picks
 confidence = "medium"
 evidence = "func_8080007C sets the model with func_80103140(actor, D_80800108[variant-0x32], 0) (core2/1EDCA30 model resources); func_8080000C calls func_8010A800(actor,1) (core2/1EE4020 marker target classes). No flags, no map ids."
 merge_with = ["overlays/ch/mumbo/skullfakearchpanellava.c"]
-rust_notes = "Pure data: a prop kind with a variant -> model table; in Rust a static prop definition, not a behaviour."
+rust_notes = "bt_game::interactables::mumbo_skull::decor: all 5 functions (5a-3 U1 breakables, 486; the empty one's alias added with tnt)."
 asm_only = []
 open_questions = "Whether these are the skulls on Mumbo's hut or skull props in other places is inferred from the name only."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15233,10 +15233,10 @@ summary = "Rubble blockages in Glitter Gulch Mine that the Detonator transformat
 confidence = "high"
 evidence = "Flag 0x4C + (unk76>>7) gives 0x7E for variant 0x32 = FLAG_07E_PHYSICAL_GGM_CanaryCaveEntranceCleared; _chtntdetonator_entrypoint_1 (link to detonator 0x149 or delete if flag set); chexploder 3/6/12/13/15, func_800BABB8 debris, func_800C4AF0 sound."
 merge_with = ["overlays/ch/tnt/hut.c", "overlays/ch/tnt/minecelldoor.c"]
-rust_notes = "blockage, hut and minecelldoor are the same 'detonator target' behaviour with different flag/effect parameters -> one kind with a config table."
+rust_notes = "Wave 5 unit 5a-3 U2: bt_game_content::interactables::tnt::targets (blockage_update, blockage_first_update, blockage_flag, blockage_on_message, blockage_blown_up, blockage_info = chtntblockage_entrypoint_0); ROM content TntTargetsData."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15279,10 +15279,10 @@ summary = "The TNT charge/detonator that the Detonator transformation triggers i
 confidence = "high"
 evidence = "func_8010D278() == 15 (TRANSFORM_F_DETONATOR); func_800904F4(0x42, marker) player interaction; target kinds 0x145/0x14A/0x14B with camera table D_80800790 and _subaddiefind_entrypoint_2(0x2A3); func_8010108C(target, 5); chtntdetonator_entrypoint_1 is called by ch/tnt/blockage.c, ch/tnt/hut.c and ch/tnt/minecelldoor.c and links the nearest 0x149 within 800 units; glow sprite func_800D674C(0x9C6) drawn in func_80800148."
 merge_with = []
-rust_notes = "Detonator links to its target by ActorId set at spawn instead of a radius search each load. Countdown and explosion as states; the camera shot per target becomes data on the target."
+rust_notes = "Wave 5 unit 5a-3 U2: bt_game_content::interactables::tnt::detonator (first_update, update, draw, notice_player, blast, on_message, fuse_sound, link_target = chtntdetonator_entrypoint_1, info = chtntdetonator_entrypoint_0). func_80800380 and func_808003C0 (the two debris bursts, the same call with another count and script) are one function, debris_bursts, which keeps their order. State: Detonator (stand point), ROM content DetonatorData."
 asm_only = []
 open_questions = "The batch that classified overlays/bs/tnt.c and bs/tntswim.c gave the Detonator form the world grunty_industries; the Detonator is Humba's Glitter Gulch Mine transformation (this TU and tnt/blockage use GGM flags)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15302,10 +15302,10 @@ summary = "A hut in Glitter Gulch Mine that the Detonator blows up: linked to a 
 confidence = "high"
 evidence = "_chtntdetonator_entrypoint_1(actor, 0x84), func_800DA544(0x84), chexploder 3/10/12/13, func_800BABB8 debris, func_800C4104(0x43F) sound; same structure as tnt/blockage.c."
 merge_with = ["overlays/ch/tnt/blockage.c", "overlays/ch/tnt/minecelldoor.c"]
-rust_notes = "Config row of the shared detonator-target kind."
+rust_notes = "Wave 5 unit 5a-3 U2: bt_game_content::interactables::tnt::targets (hut_update, hut_on_message, hut_blown_up, hut_info = chtnthut_entrypoint_0). func_8080000C_chtnthut (empty body) is `hut_first_update_nothing`, an empty item that carries its alias; the descriptor's slot holds the framework's empty hook."
 asm_only = []
 open_questions = "Flag 0x84 is unnamed; which hut it is (e.g. the one hiding a jiggy) is not visible."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15325,10 +15325,10 @@ summary = "A breakable door/wall in Glitter Gulch Mine that is blown open by a l
 confidence = "medium"
 evidence = "Message 0x95 calls _chtntdetonator_entrypoint_1(actor, 0x85): that helper (ch/tnt/detonator.c) despawns the actor if flag 0x85 is already set, otherwise links the nearest actor 0x149 (TNT box) within 0x320 units. Siblings ch/tnt/hut.c (flag 0x84) and ch/tnt/blockage.c use the exact same pattern. func_808000F4 calls _chexploder_entrypoint_12/13 and func_800DA544(0x85) (flag set). 'tnt' overlays = Detonator, the GGM Humba transformation (TRANSFORM_F_DETONATOR)."
 merge_with = ["overlays/ch/tnt/hut.c", "overlays/ch/tnt/blockage.c", "overlays/ch/tnt/detonator.c"]
-rust_notes = "Three ch/tnt targets (hut, blockage, cell door) share one 'demolition target' behaviour: a `DemolitionTarget { flag, exploder_cfg }` struct plus the detonator link helper; the cell door is only its data (flag 0x85, debris count 40, offset). Message ids 5/0x90/0x95 -> ActorMessage enum variants."
+rust_notes = "Wave 5 unit 5a-3 U2: bt_game_content::interactables::tnt_demolition::mine_cell_door (first_update, on_message, blown_up, info = chtntminecelldoor_entrypoint_0)."
 asm_only = []
 open_questions = "Which mine cell/door this is in-game is inferred from the TU name only; FLAG_085 is unnamed in gameflags.h."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

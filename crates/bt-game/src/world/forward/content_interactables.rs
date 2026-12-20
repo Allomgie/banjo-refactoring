@@ -855,3 +855,107 @@ mod switch_services {
         }
     }
 }
+
+mod tnt_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::breakables::BreakServices;
+    use bt_game_content::interactables::tnt::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::world::AssetRef;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::actors::framework::world::SoundScriptRef;
+    use bt_game_core::actors::player::InterruptId;
+    use bt_game_core::actors::player::InterruptReply;
+    use bt_game_core::subsystems::camera::shakes::ShakeAxis;
+    use bt_game_core::subsystems::camera::shakes::ShakeRef;
+    use bt_game_core::subsystems::effects::exploder::kind::DustKind;
+    use bt_render::gfx::display_list::DisplayList;
+    impl bt_game_content::interactables::tnt::TntServices for crate::world::World {
+        fn frame_delta(&mut self) -> f32 {
+            not_ported!("func 800D8FF8", "content_interactables")
+        }
+        fn update_loop_sound(
+            &mut self,
+            actor: ActorIndex,
+            position: &Vec3,
+            enable: bool,
+            sound: SoundScriptRef,
+        ) {
+            not_ported!("_subaddieaudioloop_entrypoint_4", "content_interactables")
+        }
+        fn is_stopped(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80101DDC", "content_interactables")
+        }
+        fn play_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80102424", "content_interactables")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_interactables")
+        }
+        fn reset_activity_radius(&mut self, actor: ActorIndex, everywhere: bool) {
+            not_ported!("_subaddieDll_entrypoint_4", "content_interactables")
+        }
+        fn send_main_player_interrupt_from(
+            &mut self,
+            interrupt: InterruptId,
+            marker: Option<MarkerId>,
+        ) -> InterruptReply {
+            not_ported!("func 800904F4", "content_interactables")
+        }
+        fn start_shake_at(
+            &mut self,
+            axis: ShakeAxis,
+            amplitude: f32,
+            decay: f32,
+            position: &Vec3,
+        ) -> ShakeRef {
+            not_ported!("func 800E1610", "content_interactables")
+        }
+        fn play_positional_muffled_underwater(
+            &mut self,
+            sound: i32,
+            pitch: f32,
+            volume: i32,
+            position: &Vec3,
+            near: f32,
+            far: f32,
+        ) {
+            not_ported!("func 800C4104", "content_interactables")
+        }
+        fn set_exploder_dust(&mut self, exploder: ActorIndex, kind: DustKind, scale: f32) {
+            not_ported!("chexploder_entrypoint_15", "content_interactables")
+        }
+        fn keep_exploder_bones(&mut self, exploder: ActorIndex, bones: &[i16]) {
+            not_ported!("chexploder_entrypoint_10", "content_interactables")
+        }
+        fn explosion_script(&mut self) -> ParticleScriptRef {
+            not_ported!("_fxgenlist_entrypoint_2", "content_interactables")
+        }
+        fn bone_position(&mut self, bone: i32) -> Vec3 {
+            not_ported!("func 800DBEFC,func 80104130", "content_interactables")
+        }
+        fn sprite_asset(&mut self, id: u16) -> Option<AssetRef> {
+            not_ported!("func 800D674C", "content_interactables")
+        }
+        fn set_sprite_combine_mode(&mut self, mode: u32) {
+            not_ported!("func 800E2588", "content_interactables")
+        }
+        fn set_keep_small(&mut self, keep: u32) {
+            not_ported!("func 800E24D8", "content_interactables")
+        }
+        fn draw_billboard(
+            &mut self,
+            list: &mut DisplayList,
+            sprite: Option<AssetRef>,
+            frame: u32,
+            flip: bool,
+            position: &Vec3,
+            scale: &Vec3,
+        ) {
+            not_ported!("func 800E2AA4", "content_interactables")
+        }
+    }
+}

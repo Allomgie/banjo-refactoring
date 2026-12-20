@@ -23,6 +23,8 @@ pub mod spiral_mountain_egg_grate;
 pub mod switch;
 pub mod talon_torpedo_boulder;
 pub mod talon_torpedo_wall;
+pub mod tnt;
+pub mod tnt_demolition;
 pub mod ufo_exterior_door;
 
 use bt_game_core::actors::framework::{KindDataRef, KindEntry, OverlayRef, kind::ActorId};
@@ -49,6 +51,7 @@ use onion_platform::{OnionPlatformBounds, onion_platform_kinds};
 use crate::actor_ids::{SLAB_DOOR, SLAB_SWITCH};
 use slab_door::slab_switch::{SlabSwitchWorld, slab_switch_entry};
 use slab_door::{SlabDoorWorld, slab_door_entry};
+use tnt::{TntServices, tnt_kinds};
 
 /// What the interactables reach, all kinds together: the union of the kinds'
 /// bundles (T27). `bt_game`'s world satisfies it; an adapter implements the
@@ -61,6 +64,7 @@ pub trait InteractablesWorld:
     + OnionPlatformBounds
     + SlabDoorWorld
     + SlabSwitchWorld
+    + TntServices
 {
 }
 
@@ -71,7 +75,8 @@ impl<
         + FireTorchBounds
         + OnionPlatformBounds
         + SlabDoorWorld
-        + SlabSwitchWorld,
+        + SlabSwitchWorld
+        + TntServices,
 > InteractablesWorld for W
 {
 }
@@ -89,5 +94,6 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(bubble_elevator_kinds::<W>());
     kinds.extend(cannon_kinds::<W>());
     kinds.extend(onion_platform_kinds::<W>());
+    kinds.extend(tnt_kinds::<W>());
     kinds
 }

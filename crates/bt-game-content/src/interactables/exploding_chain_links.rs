@@ -55,6 +55,10 @@ pub fn info<W: BreakablesWorld>() -> ActorInfo<W> {
     }
 }
 
+/// The links' empty first update (`func_8080000C`): the original does nothing, so the descriptor has no hook for it.
+#[doc(alias = "func_8080000C_chexplodingchainlinks")]
+pub fn first_update_nothing() {}
+
 /// The links shake.
 #[doc(alias = "func_80800014_chexplodingchainlinks")]
 pub fn update<W: BreakablesWorld>(world: &mut W, actor: ActorIndex) {

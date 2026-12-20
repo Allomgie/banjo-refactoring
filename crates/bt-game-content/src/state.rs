@@ -24,6 +24,8 @@ use crate::interactables::roof_breakables::RoofBreakablesData;
 use crate::interactables::spiral_mountain_egg_grate::EggGrateData;
 use crate::interactables::talon_torpedo_boulder::TalonTorpedoBoulderData;
 use crate::interactables::talon_torpedo_wall::TalonTorpedoWallData;
+use crate::interactables::tnt::detonator::DetonatorData;
+use crate::interactables::tnt::targets::TntTargetsData;
 use crate::interactables::ufo_exterior_door::UfoExteriorDoorData;
 
 /// Everything the overlays of the content keep outside actors.
@@ -74,6 +76,10 @@ pub struct Interactables {
     pub poster: PosterData,
     /// The roof breakables' ROM content.
     pub roof_breakables: RoofBreakablesData,
+    /// The TNT detonator's ROM content.
+    pub tnt_detonator: DetonatorData,
+    /// The TNT targets' ROM content.
+    pub tnt_targets: TntTargetsData,
     /// The door library's tables (`interactables::door`).
     pub door: crate::interactables::door::DoorData,
     /// The bubble elevator's ROM content.

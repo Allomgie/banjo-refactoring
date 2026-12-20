@@ -39,6 +39,10 @@ pub fn info<W: BreakablesWorld>() -> ActorInfo<W> {
     }
 }
 
+/// The decor's empty function (`func_8080002C`): the original does nothing, so the descriptor has no hook for it.
+#[doc(alias = "func_8080002C_chmumboskulls")]
+pub fn nothing() {}
+
 /// The skull is drawn on the solid layer.
 #[doc(alias = "func_8080000C_chmumboskulls")]
 pub fn first_update<W: BreakablesWorld>(world: &mut W, actor: ActorIndex) {
