@@ -184,3 +184,135 @@ inputs = [
 ]
 returns = "i32"
 notes = "The resources are acquired: a player asking the collision runs the first update; a set flag puts the switch down."
+
+[[function]]
+original = "chswitch_entrypoint_3"
+rust = "bind_pounded"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["func_80103110"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_80102E08", args = ["ptr"], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "flag", type = "i32", range = [0.0, 2500.0], special = [0, 1, 0x9D4, 0x38F, 0xFFFF] },
+]
+returns = "i32"
+notes = "Binds the flag to a pounded switch: inactive, the hold time 0.75, on the floor; the flag's value."
+
+[[function]]
+original = "chswitch_entrypoint_4"
+rust = "update_pounded"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["func_800D9078", "func_800D90A4", "func_800D8FF8", "func_800F1574", "func_80103110"]
+stubs = [
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_800F7F98", args = ["i32", "i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The update of a pounded switch: the pressing animation over and the hold time run out: the presser is freed, the flag set, the message 7."
+
+[[function]]
+original = "chswitch_entrypoint_5"
+rust = "on_message_pounded"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["func_8080093C_chswitch", "func_80103110", "func_8010A570", "func_8010A5B0", "func_8010A610"]
+stubs = [
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_800F7F98", args = ["i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800CB854", args = [{ out = "i32", range = [0.0, 3.0] }], returns = "i32", value = "random" },
+  { callee = "func_80100120", args = ["ptr"] },
+  { callee = "func_80102204", args = ["ptr"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "message", type = "i32", range = [0.0, 150.0], special = [0x29, 0x91, 0x95, 0x32, 7, 8, 0, 0x28, 0x2A, 0x90, 0x92, 0x94, 0x96] },
+  { name = "argument", type = "i32", range = [-1.0, 8.0], special = [-1, 0, 1, 7, 8] },
+]
+returns = "i32"
+notes = "The message hook of a pounded switch: 0x29, 0x91 (stood on), 0x95 (activated)."
+
+[[function]]
+original = "chswitch_entrypoint_11"
+rust = "update_released_by_flag"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["func_80103110"]
+stubs = [
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_800F7F98", args = ["i32", "i32"] },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The update of the switch its reset flag releases: down on the end of the pressing animation, up when the reset flag is set."
+
+[[function]]
+original = "chswitch_entrypoint_12"
+rust = "bind_flag_with_reset"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["func_80103110"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80102E08", args = ["ptr"], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "flag", type = "i32", range = [0.0, 2500.0], special = [0, 1, 0x9D4, 0x38F, 0xFFFF] },
+  { name = "reset", type = "i32", range = [0.0, 2500.0], special = [-1, 0, 1, 0x9D4, 0x38F, 0xFFFF] },
+]
+notes = "Binds the flag and the reset flag (-1 for none; otherwise cleared)."
+
+[[function]]
+original = "chswitch_entrypoint_13"
+rust = "update_timed"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["func_800D9078", "func_800D90A4", "func_800D8FF8", "func_800F1574", "func_80103110"]
+stubs = [
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101EE4", args = ["ptr", "f32"] },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F6CC8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The update of a timed switch: the animation states, the blocked time, the messages 7 and 8."
+
+[[function]]
+original = "chswitch_entrypoint_14"
+rust = "bind_timed"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["func_80103110"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80101EE4", args = ["ptr", "f32"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "flag", type = "i32", range = [0.0, 2500.0], special = [0, 1, 0x9D4, 0x38F, 0xFFFF] },
+]
+returns = "i32"
+notes = "Binds the flag to a timed switch: down at half the animation if the flag is set, up if not; inactive."

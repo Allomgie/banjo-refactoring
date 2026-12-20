@@ -4,6 +4,7 @@
 use super::*;
 use bt_game_core::actors::framework::kind::{ActorInfo, KindRef};
 use bt_game_core::actors::framework::{Actor, Actors, Framework};
+use bt_game_core::actors::player::AttackKind;
 
 #[derive(Debug, PartialEq)]
 enum Call {
@@ -12,6 +13,7 @@ enum Call {
     Align,
     SendToId(ActorId, Message, i32),
     Pod(Option<MarkerId>, Option<MarkerId>, i32, PodFlags),
+    Hit(MarkerId, Option<MarkerId>, HitMatch),
 }
 
 struct World {
@@ -136,6 +138,30 @@ impl SwitchServices for World {
     ) -> bool {
         self.calls.push(Call::Pod(track, target, node, flags));
         true
+    }
+    fn actor_of_marker(&mut self, _: MarkerId) -> ActorIndex {
+        unreachable!()
+    }
+    fn main_player_attack_on(&mut self, _: Option<MarkerId>) -> AttackKind {
+        unreachable!()
+    }
+    fn main_player_touch_attack(&mut self) -> AttackKind {
+        unreachable!()
+    }
+    fn has_passed(&mut self, _: ActorIndex, _: f32) -> bool {
+        unreachable!()
+    }
+    fn set_animation_timer(&mut self, _: ActorIndex, _: f32) {
+        unreachable!()
+    }
+    fn is_busy(&mut self, _: PlayerSlot) -> bool {
+        unreachable!()
+    }
+    fn frame_delta(&mut self) -> f32 {
+        unreachable!()
+    }
+    fn apply_hit(&mut self, victim: MarkerId, attacker: Option<MarkerId>, hit: HitMatch) {
+        self.calls.push(Call::Hit(victim, attacker, hit));
     }
 }
 
@@ -278,4 +304,52 @@ fn bind_flag_reports_the_flag_and_starts_the_switch_where_it_belongs() {
     assert!(bind_flag::<_, Switch>(&mut world, ACTOR, GameFlag(5)));
     assert_eq!(world.calls[1], Call::Animation(DOWN));
     assert_eq!(world.framework.actors.get(ACTOR).target_yaw, 0.0);
+}
+
+#[test]
+fn the_tables_hold_the_hooks_of_the_originals_slots() {
+    // D_80800DB0: touch, no strike, shot, hit, no asks; D_80800DC4 and D_80800DD8: the touch only.
+    let toggle = toggle_handlers::<World>();
+    assert!(
+        toggle.contact[0].is_some() && toggle.contact[1].is_none() && toggle.contact[2].is_some()
+    );
+    assert!(toggle.hit.is_some() && toggle.accepts_hit.is_none());
+    for table in [
+        pound_handlers::<World, Switch>(),
+        press_handlers::<World, Switch>(),
+    ] {
+        assert!(
+            table.contact[0].is_some() && table.contact[1].is_none() && table.contact[2].is_none()
+        );
+        assert!(table.hit.is_none() && table.accepts_hit.is_none());
+    }
+    assert_ne!(
+        pound_handlers::<World, Switch>().contact[0].map(|hook| hook as usize),
+        press_handlers::<World, Switch>().contact[0].map(|hook| hook as usize)
+    );
+}
+
+#[test]
+fn the_places_of_the_tables_are_distinct_and_after_the_combat_ones() {
+    use crate::handlers::{SWITCH_POUND, SWITCH_PRESS, SWITCH_TOGGLE};
+    use bt_game_core::actors::framework::markers::HandlersRef;
+    let places = [SWITCH_TOGGLE, SWITCH_POUND, SWITCH_PRESS];
+    for (index, place) in places.iter().enumerate() {
+        assert!(place.0 > HandlersRef::CONTACT_ONLY.0);
+        assert!(!places[..index].contains(place));
+    }
+}
+
+#[test]
+fn the_toggle_table_hands_a_hit_to_the_combat_service() {
+    // The hit slot is `func_80108F08`: the oracle's cases never call it, so this pins the hand-over.
+    let mut world = World::new();
+    let hit = toggle_handlers::<World>()
+        .hit
+        .expect("the table has a hit hook");
+    hit(&mut world, MarkerId(1), Some(MarkerId(2)), HitMatch(5));
+    assert_eq!(
+        world.calls,
+        [Call::Hit(MarkerId(1), Some(MarkerId(2)), HitMatch(5))]
+    );
 }

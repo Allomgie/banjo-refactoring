@@ -1,0 +1,21 @@
+//! The places of the content's tables of collision handlers in the registry (5-0 Q-5-6 (a)).
+//!
+//! A descriptor names its marker's handlers by a getter, which the port keeps as a
+//! [`HandlersRef`]: a place in the registry of `bt_game`, which hands out the table the content
+//! exposes as a function (`MarkerHandlers<W>`). The content names each place here; `bt_game`
+//! registers the tables at these places. Places 0 to 5 are the framework's and the combat's
+//! (`markers::HandlersRef`, `combat`).
+
+use bt_game_core::actors::framework::markers::HandlersRef;
+
+/// The switch library's toggle table (`chswitch_entrypoint_0`, `D_80800DB0_chswitch`): an attack
+/// or a shot toggles the switch, a hit is the standard one.
+pub const SWITCH_TOGGLE: HandlersRef = HandlersRef(6);
+
+/// The pounded switch's table (`chswitch_entrypoint_1`, `D_80800DC4_chswitch`): a touch attack
+/// presses it.
+pub const SWITCH_POUND: HandlersRef = HandlersRef(7);
+
+/// The press table (`chswitch_entrypoint_2`, `D_80800DD8_chswitch`): a beak buster presses the
+/// switch.
+pub const SWITCH_PRESS: HandlersRef = HandlersRef(8);

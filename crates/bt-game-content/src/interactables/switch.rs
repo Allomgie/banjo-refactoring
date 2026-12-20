@@ -15,8 +15,20 @@
 //! there for a moment; then the switch goes down, sets its flag and tells the
 //! actor itself ([`messages::SWITCH_PRESSED`]); when nobody stands on it any
 //! more it comes up again, clears the flag and says so
-//! ([`messages::SWITCH_RELEASED`]). The pounded, the timed and the released
-//! switch, with their tables of contact hooks, are the library's other part.
+//! ([`messages::SWITCH_RELEASED`]).
+//!
+//! The library's other part are three more shapes that share the words:
+//!
+//! - the **pounded switch** ([`bind_pounded`], [`update_pounded`], [`on_message_pounded`] and the
+//!   table [`pound_handlers`]): a touch attack or a player standing on it presses it, and it
+//!   stays down;
+//! - the **timed switch** ([`bind_timed`], [`update_timed`] and the table [`toggle_handlers`]):
+//!   an attack or an egg toggles it, and it comes up after its time;
+//! - the switch **released by a second flag** ([`bind_flag_with_reset`],
+//!   [`update_released_by_flag`] and the table [`press_handlers`]).
+//!
+//! The tables of contact hooks are values here ([`MarkerHandlers`]); each has its
+//! [`HandlersRef`](bt_game_core::actors::framework::markers::HandlersRef) in [`crate::handlers`].
 //!
 //! The part is stored in words 4 to 7 of the actor's local block, which the
 //! host's state holds as it likes: the stored form is the adapter's.
@@ -24,11 +36,12 @@
 use bt_core::math::vec3::Vec3;
 use bt_game_core::actors::framework::animation::playback::AnimationIndex;
 use bt_game_core::actors::framework::deferred::{float_of_word, word_of};
-use bt_game_core::actors::framework::markers::MarkerId;
+use bt_game_core::actors::framework::handlers::{HitMatch, MarkerHandlers};
+use bt_game_core::actors::framework::markers::{MarkerId, set_collidable};
 use bt_game_core::actors::framework::messages::send_message;
 use bt_game_core::actors::framework::{ActorIndex, ActorWorld, Embeds, KindState, Message};
 use bt_game_core::actors::framework::{kind::ActorId, local_part_mut};
-use bt_game_core::actors::player::{PlayerSlot, TransformationId, TransformationMask};
+use bt_game_core::actors::player::{AttackKind, PlayerSlot, TransformationId, TransformationMask};
 use bt_game_core::subsystems::camera::pod::PodFlags;
 use bt_game_core::subsystems::collision::CollisionQuerier;
 use bt_game_core::subsystems::progress::GameFlag;
@@ -214,6 +227,37 @@ pub trait SwitchServices: ActorWorld {
         node: i32,
         flags: PodFlags,
     ) -> bool;
+
+    /// `func_80106790`: the actor a marker belongs to (`ActorArray::of_marker`, which needs the
+    /// markers next to the array; the pickups have the same method).
+    fn actor_of_marker(&mut self, marker: MarkerId) -> ActorIndex;
+
+    /// `func_8008FCC8`: what the main player's attack touches
+    /// (`main_player_attack_on`; bound `PartyWorld + PlayerWorld`).
+    fn main_player_attack_on(&mut self, target: Option<MarkerId>) -> AttackKind;
+
+    /// `func_8008FCF4`: the attack the main player's touch makes
+    /// (`main_player_touch_attack`; bound `PartyWorld + AbilitiesWorld`).
+    fn main_player_touch_attack(&mut self) -> AttackKind;
+
+    /// `func_80101E14`: whether the actor's animation has passed a time
+    /// (`animation::playback::has_passed`; bound `AnimationWorld`).
+    fn has_passed(&mut self, actor: ActorIndex, time: f32) -> bool;
+
+    /// `func_80101EE4`: sets the time of the actor's animation
+    /// (`animation::playback::set_timer`; bound `AnimationWorld`).
+    fn set_animation_timer(&mut self, actor: ActorIndex, time: f32);
+
+    /// `func_800F6CC8`: whether a player is busy (`api::state::is_busy`; bound `PlayersState`).
+    fn is_busy(&mut self, player: PlayerSlot) -> bool;
+
+    /// `func_800D8FF8`: the frame's time step in seconds (`FrameTime::delta`, read through
+    /// `EngineWorld::frame_time`).
+    fn frame_delta(&mut self) -> f32;
+
+    /// `func_80108F08`: applies a hit to a victim (`combat::apply_hit`; bound `HitWorld`). The
+    /// kit's function stands behind the tables' hit slot.
+    fn apply_hit(&mut self, victim: MarkerId, attacker: Option<MarkerId>, hit: HitMatch);
 }
 
 /// What a switch's functions need of the game: the services, nothing else. Every world that
@@ -501,6 +545,385 @@ pub fn on_resources_acquired<W: SwitchWorld, S: Embeds<Switch> + Default>(
         }
     }
     1
+}
+
+/// The seconds a toggled switch is blocked after a toggle.
+const TOGGLE_BLOCK_TIME: f32 = 2.0;
+
+/// The hold time a pounded switch is bound with.
+const POUNDED_HOLD_TIME: f32 = 0.75;
+
+/// The animation time at which a timed switch has gone down.
+const TIMED_DOWN_TIME: f32 = 0.5;
+
+/// The table of the toggled switches (`chswitch_entrypoint_0`, `D_80800DB0_chswitch`): a touch
+/// that is an attack and a shot toggle the switch, a hit goes to the standard hook.
+#[doc(alias = "chswitch_entrypoint_0")]
+#[doc(alias = "D_80800DB0_chswitch")]
+pub fn toggle_handlers<W: SwitchWorld>() -> MarkerHandlers<W> {
+    MarkerHandlers {
+        contact: [Some(toggle_on_attack::<W>), None, Some(toggle_on_shot::<W>)],
+        hit: Some(apply_hit::<W>),
+        accepts_hit: None,
+    }
+}
+
+/// The table of the pounded switches (`chswitch_entrypoint_1`, `D_80800DC4_chswitch`): a touch
+/// presses the switch. No kind of the game names it.
+#[doc(alias = "chswitch_entrypoint_1")]
+#[doc(alias = "D_80800DC4_chswitch")]
+pub fn pound_handlers<W: SwitchWorld, S: Embeds<Switch> + Default>() -> MarkerHandlers<W> {
+    MarkerHandlers {
+        contact: [Some(pound_on_contact::<W, S>), None, None],
+        ..MarkerHandlers::default()
+    }
+}
+
+/// The table of the switches that a beak buster presses (`chswitch_entrypoint_2`,
+/// `D_80800DD8_chswitch`).
+#[doc(alias = "chswitch_entrypoint_2")]
+#[doc(alias = "D_80800DD8_chswitch")]
+pub fn press_handlers<W: SwitchWorld, S: Embeds<Switch> + Default>() -> MarkerHandlers<W> {
+    MarkerHandlers {
+        contact: [Some(press_on_contact::<W, S>), None, None],
+        ..MarkerHandlers::default()
+    }
+}
+
+/// The hit slot of the toggle table: the combat's standard hit (`func_80108F08`), through the
+/// service.
+fn apply_hit<W: SwitchWorld>(
+    world: &mut W,
+    victim: MarkerId,
+    attacker: Option<MarkerId>,
+    hit: HitMatch,
+) {
+    world.apply_hit(victim, attacker, hit);
+}
+
+/// Toggles a toggled switch: the pressed latch flips, the switch is blocked for a moment and
+/// active.
+fn toggle<W: SwitchWorld>(world: &mut W, actor: ActorIndex) {
+    let pressed = is_pressed(world, actor);
+    set_pressed(world, actor, !pressed);
+    let this = world.actors_mut().get_mut(actor);
+    this.timer = TOGGLE_BLOCK_TIME;
+    this.set_active(true);
+}
+
+/// The touch of a toggled switch (`func_80800024_chswitch`): a beak barge toggles it unless
+/// it is blocked. The reply is 0 (the original's `void`).
+#[doc(alias = "func_80800024_chswitch")]
+fn toggle_on_attack<W: SwitchWorld>(world: &mut W, own: MarkerId, _other: Option<MarkerId>) -> i32 {
+    let actor = world.actor_of_marker(own);
+    if world.actors().get(actor).timer > 0.0 {
+        return 0;
+    }
+    if world.main_player_attack_on(Some(own)) == AttackKind::BEAK_BARGE {
+        toggle(world, actor);
+    }
+    0
+}
+
+/// The shot of a toggled switch (`func_808000B8_chswitch`): toggles it unless it is blocked.
+#[doc(alias = "func_808000B8_chswitch")]
+fn toggle_on_shot<W: SwitchWorld>(world: &mut W, own: MarkerId, _other: Option<MarkerId>) -> i32 {
+    let actor = world.actor_of_marker(own);
+    if world.actors().get(actor).timer <= 0.0 {
+        toggle(world, actor);
+    }
+    0
+}
+
+/// A player starts to press a switch that is up: the sound, the pressing animation, the player
+/// is the presser and held.
+fn start_pressing<W: SwitchWorld, S: Embeds<Switch> + Default>(
+    world: &mut W,
+    actor: ActorIndex,
+    presser: PlayerSlot,
+) {
+    world.play_sound_list(RELEASE_SOUND);
+    world.play_animation(actor, PRESSING);
+    part::<W, S>(world, actor).presser = presser;
+    world.set_input_frozen_of(presser, true);
+}
+
+/// The player a marker stands for.
+///
+/// # Panics
+///
+/// Without a marker (the original reads through NULL).
+fn player_of<W: ActorWorld>(world: &W, marker: Option<MarkerId>) -> PlayerSlot {
+    let marker = marker.expect("a switch is touched by a marker (the original reads through NULL)");
+    world.markers().get(marker).player()
+}
+
+/// The touch of a switch that a beak buster presses (`func_8080012C_chswitch`): if it is up, the
+/// toucher presses it and is held. The reply is 0.
+#[doc(alias = "func_8080012C_chswitch")]
+fn press_on_contact<W: SwitchWorld, S: Embeds<Switch> + Default>(
+    world: &mut W,
+    own: MarkerId,
+    other: Option<MarkerId>,
+) -> i32 {
+    let actor = world.actor_of_marker(own);
+    if world.main_player_attack_on(Some(own)) == AttackKind::BEAK_BUSTER
+        && kind_state(world, actor) == UP
+    {
+        let presser = player_of(world, other);
+        start_pressing::<W, S>(world, actor, presser);
+    }
+    0
+}
+
+/// The touch of a pounded switch (`func_808002B4_chswitch`): a touch attack presses it; it is
+/// not hit again and stays active. The reply is 0.
+#[doc(alias = "func_808002B4_chswitch")]
+fn pound_on_contact<W: SwitchWorld, S: Embeds<Switch> + Default>(
+    world: &mut W,
+    own: MarkerId,
+    other: Option<MarkerId>,
+) -> i32 {
+    let actor = world.actor_of_marker(own);
+    if world.main_player_touch_attack() == AttackKind::BEAK_BUSTER {
+        press_pounded::<W, S>(world, actor, player_of(world, other));
+    }
+    0
+}
+
+/// A pounded switch is pressed by a player: as [`start_pressing`], and the switch can not be
+/// touched again and is active.
+fn press_pounded<W: SwitchWorld, S: Embeds<Switch> + Default>(
+    world: &mut W,
+    actor: ActorIndex,
+    presser: PlayerSlot,
+) {
+    world.play_sound_list(RELEASE_SOUND);
+    world.play_animation(actor, PRESSING);
+    set_collidable(world, actor, false);
+    world.actors_mut().get_mut(actor).set_active(true);
+    part::<W, S>(world, actor).presser = presser;
+    world.set_input_frozen_of(presser, true);
+}
+
+/// Binds a flag to a pounded switch (`chswitch_entrypoint_3`): inactive, with its hold time; the
+/// switch is put on the floor. Whether the flag is set; the animation is the member's.
+#[doc(alias = "chswitch_entrypoint_3")]
+pub fn bind_pounded<W: SwitchWorld, S: Embeds<Switch> + Default>(
+    world: &mut W,
+    actor: ActorIndex,
+    flag: GameFlag,
+) -> bool {
+    let is_set = world.progress_flag(flag);
+    part::<W, S>(world, actor).flag = flag;
+    let this = world.actors_mut().get_mut(actor);
+    this.set_active(false);
+    this.target_yaw = POUNDED_HOLD_TIME;
+    world.align_to_floor(actor);
+    is_set
+}
+
+/// The update of a pounded switch (`chswitch_entrypoint_4`): once the pressing animation is over
+/// and the hold time is, the presser is freed, the flag set and the switch says it is down.
+#[doc(alias = "chswitch_entrypoint_4")]
+pub fn update_pounded<W: SwitchWorld, S: Embeds<Switch> + Default>(
+    world: &mut W,
+    actor: ActorIndex,
+) {
+    if kind_state(world, actor) != PRESSING || !world.is_stopped(actor) || is_pressed(world, actor)
+    {
+        return;
+    }
+    let mut hold = world.actors().get(actor).target_yaw;
+    let held = world.step_timer(&mut hold);
+    world.actors_mut().get_mut(actor).target_yaw = hold;
+    if !held {
+        return;
+    }
+    set_pressed(world, actor, true);
+    world.play_animation(actor, DOWN);
+    world.actors_mut().get_mut(actor).set_active(false);
+    let (presser, flag) = {
+        let switch = part::<W, S>(world, actor);
+        (switch.presser, switch.flag)
+    };
+    world.set_input_frozen_of(presser, false);
+    world.set_progress_flag(flag);
+    send_message(world, actor, messages::SWITCH_PRESSED, 0);
+}
+
+/// The message hook of a pounded switch (`chswitch_entrypoint_5`); the reply is 1 for the
+/// messages it answers, 0 for the others. A player standing on it presses it when it is up; the
+/// activation puts it down, or up, by its flag.
+#[doc(alias = "chswitch_entrypoint_5")]
+pub fn on_message_pounded<W: SwitchWorld, S: Embeds<Switch> + Default>(
+    world: &mut W,
+    actor: ActorIndex,
+    message: Message,
+    argument: i32,
+) -> i32 {
+    match message {
+        Message::RESOURCES_ACQUIRED => on_resources_acquired::<W, S>(world, actor),
+        Message::STOOD_ON_TALK => {
+            if kind_state(world, actor) != UP {
+                return 0;
+            }
+            press_pounded::<W, S>(world, actor, PlayerSlot(argument));
+            1
+        }
+        Message::ACTIVATED => {
+            let flag = part::<W, S>(world, actor).flag;
+            if world.progress_flag(flag) {
+                world.play_animation(actor, DOWN);
+                set_pressed(world, actor, true);
+                set_collidable(world, actor, false);
+            } else {
+                world.play_animation(actor, UP);
+            }
+            1
+        }
+        _ => 0,
+    }
+}
+
+/// The update of the switch that its flag releases (`chswitch_entrypoint_11`): the animations
+/// run on their own; the switch says it is down (7) when it has gone down, and when the reset
+/// flag is set it rises, clears the flag and says it is up (8).
+///
+/// # Panics
+///
+/// When the switch is down and has no reset flag (word 5 is -1): the original asks for flag -1,
+/// which lies outside the flags.
+#[doc(alias = "chswitch_entrypoint_11")]
+pub fn update_released_by_flag<W: SwitchWorld, S: Embeds<Switch> + Default>(
+    world: &mut W,
+    actor: ActorIndex,
+) {
+    match kind_state(world, actor) {
+        PRESSING if world.is_stopped(actor) => {
+            let (presser, flag) = {
+                let switch = part::<W, S>(world, actor);
+                (switch.presser, switch.flag)
+            };
+            world.set_progress_flag(flag);
+            world.play_animation(actor, DOWN);
+            world.set_input_frozen_of(presser, false);
+            send_message(world, actor, messages::SWITCH_PRESSED, 0);
+        }
+        DOWN => {
+            let reset = part::<W, S>(world, actor).reset_flag().expect(
+                "a released switch has a reset flag (the original reads outside the flags for -1)",
+            );
+            if world.progress_flag(reset) {
+                world.clear_progress_flag(reset);
+                world.play_sound_list(RELEASE_SOUND);
+                world.play_animation(actor, RISING);
+            }
+        }
+        RISING if world.is_stopped(actor) => {
+            let flag = part::<W, S>(world, actor).flag;
+            world.clear_progress_flag(flag);
+            world.play_animation(actor, UP);
+            send_message(world, actor, messages::SWITCH_RELEASED, 0);
+        }
+        _ => {}
+    }
+}
+
+/// Binds a flag and a reset flag to a switch (`chswitch_entrypoint_12`): the switch starts down
+/// if the flag is set and up if not; the reset flag is cleared. No kind of the game calls it.
+#[doc(alias = "chswitch_entrypoint_12")]
+pub fn bind_flag_with_reset<W: SwitchWorld, S: Embeds<Switch> + Default>(
+    world: &mut W,
+    actor: ActorIndex,
+    flag: GameFlag,
+    reset_flag: Option<GameFlag>,
+) {
+    let is_set = world.progress_flag(flag);
+    {
+        let switch = part::<W, S>(world, actor);
+        switch.set_reset_flag(reset_flag);
+        switch.flag = flag;
+    }
+    if let Some(reset) = reset_flag {
+        world.clear_progress_flag(reset);
+    }
+    world.play_animation(actor, if is_set { DOWN } else { UP });
+    world.align_to_floor(actor);
+}
+
+/// The update of a timed switch (`chswitch_entrypoint_13`): its pressed latch (an attack toggled
+/// it) takes it down and up; it stays active for the blocked time. The switch says 7 or 8 when
+/// the animation of the way down or up is over.
+#[doc(alias = "chswitch_entrypoint_13")]
+pub fn update_timed<W: SwitchWorld, S: Embeds<Switch> + Default>(world: &mut W, actor: ActorIndex) {
+    let delta = world.frame_delta();
+    match kind_state(world, actor) {
+        UP => {
+            if is_pressed(world, actor) {
+                world.play_sound_list(RELEASE_SOUND);
+                world.play_animation(actor, PRESSING);
+            }
+            run_down_timer(world, actor, delta);
+        }
+        PRESSING => {
+            if world.has_passed(actor, TIMED_DOWN_TIME) {
+                world.play_animation(actor, DOWN);
+                world.set_animation_timer(actor, TIMED_DOWN_TIME);
+                let main = world.main_player();
+                if !world.is_busy(main) {
+                    let flag = part::<W, S>(world, actor).flag;
+                    world.set_progress_flag(flag);
+                    send_message(world, actor, messages::SWITCH_PRESSED, 0);
+                }
+            }
+        }
+        DOWN => {
+            if !is_pressed(world, actor) {
+                world.play_sound_list(RELEASE_SOUND);
+                world.play_animation(actor, RISING);
+            }
+            run_down_timer(world, actor, delta);
+        }
+        RISING if world.is_stopped(actor) => {
+            let flag = part::<W, S>(world, actor).flag;
+            world.clear_progress_flag(flag);
+            world.play_animation(actor, UP);
+            send_message(world, actor, messages::SWITCH_RELEASED, 0);
+        }
+        _ => {}
+    }
+}
+
+/// The blocked time of a timed switch runs down; at its end the switch is inactive.
+fn run_down_timer<W: SwitchWorld>(world: &mut W, actor: ActorIndex, delta: f32) {
+    let this = world.actors_mut().get_mut(actor);
+    if this.timer <= 0.0 {
+        this.set_active(false);
+    } else {
+        this.timer -= delta;
+    }
+}
+
+/// Binds a flag to a timed switch (`chswitch_entrypoint_14`): down (pressed) if the flag is set,
+/// up if not, and inactive. Whether the flag is set.
+#[doc(alias = "chswitch_entrypoint_14")]
+pub fn bind_timed<W: SwitchWorld, S: Embeds<Switch> + Default>(
+    world: &mut W,
+    actor: ActorIndex,
+    flag: GameFlag,
+) -> bool {
+    let is_set = world.progress_flag(flag);
+    part::<W, S>(world, actor).flag = flag;
+    if is_set {
+        world.play_animation(actor, DOWN);
+        world.set_animation_timer(actor, TIMED_DOWN_TIME);
+    } else {
+        world.play_animation(actor, UP);
+    }
+    set_pressed(world, actor, is_set);
+    world.actors_mut().get_mut(actor).set_active(false);
+    is_set
 }
 
 /// A camera shot that starts when a switch is pressed: the node and the pod's flags.

@@ -14977,10 +14977,10 @@ summary = "The generic switch library (chswitch): a family of reusable switch be
 confidence = "high"
 evidence = "Called from ~40 TUs across all worlds (ch/burgerstand, cablecar, factory/*, lava/*, mine/*, dino/switches, drawbridgeswites, perspexboxswit, witchy/shockpadswitch, ...), mostly entrypoints 7/8/9/10. Uses func_8008FCC8/func_8008FCF4 (player API: contact kind), func_800F7F98 (lock player), func_800DA298/func_800DA524/func_800DA544 (game flags), func_8010108C (send message 7 to the linked actor), gcaudiolist (switch sounds), _plsu_entrypoint_0/1 (split-up character checks)."
 merge_with = []
-rust_notes = "bt_game::interactables::switch (K0c): 7 of 21 functions ported: the library's update, bind_flag, set_pressers, deactivate_when_pressed, on_message (chswitch_entrypoint_6..10), on_activated (func_80800694_chswitch), on_resources_acquired (func_8080093C_chswitch), through the narrow `SwitchServices` trait; plus `Switch`, `LinkedSwitch`, `bind_linked`, `on_message_linked` and messages::{SWITCH_PRESSED, SWITCH_RELEASED} (no original). The other 14 stay with 5a-2 U1. Oracle: switch.toml (4000 cases per entry) and the real update loop slab_loop.toml."
+rust_notes = "bt_game::interactables::switch (K0c and 5a-2 U1): all 21 functions ported. K0c: update, bind_flag, set_pressers, deactivate_when_pressed, on_message (chswitch_entrypoint_6..10), on_activated (func_80800694_chswitch), on_resources_acquired (func_8080093C_chswitch). 5a-2 U1: the three tables of collision handlers as functions toggle_handlers, pound_handlers, press_handlers (chswitch_entrypoint_0..2, places bt_game_content::handlers::SWITCH_TOGGLE/POUND/PRESS) with their four contact hooks (func_80800024, func_808000B8, func_8080012C, func_808002B4), the pounded switch (chswitch_entrypoint_3..5), the switch released by a second flag (chswitch_entrypoint_11, _12) and the timed switch (chswitch_entrypoint_13, _14). Oracle specs switch.toml (14 entries) and switch_handlers.toml (7 entries); services trait SwitchServices (33 methods)."
 asm_only = []
 open_questions = ""
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

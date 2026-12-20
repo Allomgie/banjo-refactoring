@@ -7,6 +7,7 @@
 pub mod actor_ids;
 pub mod actors;
 pub mod collectibles;
+pub mod handlers;
 pub mod interactables;
 pub mod kind;
 pub mod state;

@@ -1,0 +1,152 @@
+# Harness specification for the switch library's tables of collision handlers and their four contact hooks (docs/VERIFICATION.md section 4;
+# wave 5, unit 5a-2 U1): chswitch_entrypoint_0 to _2 (the getters of D_80800DB0, D_80800DC4 and D_80800DD8) and func_80800024, func_808000B8,
+# func_8080012C and func_808002B4 (the touch of the tables). A table is checked by the slots that hold a hook; the hooks take the own marker and the
+# other marker, and the actor is the object that the stub of func_80106790 hands out (the actor of a marker, a service of the port).
+# The original's kit functions that only touch the actor (func_80103110, func_8010A570) run for real; every other callee is a stub whose
+# calls (callee, arguments, order) are compared. The main player's attack (func_8008FCC8, func_8008FCF4) and the players' slots are drawn by the test.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::switch"
+tu = "overlays/ch/swit.c"
+overlays = ["chswitch"]
+verification = "snapshot"
+callees = "function"
+cases = 4000
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x4, type = "u32", name = "pose", special = [0, 1, 305419896] },
+  { offset = 0x14, type = "u16", name = "model", special = [0, 1, 0x7FFF, 0xFFFF] },
+  { offset = 0x1A, type = "u16", name = "slot", special = [0, 0x20, 0x40, 0xE0, 0xFFE0, 1, 0x21] },
+  { offset = 0x24, type = "u32", name = "packed_high", special = [0, 1, 0x9B400000] },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x200, 0xFFFFFDFF, 0xFFFFFFFF] },
+]
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x28, type = "i32", name = "presser", range = [-1.0, 7.0], special = [-1, 0, 1, 7] },
+  { offset = 0x2C, type = "u32", name = "word5", special = [0, 1, 2, 0x200, 0x400, 0x201, 0x601, 0xFFFFFFFF] },
+  { offset = 0x30, type = "u32", name = "deactivates", range = [0.0, 1.0] },
+  { offset = 0x34, type = "u32", name = "flag", range = [0.0, 2500.0], special = [0, 1, 0x9D4, 0x38F, 0xFFFF] },
+  { offset = 0x50, type = "u32", name = "presser_transformation", range = [0.0, 24.0], special = [0, 1, 0xA, 0x12] },
+  { offset = 0x54, type = "f32", name = "hold_timer", range = [-0.2, 0.6], special = [0.0, 0.375, 0.0001, 1e-30, -0.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-0.2, 0.4], special = [0.0, 0.15, 0.0001, 0.016666668, 1e-30, -0.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x100000, 0x20000, 0x120000, 0xFFFFFFFF, 0xFFEFFFFF] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 1, 0x1FF, 0x100, 0xFFFFFE00, 0xFFFFFFFF] },
+  { offset = 0x70, type = "u32", name = "territory", range = [0.0, 6143.0], special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [268435456.0, 536870911.0] },
+  { offset = 0x78, type = "u32", name = "presentation" },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 16384, 0xFFFFBFFF, 0xFFFFFFFF] },
+]
+
+# D_8012C764: the retraces of the last frame; D_8012C760: the frame time (func_800D9078 and func_800D90A4 read them).
+[[state]]
+name = "vi_frames"
+global = "D_8012C764"
+type = "i32"
+range = [0.0, 4.0]
+special = [0, 1, 2, 3, 4]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.15, 0.375]
+
+# ---- functions ----
+
+[[function]]
+original = "chswitch_entrypoint_0"
+rust = "toggle_handlers"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = []
+returns = "ptr"
+notes = "The toggle table: touch, shot and hit hooks (checked by the occupied slots)."
+
+[[function]]
+original = "chswitch_entrypoint_1"
+rust = "pound_handlers"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = []
+returns = "ptr"
+notes = "The pound table: the touch hook."
+
+[[function]]
+original = "chswitch_entrypoint_2"
+rust = "press_handlers"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = []
+returns = "ptr"
+notes = "The press table: the touch hook."
+
+[[function]]
+original = "func_80800024_chswitch"
+rust = "toggle_on_attack"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["func_80103110"]
+stubs = [
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = { type = "Actor*" } },
+  { callee = "func_8008FCC8", args = ["ptr"], returns = "i32", value = "random", per_call = 4 },
+]
+inputs = [
+  { name = "own", type = "Marker*" },
+  { name = "other", type = "Marker*" },
+]
+notes = "A beak barge toggles the switch unless it is blocked."
+
+[[function]]
+original = "func_808000B8_chswitch"
+rust = "toggle_on_shot"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["func_80103110"]
+stubs = [
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = { type = "Actor*" } },
+]
+inputs = [
+  { name = "own", type = "Marker*" },
+  { name = "other", type = "Marker*" },
+]
+notes = "A shot toggles the switch unless it is blocked."
+
+[[function]]
+original = "func_8080012C_chswitch"
+rust = "press_on_contact"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["func_80103110"]
+stubs = [
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = { type = "Actor*" } },
+  { callee = "func_8008FCC8", args = ["ptr"], returns = "i32", value = "random", per_call = 4 },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_800F7F98", args = ["i32", "i32"] },
+]
+inputs = [
+  { name = "own", type = "Marker*" },
+  { name = "other", type = "Marker*" },
+]
+notes = "A beak buster presses a switch that is up; the toucher is the presser."
+
+[[function]]
+original = "func_808002B4_chswitch"
+rust = "pound_on_contact"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["func_80103110", "func_8010A570", "func_8010A5B0", "func_8010A610"]
+stubs = [
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = { type = "Actor*" } },
+  { callee = "func_8008FCF4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_800F7F98", args = ["i32", "i32"] },
+]
+inputs = [
+  { name = "own", type = "Marker*" },
+  { name = "other", type = "Marker*" },
+]
+notes = "A touch attack presses a pounded switch."

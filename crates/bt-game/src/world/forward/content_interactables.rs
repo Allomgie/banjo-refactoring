@@ -758,8 +758,10 @@ mod switch_services {
     use bt_game_core::actors::framework::ActorWorld;
     use bt_game_core::actors::framework::Message;
     use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::handlers::HitMatch;
     use bt_game_core::actors::framework::kind::ActorId;
     use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::player::AttackKind;
     use bt_game_core::actors::player::PlayerSlot;
     use bt_game_core::actors::player::TransformationId;
     use bt_game_core::actors::player::TransformationMask;
@@ -852,6 +854,30 @@ mod switch_services {
             flags: PodFlags,
         ) -> bool {
             not_ported!("_capod_entrypoint_13", "content_interactables")
+        }
+        fn actor_of_marker(&mut self, marker: MarkerId) -> ActorIndex {
+            not_ported!("func 80106790", "content_interactables")
+        }
+        fn main_player_attack_on(&mut self, target: Option<MarkerId>) -> AttackKind {
+            not_ported!("func 8008FCC8", "content_interactables")
+        }
+        fn main_player_touch_attack(&mut self) -> AttackKind {
+            not_ported!("func 8008FCF4", "content_interactables")
+        }
+        fn has_passed(&mut self, actor: ActorIndex, time: f32) -> bool {
+            not_ported!("func 80101E14", "content_interactables")
+        }
+        fn set_animation_timer(&mut self, actor: ActorIndex, time: f32) {
+            not_ported!("func 80101EE4", "content_interactables")
+        }
+        fn is_busy(&mut self, player: PlayerSlot) -> bool {
+            not_ported!("func 800F6CC8", "content_interactables")
+        }
+        fn frame_delta(&mut self) -> f32 {
+            not_ported!("func 800D8FF8", "content_interactables")
+        }
+        fn apply_hit(&mut self, victim: MarkerId, attacker: Option<MarkerId>, hit: HitMatch) {
+            not_ported!("func 80108F08", "content_interactables")
         }
     }
 }
