@@ -5,6 +5,8 @@
 //! `docs/TU_MAP_OVERLAYS.md`.
 
 pub mod breakables;
+pub mod bubble_elevator;
+pub mod cannon;
 pub mod cave_of_horrors_doors;
 pub mod code_chamber_door;
 pub mod cracked_arch_wall;
@@ -13,6 +15,7 @@ pub mod exploding_chain_links;
 pub mod fire_torch;
 pub mod loggo_breakable;
 pub mod mumbo_skull;
+pub mod onion_platform;
 pub mod poster;
 pub mod roof_breakables;
 pub mod slab_door;
@@ -37,7 +40,10 @@ pub(crate) const fn kind_data(overlay: u16, symbol_address: u32) -> KindDataRef 
 const OVERLAY_BASE: u32 = 0x8080_0000;
 
 use breakables::{BreakablesWorld, breakables_kinds};
+use bubble_elevator::{BubbleElevatorBounds, bubble_elevator_kinds};
+use cannon::{CannonBounds, cannon_kinds};
 use fire_torch::{FireTorchBounds, fire_torch_kinds};
+use onion_platform::{OnionPlatformBounds, onion_platform_kinds};
 
 use crate::actor_ids::SLAB_DOOR;
 use slab_door::{SlabDoorWorld, slab_door_entry};
@@ -45,9 +51,26 @@ use slab_door::{SlabDoorWorld, slab_door_entry};
 /// What the interactables reach, all kinds together: the union of the kinds'
 /// bundles (T27). `bt_game`'s world satisfies it; an adapter implements the
 /// traits of one kind's bundle.
-pub trait InteractablesWorld: BreakablesWorld + FireTorchBounds + SlabDoorWorld {}
+pub trait InteractablesWorld:
+    BreakablesWorld
+    + BubbleElevatorBounds
+    + CannonBounds
+    + FireTorchBounds
+    + OnionPlatformBounds
+    + SlabDoorWorld
+{
+}
 
-impl<W: BreakablesWorld + FireTorchBounds + SlabDoorWorld> InteractablesWorld for W {}
+impl<
+    W: BreakablesWorld
+        + BubbleElevatorBounds
+        + CannonBounds
+        + FireTorchBounds
+        + OnionPlatformBounds
+        + SlabDoorWorld,
+> InteractablesWorld for W
+{
+}
 
 /// The kinds of the family, each with the actor id it is registered under
 /// (the rows of the original's table of getters, `ge/markersDll.c`).
@@ -58,5 +81,8 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(breakables_kinds::<W>());
     kinds.push((SLAB_DOOR, slab_door_entry::<W>()));
     kinds.extend(fire_torch_kinds::<W>());
+    kinds.extend(bubble_elevator_kinds::<W>());
+    kinds.extend(cannon_kinds::<W>());
+    kinds.extend(onion_platform_kinds::<W>());
     kinds
 }

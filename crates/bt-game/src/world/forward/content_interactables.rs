@@ -195,6 +195,336 @@ mod break_services {
     }
 }
 
+mod bubble_elevator_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_core::time::FrameTime;
+    use bt_game_content::interactables::bubble_elevator::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::props::node::NodePropRef;
+    use bt_game_core::actors::player::InterruptId;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::actors::player::TransformationMask;
+    use bt_game_core::subsystems::camera::pod::PodFlags;
+    use bt_game_core::subsystems::cheats::Cheat;
+    use bt_game_core::subsystems::physics::deflect::KeepOutMask;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_game_core::subsystems::progress::world_unlocks::WorldIndex;
+    use bt_game_core::world::manager::MapId;
+    use bt_render::gfx::display_list::DisplayList;
+    impl bt_game_content::interactables::bubble_elevator::BubbleElevatorServices
+        for crate::world::World
+    {
+        fn frame_time(&mut self) -> FrameTime {
+            not_ported!("func 800D8FF8,func 800D9004", "content_interactables")
+        }
+        fn flag_is_set(&mut self, flag: GameFlag) -> bool {
+            not_ported!("func 800DA298", "content_interactables")
+        }
+        fn set_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA544", "content_interactables")
+        }
+        fn clear_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA524", "content_interactables")
+        }
+        fn current_map(&mut self) -> MapId {
+            not_ported!("func 800EA05C", "content_interactables")
+        }
+        fn entrance_may_open(&mut self, world: WorldIndex) -> bool {
+            not_ported!("_sujiggy_entrypoint_20", "content_interactables")
+        }
+        fn cheat_active(&mut self, cheat: Cheat) -> bool {
+            not_ported!("func 800D3E40", "content_interactables")
+        }
+        fn cutscene_runs(&mut self, cutscene: i32) -> bool {
+            not_ported!("_glcutDll_entrypoint_19", "content_interactables")
+        }
+        fn first_prop_with_id_near_actor(
+            &mut self,
+            id: i32,
+            actor: ActorIndex,
+        ) -> Option<NodePropRef> {
+            not_ported!("_gccubesearch_entrypoint_0", "content_interactables")
+        }
+        fn prop_position(&mut self, prop: NodePropRef) -> Vec3 {
+            not_ported!("_gspropctrl_entrypoint_11", "content_interactables")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_interactables")
+        }
+        fn player_position(&mut self, player: PlayerSlot) -> Vec3 {
+            not_ported!("func 800F5A00", "content_interactables")
+        }
+        fn place_player(&mut self, player: PlayerSlot, position: &Vec3) {
+            not_ported!("func 800F8294", "content_interactables")
+        }
+        fn set_player_rotation(&mut self, player: PlayerSlot, rotation: &Vec3) {
+            not_ported!("func 800F832C", "content_interactables")
+        }
+        fn send_interrupt(&mut self, player: PlayerSlot, interrupt: InterruptId) {
+            not_ported!("func 800F7B9C", "content_interactables")
+        }
+        fn set_egg_block(&mut self, player: PlayerSlot, allowed: i32) {
+            not_ported!("func 800F80E4", "content_interactables")
+        }
+        fn fire_to(&mut self, player: PlayerSlot, target: &Vec3, speed: f32, gravity: f32) -> bool {
+            not_ported!("func 800F78EC", "content_interactables")
+        }
+        fn has_transformation_in(&mut self, player: PlayerSlot, forms: TransformationMask) -> bool {
+            not_ported!("func 800F64A4", "content_interactables")
+        }
+        fn player_in_territory(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 8010C500", "content_interactables")
+        }
+        fn keep_out_of_sphere(
+            &mut self,
+            centre: &Vec3,
+            y_offset: f32,
+            radius: f32,
+            mask: KeepOutMask,
+        ) -> KeepOutMask {
+            not_ported!("_sudeflect_entrypoint_0", "content_interactables")
+        }
+        fn start_dialog(
+            &mut self,
+            owner: Option<MarkerId>,
+            dialog: u32,
+            options: u32,
+            camera_target: &Vec3,
+            argument: i16,
+        ) -> u32 {
+            not_ported!("_subaddiedialog_entrypoint_11", "content_interactables")
+        }
+        fn enter_node_camera(
+            &mut self,
+            track: Option<MarkerId>,
+            target: Option<MarkerId>,
+            node: i32,
+            flags: PodFlags,
+        ) -> bool {
+            not_ported!("_capod_entrypoint_13", "content_interactables")
+        }
+        fn min_retraces(&mut self) -> i32 {
+            not_ported!("func 80015184", "content_interactables")
+        }
+        fn set_min_retraces(&mut self, retraces: i32) {
+            not_ported!("func 80015178", "content_interactables")
+        }
+        fn start_music_if_free(&mut self, track: i32) {
+            not_ported!("func 800FC6B0", "content_interactables")
+        }
+        fn stop_music(&mut self, track: i32) {
+            not_ported!("func 800FC74C", "content_interactables")
+        }
+        fn play_packed_sound(&mut self, packed: u32) {
+            not_ported!("func 800C3F48", "content_interactables")
+        }
+        fn update_loop_sound(&mut self, actor: ActorIndex, position: &Vec3) {
+            not_ported!("_subaddieaudioloop_entrypoint_4", "content_interactables")
+        }
+        fn set_loop_pitch(&mut self, actor: ActorIndex, pitch: f32) {
+            not_ported!("_subaddieaudioloop_entrypoint_0", "content_interactables")
+        }
+        fn stop_loop_sound(&mut self, actor: ActorIndex) {
+            not_ported!("_subaddieaudioloop_entrypoint_2", "content_interactables")
+        }
+        fn warp_to(&mut self, map: MapId, entrance: i32) {
+            not_ported!("_gcgoto_entrypoint_1", "content_interactables")
+        }
+        fn reset_activity_radius(&mut self, actor: ActorIndex, everywhere: bool) {
+            not_ported!("_subaddieDll_entrypoint_4", "content_interactables")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_interactables")
+        }
+        fn view_position(&mut self) -> Vec3 {
+            not_ported!("func 800E3980", "content_interactables")
+        }
+        fn draw_bubble(
+            &mut self,
+            list: &mut DisplayList,
+            position: &Vec3,
+            scale_xy: [f32; 2],
+            scale: f32,
+            distance: f32,
+        ) -> bool {
+            not_ported!("_chbubble_entrypoint_0", "content_interactables")
+        }
+    }
+}
+
+mod cannon_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_core::time::FrameTime;
+    use bt_game_content::interactables::cannon::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::props::node::NodePropRef;
+    use bt_game_core::actors::player::ControlMask;
+    use bt_game_core::actors::player::InterruptId;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::subsystems::camera::CameraRef;
+    use bt_game_core::subsystems::camera::pod::PodCameraKind;
+    use bt_game_core::subsystems::camera::pod::PodFlags;
+    use bt_game_core::subsystems::camera::pod::PodOwner;
+    use bt_game_core::subsystems::physics::deflect::KeepOutMask;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_game_core::world::spatial::SurfaceFlags;
+    use bt_game_core::world::spatial::TriangleHit;
+    use bt_render::gfx::display_list::DisplayList;
+    use bt_render::particles::manager::EmitterId;
+    impl bt_game_content::interactables::cannon::CannonServices for crate::world::World {
+        fn frame_time(&mut self) -> FrameTime {
+            not_ported!("func 800D8FF8,func 800D9004", "content_interactables")
+        }
+        fn next_unit(&mut self) -> f32 {
+            not_ported!("func 800DC0C0", "content_interactables")
+        }
+        fn map_segment_hit(
+            &mut self,
+            from: &Vec3,
+            to: &mut Vec3,
+            normal: &mut Vec3,
+            skip: SurfaceFlags,
+        ) -> Option<TriangleHit> {
+            not_ported!("func 800BEF00", "content_interactables")
+        }
+        fn flag_is_set(&mut self, flag: GameFlag) -> bool {
+            not_ported!("func 800DA298", "content_interactables")
+        }
+        fn set_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA544", "content_interactables")
+        }
+        fn player_in_territory(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 8010C500", "content_interactables")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_interactables")
+        }
+        fn in_state_traits_400000(&mut self, player: PlayerSlot) -> bool {
+            not_ported!("func 800F64DC", "content_interactables")
+        }
+        fn player_position(&mut self, player: PlayerSlot) -> Vec3 {
+            not_ported!("func 800F5A00", "content_interactables")
+        }
+        fn player_start_position(&mut self, actor: ActorIndex, player: PlayerSlot) -> Vec3 {
+            not_ported!("func 800F5A00", "content_interactables")
+        }
+        fn slot_emitter(&mut self, slot: usize) -> EmitterId {
+            not_ported!("func 800B5BE4", "content_interactables")
+        }
+        fn run_smoke_script(&mut self, emitter: EmitterId, position: &Vec3) {
+            not_ported!("func 800BABB8", "content_interactables")
+        }
+        fn props_with_id(&mut self, id: i32, max: i32) -> Vec<NodePropRef> {
+            not_ported!("_gccubesearch_entrypoint_9", "content_interactables")
+        }
+        fn prop_radius(&mut self, prop: NodePropRef) -> u32 {
+            not_ported!("_gspropctrl_entrypoint_8", "content_interactables")
+        }
+        fn prop_position(&mut self, prop: NodePropRef) -> Vec3 {
+            not_ported!("_gspropctrl_entrypoint_11", "content_interactables")
+        }
+        fn assign_territory_here(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("_subaddieDll_entrypoint_1", "content_interactables")
+        }
+        fn mark_marker_for_deletion(&mut self, marker: MarkerId) {
+            not_ported!("func 800FFA88", "content_interactables")
+        }
+        fn mark_for_deletion(&mut self, actor: ActorIndex) {
+            not_ported!("func 800FFAB0", "content_interactables")
+        }
+        fn keep_out_of_sphere(
+            &mut self,
+            centre: &Vec3,
+            y_offset: f32,
+            radius: f32,
+            mask: KeepOutMask,
+        ) -> KeepOutMask {
+            not_ported!("_sudeflect_entrypoint_0", "content_interactables")
+        }
+        fn animation_has_passed(&mut self, actor: ActorIndex, time: f32) -> bool {
+            not_ported!("func 80101E14", "content_interactables")
+        }
+        fn animation_timer(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80101F24", "content_interactables")
+        }
+        fn animation_is_stopped(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80101DDC", "content_interactables")
+        }
+        fn play_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80102424", "content_interactables")
+        }
+        fn play_packed_sound(&mut self, packed: u32) {
+            not_ported!("func 800C3F48", "content_interactables")
+        }
+        fn push_control_mask(&mut self, player: PlayerSlot, mask: ControlMask) {
+            not_ported!("func 800F4CEC", "content_interactables")
+        }
+        fn pop_control_mask(&mut self, player: PlayerSlot) {
+            not_ported!("func 800F4CC0", "content_interactables")
+        }
+        fn place_player(&mut self, player: PlayerSlot, position: &Vec3) {
+            not_ported!("func 800F8294", "content_interactables")
+        }
+        fn send_interrupt(&mut self, player: PlayerSlot, interrupt: InterruptId) {
+            not_ported!("func 800F7B9C", "content_interactables")
+        }
+        fn player_is_stable(&mut self, player: PlayerSlot) -> bool {
+            not_ported!("func 800F6C5C", "content_interactables")
+        }
+        fn set_input_frozen(&mut self, player: PlayerSlot, frozen: bool) {
+            not_ported!("func 800F7F98", "content_interactables")
+        }
+        fn fire_to(&mut self, player: PlayerSlot, target: &Vec3, speed: f32, gravity: f32) -> bool {
+            not_ported!("func 800F78EC", "content_interactables")
+        }
+        fn first_actor_of_id(&mut self, id: i32) -> Option<ActorIndex> {
+            not_ported!("_subaddiefind_entrypoint_2", "content_interactables")
+        }
+        fn reset_activity_radius(&mut self, actor: ActorIndex, everywhere: bool) {
+            not_ported!("_subaddieDll_entrypoint_4", "content_interactables")
+        }
+        fn fetch_data_block(&mut self, actor: ActorIndex, slot: usize) {
+            not_ported!("func 80100094", "content_interactables")
+        }
+        fn player_camera(&mut self, player: PlayerSlot) -> Option<CameraRef> {
+            not_ported!("func 800F5EF8", "content_interactables")
+        }
+        fn camera_pose(&mut self, camera: CameraRef) -> (Vec3, Vec3) {
+            not_ported!("func 8010FFB0", "content_interactables")
+        }
+        fn enter_pod(&mut self, marker: MarkerId, owner: PodOwner, flags: PodFlags) -> bool {
+            not_ported!("_capod_entrypoint_2", "content_interactables")
+        }
+        fn set_pod_camera_kind(&mut self, kind: PodCameraKind) {
+            not_ported!("_capod_entrypoint_8", "content_interactables")
+        }
+        fn set_pod_pose(&mut self, eye: &Vec3, target: &Vec3) {
+            not_ported!("_capod_entrypoint_1", "content_interactables")
+        }
+        fn leave_pod(&mut self, keep_view: bool) -> i32 {
+            not_ported!("_capod_entrypoint_3", "content_interactables")
+        }
+        fn min_retraces(&mut self) -> i32 {
+            not_ported!("func 80015184", "content_interactables")
+        }
+        fn set_min_retraces(&mut self, retraces: i32) {
+            not_ported!("func 80015178", "content_interactables")
+        }
+        fn player_standing_on(&mut self, marker: MarkerId) -> PlayerSlot {
+            not_ported!("_plsu_entrypoint_3", "content_interactables")
+        }
+        fn standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_interactables")
+        }
+    }
+}
+
 mod fire_torch_services {
     #![allow(unused_imports, unused_variables)]
     use bt_audio::sfx::SourceId;
@@ -304,6 +634,118 @@ mod fire_torch_services {
         }
         fn start_glow_fade(&mut self, controller: MapEffectIndex, level: f32, seconds: f32) {
             not_ported!("func 800EDDDC", "content_interactables")
+        }
+    }
+}
+
+mod onion_platform_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_core::time::FrameTime;
+    use bt_game_content::interactables::onion_platform::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::player::MovementClass;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::actors::player::state_machine::HitSource;
+    use bt_game_core::subsystems::paths::PathId;
+    use bt_game_core::world::spatial::SurfaceFlags;
+    use bt_game_core::world::spatial::TriangleHit;
+    use bt_render::gfx::display_list::DisplayList;
+    use bt_render::occlusion::Visibility;
+    impl bt_game_content::interactables::onion_platform::OnionPlatformServices for crate::world::World {
+        fn frame_time(&mut self) -> FrameTime {
+            not_ported!("func 800D8FF8,func 800D9004", "content_interactables")
+        }
+        fn next_unit(&mut self) -> f32 {
+            not_ported!("func 800DC0C0", "content_interactables")
+        }
+        fn map_segment_hit(
+            &mut self,
+            from: &Vec3,
+            to: &mut Vec3,
+            normal: &mut Vec3,
+            skip: SurfaceFlags,
+        ) -> Option<TriangleHit> {
+            not_ported!("func 800BEF00", "content_interactables")
+        }
+        fn probe_visibility_on_current_view(&mut self, handle: u8) -> Visibility {
+            not_ported!("func 800E88E4", "content_interactables")
+        }
+        fn has_path(&mut self, actor: ActorIndex, delete_if_not: bool) -> bool {
+            not_ported!("func 8010568C", "content_interactables")
+        }
+        fn release_path_follower(&mut self, actor: ActorIndex) {
+            not_ported!("func 80105634", "content_interactables")
+        }
+        fn find_path_at_point(&mut self, position: &Vec3) -> PathId {
+            not_ported!("_glsplinefind_entrypoint_3", "content_interactables")
+        }
+        fn path_position(&mut self, path: PathId, t: f32) -> Vec3 {
+            not_ported!("func 800C7A68,func 800D7520", "content_interactables")
+        }
+        fn place_on_path(&mut self, actor: ActorIndex, path: PathId, t: f32) -> Vec3 {
+            not_ported!("func 800C7A68,func 800D7520", "content_interactables")
+        }
+        fn set_path_start(&mut self, path: PathId, position: &Vec3) {
+            not_ported!("func 800D8648", "content_interactables")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_interactables")
+        }
+        fn set_animation_timer(&mut self, actor: ActorIndex, timer: f32) {
+            not_ported!("func 80101EE4", "content_interactables")
+        }
+        fn player_standing_on(&mut self, marker: MarkerId) -> PlayerSlot {
+            not_ported!("_plsu_entrypoint_3", "content_interactables")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_interactables")
+        }
+        fn movement_class(&mut self, player: PlayerSlot) -> MovementClass {
+            not_ported!("func 800F5C94", "content_interactables")
+        }
+        fn hit(&mut self, player: PlayerSlot, kind: i32, from: HitSource<'_>) -> bool {
+            not_ported!("func 800F79DC", "content_interactables")
+        }
+        fn player_position(&mut self, player: PlayerSlot) -> Vec3 {
+            not_ported!("func 800F5A00", "content_interactables")
+        }
+        fn player_rotation(&mut self, player: PlayerSlot) -> Vec3 {
+            not_ported!("func 800F5B38", "content_interactables")
+        }
+        fn set_player_rotation(&mut self, player: PlayerSlot, rotation: &Vec3) {
+            not_ported!("func 800F832C", "content_interactables")
+        }
+        fn move_player_to(&mut self, player: PlayerSlot, target: &Vec3) {
+            not_ported!("func 800F8418", "content_interactables")
+        }
+        fn min_retraces(&mut self) -> i32 {
+            not_ported!("func 80015184", "content_interactables")
+        }
+        fn set_min_retraces(&mut self, retraces: i32) {
+            not_ported!("func 80015178", "content_interactables")
+        }
+        fn set_render_mode(&mut self, mode: i32) {
+            not_ported!("func 800DF830", "content_interactables")
+        }
+        fn model_asset(&mut self, id: u16) -> u32 {
+            not_ported!("func 800D674C", "content_interactables")
+        }
+        fn draw_model_at(
+            &mut self,
+            list: &mut DisplayList,
+            position: &Vec3,
+            rotation: &Vec3,
+            scale: f32,
+            extra: i32,
+            asset: u32,
+        ) {
+            not_ported!("func 800DE498", "content_interactables")
+        }
+        fn standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_interactables")
         }
     }
 }

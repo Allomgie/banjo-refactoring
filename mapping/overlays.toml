@@ -4997,11 +4997,11 @@ summary = "Cloud Cuckooland bean seeds and their planting spots. Kind 1 (entrypo
 confidence = "high"
 evidence = "gameflags.h: FLAG_33E_STATE_CCL_SEED_COLLECTED next to 0x33D (base of the per-seed flags (marker>>7)+0x33D). Item 0x50 via func_800D1844 (add) and func_800D1A04 (has) in 1EAAD80. Plant check: player flag 0x201 and form tests (func_800F64A4, func_800F6720, func_800F66F0). Overlay neighbours are the 'fantasy' (= Cloud Cuckooland) overlays (chfantasydrillfield, chpotogoldgame, chrainbow)."
 merge_with = []
-rust_notes = "Two actor kinds -> two Rust types. The per-index flag arithmetic (0x33D+n, 0x323+n, 0x325+n) becomes typed flag ranges."
+rust_notes = "5a-5 pickup_kinds (494) ported the pickup part, 4 of 10 functions: bt_game::collectibles::bean_seed; the other 6 are 5a-4 U5 beanstalk_patch's."
 asm_only = []
 open_questions = "The condition 'local_0 >= 51 || local_0 < 53' in func_80800A0C is always true (a decomp or original bug)."
 asm_review_note = "func_808003D8 is the planting spot's state machine (item exchange with prop 0x481, 6 s growth with sound, grown beanstalk offers a climb pole via func_80098730 climbSet)."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -5140,10 +5140,10 @@ summary = "Big Top ticket collectible of Witchyworld. It slowly sinks/bobs, and 
 confidence = "high"
 evidence = "Message 0x3E: _sudialog_entrypoint_0(0x19F, 4), func_800D0BD4(index, 8) (collectible registry category 8 = 4 entries, matching the four Big Top tickets), func_800D1844(0x4D) (inventory), func_800FC6B0(0x73) jingle, _fxsparkle_entrypoint_1. The header ch/bigtopticket.h includes the collectible registry, inventory and music headers."
 merge_with = []
-rust_notes = "A plain collectible kind: data (item, registry category, jingle, dialog) plus the shared pickup behaviour."
+rust_notes = "bt_game::collectibles::big_top_ticket: all 5 functions (5a-5 pickup_kinds, 494)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -5843,10 +5843,10 @@ summary = "The bubble elevator between Isle o' Hags' Wasteland and Cloud Cuckool
 confidence = "high"
 evidence = "Map checks MAP_136_CCL_CLOUD_CUCKOOLAND / MAP_15A_IOH_WASTELAND; flags FLAG_399_PROGRESS_OPENED_WORLD_CCL, FLAG2_6CA_USING_BUBBLEELEVATOR, FLAG2_6EA_BUBBLE_AS_BK_WARNING, FLAG_504_PROGRESS_CANARY_MARY_IN_CCL; _sujiggy_entrypoint_20(7), cheat func_800D3E40(0xB); func_80015178/func_80015184 (core1 VI retrace count, §4.8); _gcgoto_entrypoint_1; _chbubble_entrypoint_0 for drawing; _capod_entrypoint_13."
 merge_with = ["overlays/ch/bubble.c"]
-rust_notes = "States 1..9 -> enum; the per-map route table D_80800C20 (map id, entrance, camera pods, heights) becomes a const table. The frame-pacing change must go through the frame-pacer hook (R-4.6) and be restored on exit."
+rust_notes = "bt_game::interactables::bubble_elevator: all 7 functions (5a-4 U3), BubbleElevatorServices; the warp rows are BubbleElevatorData (ROM content, loaded by W2b). Oracle: verification/specs/bt_game_content/interactables/bubble_elevator.toml."
 asm_only = []
 open_questions = "World 'global' because it lives in two worlds (IOH Wasteland and CCL)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -6128,10 +6128,10 @@ summary = "Breakable doors in Witchyworld's Cave of Horrors: each door's 'broken
 confidence = "medium"
 evidence = "_chexploder_entrypoint_3/12, func_800F8300 (player knock-back), flag id = param + 0x65, _subaddiefade_entrypoint_14; name matches MAP_EA_WW_CAVE_OF_HORRORS."
 merge_with = []
-rust_notes = "Generic BreakableDoor kind with flag = base + param; could share code with other exploder-based breakables."
+rust_notes = "bt_game::interactables::cave_of_horrors_doors: all 5 functions (5a-3 U1 breakables, 486)."
 asm_only = []
 open_questions = "The resulting flag numbers depend on the placement params, which were not checked."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -6251,10 +6251,10 @@ summary = "The breakable door in front of the Mayahem Temple Code Chamber. On hi
 confidence = "medium"
 evidence = "Only two functions: ActorInfo getter and a message handler (0x40 -> func_800EE7F8/func_800EF1B8 offset along yaw -100, _chexploder_entrypoint_3(actor,pos,0xF); 0x90 -> func_800BABB8 particle burst, _subaddieaudioquick_entrypoint_2, func_800DA544(0x366)). The world comes from the overlay name next to ch/coderoombits.c (Code Chamber, MT); flag 0x366 is unnamed in gameflags.h."
 merge_with = []
-rust_notes = "A data-driven 'breakable door' kind: message handler -> match on an ActorMessage enum; explosion/debris/sfx parameters as static config. Likely shares a generic BreakableProp implementation with crackarwall.c and crate.c."
+rust_notes = "bt_game::interactables::code_chamber_door: both functions (5a-3 U1 breakables, 486)."
 asm_only = []
 open_questions = "Flag 0x366 is unnamed; it is not checked inside this TU, so the despawn-on-load logic must live elsewhere (ActorInfo flag gate in core2/1EE1510.c func_80108C14). Which attack opens it (in-game: Golden Goliath kick) cannot be seen here."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -6362,10 +6362,10 @@ summary = "A cracked arch wall that can be broken: its placement parameter is a 
 confidence = "medium"
 evidence = "Message handler only: 0x95 -> func_800DA298(placement>>7) then func_800FFAB0 (despawn); 0x40 -> func_800DA544(flag), _chexploder_entrypoint_3(actor,pos,12); 0x90 -> func_800BABB8 particles scaled by actor scale, func_800C4AF0 sound. The flag comes from the placement data (u16 at +0x76 >> 7), so the same kind can be placed in several maps."
 merge_with = []
-rust_notes = "Same shape as coderoomdoor.c and crate.c: a BreakableProp kind configured with a flag from placement data; handler -> match on ActorMessage."
+rust_notes = "bt_game::interactables::cracked_arch_wall: both functions (5a-3 U1 breakables, 486)."
 asm_only = []
 open_questions = "Which maps place it is not visible in the code; 'global' is chosen because the flag is a placement parameter."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -7302,10 +7302,10 @@ summary = "The Jolly Roger's Lagoon doubloon collectible: a spinning gold coin w
 confidence = "high"
 evidence = "func_800D0BD4(index,7) marks collectible category 7 (30 entries in core2/1EA9160 = the 30 JRL doubloons); func_800D1844(0x4E) increments an item counter (core2/1EAAD80 counters); _sudialog_entrypoint_0(0x165,4) first-time text; _fxtwinkle_entrypoint_1(..,0x9E2) and _fxsparkle_entrypoint_1(..,0x13). Message 0x13 stores the registry index, 0x3E = collected. ch/pickups.c calls _chdoubloon_entrypoint_1 for the spin/twinkle."
 merge_with = []
-rust_notes = "Small collectible kind: spin rate 300 deg/s, twinkle chance 1.5% per frame per sample (convert to a rate when changing the timestep). The function named func_80000000_chdoubloon is the init (sets yaw to 0); its odd address is a naming artefact."
+rust_notes = "bt_game::collectibles::doubloon: all 6 functions (5a-5 pickup_kinds, 494), with the thrown doubloon's spin (D-W5-43)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -7532,10 +7532,10 @@ summary = "The Cheato Page collectible: it spins, becomes collectable once flag 
 confidence = "high"
 evidence = "func_800D1844(0x4A) adds inventory item 0x4A (1EAAD80); func_800D0BD4(index, 4) marks collectible category 4 (25 entries) in the registry 1EA9160 and func_800D035C(4) counts them (==5 -> dialog 0x114A). Music/jingle ids 0x72/0x77 via func_800FC660 (1ED4E30). Flags: gameflags.h has 25 FLAG_2DB..FLAG_2F3_CHEATO_PAGE_<world>_* entries in every world, FLAG_067_FTT_ITEM_CHEATO_PAGE (func_800DA9E4(0x67,1) first-time check), FLAG2_666 gates collision. Cutscene end via _glcutDll_entrypoint_6(0xAD,1); player lock via func_800F82D4 (1ECE0B0)."
 merge_with = ["core2/1EA9160.c"]
-rust_notes = "A collectible kind like jiggies/honeycombs: becomes an impl of the collectible trait with category 4 and inventory item CheatoPage. The actor+0x50 word holds the registry index (set by message 0x13). D_80800378 is a one-entry table of indices that skip the fly-to-player sequence."
+rust_notes = "bt_game::collectibles::cheato_page: all 7 functions (5a-5 pickup_kinds, 494)."
 asm_only = []
 open_questions = "func_808002A0 (draw) and the exact meaning of FLAG2_666 (named UNK) are not confirmed; the 1-entry skip table D_80800378 is data that is not in the source."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8348,10 +8348,10 @@ summary = "Tearable GI wall poster: when the player passes it from the right in 
 confidence = "medium"
 evidence = "func_800DA298/func_800DA544(0x3D); func_800BF744 (core2/1E97EF0, map model layer selection); player api func_800F6438 (state test) + func_800F5A00 (position); _subaddieaudioquick_entrypoint_2."
 merge_with = []
-rust_notes = "Trivial: one-shot trigger that sets a flag and swaps a map-mesh variant (needs a map-layer API in world::scene/spatial)."
+rust_notes = "bt_game::interactables::poster: all 3 functions (5a-3 U1 breakables, 486)."
 asm_only = []
 open_questions = "Which player state func_800F6438 tests (e.g. a charge/attack move) is unknown; flag 0x3D is unnamed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8426,10 +8426,10 @@ summary = "Grab-bag of GI outside/roof actors: a breakable roof piece and five b
 confidence = "medium"
 evidence = "Flags FLAG_196..19B (breakables), FLAG_19C/19D + FLAG3_A08 (double door via _chdoormake_entrypoint_9/10), FLAG_163_STATION_UNLOCKED_GI with _glcutDll_entrypoint_6(0x102 = MAP_102_GI_TRAIN_STATION, 0x44), FLAG_355 door reacting to cutscene message 0x49/0x86 (pairs with the 0x188 switch in maindoor.c); _chexploder_entrypoint_3/6; marker id 0x15D check in the hit handler; six ActorInfos. func_80800414 was missing from the fact sheet but is present in the source."
 merge_with = []
-rust_notes = "Breakables: position/scale/flag table per marker -> const array instead of switch. Door/switch actors are pure configuration of the shared Door/Switch components."
+rust_notes = "5a-3 U1 breakables (486) ported the breaking part: bt_game::interactables::roof_breakables; the rest of the TU belongs to other modules."
 asm_only = []
 open_questions = "Split into two leaves because the TU mixes six unrelated actors; they could equally live in one 'gi_outside' module."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8853,10 +8853,10 @@ summary = "A Cloud Cuckooland cannon that launches the player. When the player s
 confidence = "medium"
 evidence = "Checks flag 0x1E1 = FLAG_1E1_PHYSICAL_CCL_RainbowSpawned and then messages actor 0x40E (_subaddiefind_entrypoint_2), which ties it to CCL. It has a per-instance first-use flag 0x55D+id (func_80800000/28). Player API calls: func_800F5A00 (position), func_800F8294 (set position), func_800F78EC (launch with velocity), func_800F7F98, func_800F4CC0/F4CEC (state changes), all in core2/1ECE0B0. Collision rays use func_800BEF00 (core2/1E97EF0). The camera goes through _capod_entrypoint_1/2/3/8, and frame pacing is changed with func_80015178(4)/func_80015184 (core1/1E2C940, VI retraces, see §4.8). _plsu_entrypoint_3 (player-standing-on query) is used in the second actor."
 merge_with = []
-rust_notes = "Launch maths: speed v = sqrt(1700^2 - 2*g*dy) with g = -800, or a fixed 1250 when the cannon was used before. Keep the VI-retrace override (func_80015178(4) during the shot) as a frame-pacer hook (R-4.6)."
+rust_notes = "bt_game::interactables::cannon: all 14 functions (5a-4 U3), CannonServices. Oracle: verification/specs/bt_game_content/interactables/cannon.toml."
 asm_only = []
 open_questions = "It is unclear what the second descriptor (func_80800BA4/func_80800BDC, id 0x38 check) is. It could be the cannon's base or a hatch. Flag base 0x55D overlaps the JUKEBOX_SONG flag names in gameflags.h, so the index range or the naming is suspect."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8945,10 +8945,10 @@ summary = "The floating onion platforms of Cloud Cuckooland. They move back and 
 confidence = "medium"
 evidence = "Spline lookup is done with _glsplinefind_entrypoint_3, func_800D7520/func_800C7A68 (spline path, core2/1EA1270 + 1EAF950) and func_800D8648. Player carry uses _plsu_entrypoint_3 (who stands on me), func_800F5A00/func_800F8418 (get/set position) and func_800F5B38/func_800F832C (yaw). func_800F79DC(player,4,marker) knocks the player off unless func_800F5C94(player)==0xC. The z-buffer probe uses func_800E8714/E8830/E8870/E88E4/E87E0 (core2/1EC1AD0, §4.8), and the shadow is drawn with func_800DE498 + asset 0x637. VI pacing goes through func_80015178(4)/func_80015184 (core1/1E2C940). The CCL attribution comes from the fantasy group only; the code checks no map id."
 merge_with = []
-rust_notes = "Platform carry is a common pattern, so reuse subsystems::physics moving-platform carry. The z-buffer probe makes the shadow depend on depth readback, which is another consumer of §4.8 besides the camera. The VI-retrace override needs the frame-pacer hook."
+rust_notes = "bt_game::interactables::onion_platform: all 6 functions (5a-4 U3), OnionPlatformServices; the shadow rotation is OnionPlatformData (ROM content, loaded by W2b). Oracle: verification/specs/bt_game_content/interactables/onion_platform.toml."
 asm_only = []
 open_questions = "It is unknown which player state 0xC (func_800F5C94) is allowed to ride."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -9085,10 +9085,10 @@ summary = "Fire torches or braziers that are lit by a specific attacker (actor c
 confidence = "medium"
 evidence = "Message 0x40 (hit) is accepted only if the attacker's class field (>>22) == 0x26D. Torch, light and mesh variants are actor ids 0x1AA-0x1B5 and 0x2A7-0x2AC (func_80800824/func_80800890/func_80800EB8/func_80801300). Flags func_800DA3B8(0..5) are the scratch-flag range, also used as temporary state in ch/fishshootgame.c. Lights use func_800C9128/C8800/C8900/C8E84 (core2/1EA1DA0). Mesh glow uses func_800EDDDC (core2/1EC6180, mesh group animator) on _idworld_entrypoint_3 groups 0x1AD-0x1B1. Music cue func_800FC63C(14,0x7FBC). Animated texture func_800DBE60. Morph via _dbmorph_entrypoint_3. There is no map-id check and no caller in decomp C."
 merge_with = []
-rust_notes = "Three actor kinds share a 'flag-driven brightness fade' (lights and mesh groups). Write that once as a FlagFader component. The flags 0..5 are level-scratch flags; model them as level-local state, not save data. Six descriptor triplets become one table."
+rust_notes = "bt_game::interactables::fire_torch: all 34 functions (5a-4 U2, 485), FireTorchServices. Oracle: verification/specs/bt_game_content/interactables/fire_torch.toml."
 asm_only = []
 open_questions = "Which world is it in? No map id is checked, and the 'fire' directory is not a world prefix (fire/fx.c is used in TDL and JRL). TDL Bonfire Caverns or GI are candidates. What is attacker class 0x26D (fire egg)?"
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -10163,10 +10163,10 @@ summary = "Empty Honeycomb collectible: a spinning pickup with twinkles. On touc
 confidence = "high"
 evidence = "Source comments: 'Set the collected flag' func_800D0BD4 (collectible registry 1EA9160), 'Increment Inventory Value for honeycomb' func_800D1844(0x49) (1EAAD80), func_800C9E20 with FLAG_032_FTT_ITEM_EMPTY_HONEYCOMB, FLAG2_663_EMPTY_HONEYCOMB_COLLISION. The light comes from func_800C8A98..C8E84 (1EA1DA0). Placed in every world."
 merge_with = []
-rust_notes = "A plain collectible impl: collect() plus an optional light component. The random spin direction is set at init."
+rust_notes = "bt_game::collectibles::empty_honeycomb: all 6 functions (5a-5 pickup_kinds, 494)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -11763,10 +11763,10 @@ summary = "Stone building on Hailfire Peaks Lava Side that can be blown up: an e
 confidence = "high"
 evidence = "FLAG_049_PHYSICAL_HFP_StoneBuildingBroken; FLAG3_A24 via func_8010CB0C cylinder test (core2/1EE5DF0); _chexploder_entrypoint_3; func_800E15CC shake; func_80018820 rumble."
 merge_with = ["overlays/ch/exploder.c"]
-rust_notes = "Breakable with a 'player inside' query each frame; the flag write could become a derived query in Rust if nothing else reads FLAG3_A24."
+rust_notes = "bt_game::interactables::breakables::hfp_stone_building: all 6 functions (5a-3 U1 breakables, 486)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -12126,10 +12126,10 @@ summary = "Loggo, the talking toilet of Grunty Industries: idle/talk dialogs dep
 confidence = "medium"
 evidence = "Dialogs 0x1343/0x1367/0x1380; collectible registry func_800D0A9C/func_800D1000(0x10,4) (core2/1EA9160); FLAG_169, FLAG_181; prop search _gccubesearch_entrypoint_0(0x201); _chexploder_entrypoint_3/13."
 merge_with = []
-rust_notes = "Dialog-driven NPC: map dialog ids to an enum of conversation steps."
+rust_notes = "5a-3 U1 breakables (486) ported the breakable variant: bt_game::interactables::loggo_breakable; the NPC is bt_game::actors::npc::loggo (later unit)."
 asm_only = []
 open_questions = "World is from game knowledge (Loggo is in GI); no map id is checked. The role of the breakable object (FLAG_181) is not confirmed."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -13042,10 +13042,10 @@ summary = "The fake wall panel inside Mumbo's skull in Hailfire Peaks (map 0x134
 confidence = "high"
 evidence = "func_80800000 returns 0x39C for map 0x134 (MAP_134_HP_MUMBO) and 0x39D for map 0xEF (MAP_EF_JRL_MUMBO); gameflags.h: FLAG_39C_PHYSICAL_HFP_MumbosSkullWallSmashed, FLAG_39D_PHYSICAL_JRL_MumbosSkullWallSmashed. Hit handler: _chexploder_entrypoint_3, func_800BABB8, func_800C4AF0, func_800DA544(flag)."
 merge_with = ["overlays/ch/mumbo/skulls.c"]
-rust_notes = "A generic breakable with a per-map progress flag (const table map -> flag). func_8080012C only calls func_800EFD24 on actor+4 (likely a vector zero/snap) and may disappear."
+rust_notes = "bt_game::interactables::mumbo_skull::fake_wall: all 6 functions (5a-3 U1 breakables, 486)."
 asm_only = []
 open_questions = "The role of the second ActorInfo (entrypoint_1 with update func_8080012C) is not known; maybe the arch piece left after the panel is gone."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -14476,10 +14476,10 @@ summary = "The grate in Spiral Mountain that hides the pink Stop 'n' Swop egg: a
 confidence = "high"
 evidence = "FLAG_033_PHYSICAL_SM_PinkSnsEggGrateBroken set in func_8080003C; ch/exploder entrypoints 3/6/14; _capod_entrypoint_13 camera cut on actor 0x51A; func_80109EEC(actor, 0x40) makes it react to eggs."
 merge_with = []
-rust_notes = "Breakable with a progress flag; same shape as other 'breakable + flag + camera' interactables."
+rust_notes = "bt_game::interactables::spiral_mountain_egg_grate: all 3 functions (5a-3 U1 breakables, 486)."
 asm_only = []
 open_questions = "Actor 0x51A is probably the pink egg itself (camera target)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15000,10 +15000,10 @@ summary = "A boulder that can only be smashed with the Talon Torpedo: on hit (me
 confidence = "medium"
 evidence = "Flag range 0x3EF..0x3F3 (func_808001CC: variant unk76>>7 minus 0x32), with FLAG_3F0_PHYSICAL_IoH_PineGrove_KazooieBoulderSmashed in that range; message 0x40 (projectile/attack hit) -> _chexploder_entrypoint_3, func_800BABB8 particles, subaddieaudioquick, _capod_entrypoint_13 for variants listed in D_80800314; message 0x90 -> chexploder debris. The name ties it to the Talon Torpedo move."
 merge_with = []
-rust_notes = "A BreakableProp config (flag base 0x3EF, variant count 5, required attack = talon torpedo) - the same generic breakable as ch/TalTorpWall.c and other boulders."
+rust_notes = "bt_game::interactables::talon_torpedo_boulder: all 6 functions (5a-3 U1 breakables, 486)."
 asm_only = []
 open_questions = "Only 0x3F0 (Pine Grove, Isle O' Hags) is named; the other variants may sit in other worlds, in which case world should be 'global'. The check that only a talon torpedo breaks it is not in this TU (probably in the ActorInfo hit mask)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15472,10 +15472,10 @@ summary = "An invisibility pot: when a player touches or hits it, it sends that 
 confidence = "medium"
 evidence = "func_80800148 calls func_800F7C0C(player, 0x67, yaw); in core2/1E72EA0 interrupt 103 (0x67) calls _bainvisible_entrypoint_5(player, duration). The player index comes from the marker in the 0x3E message (u16 at +0x1A >> 5). _fxsparkle_entrypoint_1 + func_800C4AF0 sfx; respawn delay = config(+0x48) * func_800DC178(0.5, 1.0); func_8010A570/A590 toggle collision; fade via _subaddiefade_entrypoint_2. No map id checks."
 merge_with = []
-rust_notes = "Player interrupt 0x67 -> PlayerInterrupt::BecomeInvisible { duration }. Vanish/respawn is a 2-state enum with a timer."
+rust_notes = "bt_game::collectibles::invisibility_pot: all 6 functions (5a-5 pickup_kinds, 494)."
 asm_only = []
 open_questions = "Where the pot is placed (multiplayer arenas or single-player levels) is not visible from the code; the multi-player-aware index suggests multiplayer power-ups."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15672,10 +15672,10 @@ summary = "The outer door of the UFO in Jolly Roger's Lagoon: it can only be sma
 confidence = "high"
 evidence = "func_800DA544(0x3AB) = FLAG_3AB_PHYSICAL_JRL_UfoDoorSmashed (gameflags.h). The hit is accepted only if func_800F52B8(player, actor) == 0x14 (attack code from core2/1E68670 func_8008EF3C, Kazooie branch: Talon Torpedo; FLAG_10B_ABILITY_TALON_TORPEDO). _chexploder_entrypoint_3(actor, pos-100, 0xE), func_800BBCB8 particles, _subaddieaudioquick_entrypoint_2 sound. MAP_F1_JRL_UFO exists."
 merge_with = []
-rust_notes = "'Breakable by attack X' is a common pattern (talon_torpedo_wall in batch 06 too): a `Breakable { required_attack: AttackKind, flag, debris }` component would cover both."
+rust_notes = "bt_game::interactables::ufo_exterior_door: both functions (5a-3 U1 breakables, 486)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

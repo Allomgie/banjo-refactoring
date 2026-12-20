@@ -3971,9 +3971,9 @@ summary = "Registry of placed collectibles in 9 categories, each with an index r
 confidence = "high"
 evidence = "func_800D0894 gives category sizes 0x2D/0x5A/0x19/0x11/0x19/0x19/0x99/0x1E/0x4: 90 Jiggies, 45 Jinjos (9 families, 1+2+...+9 = 45, enforced in func_800CFA90: 'while local_2 < local_0[local_2]'), 153 note-nest entries with value via _chnests_entrypoint_13(0x1DA treble clef / 0x1D9 nest). Category 1 collection shows HUD item 0xD6 (jiggy) and category 6 shows 0xD0 (notes) via func_800D24E8. func_800D0BD4 sets the collected flag (func_800DA544) and notifies 0xB7. Callers: overlays/gc/collectDll.c (most entry points), ch/glowbo, ch/honeycarrier, ch/jiggy/post, su/jiggy, su/mole, gc/newpause (per-world counts), gc/gamefix. Spawning uses actor ids 0x1F4, 0x21F, 0x136, 0x220, 0x21B, 0x4E5, 0x3C6."
 merge_with = []
-rust_notes = "Nine parallel static ROM tables with different strides (3- or 2-byte records, -1 base offsets) are best expressed as one const table of CollectibleKind descriptors (range, flag base, per-item world byte). Movable jiggy slots are a fixed 10-entry array of 0x14-byte records, so use [Option<MovableCollectible>;10]. The jinjo shuffle depends on the exact RNG (func_800DC128) to stay faithful. Callbacks are passed as fn pointers (func_800D0F9C to _chbaddiesetup_entrypoint_6), which becomes a closure or enum."
+rust_notes = "bt_game::collectibles (registry, 5a-5 collectibles, 480): all 46 functions."
 open_questions = "Exact identities of categories 2,3,4,5,7,8 (likely honeycombs, glowbos (17), cheato pages, 25 x ?, 30 x ?, 4 x ?) are not confirmed from code. The ROM tables D_8011AB40.. are undecompiled data."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -3993,9 +3993,9 @@ summary = "Player inventory counters for 21 item ids starting at 0x40 (eggs of v
 confidence = "high"
 evidence = "The XOR key is read as ((s16*)&func_800D1A04)[i*4], i.e. code bytes. func_800D154C uses heap_alloc_sided with a rotating side 0..2 when func_8001210C(0x3FF)==0x1FF, then memcpy+free. Item ids are param-0x40 (func_800D16C4). func_800D1ACC gives defaults 100/50/50/25/10/–/100/10, which matches egg/feather capacities. Callers: ch/heggy, ch/honeyb, su/inv, gc/newpause, gc/game (alloc/free/HUD init), player TUs 1E68670/1E6B900 (egg shooting / feather use). 1EAD6C0 sets capacities via func_800D1960/func_800D192C. func_800D1B34 maps actor ids (0x1D9 nest, 0x29F, ...) to item ids 0x48..0x54."
 merge_with = []
-rust_notes = "Drop the XOR obfuscation and heap-side hopping entirely: plain [i16; 21] plus a capacities array. Keep big-endian (de)serialization for save compatibility, and keep the -2/999 'infinite' sentinel as an enum or Option. func_800D1F34 parses a section of a raw save image (glgamedata section 4)."
+rust_notes = "bt_game::collectibles (inventory, 5a-5 collectibles_inventory, 481): 21 functions; the other 4 are replaced (see the report)."
 open_questions = "Exact item id -> item name mapping for 0x40..0x54 is not established (0x40-0x44 eggs and 0x46/0x47 feathers inferred from 1EAD6C0 cheat grouping)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

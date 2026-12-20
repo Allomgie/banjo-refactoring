@@ -76,6 +76,10 @@ pub struct Interactables {
     pub roof_breakables: RoofBreakablesData,
     /// The door library's tables (`interactables::door`).
     pub door: crate::interactables::door::DoorData,
+    /// The bubble elevator's ROM content.
+    pub bubble_elevator: crate::interactables::bubble_elevator::BubbleElevatorData,
+    /// The onion platform's ROM content.
+    pub onion_platform: crate::interactables::onion_platform::OnionPlatformData,
 }
 
 /// The state of `actors::enemies`.
