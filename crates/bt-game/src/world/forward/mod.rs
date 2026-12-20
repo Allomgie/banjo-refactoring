@@ -66,6 +66,8 @@ pub fn bundles_hold() {
         ::bt_game_content::interactables::fire_torch::FireTorchBounds,
         ::bt_game_content::interactables::onion_platform::OnionPlatformBounds,
         ::bt_game_content::interactables::slab_door::SlabDoorWorld,
+        ::bt_game_content::interactables::slab_door::slab_switch::SlabSwitchWorld,
+        ::bt_game_content::interactables::switch::SwitchWorld,
         ::bt_game_content::world::environments::grunty_industries::tannoy::TannoyWorld,
         ::bt_game_core::actors::framework::kit::draw_2_5d::SpriteDrawWorld,
         ::bt_game_core::actors::framework::kit::fade::FadeWorld,

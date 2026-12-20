@@ -37214,3 +37214,47 @@ rust_type = "[f32; 3]"
 meaning = "the animation times of the second footstep sound (func_8080003C_chbeanstalkseed)"
 confidence = "high"
 evidence = "D_80800BF4_chbeanstalkseed in the kind's overlay; read by the kind's functions"
+
+# K0c: the switch library's part of a member's state (ch/swit.c)
+
+[[type]]
+name = "Switch"
+module = "bt_game::interactables::switch"
+kind = "struct"
+size = 16
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The switch library's words in a member's local block (words 4 to 7, +0x28 of the actor; ch/swit.c). Words 0 to 3 stay the member's own."
+
+[[type.field]]
+offset = 0
+name = "presser"
+c_name = "-"
+rust_type = "PlayerSlot"
+meaning = "the player who presses a pounded or a notified switch (+0x28 of the actor)"
+confidence = "medium"
+
+[[type.field]]
+offset = 4
+name = "word5"
+c_name = "-"
+rust_type = "u32"
+meaning = "one word with two views: the transformations that may press (a mask, -1 for all) or the flag that resets a released switch (-1 for none) (+0x2C of the actor)"
+confidence = "high"
+
+[[type.field]]
+offset = 8
+name = "deactivates_when_pressed"
+c_name = "-"
+rust_type = "bool"
+meaning = "whether the switch is deactivated once pressed (+0x30 of the actor); the original stores 0 and 1 and tests for 0"
+confidence = "high"
+
+[[type.field]]
+offset = 12
+name = "flag"
+c_name = "-"
+rust_type = "GameFlag"
+meaning = "the game flag the switch sets when it is down (+0x34 of the actor)"
+confidence = "high"

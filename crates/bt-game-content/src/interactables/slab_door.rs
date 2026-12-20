@@ -1,10 +1,12 @@
 //! The slab door of Hailfire Peaks (`overlays/ch/lava/slab.c`): a slab that
 //! slides sideways when the flag `0x38F` is set, built with the door library.
 //!
-//! The kind's switch (`slabswitch.c`) is another unit's; the door is
+//! The kind's switch is [`slab_switch`]; the door is
 //! the library's slider with the slab's numbers: 430 units wide scaled by the
 //! actor, a quarter turn from where the slab faces, the flag `0x38F`, and the
 //! sound preset 10. The variant `0x33` of the placement opens after a delay.
+
+pub mod slab_switch;
 
 use bt_game_core::actors::framework::draw::DrawHook;
 use bt_game_core::actors::framework::kind::{ActorHook, MessageHook, SpawnHook};
@@ -26,7 +28,7 @@ pub trait SlabDoorWorld: DoorWorld + DrawWorld + ManagerWorld + PathsEnv + Scene
 
 impl<W: DoorWorld + DrawWorld + ManagerWorld + PathsEnv + SceneWorld> SlabDoorWorld for W {}
 
-/// The flag that opens the slab.
+/// The flag that opens the slab (the slab switch sets it too).
 const SLAB_OPEN: GameFlag = GameFlag(0x38F);
 
 /// The placement value of the slab that opens faster.

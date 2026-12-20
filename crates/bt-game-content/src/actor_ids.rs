@@ -9,3 +9,7 @@ use bt_game_core::actors::framework::kind::ActorId;
 /// The slab door of Hailfire Peaks (`ch/lava/slab.c`; the slab's switch
 /// sends it the message that opens it).
 pub const SLAB_DOOR: ActorId = ActorId(0x250);
+
+/// The switch of the slab door (`ch/lava/slabswitch.c`; row 0x246 of the table of getters, ten rows
+/// before the slab door's).
+pub const SLAB_SWITCH: ActorId = ActorId(0x246);

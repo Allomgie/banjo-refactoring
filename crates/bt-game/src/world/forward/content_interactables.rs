@@ -749,3 +749,109 @@ mod onion_platform_services {
         }
     }
 }
+
+mod switch_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::switch::*;
+    use bt_game_core::actors::framework::ActorIndex;
+    use bt_game_core::actors::framework::ActorWorld;
+    use bt_game_core::actors::framework::Message;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::kind::ActorId;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::actors::player::TransformationId;
+    use bt_game_core::actors::player::TransformationMask;
+    use bt_game_core::subsystems::camera::pod::PodFlags;
+    use bt_game_core::subsystems::collision::CollisionQuerier;
+    use bt_game_core::subsystems::progress::GameFlag;
+    impl bt_game_content::interactables::switch::SwitchServices for crate::world::World {
+        fn step_timer(&mut self, timer: &mut f32) -> bool {
+            not_ported!("func 800D9078", "content_interactables")
+        }
+        fn step_timer_or_expire(&mut self, timer: &mut f32) -> bool {
+            not_ported!("func 800D90A4", "content_interactables")
+        }
+        fn send_to_actor_id(&mut self, actor_id: ActorId, message: Message, argument: i32) -> i32 {
+            not_ported!("func 80101180", "content_interactables")
+        }
+        fn is_stopped(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80101DDC", "content_interactables")
+        }
+        fn play_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80102424", "content_interactables")
+        }
+        fn pose_vertices_now(&mut self, actor: ActorIndex) {
+            not_ported!("func 80102204", "content_interactables")
+        }
+        fn align_to_floor(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80102E08", "content_interactables")
+        }
+        fn progress_flag(&mut self, flag: GameFlag) -> bool {
+            not_ported!("func 800DA298", "content_interactables")
+        }
+        fn set_progress_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA544", "content_interactables")
+        }
+        fn clear_progress_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA524", "content_interactables")
+        }
+        fn play_sound_list(&mut self, index: i32) {
+            not_ported!("_gcaudiolist_entrypoint_0", "content_interactables")
+        }
+        fn slot_of_transformation(&mut self, transformation: TransformationId) -> PlayerSlot {
+            not_ported!("_plsu_entrypoint_1", "content_interactables")
+        }
+        fn nearest_player(&mut self, point: &Vec3) -> (PlayerSlot, Vec3) {
+            not_ported!("_plsu_entrypoint_0", "content_interactables")
+        }
+        fn transformation_of(&mut self, player: PlayerSlot) -> TransformationId {
+            not_ported!("func 800F5410", "content_interactables")
+        }
+        fn set_input_frozen_of(&mut self, player: PlayerSlot, frozen: bool) {
+            not_ported!("func 800F7F98", "content_interactables")
+        }
+        fn floor_flags_of(&mut self, player: PlayerSlot) -> u32 {
+            not_ported!("func 800F55FC", "content_interactables")
+        }
+        fn has_transformation_in(&mut self, player: PlayerSlot, mask: TransformationMask) -> bool {
+            not_ported!("func 800F64A4", "content_interactables")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_interactables")
+        }
+        fn is_present(&mut self, player: PlayerSlot) -> bool {
+            not_ported!("func 800F6438", "content_interactables")
+        }
+        fn is_stable(&mut self, player: PlayerSlot) -> bool {
+            not_ported!("func 800F6C5C", "content_interactables")
+        }
+        fn standing_on(&mut self, player: PlayerSlot) -> Option<MarkerId> {
+            not_ported!("func 800F55D0", "content_interactables")
+        }
+        fn call_to_actor(
+            &mut self,
+            player: PlayerSlot,
+            actor: Option<MarkerId>,
+            point: &Vec3,
+        ) -> bool {
+            not_ported!("func 800F7874", "content_interactables")
+        }
+        fn querier(&mut self) -> CollisionQuerier {
+            not_ported!("func 800CB854", "content_interactables")
+        }
+        fn run_first_update(&mut self, actor: ActorIndex) {
+            not_ported!("func 80100120", "content_interactables")
+        }
+        fn enter_pod_with_node_camera(
+            &mut self,
+            track: Option<MarkerId>,
+            target: Option<MarkerId>,
+            node: i32,
+            flags: PodFlags,
+        ) -> bool {
+            not_ported!("_capod_entrypoint_13", "content_interactables")
+        }
+    }
+}

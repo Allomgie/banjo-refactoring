@@ -1,0 +1,186 @@
+# Harness specification for bt_game_content::interactables::switch (docs/VERIFICATION.md section 4; wave 5, unit K0c): the switch library of swit.c (the flag switch's part)
+# The actor is the object the input points to (layout Actor): the marker (+0x00), position (+0x04), the library's words (+0x28 presser,
+# +0x2C the pressers' mask, +0x30 deactivates, +0x34 flag), the presser's transformation (+0x50, the target pitch), the hold timer
+# (+0x54), the release timer (+0x58) and the flag words (+0x64 lifecycle, +0x6C ids, +0x70 state, +0x74 behaviour, +0x7C activity).
+# Every callee outside the TU is a stub whose calls (callee, arguments, order) are compared, except the frame's time (func_800D9078,
+# func_800D90A4 over the state words frame_delta and vi_frames) and the actor's activation (func_80103110), which run for real. The
+# players' slots, transformations and standing places are drawn by the test. The message hook of the actor itself (func_8010108C) is a
+# stub (the member's own hook in the game). The file lists the overlay in `overlays` (relocated, I20).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::switch"
+tu = "overlays/ch/swit.c"
+overlays = ["chswitch"]
+verification = "snapshot"
+callees = "function"
+cases = 4000
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x4, type = "u32", name = "pose", special = [0, 1, 305419896] },
+  { offset = 0x14, type = "u16", name = "model", special = [0, 1, 0x7FFF, 0xFFFF] },
+  { offset = 0x24, type = "u32", name = "packed_high", special = [0, 1, 0x9B400000] },
+]
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x28, type = "i32", name = "presser", range = [-1.0, 7.0], special = [-1, 0, 1, 7] },
+  { offset = 0x2C, type = "u32", name = "word5", special = [0, 1, 2, 0x200, 0x400, 0x201, 0x601, 0xFFFFFFFF] },
+  { offset = 0x30, type = "u32", name = "deactivates", range = [0.0, 1.0] },
+  { offset = 0x34, type = "u32", name = "flag", range = [0.0, 2500.0], special = [0, 1, 0x9D4, 0x38F, 0xFFFF] },
+  { offset = 0x50, type = "u32", name = "presser_transformation", range = [0.0, 24.0], special = [0, 1, 0xA, 0x12] },
+  { offset = 0x54, type = "f32", name = "hold_timer", range = [-0.2, 0.6], special = [0.0, 0.375, 0.0001, 1e-30, -0.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-0.2, 0.4], special = [0.0, 0.15, 0.0001, 0.016666668, 1e-30, -0.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x100000, 0x20000, 0x120000, 0xFFFFFFFF, 0xFFEFFFFF] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 1, 0x1FF, 0x100, 0xFFFFFE00, 0xFFFFFFFF] },
+  { offset = 0x70, type = "u32", name = "territory", range = [0.0, 6143.0], special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [268435456.0, 536870911.0] },
+  { offset = 0x78, type = "u32", name = "presentation" },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 16384, 0xFFFFBFFF, 0xFFFFFFFF] },
+]
+
+# D_8012C764: the retraces of the last frame; D_8012C760: the frame time (func_800D9078 and func_800D90A4 read them).
+[[state]]
+name = "vi_frames"
+global = "D_8012C764"
+type = "i32"
+range = [0.0, 4.0]
+special = [0, 1, 2, 3, 4]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.15, 0.375]
+
+# ---- functions ----
+
+[[function]]
+original = "chswitch_entrypoint_6"
+rust = "update"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["func_800D9078", "func_800D90A4", "func_800D8FF8", "func_800F1574", "func_80103110"]
+stubs = [
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F7F98", args = ["i32", "i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The switch's update: the animation states 2 to 4; the hold timer, the release timer and the messages 7 and 8."
+
+[[function]]
+original = "chswitch_entrypoint_7"
+rust = "bind_flag"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["func_80103110"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80102E08", args = ["ptr"], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "flag", type = "i32", range = [0.0, 2500.0], special = [0, 1, 0x9D4, 0x38F, 0xFFFF] },
+]
+returns = "i32"
+notes = "Binds the flag: the switch starts down if the flag is set and up if not; any presser."
+
+[[function]]
+original = "chswitch_entrypoint_8"
+rust = "set_pressers"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = []
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "pressers", type = "u32", special = [0, 1, 2, 0x200, 0x400, 0x201, 0x601, 0xFFFFFFFF] },
+]
+notes = "Stores the pressers' mask in word 5."
+
+[[function]]
+original = "chswitch_entrypoint_9"
+rust = "deactivate_when_pressed"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = []
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "Stores 1 in the word of deactivation."
+
+[[function]]
+original = "chswitch_entrypoint_10"
+rust = "on_message"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["func_80800694_chswitch", "func_8080093C_chswitch", "func_80103110"]
+stubs = [
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F7F98", args = ["i32", "i32"] },
+  { callee = "func_800F55FC", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800F64A4", args = ["i32", "u32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F55D0", args = ["i32"], returns = "ptr", per_call = 8 },
+  { callee = "func_800F7874", args = ["i32", "ptr", "f32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_plsu_entrypoint_0", args = [{ out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }, "f32[3]"], returns = "i32", value = "random" },
+  { callee = "func_80102204", args = ["ptr"] },
+  { callee = "func_80100120", args = ["ptr"] },
+  { callee = "func_800CB854", args = [{ out = "i32", range = [0.0, 3.0] }], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "message", type = "i32", range = [0.0, 150.0], special = [0x29, 0x32, 0x91, 0x95, 7, 8, 0, 0x28, 0x2A, 0x31, 0x33, 0x90, 0x92, 0x94, 0x96] },
+  { name = "argument", type = "i32", range = [-1.0, 8.0], special = [-1, 0, 1, 7, 8] },
+]
+returns = "i32"
+notes = "The message hook: 0x29 (resources acquired), 0x32 (a press), 0x91 (a player stands on it), 0x95 (activated)."
+
+[[function]]
+original = "func_80800694_chswitch"
+rust = "on_activated"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["func_80103110"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_plsu_entrypoint_0", args = [{ out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }, "f32[3]"], returns = "i32", value = "random" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The activation: a switch whose flag is set goes down."
+
+[[function]]
+original = "func_8080093C_chswitch"
+rust = "on_resources_acquired"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = []
+stubs = [
+  { callee = "func_800CB854", args = [{ out = "i32", range = [0.0, 3.0] }], returns = "i32", value = "random" },
+  { callee = "func_80100120", args = ["ptr"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80102204", args = ["ptr"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+returns = "i32"
+notes = "The resources are acquired: a player asking the collision runs the first update; a set flag puts the switch down."

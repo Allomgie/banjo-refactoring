@@ -20,6 +20,7 @@ pub mod poster;
 pub mod roof_breakables;
 pub mod slab_door;
 pub mod spiral_mountain_egg_grate;
+pub mod switch;
 pub mod talon_torpedo_boulder;
 pub mod talon_torpedo_wall;
 pub mod ufo_exterior_door;
@@ -45,7 +46,8 @@ use cannon::{CannonBounds, cannon_kinds};
 use fire_torch::{FireTorchBounds, fire_torch_kinds};
 use onion_platform::{OnionPlatformBounds, onion_platform_kinds};
 
-use crate::actor_ids::SLAB_DOOR;
+use crate::actor_ids::{SLAB_DOOR, SLAB_SWITCH};
+use slab_door::slab_switch::{SlabSwitchWorld, slab_switch_entry};
 use slab_door::{SlabDoorWorld, slab_door_entry};
 
 /// What the interactables reach, all kinds together: the union of the kinds'
@@ -58,6 +60,7 @@ pub trait InteractablesWorld:
     + FireTorchBounds
     + OnionPlatformBounds
     + SlabDoorWorld
+    + SlabSwitchWorld
 {
 }
 
@@ -67,7 +70,8 @@ impl<
         + CannonBounds
         + FireTorchBounds
         + OnionPlatformBounds
-        + SlabDoorWorld,
+        + SlabDoorWorld
+        + SlabSwitchWorld,
 > InteractablesWorld for W
 {
 }
@@ -79,6 +83,7 @@ impl<
 pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     let mut kinds = Vec::new();
     kinds.extend(breakables_kinds::<W>());
+    kinds.push((SLAB_SWITCH, slab_switch_entry::<W>()));
     kinds.push((SLAB_DOOR, slab_door_entry::<W>()));
     kinds.extend(fire_torch_kinds::<W>());
     kinds.extend(bubble_elevator_kinds::<W>());

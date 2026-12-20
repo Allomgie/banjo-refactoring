@@ -87,6 +87,7 @@ pub fn update<W: DoorWorld>(world: &mut W, actor: ActorIndex) {
 /// # Panics
 ///
 /// If the door follows a flag and has none (the original asks the flag -1).
+#[doc(alias = "func_80800028_chdoor")]
 pub fn step_state<W: DoorWorld>(world: &mut W, actor: ActorIndex) {
     match kind_state(world, actor) {
         CLOSED => {
@@ -165,6 +166,7 @@ pub fn step_motion<W: DoorWorld>(world: &mut W, actor: ActorIndex, opening: bool
 /// # Panics
 ///
 /// If the door pushes out and its model has no bounds, and as the callees.
+#[doc(alias = "func_8080032C_chdoor")]
 pub fn set_pose<W: DoorWorld>(world: &mut W, actor: ActorIndex, amount: f32) {
     let this = door(world, actor);
     let (motion, pose, options) = (this.motion, this.pose, this.options);
@@ -234,6 +236,7 @@ pub fn slide<W: ActorWorld>(
 /// Keeps the loop sound going while the door moves, and while the sound is
 /// still on after it (`func_8080050C_chdoor`): the three defaults, then the
 /// sound at the actor's position.
+#[doc(alias = "func_8080050C_chdoor")]
 pub fn update_loop_sound_of<W: DoorWorld>(world: &mut W, actor: ActorIndex) {
     let state = kind_state(world, actor);
     let moving = state == OPENING || state == CLOSING;
@@ -259,6 +262,7 @@ pub fn set_defaults<W: SoundWorld>(world: &mut W, sound: i16, volume: i16, pitch
 
 /// Plays the one-shot sound at the start of a motion
 /// (`func_808005E4_chdoor`).
+#[doc(alias = "func_808005E4_chdoor")]
 pub fn play_start_sound<W: DoorWorld>(world: &mut W, actor: ActorIndex, opening: bool) {
     let cue = door(world, actor).start_sound;
     play_cue_sound(world, actor, cue, opening);
@@ -266,6 +270,7 @@ pub fn play_start_sound<W: DoorWorld>(world: &mut W, actor: ActorIndex, opening:
 
 /// Plays the one-shot sound near the end of a motion
 /// (`func_8080069C_chdoor`).
+#[doc(alias = "func_8080069C_chdoor")]
 pub fn play_end_sound<W: DoorWorld>(world: &mut W, actor: ActorIndex, opening: bool) {
     let cue = door(world, actor).end_sound;
     play_cue_sound(world, actor, cue, opening);
@@ -290,6 +295,7 @@ pub fn play_cue_sound<W: DoorWorld>(
 /// delay if the door has one, into the motion if not, and into the wait for
 /// the shot if the door waits for it; the door is put in its closed pose.
 /// Nothing happens while [`GameFlag::DOORS_MAY_OPEN`] is clear.
+#[doc(alias = "func_80800754_chdoor")]
 pub fn begin_opening<W: DoorWorld>(world: &mut W, actor: ActorIndex) {
     let this = door(world, actor);
     let (options, shown_flag) = (this.options, this.events[0].shown_flag);
@@ -327,6 +333,7 @@ pub fn begin_opening<W: DoorWorld>(world: &mut W, actor: ActorIndex) {
 /// Starts the closing from the open pose (`func_808008A0_chdoor`): as
 /// [`begin_opening`] with the closing's delay and event, and without the
 /// flag test.
+#[doc(alias = "func_808008A0_chdoor")]
 pub fn begin_closing<W: DoorWorld>(world: &mut W, actor: ActorIndex) {
     let this = door(world, actor);
     let (options, shown_flag) = (this.options, this.events[1].shown_flag);
@@ -365,6 +372,7 @@ pub fn begin_closing<W: DoorWorld>(world: &mut W, actor: ActorIndex) {
 ///
 /// The original zeroes the delay in the block around the start and restores
 /// it: the entry actions of the state read it.
+#[doc(alias = "func_808009F4_chdoor")]
 pub fn player_went_through<W: DoorWorld>(world: &mut W, actor: ActorIndex) {
     match kind_state(world, actor) {
         CLOSED | OPEN_DELAY | AWAITING_OPENING_SHOT => {
@@ -399,6 +407,7 @@ pub fn turn_round_by_player<W: DoorWorld>(world: &mut W, actor: ActorIndex, stat
 ///
 /// A message that asked the running motion to turn round (`reverse_pending`)
 /// turns it instead ([`turn_round`]).
+#[doc(alias = "func_80800B14_chdoor")]
 pub fn enter_state<W: DoorWorld>(world: &mut W, actor: ActorIndex, state: AnimationIndex) {
     let this = door(world, actor);
     let (options, move_time, open_delay, close_delay) = (
@@ -534,6 +543,7 @@ pub fn turn_round<W: DoorWorld>(world: &mut W, actor: ActorIndex) {
 /// Starts the camera's shot of an event, if it has one
 /// (`func_80800FC0_chdoor`): a shot that is shown once is started only if its
 /// flag was clear (and sets it).
+#[doc(alias = "func_80800FC0_chdoor")]
 pub fn start_event_shot<W: DoorWorld>(world: &mut W, actor: ActorIndex, index: usize) {
     let this = door(world, actor);
     let (options, event) = (this.options, this.events[index]);
@@ -637,6 +647,7 @@ pub fn on_message<W: DoorWorld>(
 /// Writes the door's flag for "open" or "closed" (`func_80801330_chdoor`):
 /// nothing for a door without a flag or with [`DoorOptions::KEEPS_FLAG`];
 /// [`DoorOptions::FLAG_MEANS_CLOSED`] turns the value round.
+#[doc(alias = "func_80801330_chdoor")]
 pub fn store_flag<W: DoorWorld>(world: &mut W, actor: ActorIndex, open: bool) {
     let this = door(world, actor);
     let (options, flag) = (this.options, this.flag);
@@ -669,6 +680,7 @@ fn crossing_line_across(position: &Vec3, angle: SinCos) -> (Vec3, Vec3) {
 /// player to 200 units ahead of them crosses the 200 units' line through the
 /// door's position, across its yaw. If so the door reacts
 /// ([`player_went_through`]).
+#[doc(alias = "func_808013C0_chdoor")]
 pub fn player_crossed<W: DoorWorld>(world: &mut W, actor: ActorIndex, player: PlayerSlot) -> bool {
     let player_position = world.player_position_of(player);
     let this = door(world, actor);

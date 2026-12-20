@@ -200,6 +200,9 @@ impl GameFlag {
     /// N10 \[P, P1-05: `ch/door.c`\]. While it is clear, the doors that follow a game flag do not open,
     /// and a flag that is set does not open one at its build (the door library's name).
     pub const DOORS_MAY_OPEN: Self = Self(0x9CC);
+    /// N10 \[P, P1-05: `ch/swit.c`\]. While it is set, a player who stands on a switch is walked onto it
+    /// (the switch library's name; the decomp has none).
+    pub const SWITCHES_ACCEPT_PLAYERS: Self = Self(0x9D4);
 }
 
 impl GameFlag {

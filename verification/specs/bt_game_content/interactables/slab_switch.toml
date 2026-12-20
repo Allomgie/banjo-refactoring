@@ -1,0 +1,115 @@
+# Harness specification for bt_game_content::interactables::slab_door::slab_switch (docs/VERIFICATION.md section 4; wave 5, unit K0c): the slab switch of lava/slabswitch.c
+# The slab switch's three functions. The actor is the object the input points to (layout Actor, as in switch.toml); the first update and
+# the message hook call the switch library's functions for real (they are in the overlay chswitch, relocated: I20); every callee outside the
+# TUs is a stub. The getter hands out the address of the descriptor D_808000A0_chlavaslabswitch (the kind's data, overlay 479, offset 0xA0).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::slab_door::slab_switch"
+tu = "overlays/ch/lava/slabswitch.c"
+overlays = ["chlavaslabswitch", "chswitch"]
+verification = "snapshot"
+callees = "function"
+cases = 4000
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x4, type = "u32", name = "pose", special = [0, 1, 305419896] },
+  { offset = 0x14, type = "u16", name = "model", special = [0, 1, 0x7FFF, 0xFFFF] },
+  { offset = 0x24, type = "u32", name = "packed_high", special = [0, 1, 0x9B400000] },
+]
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x28, type = "i32", name = "presser", range = [-1.0, 7.0], special = [-1, 0, 1, 7] },
+  { offset = 0x2C, type = "u32", name = "word5", special = [0, 1, 2, 0x200, 0x400, 0x201, 0x601, 0xFFFFFFFF] },
+  { offset = 0x30, type = "u32", name = "deactivates", range = [0.0, 1.0] },
+  { offset = 0x34, type = "u32", name = "flag", range = [0.0, 2500.0], special = [0, 1, 0x9D4, 0x38F, 0xFFFF] },
+  { offset = 0x50, type = "u32", name = "presser_transformation", range = [0.0, 24.0], special = [0, 1, 0xA, 0x12] },
+  { offset = 0x54, type = "f32", name = "hold_timer", range = [-0.2, 0.6], special = [0.0, 0.375, 0.0001, 1e-30, -0.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-0.2, 0.4], special = [0.0, 0.15, 0.0001, 0.016666668, 1e-30, -0.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x100000, 0x20000, 0x120000, 0xFFFFFFFF, 0xFFEFFFFF] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 1, 0x1FF, 0x100, 0xFFFFFE00, 0xFFFFFFFF] },
+  { offset = 0x70, type = "u32", name = "territory", range = [0.0, 6143.0], special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [268435456.0, 536870911.0] },
+  { offset = 0x78, type = "u32", name = "presentation" },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 16384, 0xFFFFBFFF, 0xFFFFFFFF] },
+]
+
+# D_8012C764: the retraces of the last frame; D_8012C760: the frame time (func_800D9078 and func_800D90A4 read them).
+[[state]]
+name = "vi_frames"
+global = "D_8012C764"
+type = "i32"
+range = [0.0, 4.0]
+special = [0, 1, 2, 3, 4]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.15, 0.375]
+
+# ---- functions ----
+
+[[function]]
+original = "func_8080005C_chlavaslabswitch"
+rust = "slab_switch_first_update"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["chswitch:chswitch_entrypoint_7", "chswitch:chswitch_entrypoint_9", "func_80103110"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80102E08", args = ["ptr"], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The first update: the library binds the flag 0x38F and makes the switch deactivate once pressed."
+
+[[function]]
+original = "func_80800000_chlavaslabswitch"
+rust = "slab_switch_on_message"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the switch steps timers of at least a frame by fractions of a second."
+allow = ["chswitch:chswitch_entrypoint_10", "chswitch:func_80800694_chswitch", "chswitch:func_8080093C_chswitch", "func_80103110"]
+stubs = [
+  { callee = "func_80101180", args = ["i32", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "_capod_entrypoint_13", args = ["ptr", "i32", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F7F98", args = ["i32", "i32"] },
+  { callee = "func_800F55FC", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800F64A4", args = ["i32", "u32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800F54E4", returns = "i32", value = "random" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F55D0", args = ["i32"], returns = "ptr", per_call = 8 },
+  { callee = "func_800F7874", args = ["i32", "ptr", "f32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_plsu_entrypoint_0", args = [{ out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }, "f32[3]"], returns = "i32", value = "random" },
+  { callee = "func_80102204", args = ["ptr"] },
+  { callee = "func_80100120", args = ["ptr"] },
+  { callee = "func_800CB854", args = [{ out = "i32", range = [0.0, 3.0] }], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "message", type = "i32", range = [0.0, 150.0], special = [0x29, 0x32, 0x91, 0x95, 7, 8, 0, 0x28, 0x2A, 0x31, 0x33, 0x90, 0x92, 0x94, 0x96] },
+  { name = "argument", type = "i32", range = [-1.0, 8.0], special = [-1, 0, 1, 7, 8] },
+]
+returns = "i32"
+notes = "The message hook: the press (7) tells the slab door to open and starts the camera's shot; the others are the library's."
+
+[[function]]
+original = "chlavaslabswitch_entrypoint_0"
+rust = "slab_switch_entry"
+allow = []
+inputs = []
+returns = "ptr"
+notes = "The kind's data: where the descriptor of the overlay lies (overlay 479, offset 0xA0)."

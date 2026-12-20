@@ -75,6 +75,7 @@ pub fn store_position<W: ActorWorld>(world: &mut W, actor: ActorIndex, at: usize
 /// default time of a motion, both delays 0, and both events without a shot
 /// and without a cutscene. A block the actor has already keeps every other
 /// byte. A door that follows its flag stays active.
+#[doc(alias = "func_80800000_chdoormake")]
 pub fn make_block<W: DoorWorld>(
     world: &mut W,
     actor: ActorIndex,
@@ -130,6 +131,7 @@ pub fn finish_build<W: DoorWorld>(
 /// Gives the prop its solidity and the actor its visibility for the resting
 /// state: closed doors are solid and shown, open ones are not
 /// (`func_808000B8_chdoormake`); any other state changes nothing.
+#[doc(alias = "func_808000B8_chdoormake")]
 pub fn apply_rest_state<W: DoorWorld>(world: &mut W, actor: ActorIndex) {
     let options = door_options(world, actor);
     let state = kind_state(world, actor);
@@ -168,6 +170,7 @@ pub fn door_options<W: ActorWorld>(world: &W, actor: ActorIndex) -> DoorOptions 
 /// [`DoorOptions::FLAG_MEANS_CLOSED`] it is when the flag is clear;
 /// otherwise when the flag is set and so is [`GameFlag::DOORS_MAY_OPEN`]
 /// (asked only if the first is).
+#[doc(alias = "func_808008C4_chdoormake")]
 pub fn flag_says_open<W: DoorWorld>(world: &mut W, actor: ActorIndex) -> bool {
     let door = block::<W, Door>(world, actor, 0);
     let (options, flag) = (door.options, door.flag);
