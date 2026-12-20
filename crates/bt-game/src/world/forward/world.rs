@@ -8,13 +8,13 @@ mod manager_world {
             self.manager.current_map()
         }
         fn map_has(&mut self, options: MapOptions) -> bool {
-            not_ported!("_gcsectionDll_entrypoint_3,func 800EA068", "world")
+            crate::world::forward::overrides::world::manager_world::map_has(self, options)
         }
         fn world_state(&mut self) -> WorldState {
             self.manager.world_state()
         }
         fn current_level(&self) -> LevelId {
-            not_ported!("D 8012762C", "world")
+            crate::world::forward::overrides::world::manager_world::current_level(self)
         }
         fn map_record(&mut self, map: MapId) -> Option<MapRecordRef> {
             not_ported!("_gcsectionDll_entrypoint_2", "world")
@@ -50,7 +50,7 @@ mod manager_world {
             self.manager.draw_enabled()
         }
         fn draw_switch(&self) -> i16 {
-            not_ported!("D 80132DCC", "world")
+            crate::world::forward::overrides::world::manager_world::draw_switch(self)
         }
         fn set_world_state(&mut self, state: WorldState) {
             bt_game_core::world::manager::set_world_state(self, state)
@@ -59,28 +59,34 @@ mod manager_world {
             bt_game_core::world::manager::update_world(self)
         }
         fn load_map(&mut self, map: MapId, entrance: i32, reload_level: bool, reset_game: bool) {
-            not_ported!("func 800A72A4,func 800A7380,func 800A76F4", "world")
+            crate::world::forward::overrides::world::manager_world::load_map(
+                self,
+                map,
+                entrance,
+                reload_level,
+                reset_game,
+            )
         }
         fn unload_map(&mut self, flush: bool) {
-            not_ported!("ManagerWorld::unload_map", "world")
+            crate::world::forward::overrides::world::manager_world::unload_map(self, flush)
         }
         fn change_map(&mut self, mode: i16) {
-            not_ported!("ManagerWorld::change_map", "world")
+            crate::world::forward::overrides::world::manager_world::change_map(self, mode)
         }
         fn load_environment_markers(&mut self) {
-            not_ported!("func 800C73A4,func 800C7500,func 800C7574", "world")
+            crate::world::forward::overrides::world::manager_world::load_environment_markers(self)
         }
         fn leave_environment_markers(&mut self) {
-            not_ported!("ManagerWorld::leave_environment_markers", "world")
+            crate::world::forward::overrides::world::manager_world::leave_environment_markers(self)
         }
         fn environment_state_changed(&mut self, next: WorldState) {
             not_ported!("ManagerWorld::environment_state_changed", "world")
         }
         fn game(&self) -> &GameCore {
-            not_ported!("D 80127630", "world")
+            crate::world::forward::overrides::world::manager_world::game(self)
         }
         fn game_mut(&mut self) -> &mut GameCore {
-            not_ported!("ManagerWorld::game_mut", "world")
+            crate::world::forward::overrides::world::manager_world::game_mut(self)
         }
         fn free_map_subsystems(&mut self) {
             not_ported!("_gsworldDll_entrypoint_1", "world")
@@ -95,25 +101,22 @@ mod manager_world {
             not_ported!("_cosectionstor_entrypoint_3", "world")
         }
         fn enter_level(&mut self, map: MapId, entrance: i32) {
-            not_ported!("_gclevel_entrypoint_0,_gclevel_entrypoint_1", "world")
+            crate::world::forward::overrides::world::manager_world::enter_level(self, map, entrance)
         }
         fn leave_level(&mut self) {
-            not_ported!("ManagerWorld::leave_level", "world")
+            crate::world::forward::overrides::world::manager_world::leave_level(self)
         }
         fn prepare_map(&mut self, map: MapId) {
-            not_ported!(
-                "_gcsectionDll_entrypoint_0,_gcsectionDll_entrypoint_1",
-                "world"
-            )
+            crate::world::forward::overrides::world::manager_world::prepare_map(self, map)
         }
         fn set_level_from_map(&mut self, map: MapId) -> LevelId {
-            not_ported!("ManagerWorld::set_level_from_map", "world")
+            crate::world::forward::overrides::world::manager_world::set_level_from_map(self, map)
         }
         fn map_known(&mut self, map: MapId) -> bool {
             not_ported!("_gcsectionDll_entrypoint_5", "world")
         }
         fn release_map(&mut self, save_settings: bool) {
-            not_ported!("ManagerWorld::release_map", "world")
+            crate::world::forward::overrides::world::manager_world::release_map(self, save_settings)
         }
         fn level_is_open(&mut self, level: bt_game_core::world::manager::LevelId) -> bool {
             bt_game_core::world::manager::level::level_is_open(self, level)
@@ -129,28 +132,36 @@ mod mesh_fx_actor_query {
     use bt_game_core::world::mesh_fx::*;
     impl bt_game_core::world::mesh_fx::MeshFxActorQuery for crate::world::World {
         fn actor_mesh_fx(&self, actor: ActorIndex) -> Option<MeshFxId> {
-            not_ported!("MeshFxActorQuery::actor_mesh_fx", "world")
+            crate::world::forward::overrides::world::mesh_fx_actor_query::actor_mesh_fx(self, actor)
         }
         fn set_actor_mesh_fx(&mut self, actor: ActorIndex, id: Option<MeshFxId>) {
-            not_ported!("MeshFxActorQuery::set_actor_mesh_fx", "world")
+            crate::world::forward::overrides::world::mesh_fx_actor_query::set_actor_mesh_fx(
+                self, actor, id,
+            )
         }
         fn actor_marker(&self, actor: ActorIndex) -> MarkerId {
-            not_ported!("MeshFxActorQuery::actor_marker", "world")
+            crate::world::forward::overrides::world::mesh_fx_actor_query::actor_marker(self, actor)
         }
         fn marker_model_asset(&self, marker: MarkerId) -> u16 {
-            not_ported!("MeshFxActorQuery::marker_model_asset", "world")
+            crate::world::forward::overrides::world::mesh_fx_actor_query::marker_model_asset(
+                self, marker,
+            )
         }
         fn actor_has_two_buffers(&self, actor: ActorIndex) -> bool {
-            not_ported!("MeshFxActorQuery::actor_has_two_buffers", "world")
+            crate::world::forward::overrides::world::mesh_fx_actor_query::actor_has_two_buffers(
+                self, actor,
+            )
         }
         fn actor_resources_acquired(&self, actor: ActorIndex) -> bool {
-            not_ported!("MeshFxActorQuery::actor_resources_acquired", "world")
+            crate::world::forward::overrides::world::mesh_fx_actor_query::actor_resources_acquired(
+                self, actor,
+            )
         }
         fn actor_blocked(&self, actor: ActorIndex) -> bool {
             not_ported!("MeshFxActorQuery::actor_blocked", "world")
         }
         fn actor_drawn(&self, actor: ActorIndex) -> bool {
-            not_ported!("MeshFxActorQuery::actor_drawn", "world")
+            crate::world::forward::overrides::world::mesh_fx_actor_query::actor_drawn(self, actor)
         }
     }
 }
@@ -178,25 +189,28 @@ mod mesh_fx_world {
             bt_game_core::world::mesh_fx::release_mesh_fx(self, actor)
         }
         fn update_mesh_bounce_before_actors(&mut self) {
-            not_ported!("MeshFxWorld::update_mesh_bounce_before_actors", "world")
+            crate::world::forward::overrides::world::mesh_fx_world::update_mesh_bounce_before_actors(
+                self,
+            )
         }
         fn update_mesh_bounce_after_actors(&mut self) {
-            not_ported!("MeshFxWorld::update_mesh_bounce_after_actors", "world")
+            crate::world::forward::overrides::world::mesh_fx_world::update_mesh_bounce_after_actors(
+                self,
+            )
         }
         fn find_mesh_controller(&mut self, actor: ActorIndex, id: i32) -> Option<MeshEffectSlot> {
-            not_ported!(
-                "func 80106314,func 8010649C,func 80106520,func 801065A4",
-                "world"
+            crate::world::forward::overrides::world::mesh_fx_world::find_mesh_controller(
+                self, actor, id,
             )
         }
         fn running_flash_effect(&mut self, id: i32) -> Option<MeshEffectSlot> {
-            not_ported!("MeshFxWorld::running_flash_effect", "world")
+            crate::world::forward::overrides::world::mesh_fx_world::running_flash_effect(self, id)
         }
         fn mesh_fx_groups(&mut self, actor: ActorIndex) -> Option<MeshGroupsRef> {
-            not_ported!("MeshFxWorld::mesh_fx_groups", "world")
+            crate::world::forward::overrides::world::mesh_fx_world::mesh_fx_groups(self, actor)
         }
         fn mesh_fx_making_for(&mut self) -> Option<MarkerId> {
-            not_ported!("MeshFxWorld::mesh_fx_making_for", "world")
+            crate::world::forward::overrides::world::mesh_fx_world::mesh_fx_making_for(self)
         }
         fn rebind_mesh_fx(&mut self, actor: ActorIndex, groups: MeshGroupsRef) {
             bt_game_core::world::mesh_fx::rebind_mesh_fx(self, actor, groups)
@@ -208,9 +222,12 @@ mod mesh_fx_world {
             groups: MeshGroupsRef,
             mesh: i16,
         ) {
-            not_ported!(
-                "func 800EC890,func 800EC898,func 800EC9E0,func 800EDAF4,func 800EDB20,func 800EE108",
-                "world"
+            crate::world::forward::overrides::world::mesh_fx_world::init_controller(
+                self,
+                effect,
+                range_index,
+                groups,
+                mesh,
             )
         }
         fn update_controller(
@@ -219,10 +236,12 @@ mod mesh_fx_world {
             groups: MeshGroupsRef,
             mesh: i16,
         ) {
-            not_ported!("MeshFxWorld::update_controller", "world")
+            crate::world::forward::overrides::world::mesh_fx_world::update_controller(
+                self, effect, groups, mesh,
+            )
         }
         fn release_controller(&mut self, effect: &mut ControllerEffect) {
-            not_ported!("MeshFxWorld::release_controller", "world")
+            crate::world::forward::overrides::world::mesh_fx_world::release_controller(self, effect)
         }
         fn init_map_mesh_wave(
             &mut self,
@@ -231,7 +250,9 @@ mod mesh_fx_world {
             groups: MeshGroupsRef,
             mesh: i16,
         ) {
-            not_ported!("MeshFxWorld::init_map_mesh_wave", "world")
+            crate::world::forward::overrides::world::mesh_fx_world::init_map_mesh_wave(
+                self, wave, argument, groups, mesh,
+            )
         }
         fn init_mesh_effect(
             &mut self,
@@ -260,10 +281,10 @@ mod mesh_fx_world {
             not_ported!("_idbounce_entrypoint_6", "world")
         }
         fn mesh_bounce_after_actors(&mut self) {
-            not_ported!("MeshFxWorld::mesh_bounce_after_actors", "world")
+            crate::world::forward::overrides::world::mesh_fx_world::mesh_bounce_after_actors(self)
         }
         fn has_map_mesh_effects(&self) -> bool {
-            not_ported!("D 80127EF8", "world")
+            crate::world::forward::overrides::world::mesh_fx_world::has_map_mesh_effects(self)
         }
         fn update_map_mesh_effects(&mut self) {
             not_ported!("_idworld_entrypoint_5", "world")
@@ -362,7 +383,7 @@ mod mesh_fx_world {
             &mut self,
             mesh: i32,
         ) -> Option<bt_game_core::world::mesh_fx::registry::MapEffectIndex> {
-            not_ported!("_idglowa_entrypoint_1,_idworld_entrypoint_0", "world")
+            crate::world::forward::overrides::world::mesh_fx_world::find_map_glow_alpha(self, mesh)
         }
         fn glow_alpha_level(
             &mut self,
@@ -387,7 +408,9 @@ mod mesh_fx_world {
             owner: bt_game_core::actors::framework::world::MeshGroupsRef,
             mesh: i32,
         ) -> Option<bt_game_core::world::mesh_fx::registry::MapEffectIndex> {
-            not_ported!("_idwibble_entrypoint_5,_idworld_entrypoint_4", "world")
+            crate::world::forward::overrides::world::mesh_fx_world::find_map_wibble(
+                self, owner, mesh,
+            )
         }
         fn set_wibble_height_offset(
             &mut self,
@@ -421,7 +444,7 @@ mod map_zone_world {
     use bt_game_core::world::scene::*;
     impl bt_game_core::world::scene::MapZoneWorld for crate::world::World {
         fn zone_set(&mut self) -> Option<i32> {
-            not_ported!("func 800BEC1C,func 800BEC28", "world")
+            crate::world::forward::overrides::world::map_zone_world::zone_set(self)
         }
         fn zone_at(&mut self, set: i32, position: &Vec3, data: &mut [i16; 3]) -> u8 {
             not_ported!("_dbzone_entrypoint_4", "world")
@@ -497,31 +520,31 @@ mod scene_world {
             not_ported!("_gcmapDll_entrypoint_3", "world")
         }
         fn load_map_model(&mut self, map: MapId) {
-            not_ported!("func 800BF420,func 800BF68C,func 800BF8BC", "world")
+            crate::world::forward::overrides::world::scene_world::load_map_model(self, map)
         }
         fn finish_map_model_load(&mut self) {
-            not_ported!("SceneWorld::finish_map_model_load", "world")
+            crate::world::forward::overrides::world::scene_world::finish_map_model_load(self)
         }
         fn free_map_model(&mut self) {
-            not_ported!("SceneWorld::free_map_model", "world")
+            crate::world::forward::overrides::world::scene_world::free_map_model(self)
         }
         fn update_map_sections(&mut self) {
-            not_ported!("func 800BEAF4,func 800BF710", "world")
+            crate::world::forward::overrides::world::scene_world::update_map_sections(self)
         }
         fn refresh_map_sections(&mut self) {
-            not_ported!("SceneWorld::refresh_map_sections", "world")
+            crate::world::forward::overrides::world::scene_world::refresh_map_sections(self)
         }
         fn update_map_lighting(&mut self) {
             bt_game_core::world::scene::map_layers::update_map_lighting(self)
         }
         fn map_layer_mesh_groups(&mut self, layer: MapLayer) -> Option<MeshGroupsRef> {
-            not_ported!("func 800BEA88,func 800BEB28,func 800BEC10", "world")
+            crate::world::forward::overrides::world::scene_world::map_layer_mesh_groups(self, layer)
         }
         fn map_layer_model(&mut self, layer: MapLayer) -> Option<AssetRef> {
-            not_ported!("SceneWorld::map_layer_model", "world")
+            crate::world::forward::overrides::world::scene_world::map_layer_model(self, layer)
         }
         fn map_points(&mut self) -> Option<ModelPointsHandle> {
-            not_ported!("SceneWorld::map_points", "world")
+            crate::world::forward::overrides::world::scene_world::map_points(self)
         }
         fn grid_bounds(&mut self, low: &mut IntVec3, high: &mut IntVec3, divisor: i32) {
             self.scene.map.grid_bounds(low, high, divisor)
@@ -530,10 +553,10 @@ mod scene_world {
             bt_game_core::world::scene::map_layers::set_layer_visible(self, layer, visible)
         }
         fn set_map_part(&mut self, part: i32, value: i32) {
-            not_ported!("func 800BF744,func 800BF774", "world")
+            crate::world::forward::overrides::world::scene_world::set_map_part(self, part, value)
         }
         fn apply_map_part_selectors(&mut self) {
-            not_ported!("SceneWorld::apply_map_part_selectors", "world")
+            crate::world::forward::overrides::world::scene_world::apply_map_part_selectors(self)
         }
         fn map_has_sections(&mut self) -> u8 {
             self.scene.map.sections_enabled()
@@ -542,55 +565,48 @@ mod scene_world {
             bt_game_core::world::scene::map_layers::section_check(self)
         }
         fn free_map_tint(&mut self) {
-            not_ported!(
-                "func 800C5770,func 800C5778,func 800C57F0,func 800C59F0",
-                "world"
-            )
+            crate::world::forward::overrides::world::scene_world::free_map_tint(self)
         }
         fn reset_map_tint(&mut self) {
-            not_ported!("SceneWorld::reset_map_tint", "world")
+            crate::world::forward::overrides::world::scene_world::reset_map_tint(self)
         }
         fn update_map_tint(&mut self) {
-            not_ported!("SceneWorld::update_map_tint", "world")
+            crate::world::forward::overrides::world::scene_world::update_map_tint(self)
         }
         fn set_map_tint_now(&mut self, red: i32, green: i32, blue: i32) {
-            not_ported!("SceneWorld::set_map_tint_now", "world")
+            crate::world::forward::overrides::world::scene_world::set_map_tint_now(
+                self, red, green, blue,
+            )
         }
         fn free_sky(&mut self) {
-            not_ported!(
-                "func 800BFCD0,func 800BFF28,func 800BFF4C,func 800BFF70,func 800BFFB4,func 800C0064",
-                "world"
-            )
+            crate::world::forward::overrides::world::scene_world::free_sky(self)
         }
         fn load_sky(&mut self) {
-            not_ported!("SceneWorld::load_sky", "world")
+            crate::world::forward::overrides::world::scene_world::load_sky(self)
         }
         fn load_sky_textures(&mut self, map: MapId) {
-            not_ported!("SceneWorld::load_sky_textures", "world")
+            crate::world::forward::overrides::world::scene_world::load_sky_textures(self, map)
         }
         fn advance_sky(&mut self) {
-            not_ported!("SceneWorld::advance_sky", "world")
+            crate::world::forward::overrides::world::scene_world::advance_sky(self)
         }
         fn set_sky_part(&mut self, part: i32, value: i32) {
-            not_ported!("SceneWorld::set_sky_part", "world")
+            crate::world::forward::overrides::world::scene_world::set_sky_part(self, part, value)
         }
         fn sky_point(&mut self, layer: usize, index: i32) -> Option<Vec3> {
-            not_ported!("SceneWorld::sky_point", "world")
+            crate::world::forward::overrides::world::scene_world::sky_point(self, layer, index)
         }
         fn draw_world(&mut self, list: &mut DisplayList, pane: i32) {
-            not_ported!(
-                "func 800BFAD0,func 800BFB58,func 800D3104,func 800E9F20,func 800EB51C,func 800EB854",
-                "world"
-            )
+            crate::world::forward::overrides::world::scene_world::draw_world(self, list, pane)
         }
         fn draw_layer(&mut self, layer: DrawLayer, list: &mut DisplayList) {
-            not_ported!("SceneWorld::draw_layer", "world")
+            crate::world::forward::overrides::world::scene_world::draw_layer(self, layer, list)
         }
         fn current_draw_layer(&mut self) -> i32 {
-            not_ported!("SceneWorld::current_draw_layer", "world")
+            crate::world::forward::overrides::world::scene_world::current_draw_layer(self)
         }
         fn collect_visible_cubes(&mut self) {
-            not_ported!("SceneWorld::collect_visible_cubes", "world")
+            crate::world::forward::overrides::world::scene_world::collect_visible_cubes(self)
         }
         fn draw_model_prop(
             &mut self,
@@ -600,67 +616,73 @@ mod scene_world {
             scale: f32,
             model: u16,
         ) {
-            not_ported!("SceneWorld::draw_model_prop", "world")
+            crate::world::forward::overrides::world::scene_world::draw_model_prop(
+                self, list, position, rotation, scale, model,
+            )
         }
         fn draw_sprite_prop(&mut self, list: &mut DisplayList, sprite: &SpritePropDraw) {
-            not_ported!("SceneWorld::draw_sprite_prop", "world")
+            crate::world::forward::overrides::world::scene_world::draw_sprite_prop(
+                self, list, sprite,
+            )
         }
         fn map_layer_geometry(&self, layer: MapLayer) -> LayerGeometry {
-            not_ported!("SceneWorld::map_layer_geometry", "world")
+            crate::world::forward::overrides::world::scene_world::map_layer_geometry(self, layer)
         }
         fn map_sections_enabled(&self) -> u8 {
-            not_ported!("SceneWorld::map_sections_enabled", "world")
+            crate::world::forward::overrides::world::scene_world::map_sections_enabled(self)
         }
         fn map_opaque_bounds(&self) -> (IntVec3, IntVec3) {
-            not_ported!("SceneWorld::map_opaque_bounds", "world")
+            crate::world::forward::overrides::world::scene_world::map_opaque_bounds(self)
         }
         fn last_hit_model(&self) -> Option<AssetRef> {
-            not_ported!("SceneWorld::last_hit_model", "world")
+            crate::world::forward::overrides::world::scene_world::last_hit_model(self)
         }
         fn set_last_hit_model(&mut self, model: Option<AssetRef>) {
-            not_ported!("SceneWorld::set_last_hit_model", "world")
+            crate::world::forward::overrides::world::scene_world::set_last_hit_model(self, model)
         }
         fn load_map_textures(&mut self, map: MapId) {
             not_ported!("_gcmapDll_entrypoint_6", "world")
         }
         fn set_up_map_layers(&mut self) {
-            not_ported!("SceneWorld::set_up_map_layers", "world")
+            crate::world::forward::overrides::world::scene_world::set_up_map_layers(self)
         }
         fn free_map_model_data(&mut self) {
-            not_ported!("SceneWorld::free_map_model_data", "world")
+            crate::world::forward::overrides::world::scene_world::free_map_model_data(self)
         }
         fn prepare_sections_for_draw(&mut self) {
             not_ported!("_gcmapsects_entrypoint_17", "world")
         }
         fn draw_opaque_sections(&mut self, list: &mut DisplayList) {
-            not_ported!("SceneWorld::draw_opaque_sections", "world")
+            crate::world::forward::overrides::world::scene_world::draw_opaque_sections(self, list)
         }
         fn draw_translucent_sections(&mut self, list: &mut DisplayList) {
-            not_ported!("SceneWorld::draw_translucent_sections", "world")
+            crate::world::forward::overrides::world::scene_world::draw_translucent_sections(
+                self, list,
+            )
         }
         fn refresh_sections(&mut self) {
             not_ported!("_gcmapsects_entrypoint_8", "world")
         }
         fn update_sections(&mut self) {
-            not_ported!("SceneWorld::update_sections", "world")
+            crate::world::forward::overrides::world::scene_world::update_sections(self)
         }
         fn sections_lost_player(&mut self) -> bool {
-            not_ported!("SceneWorld::sections_lost_player", "world")
+            crate::world::forward::overrides::world::scene_world::sections_lost_player(self)
         }
         fn free_sky_layers(&mut self) {
             not_ported!("_gcskyDll_entrypoint_0", "world")
         }
         fn load_sky_layers(&mut self) {
-            not_ported!("SceneWorld::load_sky_layers", "world")
+            crate::world::forward::overrides::world::scene_world::load_sky_layers(self)
         }
         fn load_sky_layer_textures(&mut self, map: MapId) {
-            not_ported!("SceneWorld::load_sky_layer_textures", "world")
+            crate::world::forward::overrides::world::scene_world::load_sky_layer_textures(self, map)
         }
         fn advance_sprite_prop(&mut self, prop: CubePropRef) {
             bt_game_core::world::scene::props::advance_sprite_prop(self, prop)
         }
         fn draw_plain_prop(&mut self, prop: CubePropRef, list: &mut DisplayList) {
-            not_ported!("SceneWorld::draw_plain_prop", "world")
+            crate::world::forward::overrides::world::scene_world::draw_plain_prop(self, prop, list)
         }
         fn update_vertex_effects(
             &mut self,
@@ -695,10 +717,14 @@ mod scene_world {
             enabled: i32,
             kinds: u32,
         ) {
-            not_ported!("SceneWorld::set_mesh_effects_enabled_except", "world")
+            crate::world::forward::overrides::world::scene_world::set_mesh_effects_enabled_except(
+                self, owner, enabled, kinds,
+            )
         }
         fn set_mesh_effect_enabled(&mut self, owner: MeshGroupsRef, mesh: i32, enabled: i32) {
-            not_ported!("SceneWorld::set_mesh_effect_enabled", "world")
+            crate::world::forward::overrides::world::scene_world::set_mesh_effect_enabled(
+                self, owner, mesh, enabled,
+            )
         }
     }
 }
@@ -741,7 +767,9 @@ mod geometry_world {
             normal: &mut Vec3,
             skip: SurfaceFlags,
         ) -> Option<TriangleHit> {
-            not_ported!("_gcmapsects_entrypoint_25,func 800BF704", "world")
+            crate::world::forward::overrides::world::geometry_world::section_segment_hit(
+                self, section, from, to, normal, skip,
+            )
         }
         fn map_sweep_hit(
             &mut self,
@@ -779,7 +807,9 @@ mod geometry_world {
             normal: &mut Vec3,
             skip: SurfaceFlags,
         ) -> Option<TriangleHit> {
-            not_ported!("func 800AB868,func 800AC848,func 800AD1AC", "world")
+            crate::world::forward::overrides::world::geometry_world::model_segment_hit(
+                self, model, from, to, normal, skip,
+            )
         }
         fn model_sweep_hit(
             &mut self,
@@ -791,7 +821,9 @@ mod geometry_world {
             steps: i32,
             skip: SurfaceFlags,
         ) -> Option<TriangleHit> {
-            not_ported!("GeometryWorld::model_sweep_hit", "world")
+            crate::world::forward::overrides::world::geometry_world::model_sweep_hit(
+                self, model, from, to, radius, normal, steps, skip,
+            )
         }
         fn model_sphere_hit(
             &mut self,
@@ -801,7 +833,9 @@ mod geometry_world {
             normal: &mut Vec3,
             skip: SurfaceFlags,
         ) -> Option<TriangleHit> {
-            not_ported!("GeometryWorld::model_sphere_hit", "world")
+            crate::world::forward::overrides::world::geometry_world::model_sphere_hit(
+                self, model, centre, radius, normal, skip,
+            )
         }
         fn section_water_level_at(&mut self, point: &Vec3) -> Option<f32> {
             bt_game_core::world::spatial::map_sections::section_water_level_at(self, point)
@@ -818,10 +852,10 @@ mod geometry_world {
             )
         }
         fn map_hit_model(&mut self) -> Option<AssetRef> {
-            not_ported!("func 800BEB4C,func 800BEB58", "world")
+            crate::world::forward::overrides::world::geometry_world::map_hit_model(self)
         }
         fn set_map_hit_model(&mut self, model: Option<AssetRef>) {
-            not_ported!("GeometryWorld::set_map_hit_model", "world")
+            crate::world::forward::overrides::world::geometry_world::set_map_hit_model(self, model)
         }
         fn gather_map_floor_triangles(
             &mut self,
@@ -831,7 +865,14 @@ mod geometry_world {
             limit: i32,
             min_normal_y: f32,
         ) -> i32 {
-            not_ported!("func 800BED70,func 800BEE40", "world")
+            crate::world::forward::overrides::world::geometry_world::gather_map_floor_triangles(
+                self,
+                from,
+                to,
+                found,
+                limit,
+                min_normal_y,
+            )
         }
         fn map_path_is_clear(
             &mut self,
@@ -840,7 +881,13 @@ mod geometry_world {
             direction: &Vec3,
             normal_y_limit: f32,
         ) -> bool {
-            not_ported!("GeometryWorld::map_path_is_clear", "world")
+            crate::world::forward::overrides::world::geometry_world::map_path_is_clear(
+                self,
+                from,
+                to,
+                direction,
+                normal_y_limit,
+            )
         }
         fn register_map_collision(&mut self) {
             bt_game_core::world::spatial::map_query::register_map_collision(self)
@@ -849,10 +896,12 @@ mod geometry_world {
             bt_game_core::world::spatial::map_query::in_map_bounds(self, position)
         }
         fn init_world_bounds(&mut self, check: &mut WorldBoundsCheck) {
-            not_ported!("func 80098898,func 800989E4", "world")
+            crate::world::forward::overrides::world::geometry_world::init_world_bounds(self, check)
         }
         fn check_world_bounds(&mut self, player: PlayerSlot, check: &mut WorldBoundsCheck) {
-            not_ported!("GeometryWorld::check_world_bounds", "world")
+            crate::world::forward::overrides::world::geometry_world::check_world_bounds(
+                self, player, check,
+            )
         }
         fn sections_segment_hit(
             &mut self,
@@ -874,7 +923,9 @@ mod geometry_world {
             steps: i32,
             skip: SurfaceFlags,
         ) -> Option<TriangleHit> {
-            not_ported!("GeometryWorld::sections_sweep_hit", "world")
+            crate::world::forward::overrides::world::geometry_world::sections_sweep_hit(
+                self, from, to, radius, normal, steps, skip,
+            )
         }
         fn sections_sphere_hit(
             &mut self,
@@ -883,7 +934,9 @@ mod geometry_world {
             normal: &mut Vec3,
             skip: SurfaceFlags,
         ) -> Option<TriangleHit> {
-            not_ported!("GeometryWorld::sections_sphere_hit", "world")
+            crate::world::forward::overrides::world::geometry_world::sections_sphere_hit(
+                self, centre, radius, normal, skip,
+            )
         }
         fn mark_water_map(&mut self) {
             not_ported!("_gcmapsects_entrypoint_20", "world")
@@ -896,7 +949,14 @@ mod geometry_world {
             limit: i32,
             min_normal_y: f32,
         ) -> i32 {
-            not_ported!("GeometryWorld::gather_section_floor_triangles", "world")
+            crate::world::forward::overrides::world::geometry_world::gather_section_floor_triangles(
+                self,
+                from,
+                to,
+                found,
+                limit,
+                min_normal_y,
+            )
         }
         fn sections_path_is_clear(
             &mut self,
@@ -905,7 +965,13 @@ mod geometry_world {
             direction: &Vec3,
             normal_y_limit: f32,
         ) -> bool {
-            not_ported!("GeometryWorld::sections_path_is_clear", "world")
+            crate::world::forward::overrides::world::geometry_world::sections_path_is_clear(
+                self,
+                from,
+                to,
+                direction,
+                normal_y_limit,
+            )
         }
     }
 }
@@ -949,19 +1015,21 @@ mod grid_world {
             self.spatial.grid.cubes_around_and_outside(position)
         }
         fn node_range(&self, cube: CubeRef) -> PropRange {
-            not_ported!("GridWorld::node_range", "world")
+            crate::world::forward::overrides::world::grid_world::node_range(self, cube)
         }
         fn node_range_mut(&mut self, cube: CubeRef) -> &mut PropRange {
-            not_ported!("GridWorld::node_range_mut", "world")
+            crate::world::forward::overrides::world::grid_world::node_range_mut(self, cube)
         }
         fn prop_range(&self, cube: CubeRef) -> PropRange {
-            not_ported!("GridWorld::prop_range", "world")
+            crate::world::forward::overrides::world::grid_world::prop_range(self, cube)
         }
         fn prop_range_mut(&mut self, cube: CubeRef) -> &mut PropRange {
-            not_ported!("GridWorld::prop_range_mut", "world")
+            crate::world::forward::overrides::world::grid_world::prop_range_mut(self, cube)
         }
         fn prop_range_change(&mut self, cube: CubeRef, change: PropChange) {
-            not_ported!("GridWorld::prop_range_change", "world")
+            crate::world::forward::overrides::world::grid_world::prop_range_change(
+                self, cube, change,
+            )
         }
         fn plain_node_count_mut(&mut self, cube: CubeRef) -> &mut u8 {
             self.spatial.grid.plain_node_count_mut(cube)
@@ -1013,10 +1081,12 @@ mod grid_world {
             not_ported!("_gccubesearch_entrypoint_12", "world")
         }
         fn nearest_prop_position_by_id_flat(&mut self, id: i32, reference: &Vec3) -> Option<Vec3> {
-            not_ported!("GridWorld::nearest_prop_position_by_id_flat", "world")
+            crate::world::forward::overrides::world::grid_world::nearest_prop_position_by_id_flat(
+                self, id, reference,
+            )
         }
         fn prop_with_value(&mut self, value: u32) -> Option<(NodePropRef, CubeRef)> {
-            not_ported!("GridWorld::prop_with_value", "world")
+            crate::world::forward::overrides::world::grid_world::prop_with_value(self, value)
         }
         fn send_message_around(&mut self, position: &Vec3, message: Message, argument: i32) -> i32 {
             not_ported!("func 801013A8", "world")
@@ -1034,19 +1104,19 @@ mod grid_world {
             not_ported!("_gccubesearch_entrypoint_3", "world")
         }
         fn init_cube_grid(&mut self) {
-            not_ported!("func 800BD570,func 800BD5DC", "world")
+            crate::world::forward::overrides::world::grid_world::init_cube_grid(self)
         }
         fn free_cube_grid(&mut self) {
-            not_ported!("GridWorld::free_cube_grid", "world")
+            crate::world::forward::overrides::world::grid_world::free_cube_grid(self)
         }
         fn fill_draw_lists(&mut self, list: &mut DisplayList) {
             bt_game_core::world::spatial::grid::fill_draw_lists(self, list)
         }
         fn read_cubes(&mut self, setup: &mut Reader) {
-            not_ported!("func 800BDC68,func 800BDC90", "world")
+            crate::world::forward::overrides::world::grid_world::read_cubes(self, setup)
         }
         fn read_cube_extras(&mut self, setup: &mut Reader) {
-            not_ported!("GridWorld::read_cube_extras", "world")
+            crate::world::forward::overrides::world::grid_world::read_cube_extras(self, setup)
         }
         fn clamped_cube_coordinates(&mut self, coordinates: &mut IntVec3, position: &Vec3) {
             self.spatial.grid.clamped_coordinates(coordinates, position)
@@ -1055,55 +1125,63 @@ mod grid_world {
             not_ported!("func 800BDD24", "world")
         }
         fn grid_layout(&self) -> GridLayout {
-            not_ported!("func 800BE52C,func 800BE554,func 800BE58C", "world")
+            crate::world::forward::overrides::world::grid_world::grid_layout(self)
         }
         fn nearby_node_cube(&self, index: usize) -> Option<CubeRef> {
-            not_ported!("D 80128458", "world")
+            crate::world::forward::overrides::world::grid_world::nearby_node_cube(self, index)
         }
         fn count_layer_nodes(&mut self) {
-            not_ported!("func 800D2CD0,func 800D2E4C,func 800D2E90", "world")
+            crate::world::forward::overrides::world::grid_world::count_layer_nodes(self)
         }
         fn free_layer_counts(&mut self) {
-            not_ported!("GridWorld::free_layer_counts", "world")
+            crate::world::forward::overrides::world::grid_world::free_layer_counts(self)
         }
         fn layer_has_nodes(&mut self, layer: i32) -> bool {
-            not_ported!("GridWorld::layer_has_nodes", "world")
+            crate::world::forward::overrides::world::grid_world::layer_has_nodes(self, layer)
         }
         fn set_prop_filter(&mut self, filter: Option<PropFilter<Self>>, argument: i32) {
-            not_ported!("func 800EB860,func 800EB874", "world")
+            crate::world::forward::overrides::world::grid_world::set_prop_filter(
+                self, filter, argument,
+            )
         }
         fn clear_prop_filter(&mut self) {
-            not_ported!("GridWorld::clear_prop_filter", "world")
+            crate::world::forward::overrides::world::grid_world::clear_prop_filter(self)
         }
         fn begin_nearest_prop_search(&mut self, origin: &IntVec3, kind: SearchKind, radius: u32) {
-            not_ported!("func 800EB880,func 800EB8C0,func 800EBB30", "world")
+            crate::world::forward::overrides::world::grid_world::begin_nearest_prop_search(
+                self, origin, kind, radius,
+            )
         }
         fn consider_cube_for_search(&mut self, cube: CubeRef) {
-            not_ported!("GridWorld::consider_cube_for_search", "world")
+            crate::world::forward::overrides::world::grid_world::consider_cube_for_search(
+                self, cube,
+            )
         }
         fn nearest_prop_found(&mut self) -> Option<FoundProp> {
-            not_ported!("GridWorld::nearest_prop_found", "world")
+            crate::world::forward::overrides::world::grid_world::nearest_prop_found(self)
         }
         fn build_cube_grid(&mut self) {
             bt_game_core::world::spatial::cube_grid::build_cube_grid(self)
         }
         fn free_cube_grid_storage(&mut self) {
-            not_ported!("GridWorld::free_cube_grid_storage", "world")
+            crate::world::forward::overrides::world::grid_world::free_cube_grid_storage(self)
         }
         fn read_cube_section(&mut self, setup: &mut Reader) {
             bt_game_core::world::spatial::cube_grid::read_cube_section(self, setup)
         }
         fn read_cube_extra_section(&mut self, setup: &mut Reader) {
-            not_ported!("GridWorld::read_cube_extra_section", "world")
+            crate::world::forward::overrides::world::grid_world::read_cube_extra_section(
+                self, setup,
+            )
         }
         fn spawn_actors_in_cubes(&mut self) {
             bt_game_core::world::spatial::cube_grid::spawn_actors_in_cubes(self)
         }
         fn finish_cubes(&mut self) {
-            not_ported!("GridWorld::finish_cubes", "world")
+            crate::world::forward::overrides::world::grid_world::finish_cubes(self)
         }
         fn collect_zones_in_cubes(&mut self) {
-            not_ported!("GridWorld::collect_zones_in_cubes", "world")
+            crate::world::forward::overrides::world::grid_world::collect_zones_in_cubes(self)
         }
         fn first_prop_with_id_near(
             &mut self,
@@ -1205,31 +1283,33 @@ mod zone_world {
             self.spatial.zones.set_region_set_enabled(set, enabled)
         }
         fn reset_zone_bounds(&mut self) {
-            not_ported!("func 800CB988,func 800CB9AC", "world")
+            crate::world::forward::overrides::world::zone_world::reset_zone_bounds(self)
         }
         fn end_zone_bounds(&mut self) {
-            not_ported!("ZoneWorld::end_zone_bounds", "world")
+            crate::world::forward::overrides::world::zone_world::end_zone_bounds(self)
         }
         fn sort_zone_volumes(&mut self) {
-            not_ported!("func 800CB9FC,func 800CBA20,func 800CBA44", "world")
+            crate::world::forward::overrides::world::zone_world::sort_zone_volumes(self)
         }
         fn merge_zone_groups(&mut self) {
-            not_ported!("ZoneWorld::merge_zone_groups", "world")
+            crate::world::forward::overrides::world::zone_world::merge_zone_groups(self)
         }
         fn finish_zone_bounds(&mut self) {
-            not_ported!("ZoneWorld::finish_zone_bounds", "world")
+            crate::world::forward::overrides::world::zone_world::finish_zone_bounds(self)
         }
         fn set_region_group_enabled(&mut self, group: i32, enabled: bool) {
             self.spatial.zones.set_region_group_enabled(group, enabled)
         }
         fn sound_area_set(&mut self, group: i32) -> i32 {
-            not_ported!("func 800CBBE0,func 800CBC00,func 800CCEF4", "world")
+            crate::world::forward::overrides::world::zone_world::sound_area_set(self, group)
         }
         fn sound_area_has_reverb(&mut self, group: i32) -> bool {
-            not_ported!("ZoneWorld::sound_area_has_reverb", "world")
+            crate::world::forward::overrides::world::zone_world::sound_area_has_reverb(self, group)
         }
         fn in_sound_area(&mut self, position: &Vec3, cursor: &mut ZoneCursor) -> bool {
-            not_ported!("ZoneWorld::in_sound_area", "world")
+            crate::world::forward::overrides::world::zone_world::in_sound_area(
+                self, position, cursor,
+            )
         }
         fn open_territory_group_at(&mut self, position: &Vec3) -> i32 {
             self.spatial.zones.open_territory_group_at(position)
@@ -1241,19 +1321,19 @@ mod zone_world {
             not_ported!("_gcboundDll_entrypoint_0", "world")
         }
         fn allocate_zone_bounds(&mut self) {
-            not_ported!("ZoneWorld::allocate_zone_bounds", "world")
+            crate::world::forward::overrides::world::zone_world::allocate_zone_bounds(self)
         }
         fn release_zone_bounds(&mut self) {
-            not_ported!("ZoneWorld::release_zone_bounds", "world")
+            crate::world::forward::overrides::world::zone_world::release_zone_bounds(self)
         }
         fn sort_volumes_in_groups(&mut self) {
             not_ported!("_gcboundDll_entrypoint_6", "world")
         }
         fn merge_overlapping_groups(&mut self) {
-            not_ported!("ZoneWorld::merge_overlapping_groups", "world")
+            crate::world::forward::overrides::world::zone_world::merge_overlapping_groups(self)
         }
         fn close_zone_groups(&mut self) {
-            not_ported!("ZoneWorld::close_zone_groups", "world")
+            crate::world::forward::overrides::world::zone_world::close_zone_groups(self)
         }
     }
 }
@@ -1282,13 +1362,13 @@ mod transit_world {
             not_ported!("_gcsectionskip_entrypoint_1", "world")
         }
         fn return_point(&mut self) -> Option<ReturnPoint> {
-            not_ported!("func 8009EB24,func 8009EBD0,func 8009EC08", "world")
+            crate::world::forward::overrides::world::transit_world::return_point(self)
         }
         fn push_return_point(&mut self, point: ReturnPoint) {
-            not_ported!("TransitWorld::push_return_point", "world")
+            crate::world::forward::overrides::world::transit_world::push_return_point(self, point)
         }
         fn pop_return_point(&mut self) {
-            not_ported!("TransitWorld::pop_return_point", "world")
+            crate::world::forward::overrides::world::transit_world::pop_return_point(self)
         }
         fn return_point_count(&mut self) -> i32 {
             self.transit.return_point_count()
@@ -1300,22 +1380,30 @@ mod transit_world {
             bt_game_core::world::transit::return_to_map(self, player)
         }
         fn restart_as(&mut self, transformation: TransformationId) {
-            not_ported!("_surestart_entrypoint_0,func 800F8730", "world")
+            crate::world::forward::overrides::world::transit_world::restart_as(self, transformation)
         }
         fn request_warp_with_reset(&mut self, map: MapId, entrance: i32, transition: i32) {
-            not_ported!("func 800A791C,func 800A7990", "world")
+            crate::world::forward::overrides::world::transit_world::request_warp_with_reset(
+                self, map, entrance, transition,
+            )
         }
         fn request_warp(&mut self, map: MapId, entrance: i32, transition: i32) {
-            not_ported!("TransitWorld::request_warp", "world")
+            crate::world::forward::overrides::world::transit_world::request_warp(
+                self, map, entrance, transition,
+            )
         }
         fn target_warp_with_reset(&mut self, map: MapId, entrance: i32) {
-            not_ported!("func 800A79D4,func 800A7A90,func 800A7B18", "world")
+            crate::world::forward::overrides::world::transit_world::target_warp_with_reset(
+                self, map, entrance,
+            )
         }
         fn set_warp_transition(&mut self, transition: i32) {
-            not_ported!("TransitWorld::set_warp_transition", "world")
+            crate::world::forward::overrides::world::transit_world::set_warp_transition(
+                self, transition,
+            )
         }
         fn set_warp_kind(&mut self, kind: WarpKind) {
-            not_ported!("TransitWorld::set_warp_kind", "world")
+            crate::world::forward::overrides::world::transit_world::set_warp_kind(self, kind)
         }
         fn set_listed_warp_transition(&mut self, transition: i32, entry: i32) {
             bt_game_core::world::transit::warp_request::set_listed_warp_transition(
@@ -1329,13 +1417,13 @@ mod transit_world {
             bt_game_core::world::transit::warp_request::warp_changes_level(self)
         }
         fn set_keep_level(&mut self) {
-            not_ported!("func 800A8230,func 800A8240,func 800A824C", "world")
+            crate::world::forward::overrides::world::transit_world::set_keep_level(self)
         }
         fn clear_keep_level(&mut self) {
-            not_ported!("TransitWorld::clear_keep_level", "world")
+            crate::world::forward::overrides::world::transit_world::clear_keep_level(self)
         }
         fn keep_level(&mut self) -> i16 {
-            not_ported!("TransitWorld::keep_level", "world")
+            crate::world::forward::overrides::world::transit_world::keep_level(self)
         }
         fn warp_pending(&mut self) -> bool {
             self.manager.game.warp.is_pending()
@@ -1344,13 +1432,19 @@ mod transit_world {
             bt_game_core::world::transit::goto::warp_to_code_chamber(self, node, marker)
         }
         fn warp_to_jade_snake_grove(&mut self, node: NodePropRef, marker: MarkerId) {
-            not_ported!("TransitWorld::warp_to_jade_snake_grove", "world")
+            crate::world::forward::overrides::world::transit_world::warp_to_jade_snake_grove(
+                self, node, marker,
+            )
         }
         fn warp_from_temple(&mut self, node: NodePropRef, marker: MarkerId) {
-            not_ported!("TransitWorld::warp_from_temple", "world")
+            crate::world::forward::overrides::world::transit_world::warp_from_temple(
+                self, node, marker,
+            )
         }
         fn empty_warp_trigger(&mut self, node: NodePropRef, marker: MarkerId) {
-            not_ported!("TransitWorld::empty_warp_trigger", "world")
+            crate::world::forward::overrides::world::transit_world::empty_warp_trigger(
+                self, node, marker,
+            )
         }
         fn warp_to(&mut self, map: bt_game_core::world::manager::MapId, exit: i32) {
             bt_game_core::world::transit::goto::warp_to(self, map, exit)
@@ -1394,16 +1488,18 @@ mod trigger_world {
             bt_game_core::world::triggers::touch_triggers(self, marker)
         }
         fn init_trigger_kinds(&mut self) {
-            not_ported!("func 800CE2DC,func 800CE308", "world")
+            crate::world::forward::overrides::world::trigger_world::init_trigger_kinds(self)
         }
         fn collect_trigger_kinds(&mut self) {
-            not_ported!("TriggerWorld::collect_trigger_kinds", "world")
+            crate::world::forward::overrides::world::trigger_world::collect_trigger_kinds(self)
         }
         fn camera_path_of_selector(&mut self, selector: i32) -> i32 {
-            not_ported!("func 800D5424,func 800D542C", "world")
+            crate::world::forward::overrides::world::trigger_world::camera_path_of_selector(
+                self, selector,
+            )
         }
         fn camera_path_node_id(&mut self, path: i32) -> i32 {
-            not_ported!("TriggerWorld::camera_path_node_id", "world")
+            crate::world::forward::overrides::world::trigger_world::camera_path_node_id(self, path)
         }
     }
 }
