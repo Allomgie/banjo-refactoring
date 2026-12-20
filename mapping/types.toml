@@ -37290,3 +37290,135 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The ROM content of the TNT's blockage and hut (overlays/ch/tnt/blockage.c, hut.c): the blockage's sound (D_80800288) and debris (D_8080029C), the hut's debris (D_80800268) and the bones it keeps (D_808002D8, ended by -1)."
+
+# bt_game::interactables::{bill_drill_boulder, bill_drill_plate, dirt_pile, heggy_split_up_cover} (5a-3 U3; Bill Drill's breakables)
+
+[[type]]
+name = "BoulderData"
+module = "bt_game::interactables::bill_drill_boulder"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the Bill Drill boulders (overlays/ch/billdrillboulder.c): the particle scripts of the small and the big boulder's rubble and the break sound."
+
+[[type]]
+name = "PlateRow"
+module = "bt_game::interactables::bill_drill_plate"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One row of the plate's table of maps (D_808010A0_chbilldrillplate, 0x14 bytes in the original): the map of the bolts and of the plate, the lift, the model, the two shot cameras, the game flag, the cutscene, the actor the plate carries and two switches (the plate leaves the cube grid, a part of it stays fixed)."
+
+[[type]]
+name = "BillDrillPlateData"
+module = "bt_game::interactables::bill_drill_plate"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the bolts, the plate and the cover (overlays/ch/billdrillplate.c): the table of rows, the sounds and the particle scripts."
+
+[[type]]
+name = "Bolt"
+module = "bt_game::interactables::bill_drill_plate"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The bolt's state in the actor's local block (words 4 to 6): the spin it was given, the seconds to the next sound and the time of the fall."
+
+[[type]]
+name = "Plate"
+module = "bt_game::interactables::bill_drill_plate"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The plate's state in the actor's local block (words 4 to 7): its rest height, the part it is in, the creak timer and the fall speed."
+
+[[type]]
+name = "Carried"
+module = "bt_game::interactables::bill_drill_plate"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The plate's data block 0: the tracked actor it carries (marker and number) and how far above the plate that one is."
+
+[[type]]
+name = "PileRecord"
+module = "bt_game::interactables::dirt_pile"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A record of the dirt piles' overlay variables (B_80800A10_chfantasydrillfield, 8 bytes): which pile it is for (its placement value) and the item row it hides (-1 for none)."
+
+[[type]]
+name = "PilePlace"
+module = "bt_game::interactables::dirt_pile"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Where a dirt pile stands, as its rank among the piles tells (D_808008D0_chfantasydrillfield, 0x10 bytes): the point the item is spawned at."
+
+[[type]]
+name = "DirtPileData"
+module = "bt_game::interactables::dirt_pile"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the dirt piles (overlays/ch/fantasy/drillfield.c): the items, the places and the dust scripts."
+
+[[type]]
+name = "SkeletonDust"
+module = "bt_game::interactables::dirt_pile"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The two particle scripts of the dust a broken skeleton leaves."
+
+[[type]]
+name = "DirtPiles"
+module = "bt_game::interactables::dirt_pile"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The dirt piles' overlay state: the eight records and the ROM content."
+
+[[type]]
+name = "DirtPile"
+module = "bt_game::interactables::dirt_pile"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The dirt pile's state in the actor's local block (word 7): the item row it hides."
+
+[[type]]
+name = "SplitUpCoverData"
+module = "bt_game::interactables::heggy_split_up_cover"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of Heggy's split-up pad cover (overlays/ch/heggy.c, D_80801F58_chheggy): the particle script of its dust."

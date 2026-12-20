@@ -4,15 +4,19 @@
 //! receives are listed under `bt_game::interactables` in `docs/TU_MAP.md` and
 //! `docs/TU_MAP_OVERLAYS.md`.
 
+pub mod bill_drill_boulder;
+pub mod bill_drill_plate;
 pub mod breakables;
 pub mod bubble_elevator;
 pub mod cannon;
 pub mod cave_of_horrors_doors;
 pub mod code_chamber_door;
 pub mod cracked_arch_wall;
+pub mod dirt_pile;
 pub mod door;
 pub mod exploding_chain_links;
 pub mod fire_torch;
+pub mod heggy_split_up_cover;
 pub mod loggo_breakable;
 pub mod move_pads;
 pub mod mumbo_skull;
@@ -46,6 +50,7 @@ pub(crate) const fn kind_data(overlay: u16, symbol_address: u32) -> KindDataRef 
 /// Where the overlays are loaded.
 const OVERLAY_BASE: u32 = 0x8080_0000;
 
+use bill_drill_boulder::{BillDrillServices, bill_drill_kinds};
 use breakables::{BreakablesWorld, breakables_kinds};
 use bubble_elevator::{BubbleElevatorBounds, bubble_elevator_kinds};
 use cannon::{CannonBounds, cannon_kinds};
@@ -65,7 +70,8 @@ use tnt::{TntServices, tnt_kinds};
 /// bundles (T27). `bt_game`'s world satisfies it; an adapter implements the
 /// traits of one kind's bundle.
 pub trait InteractablesWorld:
-    BreakablesWorld
+    BillDrillServices
+    + BreakablesWorld
     + BubbleElevatorBounds
     + CannonBounds
     + FireTorchBounds
@@ -81,7 +87,8 @@ pub trait InteractablesWorld:
 }
 
 impl<
-    W: BreakablesWorld
+    W: BillDrillServices
+        + BreakablesWorld
         + BubbleElevatorBounds
         + CannonBounds
         + FireTorchBounds
@@ -115,5 +122,6 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(split_up_pads_kinds::<W>());
     kinds.extend(swappy_kinds::<W>());
     kinds.extend(superstash_kinds::<W>());
+    kinds.extend(bill_drill_kinds::<W>());
     kinds
 }

@@ -12,11 +12,15 @@
 //! parameter tables, dialog tables) is ROM content: a struct of typed tables
 //! per module, loaded by `bt_game`'s loader at start-up.
 
+use crate::interactables::bill_drill_boulder::BoulderData;
+use crate::interactables::bill_drill_plate::BillDrillPlateData;
 use crate::interactables::breakables::hfp_stone_building::StoneBuildingData;
 use crate::interactables::cave_of_horrors_doors::CaveOfHorrorsDoorsData;
 use crate::interactables::code_chamber_door::CodeChamberDoorData;
 use crate::interactables::cracked_arch_wall::CrackedArchWallData;
+use crate::interactables::dirt_pile::DirtPiles;
 use crate::interactables::exploding_chain_links::ChainLinksData;
+use crate::interactables::heggy_split_up_cover::SplitUpCoverData;
 use crate::interactables::mumbo_skull::decor::SkullDecorData;
 use crate::interactables::mumbo_skull::fake_wall::FakeWallData;
 use crate::interactables::poster::PosterData;
@@ -90,6 +94,14 @@ pub struct Interactables {
     pub superstash: crate::interactables::superstash::SuperstashData,
     /// Swappy's ROM content.
     pub swappy: crate::interactables::swappy::SwappyData,
+    /// The Bill Drill boulders' ROM content.
+    pub bill_drill_boulder: BoulderData,
+    /// The bolts', the plate's and the cover's ROM content.
+    pub bill_drill_plate: BillDrillPlateData,
+    /// The dirt piles' records and ROM content.
+    pub dirt_pile: DirtPiles,
+    /// The Heggy split up cover's ROM content.
+    pub heggy_split_up_cover: SplitUpCoverData,
 }
 
 /// The state of `actors::enemies`.

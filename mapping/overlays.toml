@@ -5163,10 +5163,10 @@ summary = "Boulders that Bill Drill can break (three ActorInfo kinds). Each plac
 confidence = "medium"
 evidence = "Flag = (marker>>7) - 0x33 + 0x514 (30 instances); reward: func_800D1000 (collectible registry 1EA9160) or _chbaddiesetup_entrypoint_4(_chbaddiesetup_entrypoint_9 = ch/bounce spawn) with item ids 2, 0x15, 0x16, 0x17; cube/prop lookup _gccubesearch_entrypoint_0(0x201/0x1F7) + _gspropctrl_entrypoint_12; hit messages 0x3F (drill) via _subaddieDll_entrypoint_5, 0x40, 0x90. No map checks, so it is reused in several worlds."
 merge_with = []
-rust_notes = "Generic breakable with a reward table. The flag range 0x514..0x531 becomes a typed per-instance flag set."
+rust_notes = "bt_game_content::interactables::bill_drill_boulder (5a-3 U3): all 8 functions ported (the flag of a boulder, first update, update, message hook, the break with its reward, and the three descriptor getters as the kinds' hooks in their slots). Oracle spec bill_drill_boulder.toml (5 entries); services trait BillDrillServices (extends BreakServices); the flag of a boulder is a placement value less 0x33 above 0x514 (`boulder_flag`)."
 asm_only = []
 open_questions = "Which flag/instance does the special 0x514 action (knock player back, message to actor 0x117, flag 0x5B) is world-specific and unknown."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -5186,11 +5186,11 @@ summary = "Bill Drill plates in Grunty Industries (three ActorInfo kinds, per-ma
 confidence = "high"
 evidence = "Map table lookups func_80800FCC/func_80801020 switch on func_800EA05C(): 0x101 MAP_101_GI_INSIDE and 0x107 MAP_107_GI_FLOOR_2_ELECTROMAGNETIC_CHAMBER; spawns 0x473 at four corners; counts 0x3DC actors with _subaddiefind_entrypoint_4; sets the table flag and plays the table cutscene (_glcutDll_entrypoint_6); floor probe func_800C6A7C; camera shake func_800E15CC and rumble func_80018820."
 merge_with = []
-rust_notes = "The per-map table (D_808010A0, 0x14-byte entries: map id, cutscene, flag ...) becomes a const array keyed by MapId. Three actor kinds in one module."
+rust_notes = "bt_game_content::interactables::bill_drill_plate (5a-3 U3): all 19 functions ported (bolts 0x3DC, the plate 0x3DD with its four bolts and the chain links 0x473, the cover 0x3DE; the per-map table is `PlateRow`, read from the ROM overlay as `BillDrillPlateData`). Oracle spec bill_drill_plate.toml (16 entries); services trait BillDrillServices."
 asm_only = []
 open_questions = "func_80800738_chbilldrillplate is asm-only, probably the plate's update/draw."
 asm_review_note = "func_80800738 is the plate's message handler: cutscene-done lift-off (0x49) and map setup with partner link (0x95). Nothing open remains."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8876,10 +8876,10 @@ summary = "The eight Cloud Cuckooland dirt piles that the player breaks with Bil
 confidence = "high"
 evidence = "gameflags.h names the flags it uses: FLAG_1DC_RANDOMISER_DIRT_PILES_SET, FLAG_1DD..1E0_RANDOMISER_DIRT_PILES_n, FLAG_335.._33C_PHYSICAL_CCL_DirtPileBroken_n and FLAG3_A0F_CCL_DIRT_PILE_PATTERN_APPLIED. The RNG is reseeded with func_800DC324/func_800DC090 (core2/1EB5980). Piles are found via _gccubesearch_entrypoint_9(0x40A) and _subaddiefind_entrypoint_4(0x40A). Collectible spawn: func_800D10D4(0x16,2,…) (core2/1EA9160). Debris: _chskeletonexplode_entrypoint_7. Message 0x40 = attack hit, checked with _subaddieDll_entrypoint_5. Item table: D_808008B0."
 merge_with = []
-rust_notes = "The shuffle must reproduce the original RNG stream (seed = 4 bits from flags, then func_800DC128 draws), otherwise saves would map differently. Port the B_80800A10 global table as level state owned by the environment, not as a static. func_808003C8 loops over 9 entries of an 8-entry array (<= 8). That is an out-of-bounds read in the original; keep the behaviour or document it as a deviation."
+rust_notes = "bt_game_content::interactables::dirt_pile (5a-3 U3): all 8 functions ported (the shuffle with the original's random stream, the records as level state `DirtPiles`, the pile's hooks; `skeleton_dust` is the dust of the broken skeleton piles). Oracle spec dirt_pile.toml (8 entries); services trait BillDrillServices."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
