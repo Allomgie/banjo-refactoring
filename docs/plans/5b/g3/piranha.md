@@ -1,5 +1,7 @@
 # Plan: `actors::enemies::piranha` (from `ch/piranha.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Read `anemone.md` §0 first (the group's pattern, flag views, messages).
 
 ## 1. Summary

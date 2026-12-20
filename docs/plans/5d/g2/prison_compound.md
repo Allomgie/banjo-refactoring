@@ -1,5 +1,7 @@
 # Plan: `world::environments::mayahem_temple::{prison_compound, jade_statues, targitzan_temple}` (from `ch/prisonbits.c` (its first 14 functions), `ch/jadestatue.c`, `su/templeboss.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group 5d-2; shared sections in `power_huts.md` §0. The rest of
 `prisonbits.c` (from `8080044C` and `chprisonbits_entrypoint_5`) is the
 prison Dilberta, planned by 5c-5 (`bill_and_dilberta.md`, `in_prison`).

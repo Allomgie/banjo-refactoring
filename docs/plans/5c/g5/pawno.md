@@ -1,5 +1,7 @@
 # Plan: `actors::npc::pawno` with `pawno::{shop_item, prop}` (from `ch/pawnbroker.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group 5c-5; the group's shared sections are §0 of `jolly_roger.md`
 (conventions §0.2, flag views §0.3, messages §0.4, the helper
 `dialog_shot` §0.5, demand §0.6).

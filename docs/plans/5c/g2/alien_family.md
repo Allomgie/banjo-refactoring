@@ -1,5 +1,7 @@
 # Plan: `actors::npc::alien_family::{dad, ufo, glow, beam}` (from `ch/aliendad.c`, `ch/alienbeam.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 > **Progress note (group planner 5c-2, updated 2026-11-21).**
 > - Cut into 7 units (§0.1). **All seven written**: `alien_family`
 >   (this), `alien_kids`, `boggy_and_mrs_boggy`, `boggy_kids`, `groggy`,

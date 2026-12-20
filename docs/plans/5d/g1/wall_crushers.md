@@ -1,5 +1,7 @@
 # Plan: world::environments::grunty_industries::{wall_crushers, conveyor_belt} (from ch/factory/empspell.c, ch/factory/trashbelt.c, decomp FORK)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group sections: `tannoy.md` §0, §11 (Q-5d1-1 to Q-5d1-4).
 
 ## 1. Summary

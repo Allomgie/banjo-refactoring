@@ -1,5 +1,7 @@
 # Plan: the small kinds: `witchyworld::{crazy_castle_pump_room, tents}`, `cutscenes::grunty_lair_tower_window` (from `ch/pumproomgrill.c`, `ch/pumproomswit.c`, `ch/witchy/tents.c`, `ch/grunty/lairexttowerwindow.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group 5d-2; shared sections in `power_huts.md` §0. One plan for four
 small TUs (19 functions) in three modules.
 

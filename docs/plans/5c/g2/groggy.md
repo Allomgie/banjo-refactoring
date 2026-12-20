@@ -1,5 +1,7 @@
 # Plan: `actors::npc::boggy_kids::groggy` (from `ch/boggy/fatboy.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group 5c-2, unit 5 of 7. Group conventions: `alien_family.md` §0; the
 family's shared items: `boggy_kids.md` §0.
 

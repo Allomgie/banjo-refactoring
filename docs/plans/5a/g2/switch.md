@@ -4,6 +4,8 @@
 > section "Decision round 5a" at the end of this plan override its text
 > where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 > **Progress note (group 5a-2).** Cut into 8 units: U1 `switch.md` (this),
 > U2 `switch_sets.md`, U3 `dino_switches.md`, U4 `superstash.md`, U5
 > `mumbo_pad.md`, U6 `pads.md`, U7 `warps.md`, U8 `small_triggers.md`.

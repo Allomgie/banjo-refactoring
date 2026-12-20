@@ -1,5 +1,7 @@
 # Plan: `kickball::{ball, mayan::ball, colosseum::ball}` (from `ch/stoneballcontrol.c`, `ch/collballcontrol.c`: the balls; decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group 5c-7, unit 3 of 4. The group's conventions, flag views, messages,
 the twins' comparison and the demand are §0 of `kickball.md`.
 

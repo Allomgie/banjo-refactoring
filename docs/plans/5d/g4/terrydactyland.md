@@ -1,5 +1,7 @@
 # Plan: `world::environments::terrydactyland::{bonfire, dippy_pool, lake_rising_platform, wumba_wigwam}` (from `ch/bonfirecavern.c`, `ch/dippy.c` (the pool's part), `ch/lakemonster.c` (the platform's part), `ch/wumbawigwam.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group 5d-4; conventions in `jiggywiggy_temple.md` §0.
 
 ## 0. The shared TUs

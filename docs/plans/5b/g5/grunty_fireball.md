@@ -1,5 +1,7 @@
 # Plan: `actors::bosses::grunty::fireball` (from `ch/grunty/fireball.c`, `ch/grunty/fireballbig.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Read with `klungo.md` §0. Grunty herself is 5b-4's (`hag1`); her
 messages are 5b-4's names (Q-5b4-1, P1-03): 0x0A is the module constant
 `hag1::messages::CAST` (0x0A has no global name, P1-01), 0x9B the global

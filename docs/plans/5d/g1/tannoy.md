@@ -1,5 +1,7 @@
 # Plan: world::environments::grunty_industries::tannoy (from ch/mrtannoy.c, decomp FORK)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 > **Progress note (group 5d-1).** Cut: U1 `tannoy` (this plan, with the
 > group's shared sections §0), U2 `electromagnet`, U3 `wall_crushers` (+
 > `conveyor_belt`), U4 `quality_control` (+ `quality_control_sparks`), U5

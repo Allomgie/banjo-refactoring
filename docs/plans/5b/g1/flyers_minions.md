@@ -1,5 +1,7 @@
 # Plan: `actors::enemies::flyers` and `actors::bosses::hag1::minions::{fly, ground, spawner}` (from `ch/lilterry.c`, `ch/zubba.c`, `ch/fire/imp.c`, `ch/digger/fly.c`, `ch/digger/ground.c`, `ch/digger/groundgen.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Read `walker.md` §0 first; `flyer.md` §5 and `walker.md` §5 for the
 library's functions; `walkers.md` C16 for the ground ring.
 

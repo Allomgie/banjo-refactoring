@@ -1,5 +1,7 @@
 # Plan: `actors::npc::master_jiggywiggy` (from `ch/masterjiggy.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group 5c-5; shared sections in `jolly_roger.md` §0. The TU's glow (12
 functions, `chmasterjiggy_entrypoint_1`, `_2` and their helpers) is
 5d-4's; the glow calls this module's `say` (C4) with line 6.

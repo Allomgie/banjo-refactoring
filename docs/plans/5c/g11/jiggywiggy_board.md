@@ -1,5 +1,7 @@
 # Plan: `subsystems::minigame::jiggywiggy_challenge`, the picture, cursor and highlight (from `ch/jiggy/gamenew.c`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group 5c-11; the group's section §0 and the questions Q-5c11-1..8 are in
 `jiggywiggy_challenge.md`. This plan covers the other 22 functions of
 `gamenew.c`: the per-frame step of the pieces, the board's draw into an

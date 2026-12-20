@@ -1,5 +1,7 @@
 # Plan: `actors::npc::heggy` (from `ch/heggy.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group conventions: `chuffy.md` §0 (5c-4). 13 functions of 16 (the
 split-up cover's three, `chheggy_entrypoint_1`, `808019CC`, `80801A00`,
 are 5a-3's); 585 lines.

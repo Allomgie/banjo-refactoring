@@ -1,5 +1,7 @@
 # Group report 5b-2 (route walkers and chasers)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Saved by the coordinator from the planner's final message (2026-11-21);
 the planner's tools refused a report file.
 

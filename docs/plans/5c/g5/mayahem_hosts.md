@@ -1,5 +1,7 @@
 # Plan: `actors::npc::{gold_horde_official, stadium_guard, kickball_coach}` (from `ch/amazongoldhordeofficial.c`, `ch/amazonstadiumguard.c`, `ch/stoneballcoa.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group 5c-5; shared sections in `jolly_roger.md` §0.
 
 ## 1. Summary

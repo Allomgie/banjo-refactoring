@@ -4,6 +4,8 @@
 > section "Decision round 5a" at the end of this plan override its text
 > where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 > **Progress note (group 5a-5), updated 2026-11-21.**
 > Cut into 11 units (293 functions): this plan (46, the registry and the
 > module's shared types), `collectibles_inventory.md` (21 + 4 dropped),

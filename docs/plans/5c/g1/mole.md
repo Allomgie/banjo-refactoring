@@ -1,5 +1,7 @@
 # Plan: `actors::npc::mole::{hill, body}` (from `overlays/ch/mole/hill.c`, `overlays/ch/mole/y.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Unit U2 of group 5c-1. The group's conventions, flag views, messages and
 demand are in `jamjars.md` §0; this plan uses them and adds only its own.
 

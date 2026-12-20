@@ -1,5 +1,7 @@
 # Plan: `world::environments::isle_o_hags::{jiggywiggy_temple::{disciple, door, opening_ritual, beam, post}, jiggywiggy_world_open_effect}` (from `ch/jiggy/temple.c`, `ch/jiggy/beam.c`, `ch/jiggy/post.c`, `ch/masterjiggy.c` (the glow's part); decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 > **Progress note (group 5d-4).** Cut: six units (§0.1). Done: all six
 > plans; declarations compiled (`workers/p5/g5d4`, `cargo check` clean);
 > group report at the end of this file. Next: nothing (the coordinator's

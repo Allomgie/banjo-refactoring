@@ -454,6 +454,54 @@ impl<W: SwitchWorld + PodWorld> SlabSwitchWorld for W {}
   or with its user (§7.3) and is small; the exceptions are the two core
   modules of D-15, which are service traits like every core module.
 
+#### Amendment (2026-12-20): the narrow services trait
+
+The author's answer to the porter's questions after K0b (K0b report, point
+8; D-W5-41, D-W5-45, D-W5-46). It holds where it differs from the table
+and the bullets above. The table's "Reached by" column still decides what
+a kind calls directly; what changes is the trait through which it reaches
+the rest.
+
+- **The bound of a kind or a family is a narrow services trait**,
+  `<Family>Services: ActorWorld` (plus `ContentWorld` or an existing
+  services trait where the family needs one), and a bundle
+  `<Family>World: <Family>Services` with a blanket impl; the hooks are
+  `W: <Family>World`. Precedents: `PickupsServices`, `BreakServices`,
+  `FireTorchServices`. It replaces the bundle of wave-4 traits (rows 4 to 7
+  of the table: the framework's construct, spawn, resource and model
+  functions, the other core modules, the session, the lower crates'
+  service traits).
+- **One method per callee that leaves the content** and is not reached
+  directly. A method takes the name and the signature of the port item it
+  stands for; it takes a distinct name only where the same name would be
+  ambiguous inside the bound. Its doc names the original function and
+  the port item (its path). An existing services trait is used, not
+  declared again (REVIEW_CRITERIA §4.1).
+- **The kit and the body run for real** (row 3) where their bounds lie
+  inside `ActorWorld` and the family's services trait. A kit function
+  whose bounds reach a wide trait (`SoundWorld`, `CameraWorld`, ...) is a
+  services method like any other callee; its doc names the kit function.
+- **The group plans' bundles of wave-4 traits** are the list of what the
+  kinds reach: the porter turns the methods the kinds call into the
+  services trait's methods. The rest of a group plan holds as written.
+- **The oracle adapter implements the services trait** and the state the
+  case needs; no case world on the manager adapter's world.
+- **No World forwarding in wave 5.** The content owners are not in
+  `[owners] forwarded` of `bt_game`'s forwarding configuration: their
+  methods stay generated `not_ported!` stand-ins until 6-W's W3b to W3e,
+  which write the rows from the methods' docs. A wave-5 unit runs the
+  generator and its `--check` when it changes a trait the World
+  implements, and writes no row.
+- **The kit's direct calls stay** (D-W5-45): the free functions
+  `model_of`, `cached_model_of`, `acquire_resources` and
+  `release_resources` are called directly inside 4a's framework and kit.
+  A branch that reaches them and cannot run in the oracle is pinned in the
+  specification, covered by a unit test and listed in the report as a
+  coverage gap.
+- **DLL trampolines** (`_<name>Dll_entrypoint_<n>`, `syscall 0x31a`): the
+  runner models the dispatch to the export of the loaded overlay. Until it
+  does, a specification stubs the trampoline as K0b did (D-W5-46).
+
 ### 3.6 K5 The pattern of a hook — fixed (compiled: `door.rs`, `slab.rs`)
 
 1. **Read into locals** in one block: `let (yaw, scale) = { let actor =

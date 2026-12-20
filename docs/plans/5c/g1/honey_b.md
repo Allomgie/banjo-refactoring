@@ -1,5 +1,7 @@
 # Plan: `actors::npc::honey_b` (from `overlays/ch/honeyb.c`, 22 of its 23 functions; decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Unit U7 of group 5c-1. Conventions, flag views, messages and demand:
 `jamjars.md` §0. The sub game: 5c-6 `sub_game.md` (the host keeps a
 `SubGame` in its data block, `Embeds<SubGame>`); the exchange: 4a g3's

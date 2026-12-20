@@ -4,6 +4,8 @@
 > section "Decision round 5a" at the end of this plan override its text
 > where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Decomp `dd255b2`, port snapshot `af49620`. Rust: `workers/p5/g5a3/src/bill_drill.rs`.
 Group questions: `breakables.md` §11 (Q-5a3-n).
 

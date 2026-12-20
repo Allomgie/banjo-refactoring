@@ -4,6 +4,8 @@
 
 > **Erratum (2026-12-19, wave-6 answers):** Presentation +0x78 bits 23..20 are the live accessor `PresentationFlags::kind_index` / `set_kind_index` (PS-1); read `kind_presentation_field` as that accessor (Q-61-10, Q-62-6).
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group 5c-8, unit U4. Progress note, group report and all open questions:
 `canary_mary_race.md`. The car is U5 (`dodgem_car.md`), the target
 light and the doors U6 (`dodgem_lights_and_doors.md`); the three kinds of

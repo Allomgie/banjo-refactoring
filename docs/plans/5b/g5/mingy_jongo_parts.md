@@ -1,5 +1,7 @@
 # Plan: `actors::bosses::mingy_jongo::{spell, arena_prop, flash}` (from `ch/evilmumbo.c`, targets 2 to 4; decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Read with `klungo.md` §0 and `mingy_jongo.md`.
 
 ## 1. Summary

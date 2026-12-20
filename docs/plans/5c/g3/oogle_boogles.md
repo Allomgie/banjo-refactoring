@@ -1,5 +1,7 @@
 # Plan: `actors::npc::oogle_boogles`, `::oogle_boogles::fire_pit`, `::oogle_boogles::guard` (from `ch/nicecavemen.c`, `ch/nicecavemenguard.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 > **Progress note (group planner 5c-3, 2026-11-21).** Cut: seven units
 > (§0.1). Read in full: all eleven TUs of the group (`bottles/dead.c`,
 > `bottles/family.c`, `factory/workerdirty.c`, `factory/workerwear.c`,

@@ -1,5 +1,7 @@
 # Plan 5d-3 U5: `world::environments::jolly_rogers_lagoon::{piglets_pool, map_sections}` (from `ch/poolkids.c` (the pool controller), `gc/mapsects/_lagoonbot.c`, `_lagoonmid.c`, `_lagoontop.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group conventions and group-wide questions: `ufo_interior.md` §0, §11.
 
 ## 1. Summary

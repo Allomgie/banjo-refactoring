@@ -1,5 +1,7 @@
 # Plan: `subsystems::minigame::cactus_of_strength` (from `ch/cactusofstrength.c`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group 5c-11; the group's §0 is in `jiggywiggy_challenge.md`.
 
 ## 1. Summary

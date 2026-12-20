@@ -6,6 +6,8 @@
 > section "Decision round 5a" at the end of this plan override its text
 > where the two differ (`claude-workspace/wave5/coord/plancheck/DECISIONS_5A_DRAFT.md`).
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 > **Progress note (group planner 5a-4; updated at clean points).**
 > - **The cut (fixed):** U1 `battery.md` (battery, 22 with Q-5a1-8),
 >   U2 `fire_torch.md` (34), U3 `bubble_elevator.md` (bubble elevator,

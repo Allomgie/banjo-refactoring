@@ -1,5 +1,7 @@
 # Plan: `actors::enemies::{walkers, goblin, fairground_worker, tdl_dinosaur}` (from `ch/bigfoot.c`, `ch/lagoon/pirate.c`, `ch/warriorbaddy.c`, `ch/factory/goblin.c`, `ch/fair/groundworker.c`, `ch/dino/coaster.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Read `walker.md` §0 first (the pattern, the flag views, the demand, the
 questions), and its §5 for the library's functions.
 

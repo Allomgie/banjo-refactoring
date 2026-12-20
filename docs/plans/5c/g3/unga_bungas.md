@@ -1,5 +1,7 @@
 # Plan: `actors::npc::unga_bungas`, `::unga_bungas::door_guard` (from `ch/nastycavemen.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group 5c-3, unit 2 of 7. Group conventions, flag views, messages and
 demand: `oogle_boogles.md` §0.
 

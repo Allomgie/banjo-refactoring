@@ -2,6 +2,8 @@
 
 > **Erratum (2026-12-19, 6-0 N15, Q-6-12):** session methods renamed by wave 6's interface plan; the porter uses the fixed names: `session_prepare` → `prepare_special_sequence`; `set_trip_return` → `set_special_sequence_return`; `start_trip` → `start_special_sequence`; `end_trip` → `return_from_special_sequence`.
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 > **Answers applied (2026-12-12):** Q-5c11-1 to Q-5c11-17 (P2-35,
 > P2-36, P2-37, P1-03, P2-31, P4-04, P1-08, P1-11 in this plan; P1-13,
 > P1-05, P2-22, P1-10 in `multiplayer_fps.md`; P1-17, P2-10 in

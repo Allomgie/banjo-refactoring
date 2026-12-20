@@ -1,5 +1,7 @@
 # Plan: `world::environments::witchyworld::{food_stands, burger_stand}` (from `ch/friesstand.c`, `ch/foodwarn.c`, `ch/burgerstand.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group 5d-2; shared sections in `power_huts.md` §0. 5-0 N-11: the two
 stands are **copies that differ**, with `food_stands` as the common
 module.

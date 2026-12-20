@@ -2,6 +2,8 @@
 
 > **Erratum (2026-12-19, 6-0 N15, Q-6-12):** session methods renamed by wave 6's interface plan; the porter uses the fixed names: `multiplayer_active` → `in_multiplayer`.
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 The group's progress note, cut and open questions are in `minigame.md`.
 This is the first of four plans of the Tower of Tragedy: the quiz's
 state (this one, U6), the host's parts (U7, `tower_of_tragedy_host.md`),

@@ -2,6 +2,8 @@
 
 > **Erratum (2026-12-19, wave-6 answers):** Presentation +0x78 bits 23..20 are the live accessor `PresentationFlags::kind_index` / `set_kind_index` (PS-1); read `kind_presentation_field` as that accessor (Q-61-10, Q-62-6).
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 > **Progress note (group planner 5c-5, updated 2026-11-21).**
 > - Cut into 11 units (§0.1). **All 11 plans written** (2026-11-21):
 >   `jolly_roger`, `pawno`, `jrl_captains`, `cheato`, `king_jingaling`,

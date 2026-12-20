@@ -1,5 +1,7 @@
 # Plan: `actors::npc::humba_wumba` (from `overlays/ch/humba.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Unit U6 of group 5c-1. Conventions, flag views, messages and demand:
 `jamjars.md` §0 (the dialog shot: §0.4, the humba row; Q-5c1-1).
 

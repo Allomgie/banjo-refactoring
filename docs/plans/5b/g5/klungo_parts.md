@@ -1,5 +1,7 @@
 # Plan: `actors::bosses::klungo::{doors, forcefield, leave, phial, spiral}` (from `ch/klungo/doors.c`, `forcefield.c`, `leave.c`, `phial.c`, `spiral.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Read with `klungo.md` §0 (the group's shared part).
 
 ## 1. Summary

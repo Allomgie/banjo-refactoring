@@ -1,5 +1,7 @@
 # Plan: `actors::bosses::hag1` (Gruntilda's kind and script; from `ch/digger/boss.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 > **PROGRESS NOTE (group planner 5b-4; a resumed run starts here)**
 >
 > - **State (2026-11-21): done.** All nine plans written (the table

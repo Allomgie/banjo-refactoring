@@ -1,5 +1,7 @@
 # Plan: `world::environments::terrydactyland::terry_eggs` (from `ch/terryegg.c`; decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group 5d-4; conventions in `jiggywiggy_temple.md` §0. The taxi pack is
 4c g6's (`taxi_pack.md` F1–F20); the passengers' form as 5c-2/5c-4
 (`passenger_handlers`, `taxi_event`).

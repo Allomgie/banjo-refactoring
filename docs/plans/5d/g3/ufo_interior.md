@@ -1,5 +1,7 @@
 # Plan 5d-3 U1: `world::environments::jolly_rogers_lagoon::{ufo_interior, ufo_exterior}` (from `ch/lagoon/ufoint.c` (the controller), `ch/lagoon/ufoext.c`, decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 > **Progress note (group planner 5d-3; updated at clean points).**
 > - **The cut (fixed):** U1 `ufo_interior.md` (`ufo_interior` 7,
 >   `ufo_exterior` 7: 14), U2 `jukebox.md` (`jukebox` 17,

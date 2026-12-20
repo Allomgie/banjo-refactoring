@@ -1,5 +1,7 @@
 # Plan: `bt_game_content::actors::npc::canary_mary` (from `ch/handcart.c`, part 2 of 2; decomp `dd255b2`)
 
+> **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
 Group 5c-8, unit U2. Progress note, group report and all open questions:
 `canary_mary_race.md`. Types T1 to T24 are U1's.
 
