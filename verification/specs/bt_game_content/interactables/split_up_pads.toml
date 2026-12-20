@@ -1,0 +1,215 @@
+# Harness specification for bt_game_content::interactables::split_up_pads (docs/VERIFICATION.md §4; wave 5, unit 5a-2 U6, plan
+# 5a/g2/pads.md): the Split Up pads of Isle o' Hags (Banjo's and Kazooie's podium), overlays/ch/podiumbankaz.c (overlay chpodiumbankaz):
+# the first update, the first visit's dialog, the two updates, the two steps, the ability's message and the two message hooks. The
+# descriptor getters (chpodiumbankaz_entrypoint_0 and _1) are not here: they only hand out the address of a descriptor, and the unit
+# tests of the module check the hooks in their slots (INTERFACE §9).
+#
+# Every function runs on the actor array D_80136EE0 (layout ActorArray, a vector of ActorVector, built by the test with a marker per
+# actor): the actor an input names is a place in that vector (a `ptr` input), the stepping functions take the actor's marker and the
+# lookup of the actor of a marker (func_80106790) runs as it is. The actors carry what the functions read: position (+0x04), rotation
+# (+0x44), the kind state (the word +0x70), the presentation word (+0x78, the player's slot in bits 23..20 and the fade state in bits
+# 9..8) and the alpha (+0x9B). The fade (the overlay subaddiefade is loaded too) runs as it is.
+#
+# Every other callee is a stub whose calls (callee, arguments, order) are compared. The file lists the overlay in `overlays`
+# (relocated, I20).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::split_up_pads"
+tu = "overlays/ch/podiumbankaz.c"
+overlays = ["chpodiumbankaz", "subaddiefade"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "u32", name = "handlers", range = [0.0, 0.0] },
+  { offset = 0xC, type = "u32", name = "custom_hits", range = [0.0, 0.0] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", special = [0, 0x20, 0x40, 0x60, 0xFFE0, 0xFFFF] },
+]
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+[[layout]]
+name = "ActorVector"
+size = 0x628
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0xac, type = "ptr", name = "actor_1_marker" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x1e4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x280, type = "ptr", name = "actor_4_marker" },
+  { offset = 0x31c, type = "ptr", name = "actor_5_marker" },
+  { offset = 0x3b8, type = "ptr", name = "actor_6_marker" },
+  { offset = 0x454, type = "ptr", name = "actor_7_marker" },
+  { offset = 0x4f0, type = "ptr", name = "actor_8_marker" },
+  { offset = 0x58c, type = "ptr", name = "actor_9_marker" },
+]
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# ---- functions ----
+
+[[function]]
+original = "func_80800000_chpodiumbankaz"
+rust = "first_update"
+allow = ["subaddiefade_entrypoint_1"]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "The pad is lit once the Split Up ability is learned, dim before; a running fade stops."
+
+[[function]]
+original = "func_80800044_chpodiumbankaz"
+rust = "first_visit_text"
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddiedialog_entrypoint_1", args = ["f32[3]", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "i32", "f32[3]", "i32"], returns = "u32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "A player near the pad that has not seen the dialog is shown it, and the flag remembers it."
+
+[[function]]
+original = "func_808000B8_chpodiumbankaz"
+rust = "banjo_update"
+allow = ["func_80800044_chpodiumbankaz"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddiedialog_entrypoint_1", args = ["f32[3]", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "i32", "f32[3]", "i32"], returns = "u32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "Banjo's pad: waiting shows the first visit's dialog, a step waits for the player, a player that is gone or accepts interrupt 4 lets the pad wait again."
+
+[[function]]
+original = "func_80800170_chpodiumbankaz"
+rust = "kazooie_update"
+allow = ["func_80800044_chpodiumbankaz"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddiedialog_entrypoint_1", args = ["f32[3]", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "i32", "f32[3]", "i32"], returns = "u32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "Kazooie's pad: as Banjo's, with interrupt 5."
+
+[[function]]
+original = "func_80800228_chpodiumbankaz"
+rust = "banjo_stepped_on"
+allow = ["func_80106790", "vector_at"]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F7D38", args = ["i32", "i32", "f32[3]", "f32"], returns = "i32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-500.0, 500.0] }] },
+  { callee = "_sudeflect_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32", "i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "player", type = "i32", special = [0, 1, 2, 3, -1] },
+]
+notes = "Banjo-Kazooie or Banjo steps on Banjo's pad: the split-up interrupt 0x3A is sent (or the pad already waits) and the pad takes the player; Banjo alone is kept out of the pad's cylinder."
+
+[[function]]
+original = "func_80800318_chpodiumbankaz"
+rust = "kazooie_stepped_on"
+allow = ["func_80106790", "vector_at"]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F7CF4", args = ["i32", "i32", "f32[3]"], returns = "i32", value = "random" },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "marker", type = "Marker*" },
+  { name = "player", type = "i32", special = [0, 1, 2, 3, -1] },
+]
+notes = "Kazooie steps on Kazooie's pad: the split-up interrupt 0x3B is sent (or the pad already waits) and the pad takes the player."
+
+[[function]]
+original = "func_808003C4_chpodiumbankaz"
+rust = "on_ability_learned"
+allow = ["subaddiefade_entrypoint_1"]
+stubs = [
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "ability", type = "i32", special = [0x1C, 0x1B, 0x1D, 0, -1] },
+]
+notes = "The Split Up ability lights the pad."
+
+[[function]]
+original = "func_808003EC_chpodiumbankaz"
+rust = "banjo_on_message"
+returns = "i32"
+allow = ["func_80800228_chpodiumbankaz", "func_808003C4_chpodiumbankaz", "func_80106790", "vector_at", "subaddiefade_entrypoint_1"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F7D38", args = ["i32", "i32", "f32[3]", "f32"], returns = "i32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-500.0, 500.0] }] },
+  { callee = "_sudeflect_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32", "i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "message", type = "i32", special = [0x1A, 0x91, 0x90, 0x92, 0, -1] },
+  { name = "argument", type = "i32", special = [0x1C, 0x1B, 0, 1, 2, 3, -1] },
+]
+notes = "Banjo's pad's messages: an ability learned, a player that stands on the pad (acts when flag 0xA84 is set)."
+
+[[function]]
+original = "func_80800464_chpodiumbankaz"
+rust = "kazooie_on_message"
+returns = "i32"
+allow = ["func_80800318_chpodiumbankaz", "func_808003C4_chpodiumbankaz", "func_80106790", "vector_at", "subaddiefade_entrypoint_1"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F7CF4", args = ["i32", "i32", "f32[3]"], returns = "i32", value = "random" },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "message", type = "i32", special = [0x1A, 0x91, 0x90, 0x92, 0, -1] },
+  { name = "argument", type = "i32", special = [0x1C, 0x1B, 0, 1, 2, 3, -1] },
+]
+notes = "Kazooie's pad's messages: as Banjo's, with flag 0xAC2."
+

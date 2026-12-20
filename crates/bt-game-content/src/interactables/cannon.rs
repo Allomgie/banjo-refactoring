@@ -50,6 +50,7 @@ use bt_core::time::FrameTime;
 use bt_game_core::actors::framework::animation::playback::AnimationIndex;
 use bt_game_core::actors::framework::array::ActorIndex;
 use bt_game_core::actors::framework::kind::ActorId;
+use bt_game_core::actors::framework::kit::find::first_of_id;
 use bt_game_core::actors::framework::markers::{MarkerId, clear_prop_flag, set_prop_flag};
 use bt_game_core::actors::framework::props::node::NodePropRef;
 use bt_game_core::actors::framework::world::ActorWorld;
@@ -254,8 +255,6 @@ pub trait CannonServices {
     fn set_input_frozen(&mut self, player: PlayerSlot, frozen: bool);
     /// `func_800F78EC`: throws a player to a point with a speed and a gravity.
     fn fire_to(&mut self, player: PlayerSlot, target: &Vec3, speed: f32, gravity: f32) -> bool;
-    /// `_subaddiefind_entrypoint_2`: the first actor with an id.
-    fn first_actor_of_id(&mut self, id: i32) -> Option<ActorIndex>;
     /// `_subaddieDll_entrypoint_4`: resets the actor's activity radius to its kind's (`false`) or
     /// to everywhere (`true`).
     fn reset_activity_radius(&mut self, actor: ActorIndex, everywhere: bool);
@@ -557,7 +556,7 @@ pub fn enter_state<W: CannonBounds>(world: &mut W, actor: ActorIndex, state: u32
             world.set_min_retraces(retraces);
             mark_used(world, actor);
             if world.flag_is_set(BLOCKER_FLAG)
-                && let Some(blocker) = world.first_actor_of_id(BLOCKER_ID)
+                && let Some((blocker, _)) = first_of_id(world.framework(), BLOCKER_ID)
             {
                 set_prop_flag(world, blocker);
             }
@@ -571,7 +570,7 @@ pub fn enter_state<W: CannonBounds>(world: &mut W, actor: ActorIndex, state: u32
 /// frame pacing is held.
 fn start_firing<W: CannonBounds>(world: &mut W, actor: ActorIndex) {
     if world.flag_is_set(BLOCKER_FLAG)
-        && let Some(blocker) = world.first_actor_of_id(BLOCKER_ID)
+        && let Some((blocker, _)) = first_of_id(world.framework(), BLOCKER_ID)
     {
         clear_prop_flag(world, blocker);
     }

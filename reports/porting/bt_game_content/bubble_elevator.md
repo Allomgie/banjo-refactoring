@@ -13,7 +13,7 @@ The bubble elevator and the two Cloud Cuckooland kinds of group 5a-4 U3: 27 orig
 - Files: `crates/bt-game-content/src/interactables/{bubble_elevator,cannon,onion_platform}.rs`; `interactables.rs` got the three `pub mod` lines, the
   three `*Bounds` in the union `InteractablesWorld` and the three `*_kinds()` in `interactable_kinds` (local hunk).
 - Kind pattern (K0a): `BubbleElevatorState`, `CannonState` + `CannonView` (data block 0), `OnionState` are `KindState`s made by `local_mut`; each
-  `KindEntry` carries a real `KindDataRef` (D-W5-42): bubble overlay 600 offset 0xC58 (id 0x356); cannon overlay 606 offsets 0xD30 (id 0x47D) and 0xD78
+  `KindEntry` carries a real `KindDataRef` (D-W5-42): bubble overlay 600 offset 0xC58 (id 0x412); cannon overlay 606 offsets 0xD30 (id 0x47D) and 0xD78
   (the pad, id 0x47E); onion overlay 607 offset 0x754 (id 0x47F). The offsets are the descriptor address minus 0x80800000.
 - Services (rule 19): one narrow trait per kind (`BubbleElevatorServices`, `CannonServices`, `OnionPlatformServices`), one method per callee that leaves the
   content, `*Bounds` bundles with blanket impls (the bubble's and the onion's also name `ContentWorld`). PC-5a4-2 (shared services) is superseded by rule 19.

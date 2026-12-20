@@ -1,0 +1,202 @@
+# Harness specification for bt_game_content::interactables::move_pads (docs/VERIFICATION.md §4; wave 5, unit 5a-2 U6, plan
+# 5a/g2/pads.md): the Shock Spring pad and the Flight pad of Isle o' Hags, overlays/ch/shockjump.c (overlay chshockjump): the two message
+# hooks, the shattering, the draw and the first update. The descriptor getters (chshockjump_entrypoint_0 and _1) are not here: they only
+# hand out the address of a descriptor, and the unit tests of the module check the hooks in their slots (INTERFACE §9).
+#
+# The pad of the draw and the first update is the object the input points to (layout PadActor): the marker (+0x00), the position (+0x04),
+# the section in the local block (+0x28), the scale (+0x38), the rotation (+0x44), the flag words (+0x64 lifecycle, +0x6C ids with the
+# actor id in bits 20..9, +0x74 variant, +0x78 presentation with the fade state in bits 9..8) and the alpha (+0x9B). Its marker holds the
+# pad's prop (layout Prop, the flags halfword at +0x0A with the solid bit 0x8); the first update sets that bit. The fade (the overlay
+# subaddiefade is loaded too) and the approach of the alpha run as they are.
+#
+# The hooks that name an exploder or a pad by marker (the exploded message, the shattering) read the actor array D_80136EE0 (layout
+# ActorArray, a vector of ActorVector) and the reply register D_80135A80 (layout ReplyCell); the lookup of the actor of a marker
+# (func_80106790) runs as it is. The test builds the vector and its markers.
+#
+# Every other callee is a stub whose calls (callee, arguments, order) are compared. The sound table of the shattering
+# (D_80800340_chshockjump) is named by the address of its symbol only. The file lists the overlay in `overlays` (relocated, I20).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::move_pads"
+tu = "overlays/ch/shockjump.c"
+overlays = ["chshockjump", "subaddiefade"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+# ---- layouts ----
+
+# A marker (0x30 bytes): the halfword that holds the actor's place in the array (bits 15..5) and the prop's pointer.
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "u32", name = "handlers", range = [0.0, 0.0] },
+  { offset = 0xC, type = "u32", name = "custom_hits", range = [0.0, 0.0] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", special = [0, 0x20, 0x40, 0x60, 0xFFE0, 0xFFFF] },
+]
+
+# The marker of the pad of the draw and the first update: the prop is an object.
+[[layout]]
+name = "PadMarker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop", points_to = "Prop" },
+]
+
+[[layout]]
+name = "Prop"
+size = 0xC
+fields = [
+  { offset = 0xA, type = "u16", name = "flags", special = [0, 8, 0xFFF7, 0xFFFF, 0x7FFF, 0x8000] },
+]
+
+[[layout]]
+name = "PadActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "PadMarker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x28, type = "i32", name = "section", special = [-1, 0, 1, 7, 255] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 3.0], special = [0.0, 1.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle" },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 0x42000, 0x46800, 0x420000, 0x468000, 0xFFFFFFFF, 0x421FF, 0x1FF] },
+  { offset = 0x74, type = "u32", name = "variant", range = [0.0, 65535.0], special = [0, 0x1980, 0x1900, 0x19FF, 0x1A00, 65535] },
+  { offset = 0x78, type = "u32", name = "presentation" },
+  { offset = 0x9B, type = "u8", name = "alpha", special = [0, 1, 85, 90, 91, 250, 253, 255] },
+]
+
+[[layout]]
+name = "Cursor"
+size = 4
+fields = [
+  { offset = 0, type = "u32", name = "list" },
+]
+
+# The cell D_80136EE0: the pointer to the vector, NULL in generated cases (the test gives most cases a vector).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The vector with room for ten actors. The header pointers and each actor's marker pointer (its first word) are set by the test.
+[[layout]]
+name = "ActorVector"
+size = 0x628
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0xAC, type = "ptr", name = "actor_1_marker" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x1E4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x280, type = "ptr", name = "actor_4_marker" },
+  { offset = 0x31C, type = "ptr", name = "actor_5_marker" },
+  { offset = 0x3B8, type = "ptr", name = "actor_6_marker" },
+  { offset = 0x454, type = "ptr", name = "actor_7_marker" },
+  { offset = 0x4F0, type = "ptr", name = "actor_8_marker" },
+  { offset = 0x58C, type = "ptr", name = "actor_9_marker" },
+]
+
+[[layout]]
+name = "ReplyCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pointer", points_to = "Marker" },
+]
+
+# ---- state ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "reply_pointer"
+global = "D_80135A80"
+layout = "ReplyCell"
+
+# ---- functions ----
+
+# The pad's marker is the input: the pad's own place is the actor of that marker. The original declares no parameter and reads $a0.
+[[function]]
+original = "chshockjump_entrypoint_2"
+rust = "shatter"
+allow = ["func_80106790", "vector_at"]
+stubs = [
+  { callee = "_chexploder_entrypoint_5", args = ["ptr", "i32", "f32[3]", "i32", "f32", "i32"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+]
+inputs = [
+  { name = "pad", type = "Marker*" },
+]
+notes = "The pad's model explodes into pieces (the pad is detached and removed) and its sound plays at the pad."
+
+[[function]]
+original = "func_80800018_chshockjump"
+rust = "shock_spring_on_message"
+returns = "i32"
+allow = ["func_80101080", "func_80106790", "vector_at"]
+stubs = [
+  { callee = "_chexploder_entrypoint_6", args = ["ptr", "i32", "i32"] },
+  { callee = "_chexploder_entrypoint_7", args = ["ptr", "i32", "i32"] },
+  { callee = "func_800F7B9C", args = ["i32", "i32"], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "unused", type = "i32" },
+  { name = "message", type = "i32", special = [0x90, 0x91, 0x8F, 0x92, 0, -1] },
+  { name = "sender", type = "i32", special = [0, 1, 2, 3, -1] },
+]
+notes = "0x90: the exploder the reply register names takes the pieces' speed and gravity; 0x91: the player that stands on the pad is sent interrupt 0x49."
+
+[[function]]
+original = "func_808000AC_chshockjump"
+rust = "flight_on_message"
+returns = "i32"
+stubs = [
+  { callee = "func_800F7B9C", args = ["i32", "i32"], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "unused", type = "i32" },
+  { name = "message", type = "i32", special = [0x91, 0x90, 0x92, 0, -1] },
+  { name = "sender", type = "i32", special = [0, 1, 2, 3, -1] },
+]
+notes = "0x91: the player that stands on the pad is sent interrupt 0x4A."
+
+[[function]]
+original = "func_80800148_chshockjump"
+rust = "draw"
+allow = ["subaddiefade_entrypoint_0", "subaddiefade_entrypoint_8", "func_800F15F8", "func_800F0D90", "func_800F0E00", "func_800F13F0"]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101870", args = ["ptr", "ptr"] },
+]
+inputs = [
+  { name = "pad", type = "PadActor*" },
+  { name = "gfx", type = "Cursor*" },
+]
+notes = "The alpha approaches 255 while the pad's move is learned and the player is Banjo-Kazooie or Kazooie, 90 otherwise; then the standard draw."
+
+[[function]]
+original = "func_80800228_chshockjump"
+rust = "first_update"
+allow = ["func_8010A654"]
+stubs = [
+  { callee = "_subaddiesect_entrypoint_1", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_80102E08", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddiesect_entrypoint_2", args = ["ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "pad", type = "PadActor*" },
+]
+notes = "The section the pad stands on is found; the pad is put on the section's ground (snapped unless its variant says it already stands there) and its prop is solid by the flag."

@@ -1,0 +1,198 @@
+# Harness specification for bt_game_content::interactables::swappy (docs/VERIFICATION.md §4; wave 5, unit 5a-2 U6, plan 5a/g2/pads.md):
+# Swappy, the swap pad that exists while Banjo and Kazooie are split up, overlays/ch/swappy.c (overlay chswappy): the first update, the
+# state change, the update, the touch, the message hook, the draw and the sparkle trail (chswappy_entrypoint_0, which Jamjars's dummy
+# calls too). The descriptor getter (chswappy_entrypoint_1) is not here: it only hands out the address of a descriptor, and the unit
+# tests of the module check the hooks in their slots (INTERFACE §9).
+#
+# The pad is the object the input points to (layout SwappyActor): the marker (+0x00), the position (+0x04), the scale (+0x38), the flag
+# words (+0x70 state, +0x74 variant, +0x78 presentation with the player's slot in bits 23..20 and the fade state in bits 9..8, +0x7C
+# activity with the active bit 14 and the drawn bit 12) and the alpha (+0x9B). The marker (layout Marker) is read and written for its
+# packed words (+0x24, +0x28; bit 9 of the low word is the collidable bit) and, as a contact, for the player's slot (+0x1A) and its kind
+# (the high word's bits 31..22). The fade (the overlay subaddiefade is loaded too), the activity's bits, the scale, the collidable
+# bit, the state change, the vector maths and the sparkle trail run as they are.
+#
+# Every other callee is a stub whose calls (callee, arguments, order) are compared. The sparkle script (D_80800690_chswappy) is named by
+# the address of its symbol only; the three assets of the sparkles (D_808006CC_chswappy, halfwords) are ROM words. The file lists the
+# overlay in `overlays` (relocated, I20).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::swappy"
+tu = "overlays/ch/swappy.c"
+overlays = ["chswappy", "subaddiefade"]
+verification = "snapshot"
+callees = "function"
+cases = 8000
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x1A, type = "u16", name = "slot", special = [0, 0x20, 0x40, 0x60, 0x140, 0x160, 0xFFE0] },
+  { offset = 0x24, type = "u32", name = "packed_high", special = [0, 0x400000, 0x3FFFFF, 0xFFFFFFFF, 0x80000000] },
+  { offset = 0x28, type = "u32", name = "packed_low" },
+]
+
+[[layout]]
+name = "SwappyActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-70.0, 70.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 3.0], special = [0.0, 1.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle" },
+  { offset = 0x70, type = "u32", name = "state", range = [0.0, 5119.0], special = [0, 1024, 2048, 3072, 4096] },
+  { offset = 0x74, type = "u32", name = "variant", range = [0.0, 65535.0], special = [0, 0x1900, 0x1980, 0x18FF, 0x1A00, 65535] },
+  { offset = 0x78, type = "u32", name = "presentation" },
+  { offset = 0x7C, type = "u32", name = "activity" },
+  { offset = 0x9B, type = "u8", name = "alpha", special = [0, 1, 254, 255] },
+]
+
+[[layout]]
+name = "Cursor"
+size = 4
+fields = [
+  { offset = 0, type = "u32", name = "list" },
+]
+
+[[rom]]
+name = "SPARKLE_ASSET_0"
+global = "D_808006CC_chswappy+0"
+type = "u16"
+
+[[rom]]
+name = "SPARKLE_ASSET_1"
+global = "D_808006CC_chswappy+2"
+type = "u16"
+
+[[rom]]
+name = "SPARKLE_ASSET_2"
+global = "D_808006CC_chswappy+4"
+type = "u16"
+
+# ---- functions ----
+
+[[function]]
+original = "func_80800000_chswappy"
+rust = "first_update"
+b10 = "The scale is a product of a placement float with 0.6 and the sparkles' points come out of products with a direction; where one is below the smallest normal float the console flushes it to 0 and the host does not (B-10)."
+allow = ["func_80102FDC", "subaddiefade_entrypoint_1", "func_80103110", "func_8010A590", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_808000B0_chswappy"]
+stubs = [
+  { callee = "func_800F8B88", args = [], returns = "i32", value = "random" },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+  { callee = "_subaddieDll_entrypoint_4", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "SwappyActor*" },
+]
+notes = "The pad is scaled, and exists (shown, active, collidable) only while the party is split up (party mode 2)."
+
+[[function]]
+original = "func_808000B0_chswappy"
+rust = "enter_state"
+stubs = [
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+  { callee = "_subaddieDll_entrypoint_4", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "SwappyActor*" },
+  { name = "state", type = "i32", special = [1, 2, 3, 0, 4, -1] },
+]
+notes = "A state's animation starts; waiting resets the activity radius. The original calls the animation with the actor and the state still in the registers."
+
+[[function]]
+original = "func_80800108_chswappy"
+rust = "update"
+b10 = "The scale is a product of a placement float with 0.6 and the sparkles' points come out of products with a direction; where one is below the smallest normal float the console flushes it to 0 and the host does not (B-10)."
+allow = ["func_808000B0_chswappy", "chswappy_entrypoint_0", "func_800EFFB4", "func_800F18FC", "func_800EE7F8", "func_800EEB9C", "func_800EF04C", "func_800EEB40", "func_800EEFD4", "func_800EFB24", "func_80013B70", "sqrtf", "func_80013788", "func_800137F4", "func_80013ABC", "func_80013818"]
+stubs = [
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-70.0, 70.0] }] },
+  { callee = "_sudeflect_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32", "i32"] },
+  { callee = "func_800F6BE4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800F8B88", args = [], returns = "i32", value = "random" },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+  { callee = "_subaddieDll_entrypoint_4", args = ["ptr", "i32"] },
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random", per_call = 2 },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800DC128", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random", per_call = 2 },
+]
+inputs = [
+  { name = "actor", type = "SwappyActor*" },
+]
+notes = "Waiting keeps solo Banjo out of the pad, a touch waits for the player's return, and while the party is split the pad sparkles; the active bit is cleared last."
+
+[[function]]
+original = "func_80800234_chswappy"
+rust = "on_touched"
+allow = ["func_808000B0_chswappy"]
+stubs = [
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F55D0", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7CF4", args = ["i32", "i32", "f32[3]"], returns = "i32", value = "random" },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+  { callee = "_subaddieDll_entrypoint_4", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "SwappyActor*" },
+  { name = "contact", type = "Marker*" },
+]
+notes = "A split character's marker touches the pad: it is sent the swap interrupt (0x40) unless the pad already waits for it, and the pad is touched."
+
+[[function]]
+original = "func_80800300_chswappy"
+rust = "on_message"
+returns = "i32"
+allow = ["func_80800234_chswappy", "func_808000B0_chswappy", "func_80103110", "func_8010A590", "func_8010A570", "func_8010A5B0", "func_8010A610", "subaddiefade_entrypoint_2", "subaddiefade_entrypoint_5"]
+stubs = [
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F55D0", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7CF4", args = ["i32", "i32", "f32[3]"], returns = "i32", value = "random" },
+  { callee = "func_80101FDC", args = ["ptr", "u32"] },
+  { callee = "_subaddieDll_entrypoint_4", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "SwappyActor*" },
+  { name = "message", type = "i32", special = [0x95, 0x16, 0x17, 0x3E, 0x40, 0, -1] },
+  { name = "contact", type = "Marker*" },
+]
+notes = "Activated, the party split up and rejoined (the pad appears and disappears), and a touch."
+
+[[function]]
+original = "func_808003DC_chswappy"
+rust = "draw"
+allow = ["func_800EEB40"]
+stubs = [
+  { callee = "func_800E3E8C", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010A73C", args = ["ptr", "ptr"] },
+  { callee = "func_800F8B88", args = [], returns = "i32", value = "random" },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0] }] },
+]
+inputs = [
+  { name = "actor", type = "SwappyActor*" },
+  { name = "gfx", type = "Cursor*" },
+]
+notes = "The pad that is in view while the party is split is drawn with its model and, within the distance, marked as drawn; it stays active."
+
+[[function]]
+original = "chswappy_entrypoint_0"
+rust = "sparkle_trail"
+b10 = "The scale is a product of a placement float with 0.6 and the sparkles' points come out of products with a direction; where one is below the smallest normal float the console flushes it to 0 and the host does not (B-10)."
+allow = ["func_800EFFB4", "func_800F18FC", "func_800EE7F8", "func_800EEB9C", "func_800EF04C", "func_800EEB40", "func_800EEFD4", "func_800EFB24", "func_80013B70", "sqrtf", "func_80013788", "func_800137F4", "func_80013ABC", "func_80013818"]
+stubs = [
+  { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random", per_call = 2 },
+  { callee = "func_800BA3FC", args = ["u32", "i32"] },
+  { callee = "func_800DC128", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random", per_call = 2 },
+]
+inputs = [
+  { name = "actor", type = "SwappyActor*" },
+  { name = "touched", type = "i32", special = [0, 1, 2, -1] },
+]
+notes = "While the pad is drawn, two sparkles per frame rise from below it and stream towards the view; a touched pad's are of its own asset."
+

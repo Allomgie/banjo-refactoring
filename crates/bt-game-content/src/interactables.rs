@@ -14,12 +14,16 @@ pub mod door;
 pub mod exploding_chain_links;
 pub mod fire_torch;
 pub mod loggo_breakable;
+pub mod move_pads;
 pub mod mumbo_skull;
 pub mod onion_platform;
 pub mod poster;
 pub mod roof_breakables;
 pub mod slab_door;
 pub mod spiral_mountain_egg_grate;
+pub mod split_up_pads;
+pub mod superstash;
+pub mod swappy;
 pub mod switch;
 pub mod talon_torpedo_boulder;
 pub mod talon_torpedo_wall;
@@ -46,7 +50,11 @@ use breakables::{BreakablesWorld, breakables_kinds};
 use bubble_elevator::{BubbleElevatorBounds, bubble_elevator_kinds};
 use cannon::{CannonBounds, cannon_kinds};
 use fire_torch::{FireTorchBounds, fire_torch_kinds};
+use move_pads::{MovePadsBounds, move_pads_kinds};
 use onion_platform::{OnionPlatformBounds, onion_platform_kinds};
+use split_up_pads::{SplitUpPadsBounds, split_up_pads_kinds};
+use superstash::{SuperstashBounds, superstash_kinds};
+use swappy::{SwappyBounds, swappy_kinds};
 
 use crate::actor_ids::{SLAB_DOOR, SLAB_SWITCH};
 use slab_door::slab_switch::{SlabSwitchWorld, slab_switch_entry};
@@ -61,10 +69,14 @@ pub trait InteractablesWorld:
     + BubbleElevatorBounds
     + CannonBounds
     + FireTorchBounds
+    + MovePadsBounds
     + OnionPlatformBounds
     + SlabDoorWorld
     + SlabSwitchWorld
     + TntServices
+    + SplitUpPadsBounds
+    + SuperstashBounds
+    + SwappyBounds
 {
 }
 
@@ -73,10 +85,14 @@ impl<
         + BubbleElevatorBounds
         + CannonBounds
         + FireTorchBounds
+        + MovePadsBounds
         + OnionPlatformBounds
         + SlabDoorWorld
         + SlabSwitchWorld
-        + TntServices,
+        + TntServices
+        + SplitUpPadsBounds
+        + SuperstashBounds
+        + SwappyBounds,
 > InteractablesWorld for W
 {
 }
@@ -95,5 +111,9 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(cannon_kinds::<W>());
     kinds.extend(onion_platform_kinds::<W>());
     kinds.extend(tnt_kinds::<W>());
+    kinds.extend(move_pads_kinds::<W>());
+    kinds.extend(split_up_pads_kinds::<W>());
+    kinds.extend(swappy_kinds::<W>());
+    kinds.extend(superstash_kinds::<W>());
     kinds
 }

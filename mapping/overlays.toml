@@ -5843,7 +5843,7 @@ summary = "The bubble elevator between Isle o' Hags' Wasteland and Cloud Cuckool
 confidence = "high"
 evidence = "Map checks MAP_136_CCL_CLOUD_CUCKOOLAND / MAP_15A_IOH_WASTELAND; flags FLAG_399_PROGRESS_OPENED_WORLD_CCL, FLAG2_6CA_USING_BUBBLEELEVATOR, FLAG2_6EA_BUBBLE_AS_BK_WARNING, FLAG_504_PROGRESS_CANARY_MARY_IN_CCL; _sujiggy_entrypoint_20(7), cheat func_800D3E40(0xB); func_80015178/func_80015184 (core1 VI retrace count, §4.8); _gcgoto_entrypoint_1; _chbubble_entrypoint_0 for drawing; _capod_entrypoint_13."
 merge_with = ["overlays/ch/bubble.c"]
-rust_notes = "bt_game::interactables::bubble_elevator: all 7 functions (5a-4 U3), BubbleElevatorServices; the warp rows are BubbleElevatorData (ROM content, loaded by W2b). Oracle: verification/specs/bt_game_content/interactables/bubble_elevator.toml."
+rust_notes = "bt_game_content::interactables::bubble_elevator (5a-4 U3, unit 495), corrected in 5a-2 U4/U6: the kind's registered ActorId is 0x412 (it was 0x356), the hooks-in-slots test asserts 0x412. Guard test port_tests::content_kind_registration checks every registered id against the descriptor's."
 asm_only = []
 open_questions = "World 'global' because it lives in two worlds (IOH Wasteland and CCL)."
 status = "ported"
@@ -8853,7 +8853,7 @@ summary = "A Cloud Cuckooland cannon that launches the player. When the player s
 confidence = "medium"
 evidence = "Checks flag 0x1E1 = FLAG_1E1_PHYSICAL_CCL_RainbowSpawned and then messages actor 0x40E (_subaddiefind_entrypoint_2), which ties it to CCL. It has a per-instance first-use flag 0x55D+id (func_80800000/28). Player API calls: func_800F5A00 (position), func_800F8294 (set position), func_800F78EC (launch with velocity), func_800F7F98, func_800F4CC0/F4CEC (state changes), all in core2/1ECE0B0. Collision rays use func_800BEF00 (core2/1E97EF0). The camera goes through _capod_entrypoint_1/2/3/8, and frame pacing is changed with func_80015178(4)/func_80015184 (core1/1E2C940, VI retraces, see §4.8). _plsu_entrypoint_3 (player-standing-on query) is used in the second actor."
 merge_with = []
-rust_notes = "bt_game::interactables::cannon: all 14 functions (5a-4 U3), CannonServices. Oracle: verification/specs/bt_game_content/interactables/cannon.toml."
+rust_notes = "bt_game_content::interactables::cannon (5a-4 U3, unit 495), corrected in 5a-2 U4/U6: the lookup of the blocker actor is the direct kit call first_of_id(world.framework(), BLOCKER_ID); the service method first_actor_of_id is removed. The oracle spec cannon.toml now runs _subaddiefind_entrypoint_2 for real over an actor array (state actor_array D_80136EE0, overlay subaddiefind)."
 asm_only = []
 open_questions = "It is unclear what the second descriptor (func_80800BA4/func_80800BDC, id 0x38 check) is. It could be the cannon's base or a hatch. Flag base 0x55D overlaps the JUKEBOX_SONG flag names in gameflags.h, so the index range or the naming is suspect."
 status = "ported"
@@ -8968,11 +8968,11 @@ summary = "The Superstash safe in Cloud Cuckooland. It sits at a fixed position 
 confidence = "high"
 evidence = "Flags: FLAG_389/38A/38B/38C_PHYSICAL_CCL_SUPERSTASH_HIT_1/9/8/4_SWITCH, FLAG_38D_PHYSICAL_CCL_SUPERSTASH_OPENED, and jiggy CCL_SUPERSTASH = 0x4F in jiggies.h. _glcutDll_entrypoint_20 selects the cutscene variant. Angles come from table D_80800998 indexed by the switch count. Two entrypoints return descriptors D_80800AA0/D_80800AE8."
 merge_with = ["overlays/ch/fantasy/safeswitch.c"]
-rust_notes = "Port it together with safeswitch.c as one Superstash module (safe + 4 switches). The two asm-only functions are large (0x490 and ~0x70+ bytes) and must be ported from the assembly."
+rust_notes = "bt_game_content::interactables::superstash (5a-2 U4): all 5 functions ported (the safe's first update, update and message hook, and the two descriptor getters as the kinds' hooks in their slots). Oracle spec superstash.toml (3 entries); services trait SuperstashServices; content data SuperstashData (dial angles and the ending's key table)."
 asm_only = []
 open_questions = "Does safeswitch.c enforce the hit order (1-9-8-4)? The safe itself does not check it. Contents of the cutscene key table D_80800A08 not decoded."
 asm_review_note = "Both asm functions read: func_808001A0 = update (dial, open sequence, cutscene keys), func_80800630 = message handler (switch hit, indicator draw)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -9008,10 +9008,10 @@ summary = "The numbered Superstash switches in Cloud Cuckooland. A switch reacts
 confidence = "high"
 evidence = "Map check func_800EA05C()==0x13A (MAP_13A_CCL_CENTRAL_CAVERN). Messages go through func_80101180(0x417,0x49,id+0x1F) and _glcutDll_entrypoint_6(0x13A,id+0x1F). The line-of-sight ray is func_800C6A7C (core2/1EA0210 collision dispatch) to _subaddiefind_entrypoint_2(0x2B2). Flags 0x357+id. func_800DF744(1, id-0x31) selects the digit model part."
 merge_with = ["overlays/ch/fantasy/safe.c"]
-rust_notes = "Each switch has a small enum state (Up, Pressed, Done). The safe/switch link becomes a typed message, not the 0x49 message id plus a packed argument."
+rust_notes = "bt_game_content::interactables::superstash (5a-2 U4): all 4 functions ported (first update, update, message hook, descriptor getter). Oracle spec superstash_switch.toml (3 entries); services trait SuperstashServices."
 asm_only = []
 open_questions = "Is flag 0x357+id the same information as FLAG_389..38C (the safe's switch flags), or a separate cutscene-seen flag?"
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -13663,10 +13663,10 @@ summary = "The Split-Up pads: two podium actors, one for Banjo and one for Kazoo
 confidence = "high"
 evidence = "func_800C6E38(0x1C) is 'has ability' (core2/1EA0690: flag 0x1C + FLAG_0ED_ABILITY_BK_BEAK_BARGE). Flag 0x4F4 = FLAG_4F4_FTT_SPLIT_UP_PAD gates dialog 0xD82. func_80800228 accepts transformations 1 (BK) and 10 (Banjo) and calls func_800F7D38(player,0x3A,..); func_80800318 accepts 0xB (Kazooie) and calls func_800F7CF4(player,0x3B,..) (core2/1ECE0B0 player api). Pad occupancy via func_800F6BE4/func_800F7B9C. No map ids: pads exist in every world."
 merge_with = []
-rust_notes = "One SplitUpPad actor kind with a PadSide enum {Banjo, Kazooie} instead of two copies of the same code; the player states 0x3A/0x3B are calls into actors::player::party (split-up)."
+rust_notes = "bt_game_content::interactables::split_up_pads (5a-2 U6): all 11 functions ported. Oracle spec split_up_pads.toml (9 entries); services trait SplitUpPadsServices."
 asm_only = []
 open_questions = "Flags 0xA84/0xAC2 (FLAG3_*_UNK) are probably 'pad enabled' switches per pad pair; not confirmed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -14298,10 +14298,10 @@ summary = "The Shock Spring Pad and the Flight Pad: two pad kinds that, when the
 confidence = "high"
 evidence = "func_800C6E38 is 'has ability' (FLAG_0ED+n): n=13 FLAG_0FA_ABILITY_BK_SHOCK_SPRING_JUMP for actor 0x210, n=9 FLAG_0F6_ABILITY_BK_FLYING otherwise; func_800F7B9C(player, 0x49/0x4A) sends player interrupts (core2/1ECE0B0); func_800F64A4(player,0x401) tests the character; ch/hellterskelter spawns actor 0x210 and uses _chshockjump_entrypoint_2; su/baddie/sect for sector visibility."
 merge_with = ["overlays/ch/factory/flypad.c"]
-rust_notes = "One PadKind enum {ShockSpring, Flight} instead of two descriptors; the interrupt becomes Interrupt::ShockJump / Interrupt::FlightTakeoff on the player state machine."
+rust_notes = "bt_game_content::interactables::move_pads (5a-2 U6): all 7 functions ported. Oracle spec move_pads.toml (5 entries); services trait MovePadsServices."
 asm_only = []
 open_questions = "Flag 0x661 (FLAG2_661_UNK) passed to func_8010A654 is unexplained (maybe a 'pads visible' toggle). factory/flypad.c (a flight-pad switch) is listed in merge_with as a related pad, not confirmed to share code."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -14954,10 +14954,10 @@ summary = "'Swappy': an actor that exists only while Banjo and Kazooie are split
 confidence = "low"
 evidence = "func_800F8B88() == 2 (party mode 'split up', core2/1ED2190) gates visibility and the sparkles; _plsu_entrypoint_1(10) finds solo Banjo (character 0xA) and _sudeflect_entrypoint_1 pushes him away; contact check func_800F64A4(player, 0x600) and func_800F55D0, then func_800F7CF4/func_800F7B9C(player, 0x41) (player interrupt helpers in 1ECE0B0); messages 0x16/0x17 show/hide with subaddiefade. chswappy_entrypoint_0 spawns particles with sprites 0x1D..0x20 and sound 0x9DE; caller ch/jamjarsdummy.c."
 merge_with = []
-rust_notes = "Small actor; the shared sparkle trail (entrypoint_0) should be a free function in the effects module so jamjarsdummy can call it."
+rust_notes = "bt_game_content::interactables::swappy (5a-2 U6): all 8 functions ported. Oracle spec swappy.toml (7 entries); services trait SwappyServices; content data SwappyData (three ROM words)."
 asm_only = []
 open_questions = "What the interaction 0x41 does (swap control to the other character? a Kazooie-only move?) is not visible here; the in-game identity of 'Swappy' is unconfirmed. The world is not checked in the TU."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

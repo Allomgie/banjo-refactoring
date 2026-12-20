@@ -1,0 +1,140 @@
+# Harness specification for bt_game_content::interactables::superstash (docs/VERIFICATION.md §4; wave 5, unit 5a-2 U4, plan
+# 5a/g2/superstash.md): the numbered switches of the Superstash safe, overlays/ch/fantasy/safeswitch.c (overlay chfantasysafeswitch): the
+# first update, the update and the message hook. The descriptor getter (chfantasysafeswitch_entrypoint_0) is not here: it only hands out
+# the address of a descriptor, and the unit tests of the module check the hooks in their slots (INTERFACE §9). The safe is in
+# superstash.toml (its own overlay).
+#
+# The switch is the object the input points to (layout SwitchActor): the marker (+0x00), the position (+0x04), the local block (+0x18;
+# the words 4 to 6 are the ray's normal), the flag words (+0x64 lifecycle with the press's latch in bit 20, +0x6C ids, +0x70 state, +0x74
+# variant with the switch's number in bits 15..7). The test gives the case an actor array whose actors have ids the hook looks for (the
+# safe's door 0x2B2, and the safe itself 0x417, which is dead in the array so that the message reaches no hook); the lookup of an actor
+# by id (subaddiefind_entrypoint_2) and the broadcast of a message to an id (func_80101180) run
+# as they are.
+#
+# Every other callee outside the TU is a stub whose calls (callee, arguments, order) are compared, except the active bit
+# (func_80103110) and the vector copies. The file lists the overlay in `overlays` (relocated, I20).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::superstash"
+tu = "overlays/ch/fantasy/safeswitch.c"
+overlays = ["chfantasysafeswitch", "subaddiefind"]
+verification = "snapshot"
+callees = "function"
+cases = 3000
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "u32", name = "handlers", range = [0.0, 0.0] },
+  { offset = 0xC, type = "u32", name = "custom_hits", range = [0.0, 0.0] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", special = [0, 0x20, 0x40, 0x60] },
+]
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+[[layout]]
+name = "ActorVector"
+size = 0x628
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "actor_0_marker" },
+  { offset = 0xac, type = "ptr", name = "actor_1_marker" },
+  { offset = 0x148, type = "ptr", name = "actor_2_marker" },
+  { offset = 0x1e4, type = "ptr", name = "actor_3_marker" },
+  { offset = 0x280, type = "ptr", name = "actor_4_marker" },
+  { offset = 0x31c, type = "ptr", name = "actor_5_marker" },
+  { offset = 0x3b8, type = "ptr", name = "actor_6_marker" },
+  { offset = 0x454, type = "ptr", name = "actor_7_marker" },
+  { offset = 0x4f0, type = "ptr", name = "actor_8_marker" },
+  { offset = 0x58c, type = "ptr", name = "actor_9_marker" },
+]
+
+[[layout]]
+name = "SwitchActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x28, type = "f32[3]", name = "ray_normal", range = [-1.0, 1.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle" },
+  { offset = 0x6C, type = "u32", name = "ids", range = [0.0, 511.0] },
+  { offset = 0x70, type = "u32", name = "state", range = [0.0, 8191.0], special = [0, 1024, 2048, 3072, 4096, 5120, 6144, 7168] },
+  { offset = 0x74, type = "u32", name = "variant", range = [0.0, 65535.0], special = [0x1900, 0x1980, 0x1A00, 0x1A80, 0x1B00, 0x18FF, 0x1B80] },
+]
+
+# D_8012C764: the retraces of the last frame; D_8012C760: the frame time; D_80136EE0: the actor array.
+[[state]]
+name = "vi_frames"
+global = "D_8012C764"
+type = "i32"
+range = [0.0, 4.0]
+special = [0, 1, 2, 3, 4, 20, 40]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.5, 3.0]
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# ---- functions ----
+
+[[function]]
+original = "func_80800000_chfantasysafeswitch"
+rust = "switch_first_update"
+allow = ["func_80103110"]
+stubs = [
+]
+inputs = [
+  { name = "actor", type = "SwitchActor*" },
+]
+notes = "The switch is not latched and not active."
+
+[[function]]
+original = "func_8080002C_chfantasysafeswitch"
+rust = "switch_update"
+stubs = [
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "SwitchActor*" },
+]
+notes = "A pressed switch whose animation has stopped stays pressed."
+
+[[function]]
+original = "func_80800070_chfantasysafeswitch"
+rust = "switch_on_message"
+returns = "i32"
+allow = ["func_80103110", "func_800EE7F8", "func_800EFA4C", "subaddiefind_entrypoint_2", "func_801067C4", "func_8010682C", "func_80106790", "vector_at", "vector_size", "func_800EEB40", "func_800EEAD4", "sqrtf", "func_80101180", "func_80081D34", "func_80100368"]
+stubs = [
+  { callee = "func_800C6A7C", args = ["f32[3]", { inout = "f32[3]", range = [-2000.0, 2000.0] }, { out = "f32[3]", range = [-1.0, 1.0] }, "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "_glcutDll_entrypoint_6", args = ["i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "SwitchActor*" },
+  { name = "message", type = "i32", special = [0x40, 0x39, 0x95, 0x1F, 0x3F, 0, -1] },
+  { name = "argument", type = "i32" },
+]
+notes = "A shot counts only with a clear line to the safe's door; the end of the clockwork attack tells the safe or plays the reveal cutscene; activated, a switch that was pressed stays so; the preparation of the draw."
+

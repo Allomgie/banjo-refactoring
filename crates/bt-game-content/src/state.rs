@@ -86,6 +86,10 @@ pub struct Interactables {
     pub bubble_elevator: crate::interactables::bubble_elevator::BubbleElevatorData,
     /// The onion platform's ROM content.
     pub onion_platform: crate::interactables::onion_platform::OnionPlatformData,
+    /// The Superstash safe's ROM content.
+    pub superstash: crate::interactables::superstash::SuperstashData,
+    /// Swappy's ROM content.
+    pub swappy: crate::interactables::swappy::SwappyData,
 }
 
 /// The state of `actors::enemies`.

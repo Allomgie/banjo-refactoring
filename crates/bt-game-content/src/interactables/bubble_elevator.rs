@@ -57,7 +57,7 @@ const OVERLAY: OverlayRef = OverlayRef(600);
 /// Where the descriptor lies in the overlay's data (`D_80800C58_chbubbleelevator`).
 const DATA_OFFSET: u32 = 0xC58;
 /// The marker kind of the bubble, as its descriptor registers it.
-const ACTOR_ID: ActorId = ActorId(0x356);
+const ACTOR_ID: ActorId = ActorId(0x412);
 
 /// The actor id of the prop the elevator rises towards, and of the actor that is told about the
 /// shot's end.
