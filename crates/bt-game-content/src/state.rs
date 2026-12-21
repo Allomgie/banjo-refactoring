@@ -121,6 +121,8 @@ pub struct Interactables {
     pub life_force: LifeForceData,
     /// The sunlight spell's ROM content.
     pub sunlight: SunlightData,
+    /// The Terrydactyland switches' ROM content.
+    pub dino_switches: crate::interactables::dino_switches::DinoSwitchesData,
 }
 
 /// The state of `actors::enemies`.

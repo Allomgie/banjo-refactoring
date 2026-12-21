@@ -699,6 +699,94 @@ mod cannon_services {
     }
 }
 
+mod dino_switches_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::interactables::dino_switches::*;
+    use bt_game_content::interactables::door::DoorOptions;
+    use bt_game_content::interactables::door::DoorStart;
+    use bt_game_content::interactables::switch::SwitchServices;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::messages::Message;
+    use bt_game_core::collectibles::CollectibleRef;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_game_core::subsystems::timers::TimerExpiry;
+    use bt_game_core::subsystems::timers::TimerExpiryCall;
+    use bt_game_core::subsystems::timers::TimerSlot;
+    use bt_game_core::world::manager::MapId;
+    impl bt_game_content::interactables::dino_switches::DinoSwitchesServices for crate::world::World {
+        fn collected_state(&mut self, item: CollectibleRef) -> i32 {
+            not_ported!("func 800D0B68", "content_interactables")
+        }
+        fn current_map(&mut self) -> MapId {
+            not_ported!("func 800EA05C", "content_interactables")
+        }
+        fn start_timer(&mut self, slot: TimerSlot, time: f32, display: i16) {
+            not_ported!("func 800CE8D8", "content_interactables")
+        }
+        fn enable_timer(&mut self, slot: TimerSlot, enable: bool) {
+            not_ported!("func 800CE88C", "content_interactables")
+        }
+        fn set_timer_expiry(&mut self, slot: TimerSlot, expiry: Option<TimerExpiryCall>) {
+            not_ported!("func 800CE928", "content_interactables")
+        }
+        fn timer_expiry(&mut self, slot: TimerSlot) -> Option<TimerExpiry> {
+            not_ported!("func 800CE95C", "content_interactables")
+        }
+        fn timer_running(&mut self, slot: TimerSlot) -> bool {
+            not_ported!("func 800CEAA8", "content_interactables")
+        }
+        fn start_cutscene(&mut self, cutscene_map: MapId, cutscene: i32) {
+            not_ported!("_glcutDll_entrypoint_6", "content_interactables")
+        }
+        fn end_cutscene(&mut self) {
+            not_ported!("_glcutDll_entrypoint_17", "content_interactables")
+        }
+        fn cutscene_runs(&mut self, cutscene: i32) -> bool {
+            not_ported!("_glcutDll_entrypoint_19", "content_interactables")
+        }
+        fn set_model(&mut self, actor: ActorIndex, model: u16, animation: u16) -> u16 {
+            not_ported!("func 80103140", "content_interactables")
+        }
+        fn set_model_keeping_animation(
+            &mut self,
+            actor: ActorIndex,
+            model: u16,
+            animation: u16,
+        ) -> u16 {
+            not_ported!("func 801032B0", "content_interactables")
+        }
+        fn make_sliding(
+            &mut self,
+            actor: ActorIndex,
+            yaw: f32,
+            pitch: f32,
+            distance: f32,
+            options: DoorOptions,
+            flag: Option<GameFlag>,
+        ) -> DoorStart {
+            not_ported!("_chdoormake_entrypoint_3", "content_interactables")
+        }
+        fn set_move_time(&mut self, actor: ActorIndex, seconds: f32) {
+            not_ported!("_chdoormake_entrypoint_5", "content_interactables")
+        }
+        fn use_sound_preset(&mut self, actor: ActorIndex, preset: usize) {
+            not_ported!("_chdoormake_entrypoint_8", "content_interactables")
+        }
+        fn set_event(&mut self, actor: ActorIndex, index: usize, shot: u8, shot_options: u16) {
+            not_ported!("_chdoormake_entrypoint_9", "content_interactables")
+        }
+        fn set_event_flag(&mut self, actor: ActorIndex, index: usize, flag: GameFlag) {
+            not_ported!("_chdoormake_entrypoint_10", "content_interactables")
+        }
+        fn set_event_cutscene(&mut self, actor: ActorIndex, index: usize, cutscene: u8) {
+            not_ported!("_chdoormake_entrypoint_12", "content_interactables")
+        }
+        fn door_on_message(&mut self, actor: ActorIndex, message: Message, argument: i32) -> i32 {
+            not_ported!("_chdoor_entrypoint_1", "content_interactables")
+        }
+    }
+}
+
 mod fire_torch_services {
     #![allow(unused_imports, unused_variables)]
     use bt_audio::sfx::SourceId;

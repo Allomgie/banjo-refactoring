@@ -7062,10 +7062,10 @@ summary = "TDL's switch-and-door set: a table (20-byte rows, chosen by map id an
 confidence = "medium"
 evidence = "Four ActorInfo getters (entrypoints 0-3) plus timer callback chdinoswitches_entrypoint_4 registered with func_800CE928 (timer slots in core2/1EA78C0 -> subsystems::timers; func_800CE8D8(0,35.0,0x23)). entrypoint_4 checks map 0x112 (MAP_112_TDL_TERRYDACTYLAND) and messages actors 0x364/0x433, else cutscene 0x37 (_glcutDll_entrypoint_6(0x112,0x37)) and flags 0xA10/0x676/0xA3A. Uses _chswitch_entrypoint_7..10 (generic switch), _chdoormake_entrypoint_3/5/8/9/10/12 and _chdoor_entrypoint_1. func_800D0B68(0x18,0) = collectible index 0x18 of category 0 (Jinjos) collected. func_800F64A4(..,0x40000) = player is the large T-Rex."
 merge_with = []
-rust_notes = "The per-placement table becomes a const array of structs {map, marker, flag, door kind, ...}. The four kinds are thin configurations of the generic switch/door types; implement as data plus a few hooks. The timer callback pointer becomes a closure/enum registered with subsystems::timers."
+rust_notes = "Ported in `bt_game_content::interactables::dino_switches` (16 of 16 functions: the four kinds over the switch library, the door library and `DinoSwitchesServices`; the table of twelve rows is `DinoSwitchesData` in `Interactables`). Oracle spec `verification/specs/bt_game_content/interactables/dino_switches.toml`."
 asm_only = []
 open_questions = "Which ActorInfo uses which init/update/message set needs the data section. Meaning of message 0x40 (hit by what?) and of the T-Rex check in msg 0x91 (restarts the timer) is not confirmed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

@@ -62,6 +62,7 @@ pub fn bundles_hold() {
         ::bt_game_content::interactables::breakables::BreakablesWorld,
         ::bt_game_content::interactables::bubble_elevator::BubbleElevatorBounds,
         ::bt_game_content::interactables::cannon::CannonBounds,
+        ::bt_game_content::interactables::dino_switches::DinoSwitchesWorld,
         ::bt_game_content::interactables::door::DoorWorld,
         ::bt_game_content::interactables::fire_torch::FireTorchBounds,
         ::bt_game_content::interactables::move_pads::MovePadsBounds,

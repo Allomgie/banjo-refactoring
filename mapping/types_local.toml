@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 710, anonymous = 187, canonical = 473, cast_view = 18, kind_state = 7, layout = 3, local_data = 32, private = 1911, shared = 174 }
+counts = { alias = 710, anonymous = 187, canonical = 474, cast_view = 18, kind_state = 7, layout = 3, local_data = 32, private = 1910, shared = 174 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -1854,7 +1854,7 @@ local = [
   { file = "src/overlays/ch/dino/familysick.c", line = 42, name = "DinoSickFlags49", kind = "struct", size = 0x7C, class = "alias", of = "Actor", module = "bt_game::actors::npc::styracosaurus_family::sick_child", basis = "types.toml" },
   { file = "src/overlays/ch/dino/familysick.c", line = 51, name = "Mass64DinoColor", kind = "struct", size = 0xC, class = "private", module = "bt_game::actors::npc::styracosaurus_family::sick_child", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/dino/familysmall.c", line = 6, name = "DinoMessage30", kind = "union", size = 0x4, class = "private", module = "bt_game::actors::npc::styracosaurus_family::small_child", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/dino/switches.c", line = 19, name = "E20", kind = "struct", size = 0x14, class = "private", module = "bt_game::interactables::dino_switches", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/dino/switches.c", line = 19, name = "E20", kind = "struct", size = 0x14, class = "canonical", of = "DinoSwitchRow", module = "bt_game::interactables::dino_switches", basis = "types.toml" },
   { file = "src/overlays/ch/dino/switches.c", line = 24, name = "DinoSwitchFlags", kind = "struct", size = 0x78, class = "shared", group = "bitcont.c:JigsawActor", module = "bt_game::interactables::dino_switches", basis = "same layout in 4 TUs" },
   { file = "src/overlays/ch/dino/switches.c", line = 34, kind = "struct", size = 0x14, class = "anonymous", module = "bt_game::interactables::dino_switches", basis = "no name; part of another definition or a variable" },
   { file = "src/overlays/ch/dino/switches.c", line = 38, name = "DinoSwitchFlag", kind = "struct", size = 0x14, class = "private", module = "bt_game::interactables::dino_switches", basis = "no evidence that it views a shared type" },

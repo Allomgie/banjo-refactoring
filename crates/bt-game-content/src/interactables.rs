@@ -12,6 +12,7 @@ pub mod cannon;
 pub mod cave_of_horrors_doors;
 pub mod code_chamber_door;
 pub mod cracked_arch_wall;
+pub mod dino_switches;
 pub mod dirt_pile;
 pub mod door;
 pub mod exploding_chain_links;
@@ -57,6 +58,7 @@ use bill_drill_boulder::{BillDrillServices, bill_drill_kinds};
 use breakables::{BreakablesWorld, breakables_kinds};
 use bubble_elevator::{BubbleElevatorBounds, bubble_elevator_kinds};
 use cannon::{CannonBounds, cannon_kinds};
+use dino_switches::{DinoSwitchesWorld, dino_switches_kinds};
 use fire_torch::{FireTorchBounds, fire_torch_kinds};
 use move_pads::{MovePadsBounds, move_pads_kinds};
 use mumbo_pad::{MumboPadFamilyWorld, mumbo_pad_kinds};
@@ -80,6 +82,7 @@ pub trait InteractablesWorld:
     + BreakablesWorld
     + BubbleElevatorBounds
     + CannonBounds
+    + DinoSwitchesWorld
     + FireTorchBounds
     + MovePadsBounds
     + MumboPadFamilyWorld
@@ -100,6 +103,7 @@ impl<
         + BreakablesWorld
         + BubbleElevatorBounds
         + CannonBounds
+        + DinoSwitchesWorld
         + FireTorchBounds
         + MovePadsBounds
         + MumboPadFamilyWorld
@@ -138,5 +142,6 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(bill_drill_kinds::<W>());
     kinds.extend(warp_pad_kinds::<W>());
     kinds.extend(warp_silo_kinds::<W>());
+    kinds.extend(dino_switches_kinds::<W>());
     kinds
 }

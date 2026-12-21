@@ -1,0 +1,994 @@
+# Harness specification for bt_game_content::interactables::dino_switches (plan 5a/g2/dino_switches.md; docs/VERIFICATION.md §4).
+#
+# overlays/ch/dino/switches.c (overlay chdinoswitches, 16 functions): the four kinds of Terrydactyland's switches and doors (the
+# getters chdinoswitches_entrypoint_{0..3}) and their hooks, over the table of twelve rows (D_80800B20_chdinoswitches, 20 bytes a row).
+# The table is ROM content: the [[rom]] words below, nine to a row, the port reads them through its data. The actors are the vector the
+# state word actor_array points to (header and six actors of 0x9C bytes): the function's own actor is one of them, as are the partner
+# the switches tell (found by _subaddiefind_entrypoint_10) and the pair the expiry closes (_subaddiefind_entrypoint_11). The kit runs
+# for real (the searches, the messages through the kinds' I19 callbacks `kind_a.info` and `a.on_message`, the active flag, the
+# collision flag, the draw layer, the reply register); every service of the port (rule 19a) is the case's stub: the flags, the
+# collectible, the map, the timers, the cutscenes, the models, the animation, the sounds, the door library and the switch library's
+# players. The switch library's own functions (chswitch, relocated: I20) run for real.
+#
+# The expiry hook is a function address the original stores (the syscall stub 0x80085FB0 of `_chdinoswitches_entrypoint_4`).
+
+module = "bt_game_content::interactables::dino_switches"
+tu = "overlays/ch/dino/switches.c"
+overlays = ["chdinoswitches", "chswitch", "subaddiefind"]
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+# ---- layouts ----
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 0xFFFF] },
+  { offset = 0x16, type = "u16", name = "animation", special = [0, 1, 0x7FFF, 0xFFFF] },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFF] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", special = [0, 0x20, 0x40] },
+]
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0x40, type = "callback", name = "on_message", callee = "a.on_message" },
+]
+
+[[layout]]
+name = "ActorVector"
+size = 0x3C0
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker_0", points_to = "Marker" },
+  { offset = 0x14, type = "f32[3]", name = "position_0" },
+  { offset = 0x28, type = "u32", name = "row_0" },
+  { offset = 0x38, type = "i32", name = "presser_0" },
+  { offset = 0x3c, type = "u32", name = "pressers_0" },
+  { offset = 0x40, type = "u32", name = "deactivates_0" },
+  { offset = 0x44, type = "u32", name = "flag_0" },
+  { offset = 0x48, type = "f32", name = "scale_0" },
+  { offset = 0x4c, type = "ptr", name = "partner_0", points_to = "Marker" },
+  { offset = 0x74, type = "u32", name = "lifecycle_0" },
+  { offset = 0x7c, type = "u32", name = "ids_0" },
+  { offset = 0x80, type = "u32", name = "territory_0" },
+  { offset = 0x84, type = "u32", name = "behaviour_0" },
+  { offset = 0x88, type = "u32", name = "presentation_0" },
+  { offset = 0x8c, type = "u32", name = "activity_0" },
+  { offset = 0xac, type = "ptr", name = "marker_1", points_to = "Marker" },
+  { offset = 0xb0, type = "f32[3]", name = "position_1" },
+  { offset = 0xc4, type = "u32", name = "row_1" },
+  { offset = 0xd4, type = "i32", name = "presser_1" },
+  { offset = 0xd8, type = "u32", name = "pressers_1" },
+  { offset = 0xdc, type = "u32", name = "deactivates_1" },
+  { offset = 0xe0, type = "u32", name = "flag_1" },
+  { offset = 0xe4, type = "f32", name = "scale_1" },
+  { offset = 0xe8, type = "ptr", name = "partner_1", points_to = "Marker" },
+  { offset = 0x110, type = "u32", name = "lifecycle_1" },
+  { offset = 0x118, type = "u32", name = "ids_1" },
+  { offset = 0x11c, type = "u32", name = "territory_1" },
+  { offset = 0x120, type = "u32", name = "behaviour_1" },
+  { offset = 0x124, type = "u32", name = "presentation_1" },
+  { offset = 0x128, type = "u32", name = "activity_1" },
+  { offset = 0x148, type = "ptr", name = "marker_2", points_to = "Marker" },
+  { offset = 0x14c, type = "f32[3]", name = "position_2" },
+  { offset = 0x160, type = "u32", name = "row_2" },
+  { offset = 0x170, type = "i32", name = "presser_2" },
+  { offset = 0x174, type = "u32", name = "pressers_2" },
+  { offset = 0x178, type = "u32", name = "deactivates_2" },
+  { offset = 0x17c, type = "u32", name = "flag_2" },
+  { offset = 0x180, type = "f32", name = "scale_2" },
+  { offset = 0x184, type = "ptr", name = "partner_2", points_to = "Marker" },
+  { offset = 0x1ac, type = "u32", name = "lifecycle_2" },
+  { offset = 0x1b4, type = "u32", name = "ids_2" },
+  { offset = 0x1b8, type = "u32", name = "territory_2" },
+  { offset = 0x1bc, type = "u32", name = "behaviour_2" },
+  { offset = 0x1c0, type = "u32", name = "presentation_2" },
+  { offset = 0x1c4, type = "u32", name = "activity_2" },
+  { offset = 0x1e4, type = "ptr", name = "marker_3", points_to = "Marker" },
+  { offset = 0x1e8, type = "f32[3]", name = "position_3" },
+  { offset = 0x1fc, type = "u32", name = "row_3" },
+  { offset = 0x20c, type = "i32", name = "presser_3" },
+  { offset = 0x210, type = "u32", name = "pressers_3" },
+  { offset = 0x214, type = "u32", name = "deactivates_3" },
+  { offset = 0x218, type = "u32", name = "flag_3" },
+  { offset = 0x21c, type = "f32", name = "scale_3" },
+  { offset = 0x220, type = "ptr", name = "partner_3", points_to = "Marker" },
+  { offset = 0x248, type = "u32", name = "lifecycle_3" },
+  { offset = 0x250, type = "u32", name = "ids_3" },
+  { offset = 0x254, type = "u32", name = "territory_3" },
+  { offset = 0x258, type = "u32", name = "behaviour_3" },
+  { offset = 0x25c, type = "u32", name = "presentation_3" },
+  { offset = 0x260, type = "u32", name = "activity_3" },
+  { offset = 0x280, type = "ptr", name = "marker_4", points_to = "Marker" },
+  { offset = 0x284, type = "f32[3]", name = "position_4" },
+  { offset = 0x298, type = "u32", name = "row_4" },
+  { offset = 0x2a8, type = "i32", name = "presser_4" },
+  { offset = 0x2ac, type = "u32", name = "pressers_4" },
+  { offset = 0x2b0, type = "u32", name = "deactivates_4" },
+  { offset = 0x2b4, type = "u32", name = "flag_4" },
+  { offset = 0x2b8, type = "f32", name = "scale_4" },
+  { offset = 0x2bc, type = "ptr", name = "partner_4", points_to = "Marker" },
+  { offset = 0x2e4, type = "u32", name = "lifecycle_4" },
+  { offset = 0x2ec, type = "u32", name = "ids_4" },
+  { offset = 0x2f0, type = "u32", name = "territory_4" },
+  { offset = 0x2f4, type = "u32", name = "behaviour_4" },
+  { offset = 0x2f8, type = "u32", name = "presentation_4" },
+  { offset = 0x2fc, type = "u32", name = "activity_4" },
+  { offset = 0x31c, type = "ptr", name = "marker_5", points_to = "Marker" },
+  { offset = 0x320, type = "f32[3]", name = "position_5" },
+  { offset = 0x334, type = "u32", name = "row_5" },
+  { offset = 0x344, type = "i32", name = "presser_5" },
+  { offset = 0x348, type = "u32", name = "pressers_5" },
+  { offset = 0x34c, type = "u32", name = "deactivates_5" },
+  { offset = 0x350, type = "u32", name = "flag_5" },
+  { offset = 0x354, type = "f32", name = "scale_5" },
+  { offset = 0x358, type = "ptr", name = "partner_5", points_to = "Marker" },
+  { offset = 0x380, type = "u32", name = "lifecycle_5" },
+  { offset = 0x388, type = "u32", name = "ids_5" },
+  { offset = 0x38c, type = "u32", name = "territory_5" },
+  { offset = 0x390, type = "u32", name = "behaviour_5" },
+  { offset = 0x394, type = "u32", name = "presentation_5" },
+  { offset = 0x398, type = "u32", name = "activity_5" },
+]
+
+# ---- state ----
+
+# D_80136EE0: the pointer to the actor vector.
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# D_80135A70: the reply registers (the vector, the value and the pointer: the animation table the hooks answer with).
+[[state]]
+name = "reply_vector_x"
+global = "D_80135A70+0"
+type = "f32"
+
+[[state]]
+name = "reply_vector_y"
+global = "D_80135A70+4"
+type = "f32"
+
+[[state]]
+name = "reply_vector_z"
+global = "D_80135A70+8"
+type = "f32"
+
+[[state]]
+name = "reply_value"
+global = "D_80135A7C"
+type = "f32"
+
+[[state]]
+name = "reply_pointer"
+global = "D_80135A80"
+type = "u32"
+range = [0.0, 0.0]
+special = [0]
+
+# ---- ROM: the twelve rows of D_80800B20_chdinoswitches ----
+
+[[rom]]
+name = "ROW0_VARIANT"
+global = "D_80800B20_chdinoswitches+0"
+type = "u16"
+
+[[rom]]
+name = "ROW0_FLAG"
+global = "D_80800B20_chdinoswitches+2"
+type = "u16"
+
+[[rom]]
+name = "ROW0_PRESSERS"
+global = "D_80800B20_chdinoswitches+4"
+type = "u32"
+
+[[rom]]
+name = "ROW0_SWITCH_MODEL"
+global = "D_80800B20_chdinoswitches+8"
+type = "u16"
+
+[[rom]]
+name = "ROW0_DOOR_SHOT"
+global = "D_80800B20_chdinoswitches+10"
+type = "i16"
+
+[[rom]]
+name = "ROW0_DOOR_MODEL"
+global = "D_80800B20_chdinoswitches+12"
+type = "u16"
+
+[[rom]]
+name = "ROW0_DOOR_OPTIONS"
+global = "D_80800B20_chdinoswitches+14"
+type = "u16"
+
+[[rom]]
+name = "ROW0_MAP"
+global = "D_80800B20_chdinoswitches+16"
+type = "u16"
+
+[[rom]]
+name = "ROW0_DOOR_FLAG"
+global = "D_80800B20_chdinoswitches+18"
+type = "u16"
+
+[[rom]]
+name = "ROW1_VARIANT"
+global = "D_80800B20_chdinoswitches+20"
+type = "u16"
+
+[[rom]]
+name = "ROW1_FLAG"
+global = "D_80800B20_chdinoswitches+22"
+type = "u16"
+
+[[rom]]
+name = "ROW1_PRESSERS"
+global = "D_80800B20_chdinoswitches+24"
+type = "u32"
+
+[[rom]]
+name = "ROW1_SWITCH_MODEL"
+global = "D_80800B20_chdinoswitches+28"
+type = "u16"
+
+[[rom]]
+name = "ROW1_DOOR_SHOT"
+global = "D_80800B20_chdinoswitches+30"
+type = "i16"
+
+[[rom]]
+name = "ROW1_DOOR_MODEL"
+global = "D_80800B20_chdinoswitches+32"
+type = "u16"
+
+[[rom]]
+name = "ROW1_DOOR_OPTIONS"
+global = "D_80800B20_chdinoswitches+34"
+type = "u16"
+
+[[rom]]
+name = "ROW1_MAP"
+global = "D_80800B20_chdinoswitches+36"
+type = "u16"
+
+[[rom]]
+name = "ROW1_DOOR_FLAG"
+global = "D_80800B20_chdinoswitches+38"
+type = "u16"
+
+[[rom]]
+name = "ROW2_VARIANT"
+global = "D_80800B20_chdinoswitches+40"
+type = "u16"
+
+[[rom]]
+name = "ROW2_FLAG"
+global = "D_80800B20_chdinoswitches+42"
+type = "u16"
+
+[[rom]]
+name = "ROW2_PRESSERS"
+global = "D_80800B20_chdinoswitches+44"
+type = "u32"
+
+[[rom]]
+name = "ROW2_SWITCH_MODEL"
+global = "D_80800B20_chdinoswitches+48"
+type = "u16"
+
+[[rom]]
+name = "ROW2_DOOR_SHOT"
+global = "D_80800B20_chdinoswitches+50"
+type = "i16"
+
+[[rom]]
+name = "ROW2_DOOR_MODEL"
+global = "D_80800B20_chdinoswitches+52"
+type = "u16"
+
+[[rom]]
+name = "ROW2_DOOR_OPTIONS"
+global = "D_80800B20_chdinoswitches+54"
+type = "u16"
+
+[[rom]]
+name = "ROW2_MAP"
+global = "D_80800B20_chdinoswitches+56"
+type = "u16"
+
+[[rom]]
+name = "ROW2_DOOR_FLAG"
+global = "D_80800B20_chdinoswitches+58"
+type = "u16"
+
+[[rom]]
+name = "ROW3_VARIANT"
+global = "D_80800B20_chdinoswitches+60"
+type = "u16"
+
+[[rom]]
+name = "ROW3_FLAG"
+global = "D_80800B20_chdinoswitches+62"
+type = "u16"
+
+[[rom]]
+name = "ROW3_PRESSERS"
+global = "D_80800B20_chdinoswitches+64"
+type = "u32"
+
+[[rom]]
+name = "ROW3_SWITCH_MODEL"
+global = "D_80800B20_chdinoswitches+68"
+type = "u16"
+
+[[rom]]
+name = "ROW3_DOOR_SHOT"
+global = "D_80800B20_chdinoswitches+70"
+type = "i16"
+
+[[rom]]
+name = "ROW3_DOOR_MODEL"
+global = "D_80800B20_chdinoswitches+72"
+type = "u16"
+
+[[rom]]
+name = "ROW3_DOOR_OPTIONS"
+global = "D_80800B20_chdinoswitches+74"
+type = "u16"
+
+[[rom]]
+name = "ROW3_MAP"
+global = "D_80800B20_chdinoswitches+76"
+type = "u16"
+
+[[rom]]
+name = "ROW3_DOOR_FLAG"
+global = "D_80800B20_chdinoswitches+78"
+type = "u16"
+
+[[rom]]
+name = "ROW4_VARIANT"
+global = "D_80800B20_chdinoswitches+80"
+type = "u16"
+
+[[rom]]
+name = "ROW4_FLAG"
+global = "D_80800B20_chdinoswitches+82"
+type = "u16"
+
+[[rom]]
+name = "ROW4_PRESSERS"
+global = "D_80800B20_chdinoswitches+84"
+type = "u32"
+
+[[rom]]
+name = "ROW4_SWITCH_MODEL"
+global = "D_80800B20_chdinoswitches+88"
+type = "u16"
+
+[[rom]]
+name = "ROW4_DOOR_SHOT"
+global = "D_80800B20_chdinoswitches+90"
+type = "i16"
+
+[[rom]]
+name = "ROW4_DOOR_MODEL"
+global = "D_80800B20_chdinoswitches+92"
+type = "u16"
+
+[[rom]]
+name = "ROW4_DOOR_OPTIONS"
+global = "D_80800B20_chdinoswitches+94"
+type = "u16"
+
+[[rom]]
+name = "ROW4_MAP"
+global = "D_80800B20_chdinoswitches+96"
+type = "u16"
+
+[[rom]]
+name = "ROW4_DOOR_FLAG"
+global = "D_80800B20_chdinoswitches+98"
+type = "u16"
+
+[[rom]]
+name = "ROW5_VARIANT"
+global = "D_80800B20_chdinoswitches+100"
+type = "u16"
+
+[[rom]]
+name = "ROW5_FLAG"
+global = "D_80800B20_chdinoswitches+102"
+type = "u16"
+
+[[rom]]
+name = "ROW5_PRESSERS"
+global = "D_80800B20_chdinoswitches+104"
+type = "u32"
+
+[[rom]]
+name = "ROW5_SWITCH_MODEL"
+global = "D_80800B20_chdinoswitches+108"
+type = "u16"
+
+[[rom]]
+name = "ROW5_DOOR_SHOT"
+global = "D_80800B20_chdinoswitches+110"
+type = "i16"
+
+[[rom]]
+name = "ROW5_DOOR_MODEL"
+global = "D_80800B20_chdinoswitches+112"
+type = "u16"
+
+[[rom]]
+name = "ROW5_DOOR_OPTIONS"
+global = "D_80800B20_chdinoswitches+114"
+type = "u16"
+
+[[rom]]
+name = "ROW5_MAP"
+global = "D_80800B20_chdinoswitches+116"
+type = "u16"
+
+[[rom]]
+name = "ROW5_DOOR_FLAG"
+global = "D_80800B20_chdinoswitches+118"
+type = "u16"
+
+[[rom]]
+name = "ROW6_VARIANT"
+global = "D_80800B20_chdinoswitches+120"
+type = "u16"
+
+[[rom]]
+name = "ROW6_FLAG"
+global = "D_80800B20_chdinoswitches+122"
+type = "u16"
+
+[[rom]]
+name = "ROW6_PRESSERS"
+global = "D_80800B20_chdinoswitches+124"
+type = "u32"
+
+[[rom]]
+name = "ROW6_SWITCH_MODEL"
+global = "D_80800B20_chdinoswitches+128"
+type = "u16"
+
+[[rom]]
+name = "ROW6_DOOR_SHOT"
+global = "D_80800B20_chdinoswitches+130"
+type = "i16"
+
+[[rom]]
+name = "ROW6_DOOR_MODEL"
+global = "D_80800B20_chdinoswitches+132"
+type = "u16"
+
+[[rom]]
+name = "ROW6_DOOR_OPTIONS"
+global = "D_80800B20_chdinoswitches+134"
+type = "u16"
+
+[[rom]]
+name = "ROW6_MAP"
+global = "D_80800B20_chdinoswitches+136"
+type = "u16"
+
+[[rom]]
+name = "ROW6_DOOR_FLAG"
+global = "D_80800B20_chdinoswitches+138"
+type = "u16"
+
+[[rom]]
+name = "ROW7_VARIANT"
+global = "D_80800B20_chdinoswitches+140"
+type = "u16"
+
+[[rom]]
+name = "ROW7_FLAG"
+global = "D_80800B20_chdinoswitches+142"
+type = "u16"
+
+[[rom]]
+name = "ROW7_PRESSERS"
+global = "D_80800B20_chdinoswitches+144"
+type = "u32"
+
+[[rom]]
+name = "ROW7_SWITCH_MODEL"
+global = "D_80800B20_chdinoswitches+148"
+type = "u16"
+
+[[rom]]
+name = "ROW7_DOOR_SHOT"
+global = "D_80800B20_chdinoswitches+150"
+type = "i16"
+
+[[rom]]
+name = "ROW7_DOOR_MODEL"
+global = "D_80800B20_chdinoswitches+152"
+type = "u16"
+
+[[rom]]
+name = "ROW7_DOOR_OPTIONS"
+global = "D_80800B20_chdinoswitches+154"
+type = "u16"
+
+[[rom]]
+name = "ROW7_MAP"
+global = "D_80800B20_chdinoswitches+156"
+type = "u16"
+
+[[rom]]
+name = "ROW7_DOOR_FLAG"
+global = "D_80800B20_chdinoswitches+158"
+type = "u16"
+
+[[rom]]
+name = "ROW8_VARIANT"
+global = "D_80800B20_chdinoswitches+160"
+type = "u16"
+
+[[rom]]
+name = "ROW8_FLAG"
+global = "D_80800B20_chdinoswitches+162"
+type = "u16"
+
+[[rom]]
+name = "ROW8_PRESSERS"
+global = "D_80800B20_chdinoswitches+164"
+type = "u32"
+
+[[rom]]
+name = "ROW8_SWITCH_MODEL"
+global = "D_80800B20_chdinoswitches+168"
+type = "u16"
+
+[[rom]]
+name = "ROW8_DOOR_SHOT"
+global = "D_80800B20_chdinoswitches+170"
+type = "i16"
+
+[[rom]]
+name = "ROW8_DOOR_MODEL"
+global = "D_80800B20_chdinoswitches+172"
+type = "u16"
+
+[[rom]]
+name = "ROW8_DOOR_OPTIONS"
+global = "D_80800B20_chdinoswitches+174"
+type = "u16"
+
+[[rom]]
+name = "ROW8_MAP"
+global = "D_80800B20_chdinoswitches+176"
+type = "u16"
+
+[[rom]]
+name = "ROW8_DOOR_FLAG"
+global = "D_80800B20_chdinoswitches+178"
+type = "u16"
+
+[[rom]]
+name = "ROW9_VARIANT"
+global = "D_80800B20_chdinoswitches+180"
+type = "u16"
+
+[[rom]]
+name = "ROW9_FLAG"
+global = "D_80800B20_chdinoswitches+182"
+type = "u16"
+
+[[rom]]
+name = "ROW9_PRESSERS"
+global = "D_80800B20_chdinoswitches+184"
+type = "u32"
+
+[[rom]]
+name = "ROW9_SWITCH_MODEL"
+global = "D_80800B20_chdinoswitches+188"
+type = "u16"
+
+[[rom]]
+name = "ROW9_DOOR_SHOT"
+global = "D_80800B20_chdinoswitches+190"
+type = "i16"
+
+[[rom]]
+name = "ROW9_DOOR_MODEL"
+global = "D_80800B20_chdinoswitches+192"
+type = "u16"
+
+[[rom]]
+name = "ROW9_DOOR_OPTIONS"
+global = "D_80800B20_chdinoswitches+194"
+type = "u16"
+
+[[rom]]
+name = "ROW9_MAP"
+global = "D_80800B20_chdinoswitches+196"
+type = "u16"
+
+[[rom]]
+name = "ROW9_DOOR_FLAG"
+global = "D_80800B20_chdinoswitches+198"
+type = "u16"
+
+[[rom]]
+name = "ROW10_VARIANT"
+global = "D_80800B20_chdinoswitches+200"
+type = "u16"
+
+[[rom]]
+name = "ROW10_FLAG"
+global = "D_80800B20_chdinoswitches+202"
+type = "u16"
+
+[[rom]]
+name = "ROW10_PRESSERS"
+global = "D_80800B20_chdinoswitches+204"
+type = "u32"
+
+[[rom]]
+name = "ROW10_SWITCH_MODEL"
+global = "D_80800B20_chdinoswitches+208"
+type = "u16"
+
+[[rom]]
+name = "ROW10_DOOR_SHOT"
+global = "D_80800B20_chdinoswitches+210"
+type = "i16"
+
+[[rom]]
+name = "ROW10_DOOR_MODEL"
+global = "D_80800B20_chdinoswitches+212"
+type = "u16"
+
+[[rom]]
+name = "ROW10_DOOR_OPTIONS"
+global = "D_80800B20_chdinoswitches+214"
+type = "u16"
+
+[[rom]]
+name = "ROW10_MAP"
+global = "D_80800B20_chdinoswitches+216"
+type = "u16"
+
+[[rom]]
+name = "ROW10_DOOR_FLAG"
+global = "D_80800B20_chdinoswitches+218"
+type = "u16"
+
+[[rom]]
+name = "ROW11_VARIANT"
+global = "D_80800B20_chdinoswitches+220"
+type = "u16"
+
+[[rom]]
+name = "ROW11_FLAG"
+global = "D_80800B20_chdinoswitches+222"
+type = "u16"
+
+[[rom]]
+name = "ROW11_PRESSERS"
+global = "D_80800B20_chdinoswitches+224"
+type = "u32"
+
+[[rom]]
+name = "ROW11_SWITCH_MODEL"
+global = "D_80800B20_chdinoswitches+228"
+type = "u16"
+
+[[rom]]
+name = "ROW11_DOOR_SHOT"
+global = "D_80800B20_chdinoswitches+230"
+type = "i16"
+
+[[rom]]
+name = "ROW11_DOOR_MODEL"
+global = "D_80800B20_chdinoswitches+232"
+type = "u16"
+
+[[rom]]
+name = "ROW11_DOOR_OPTIONS"
+global = "D_80800B20_chdinoswitches+234"
+type = "u16"
+
+[[rom]]
+name = "ROW11_MAP"
+global = "D_80800B20_chdinoswitches+236"
+type = "u16"
+
+[[rom]]
+name = "ROW11_DOOR_FLAG"
+global = "D_80800B20_chdinoswitches+238"
+type = "u16"
+
+# ---- functions ----
+
+[[function]]
+original = "chdinoswitches_entrypoint_0"
+rust = "switch_info"
+returns = "ptr"
+allow = []
+notes = "The kind's descriptor (the address of its symbol D_80800C30_chdinoswitches); the adapter returns the address the port's registration names."
+
+[[function]]
+original = "chdinoswitches_entrypoint_1"
+rust = "timed_switch_info"
+returns = "ptr"
+allow = []
+notes = "The kind's descriptor (the address of its symbol D_80800C78_chdinoswitches); the adapter returns the address the port's registration names."
+
+[[function]]
+original = "chdinoswitches_entrypoint_2"
+rust = "hit_switch_info"
+returns = "ptr"
+allow = []
+notes = "The kind's descriptor (the address of its symbol D_80800CC0_chdinoswitches); the adapter returns the address the port's registration names."
+
+[[function]]
+original = "chdinoswitches_entrypoint_3"
+rust = "door_info"
+returns = "ptr"
+allow = []
+notes = "The kind's descriptor (the address of its symbol D_80800D08_chdinoswitches); the adapter returns the address the port's registration names."
+
+[[function]]
+original = "func_80800030_chdinoswitches"
+rust = "switch_first_update"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the library switch steps timers of at least a frame by fractions of a second."
+allow = ["func_80103110", "chswitch:chswitch_entrypoint_7", "chswitch:chswitch_entrypoint_8", "chswitch:chswitch_entrypoint_9", "func_80800108_chdinoswitches"]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800D0B68", args = ["i32", "i32"], returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80102E08", args = ["ptr"], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "Finds the row, binds the flag and the pressers; the timed switch's flag is set once its door was opened for good."
+
+[[function]]
+original = "func_80800108_chdinoswitches"
+rust = "find_row"
+returns = "i32"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "The row of the map and the placement value (0 if none)."
+
+[[function]]
+original = "func_80800270_chdinoswitches"
+rust = "set_switch_model"
+allow = []
+stubs = [
+  { callee = "func_801032B0", args = ["ptr", "i32", "i32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "The switch's model from the row in word 0 of its local block; the old model is not used."
+
+[[function]]
+original = "func_808002B0_chdinoswitches"
+rust = "switch_on_message"
+returns = "i32"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the library switch steps timers of at least a frame by fractions of a second."
+allow = ["func_80081D34", "func_80100368", "func_80106790", "func_801067C4", "func_8010682C", "vector_at", "vector_size", "func_800EEB40", "func_800EEAD4", "sqrtf", "func_8010108C", "func_8010114C", "func_80103110", "subaddiefind:*", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A624", "func_8010A63C", "chswitch:chswitch_entrypoint_7", "chswitch:chswitch_entrypoint_8", "chswitch:chswitch_entrypoint_9", "chswitch:chswitch_entrypoint_10", "chswitch:func_80800694_chswitch", "chswitch:func_8080093C_chswitch", "func_80101074", "func_80800108_chdinoswitches", "func_80800270_chdinoswitches"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_801032B0", args = ["ptr", "i32", "i32"], returns = "u32", value = "random" },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F7F98", args = ["i32", "i32"] },
+  { callee = "func_800F55FC", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800F64A4", args = ["i32", "u32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F55D0", args = ["i32"], returns = "ptr", per_call = 8 },
+  { callee = "func_800F7874", args = ["i32", "ptr", "f32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_plsu_entrypoint_0", args = [{ out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }, "f32[3]"], returns = "i32", value = "random" },
+  { callee = "func_80102204", args = ["ptr"] },
+  { callee = "func_80100120", args = ["ptr"] },
+  { callee = "func_800CB854", args = [{ out = "i32", range = [0.0, 3.0] }], returns = "i32", value = "random" },
+  { callee = "func_80102E08", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101180", args = ["i32", "i32", "i32"], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "message", type = "i32", range = [0.0, 200.0], special = [7, 149, 153, 8, 145, 41, 50, 0, 64] },
+  { name = "argument", type = "i32", range = [-2.0, 40.0], special = [-1, 0, 1, 7, 8, 0x23, 0x180000, 0x180001, 0x190000, 0x170000, 0xFFFF] },
+]
+notes = "The switch's message hook."
+
+[[function]]
+original = "func_808003E8_chdinoswitches"
+rust = "timed_switch_on_message"
+returns = "i32"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console flushes a subnormal result the port would truncate. Latent: the library switch steps timers of at least a frame by fractions of a second."
+allow = ["func_80081D34", "func_80100368", "func_80106790", "func_801067C4", "func_8010682C", "vector_at", "vector_size", "func_800EEB40", "func_800EEAD4", "sqrtf", "func_8010108C", "func_8010114C", "func_80103110", "subaddiefind:*", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A624", "func_8010A63C", "chswitch:chswitch_entrypoint_7", "chswitch:chswitch_entrypoint_8", "chswitch:chswitch_entrypoint_9", "chswitch:chswitch_entrypoint_10", "chswitch:func_80800694_chswitch", "chswitch:func_8080093C_chswitch", "func_80101074", "func_80800108_chdinoswitches"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800D0B68", args = ["i32", "i32"], returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800CE8D8", args = ["i32", "f32", "i32"] },
+  { callee = "func_800CE88C", args = ["i32", "i32"] },
+  { callee = "func_800CE928", args = ["i32", "ptr", "i32"] },
+  { callee = "func_800CE95C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800CEAA8", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+  { callee = "func_800F5410", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800F7F98", args = ["i32", "i32"] },
+  { callee = "func_800F55FC", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800F64A4", args = ["i32", "u32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F6C5C", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F55D0", args = ["i32"], returns = "ptr", per_call = 8 },
+  { callee = "func_800F7874", args = ["i32", "ptr", "f32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_plsu_entrypoint_0", args = [{ out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }, "f32[3]"], returns = "i32", value = "random" },
+  { callee = "func_80102204", args = ["ptr"] },
+  { callee = "func_80100120", args = ["ptr"] },
+  { callee = "func_800CB854", args = [{ out = "i32", range = [0.0, 3.0] }], returns = "i32", value = "random" },
+  { callee = "func_80102E08", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101180", args = ["i32", "i32", "i32"], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "message", type = "i32", range = [0.0, 200.0], special = [7, 8, 145, 153, 183, 149, 50, 0, 41] },
+  { name = "argument", type = "i32", range = [-2.0, 40.0], special = [-1, 0, 1, 7, 8, 0x23, 0x180000, 0x180001, 0x190000, 0x170000, 0xFFFF] },
+]
+notes = "The timed switch's message hook."
+
+[[function]]
+original = "chdinoswitches_entrypoint_4"
+rust = "timer_expired"
+allow = ["func_80081D34", "func_80100368", "func_80106790", "func_801067C4", "func_8010682C", "vector_at", "vector_size", "func_800EEB40", "func_800EEAD4", "sqrtf", "func_8010108C", "func_8010114C", "func_80103110", "subaddiefind:*", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A624", "func_8010A63C", "func_80101180"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "_glcutDll_entrypoint_6", args = ["i32", "i32"] },
+]
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1] },
+  { name = "argument", type = "i32", range = [-2.0, 2.0], special = [0, 1, -1] },
+]
+notes = "The countdown's expiry: closes the pair in the map of the cutscene, plays the cutscene, or clears the flags."
+
+[[function]]
+original = "func_80800714_chdinoswitches"
+rust = "hit_switch_first_update"
+allow = ["func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A624", "func_8010A63C", "func_80109EEC", "func_80800108_chdinoswitches"]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80101EE4", args = ["ptr", "f32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "The hit switch's first update."
+
+[[function]]
+original = "func_808007A0_chdinoswitches"
+rust = "hit_switch_update"
+allow = ["func_80081D34", "func_80100368", "func_80106790", "func_801067C4", "func_8010682C", "vector_at", "vector_size", "func_800EEB40", "func_800EEAD4", "sqrtf", "func_8010108C", "func_8010114C", "func_80103110", "subaddiefind:*", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A624", "func_8010A63C"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80101EE4", args = ["ptr", "f32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "The hit switch's update: the shot's animation has run its 0.3 seconds."
+
+[[function]]
+original = "func_80800848_chdinoswitches"
+rust = "hit_switch_on_message"
+returns = "i32"
+allow = ["func_80081D34", "func_80100368", "func_80106790", "func_801067C4", "func_8010682C", "vector_at", "vector_size", "func_800EEB40", "func_800EEAD4", "sqrtf", "func_8010108C", "func_8010114C", "func_80103110", "subaddiefind:*", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A624", "func_8010A63C", "func_80800108_chdinoswitches", "func_80800270_chdinoswitches"]
+stubs = [
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "_gcaudiolist_entrypoint_0", args = ["i32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_801032B0", args = ["ptr", "i32", "i32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "message", type = "i32", range = [0.0, 200.0], special = [64, 149, 0, 7, 8] },
+  { name = "argument", type = "u8", range = [0.0, 40.0], special = [0, 1, 255] },
+]
+notes = "The hit switch's message hook."
+
+[[function]]
+original = "func_808008F0_chdinoswitches"
+rust = "door_first_update"
+allow = ["func_8010A800", "func_80800108_chdinoswitches"]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_800D0B68", args = ["i32", "i32"], returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_chdoormake_entrypoint_3", args = ["ptr", "f32", "f32", "f32", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "_chdoormake_entrypoint_5", args = ["ptr", "f32"] },
+  { callee = "_chdoormake_entrypoint_8", args = ["ptr", "i32"] },
+  { callee = "_chdoormake_entrypoint_9", args = ["ptr", "i32", "i32", "i32"] },
+  { callee = "_chdoormake_entrypoint_10", args = ["ptr", "i32", "i32"] },
+  { callee = "_chdoormake_entrypoint_12", args = ["ptr", "i32", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "The door's first update: builds the sliding door from the row."
+
+[[function]]
+original = "func_80800A48_chdinoswitches"
+rust = "set_door_model"
+allow = []
+stubs = [
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "The door's model from the row; the old model is not used."
+
+[[function]]
+original = "func_80800A88_chdinoswitches"
+rust = "door_on_message"
+returns = "i32"
+allow = ["func_80800A48_chdinoswitches"]
+stubs = [
+  { callee = "_glcutDll_entrypoint_17", args = [] },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"], returns = "u32", value = "random" },
+  { callee = "_chdoor_entrypoint_1", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "message", type = "i32", range = [0.0, 200.0], special = [11, 149, 0, 7, 8, 145] },
+  { name = "argument", type = "i32", range = [-2.0, 40.0], special = [-1, 0, 1, 7, 8, 0x23, 0x180000, 0x180001, 0x190000, 0x170000, 0xFFFF] },
+]
+notes = "The door's message hook."

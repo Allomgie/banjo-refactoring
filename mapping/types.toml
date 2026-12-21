@@ -37646,3 +37646,135 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The silo's local block (the actor's actorData words): where the player is thrown to (words 0 to 2), the seconds the silo waits before it reacts to the player again (3) and where the player is held while lowered (4 to 6)."
+
+# 5a-2 U3 dino_switches (overlays/ch/dino/switches.c)
+
+[[type]]
+name = "DinoSwitchRow"
+module = "bt_game::interactables::dino_switches"
+kind = "struct"
+size = 0x14
+origin = ["src/overlays/ch/dino/switches.c:E20"]
+source = "decomp"
+confidence = "high"
+summary = "One row of the table of Terrydactyland's switches and doors (D_80800B20_chdinoswitches, twelve rows of 20 bytes): the placement value and map the row is for, the switch's flag, pressers and model, the door's shot, model, options and flag."
+
+[[type.field]]
+offset = 0x0
+name = "variant"
+c_name = "f[0]"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the placement value of the actors the row is for"
+confidence = "high"
+evidence = "func_80800108_chdinoswitches compares it with the actor's halfword at +0x76 shifted right by 7"
+
+[[type.field]]
+offset = 0x2
+name = "flag"
+c_name = "f[1]"
+c_type = "u16"
+rust_type = "GameFlag"
+meaning = "the switch's flag"
+confidence = "high"
+evidence = "func_80800030_chdinoswitches passes it to _chswitch_entrypoint_7; func_808007A0 sets it"
+
+[[type.field]]
+offset = 0x4
+name = "pressers"
+c_name = "f[2..3]"
+c_type = "u32"
+rust_type = "TransformationMask"
+meaning = "the transformations that press the switch"
+confidence = "high"
+evidence = "func_80800030_chdinoswitches passes it to _chswitch_entrypoint_8"
+
+[[type.field]]
+offset = 0x8
+name = "switch_model"
+c_name = "f[4]"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the switch's model"
+confidence = "high"
+evidence = "func_80800270_chdinoswitches gives it to func_801032B0; func_808002B0 picks the animation table by it"
+
+[[type.field]]
+offset = 0xA
+name = "door_shot"
+c_name = "f[5]"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the camera's shot of the door; -1 for none"
+confidence = "high"
+evidence = "func_808008F0_chdinoswitches passes it to _chdoormake_entrypoint_9 unless it is -1"
+
+[[type.field]]
+offset = 0xC
+name = "door_model"
+c_name = "f[6]"
+c_type = "u16"
+rust_type = "u16"
+meaning = "the door's model"
+confidence = "high"
+evidence = "func_80800A48_chdinoswitches gives it to func_80103140"
+
+[[type.field]]
+offset = 0xE
+name = "door_options"
+c_name = "f[7]"
+c_type = "u16"
+rust_type = "DoorOptions"
+meaning = "the door's options"
+confidence = "high"
+evidence = "func_808008F0_chdinoswitches passes it to _chdoormake_entrypoint_3"
+
+[[type.field]]
+offset = 0x10
+name = "map"
+c_name = "f[8]"
+c_type = "u16"
+rust_type = "MapId"
+meaning = "the map the row is for"
+confidence = "high"
+evidence = "func_80800108_chdinoswitches compares it with func_800EA05C()"
+
+[[type.field]]
+offset = 0x12
+name = "door_flag"
+c_name = "f[9]"
+c_type = "u16"
+rust_type = "Option<GameFlag>"
+meaning = "the door's flag; 0xFFFF for none"
+confidence = "high"
+evidence = "func_808008F0_chdinoswitches passes it to _chdoormake_entrypoint_3 and, for row 4, sets it"
+
+[[type]]
+name = "DinoSwitchesData"
+module = "bt_game::interactables::dino_switches"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of Terrydactyland's switches (overlays/ch/dino/switches.c): the twelve rows of D_80800B20_chdinoswitches."
+
+[[type]]
+name = "DinoSwitch"
+module = "bt_game::interactables::dino_switches"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of the switch and the timed switch (actorData words): the actor's row of the table (word 0) and the switch library's words (4 to 7)."
+
+[[type]]
+name = "DinoRow"
+module = "bt_game::interactables::dino_switches"
+kind = "struct"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of the hit switch and the door (actorData word 0): the actor's row of the table."
