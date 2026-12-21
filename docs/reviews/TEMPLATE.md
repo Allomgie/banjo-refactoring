@@ -17,8 +17,8 @@ Worst grade first.
 | File | Grade | View lines | B | Ma | Mi | N |
 |---|---:|---:|---:|---:|---:|---:|
 
-### <path>
-Grade: <x.x>   Lines: <view lines>
+### <path in the repository, e.g. crates/bt-core/src/math/vec3.rs>
+Grade: <x.x, or x.x to y.y, or n/a>   Lines: <view lines>
 Good: <one or two concrete lines>
 - [bug|major|minor|nit] `<path>:<line>` <what is wrong>.
   Why: <why it matters>. Direction: <the better form, short>.

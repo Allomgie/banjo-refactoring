@@ -162,7 +162,9 @@ Rails:
 
 **The module grade** is the line-weighted grade of its files (view lines),
 rounded to 0.5, with the split stated when correctness and naturalness
-differ.
+differ. It describes the unit; whether the unit is done is decided by its
+**worst file grade** against the unit's target, so that an average cannot
+hide a bad file.
 
 ## 8. How a review is done
 
@@ -196,6 +198,10 @@ loop on an allowed input, and is it the original's? a rule of §2 broken?
 
 One sheet per module and review, `docs/reviews/wave<w>/<module>/R<n>.md`
 (`::` written as `.`: `wave3/bt_render.model/R1.md`), in this form (template: `docs/reviews/TEMPLATE.md`):
+
+The tools read the sheet, so its lines keep their form: `<path>` is the
+file's path in the repository (`crates/bt-core/src/math/vec3.rs`), a grade
+is `x.x`, a range `x.x to y.y`, or `n/a` for a file that cannot be judged.
 
 ```
 ### <path>
@@ -241,3 +247,4 @@ they are wrong or incomplete, and record it here.
 |---|---|
 | 2026-11-12 | Full criteria, from the third review of wave 3. |
 | 2026-12-19 | Core edition for the review inventory: review views, module grade, sheet path. |
+| 2026-12-21 | A unit is done by its worst file grade; the sheet's lines are read by the tools. |
