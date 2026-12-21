@@ -11,6 +11,7 @@ pub mod bubble_elevator;
 pub mod cannon;
 pub mod cave_of_horrors_doors;
 pub mod code_chamber_door;
+pub mod colosseum_doors;
 pub mod cracked_arch_wall;
 pub mod dino_switches;
 pub mod dirt_pile;
@@ -18,6 +19,8 @@ pub mod door;
 pub mod exploding_chain_links;
 pub mod fire_torch;
 pub mod heggy_split_up_cover;
+pub mod jade_snake_grove_gate;
+pub mod kickball_stadium_doors;
 pub mod loggo_breakable;
 pub mod move_pads;
 pub mod mumbo_pad;
@@ -33,6 +36,7 @@ pub mod swappy;
 pub mod switch;
 pub mod talon_torpedo_boulder;
 pub mod talon_torpedo_wall;
+pub mod targitzan_temple;
 pub mod tnt;
 pub mod tnt_demolition;
 pub mod ufo_exterior_door;
@@ -68,8 +72,11 @@ use superstash::{SuperstashBounds, superstash_kinds};
 use swappy::{SwappyBounds, swappy_kinds};
 
 use crate::actor_ids::{SLAB_DOOR, SLAB_SWITCH};
+use jade_snake_grove_gate::{JadeSnakeGroveGateServices, jade_snake_grove_gate_kinds};
+use kickball_stadium_doors::RoundDoorsServices;
 use slab_door::slab_switch::{SlabSwitchWorld, slab_switch_entry};
 use slab_door::{SlabDoorWorld, slab_door_entry};
+use targitzan_temple::{TempleDoorsServices, targitzan_temple_kinds};
 use tnt::{TntServices, tnt_kinds};
 use warp_pad::{WarpPadBounds, warp_pad_kinds};
 use warp_silo::{WarpSiloBounds, warp_silo_kinds};
@@ -84,11 +91,14 @@ pub trait InteractablesWorld:
     + CannonBounds
     + DinoSwitchesWorld
     + FireTorchBounds
+    + JadeSnakeGroveGateServices
     + MovePadsBounds
     + MumboPadFamilyWorld
     + OnionPlatformBounds
     + SlabDoorWorld
+    + RoundDoorsServices
     + SlabSwitchWorld
+    + TempleDoorsServices
     + TntServices
     + SplitUpPadsBounds
     + SuperstashBounds
@@ -105,11 +115,14 @@ impl<
         + CannonBounds
         + DinoSwitchesWorld
         + FireTorchBounds
+        + JadeSnakeGroveGateServices
         + MovePadsBounds
         + MumboPadFamilyWorld
         + OnionPlatformBounds
         + SlabDoorWorld
+        + RoundDoorsServices
         + SlabSwitchWorld
+        + TempleDoorsServices
         + TntServices
         + SplitUpPadsBounds
         + SuperstashBounds
@@ -143,5 +156,15 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(warp_pad_kinds::<W>());
     kinds.extend(warp_silo_kinds::<W>());
     kinds.extend(dino_switches_kinds::<W>());
+    kinds.extend(targitzan_temple_kinds::<W>());
+    kinds.push((
+        kickball_stadium_doors::STADIUM_DOOR,
+        kickball_stadium_doors::stadium_door_entry(),
+    ));
+    kinds.push((
+        colosseum_doors::COLOSSEUM_DOOR,
+        colosseum_doors::colosseum_door_entry(),
+    ));
+    kinds.extend(jade_snake_grove_gate_kinds::<W>());
     kinds
 }

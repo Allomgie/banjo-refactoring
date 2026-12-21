@@ -6316,10 +6316,10 @@ summary = "The three doors of the Hailfire Peaks Colosseum kickball area: varian
 confidence = "medium"
 evidence = "Variant via unk74_7 (0x33..0x35) -> func_800DA298(0x577/0x368/0x369); rise of 250 units at 150 units/s (func_800D8FF8 delta time); _subaddieaudioloop_entrypoint_4 loop sound; _gcfrontend_entrypoint_9(0x6E..0x70) as also used by credits.c/coderoombits.c for unlocks. World from the 'coll' prefix shared with ch/collballcontrol.c (Colosseum kickball, MAP_12D_HP_KICKBALL_LOBBY); the flags themselves are unnamed."
 merge_with = []
-rust_notes = "Generic 'door opens when flag set' kind with per-variant config {flag, unlock_id}; three states -> enum Closed/Opening/Open."
+rust_notes = "bt_game_content::interactables::colosseum_doors: all 3 functions ported; oracle spec colosseum_doors.toml (adapter content_interactables_temple)."
 asm_only = []
 open_questions = "Flags 0x577/0x368/0x369 and frontend ids 0x6E-0x70 are unnamed; they look like 'kickball round N won' and the matching minigame-replay unlocks, which would tie the doors to the three kickball rounds. If confirmed, this could live next to the kickball minigame instead of interactables."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -7279,10 +7279,10 @@ summary = "The door builder for the generic door: allocates the per-actor door b
 confidence = "high"
 evidence = "func_80100074(actor,0,0x48) allocates the 0x48-byte block that ch/door.c reads; entrypoint_0 = yaw (kind 1), 1 = pitch (3), 2 = slide+roll (4), 3 = slide (2), 4 = fade (5); entrypoints 5/6/7 store open/close durations as 8.8 fixed point; 8 copies sound presets from D_808009A0/D_80800A0C/D_80800AC0 with rare_memcpy; 9/10/11/12 fill cutscene/camera records. func_808008C4 tests the door flag (inverted with bit 0x10) and global flag 0x9CC. Used by more than 50 overlays (fact sheet)."
 merge_with = ["overlays/ch/door.c"]
-rust_notes = "K0b ported 7 of 16: make_block, apply_rest_state, flag_says_open, make_sliding, set_move_time, set_open_delay, use_sound_preset (bt_game::interactables::door::build); the other 9 stay with 5a-1 door. Oracle: door_make.toml, door_build.toml, door_slide.toml."
+rust_notes = "bt_game_content::interactables::door::build: all 16 functions ported (K0b's 7 and 5a-1's 9: make_yaw, make_pitch, make_rolling, make_fading, set_close_delay, set_event, set_event_flag, set_event_mark, set_event_cutscene); oracle specs door_turn.toml and door_make.toml (adapter content_interactables_door)."
 asm_only = []
 open_questions = "func_800136E4 (angle wrap) is unresolved core1 asm."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -9647,10 +9647,10 @@ summary = "A pair of linked gate doors (actor ids 0x128 and 0x129 find each othe
 confidence = "low"
 evidence = "func_800DA298/func_800DA544(0xB1) = flag get/set (FLAG_0B1_UNK, unnamed), _subaddiefind_entrypoint_0(.., 0x129/0x128) pairs the leaves, func_80109748 debris (1EE27C0 hit-spark/debris), func_80102CF4/func_80102B2C rotate towards yaw, subaddieaudioquick/audioloop sounds, two ActorInfo descriptors (entrypoint_0/1). No map id is checked. World guessed only from overlay-table neighbours (amazonstadiumguard, templebrokendoorpiece, prisonbits are Mayahem Temple actors)."
 merge_with = []
-rust_notes = "Two actor kinds sharing one state enum {Closed, Opening, Open}; the partner link becomes an ActorHandle instead of copying marker pointers into +0x3C. Message 0x40 maps to an Explosion/Attack variant of the actor message enum."
+rust_notes = "bt_game_content::interactables::jade_snake_grove_gate: all 7 functions ported; oracle spec jade_snake_grove_gate.toml (adapter content_interactables_temple)."
 asm_only = []
 open_questions = "Which gate this is (the name says 'gate 1') and in which world: no map id or named flag in the code; FLAG_0B1 is unnamed. What sends message 0x40 here (grenade egg, TNT, Bill Drill)?"
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -14554,10 +14554,10 @@ summary = "The three doors of the Mayahem Temple kickball stadium: each door (in
 confidence = "high"
 evidence = "ch/friendlystonehead.c (Stony) sets 0x576/0x5E/0x5F after texts 0xF19/0xF1E/0xF1F and gives jiggy 3 (MT kickball); _gcfrontend_entrypoint_9(0x60..0x62) sets replay-unlock flags; func_80102B2C/func_80102CF4 yaw-to-target (core2/1EDC070). The HFP counterpart is ch/colldoors.c (flags 0x577/0x368/0x369)."
 merge_with = ["overlays/ch/colldoors.c"]
-rust_notes = "Same behaviour as ch/colldoors with different flags and motion (rotate vs lift); one KickballDoor kind with a per-world config table."
+rust_notes = "bt_game_content::interactables::kickball_stadium_doors: all 3 functions ported; oracle spec kickball_stadium_doors.toml (adapter content_interactables_temple)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15023,10 +15023,10 @@ summary = "Doors inside Targitzan's temple that open once enough jade statues ha
 confidence = "medium"
 evidence = "func_800D035C(5) (collectible registry counter 5 = jade statues, see ch/jadestatue.c which sends message 7 at 10 and 20) against 10/20; chdoormake entrypoints 3/5/8/9, chdoor_entrypoint_1 as default message handler, _subaddiedialog_entrypoint_11(0xF3A/0xF3B), capod."
 merge_with = ["overlays/ch/temple/lobbydoor.c"]
-rust_notes = "A Door config with an 'open when counter >= N' rule; N per variant becomes data."
+rust_notes = "bt_game_content::interactables::targitzan_temple::statue_doors: all 3 functions ported; oracle spec statue_doors.toml (adapter content_interactables_temple)."
 asm_only = []
 open_questions = "The jade statue batch put ch/jadestatue.c in world::environments::mayahem_temple::jade_statues and asked to merge the temple doors there; here the doors are kept under interactables (role first). Decide one place."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15046,10 +15046,10 @@ summary = "A breakable piece of a door in the Mayahem Temple temple area: when h
 confidence = "medium"
 evidence = "Message 0x40 -> _chexploder_entrypoint_3, func_800BABB8 particles, _subaddieaudioquick_entrypoint_2, func_800DA544(0xC9). World from the overlay directory ch/temple (next to the Targitzan temple doors); flag 0xC9 is unnamed."
 merge_with = []
-rust_notes = "Another BreakableProp config (same generic as coderoomdoor/talontorpedoboulder)."
+rust_notes = "bt_game_content::interactables::targitzan_temple::broken_door_piece: all 4 functions ported; oracle spec broken_door_piece.toml (adapter content_interactables_breakables)."
 asm_only = []
 open_questions = "Flag 0xC9 is unnamed and the exact location is not visible."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15069,10 +15069,10 @@ summary = "The internal doors of Targitzan's temple: several variants (unk74_7 -
 confidence = "medium"
 evidence = "chdoormake entrypoints 3/5/7/8, chdoor entrypoints 0/1 as update/message base; tables D_8080020C (angles) and D_80800208 (link ids) indexed by variant; global D_8012762C == 0x1B (likely the entrance/exit id). World from the ch/temple directory."
 merge_with = []
-rust_notes = "Door configs as a const table per variant on the generic Door."
+rust_notes = "bt_game_content::interactables::targitzan_temple::internal_doors: all 5 functions ported; oracle spec internal_doors.toml (adapter content_interactables_temple)."
 asm_only = []
 open_questions = "Meaning of D_8012762C (0x1B) is not resolved here."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15092,11 +15092,11 @@ summary = "The door from the Targitzan temple lobby to the boss: stays shut unti
 confidence = "medium"
 evidence = "func_800D035C(5) < 20 (jade statues), func_800F5410(0) != 1 (player 0 must be Banjo-Kazooie), flag 0x36F (set by statueboss.c on Targitzan's defeat), func_800EA090() selects setup 1/2, func_800C6E38(0x15), func_8009E958(), _bsfirstp_entrypoint_18 (first-person state), capod, func_800C9CD0 (delayed dialog 0xF50)."
 merge_with = ["overlays/ch/temple/bossdoor.c"]
-rust_notes = "Same Door-with-requirements config as temple/bossdoor plus a character requirement."
+rust_notes = "bt_game_content::interactables::targitzan_temple::statue_doors (boss lobby door): all 7 functions ported; oracle spec boss_lobby_door.toml (adapter content_interactables_temple)."
 asm_only = []
 open_questions = "The meaning of ability 0x15 (it switches the approach text to 0xF39 and allows the first-person hand-over) is not named; probably the first-person/egg-aim move. The jade_statues module of ch/jadestatue.c asked to merge these doors; see temple/bossdoor."
 asm_review_note = "func_808000E4 is the per-frame approach-dialog trigger (text override when ability 0x15 is learned); func_80800248 is the message handler (0x49 intro, 0xF50 dialog end, 0x77 leave first-person, the rest to chdoor). Both fit the existing module."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

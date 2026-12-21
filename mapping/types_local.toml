@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 710, anonymous = 187, canonical = 474, cast_view = 18, kind_state = 7, layout = 3, local_data = 32, private = 1910, shared = 174 }
+counts = { alias = 710, anonymous = 187, canonical = 475, cast_view = 18, kind_state = 7, layout = 3, local_data = 32, private = 1909, shared = 174 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -2681,7 +2681,7 @@ local = [
   { file = "src/overlays/ch/talontorpedoboulder.c", line = 10, name = "TalonState", kind = "struct", size = 0x78, class = "alias", of = "Actor", module = "bt_game::interactables::talon_torpedo_boulder", basis = "types.toml" },
   { file = "src/overlays/ch/talontorpedoboulder.c", line = 15, name = "TalonEntry", kind = "struct", size = 0x4, class = "private", module = "bt_game::interactables::talon_torpedo_boulder", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/temple/internaldoor.c", line = 13, name = "DoorState", kind = "struct", size = 0x78, class = "alias", of = "Actor", module = "bt_game::interactables::targitzan_temple::internal_doors", basis = "types.toml" },
-  { file = "src/overlays/ch/temple/internaldoor.c", line = 18, name = "DoorEntry", kind = "struct", size = 0x8, class = "private", module = "bt_game::interactables::targitzan_temple::internal_doors", basis = "no evidence that it views a shared type" },
+  { file = "src/overlays/ch/temple/internaldoor.c", line = 18, name = "DoorEntry", kind = "struct", size = 0x8, class = "canonical", of = "InternalDoorRow", module = "bt_game::interactables::targitzan_temple::internal_doors", basis = "types.toml" },
   { file = "src/overlays/ch/temple/lobbydoor.c", line = 76, kind = "struct", size = 0x28, class = "anonymous", module = "bt_game::interactables::targitzan_temple::statue_doors", basis = "no name; part of another definition or a variable" },
   { file = "src/overlays/ch/terryegg.c", line = 21, name = "TerryEggFlags", kind = "struct", size = 0x7C, class = "alias", of = "Actor", module = "bt_game::world::environments::terrydactyland::terry_eggs", basis = "shares a bitfield exactly with Actor" },
   { file = "src/overlays/ch/terryegg.c", line = 34, name = "TerryEggEvent60", kind = "union", size = 0x4, class = "private", module = "bt_game::world::environments::terrydactyland::terry_eggs", basis = "no evidence that it views a shared type" },

@@ -59,7 +59,7 @@ fn door_mut<W: ActorWorld>(world: &mut W, actor: ActorIndex) -> &mut Door {
 }
 
 /// The actor's state number.
-pub(super) fn kind_state<W: ActorWorld>(world: &W, actor: ActorIndex) -> AnimationIndex {
+pub fn kind_state<W: ActorWorld>(world: &W, actor: ActorIndex) -> AnimationIndex {
     AnimationIndex(world.actors().get(actor).territory.kind_state())
 }
 

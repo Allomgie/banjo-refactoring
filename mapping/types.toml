@@ -37778,3 +37778,221 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The local block of the hit switch and the door (actorData word 0): the actor's row of the table."
+
+# Wave 5 unit 5a-1 door and targitzan_temple: types of the temple doors, the round doors and the gate.
+
+[[type]]
+name = "InternalDoorRow"
+module = "bt_game::interactables::targitzan_temple::internal_doors"
+kind = "struct"
+size = 8
+origin = ["src/overlays/ch/temple/internaldoor.c:DoorEntry"]
+source = "decomp"
+confidence = "high"
+summary = "One row of the internal doors' table (D_80800208_chtempleinternaldoor): the model the door takes and how far it slides."
+
+[[type.field]]
+offset = 0
+name = "model"
+c_name = "link_id"
+rust_type = "u16"
+meaning = "the model the door takes when it is activated"
+confidence = "high"
+
+[[type.field]]
+offset = 4
+name = "distance"
+c_name = "-"
+rust_type = "f32"
+meaning = "how far the door slides (the float at +4 the original reads as D_8080020C)"
+confidence = "high"
+
+[[type]]
+name = "StatueDoorParams"
+module = "bt_game::interactables::targitzan_temple::statue_doors"
+kind = "struct"
+size = 8
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What a statue door asks for, by its variant: the statues and the camera shot."
+
+[[type.field]]
+offset = 0
+name = "statues"
+c_name = "-"
+rust_type = "i32"
+meaning = "how many broken jade statues open the door (10 or 20)"
+confidence = "high"
+
+[[type.field]]
+offset = 4
+name = "shot"
+c_name = "-"
+rust_type = "u8"
+meaning = "the camera shot of the opening (0 or 2)"
+confidence = "high"
+
+[[type]]
+name = "BrokenPieceData"
+module = "bt_game::interactables::targitzan_temple::broken_door_piece"
+kind = "struct"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The broken door piece's scripts: the debris particles and the sound."
+
+[[type.field]]
+offset = 0
+name = "debris"
+c_name = "-"
+rust_type = "ParticleScriptRef"
+meaning = "D_80800114_chtemplebrokendoorpiece"
+confidence = "high"
+
+[[type.field]]
+offset = 2
+name = "sound"
+c_name = "-"
+rust_type = "SoundScriptRef"
+meaning = "D_80800100_chtemplebrokendoorpiece"
+confidence = "high"
+
+[[type]]
+name = "TempleDoorsContent"
+module = "bt_game::interactables::targitzan_temple"
+kind = "struct"
+size = 48
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The temple doors' ROM content: the internal doors' table, the boss lobby door's hint record (the overlay's static, written by the door) and the broken piece's scripts."
+
+[[type.field]]
+offset = 0
+name = "internal_doors"
+c_name = "D_80800208_chtempleinternaldoor"
+rust_type = "Vec<InternalDoorRow>"
+meaning = "the thirteen rows, by variant"
+confidence = "high"
+
+[[type.field]]
+offset = 24
+name = "boss_lobby_hint"
+c_name = "D_808003E8_chtemplelobbydoor"
+rust_type = "ApproachDialog"
+meaning = "the lobby door's approach dialog"
+confidence = "high"
+
+[[type.field]]
+offset = 44
+name = "broken_piece"
+c_name = "-"
+rust_type = "BrokenPieceData"
+meaning = "the broken piece's scripts"
+confidence = "high"
+
+[[type]]
+name = "RoundDoor"
+module = "bt_game::interactables::kickball_stadium_doors"
+kind = "struct"
+size = 8
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The round a kickball lobby door belongs to: the flag that says it is won and the front-end entry it unlocks."
+
+[[type.field]]
+offset = 0
+name = "won"
+c_name = "-"
+rust_type = "GameFlag"
+meaning = "the flag of the won round"
+confidence = "high"
+
+[[type.field]]
+offset = 4
+name = "replay_entry"
+c_name = "-"
+rust_type = "i32"
+meaning = "the front-end entry the door unlocks"
+confidence = "high"
+
+[[type]]
+name = "KickballDoorsData"
+module = "bt_game::interactables::kickball_stadium_doors"
+kind = "struct"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The loop sounds of the stadium's and the colosseum's doors."
+
+[[type.field]]
+offset = 0
+name = "stadium_loop"
+c_name = "D_80800270_chstadiumdoors"
+rust_type = "SoundDesc"
+meaning = "the stadium doors' loop"
+confidence = "high"
+
+[[type.field]]
+offset = 2
+name = "colosseum_loop"
+c_name = "D_80800270_chcolldoors"
+rust_type = "SoundDesc"
+meaning = "the colosseum doors' loop"
+confidence = "high"
+
+[[type]]
+name = "ColosseumDoor"
+module = "bt_game::interactables::colosseum_doors"
+kind = "struct"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The colosseum door's local state: the height at which it stops rising (word 1 of the actor's data)."
+
+[[type.field]]
+offset = 0
+name = "open_height"
+c_name = "-"
+rust_type = "f32"
+meaning = "the height the door rises to"
+confidence = "high"
+
+[[type]]
+name = "JadeSnakeGroveGateData"
+module = "bt_game::interactables::jade_snake_grove_gate"
+kind = "struct"
+size = 6
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The gate's sounds: the two one-shots of the swing's start and its loop."
+
+[[type.field]]
+offset = 0
+name = "first_sound"
+c_name = "D_80800480_chgate1doors"
+rust_type = "SoundDesc"
+meaning = "the first one-shot"
+confidence = "high"
+
+[[type.field]]
+offset = 2
+name = "second_sound"
+c_name = "D_80800494_chgate1doors"
+rust_type = "SoundDesc"
+meaning = "the second one-shot"
+confidence = "high"
+
+[[type.field]]
+offset = 4
+name = "swing_loop"
+c_name = "D_808004A8_chgate1doors"
+rust_type = "SoundDesc"
+meaning = "the swing's loop"
+confidence = "high"

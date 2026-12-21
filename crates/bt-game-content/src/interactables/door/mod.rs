@@ -29,6 +29,7 @@ pub mod run;
 use bt_core::math::vec3::ShortVec3;
 use bt_game_core::actors::framework::animation::playback::AnimationIndex;
 use bt_game_core::actors::framework::kit::audio::SoundDesc;
+use bt_game_core::actors::framework::model_draw::DrawWorld;
 use bt_game_core::actors::framework::resources::ResourceWorld;
 use bt_game_core::actors::framework::world::{AnimationWorld, EngineWorld, MusicWorld, SoundWorld};
 use bt_game_core::actors::framework::{ActorWorld, KindState};
@@ -36,14 +37,21 @@ use bt_game_core::actors::player::api::PlayerWorld;
 use bt_game_core::actors::player::input::rumble::RumbleChannels;
 use bt_game_core::subsystems::camera::CameraWorld;
 use bt_game_core::subsystems::cutscene::CutsceneWorld;
+use bt_game_core::subsystems::paths::registry::PathsEnv;
 use bt_game_core::subsystems::physics::deflect::DeflectWorld;
 use bt_game_core::subsystems::progress::{GameFlag, ProgressWorld};
+use bt_game_core::world::manager::ManagerWorld;
+use bt_game_core::world::scene::SceneWorld;
 use bt_game_core::world::spatial::SpatialWorld;
 use bt_game_core::world::triggers::TriggerWorld;
 
 use crate::state::ContentWorld;
 
-pub use build::{make_sliding, set_move_time, set_open_delay, use_sound_preset};
+pub use build::{
+    make_fading, make_pitch, make_rolling, make_sliding, make_yaw, set_close_delay, set_event,
+    set_event_cutscene, set_event_flag, set_event_mark, set_move_time, set_open_delay,
+    use_sound_preset,
+};
 pub use run::{on_message, update};
 
 /// The door's messages: module constants, since 0x07 and 0x08 have other
@@ -329,6 +337,12 @@ pub const CLOSING: AnimationIndex = AnimationIndex(6);
 pub const AWAITING_OPENING_SHOT: AnimationIndex = AnimationIndex(7);
 /// The closing waits for the camera's shot (state 8).
 pub const AWAITING_CLOSING_SHOT: AnimationIndex = AnimationIndex(8);
+
+/// What the registration of a door's kind needs besides its functions: the standard hooks of the
+/// descriptor (model draw, path follow) reach the draw, path and scene owners.
+pub trait DoorKindsWorld: DoorWorld + DrawWorld + ManagerWorld + PathsEnv + SceneWorld {}
+
+impl<W: DoorWorld + DrawWorld + ManagerWorld + PathsEnv + SceneWorld> DoorKindsWorld for W {}
 
 /// What a door's functions need of the game: the bundle of the owner traits
 /// they reach. Every world that has them is one.

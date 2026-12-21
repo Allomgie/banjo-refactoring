@@ -21,6 +21,8 @@ use crate::interactables::cracked_arch_wall::CrackedArchWallData;
 use crate::interactables::dirt_pile::DirtPiles;
 use crate::interactables::exploding_chain_links::ChainLinksData;
 use crate::interactables::heggy_split_up_cover::SplitUpCoverData;
+use crate::interactables::jade_snake_grove_gate::JadeSnakeGroveGateData;
+use crate::interactables::kickball_stadium_doors::KickballDoorsData;
 use crate::interactables::mumbo_pad::MumboPadData;
 use crate::interactables::mumbo_pad::spells::enlarge_platform::SwampPlatformData;
 use crate::interactables::mumbo_pad::spells::life_force::LifeForceData;
@@ -33,6 +35,7 @@ use crate::interactables::roof_breakables::RoofBreakablesData;
 use crate::interactables::spiral_mountain_egg_grate::EggGrateData;
 use crate::interactables::talon_torpedo_boulder::TalonTorpedoBoulderData;
 use crate::interactables::talon_torpedo_wall::TalonTorpedoWallData;
+use crate::interactables::targitzan_temple::TempleDoorsContent;
 use crate::interactables::tnt::detonator::DetonatorData;
 use crate::interactables::tnt::targets::TntTargetsData;
 use crate::interactables::ufo_exterior_door::UfoExteriorDoorData;
@@ -103,6 +106,12 @@ pub struct Interactables {
     pub bill_drill_boulder: BoulderData,
     /// The bolts', the plate's and the cover's ROM content.
     pub bill_drill_plate: BillDrillPlateData,
+    /// The temple doors' ROM content and the boss lobby door's hint.
+    pub targitzan_temple: TempleDoorsContent,
+    /// The kickball doors' ROM content.
+    pub kickball_doors: KickballDoorsData,
+    /// The gate to Jade Snake Grove's ROM content.
+    pub jade_snake_grove_gate: JadeSnakeGroveGateData,
     /// The dirt piles' records and ROM content.
     pub dirt_pile: DirtPiles,
     /// The Heggy split up cover's ROM content.

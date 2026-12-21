@@ -13,3 +13,10 @@ pub const SLAB_DOOR: ActorId = ActorId(0x250);
 /// The switch of the slab door (`ch/lava/slabswitch.c`; row 0x246 of the table of getters, ten rows
 /// before the slab door's).
 pub const SLAB_SWITCH: ActorId = ActorId(0x246);
+
+/// The left leaf of the gate to Jade Snake Grove (`ch/gate1doors.c`; the leaves look for each
+/// other by their ids).
+pub const JADE_SNAKE_GROVE_GATE_LEFT_LEAF: ActorId = ActorId(0x128);
+
+/// The right leaf of the gate to Jade Snake Grove (`ch/gate1doors.c`).
+pub const JADE_SNAKE_GROVE_GATE_RIGHT_LEAF: ActorId = ActorId(0x129);

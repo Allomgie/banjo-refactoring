@@ -900,6 +900,44 @@ mod fire_torch_services {
     }
 }
 
+mod jade_snake_grove_gate_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_content::interactables::jade_snake_grove_gate::*;
+    use bt_game_core::actors::framework::ActorIndex;
+    use bt_game_core::actors::framework::kind::ActorId;
+    use bt_game_core::subsystems::effects::DebrisColumn;
+    use bt_game_core::world::manager::ManagerWorld;
+    impl bt_game_content::interactables::jade_snake_grove_gate::JadeSnakeGroveGateServices
+        for crate::world::World
+    {
+        fn spawn_debris_column(&mut self, base: &Vec3, column: DebrisColumn) {
+            not_ported!("func 80109748", "content_interactables")
+        }
+        fn reset_activity_radius_everywhere(&mut self, actor: ActorIndex) {
+            not_ported!("_subaddieDll_entrypoint_4", "content_interactables")
+        }
+        fn nearest_actor_of(&mut self, point: &Vec3, id: ActorId) -> Option<ActorIndex> {
+            not_ported!("_subaddiefind_entrypoint_0", "content_interactables")
+        }
+    }
+}
+
+mod round_doors_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_content::interactables::kickball_stadium_doors::*;
+    use bt_game_core::world::manager::ManagerWorld;
+    impl bt_game_content::interactables::kickball_stadium_doors::RoundDoorsServices
+        for crate::world::World
+    {
+        fn unlock_frontend_entry(&mut self, entry: i32) {
+            not_ported!("_gcfrontend_entrypoint_9", "content_interactables")
+        }
+    }
+}
+
 mod move_pads_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
@@ -1765,6 +1803,69 @@ mod switch_services {
         }
         fn apply_hit(&mut self, victim: MarkerId, attacker: Option<MarkerId>, hit: HitMatch) {
             not_ported!("func 80108F08", "content_interactables")
+        }
+    }
+}
+
+mod temple_doors_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_content::interactables::targitzan_temple::*;
+    use bt_game_core::actors::framework::ActorIndex;
+    use bt_game_core::actors::framework::kit::talk::ApproachDialog;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::player::InterruptId;
+    use bt_game_core::actors::player::InterruptReply;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::actors::player::TransformationId;
+    use bt_game_core::collectibles::CollectibleCategory;
+    use bt_game_core::world::manager::ManagerWorld;
+    impl bt_game_content::interactables::targitzan_temple::TempleDoorsServices for crate::world::World {
+        fn collected_count(&mut self, category: CollectibleCategory) -> i32 {
+            not_ported!("func 800D035C", "content_interactables")
+        }
+        fn set_model(&mut self, actor: ActorIndex, model: u16, animation: u16) -> u16 {
+            not_ported!("func 80103140", "content_interactables")
+        }
+        fn starting_transformation(&mut self) -> TransformationId {
+            not_ported!("func 8009E958", "content_interactables")
+        }
+        fn send_interrupt(&mut self, player: PlayerSlot, interrupt: InterruptId) -> InterruptReply {
+            not_ported!("func 800F7B9C", "content_interactables")
+        }
+        fn mark_marker_for_deletion(&mut self, marker: MarkerId) {
+            not_ported!("func 800FFA88", "content_interactables")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_interactables")
+        }
+        fn raise_first_person_on_arrival(&mut self, player: PlayerSlot) {
+            not_ported!(
+                "_bsfirstp_entrypoint_18,func 800F49D4",
+                "content_interactables"
+            )
+        }
+        fn defer_alternate_message(&mut self, actor: ActorIndex, argument: u32) {
+            not_ported!("func 80108BD4", "content_interactables")
+        }
+        fn start_dialog(
+            &mut self,
+            owner: Option<MarkerId>,
+            dialog: u32,
+            options: u32,
+            camera_target: &Vec3,
+            argument: i16,
+        ) -> u32 {
+            not_ported!("_subaddiedialog_entrypoint_11", "content_interactables")
+        }
+        fn approach(
+            &mut self,
+            actor: ActorIndex,
+            point: &Vec3,
+            dialog: &ApproachDialog,
+        ) -> Option<u32> {
+            not_ported!("_subaddiedialog_entrypoint_7", "content_interactables")
         }
     }
 }
