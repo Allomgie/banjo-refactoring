@@ -5628,7 +5628,7 @@ verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::interactables::boss_kogs_door"
+module = "bt_game::interactables::weldar_door"
 functions = "all"
 what = "multi-stage GI door with cutscene opening"
 
@@ -6416,7 +6416,7 @@ verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::interactables::crate"
+module = "bt_game::interactables::crates"
 functions = "all"
 what = "breakable crate kinds, content table, deferred content spawn"
 
@@ -7990,12 +7990,12 @@ verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::interactables::battery"
-functions = ["chfactorybattery_entrypoint_0", "func_8080000C_chfactorybattery", "func_80800050_chfactorybattery", "func_8080019C_chfactorybattery", "func_808001F8_chfactorybattery", "func_808003C0_chfactorybattery", "func_80800444_chfactorybattery", "func_80800480_chfactorybattery", "func_808004E8_chfactorybattery", "func_80800558_chfactorybattery", "func_80800580_chfactorybattery", "func_80800678_chfactorybattery", "func_808006E4_chfactorybattery", "func_80800760_chfactorybattery", "func_808008C8_chfactorybattery", "func_80800948_chfactorybattery", "func_808009C8_chfactorybattery", "func_80800AB8_chfactorybattery", "func_80801040_chfactorybattery", "func_8080130C_chfactorybattery", "func_808014C0_chfactorybattery"]
+functions = ["chfactorybattery_entrypoint_0", "chfactorybattery_entrypoint_1", "func_8080000C_chfactorybattery", "func_80800050_chfactorybattery", "func_8080019C_chfactorybattery", "func_808001F8_chfactorybattery", "func_808003C0_chfactorybattery", "func_80800444_chfactorybattery", "func_80800480_chfactorybattery", "func_808004E8_chfactorybattery", "func_80800558_chfactorybattery", "func_80800580_chfactorybattery", "func_80800678_chfactorybattery", "func_808006E4_chfactorybattery", "func_80800760_chfactorybattery", "func_808008C8_chfactorybattery", "func_80800948_chfactorybattery", "func_808009C8_chfactorybattery", "func_80800AB8_chfactorybattery", "func_80801040_chfactorybattery", "func_8080130C_chfactorybattery", "func_808014C0_chfactorybattery"]
 what = "carriable battery: carry/route, sparks light, sounds, delivery sets floor flag"
 
 [[tu.target]]
 module = "bt_game::interactables::battery_door"
-functions = ["chfactorybattery_entrypoint_1", "func_8080150C_chfactorybattery", "func_80801728_chfactorybattery", "func_80801804_chfactorybattery", "chfactorybattery_entrypoint_2"]
+functions = ["func_8080150C_chfactorybattery", "func_80801728_chfactorybattery", "func_80801804_chfactorybattery", "chfactorybattery_entrypoint_2"]
 what = "floor battery doors (two actor infos) using the generic door code"
 
 [[tu.asm_review]]
@@ -9655,7 +9655,7 @@ verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::interactables::gate1_doors"
+module = "bt_game::interactables::jade_snake_grove_gate"
 functions = "all"
 what = "two-leaf gate opened by an explosion, persistent via flag 0xB1"
 
@@ -10712,7 +10712,7 @@ verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::world::environments::cloud_cuckooland::jelly_castle"
+module = "bt_game::interactables::crash_mat"
 functions = "all"
 what = "landing sound trigger on the jelly castle"
 
@@ -11579,14 +11579,14 @@ verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::interactables::arch_grill"
+module = "bt_game::interactables::colosseum_portcullis"
 functions = "all"
 what = "multi-stage grill gate driven by three switches"
 
 [[tu.asm_review]]
 function = "func_80800044_chlavaarchgrill"
 what = "Table-driven message handler. It scans 12 rows of 10 bytes (D_80800610: subtype, message id, required param, required state, new state, camera pod, action, required stage) for the row matching the grill's subtype, the message, the parameter, the current state and the stage counter FLAG3_A1A. It switches to the row's state, optionally starts a capod camera shot (_capod 13/14, flags 0x10 or 0x2010) and runs the action: 1 sets +0x18 to 0.75. 2 sets stage 1 and sends message 0x61 to all grills (actor 0x288). 3 sets 0.75 and stage 2. 4 sets stage 3 and sends 0x5D to all grills. 5 sets 0.75 and stage 4. It returns 1 (4 when a camera shot needs a parameter), or 0 if no row matches."
-module = "bt_game::interactables::arch_grill"
+module = "bt_game::interactables::colosseum_portcullis"
 confidence = "high"
 evidence = "func_800DA564(0xA1A, 3) / func_800DA7A8(0xA1A, n, 3) (3-bit stage counter), table D_80800610 stride 10 with 12 rows, func_80101FDC (set state), _capod_entrypoint_13/14 (scripted camera), func_80101180(0x288, 0x61/0x5D, 0) (broadcast to actor kind 0x288 = the arch grill, which archgrill3switches also targets), jtbl_808005D0 (actions 1..5)."
 porting_note = "The experten partial loses the table walk. Port from the asm. This is a clean data table: in Rust a const [GrillRule; 12] with a match on Action. The grill re-broadcasts switch messages (0x61, 0x5D) to the other grill instances, so several grill subtypes advance together. Keep that as an event to all grills."
@@ -11610,7 +11610,7 @@ verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::interactables::arch_grill"
+module = "bt_game::interactables::colosseum_portcullis"
 functions = "all"
 what = "switch configurations of the arch grill"
 
@@ -11633,7 +11633,7 @@ verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::interactables::arch_grill"
+module = "bt_game::interactables::colosseum_portcullis"
 functions = "all"
 what = "inert placeholder ActorInfo"
 
@@ -11979,10 +11979,10 @@ summary = "Mumbo's 'life force' spell effect (Mumbo pad spell 0xD): _chlifeforce
 confidence = "medium"
 evidence = "Callers overlays/ch/aliendad.c, alienkids.c, sabreman.c (all HFP characters); _chmumbopad_entrypoint_0(0xD); su/mumbofx entrypoints for the glow; FLAG3_9DE (active) / 9DF (done); func_8010114C(target,0x4C) notifies the target."
 merge_with = ["overlays/ch/mumbo/pad.c", "overlays/ch/mumbo/healspell.c", "overlays/su/mumbofx.c"]
-rust_notes = "Spell as a short state machine {Charge, Burst, Fade}; the target callback becomes a trait method on the healed NPC rather than a message."
+rust_notes = "bt_game_content::interactables::mumbo_pad::spells::life_force: all 6 functions ported; oracle spec mumbo_pad_life_force.toml (adapter content_interactables_mumbo_pad_spells)."
 asm_only = []
 open_questions = "Exact in-game spell name and whether Mumbo spells should live under the pad (interactables) or under a Mumbo/player module is a tree decision."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -12996,10 +12996,10 @@ summary = "The Mumbo pad. One actor kind for all 17 pads: it works out its index
 confidence = "high"
 evidence = "func_80800140 maps map ids 0xD7, 0xC7, 0xB8 (MT), 0xE6, 0xD6 (WW, two pads), 0x1A7 (JRL), 0x118, 0x112 (TDL, two pads), 0x107, 0x10B (GI), 0x136 (CCL), 0x128 (HFP icy side, three variants), 0x155 (IoH Cliff Top) to pad indices 0..16. func_808008CC requires func_800F5410(player)==0xD (Mumbo) and checks the flag 0x9DE handshake shared with bs/mum/cast.c and the spell TUs. Callers of _chmumbopad_entrypoint_0: ch/crusherboulder, ch/dino/familysmall, ch/factory/empspell, ch/factory/magnet, ch/gold/statue, ch/lifeforcespell, ch/mumbo/healspell, ch/powerhut, ch/sunlightspell, ch/swampplatform, ch/uffy, ch/wumbawigwam. Tutorial via _chintrotext_entrypoint_1(0x18BD,..)."
 merge_with = []
-rust_notes = "The map-id switch and the three per-pad tables (spell id, done flag, target actor id + message) become one const PadDef array indexed by an enum MumboPad. The per-pad preconditions in func_808008CC are a match on that enum. entrypoint_0 becomes MumboPad::spell_id(). The as1 data-table workaround in the TU is a matching artefact; the real ActorInfo is D_80801110."
+rust_notes = "bt_game_content::interactables::mumbo_pad: all 11 functions ported; oracle spec mumbo_pad.toml (adapter content_interactables_mumbo_pad)."
 asm_only = []
 open_questions = "maps.h names 0xD7 GGM_TRAIN_STATION and 0xE6 WW_STAR_SPINNER; pad indices 0 and 3 may therefore be named after the wrong maps. The meaning of each target actor id (0x337, 0x39C, 0x39D, 0x297, 0x292, 0x28E, 0x28D, 0x3EE, 0x3F5, 0x40E, 0x346, 0x45A, 0x457, 0x4D8) was not resolved."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -13019,10 +13019,10 @@ summary = "A breakable statue next to a Mumbo pad: an otherwise static prop that
 confidence = "low"
 evidence = "func_80800008 handles only message 0x40 (hit) with _chexploder_entrypoint_3(actor,pos,0xC), func_800BABB8 (core2/1E93440 particle emitter) and func_800C4AF0 (core2/1E9A960 sfx). The update func_80800000 is empty. No flags or map ids; the name is the only link to the Mumbo pad."
 merge_with = ["overlays/ch/mumbo/pad.c"]
-rust_notes = "Data-only breakable (exploder kind 0xC, particle set D_808000A0, sound D_8080010C); a generic Breakable actor with parameters would cover it and ch/mumbo/skullfakearchpanellava."
+rust_notes = "bt_game_content::interactables::mumbo_pad::statue: all 3 functions ported; oracle spec mumbo_pad_statue.toml (adapter content_interactables_mumbo_pad_statue)."
 asm_only = []
 open_questions = "Where the statue stands and whether it sets any progress is not visible (no flag write). It may be a decoration at a specific pad rather than part of the pad itself."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -14908,10 +14908,10 @@ summary = "Target of Mumbo's Oxygenate spell in Jolly Roger's Lagoon: when Mumbo
 confidence = "medium"
 evidence = "FLAG_0E9_MAGIC_SUNLIGHT_OXYGENATED_WATER checked in init (delete if set) and set at the end; flags 0x9DE/0x9DF are the Mumbo cast/done flags also used by ch/gold/statue.c and bs/mum/cast.c; _chmumbopad_entrypoint_0(6) gives the pad id; su/mumbofx entrypoints 0-27 (spell ribbon), func_800BFFB4(0, 4, ..) reads the sun position from the sky (core2/1E995C0); dialog 0x1035; capod camera."
 merge_with = ["overlays/ch/mumbo/pad.c", "overlays/su/mumbofx.c"]
-rust_notes = "Implements the shared MumboSpellTarget pattern (pad id, cast flag 0x9DE, done flag 0x9DF, mumbofx beam). The state numbers 1..9 map to a linear sequence enum."
+rust_notes = "bt_game_content::interactables::mumbo_pad::spells::oxygenate: all 8 functions ported; oracle spec mumbo_pad_oxygenate.toml (adapter content_interactables_mumbo_pad_spells)."
 asm_only = []
 open_questions = "The world comes from the flag name and the pad index 6 (between WW's 3 and TDL's 7/9); JRL's Mumbo spell is Oxygenate."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -14931,10 +14931,10 @@ summary = "Target of a Mumbo Enlarge spell: small swamp platforms (props 0x28E) 
 confidence = "medium"
 evidence = "Flags 0x9DE/0x9DF (Mumbo cast/done), 0x160 (platforms enlarged: init scale 7 when set); _chmumbopad_entrypoint_0(8); su/mumbofx entrypoints; _subaddiefind_entrypoint_4(0x28E, .., 5) and _gccubesearch_entrypoint_10(0x28E) for the platform props; _chglowbo_entrypoint_6 (spent glowbo, as in ch/gold/statue.c); message 0x4B with argument 8 starts the spell (same message as sunlightspell). Pad indices: 7 (dino/familysmall) and 9 (wumbawigwam) are TDL Enlarge targets, so pad 8 is very likely TDL too."
 merge_with = ["overlays/ch/mumbo/pad.c", "overlays/su/mumbofx.c"]
-rust_notes = "Same MumboSpellTarget pattern as sunlightspell; the scale animation is a pure function of the mumbofx progress value."
+rust_notes = "bt_game_content::interactables::mumbo_pad::spells::enlarge_platform: all 6 functions ported; oracle spec mumbo_pad_enlarge_platform.toml (adapter content_interactables_mumbo_pad_spells)."
 asm_only = []
 open_questions = "World inferred from the Mumbo pad index ordering, not from a map id; flag 0x160 is unnamed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

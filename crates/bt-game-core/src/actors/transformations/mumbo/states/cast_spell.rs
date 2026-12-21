@@ -12,6 +12,14 @@ use crate::actors::player::{
 };
 use crate::subsystems::progress::GameFlag;
 
+impl GameFlag {
+    /// Set while a spell has been asked for and not yet finished (`0x9DE`): the cast state sets
+    /// it, the spell's target runs while it is set and clears it.
+    pub const MUMBO_SPELL_ASKED: GameFlag = GameFlag(0x9DE);
+    /// Set when the spell is done (`0x9DF`); the cast state clears it as it asks.
+    pub const MUMBO_SPELL_DONE: GameFlag = GameFlag(0x9DF);
+}
+
 /// Mumbo's cast phases (the scratch word +0x15C): the original's `switch` has no `default`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CastPhase(pub u32);
@@ -78,10 +86,10 @@ pub fn set_cast_phase<W: MumboBounds>(world: &mut W, player: PlayerSlot, phase: 
             );
             world.players_mut().handover.set_mumbo_casting(1);
             world.start_spell_track(SPELL_TRACK);
-            world.set_game_flag(GameFlag::HEAL_SPELL_ASKED);
+            world.set_game_flag(GameFlag::MUMBO_SPELL_ASKED);
         }
         CastPhase::LOWER => {
-            world.store_game_flag(GameFlag::HEAL_SPELL_DONE, 0);
+            world.store_game_flag(GameFlag::MUMBO_SPELL_DONE, 0);
             world.player_mut(player).animation.play_once_smooth(
                 &settings,
                 LOWER_ANIMATION.0,
@@ -181,7 +189,7 @@ pub fn cast_update<W: MumboBounds>(world: &mut W, player: PlayerSlot) {
             }
         }
         CastPhase::HOLD => {
-            if world.game_flag(GameFlag::HEAL_SPELL_DONE) {
+            if world.game_flag(GameFlag::MUMBO_SPELL_DONE) {
                 set_cast_phase(world, player, CastPhase::LOWER);
             }
         }

@@ -57,10 +57,6 @@ const AWAKE_MODEL: u16 = 0x673;
 const SPELL_PAD: i32 = 2;
 /// The game flag set once the spell has been seen (the second time takes the short way).
 const SUMMONED_BEFORE: GameFlag = GameFlag(0x57C);
-/// The game flag set while the spell is being cast (the statue wakes up).
-const SPELL_CAST: GameFlag = GameFlag(0x9DE);
-/// The game flag set while the spell runs out.
-const SPELL_DONE: GameFlag = GameFlag(0x9DF);
 /// The actor id the awake statue tells (`func_80101180`'s first argument).
 const CUTSCENE_PROP: i32 = 0x2B0;
 /// The transformation that is the Golden Goliath.
@@ -365,7 +361,7 @@ pub fn set_statue_state<W: StatueBounds>(world: &mut W, actor: ActorIndex, state
                 &position,
                 yaw,
             );
-            world.clear_game_flag(SPELL_CAST);
+            world.clear_game_flag(GameFlag::MUMBO_SPELL_ASKED);
             world.release_resources(actor);
             world
                 .actors_mut()
@@ -400,7 +396,7 @@ pub fn statue_first_update<W: StatueBounds>(world: &mut W, actor: ActorIndex) {
         set_statue_state(world, actor, StatueState::StandIn);
         return;
     }
-    world.clear_game_flag(SPELL_CAST);
+    world.clear_game_flag(GameFlag::MUMBO_SPELL_ASKED);
     if world.cutscene_started() {
         set_statue_state(world, actor, StatueState::Cutscene);
     }
@@ -510,7 +506,7 @@ pub fn statue_update<W: StatueBounds>(world: &mut W, actor: ActorIndex) {
             let mut position = world.actors().get(actor).position;
             world.keep_out_of_cylinder(&mut position, 240.0, 0.0, 100.0, 14);
             world.actors_mut().get_mut(actor).position = position;
-            if world.game_flag(SPELL_CAST) {
+            if world.game_flag(GameFlag::MUMBO_SPELL_ASKED) {
                 set_statue_state(world, actor, StatueState::Awake);
             }
         }
@@ -531,7 +527,7 @@ pub fn statue_update<W: StatueBounds>(world: &mut W, actor: ActorIndex) {
                 world.play_one_shot(actor, &position, StatueSound::ShotThird);
             }
             if world.has_passed(actor, 0.39) {
-                world.set_game_flag(SPELL_DONE);
+                world.set_game_flag(GameFlag::MUMBO_SPELL_DONE);
                 begin_fade_out(world, actor, has_effect, 3.0);
             }
             update_statue_magic(world, actor);
@@ -548,7 +544,7 @@ pub fn statue_update<W: StatueBounds>(world: &mut W, actor: ActorIndex) {
             world.play_one_shot_from(actor, &position, StatueSound::ShotFirst, 0.38);
             if world.has_passed(actor, 0.34) {
                 begin_fade_out(world, actor, has_effect, 0.25);
-                world.set_game_flag(SPELL_DONE);
+                world.set_game_flag(GameFlag::MUMBO_SPELL_DONE);
             } else if world.has_passed(actor, 0.39) {
                 set_statue_state(world, actor, StatueState::HandOver);
             }

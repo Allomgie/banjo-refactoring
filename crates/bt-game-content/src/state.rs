@@ -21,6 +21,11 @@ use crate::interactables::cracked_arch_wall::CrackedArchWallData;
 use crate::interactables::dirt_pile::DirtPiles;
 use crate::interactables::exploding_chain_links::ChainLinksData;
 use crate::interactables::heggy_split_up_cover::SplitUpCoverData;
+use crate::interactables::mumbo_pad::MumboPadData;
+use crate::interactables::mumbo_pad::spells::enlarge_platform::SwampPlatformData;
+use crate::interactables::mumbo_pad::spells::life_force::LifeForceData;
+use crate::interactables::mumbo_pad::spells::oxygenate::SunlightData;
+use crate::interactables::mumbo_pad::statue::PadStatueData;
 use crate::interactables::mumbo_skull::decor::SkullDecorData;
 use crate::interactables::mumbo_skull::fake_wall::FakeWallData;
 use crate::interactables::poster::PosterData;
@@ -106,6 +111,16 @@ pub struct Interactables {
     pub warp_pad: crate::interactables::warp_pad::WarpPadData,
     /// The warp silos' ROM content.
     pub warp_silo: crate::interactables::warp_silo::WarpSiloData,
+    /// The Mumbo pads' ROM content.
+    pub mumbo_pad: MumboPadData,
+    /// The pad statue's ROM content.
+    pub mumbo_pad_statue: PadStatueData,
+    /// The enlarged swamp platform's ROM content.
+    pub swamp_platform: SwampPlatformData,
+    /// The life force spell's ROM content.
+    pub life_force: LifeForceData,
+    /// The sunlight spell's ROM content.
+    pub sunlight: SunlightData,
 }
 
 /// The state of `actors::enemies`.

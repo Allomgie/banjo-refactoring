@@ -1,0 +1,49 @@
+# Harness specification for bt_game_content::interactables::mumbo_pad::statue (docs/VERIFICATION.md §4; wave 5, unit 5a-2 U5, plan
+# 5a/g2/mumbo_pad.md): the shootable statue beside a Mumbo pad, overlays/ch/mumbo/padstatue.c (overlay chmumbopadstatue): the empty first
+# update (func_80800000) and the message hook (func_80800008), whose shot explodes the statue. The descriptor getter
+# (chmumbopadstatue_entrypoint_0) is not here: it only hands out the address of a descriptor, and the unit tests of the module check the
+# hooks in their slots (INTERFACE §9).
+#
+# The actor is the object the input points to (the layout Actor): position (+0x04) and scale (+0x38). Every callee outside the TU is a
+# stub whose calls (callee, arguments, order) are compared. The burst's particle script (D_808000A0_chmumbopadstatue) and the sound's
+# script (D_8080010C_chmumbopadstatue) are named by the address of their symbols only.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::mumbo_pad::statue"
+tu = "overlays/ch/mumbo/padstatue.c"
+overlays = ["chmumbopadstatue"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-3000.0, 3000.0], special = [0.0, -0.0, 100.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+]
+
+[[function]]
+original = "func_80800000_chmumbopadstatue"
+rust = "first_update"
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The first update does nothing."
+
+[[function]]
+original = "func_80800008_chmumbopadstatue"
+rust = "on_message"
+stubs = [
+  { callee = "_chexploder_entrypoint_3", args = ["ptr", "f32[3]", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32" },
+  { callee = "func_800C4AF0", args = ["f32[3]", "ptr"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "message", type = "i32", range = [0.0, 150.0], special = [0x40, 0x3F, 0x41, 0, 0x91, 0x32] },
+  { name = "argument", type = "i32", range = [-1.0, 8.0], special = [-1, 0, 1] },
+]
+returns = "i32"
+notes = "A shot (message 0x40) explodes the statue with the options 0xC, runs the burst's script at its position and plays its sound, and answers 1; every other message answers 0."

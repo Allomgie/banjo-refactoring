@@ -52,10 +52,6 @@ pub const SICK_DINOSAUR: ActorId = ActorId(0x52D);
 pub const HEAL_PAD: i32 = 0x10;
 
 impl GameFlag {
-    /// N3. Set while the cast has been asked for and not yet finished (`0x9DE`).
-    pub const HEAL_SPELL_ASKED: GameFlag = GameFlag(0x9DE);
-    /// N3. Set when the cast is done (`0x9DF`).
-    pub const HEAL_SPELL_DONE: GameFlag = GameFlag(0x9DF);
     /// N3. Set when the child is healed (`0x15E`).
     pub const CHILD_HEALED: GameFlag = GameFlag(0x15E);
     /// N3. Set when Mumbo has learnt the spell (`0x189`).
@@ -140,7 +136,6 @@ const GATHER_CAMERA: (i32, i32) = (HEAL_PAD, 0x800);
 const BEAM_CAMERA: (i32, i32) = (0, 0x2900);
 
 /// The messages the actor handles.
-const ASK_TO_CAST: Message = Message(0x4B);
 /// The message argument of the pad's cancel and of the beam.
 const CANCEL_ARGUMENT: i32 = HEAL_PAD;
 const BEAM_ARGUMENT: i32 = 0x71;
@@ -364,7 +359,7 @@ fn surround_dinosaur<W: HealBounds>(world: &mut W, actor: ActorIndex, dinosaur: 
 pub fn heal_update<W: HealBounds>(world: &mut W, actor: ActorIndex) {
     match phase_of(world, actor) {
         HealPhase::CAST_ASKED => {
-            if world.game_flag(GameFlag::HEAL_SPELL_ASKED) {
+            if world.game_flag(GameFlag::MUMBO_SPELL_ASKED) {
                 set_heal_phase(world, actor, HealPhase::GATHER);
             }
         }
@@ -435,7 +430,7 @@ pub fn heal_on_message<W: HealBounds>(
     argument: i32,
 ) -> i32 {
     match message {
-        ASK_TO_CAST => {
+        Message::MUMBO_SPELL => {
             set_heal_phase(world, actor, HealPhase::CAST_ASKED);
             world.set_heal_active(actor, true);
             ANSWER_HANDLED
@@ -531,8 +526,8 @@ pub fn set_heal_phase<W: HealBounds>(world: &mut W, actor: ActorIndex, phase: He
         }
         HealPhase::HEALED => {
             world.free_magic_effect(actor, EFFECT_BLOCK);
-            world.clear_game_flag(GameFlag::HEAL_SPELL_ASKED);
-            world.set_game_flag(GameFlag::HEAL_SPELL_DONE);
+            world.clear_game_flag(GameFlag::MUMBO_SPELL_ASKED);
+            world.set_game_flag(GameFlag::MUMBO_SPELL_DONE);
             world.set_game_flag(GameFlag::CHILD_HEALED);
         }
         _ => {}

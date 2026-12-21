@@ -141,6 +141,13 @@ impl Message {
     /// (`func_8010C3E8`, `core2/1EE4270.c`). A reply above 0 means it stopped itself and the actor
     /// stays; many kinds share the branch (`core2/1E72EA0.c`).
     pub const FELL_OUT: Message = Message(0x4D);
+    /// Sent by a Mumbo pad to the kind its spell works on (`ch/mumbo/pad.c`); the argument is the
+    /// pad's number for the targets that serve several pads. The heal spell and the enlarge and
+    /// oxygenate targets take it as their cue.
+    pub const MUMBO_SPELL: Message = Message(0x4B);
+    /// Sent by Mumbo's life force spell to the character it was cast on when it is over
+    /// (`ch/lifeforcespell.c`).
+    pub const SPELL_DONE: Message = Message(0x4C);
     /// Asks an actor whether it aims the dialog's camera itself (`gc/dialog/camera.c`); a positive reply
     /// keeps the framing from the radius away. The timetable board of the train answers it too.
     pub const DIALOG_AIM_YOURSELF: Message = Message(0x52);
@@ -440,6 +447,8 @@ mod tests {
             (Message::TOUCHED, 0x3E),
             (Message::STRUCK, 0x3F),
             (Message::SHOT, 0x40),
+            (Message::MUMBO_SPELL, 0x4B),
+            (Message::SPELL_DONE, 0x4C),
             (Message::HIT_QUERY, 0x41),
             (Message::PLAYER_NOTICE, 0x32),
             (Message::DIALOG_ENDED, 0x2E),

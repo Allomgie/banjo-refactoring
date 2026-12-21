@@ -19,6 +19,7 @@ pub mod fire_torch;
 pub mod heggy_split_up_cover;
 pub mod loggo_breakable;
 pub mod move_pads;
+pub mod mumbo_pad;
 pub mod mumbo_skull;
 pub mod onion_platform;
 pub mod poster;
@@ -58,6 +59,7 @@ use bubble_elevator::{BubbleElevatorBounds, bubble_elevator_kinds};
 use cannon::{CannonBounds, cannon_kinds};
 use fire_torch::{FireTorchBounds, fire_torch_kinds};
 use move_pads::{MovePadsBounds, move_pads_kinds};
+use mumbo_pad::{MumboPadFamilyWorld, mumbo_pad_kinds};
 use onion_platform::{OnionPlatformBounds, onion_platform_kinds};
 use split_up_pads::{SplitUpPadsBounds, split_up_pads_kinds};
 use superstash::{SuperstashBounds, superstash_kinds};
@@ -80,6 +82,7 @@ pub trait InteractablesWorld:
     + CannonBounds
     + FireTorchBounds
     + MovePadsBounds
+    + MumboPadFamilyWorld
     + OnionPlatformBounds
     + SlabDoorWorld
     + SlabSwitchWorld
@@ -99,6 +102,7 @@ impl<
         + CannonBounds
         + FireTorchBounds
         + MovePadsBounds
+        + MumboPadFamilyWorld
         + OnionPlatformBounds
         + SlabDoorWorld
         + SlabSwitchWorld
@@ -125,6 +129,7 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(bubble_elevator_kinds::<W>());
     kinds.extend(cannon_kinds::<W>());
     kinds.extend(onion_platform_kinds::<W>());
+    kinds.extend(mumbo_pad_kinds::<W>());
     kinds.extend(tnt_kinds::<W>());
     kinds.extend(move_pads_kinds::<W>());
     kinds.extend(split_up_pads_kinds::<W>());

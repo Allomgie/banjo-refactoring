@@ -881,6 +881,252 @@ mod move_pads_services {
     }
 }
 
+mod mumbo_pad_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::mumbo_pad::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::props::node::NodePropRef;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::actors::player::InterruptId;
+    use bt_game_core::actors::player::InterruptReply;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::actors::player::TransformationId;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_game_core::subsystems::ui::intro_text::IntroPlacement;
+    use bt_game_core::world::manager::MapId;
+    impl bt_game_content::interactables::mumbo_pad::MumboPadServices for crate::world::World {
+        fn current_map(&mut self) -> MapId {
+            not_ported!("func 800EA05C", "content_interactables")
+        }
+        fn progress_flag(&mut self, flag: GameFlag) -> bool {
+            not_ported!("func 800DA298", "content_interactables")
+        }
+        fn set_progress_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA544", "content_interactables")
+        }
+        fn progress_counter(&mut self, first: GameFlag, bits: i32) -> i32 {
+            not_ported!("func 800DA564", "content_interactables")
+        }
+        fn set_model(&mut self, actor: ActorIndex, model: u16, animation: u16) -> u16 {
+            not_ported!("func 80103140", "content_interactables")
+        }
+        fn scaled_model_radius(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80103EAC", "content_interactables")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_interactables")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_interactables")
+        }
+        fn transformation_of(&mut self, player: PlayerSlot) -> TransformationId {
+            not_ported!("func 800F5410", "content_interactables")
+        }
+        fn face_and_c_hold_frames(&mut self, pad: usize) -> [i32; 6] {
+            not_ported!("func 80015E80", "content_interactables")
+        }
+        fn first_prop_with_id_near(&mut self, id: i32, position: &Vec3) -> Option<NodePropRef> {
+            not_ported!("_gccubesearch_entrypoint_1", "content_interactables")
+        }
+        fn prop_position(&mut self, prop: NodePropRef) -> Vec3 {
+            not_ported!("_gspropctrl_entrypoint_11", "content_interactables")
+        }
+        fn send_interrupt_at(
+            &mut self,
+            player: PlayerSlot,
+            interrupt: InterruptId,
+            position: &Vec3,
+        ) -> InterruptReply {
+            not_ported!("func 800F7CF4", "content_interactables")
+        }
+        fn call_to_actor(
+            &mut self,
+            player: PlayerSlot,
+            actor: Option<MarkerId>,
+            point: &Vec3,
+        ) -> bool {
+            not_ported!("func 800F7874", "content_interactables")
+        }
+        fn take_talk_button(&mut self, player: PlayerSlot) -> bool {
+            not_ported!("func 800F5FA8", "content_interactables")
+        }
+        fn end_dialog_if(&mut self, id: i32) -> bool {
+            not_ported!("func 800C067C", "content_interactables")
+        }
+        fn dialog_active(&mut self) -> bool {
+            not_ported!("func 800C0638", "content_interactables")
+        }
+        fn say(&mut self, owner: MarkerId, text: u32, options: u32, position: &Vec3, voice: i32) {
+            not_ported!("_subaddiedialog_entrypoint_11", "content_interactables")
+        }
+        fn show_intro_text(
+            &mut self,
+            strings: u16,
+            index: i16,
+            timing: u8,
+            placement: IntroPlacement,
+        ) {
+            not_ported!("_chintrotext_entrypoint_1", "content_interactables")
+        }
+    }
+}
+
+mod spell_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::mumbo_pad::spells::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::audio::SoundDesc;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::actors::framework::world::SoundScriptRef;
+    use bt_game_core::actors::transformations::mumbo::spells::heal::HealEffects;
+    use bt_game_core::subsystems::camera::pod::PodFlags;
+    use bt_game_core::subsystems::effects::mumbo_magic::effect::MagicBlocks;
+    use bt_game_core::subsystems::effects::mumbo_magic::effect::MagicEffect;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_render::gfx::display_list::DisplayList;
+    impl bt_game_content::interactables::mumbo_pad::spells::SpellServices for crate::world::World {
+        fn set_magic_duration(&mut self, effect: &mut MagicEffect, duration: f32) {
+            not_ported!("_sumumbofx_entrypoint_20", "content_interactables")
+        }
+        fn magic_intensity(&mut self, effect: &mut MagicEffect) -> f32 {
+            not_ported!("_sumumbofx_entrypoint_22", "content_interactables")
+        }
+        fn magic_progress(&mut self, effect: &mut MagicEffect) -> f32 {
+            not_ported!("_sumumbofx_entrypoint_26", "content_interactables")
+        }
+        fn magic_is_finished(&mut self, effect: &mut MagicEffect) -> bool {
+            not_ported!("_sumumbofx_entrypoint_27", "content_interactables")
+        }
+        fn queue_glowbo_reward(&mut self) {
+            not_ported!("_chglowbo_entrypoint_6", "content_interactables")
+        }
+        fn progress_flag(&mut self, flag: GameFlag) -> bool {
+            not_ported!("func 800DA298", "content_interactables")
+        }
+        fn set_progress_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA544", "content_interactables")
+        }
+        fn clear_progress_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA524", "content_interactables")
+        }
+        fn step_timer(&mut self, timer: &mut f32) -> bool {
+            not_ported!("func 800D9078", "content_interactables")
+        }
+        fn play_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80102424", "content_interactables")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_interactables")
+        }
+        fn standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_interactables")
+        }
+        fn scaled_model_radius(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80103EAC", "content_interactables")
+        }
+        fn scaled_model_height(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80103EF4", "content_interactables")
+        }
+        fn model_centre(&mut self, actor: ActorIndex) -> Vec3 {
+            not_ported!("func 80103DFC", "content_interactables")
+        }
+        fn set_extra_scale(&mut self, x: f32, y: f32, z: f32) {
+            not_ported!("func 800DF500", "content_interactables")
+        }
+        fn main_enter_pod_with_node_camera(
+            &mut self,
+            track: Option<MarkerId>,
+            target: Option<MarkerId>,
+            node: i32,
+            flags: PodFlags,
+        ) -> bool {
+            not_ported!("_capod_entrypoint_13", "content_interactables")
+        }
+        fn play_one_shot(
+            &mut self,
+            actor: ActorIndex,
+            position: Option<&Vec3>,
+            sound: SoundScriptRef,
+        ) {
+            not_ported!("_subaddieaudioquick_entrypoint_2", "content_interactables")
+        }
+        fn bone_position(&mut self, actor: ActorIndex, bone: i32) -> Option<Vec3> {
+            not_ported!("_subaddieskeleton_entrypoint_0", "content_interactables")
+        }
+        fn sky_point(&mut self, layer: usize, index: i32) -> Option<Vec3> {
+            not_ported!("func 800BFFB4", "content_interactables")
+        }
+        fn camera_position(&mut self) -> Vec3 {
+            not_ported!("func 800E3980", "content_interactables")
+        }
+        fn leave_cube_grid(&mut self, actor: ActorIndex) {
+            not_ported!("subaddieDll_entrypoint_0", "content_interactables")
+        }
+        fn set_loop_volume(&mut self, actor: ActorIndex, volume: u32) {
+            not_ported!("_subaddieaudioloop_entrypoint_1", "content_interactables")
+        }
+        fn stop_loop_sound(&mut self, actor: ActorIndex) {
+            not_ported!("_subaddieaudioloop_entrypoint_2", "content_interactables")
+        }
+        fn update_loop_sound(
+            &mut self,
+            actor: ActorIndex,
+            position: &Vec3,
+            enable: bool,
+            sound: SoundDesc,
+        ) -> bool {
+            not_ported!("_subaddieaudioloop_entrypoint_4", "content_interactables")
+        }
+        fn say(&mut self, owner: MarkerId, text: u32, options: u32, position: &Vec3, voice: i32) {
+            not_ported!("_subaddiedialog_entrypoint_11", "content_interactables")
+        }
+        fn count_props_with_id_below(&mut self, id: i32, limit: u32) -> i32 {
+            not_ported!("_gccubesearch_entrypoint_10", "content_interactables")
+        }
+    }
+}
+
+mod statue_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::mumbo_pad::statue::*;
+    use bt_game_content::state::ContentWorld;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::actors::framework::world::SoundScriptRef;
+    use bt_game_core::subsystems::effects::exploder::kind::ExploderOptions;
+    use bt_render::particles::manager::EmitterId;
+    impl bt_game_content::interactables::mumbo_pad::statue::StatueServices for crate::world::World {
+        fn explode(
+            &mut self,
+            source: ActorIndex,
+            position: Option<&Vec3>,
+            options: ExploderOptions,
+        ) {
+            not_ported!("_chexploder_entrypoint_3", "content_interactables")
+        }
+        fn run_emitter_script(
+            &mut self,
+            emitter: EmitterId,
+            at: &Vec3,
+            scale: f32,
+            script: ParticleScriptRef,
+        ) {
+            not_ported!("func 800BABB8", "content_interactables")
+        }
+        fn play_sound_script(&mut self, position: Option<&Vec3>, script: Option<SoundScriptRef>) {
+            not_ported!("func 800C4AF0", "content_interactables")
+        }
+    }
+}
+
 mod onion_platform_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
