@@ -26,6 +26,7 @@ Good: short.
 - [minor] `crates/bt-x/src/y.rs:12` one sentinel.
   Why: x. Direction: y.
 - [nit] `crates/bt-x/src/y.rs:30` a path.
+- [withdrawn: D1] `crates/bt-x/src/y.rs:33` an out-parameter (a decision keeps it).
 
 ### crates/bt-x/src/y/z.rs
 Grade: 2.5 to 3.0   Lines: 200

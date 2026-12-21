@@ -7,7 +7,7 @@ every file with its grade.
 
 | Wave | Units | Files graded | Reviewed | Done |
 |---|---:|---:|---|---|
-| 1 | 16 | 0 / 34 | `------------------------------` 0 % | `------------------------------` 0 % |
+| 1 | 16 | 33 / 34 | `#############################-` 98 % | `#######################-------` 77 % |
 | 2 | 8 | 0 / 21 | `------------------------------` 0 % | `------------------------------` 0 % |
 | 3 | 14 | 0 / 121 | `------------------------------` 0 % | `------------------------------` 0 % |
 
@@ -15,22 +15,22 @@ every file with its grade.
 
 | Unit | Files | View lines | Target | Grade | Worst | B/Ma/Mi/N | Status | Sheet |
 |---|---:|---:|---:|---:|---:|---|---|---|
-| `bt_core` | 1 | 8 | 2.0 |  |  |  | open |  |
-| `bt_core::collections` | 1 | 727 | 2.0 |  |  |  | open |  |
-| `bt_core::math` | 19 | 5627 | 2.0 |  |  |  | open |  |
+| `bt_core` | 1 | 8 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave1/bt_core/R1.md) |
+| `bt_core::collections` | 1 | 727 | 2.0 | 3.0 (correctness 1.5 / naturalness 3.0) | 3.0 | 0/1/4/3 | rework | [R1.md](wave1/bt_core.collections/R1.md) |
+| `bt_core::math` | 19 | 5627 | 2.0 | 1.5 (correctness 1.0 / naturalness 1.5) | 2.0 | 0/0/11/11 | done | [R1.md](wave1/bt_core.math/R1.md) |
 | `bt_core::memory` | 1 | 254 | 2.0 |  |  |  | open |  |
-| `bt_core::time` | 1 | 503 | 2.0 |  |  |  | open |  |
-| `bt_core::util` | 1 | 396 | 2.0 |  |  |  | open |  |
-| `bt_input` | 1 | 6 | 2.0 |  |  |  | open |  |
-| `bt_input::controller` | 1 | 884 | 2.0 |  |  |  | open |  |
-| `bt_input::mapping` | 1 | 339 | 2.0 |  |  |  | open |  |
-| `bt_input::playback` | 1 | 202 | 2.0 |  |  |  | open |  |
-| `bt_rom` | 1 | 9 | 2.0 |  |  |  | open |  |
-| `bt_rom::compression` | 1 | 1215 | 2.0 |  |  |  | open |  |
-| `bt_rom::crypt` | 1 | 170 | 2.0 |  |  |  | open |  |
-| `bt_rom::read` | 1 | 182 | 2.0 |  |  |  | open |  |
-| `bt_rom::tables` | 1 | 158 | 2.0 |  |  |  | open |  |
-| `bt_rom::verify` | 1 | 440 | 2.0 |  |  |  | open |  |
+| `bt_core::time` | 1 | 503 | 2.0 | 1.5 | 1.5 | 0/0/1/3 | done | [R1.md](wave1/bt_core.time/R1.md) |
+| `bt_core::util` | 1 | 396 | 2.0 | 1.5 | 1.5 | 0/0/1/3 | done | [R1.md](wave1/bt_core.util/R1.md) |
+| `bt_input` | 1 | 6 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave1/bt_input/R1.md) |
+| `bt_input::controller` | 1 | 884 | 2.0 | 2.0 | 2.0 | 0/0/4/3 | done | [R1.md](wave1/bt_input.controller/R1.md) |
+| `bt_input::mapping` | 1 | 339 | 2.0 | 2.5 | 2.5 | 0/1/4/1 | rework | [R1.md](wave1/bt_input.mapping/R1.md) |
+| `bt_input::playback` | 1 | 202 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave1/bt_input.playback/R1.md) |
+| `bt_rom` | 1 | 9 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave1/bt_rom/R1.md) |
+| `bt_rom::compression` | 1 | 1215 | 2.0 | 2.5 (correctness 1.5 / naturalness 2.5) | 2.5 | 0/1/3/2 | rework | [R1.md](wave1/bt_rom.compression/R1.md) |
+| `bt_rom::crypt` | 1 | 170 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave1/bt_rom.crypt/R1.md) |
+| `bt_rom::read` | 1 | 182 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave1/bt_rom.read/R1.md) |
+| `bt_rom::tables` | 1 | 158 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave1/bt_rom.tables/R1.md) |
+| `bt_rom::verify` | 1 | 440 | 2.0 | 2.0 | 2.0 | 0/0/4/3 | done | [R1.md](wave1/bt_rom.verify/R1.md) |
 
 ## Wave 2
 

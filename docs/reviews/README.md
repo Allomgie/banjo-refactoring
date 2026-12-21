@@ -47,9 +47,15 @@ grades stand only until the next review.
    read and write their sheets: no build, no test, no gate, no git. They
    never write into a checkout the porting uses.
 3. The coordinator checks every bug and at least two majors per sheet at
-   the source, copies the sheets here, sets the sheet in `inventory.tsv`,
+   the source.
+4. When all sheets of a wave are written, one reconciliation pass holds
+   their findings against the wave's decision catalogues (CRITERIA §9a):
+   a finding a decision of the author rules out becomes
+   `[withdrawn: <id>]` and the file's grade is set again. Its list of
+   changes is `wave<w>/RECONCILIATION.md`.
+5. The coordinator copies the sheets here, sets them in `inventory.tsv`,
    runs `review_inventory.py all`, and commits while no integration of the
-   porting runs.
+   porting runs. From then on a sheet is not rewritten.
 
 A unit with a porting unit pending (planned, not yet committed) is
 reviewed after that unit lands; otherwise its review is stale at once.

@@ -1,38 +1,38 @@
 wave	module	file	view	grade	bug	major	minor	nit	commit	sheet
-1	bt_core	crates/bt-core/src/lib.rs	8							
-1	bt_core::collections	crates/bt-core/src/collections.rs	727							
-1	bt_core::math	crates/bt-core/src/math.rs	81							
-1	bt_core::math	crates/bt-core/src/math/angle.rs	312							
-1	bt_core::math	crates/bt-core/src/math/color.rs	283							
-1	bt_core::math	crates/bt-core/src/math/curve_lookup.rs	77							
-1	bt_core::math	crates/bt-core/src/math/float.rs	62							
-1	bt_core::math	crates/bt-core/src/math/geometry.rs	440							
-1	bt_core::math	crates/bt-core/src/math/matrix.rs	209							
-1	bt_core::math	crates/bt-core/src/math/matrix_stack.rs	465							
-1	bt_core::math	crates/bt-core/src/math/motion.rs	351							
-1	bt_core::math	crates/bt-core/src/math/quaternion.rs	288							
-1	bt_core::math	crates/bt-core/src/math/rng.rs	136							
-1	bt_core::math	crates/bt-core/src/math/scalar.rs	450							
-1	bt_core::math	crates/bt-core/src/math/spatial.rs	192							
-1	bt_core::math	crates/bt-core/src/math/spline.rs	540							
-1	bt_core::math	crates/bt-core/src/math/spline_path.rs	247							
-1	bt_core::math	crates/bt-core/src/math/trig.rs	540							
-1	bt_core::math	crates/bt-core/src/math/vec2.rs	121							
-1	bt_core::math	crates/bt-core/src/math/vec3.rs	620							
-1	bt_core::math	crates/bt-core/src/math/wave.rs	213							
+1	bt_core	crates/bt-core/src/lib.rs	8	1.0	0	0	0	0	7474954	docs/reviews/wave1/bt_core/R1.md
+1	bt_core::collections	crates/bt-core/src/collections.rs	727	3.0	0	1	4	3	7474954	docs/reviews/wave1/bt_core.collections/R1.md
+1	bt_core::math	crates/bt-core/src/math.rs	81	1.0	0	0	0	0	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/angle.rs	312	1.5	0	0	0	1	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/color.rs	283	1.5	0	0	1	0	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/curve_lookup.rs	77	1.0	0	0	0	0	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/float.rs	62	1.0	0	0	0	0	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/geometry.rs	440	2.0	0	0	2	1	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/matrix.rs	209	1.0	0	0	0	0	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/matrix_stack.rs	465	1.5	0	0	1	1	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/motion.rs	351	2.0	0	0	2	1	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/quaternion.rs	288	1.5	0	0	0	1	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/rng.rs	136	1.0	0	0	0	0	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/scalar.rs	450	1.5	0	0	1	1	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/spatial.rs	192	1.5	0	0	0	1	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/spline.rs	540	1.5	0	0	1	1	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/spline_path.rs	247	2.0	0	0	2	1	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/trig.rs	540	1.5	0	0	0	1	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/vec2.rs	121	1.0	0	0	0	0	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/vec3.rs	620	1.5	0	0	1	1	7474954	docs/reviews/wave1/bt_core.math/R1.md
+1	bt_core::math	crates/bt-core/src/math/wave.rs	213	1.0	0	0	0	0	7474954	docs/reviews/wave1/bt_core.math/R1.md
 1	bt_core::memory	crates/bt-core/src/memory.rs	254							
-1	bt_core::time	crates/bt-core/src/time.rs	503							
-1	bt_core::util	crates/bt-core/src/util.rs	396							
-1	bt_input	crates/bt-input/src/lib.rs	6							
-1	bt_input::controller	crates/bt-input/src/controller.rs	884							
-1	bt_input::mapping	crates/bt-input/src/mapping.rs	339							
-1	bt_input::playback	crates/bt-input/src/playback.rs	202							
-1	bt_rom	crates/bt-rom/src/lib.rs	9							
-1	bt_rom::compression	crates/bt-rom/src/compression.rs	1215							
-1	bt_rom::crypt	crates/bt-rom/src/crypt.rs	170							
-1	bt_rom::read	crates/bt-rom/src/read.rs	182							
-1	bt_rom::tables	crates/bt-rom/src/tables.rs	158							
-1	bt_rom::verify	crates/bt-rom/src/verify.rs	440							
+1	bt_core::time	crates/bt-core/src/time.rs	503	1.5	0	0	1	3	7474954	docs/reviews/wave1/bt_core.time/R1.md
+1	bt_core::util	crates/bt-core/src/util.rs	396	1.5	0	0	1	3	7474954	docs/reviews/wave1/bt_core.util/R1.md
+1	bt_input	crates/bt-input/src/lib.rs	6	1.0	0	0	0	0	7474954	docs/reviews/wave1/bt_input/R1.md
+1	bt_input::controller	crates/bt-input/src/controller.rs	884	2.0	0	0	4	3	7474954	docs/reviews/wave1/bt_input.controller/R1.md
+1	bt_input::mapping	crates/bt-input/src/mapping.rs	339	2.5	0	1	4	1	7474954	docs/reviews/wave1/bt_input.mapping/R1.md
+1	bt_input::playback	crates/bt-input/src/playback.rs	202	1.5	0	0	1	2	7474954	docs/reviews/wave1/bt_input.playback/R1.md
+1	bt_rom	crates/bt-rom/src/lib.rs	9	1.0	0	0	0	0	7474954	docs/reviews/wave1/bt_rom/R1.md
+1	bt_rom::compression	crates/bt-rom/src/compression.rs	1215	2.5	0	1	3	2	7474954	docs/reviews/wave1/bt_rom.compression/R1.md
+1	bt_rom::crypt	crates/bt-rom/src/crypt.rs	170	1.5	0	0	1	1	7474954	docs/reviews/wave1/bt_rom.crypt/R1.md
+1	bt_rom::read	crates/bt-rom/src/read.rs	182	1.5	0	0	0	1	7474954	docs/reviews/wave1/bt_rom.read/R1.md
+1	bt_rom::tables	crates/bt-rom/src/tables.rs	158	1.5	0	0	0	2	7474954	docs/reviews/wave1/bt_rom.tables/R1.md
+1	bt_rom::verify	crates/bt-rom/src/verify.rs	440	2.0	0	0	4	3	7474954	docs/reviews/wave1/bt_rom.verify/R1.md
 2	bt_assets	crates/bt-assets/src/lib.rs	24							
 2	bt_assets::anim	crates/bt-assets/src/anim.rs	395							
 2	bt_assets::cache	crates/bt-assets/src/cache.rs	253							

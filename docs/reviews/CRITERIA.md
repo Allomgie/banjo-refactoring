@@ -46,6 +46,13 @@ least `major`.
 Everything else is open: typing of state, control flow, helpers, names,
 API shape, visibility.
 
+**Decisions of the author** fix further forms (for example: module APIs
+return values, `bt_core::math` keeps its out-parameters). A decision the
+code's module doc states is respected like a rule. The rest are recorded
+in the wave's decision catalogues, which a reviewer does not read: at the
+end of a wave, one reconciliation pass holds every finding against them
+(§9a).
+
 ## 3. Criteria, in order of weight
 
 1. **Naturalness.** Would an experienced Rust developer, given the
@@ -218,6 +225,17 @@ verification gaps, a fixed rule that costs readability, anything that
 looks like ROM content, decomp text or assembly in the repository (at the
 top, whatever the grade), and praise worth copying.
 
+## 9a. Reconciliation with the wave's decisions
+
+After all sheets of a wave are written and before they enter the
+repository, one pass reads the wave's decision catalogues and every
+finding of its sheets. A finding that asks for what a decision of the
+author rules out is withdrawn, not deleted: its tag becomes
+`[withdrawn: <decision id>]`, which the tools do not count, and the file's
+grade is set again by §7 with one line of reason. The sheet's header gets
+`Reconciled: <date>, <sources>`. The pass also lists its changes per wave
+(finding, decision, grade before and after).
+
 ## 10. Re-review after a rework
 
 - Grade the files as they stand at the reviewed commit, whole, by §7.
@@ -248,3 +266,4 @@ they are wrong or incomplete, and record it here.
 | 2026-11-12 | Full criteria, from the third review of wave 3. |
 | 2026-12-19 | Core edition for the review inventory: review views, module grade, sheet path. |
 | 2026-12-21 | A unit is done by its worst file grade; the sheet's lines are read by the tools. |
+| 2026-12-22 | Decisions of the author (§2) and the reconciliation pass per wave (§9a). |
