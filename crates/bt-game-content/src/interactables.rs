@@ -34,6 +34,8 @@ pub mod talon_torpedo_wall;
 pub mod tnt;
 pub mod tnt_demolition;
 pub mod ufo_exterior_door;
+pub mod warp_pad;
+pub mod warp_silo;
 
 use bt_game_core::actors::framework::{KindDataRef, KindEntry, OverlayRef, kind::ActorId};
 
@@ -65,6 +67,8 @@ use crate::actor_ids::{SLAB_DOOR, SLAB_SWITCH};
 use slab_door::slab_switch::{SlabSwitchWorld, slab_switch_entry};
 use slab_door::{SlabDoorWorld, slab_door_entry};
 use tnt::{TntServices, tnt_kinds};
+use warp_pad::{WarpPadBounds, warp_pad_kinds};
+use warp_silo::{WarpSiloBounds, warp_silo_kinds};
 
 /// What the interactables reach, all kinds together: the union of the kinds'
 /// bundles (T27). `bt_game`'s world satisfies it; an adapter implements the
@@ -83,6 +87,8 @@ pub trait InteractablesWorld:
     + SplitUpPadsBounds
     + SuperstashBounds
     + SwappyBounds
+    + WarpPadBounds
+    + WarpSiloBounds
 {
 }
 
@@ -99,7 +105,9 @@ impl<
         + TntServices
         + SplitUpPadsBounds
         + SuperstashBounds
-        + SwappyBounds,
+        + SwappyBounds
+        + WarpPadBounds
+        + WarpSiloBounds,
 > InteractablesWorld for W
 {
 }
@@ -123,5 +131,7 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(swappy_kinds::<W>());
     kinds.extend(superstash_kinds::<W>());
     kinds.extend(bill_drill_kinds::<W>());
+    kinds.extend(warp_pad_kinds::<W>());
+    kinds.extend(warp_silo_kinds::<W>());
     kinds
 }

@@ -14344,10 +14344,10 @@ summary = "Jamjars' warp silos on the Isle o' Hags: each of the 7 silos (Jinjo V
 confidence = "high"
 evidence = "FLAG_32D_SILO_JINJO_VILLAGE..FLAG_333_SILO_QUAGMIRE (flag = 0x32C + index), FLAG_334_FTT_SILO, FLAG2_6BF on arrival; menu via _gcnewoption_entrypoint_4/8/9/10/12/31; warp via _gcgoto_entrypoint_1 and func_800A7AD4; player control via core2/1E691A0 (func_800907C0 set position, func_80090708) and _plcamera_entrypoint_3; func_80800000 computes the destination map id by reading two halfwords from ROM (rom_read_word at 0xB0000000 + offsets from D_808012EC) and adding 0xA0."
 merge_with = ["overlays/bs/silowait.c"]
-rust_notes = "func_80800000 is an obfuscated lookup (destination map id = sum of ROM halfwords + 0xA0); treat it like the anti-tamper code in ARCHITECTURE 4.9: replace with a const table of the 7 destination maps/entrances and list it in DEVIATIONS.md. Silo index = SiloId enum (1..7). bs/silowait is the player-side state while inside."
+rust_notes = "Ported in `bt_game_content::interactables::warp_silo` (18 of 18 functions: the silo kind over `WarpSiloServices`; the map decoder `func_80800000_chsilo` is `world::transit::hidden_map` (alias pair with `func_80800E10_chwarppad`)). Oracle spec `verification/specs/bt_game_content/interactables/warp_silo.toml`."
 asm_only = []
 open_questions = "The ROM offsets in D_808012EC are data, so the exact destination maps must be read from the ROM once to build the table."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15808,10 +15808,10 @@ summary = "Warp pads: activating a pad enables it (flag 0x379 + level*5 + index)
 confidence = "high"
 evidence = "Flags FLAG_3AC_WARP_MT_WORLD_ENTRY_AND_EXIT.. (0x3AB + level*5 + i), FLAG_3EE_FTT_FIRST_WARP_AVAILABLE, FLAG3_9FE_WARPING_VIA_WARPPAD; D_8012762C = current level index. Menu via _gcnewoption_entrypoint_4/6/8/9/10/11/12/13/14/19/23/31/32/34/40/42; warp via _gcgoto_entrypoint_1(map from func_80800E10, ...). Transformation checks func_8008FD48 / func_800F64A4 (ALLOW_TREXLARGE | ALLOW_GOLDENGOLIATH). Header include/ch/warppad.h documents WarppadActorData. func_80800E10 decodes map ids from cartridge ROM words + 0xA0 (identical to ch/uffy.c func_8080000C)."
 merge_with = []
-rust_notes = "Pad table D_808010B0 (per level, -1 separators, -2 end) -> static `[[WarpPad; N]]` per world. Option-menu glue -> ui::menu. Map id decode from ROM (func_80800E10) -> plain MapId constants (deviation, same as Chuffy). States 1..4 (idle, activating, menu, warping) -> enum."
+rust_notes = "Ported in `bt_game_content::interactables::warp_pad` (21 of 21 functions: the pad kind over `WarpPadServices`; the map decoder `func_80800E10_chwarppad` is `world::transit::hidden_map` (alias pair with `func_80800000_chsilo`), shared with the silos and Chuffy's stations; the services both warp kinds share are in `warp_pad::shared`). Oracle spec `verification/specs/bt_game_content/interactables/warp_pad.toml`."
 asm_only = []
 open_questions = "Purpose of the ROM-word map id indirection (anti-tamper or data packing)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

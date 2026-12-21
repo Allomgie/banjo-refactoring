@@ -102,6 +102,10 @@ pub struct Interactables {
     pub dirt_pile: DirtPiles,
     /// The Heggy split up cover's ROM content.
     pub heggy_split_up_cover: SplitUpCoverData,
+    /// The warp pads' ROM content.
+    pub warp_pad: crate::interactables::warp_pad::WarpPadData,
+    /// The warp silos' ROM content.
+    pub warp_silo: crate::interactables::warp_silo::WarpSiloData,
 }
 
 /// The state of `actors::enemies`.

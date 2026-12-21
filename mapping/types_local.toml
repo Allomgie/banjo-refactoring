@@ -4,7 +4,7 @@
 
 decomp_commit = "3b88d228422c90f43051d76cdeb2c30d6eb7e2f3"
 definitions = 3515
-counts = { alias = 710, anonymous = 187, canonical = 472, cast_view = 18, kind_state = 7, layout = 3, local_data = 32, private = 1911, shared = 175 }
+counts = { alias = 710, anonymous = 187, canonical = 473, cast_view = 18, kind_state = 7, layout = 3, local_data = 32, private = 1911, shared = 174 }
 
 local = [
   { file = "include/bs.h", line = 6, name = "BsScriptType", kind = "enum", size = 0x4, class = "canonical", of = "StateScriptKind", module = "unknown", basis = "types.toml" },
@@ -27,9 +27,9 @@ local = [
   { file = "include/ch/mayaentrydoor.h", line = 12, name = "Unk80800000MayaEntryDoor", kind = "struct", size = 0x3C, class = "canonical", of = "MayaEntryDoorState", module = "unknown", basis = "types.toml" },
   { file = "include/ch/mole.h", line = 6, name = "D_808000D0", kind = "struct", size = 0x4C, class = "canonical", of = "MoleActorInfo", module = "unknown", basis = "types.toml" },
   { file = "include/ch/pickups.h", line = 23, name = "PickupsData", kind = "struct", size = 0x28, class = "canonical", of = "ThrownPickupState", module = "unknown", basis = "types.toml" },
-  { file = "include/ch/warppad.h", line = 33, name = "WarppadActorData", kind = "struct", size = 0x1C, class = "canonical", of = "WarpPadState", module = "unknown", basis = "types.toml" },
-  { file = "include/ch/warppad.h", line = 44, name = "D_808010A0", kind = "struct", size = 0x4, class = "canonical", of = "WarpPadGroupEntry", module = "unknown", basis = "types.toml" },
-  { file = "include/ch/warppad.h", line = 50, name = "D_808010B0", kind = "struct", size = 0xC, class = "canonical", of = "WarpPadTableEntry", module = "unknown", basis = "types.toml" },
+  { file = "include/ch/warppad.h", line = 33, name = "WarppadActorData", kind = "struct", size = 0x1C, class = "canonical", of = "WarpPad", module = "unknown", basis = "types.toml" },
+  { file = "include/ch/warppad.h", line = 44, name = "D_808010A0", kind = "struct", size = 0x4, class = "canonical", of = "NoPadText", module = "unknown", basis = "types.toml" },
+  { file = "include/ch/warppad.h", line = 50, name = "D_808010B0", kind = "struct", size = 0xC, class = "canonical", of = "WarpPadRow", module = "unknown", basis = "types.toml" },
   { file = "include/common.h", line = 10, name = "Vec3f", kind = "union", class = "canonical", of = "Vec3", module = "unknown", basis = "types.toml" },
   { file = "include/common.h", line = 11, kind = "struct", size = 0xC, class = "anonymous", module = "unknown", basis = "no name; part of another definition or a variable" },
   { file = "include/common.h", line = 20, name = "Unk80132ED0", kind = "struct", size = 0x30, class = "canonical", of = "Marker", module = "unknown", basis = "types.toml" },
@@ -641,7 +641,7 @@ local = [
   { file = "src/core2/1E8A670.c", line = 57, name = "SphereB1328", kind = "struct", size = 0xC, class = "private", module = "bt_assets::model", split_tu = true, basis = "no evidence that it views a shared type" },
   { file = "src/core2/1E8A670.c", line = 64, name = "LocalBox_800B1508", kind = "struct", size = 0x18, class = "canonical", of = "HitBox", module = "bt_assets::model", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E8A670.c", line = 70, name = "LocalModel_800B1508", kind = "struct", size = 0x20, class = "private", module = "bt_assets::model", split_tu = true, basis = "no evidence that it views a shared type" },
-  { file = "src/core2/1E8A670.c", line = 80, name = "MeshB196C", kind = "struct", size = 0x8, class = "shared", group = "1E8A670.c:MeshB196C", module = "bt_assets::model", split_tu = true, basis = "same layout in 4 TUs" },
+  { file = "src/core2/1E8A670.c", line = 80, name = "MeshB196C", kind = "struct", size = 0x8, class = "shared", group = "1E8A670.c:MeshB196C", module = "bt_assets::model", split_tu = true, basis = "same layout in 3 TUs" },
   { file = "src/core2/1E8A670.c", line = 84, name = "CylinderB196C", kind = "struct", size = 0x10, class = "canonical", of = "HitCylinder", module = "bt_assets::model", split_tu = true, basis = "types.toml" },
   { file = "src/core2/1E8A670.c", line = 92, name = "ModelB1D3C", kind = "struct", size = 0x8, class = "shared", group = "1E8A670.c:MeshB1328", module = "bt_assets::model", split_tu = true, basis = "same layout in 5 TUs" },
   { file = "src/core2/1E8A670.c", line = 95, name = "SphereB1D3C", kind = "struct", size = 0xC, class = "private", module = "bt_assets::model", split_tu = true, basis = "no evidence that it views a shared type" },
@@ -2599,7 +2599,7 @@ local = [
   { file = "src/overlays/ch/signpost.c", line = 17, name = "SignpostMessage1482", kind = "union", size = 0x4, class = "private", module = "bt_game::interactables::signpost", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/ch/silo.c", line = 8, name = "SiloS", kind = "struct", size = 0x78, class = "alias", of = "Actor", module = "bt_game::interactables::warp_silo", basis = "types.toml" },
   { file = "src/overlays/ch/silo.c", line = 19, name = "ChSiloStruct", kind = "struct", size = 0x74, class = "private", module = "bt_game::interactables::warp_silo", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/ch/silo.c", line = 55, name = "SiloGoto", kind = "struct", size = 0x8, class = "shared", group = "1E8A670.c:MeshB196C", module = "bt_game::interactables::warp_silo", basis = "same layout in 4 TUs" },
+  { file = "src/overlays/ch/silo.c", line = 55, name = "SiloGoto", kind = "struct", size = 0x8, class = "canonical", of = "SiloDestination", module = "bt_game::interactables::warp_silo", basis = "types.toml" },
   { file = "src/overlays/ch/skeletonexplode.c", line = 6, name = "SkeletonFlags1436", kind = "struct", size = 0x7C, class = "alias", of = "Actor", module = "bt_game::subsystems::effects::exploder::skeleton", basis = "shares a bitfield exactly with Actor" },
   { file = "src/overlays/ch/skeletonexplode.c", line = 13, name = "CodexSkeletonPiece65", kind = "struct", size = 0x40, class = "local_data", module = "bt_game::subsystems::effects::exploder::skeleton", basis = "assigned from func_80100094/func_801000D8" },
   { file = "src/overlays/ch/skeletonexplode.c", line = 25, name = "Mass47SkeletonPiece", kind = "struct", size = 0x40, class = "canonical", of = "SkeletonPiece", module = "bt_game::subsystems::effects::exploder::skeleton", basis = "types.toml" },
@@ -2873,7 +2873,7 @@ local = [
   { file = "src/overlays/gc/dialog/exec.c", line = 283, name = "DlgEntry_80802020_gcdialogexec", kind = "struct", size = 0x8, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/dialog/exec.c", line = 287, name = "DlgObj_80802020_gcdialogexec", kind = "struct", size = 0x1A, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/dialog/exec.c", line = 291, name = "DlgExec_80802020_gcdialogexec", kind = "struct", size = 0x17C, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
-  { file = "src/overlays/gc/dialog/exec.c", line = 319, name = "DlgEntry_8080064C_gcdialogexec", kind = "struct", size = 0x8, class = "shared", group = "1E8A670.c:MeshB196C", module = "bt_game::subsystems::dialog::exec", basis = "same layout in 4 TUs" },
+  { file = "src/overlays/gc/dialog/exec.c", line = 319, name = "DlgEntry_8080064C_gcdialogexec", kind = "struct", size = 0x8, class = "shared", group = "1E8A670.c:MeshB196C", module = "bt_game::subsystems::dialog::exec", basis = "same layout in 3 TUs" },
   { file = "src/overlays/gc/dialog/exec.c", line = 324, name = "DlgFlag_8080064C_gcdialogexec", kind = "struct", size = 0x1, class = "shared", group = "Dll.c:DialogInitChannelFlags", module = "bt_game::subsystems::dialog::exec", basis = "same layout in 2 TUs" },
   { file = "src/overlays/gc/dialog/exec.c", line = 329, name = "DlgExec_8080064C_gcdialogexec", kind = "struct", size = 0x160, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/dialog/exec.c", line = 347, name = "DlgFlag_80800A50_gcdialogexec", kind = "struct", size = 0x1, class = "private", module = "bt_game::subsystems::dialog::exec", basis = "no evidence that it views a shared type" },
@@ -2899,7 +2899,7 @@ local = [
   { file = "src/overlays/gc/goto.c", line = 22, name = "UNKD_80127194", kind = "struct", size = 0x42D, class = "private", module = "bt_game::world::transit::goto", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/introtext.c", line = 5, name = "IntroTextRecord", kind = "struct", size = 0x4, class = "canonical", of = "IntroTextRecord", module = "bt_game::subsystems::ui::intro_text", basis = "types.toml" },
   { file = "src/overlays/gc/level.c", line = 6, name = "LevelRule1322", kind = "struct", size = 0x8, class = "canonical", of = "LevelRule", module = "bt_game::world::manager::level", basis = "types.toml" },
-  { file = "src/overlays/gc/level.c", line = 13, name = "GcLevelEntry", kind = "struct", size = 0x8, class = "shared", group = "1E8A670.c:MeshB196C", module = "bt_game::world::manager::level", basis = "same layout in 4 TUs" },
+  { file = "src/overlays/gc/level.c", line = 13, name = "GcLevelEntry", kind = "struct", size = 0x8, class = "shared", group = "1E8A670.c:MeshB196C", module = "bt_game::world::manager::level", basis = "same layout in 3 TUs" },
   { file = "src/overlays/gc/lightsDll.c", line = 12, name = "LightEntry29", kind = "struct", size = 0x1C, class = "canonical", of = "PointLight", module = "bt_render::lighting::map_lights", basis = "types.toml" },
   { file = "src/overlays/gc/mapDll.c", line = 5, name = "MapEnt", kind = "struct", size = 0xE, class = "private", module = "bt_game::world::scene::map_model", basis = "no evidence that it views a shared type" },
   { file = "src/overlays/gc/mapDll.c", line = 10, name = "GCMapLights", kind = "struct", size = 0x66, class = "private", module = "bt_game::world::scene::map_model", basis = "no evidence that it views a shared type" },

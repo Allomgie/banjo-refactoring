@@ -2,6 +2,7 @@
 //! sets and writes one line into the log, in the order the functions call them. The tables are the tests' own (the
 //! rows are numbered, no value of the build's data).
 
+use super::super::RomWords;
 use super::{
     ChuffyServices, ChuffyStation, ChuffyTables, STATION_COUNT, StationFlags, StationServices,
     TimetableRow,
@@ -181,11 +182,14 @@ impl ActorWorld for Probe {
     }
 }
 
-impl StationServices for Probe {
+impl RomWords for Probe {
     fn rom_word(&mut self, address: u32) -> u32 {
         self.log.push(format!("rom {address:#x}"));
         self.rom.get(&address).copied().unwrap_or(0)
     }
+}
+
+impl StationServices for Probe {
     fn current_map(&mut self) -> MapId {
         self.map
     }

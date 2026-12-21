@@ -1338,6 +1338,16 @@ mod zone_world {
     }
 }
 
+mod rom_words {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_core::world::transit::*;
+    impl bt_game_core::world::transit::RomWords for crate::world::World {
+        fn rom_word(&mut self, address: u32) -> u32 {
+            not_ported!("RomWords::rom_word", "world")
+        }
+    }
+}
+
 mod transit_world {
     #![allow(unused_imports, unused_variables)]
     use bt_game_core::actors::framework::markers::MarkerId;

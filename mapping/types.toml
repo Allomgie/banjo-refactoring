@@ -37422,3 +37422,227 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The ROM content of Heggy's split-up pad cover (overlays/ch/heggy.c, D_80801F58_chheggy): the particle script of its dust."
+
+# bt_game::interactables::{warp_pad, warp_silo} (5a-2 U7; the warp pads and Jamjars's warp silos)
+
+[[type]]
+name = "WarpPadRow"
+module = "bt_game::interactables::warp_pad"
+kind = "struct"
+size = 0xC
+origin = ["include/ch/warppad.h:D_808010B0"]
+source = "decomp"
+confidence = "high"
+summary = "One row of the warp pads' table (D_808010B0_chwarppad, 49 rows in the overlay's data): for a pad the coded map it warps to, the entrance of that map, the portrait the menu shows and the mask of the forms that cannot use it. A world's header row holds -1 as its code and the level in its entrance byte; the last row holds -2."
+fields_note = "unk6 and unk7 are padding (zero in every row)."
+
+[[type.field]]
+offset = 0x0
+name = "map_code"
+c_name = "unk0"
+c_type = "u32"
+rust_type = "i32"
+meaning = "the coded destination map (decoded from two cartridge halfwords by hidden_map); -1 for a world's header, -2 for the end"
+confidence = "high"
+evidence = "func_80800E10_chwarppad decodes it, func_80800C00_chwarppad scans for -1 and -2"
+
+[[type.field]]
+offset = 0x4
+name = "exit"
+c_name = "unk4"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the entrance of the destination map (for a header row: the level)"
+confidence = "high"
+evidence = "func_80800418_chwarppad passes it to _gcgoto_entrypoint_1; func_80800C00_chwarppad compares a header's with the level"
+
+[[type.field]]
+offset = 0x5
+name = "portrait"
+c_name = "unk5"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the portrait the menu shows for the pad's option"
+confidence = "high"
+evidence = "func_80800124_chwarppad passes it to _gcnewoption_entrypoint_31"
+
+[[type.field]]
+offset = 0x8
+name = "mask"
+c_name = "unk8"
+c_type = "u32"
+rust_type = "TransformationMask"
+meaning = "the forms that cannot use the pad (a mask of the player's forms)"
+confidence = "high"
+evidence = "func_80800748_chwarppad and func_808001F4_chwarppad pass it to func_800F64A4 and func_80090178"
+
+[[type]]
+name = "NoPadText"
+module = "bt_game::interactables::warp_pad"
+kind = "struct"
+size = 0x4
+origin = ["include/ch/warppad.h:D_808010A0"]
+source = "decomp"
+confidence = "high"
+summary = "One row of the texts a form gets at a level without a pad to go to (D_808010A0_chwarppad, 4 rows); the row with level 0 ends the table and holds the default text."
+
+[[type.field]]
+offset = 0x0
+name = "text"
+c_name = "unk0"
+c_type = "u16"
+rust_type = "i16"
+meaning = "the dialog text"
+confidence = "high"
+evidence = "func_808006C0_chwarppad returns it"
+
+[[type.field]]
+offset = 0x2
+name = "level"
+c_name = "unk2"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the level the row is for (0 ends the table)"
+confidence = "high"
+evidence = "func_808006C0_chwarppad compares it with D_8012762C"
+
+[[type.field]]
+offset = 0x3
+name = "transformation"
+c_name = "unk3"
+c_type = "u8"
+rust_type = "u8"
+meaning = "the form the row is for"
+confidence = "high"
+evidence = "func_808006C0_chwarppad compares it with func_8008FD48"
+
+[[type]]
+name = "WarpPadData"
+module = "bt_game::interactables::warp_pad"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the warp pads (overlays/ch/warppad.c): the table of rows (D_808010B0_chwarppad), the texts of a form without a pad (D_808010A0_chwarppad), the pairs of a form and the text of a closed choice (D_80801080_chwarppad), the participant's box of the dialog camera (D_8080134C_chwarppad) and the colour of a closed option (D_80801344_chwarppad)."
+
+[[type]]
+name = "WarpPad"
+module = "bt_game::interactables::warp_pad"
+kind = "struct"
+size = 0x1C
+origin = ["include/ch/warppad.h:WarppadActorData"]
+source = "decomp"
+confidence = "high"
+summary = "The pad's local block: the number of the world's pads, the map section the pad stands in, the index of the world's header row, the world's number and the pad the menu chose."
+fields_note = "Word 0 (unk0) is never used."
+
+[[type.field]]
+offset = 0x4
+name = "pad_count"
+c_name = "unk4"
+c_type = "s32"
+rust_type = "i32"
+meaning = "how many pads the world has (the rows between its header and the next)"
+confidence = "high"
+evidence = "func_80800C00_chwarppad stores it, func_808000B4_chwarppad loops over it"
+
+[[type.field]]
+offset = 0x8
+name = "section"
+c_name = "unk8"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the map section that holds the pad (-1 for none)"
+confidence = "high"
+evidence = "func_80800C00_chwarppad stores _subaddiesect_entrypoint_1's answer"
+
+[[type.field]]
+offset = 0x10
+name = "first_row"
+c_name = "unk10"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the index of the world's header row"
+confidence = "high"
+evidence = "func_80800C00_chwarppad stores it, every row lookup adds the pad's number to it"
+
+[[type.field]]
+offset = 0x14
+name = "world"
+c_name = "unk14"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the world's number (the count of headers before the level's)"
+confidence = "high"
+evidence = "func_80800C00_chwarppad counts the headers; the flags are base + 5 * world + pad"
+
+[[type.field]]
+offset = 0x18
+name = "chosen"
+c_name = "unk18"
+c_type = "s32"
+rust_type = "i32"
+meaning = "the pad the menu chose"
+confidence = "high"
+evidence = "func_80800B34_chwarppad stores it, func_80800418_chwarppad reads it for the warp"
+
+[[type]]
+name = "SiloDestination"
+module = "bt_game::interactables::warp_silo"
+kind = "struct"
+size = 0x8
+origin = ["src/overlays/ch/silo.c:SiloGoto"]
+source = "decomp"
+confidence = "high"
+summary = "Where a warp silo leads, by the silo's number (1 to 7): the entrance and the portrait of the silo's own row of D_808012E8_chsilo and the coded map of the row before it (the original reads the one table through two views, the map code by func_80800000_chsilo(silo - 1))."
+
+[[type.field]]
+offset = 0x0
+name = "exit"
+c_name = "unk0"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the entrance of the destination map"
+confidence = "high"
+evidence = "func_80800B80_chsilo passes D_808012E8_chsilo[silo].unk0 to _gcgoto_entrypoint_1"
+
+[[type.field]]
+offset = 0x2
+name = "portrait"
+c_name = "pad2"
+c_type = "s16"
+rust_type = "i16"
+meaning = "the portrait the menu shows for the silo's option"
+confidence = "high"
+evidence = "func_80800238_chsilo reads the halfword before the row's coded map"
+
+[[type.field]]
+offset = 0x4
+name = "map_code"
+c_name = "unk4"
+c_type = "s32"
+rust_type = "u32"
+meaning = "the coded map of the silo before this one in the table (the original reads it through the previous row)"
+confidence = "high"
+evidence = "func_80800000_chsilo(silo - 1) reads D_808012EC_chsilo[silo - 1][0]"
+
+[[type]]
+name = "WarpSiloData"
+module = "bt_game::interactables::warp_silo"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the warp silos (overlays/ch/silo.c): the destinations of the seven silos (D_808012E8_chsilo)."
+
+[[type]]
+name = "WarpSilo"
+module = "bt_game::interactables::warp_silo"
+kind = "struct"
+size = 0x1C
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The silo's local block (the actor's actorData words): where the player is thrown to (words 0 to 2), the seconds the silo waits before it reacts to the player again (3) and where the player is held while lowered (4 to 6)."

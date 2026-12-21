@@ -183,12 +183,10 @@ mod station_services {
     use bt_game_core::subsystems::progress::GameFlag;
     use bt_game_core::world::manager::LevelId;
     use bt_game_core::world::manager::MapId;
+    use bt_game_core::world::transit::RomWords;
     use bt_game_core::world::transit::TransitState;
     use bt_game_core::world::transit::chuffy::*;
     impl bt_game_core::world::transit::chuffy::StationServices for crate::world::World {
-        fn rom_word(&mut self, address: u32) -> u32 {
-            not_ported!("StationServices::rom_word", "world_transit")
-        }
         fn current_map(&mut self) -> MapId {
             self.manager.current_map()
         }

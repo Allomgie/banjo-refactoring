@@ -20,8 +20,8 @@
 //! - The station tables are ROM content (R-1.10): [`ChuffyTables`], a field of the transit root's state, is
 //!   filled by `bt_game`'s loader; no value is written here.
 //! - **\[D\]** The station table of the engine (`ch/uffy.c`) decodes each station's map from the ROM at every call
-//!   (ARCHITECTURE 4.9): [`station_map`] makes the original's word reads through [`StationServices::rom_word`], so
-//!   that the addresses it asks for are the original's.
+//!   (ARCHITECTURE 4.9): [`station_map`] makes the original's word reads through [`RomWords::rom_word`] (in
+//!   [`hidden_map`], which the warp pads and silos share), so that the addresses it asks for are the original's.
 //! - **\[D\]** The descriptor of the controls ([`controls_kind`]) sets the hooks the unit ports; its data words
 //!   (the actor's id, the model, the flags, the generic hooks) are initialised data of the build and the loader's.
 //! - **\[D\]** The exits of the cab and the wagon return their target ([`ChuffyExit`]) instead of writing a map and
@@ -31,7 +31,7 @@
 
 pub mod timetable;
 
-use super::TransitState;
+use super::{RomWords, TransitState, hidden_map};
 use crate::actors::framework::array::ActorIndex;
 use crate::actors::framework::kind::ActorInfo;
 use crate::actors::framework::markers::MarkerId;
@@ -212,10 +212,7 @@ pub struct ChuffyExit {
 
 /// What the station functions ask of the rest of the game, one method per original callee that the oracle
 /// replaces by a stub (R-reach).
-pub trait StationServices: TransitState {
-    /// `rom_read_word`. The big-endian word at an address of the cartridge's space (0xB000_0000 plus an offset);
-    /// the original reads one word per call and takes the half it needs (ARCHITECTURE 4.9).
-    fn rom_word(&mut self, address: u32) -> u32;
+pub trait StationServices: TransitState + RomWords {
     /// `func_800EA05C`. The map the world is in.
     fn current_map(&mut self) -> MapId;
     /// `func_800DA298`. A game flag's value.
@@ -360,19 +357,7 @@ pub trait ChuffyServices: StationServices + ActorWorld {
 
 // ------------------------------------------------------------------ the engine's station table (ch/uffy.c)
 
-/// The halfword the original's word read gives at a ROM offset: the word at the aligned address, its high half
-/// for an offset with bit 1 set, its low half otherwise.
-fn rom_halfword<W: StationServices>(world: &mut W, offset: u32) -> u32 {
-    let address = offset.wrapping_add(0xB000_0000);
-    if address & 2 != 0 {
-        world.rom_word((address >> 2) << 2) >> 16
-    } else {
-        world.rom_word(address) & 0xFFFF
-    }
-}
-
-/// F1. The map of a station: the sum of one or two halfwords of the ROM's first 64 KiB (the second only when its
-/// offset is not 0) plus 0xA0, in 32 bits (the decode of ARCHITECTURE 4.9).
+/// F1. The map of a station: [`hidden_map`] of the station's offsets.
 ///
 /// # Panics
 ///
@@ -380,12 +365,7 @@ fn rom_halfword<W: StationServices>(world: &mut W, offset: u32) -> u32 {
 #[doc(alias = "func_8080000C_chchuffy")]
 pub fn station_map<W: StationServices>(world: &mut W, station: usize) -> i32 {
     let offsets = world.transit().chuffy_tables.station_map_offsets[station];
-    let (first, second) = (offsets & 0xFFFF, offsets >> 16);
-    let mut sum = rom_halfword(world, first);
-    if second != 0 {
-        sum = sum.wrapping_add(rom_halfword(world, second));
-    }
-    sum.wrapping_add(0xA0) as i32
+    hidden_map(world, offsets)
 }
 
 /// F2. A station's index by a search: by the here flags, the destination flags or the current map, the first

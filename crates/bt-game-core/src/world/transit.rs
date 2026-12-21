@@ -23,6 +23,9 @@
 //!
 //! The warp request's functions (`core2/1E80A70.c`) are in [`warp_request`].
 //!
+//! The decoder of the hidden maps ([`hidden_map`], with the ROM reads of [`RomWords`]) is shared by the chuffy
+//! stations, the warp pads and the warp silos.
+//!
 //! Original globals: `D_80127040` +0x10 to +0x20 are [`Transit::return_points`]
 //! and [`Transit::return_point_count`]. The leaves' records
 //! ([`Transit::warps`] and the tables) are 4d's: provisional until it ports them.
@@ -421,6 +424,42 @@ fn parked_return_point<W: ReturnWorld>(world: &mut W) -> ReturnPoint {
         map: MapId(map as u16),
         entrance,
     }
+}
+
+/// What the hidden-map decoder asks of the cartridge: the original reads one word per call and takes the half it
+/// needs (ARCHITECTURE 4.9).
+pub trait RomWords {
+    /// `rom_read_word`. The big-endian word at an address of the cartridge's space (0xB000_0000 plus an offset).
+    fn rom_word(&mut self, address: u32) -> u32;
+}
+
+/// The halfword the original's word read gives at a ROM offset: the word at the aligned address, its high half
+/// for an offset with bit 1 set, its low half otherwise.
+fn rom_halfword<W: RomWords>(world: &mut W, offset: u32) -> u32 {
+    let address = offset.wrapping_add(0xB000_0000);
+    if address & 2 != 0 {
+        world.rom_word((address >> 2) << 2) >> 16
+    } else {
+        world.rom_word(address) & 0xFFFF
+    }
+}
+
+/// W-14. The map a code hides (ARCHITECTURE 4.9): the sum of one or two halfwords of the ROM's first 64 KiB
+/// (the low half of the code is the first offset, the high half the second, which is read only when it is not
+/// 0) plus 0xA0, in 32 bits. The chuffy stations, the warp pads' rows and the silos' destinations are coded so.
+///
+/// \[D\] The sum is returned as the original's `s32`, not as a [`MapId`]: the stations compare it with the
+/// current map as it is, and a caller that warps narrows it (`MapId(sum as u16)`) where the original stores it
+/// in the request's halfword.
+#[doc(alias = "func_80800E10_chwarppad")]
+#[doc(alias = "func_80800000_chsilo")]
+pub fn hidden_map<W: RomWords>(world: &mut W, code: u32) -> i32 {
+    let (first, second) = (code & 0xFFFF, code >> 16);
+    let mut sum = rom_halfword(world, first);
+    if second != 0 {
+        sum = sum.wrapping_add(rom_halfword(world, second));
+    }
+    sum.wrapping_add(0xA0) as i32
 }
 
 #[cfg(test)]

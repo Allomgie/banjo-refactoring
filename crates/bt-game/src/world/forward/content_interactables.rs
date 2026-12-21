@@ -1538,3 +1538,370 @@ mod tnt_services {
         }
     }
 }
+
+mod warp_pad_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::warp_pad::shared::WarpsServices;
+    use bt_game_content::interactables::warp_pad::*;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::talk::TalkClasses;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::actors::player::TransformationId;
+    use bt_game_core::actors::player::TransformationMask;
+    use bt_game_core::subsystems::camera::pod::PodCameraKind;
+    use bt_game_core::subsystems::camera::pod::PodFlags;
+    use bt_game_core::subsystems::camera::pod::PodOwner;
+    use bt_game_core::subsystems::effects::appear_fx::AppearFlags;
+    use bt_game_core::subsystems::effects::appear_fx::AppearKind;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_game_core::subsystems::ui::option_menu::OptionMenuAt;
+    use bt_game_core::world::manager::LevelId;
+    use bt_input::controller::Button;
+    use bt_render::gfx::display_list::DisplayList;
+    impl bt_game_content::interactables::warp_pad::WarpPadServices for crate::world::World {
+        fn standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_interactables")
+        }
+        fn clear_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA524", "content_interactables")
+        }
+        fn main_transformation(&mut self) -> TransformationId {
+            not_ported!("func 8008FD48", "content_interactables")
+        }
+        fn main_has_transformation_in(&mut self, forms: TransformationMask) -> bool {
+            not_ported!("func 80090178", "content_interactables")
+        }
+        fn has_transformation_in(&mut self, player: PlayerSlot, forms: TransformationMask) -> bool {
+            not_ported!("func 800F64A4", "content_interactables")
+        }
+        fn talk_button(&mut self, point: Option<&Vec3>, range: i32, classes: TalkClasses) -> i32 {
+            not_ported!("_subaddiedialog_entrypoint_4", "content_interactables")
+        }
+        fn hold_frames(&mut self, pad: usize, button: Button) -> i32 {
+            not_ported!("func 80016B30", "content_interactables")
+        }
+        fn input_frozen(&mut self, player: PlayerSlot) -> bool {
+            not_ported!("func 800F8004", "content_interactables")
+        }
+        fn can_talk_on_button(
+            &mut self,
+            player: PlayerSlot,
+            forms: TransformationMask,
+            classes: u32,
+        ) -> bool {
+            not_ported!("func 800F4BB8", "content_interactables")
+        }
+        fn appear_effect(
+            &mut self,
+            target: ActorIndex,
+            flags: AppearFlags,
+            kind: AppearKind,
+            size_scale: f32,
+        ) {
+            not_ported!("_chappearfx_entrypoint_1", "content_interactables")
+        }
+        fn suspend_or_resume_zone_music(&mut self, suspend: u32) {
+            not_ported!("func 800C78CC", "content_interactables")
+        }
+        fn section_of(&mut self, actor: ActorIndex) -> i32 {
+            not_ported!("_subaddiesect_entrypoint_1", "content_interactables")
+        }
+        fn probe_section_floor(
+            &mut self,
+            actor: ActorIndex,
+            section: i32,
+            snap_to_floor: bool,
+        ) -> bool {
+            not_ported!("_subaddiesect_entrypoint_2", "content_interactables")
+        }
+        fn map_entrance(&mut self) -> i16 {
+            not_ported!("func 800EA090", "content_interactables")
+        }
+        fn current_level(&mut self) -> LevelId {
+            not_ported!("D 8012762C", "content_interactables")
+        }
+        fn force_state(&mut self, player: PlayerSlot, way: i32) {
+            not_ported!("func 800F608C", "content_interactables")
+        }
+        fn place_player(&mut self, player: PlayerSlot, position: &Vec3) {
+            not_ported!("func 800F8294", "content_interactables")
+        }
+        fn reset_drone_walk(&mut self, player: PlayerSlot) {
+            not_ported!("func 800F497C", "content_interactables")
+        }
+        fn enter_pod(
+            &mut self,
+            marker: Option<MarkerId>,
+            owner: PodOwner,
+            flags: PodFlags,
+        ) -> bool {
+            not_ported!("_capod_entrypoint_2", "content_interactables")
+        }
+        fn set_pod_camera_kind(&mut self, kind: PodCameraKind) {
+            not_ported!("_capod_entrypoint_8", "content_interactables")
+        }
+        fn set_dialog_participant_box(&mut self, participant: i32, bounds: &[f32; 3]) {
+            not_ported!("_capod_entrypoint_9", "content_interactables")
+        }
+        fn set_dialog_participant_position(&mut self, participant: i32, position: &Vec3) {
+            not_ported!("_capod_entrypoint_10", "content_interactables")
+        }
+        fn set_dialog_participant_rotation(&mut self, participant: i32, rotation: &Vec3) {
+            not_ported!("_capod_entrypoint_11", "content_interactables")
+        }
+        fn place_dialog_camera_at_player(&mut self) {
+            not_ported!("_gcdialogcamera_entrypoint_8", "content_interactables")
+        }
+        fn set_dialog_shot(&mut self, shot: i32, variant: i32) {
+            not_ported!("_capod_entrypoint_7", "content_interactables")
+        }
+        fn leave_pod(&mut self, keep_view: bool) -> i32 {
+            not_ported!("_capod_entrypoint_3", "content_interactables")
+        }
+        fn set_menu_title(&mut self, at: OptionMenuAt, text: i16) {
+            not_ported!("_gcnewoption_entrypoint_34", "content_interactables")
+        }
+        fn set_menu_option_unselectable(&mut self, at: OptionMenuAt, index: usize) {
+            not_ported!("_gcnewoption_entrypoint_23", "content_interactables")
+        }
+        fn set_menu_option_colour(&mut self, at: OptionMenuAt, index: usize, colour: [i16; 3]) {
+            not_ported!("_gcnewoption_entrypoint_13", "content_interactables")
+        }
+        fn is_menu_option_unselectable(&mut self, at: OptionMenuAt, index: usize) -> bool {
+            not_ported!("_gcnewoption_entrypoint_19", "content_interactables")
+        }
+    }
+}
+
+mod warps_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::warp_pad::shared::*;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::player::ControlLock;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::subsystems::dialog::Portrait;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_game_core::subsystems::ui::option_menu::OptionHandler;
+    use bt_game_core::subsystems::ui::option_menu::OptionMenuAt;
+    use bt_game_core::subsystems::ui::option_menu::OptionMode;
+    use bt_game_core::world::manager::MapId;
+    use bt_game_core::world::transit::RomWords;
+    use bt_render::gfx::display_list::DisplayList;
+    impl bt_game_content::interactables::warp_pad::shared::WarpsServices for crate::world::World {
+        fn flag_is_set(&mut self, flag: GameFlag) -> bool {
+            not_ported!("func 800DA298", "content_interactables")
+        }
+        fn set_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA544", "content_interactables")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_interactables")
+        }
+        fn set_main_player_control_lock(&mut self, lock: ControlLock) {
+            not_ported!("func 80090708", "content_interactables")
+        }
+        fn start_dialog(
+            &mut self,
+            owner: Option<MarkerId>,
+            dialog: u32,
+            options: u32,
+            camera_target: Option<&Vec3>,
+            voice: i16,
+        ) -> u32 {
+            not_ported!("_subaddiedialog_entrypoint_11", "content_interactables")
+        }
+        fn create_option_menu(
+            &mut self,
+            owner: ActorIndex,
+            block: i16,
+            handler: OptionHandler,
+            inner: Option<OptionHandler>,
+            strings: i16,
+        ) {
+            not_ported!("_gcnewoption_entrypoint_4", "content_interactables")
+        }
+        fn destroy_option_menu(&mut self, owner: ActorIndex, block: i16) {
+            not_ported!("_gcnewoption_entrypoint_6", "content_interactables")
+        }
+        fn option_menu_at(&mut self, owner: ActorIndex, block: i16) -> Option<OptionMenuAt> {
+            not_ported!("func 80100094", "content_interactables")
+        }
+        fn reply_menu(&mut self) -> OptionMenuAt {
+            not_ported!("func 80101080", "content_interactables")
+        }
+        fn update_option_menu(&mut self, at: OptionMenuAt) {
+            not_ported!("_gcnewoption_entrypoint_0", "content_interactables")
+        }
+        fn draw_option_menu(&mut self, at: OptionMenuAt, list: &mut DisplayList) {
+            not_ported!("_gcnewoption_entrypoint_1", "content_interactables")
+        }
+        fn set_menu_visible_count(&mut self, at: OptionMenuAt, count: i16) {
+            not_ported!("_gcnewoption_entrypoint_8", "content_interactables")
+        }
+        fn set_menu_option_count(&mut self, at: OptionMenuAt, count: i16) {
+            not_ported!("_gcnewoption_entrypoint_9", "content_interactables")
+        }
+        fn set_menu_mode(&mut self, at: OptionMenuAt, mode: OptionMode) {
+            not_ported!("_gcnewoption_entrypoint_10", "content_interactables")
+        }
+        fn set_menu_title_portrait(&mut self, at: OptionMenuAt, portrait: Portrait) {
+            not_ported!("_gcnewoption_entrypoint_32", "content_interactables")
+        }
+        fn set_menu_title_cycle(
+            &mut self,
+            at: OptionMenuAt,
+            text: i16,
+            first: i16,
+            last: i16,
+            period: f32,
+        ) {
+            not_ported!("_gcnewoption_entrypoint_14", "content_interactables")
+        }
+        fn set_menu_box_layout(
+            &mut self,
+            at: OptionMenuAt,
+            x: i32,
+            y: i32,
+            spacing: i32,
+            scale: f32,
+            open_extent: f32,
+        ) {
+            not_ported!("_gcnewoption_entrypoint_40", "content_interactables")
+        }
+        fn set_menu_open_delay(&mut self, at: OptionMenuAt, delay: f32) {
+            not_ported!("_gcnewoption_entrypoint_42", "content_interactables")
+        }
+        fn start_menu(&mut self, at: OptionMenuAt) {
+            not_ported!("_gcnewoption_entrypoint_11", "content_interactables")
+        }
+        fn set_menu_option_text(&mut self, at: OptionMenuAt, index: usize, text: i16) {
+            not_ported!("_gcnewoption_entrypoint_12", "content_interactables")
+        }
+        fn set_menu_option_portrait(&mut self, at: OptionMenuAt, index: usize, portrait: Portrait) {
+            not_ported!("_gcnewoption_entrypoint_31", "content_interactables")
+        }
+        fn current_draw_layer(&mut self) -> i32 {
+            not_ported!("func 800EB854", "content_interactables")
+        }
+        fn reset_activity_radius(&mut self, actor: ActorIndex, everywhere: bool) {
+            not_ported!("_subaddieDll_entrypoint_4", "content_interactables")
+        }
+        fn warp_to(&mut self, map: MapId, entrance: i32) {
+            not_ported!("_gcgoto_entrypoint_1", "content_interactables")
+        }
+    }
+}
+
+mod warp_silo_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_core::time::FrameTime;
+    use bt_game_content::interactables::warp_pad::shared::WarpsServices;
+    use bt_game_content::interactables::warp_silo::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::props::node::NodePropRef;
+    use bt_game_core::actors::player::ControlLock;
+    use bt_game_core::actors::player::ControlMask;
+    use bt_game_core::actors::player::InterruptId;
+    use bt_game_core::actors::player::InterruptReply;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::actors::player::TransformationMask;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_render::gfx::display_list::DisplayList;
+    impl bt_game_content::interactables::warp_silo::WarpSiloServices for crate::world::World {
+        fn replace_flag(&mut self, flag: GameFlag, value: i32) -> bool {
+            not_ported!("func 800DA9E4", "content_interactables")
+        }
+        fn main_has_transformation_in(&mut self, forms: TransformationMask) -> bool {
+            not_ported!("func 80090178", "content_interactables")
+        }
+        fn main_player_can_talk(&mut self, forms: TransformationMask, classes: u32) -> bool {
+            not_ported!("func 8008FA2C", "content_interactables")
+        }
+        fn push_main_player_out_of_sphere(
+            &mut self,
+            centre: &Vec3,
+            height: f32,
+            radius: f32,
+        ) -> bool {
+            not_ported!("func 8008FB58", "content_interactables")
+        }
+        fn main_player_throw_default(&mut self, point: &Vec3) -> bool {
+            not_ported!("func 800903D0", "content_interactables")
+        }
+        fn main_player_move_to(&mut self, position: &Vec3) {
+            not_ported!("func 800907C0", "content_interactables")
+        }
+        fn main_player_position(&mut self) -> Vec3 {
+            not_ported!("func 8008FE68", "content_interactables")
+        }
+        fn main_player_send_interrupt(&mut self, interrupt: InterruptId) -> InterruptReply {
+            not_ported!("func 800904C8", "content_interactables")
+        }
+        fn send_interrupt(&mut self, player: PlayerSlot, interrupt: InterruptId) -> InterruptReply {
+            not_ported!("func 800F7B9C", "content_interactables")
+        }
+        fn push_control_mask(&mut self, player: PlayerSlot, mask: ControlMask) {
+            not_ported!("func 800F4CEC", "content_interactables")
+        }
+        fn pop_control_mask(&mut self, player: PlayerSlot) {
+            not_ported!("func 800F4CC0", "content_interactables")
+        }
+        fn set_control_lock(&mut self, player: PlayerSlot, lock: ControlLock) {
+            not_ported!("func 800F82D4", "content_interactables")
+        }
+        fn set_player_dynamic_active(&mut self, player: PlayerSlot, active: u8) {
+            not_ported!("_plcamera_entrypoint_3", "content_interactables")
+        }
+        fn frame_time(&mut self) -> FrameTime {
+            not_ported!("func 800D8FF8", "content_interactables")
+        }
+        fn first_prop_with_id_near(&mut self, id: i32, position: &Vec3) -> Option<NodePropRef> {
+            not_ported!("_gccubesearch_entrypoint_1", "content_interactables")
+        }
+        fn prop_position(&mut self, prop: NodePropRef) -> Vec3 {
+            not_ported!("_gspropctrl_entrypoint_11", "content_interactables")
+        }
+        fn play_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80102424", "content_interactables")
+        }
+        fn animation_is_stopped(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80101DDC", "content_interactables")
+        }
+        fn has_passed(&mut self, actor: ActorIndex, time: f32) -> bool {
+            not_ported!("func 80101E14", "content_interactables")
+        }
+        fn standard_pre_draw(&mut self, actor: ActorIndex) {
+            not_ported!("func 801015D0", "content_interactables")
+        }
+        fn set_part_selector(&mut self, part: i32, value: i32) {
+            not_ported!("func 800DF744", "content_interactables")
+        }
+        fn draw_with_list(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 801018A4", "content_interactables")
+        }
+        fn play_one_shot(&mut self, actor: ActorIndex, position: &Vec3, sound: SiloSound) {
+            not_ported!("_subaddieaudioquick_entrypoint_2", "content_interactables")
+        }
+        fn update_loop_sound(
+            &mut self,
+            actor: ActorIndex,
+            position: &Vec3,
+            enable: bool,
+            sound: SiloSound,
+        ) -> bool {
+            not_ported!("_subaddieaudioloop_entrypoint_4", "content_interactables")
+        }
+        fn start_listed_transition(&mut self, index: i32) {
+            not_ported!("func 800C964C", "content_interactables")
+        }
+        fn set_listed_warp_transition(&mut self, transition: i32, entry: i32) {
+            not_ported!("func 800A7AD4", "content_interactables")
+        }
+    }
+}

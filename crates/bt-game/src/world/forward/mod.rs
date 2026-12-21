@@ -72,6 +72,8 @@ pub fn bundles_hold() {
         ::bt_game_content::interactables::superstash::SuperstashBounds,
         ::bt_game_content::interactables::swappy::SwappyBounds,
         ::bt_game_content::interactables::switch::SwitchWorld,
+        ::bt_game_content::interactables::warp_pad::WarpPadBounds,
+        ::bt_game_content::interactables::warp_silo::WarpSiloBounds,
         ::bt_game_content::world::environments::grunty_industries::tannoy::TannoyWorld,
         ::bt_game_core::actors::framework::kit::draw_2_5d::SpriteDrawWorld,
         ::bt_game_core::actors::framework::kit::fade::FadeWorld,
