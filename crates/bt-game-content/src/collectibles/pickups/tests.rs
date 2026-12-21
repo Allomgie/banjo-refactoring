@@ -874,6 +874,7 @@ impl LightServices for World {
 }
 
 crate::collectibles::jiggy::shared::unreachable_jiggy_services!(World);
+crate::collectibles::jinjo::shared::unreachable_jinjo_services!(World);
 
 #[test]
 fn the_family_registers_each_kind_under_the_id_of_its_descriptor() {
@@ -883,15 +884,18 @@ fn the_family_registers_each_kind_under_the_id_of_its_descriptor() {
         assert_eq!((entry.info)().actor_id, *id);
     }
     // The eleven thrown kinds, then the doubloon, the ticket, the page, the honeycomb, the pot and the seed,
-    // then the jiggy, its unlock notice, the collect sequence, the dance, the container, the piece and the dummy.
-    assert_eq!(ids.len(), 24);
+    // then the jiggy, its unlock notice, the collect sequence, the dance, the container, the piece and the dummy,
+    // then the Jinjo, the village Jinjo and the family cutscene's controller.
+    assert_eq!(ids.len(), 27);
     use crate::collectibles::dummy_jiggy::DUMMY_JIGGY;
     use crate::collectibles::jiggy::JIGGY;
     use crate::collectibles::jiggy::bits::{JIGGY_BITS_CONTAINER, JIGGY_BITS_PIECE};
     use crate::collectibles::jiggy::collect::JIGGY_COLLECT;
     use crate::collectibles::jiggy::dance::JIGGY_DANCE;
     use crate::collectibles::jiggy::unlock_notice::JIGGY_NOTICE;
-    let jiggy_kinds = [
+    use crate::collectibles::jinjo::family_cutscene::FAMILY_CUTSCENE;
+    use crate::collectibles::jinjo::{JINJO, VILLAGE_JINJO};
+    let later_kinds = [
         JIGGY,
         JIGGY_NOTICE,
         JIGGY_COLLECT,
@@ -899,11 +903,14 @@ fn the_family_registers_each_kind_under_the_id_of_its_descriptor() {
         JIGGY_BITS_CONTAINER,
         JIGGY_BITS_PIECE,
         DUMMY_JIGGY,
+        JINJO,
+        VILLAGE_JINJO,
+        FAMILY_CUTSCENE,
     ]
     .map(|id| id.0);
     for id in [0x4E5, 0x3C6, 0x136, 0x220, 0x2BB, 0x40D]
         .into_iter()
-        .chain(jiggy_kinds)
+        .chain(later_kinds)
     {
         assert_eq!(ids.iter().filter(|&&i| i == id).count(), 1, "{id:#x}");
     }

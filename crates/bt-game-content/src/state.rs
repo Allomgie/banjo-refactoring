@@ -152,6 +152,10 @@ pub struct Collectibles {
     pub bean_seed: crate::collectibles::bean_seed::BeanSeedData,
     /// The jiggy's ROM content.
     pub jiggy: crate::collectibles::jiggy::JiggyData,
+    /// The Jinjo's ROM content.
+    pub jinjo: crate::collectibles::jinjo::JinjoData,
+    /// The family cutscene's controller's ROM content.
+    pub family_cutscene: crate::collectibles::jinjo::family_cutscene::FamilyCutsceneData,
 }
 
 /// The state of the minigames' kinds.

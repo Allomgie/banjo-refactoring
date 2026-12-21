@@ -1,0 +1,320 @@
+# Harness specification for bt_game_content::collectibles::jinjo::family_cutscene (docs/VERIFICATION.md §4; wave 5 unit 5a-5, plan g5/jinjo.md): the
+# controller of the Jinjos' return cutscene, overlays/ch/jinjovillagecamera1.c (overlay chjinjovillagecamera1): the dialog's reply, the message hook,
+# the house's part of the map, the first update, the update and the descriptor getter (6 functions).
+#
+# The controller is an object the input points to (0x9C bytes): the marker (+0x00), the timer (+0x58) and the territory word (+0x70, the kind state in
+# bits 15..10). The map, the counter of the last family, the registry's counts, the flags, the cutscene director, the camera pod, the dialog, the map
+# parts and the music are stubs of the port's services; the Jinjo overlay's own functions (the map and the character of a family, the family's
+# jiggy) run as they are: the specification loads that overlay too. The frame's time step is the state word frame_delta (func_800D8FF8 and the timer's
+# countdown func_800D9078 run for real).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_content::collectibles::jinjo::family_cutscene"
+tu = "overlays/ch/jinjovillagecamera1.c"
+overlays = ["chjinjovillagecamera1", "chjinjo"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "tag", special = [0, 1] },
+]
+
+[[layout]]
+name = "Controller"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 5.0], special = [0.0, 0.016666668, 0.033333335, 0.5, 1.0, 1.5, 2.5, 3.0] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0xFC00, 0xFFFFFFFF] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+
+[[function]]
+original = "func_80800000_chjinjovillagecamera1"
+rust = "on_dialog_reply"
+inputs = [
+  { name = "actor", type = "Controller*" },
+  { name = "dialog", type = "i32", special = [5410, 5411, 5412, 5477, 5409, 5478, 0, -1] },
+  { name = "data", type = "i32", special = [0, 1, -1] },
+]
+allow = []
+stubs = [
+  { callee = "_glcutDll_entrypoint_17", args = [] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+]
+notes = "The reply to a dialog: the incomplete thanks ends the cutscene, the others make the controller speak for 1.5 seconds."
+
+[[function]]
+original = "func_80800078_chjinjovillagecamera1"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Controller*" },
+  { name = "message", type = "i32", range = [0.0, 100.0], special = [11, 73, 46, 0, 1, 63, -1] },
+  { name = "data", type = "i32", special = [0, 1, 354549765, 354615296, 354680832, 358940672, 354484224, -1, 16, 24] },
+]
+allow = ["chjinjo_entrypoint_0", "chjinjo_entrypoint_2", "chjinjo_entrypoint_3", "func_80800000_chjinjovillagecamera1"]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 322 },
+  { callee = "_glcutDll_entrypoint_9", args = [], returns = "i32", value = 336 },
+  { callee = "_glcutDll_entrypoint_24", args = ["i32", "i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800D1338", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D129C", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "_glcutDll_entrypoint_17", args = [] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+]
+notes = "The messages: the end of a shot, the loaded map and the dialog's end (in the village, the family 0 or 1)."
+
+[[function]]
+original = "func_80800078_chjinjovillagecamera1"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Controller*" },
+  { name = "message", type = "i32", range = [0.0, 100.0], special = [11, 73, 46, 0, 1, 63, -1] },
+  { name = "data", type = "i32", special = [0, 1, 354549765, 354615296, 354680832, 358940672, 354484224, -1, 16, 24] },
+]
+allow = ["chjinjo_entrypoint_0", "chjinjo_entrypoint_2", "chjinjo_entrypoint_3", "func_80800000_chjinjovillagecamera1"]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 331 },
+  { callee = "_glcutDll_entrypoint_9", args = [], returns = "i32", value = 336 },
+  { callee = "_glcutDll_entrypoint_24", args = ["i32", "i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800D1338", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D129C", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "_glcutDll_entrypoint_17", args = [] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+]
+notes = "The messages: the end of a shot, the loaded map and the dialog's end (in a house, the family 0 or 1)."
+
+[[function]]
+original = "func_80800078_chjinjovillagecamera1"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Controller*" },
+  { name = "message", type = "i32", range = [0.0, 100.0], special = [11, 73, 46, 0, 1, 63, -1] },
+  { name = "data", type = "i32", special = [0, 1, 354549765, 354615296, 354680832, 358940672, 354484224, -1, 16, 24] },
+]
+allow = ["chjinjo_entrypoint_0", "chjinjo_entrypoint_2", "chjinjo_entrypoint_3", "func_80800000_chjinjovillagecamera1"]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 4 },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 322 },
+  { callee = "_glcutDll_entrypoint_9", args = [], returns = "i32", value = 336 },
+  { callee = "_glcutDll_entrypoint_24", args = ["i32", "i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800D1338", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D129C", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "_glcutDll_entrypoint_17", args = [] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+]
+notes = "The messages: the end of a shot, the loaded map and the dialog's end (in the village, family 4)."
+
+[[function]]
+original = "func_80800078_chjinjovillagecamera1"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Controller*" },
+  { name = "message", type = "i32", range = [0.0, 100.0], special = [11, 73, 46, 0, 1, 63, -1] },
+  { name = "data", type = "i32", special = [0, 1, 354549765, 354615296, 354680832, 358940672, 354484224, -1, 16, 24] },
+]
+allow = ["chjinjo_entrypoint_0", "chjinjo_entrypoint_2", "chjinjo_entrypoint_3", "func_80800000_chjinjovillagecamera1"]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 8 },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 331 },
+  { callee = "_glcutDll_entrypoint_9", args = [], returns = "i32", value = 336 },
+  { callee = "_glcutDll_entrypoint_24", args = ["i32", "i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800D1338", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D129C", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "_glcutDll_entrypoint_17", args = [] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+]
+notes = "The messages: the end of a shot, the loaded map and the dialog's end (in a house, family 8)."
+
+[[function]]
+original = "func_80800078_chjinjovillagecamera1"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Controller*" },
+  { name = "message", type = "i32", range = [0.0, 100.0], special = [11, 73, 46, 0, 1, 63, -1] },
+  { name = "data", type = "i32", special = [0, 1, 354549765, 354615296, 354680832, 358940672, 354484224, -1, 16, 24] },
+]
+allow = ["chjinjo_entrypoint_0", "chjinjo_entrypoint_2", "chjinjo_entrypoint_3", "func_80800000_chjinjovillagecamera1"]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 3 },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 325 },
+  { callee = "_glcutDll_entrypoint_9", args = [], returns = "i32", value = 336 },
+  { callee = "_glcutDll_entrypoint_24", args = ["i32", "i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800D1338", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D129C", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "_glcutDll_entrypoint_17", args = [] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+]
+notes = "The messages: the end of a shot, the loaded map and the dialog's end (in the first house, family 3)."
+
+[[function]]
+original = "func_80800078_chjinjovillagecamera1"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Controller*" },
+  { name = "message", type = "i32", range = [0.0, 100.0], special = [11, 73, 46, 0, 1, 63, -1] },
+  { name = "data", type = "i32", special = [0, 1, 354549765, 354615296, 354680832, 358940672, 354484224, -1, 16, 24] },
+]
+allow = ["chjinjo_entrypoint_0", "chjinjo_entrypoint_2", "chjinjo_entrypoint_3", "func_80800000_chjinjovillagecamera1"]
+stubs = [
+  { callee = "func_800DA564", args = ["i32", "i32"], returns = "i32", value = 0 },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 331 },
+  { callee = "_glcutDll_entrypoint_9", args = [], returns = "i32", value = 336 },
+  { callee = "_glcutDll_entrypoint_24", args = ["i32", "i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "u32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800D1338", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D129C", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "_glcutDll_entrypoint_17", args = [] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+]
+notes = "The messages: the end of a shot, the loaded map and the dialog's end (in a house, family 0, the cutscene not running)."
+
+[[function]]
+original = "func_808002BC_chjinjovillagecamera1"
+rust = "show_family_house"
+inputs = [
+  { name = "unused", type = "i32", special = [0] },
+]
+allow = ["chjinjo_entrypoint_2"]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 331 },
+  { callee = "func_800BF744", args = ["i32", "i32"] },
+]
+notes = "The family's house is shown and the other part of the map hidden."
+
+[[function]]
+original = "func_808002BC_chjinjovillagecamera1"
+rust = "show_family_house"
+inputs = [
+  { name = "unused", type = "i32", special = [0] },
+]
+allow = ["chjinjo_entrypoint_2"]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 322 },
+  { callee = "func_800BF744", args = ["i32", "i32"] },
+]
+notes = "In the village no part is shown or hidden."
+
+[[function]]
+original = "func_80800310_chjinjovillagecamera1"
+rust = "first_update"
+inputs = [
+]
+allow = ["func_808002BC_chjinjovillagecamera1", "chjinjo_entrypoint_2", "func_80101180", "func_801067C4", "func_8010682C", "vector_at", "vector_size", "func_80100368", "func_8010108C"]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 322 },
+  { callee = "func_800BF744", args = ["i32", "i32"] },
+  { callee = "func_800D1338", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D129C", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "func_800FDC28", args = ["i32"] },
+]
+notes = "The first update: the house is shown; in a house the village Jinjos are sent while the cutscene runs, else the fanfare of a complete family plays (in the village)."
+
+[[function]]
+original = "func_80800310_chjinjovillagecamera1"
+rust = "first_update"
+inputs = [
+]
+allow = ["func_808002BC_chjinjovillagecamera1", "chjinjo_entrypoint_2", "func_80101180", "func_801067C4", "func_8010682C", "vector_at", "vector_size", "func_80100368", "func_8010108C"]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 331 },
+  { callee = "func_800BF744", args = ["i32", "i32"] },
+  { callee = "func_800D1338", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D129C", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = 1 },
+  { callee = "func_800FDC28", args = ["i32"] },
+]
+notes = "The first update: the house is shown; in a house the village Jinjos are sent while the cutscene runs, else the fanfare of a complete family plays (in a house, the cutscene running)."
+
+[[function]]
+original = "func_80800310_chjinjovillagecamera1"
+rust = "first_update"
+inputs = [
+]
+allow = ["func_808002BC_chjinjovillagecamera1", "chjinjo_entrypoint_2", "func_80101180", "func_801067C4", "func_8010682C", "vector_at", "vector_size", "func_80100368", "func_8010108C"]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 331 },
+  { callee = "func_800BF744", args = ["i32", "i32"] },
+  { callee = "func_800D1338", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D129C", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = 0 },
+  { callee = "func_800FDC28", args = ["i32"] },
+]
+notes = "The first update: the house is shown; in a house the village Jinjos are sent while the cutscene runs, else the fanfare of a complete family plays (in a house, no cutscene)."
+
+[[function]]
+original = "func_808003C0_chjinjovillagecamera1"
+rust = "update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Controller*" },
+]
+allow = ["func_800D8FF8", "func_800D9078", "func_800F1574", "chjinjo_entrypoint_1", "chjinjo_entrypoint_2"]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 331 },
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "_glcutDll_entrypoint_17", args = [] },
+]
+notes = "The update: the speaking state gives the jiggy and waits, the waiting state ends the cutscene."
+
+[[function]]
+original = "chjinjovillagecamera1_entrypoint_0"
+rust = "family_cutscene_entry"
+returns = "ptr"
+inputs = [
+]
+allow = []
+stubs = [
+]
+notes = "The descriptor getter of the controller."

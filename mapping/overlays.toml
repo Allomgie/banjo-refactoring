@@ -10985,11 +10985,11 @@ summary = "The Jinjo collectible (45 Jinjos in 9 colour families, collectible ca
 confidence = "high"
 evidence = "Collectible registry core2/1EA9160: func_800D0CC8 (family of a Jinjo), func_800D1338/func_800D129C (family size and collected count), func_800D0C78, func_800D035C(0) (total collected; == 1 means the first Jinjo). Flags FLAG_43D_FTT_COMPLETE_JINJO_FAMILY, 0x6D0 (last family, 4 bits, via func_800DA7A8), 0x653. It calls _glcutDll_entrypoint_6(0x142 MAP_142_JV_JINJO_VILLAGE, 0x84). func_800EA05C (current map, core2/1EC3810) is matched against the house table D_80801304. Callers: overlays/ch/jinjovillagecamera1.c (entrypoints 0..3). Uses suexpression, subaddieskeleton, fxtwinkle and the player-collect helpers (func_800F82D4)."
 merge_with = ["overlays/ch/jinjovillagecamera1.c", "core2/1EA9160.c"]
-rust_notes = "Two ActorInfos (entrypoint_5/6). The family tables become a const array of (map, family). The family-complete check belongs to the collectible registry. Collection is a state enum 1..9."
+rust_notes = "Ported in `bt_game_content::collectibles::jinjo` (18 of 18 functions: the Jinjo and the village Jinjo over `JinjoServices: JiggyServices`; the tables of the houses, the characters and the family dialogs are `JinjoData`; the shared services are in `jinjo::shared`). Oracle spec `verification/specs/bt_game_content/collectibles/jinjo.toml`."
 asm_only = []
 open_questions = "None for the asm. Only the meaning of id 0x1E (flag bit 0x20 at +0x74 in message 0x13) and of actor 0x4D6 (message 0x7E) are still unnamed."
 asm_review_note = "func_80800C10 is the message handler with the collect-on-touch logic, as guessed. It also answers the old question: chjinjo_entrypoint_4 is the callback of the first-Jinjo dialog 0xCDA (FLAG_035_FTT_JINJO). The colour texture is 0xC31 + family (slot 0x643). No module change."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -11017,10 +11017,10 @@ summary = "The controller of the Jinjo family return cutscene. In Jinjo Village 
 confidence = "high"
 evidence = "It uses flags 0x6D0 (last completed family), FLAG_39E_FTT_COMPLETE_JINJO_FAMILY_UNK, FLAG_43C/43D, the map id 0x142 (MAP_142_JV_JINJO_VILLAGE) via func_800EA05C, chjinjo entrypoints 0..3 (family tables), glcutDll entrypoints 9/17/19/24 (cutscene control, cutscene 0x84), capod entrypoint 13, func_800BF744 (map layer visibility, core2/1E97EF0), func_80101180(0x48F, 0x7E) (broadcast to the house Jinjos) and func_800FDC28(0x12) (music theme, core2/1ED68A0)."
 merge_with = ["overlays/ch/jinjo.c"]
-rust_notes = "A cutscene script: in Rust, a sequence (enum of steps) owned by the Jinjo module, not a free-standing actor. The per-family tables D_80800470/47C/488 become const data."
+rust_notes = "Ported in `bt_game_content::collectibles::jinjo::family_cutscene` (6 of 6 functions: the controller of the Jinjos' return cutscene over `JinjoServices`; its three byte tables are `FamilyCutsceneData`). Oracle spec `verification/specs/bt_game_content/collectibles/jinjo/family_cutscene.toml`."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

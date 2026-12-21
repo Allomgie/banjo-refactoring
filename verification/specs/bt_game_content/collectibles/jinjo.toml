@@ -1,0 +1,744 @@
+# Harness specification for bt_game_content::collectibles::jinjo (docs/VERIFICATION.md §4; wave 5 unit 5a-5, plan g5/jinjo.md): the Jinjo and the
+# village Jinjo, overlays/ch/jinjo.c (overlay chjinjo): the first update, the character, the removal, the family's jiggy, the tables of the houses,
+# the update, the dialog's close hook, the message hook, the three sounds, the family's dialog, the pending award, the collect's follow-up and the
+# two descriptor getters (18 functions).
+#
+# An actor is an object the input points to (0x9C bytes): the marker (+0x00), the position (+0x04), the local words 4 and 5 (+0x28, the player who
+# touched the Jinjo, +0x2C, whether the dance's loop runs), the rotation (+0x44), the timer (+0x58), the flag words (+0x64 lifecycle, +0x6C ids with the
+# Jinjo's number in bits 8..0 and the actor id in bits 20..9, +0x70 territory with the kind state in bits 15..10 and the resources bit 3, +0x74
+# behaviour with the bits 20, 29 and 30, +0x78 presentation with the turn count in bits 23..20) and the alpha byte (+0x9B). The family of a Jinjo is the
+# table D_8011AB3E (the byte at its number times three), which func_800D0CC8 reads for real and the port reads from the state block of the same
+# name. The toucher is a marker (layout Marker) whose halfword at +0x1A holds the player's slot in bits 15..5. The registry's counts, the map, the
+# progress counters, the dialog, the HUD, the deferred spawn, the model, the expression, the player's velocity, the animation's controls, the sounds, the
+# tracks and the random draws are stubs of the port's services; the frame's time step is the state word frame_delta (func_800D8FF8 runs for real), the
+# player-sense position the three words D_80136F50 (func_8010D254 runs for real) and the vector arithmetic, the angle functions, the fade bytes and the
+# marker's fixed bit run as they are.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_content::collectibles::jinjo"
+tu = "overlays/ch/jinjo.c"
+overlays = ["chjinjo", "subaddiefade"]
+verification = "snapshot"
+callees = "function"
+cases = 400
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "tag", special = [0, 1] },
+  { offset = 0x1A, type = "u16", name = "packed", range = [0.0, 65535.0], special = [0, 0x20, 0x40, 0x60, 0xFFE0, 0xFFFF] },
+]
+
+[[layout]]
+name = "ExpressionBlock"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "u32", name = "word", special = [0] },
+]
+
+[[layout]]
+name = "Jinjo"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x28, type = "u32", name = "toucher", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+  { offset = 0x2C, type = "u32", name = "loop", range = [0.0, 1.0], special = [0, 1] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 270.0, 360.0, 3.0, 1.0, 0.5, 4.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 5.0], special = [0.0, 1.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x10000, 0x80000, 0x100000, 0x190000, 0xFFFFFFFF, 0xFFE6FFFF] },
+  { offset = 0x6C, type = "u32", name = "ids", range = [0.0, 3.0], special = [0, 1, 2, 3, 0x3E800, 0x3E801, 0x3E802, 0x3E803, 0x91E00, 0x91E01, 0x91E02, 0x91E03] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x8, 0x400, 0x408, 0x800, 0x808, 0xC00, 0xC08, 0x1000, 0x1008, 0x1400, 0x1408, 0x1800, 0x1808, 0x1C00, 0x1C08, 0x2000, 0x2008, 0x2400, 0x2408, 0x2800, 0x2808, 0xFC00, 0xFC08] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x20000000, 0x40000000, 0x60000000, 0x100000, 0x20100000, 0x60100000, 0xFFFFFFFF] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0x100000, 0x200000, 0x300000, 0xF00000, 0xFFFFFFFF] },
+  { offset = 0x9B, type = "u8", name = "alpha", range = [0.0, 255.0], special = [0, 6, 7, 8, 27, 28, 29, 255] },
+]
+
+[[layout]]
+name = "Sense"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0xC, type = "i16", name = "active", special = [0, 1] },
+  { offset = 0xE, type = "i16", name = "ok", special = [0, 1, -1] },
+]
+
+[[layout]]
+name = "FamilyTable"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "u8", name = "family0", range = [0.0, 8.0], special = [0, 1, 4, 8] },
+  { offset = 0x3, type = "u8", name = "family1", range = [0.0, 8.0], special = [0, 1, 4, 8] },
+  { offset = 0x6, type = "u8", name = "family2", range = [0.0, 8.0], special = [0, 1, 4, 8] },
+  { offset = 0x9, type = "u8", name = "family3", range = [0.0, 8.0], special = [0, 1, 4, 8] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[state]]
+name = "sense"
+global = "D_80136F50"
+layout = "Sense"
+
+[[state]]
+name = "families"
+global = "D_8011AB3E"
+layout = "FamilyTable"
+
+
+[[function]]
+original = "func_80800000_chjinjo"
+rust = "first_update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+]
+allow = ["func_800D0CC8", "chjinjo_entrypoint_2"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 331 },
+  { callee = "func_800D1338", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800FC660", args = ["i32"] },
+]
+notes = "The first update: the turn count starts at 1, a Jinjo of a finished world is deleted, the village Jinjo goes when its family is as far as its place; the village in a house of family 1."
+
+[[function]]
+original = "func_80800000_chjinjo"
+rust = "first_update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+]
+allow = ["func_800D0CC8", "chjinjo_entrypoint_2"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 325 },
+  { callee = "func_800D1338", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800FC660", args = ["i32"] },
+]
+notes = "The first update: the turn count starts at 1, a Jinjo of a finished world is deleted, the village Jinjo goes when its family is as far as its place; the village in the first house (family 4)."
+
+[[function]]
+original = "func_80800000_chjinjo"
+rust = "first_update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+]
+allow = ["func_800D0CC8", "chjinjo_entrypoint_2"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 322 },
+  { callee = "func_800D1338", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800FC660", args = ["i32"] },
+]
+notes = "The first update: the turn count starts at 1, a Jinjo of a finished world is deleted, the village Jinjo goes when its family is as far as its place; the village in the village (no family)."
+
+[[function]]
+original = "func_808000DC_chjinjo"
+rust = "character"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+]
+allow = ["func_800D0CC8", "chjinjo_entrypoint_0"]
+stubs = [
+]
+notes = "The character of the Jinjo's family."
+
+[[function]]
+original = "chjinjo_entrypoint_0"
+rust = "family_character"
+returns = "i32"
+inputs = [
+  { name = "family", type = "i32", range = [0.0, 9.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+]
+allow = []
+stubs = [
+]
+notes = "The character of a family."
+
+[[function]]
+original = "func_80800120_chjinjo"
+rust = "on_remove"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+]
+allow = ["func_8080102C_chjinjo", "chjinjo_entrypoint_1", "func_800D0CC8"]
+stubs = [
+  { callee = "func_800FC74C", args = ["i32"] },
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+  { callee = "_suexpression_entrypoint_8", args = ["ptr", "i32"] },
+]
+notes = "The removal: the dance's track stops, the award that waits is given (silently) and the expression is released."
+
+[[function]]
+original = "chjinjo_entrypoint_1"
+rust = "award_family_jiggy"
+inputs = [
+  { name = "family", type = "i32", range = [0.0, 8.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { name = "value", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+allow = []
+stubs = [
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+]
+notes = "The registry's jiggy of a family is collected, with the sound or without."
+
+[[function]]
+original = "chjinjo_entrypoint_2"
+rust = "family_of_map"
+returns = "i32"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 1000.0], special = [-1, 322, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335] },
+]
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 331 },
+]
+notes = "The family of a map (-1 asks for the current one: a house)."
+
+[[function]]
+original = "chjinjo_entrypoint_2"
+rust = "family_of_map"
+returns = "i32"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 1000.0], special = [-1, 322, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335] },
+]
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 768 },
+]
+notes = "The family of a map (-1 asks for the current one: no map of the table)."
+
+[[function]]
+original = "chjinjo_entrypoint_2"
+rust = "family_of_map"
+returns = "i32"
+inputs = [
+  { name = "map", type = "i32", range = [0.0, 1000.0], special = [-1, 322, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335] },
+]
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 325 },
+]
+notes = "The family of a map (-1 asks for the current one: the first house)."
+
+[[function]]
+original = "chjinjo_entrypoint_3"
+rust = "map_of_family"
+returns = "i32"
+inputs = [
+  { name = "family", type = "i32", range = [-2.0, 10.0], special = [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+]
+allow = []
+stubs = [
+]
+notes = "The map of a family's house."
+
+[[function]]
+original = "func_808002E0_chjinjo"
+rust = "update"
+b10 = "The dance drifts the Jinjo by products of the time step with the player's velocity and the distance to the player; where a product or the sum of a position with it is below the smallest normal float the console flushes it to 0 and the host keeps it, so the Jinjo's place and the sound's place differ in a subnormal bit."
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+]
+allow = ["func_800D8FF8", "func_8010D254", "func_800F1E6C", "func_800F1DCC", "func_800EF334", "func_800EF04C", "func_800EF3DC", "func_800EF214", "func_80800EE4_chjinjo", "func_80800F14_chjinjo", "func_80800F80_chjinjo", "func_8080102C_chjinjo", "chjinjo_entrypoint_1", "func_800D0CC8", "subaddiefade_entrypoint_0", "subaddiefade_entrypoint_1", "func_80102FE8", "func_800EE7F8", "func_800EFB24", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013728", "func_800136D0", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "mlAbsF", "sqrtf", "func_800EFD24", "func_800EEF94", "func_800EE97C"]
+stubs = [
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-500.0, 500.0], special = [0.0] }] },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "ExpressionBlock*" },
+  { callee = "_suexpression_entrypoint_10", args = ["ptr", "ptr", "ptr"] },
+  { callee = "_suexpression_entrypoint_12", args = ["ptr", "f32", "f32"] },
+  { callee = "func_8010C908", args = ["ptr", "f32[3]"] },
+  { callee = "func_800DC0C0", args = [], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_800901CC", args = ["f32[3]", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool", per_call = 16 },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+  { callee = "func_80101F24", args = [], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_8008FFBC", args = [{ out = "f32[3]", range = [-50.0, 50.0], special = [0.0] }] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "_subaddieskeleton_entrypoint_0", args = ["ptr", "i32", { out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }], returns = "i32", value = 1 },
+  { callee = "_fxtwinkle_entrypoint_0", args = ["f32[3]"] },
+  { callee = "_subaddieaudioloop_entrypoint_4", args = ["ptr", "f32[3]", "i32", "ptr"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
+  { callee = "func_800C4244", args = ["i32", "f32", "i32", "f32[3]", "f32", "f32"] },
+  { callee = "func_800C3EB8", args = ["i32"] },
+  { callee = "func_800FC74C", args = ["i32"] },
+  { callee = "func_800FCCD4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FCA90", args = ["i32"] },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_800DA7A8", args = ["i32", "i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_6", args = ["i32", "i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+  { callee = "_subaddieaudioquick_entrypoint_3", args = ["ptr", "f32[3]", "ptr", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+]
+notes = "The update: the states' animations, sounds and turns and the dance (random draws)."
+
+[[function]]
+original = "func_808002E0_chjinjo"
+rust = "update"
+b10 = "The dance drifts the Jinjo by products of the time step with the player's velocity and the distance to the player; where a product or the sum of a position with it is below the smallest normal float the console flushes it to 0 and the host keeps it, so the Jinjo's place and the sound's place differ in a subnormal bit."
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+]
+allow = ["func_800D8FF8", "func_8010D254", "func_800F1E6C", "func_800F1DCC", "func_800EF334", "func_800EF04C", "func_800EF3DC", "func_800EF214", "func_80800EE4_chjinjo", "func_80800F14_chjinjo", "func_80800F80_chjinjo", "func_8080102C_chjinjo", "chjinjo_entrypoint_1", "func_800D0CC8", "subaddiefade_entrypoint_0", "subaddiefade_entrypoint_1", "func_80102FE8", "func_800EE7F8", "func_800EFB24", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013728", "func_800136D0", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "mlAbsF", "sqrtf", "func_800EFD24", "func_800EEF94", "func_800EE97C"]
+stubs = [
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-500.0, 500.0], special = [0.0] }] },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "ExpressionBlock*" },
+  { callee = "_suexpression_entrypoint_10", args = ["ptr", "ptr", "ptr"] },
+  { callee = "_suexpression_entrypoint_12", args = ["ptr", "f32", "f32"] },
+  { callee = "func_8010C908", args = ["ptr", "f32[3]"] },
+  { callee = "func_800DC0C0", args = [], returns = "f32", value = 0.01 },
+  { callee = "func_800901CC", args = ["f32[3]", "f32"], returns = "i32", value = 1, per_call = 4 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool", per_call = 16 },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+  { callee = "func_80101F24", args = [], returns = "f32", value = 0.5 },
+  { callee = "func_8008FFBC", args = [{ out = "f32[3]", range = [-50.0, 50.0], special = [0.0] }] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "_subaddieskeleton_entrypoint_0", args = ["ptr", "i32", { out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }], returns = "i32", value = 1 },
+  { callee = "_fxtwinkle_entrypoint_0", args = ["f32[3]"] },
+  { callee = "_subaddieaudioloop_entrypoint_4", args = ["ptr", "f32[3]", "i32", "ptr"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
+  { callee = "func_800C4244", args = ["i32", "f32", "i32", "f32[3]", "f32", "f32"] },
+  { callee = "func_800C3EB8", args = ["i32"] },
+  { callee = "func_800FC74C", args = ["i32"] },
+  { callee = "func_800FCCD4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FCA90", args = ["i32"] },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_800DA7A8", args = ["i32", "i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_6", args = ["i32", "i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+  { callee = "_subaddieaudioquick_entrypoint_3", args = ["ptr", "f32[3]", "ptr", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+]
+notes = "The update: the states' animations, sounds and turns and the dance (a draw below the chance of the idle Jinjo, the player in sight)."
+
+[[function]]
+original = "func_808002E0_chjinjo"
+rust = "update"
+b10 = "The dance drifts the Jinjo by products of the time step with the player's velocity and the distance to the player; where a product or the sum of a position with it is below the smallest normal float the console flushes it to 0 and the host keeps it, so the Jinjo's place and the sound's place differ in a subnormal bit."
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+]
+allow = ["func_800D8FF8", "func_8010D254", "func_800F1E6C", "func_800F1DCC", "func_800EF334", "func_800EF04C", "func_800EF3DC", "func_800EF214", "func_80800EE4_chjinjo", "func_80800F14_chjinjo", "func_80800F80_chjinjo", "func_8080102C_chjinjo", "chjinjo_entrypoint_1", "func_800D0CC8", "subaddiefade_entrypoint_0", "subaddiefade_entrypoint_1", "func_80102FE8", "func_800EE7F8", "func_800EFB24", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013728", "func_800136D0", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "mlAbsF", "sqrtf", "func_800EFD24", "func_800EEF94", "func_800EE97C"]
+stubs = [
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-500.0, 500.0], special = [0.0] }] },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "ExpressionBlock*" },
+  { callee = "_suexpression_entrypoint_10", args = ["ptr", "ptr", "ptr"] },
+  { callee = "_suexpression_entrypoint_12", args = ["ptr", "f32", "f32"] },
+  { callee = "func_8010C908", args = ["ptr", "f32[3]"] },
+  { callee = "func_800DC0C0", args = [], returns = "f32", value = 0.01 },
+  { callee = "func_800901CC", args = ["f32[3]", "f32"], returns = "i32", value = 0, per_call = 4 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool", per_call = 16 },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+  { callee = "func_80101F24", args = [], returns = "f32", value = 0.05 },
+  { callee = "func_8008FFBC", args = [{ out = "f32[3]", range = [-50.0, 50.0], special = [0.0] }] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "_subaddieskeleton_entrypoint_0", args = ["ptr", "i32", { out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }], returns = "i32", value = 1 },
+  { callee = "_fxtwinkle_entrypoint_0", args = ["f32[3]"] },
+  { callee = "_subaddieaudioloop_entrypoint_4", args = ["ptr", "f32[3]", "i32", "ptr"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
+  { callee = "func_800C4244", args = ["i32", "f32", "i32", "f32[3]", "f32", "f32"] },
+  { callee = "func_800C3EB8", args = ["i32"] },
+  { callee = "func_800FC74C", args = ["i32"] },
+  { callee = "func_800FCCD4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FCA90", args = ["i32"] },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_800DA7A8", args = ["i32", "i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_6", args = ["i32", "i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+  { callee = "_subaddieaudioquick_entrypoint_3", args = ["ptr", "f32[3]", "ptr", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+]
+notes = "The update: the states' animations, sounds and turns and the dance (a draw below the chance, the player out of sight, the dance below its first tenth)."
+
+[[function]]
+original = "func_808002E0_chjinjo"
+rust = "update"
+b10 = "The dance drifts the Jinjo by products of the time step with the player's velocity and the distance to the player; where a product or the sum of a position with it is below the smallest normal float the console flushes it to 0 and the host keeps it, so the Jinjo's place and the sound's place differ in a subnormal bit."
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+]
+allow = ["func_800D8FF8", "func_8010D254", "func_800F1E6C", "func_800F1DCC", "func_800EF334", "func_800EF04C", "func_800EF3DC", "func_800EF214", "func_80800EE4_chjinjo", "func_80800F14_chjinjo", "func_80800F80_chjinjo", "func_8080102C_chjinjo", "chjinjo_entrypoint_1", "func_800D0CC8", "subaddiefade_entrypoint_0", "subaddiefade_entrypoint_1", "func_80102FE8", "func_800EE7F8", "func_800EFB24", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013728", "func_800136D0", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "mlAbsF", "sqrtf", "func_800EFD24", "func_800EEF94", "func_800EE97C"]
+stubs = [
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-500.0, 500.0], special = [0.0] }] },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "ExpressionBlock*" },
+  { callee = "_suexpression_entrypoint_10", args = ["ptr", "ptr", "ptr"] },
+  { callee = "_suexpression_entrypoint_12", args = ["ptr", "f32", "f32"] },
+  { callee = "func_8010C908", args = ["ptr", "f32[3]"] },
+  { callee = "func_800DC0C0", args = [], returns = "f32", value = 0.2 },
+  { callee = "func_800901CC", args = ["f32[3]", "f32"], returns = "i32", value = 0, per_call = 4 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = 1, per_call = 16 },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+  { callee = "func_80101F24", args = [], returns = "f32", value = 0.85 },
+  { callee = "func_8008FFBC", args = [{ out = "f32[3]", range = [-50.0, 50.0], special = [0.0] }] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "_subaddieskeleton_entrypoint_0", args = ["ptr", "i32", { out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }], returns = "i32", value = 1 },
+  { callee = "_fxtwinkle_entrypoint_0", args = ["f32[3]"] },
+  { callee = "_subaddieaudioloop_entrypoint_4", args = ["ptr", "f32[3]", "i32", "ptr"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
+  { callee = "func_800C4244", args = ["i32", "f32", "i32", "f32[3]", "f32", "f32"] },
+  { callee = "func_800C3EB8", args = ["i32"] },
+  { callee = "func_800FC74C", args = ["i32"] },
+  { callee = "func_800FCCD4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FCA90", args = ["i32"] },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_800DA7A8", args = ["i32", "i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_6", args = ["i32", "i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+  { callee = "_subaddieaudioquick_entrypoint_3", args = ["ptr", "f32[3]", "ptr", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+]
+notes = "The update: the states' animations, sounds and turns and the dance (every mark passed, the dance late)."
+
+[[function]]
+original = "func_808002E0_chjinjo"
+rust = "update"
+b10 = "The dance drifts the Jinjo by products of the time step with the player's velocity and the distance to the player; where a product or the sum of a position with it is below the smallest normal float the console flushes it to 0 and the host keeps it, so the Jinjo's place and the sound's place differ in a subnormal bit."
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+]
+allow = ["func_800D8FF8", "func_8010D254", "func_800F1E6C", "func_800F1DCC", "func_800EF334", "func_800EF04C", "func_800EF3DC", "func_800EF214", "func_80800EE4_chjinjo", "func_80800F14_chjinjo", "func_80800F80_chjinjo", "func_8080102C_chjinjo", "chjinjo_entrypoint_1", "func_800D0CC8", "subaddiefade_entrypoint_0", "subaddiefade_entrypoint_1", "func_80102FE8", "func_800EE7F8", "func_800EFB24", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013728", "func_800136D0", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "mlAbsF", "sqrtf", "func_800EFD24", "func_800EEF94", "func_800EE97C"]
+stubs = [
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-500.0, 500.0], special = [0.0] }] },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "ExpressionBlock*" },
+  { callee = "_suexpression_entrypoint_10", args = ["ptr", "ptr", "ptr"] },
+  { callee = "_suexpression_entrypoint_12", args = ["ptr", "f32", "f32"] },
+  { callee = "func_8010C908", args = ["ptr", "f32[3]"] },
+  { callee = "func_800DC0C0", args = [], returns = "f32", value = 0.2 },
+  { callee = "func_800901CC", args = ["f32[3]", "f32"], returns = "i32", value = 0, per_call = 4 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = 0, per_call = 16 },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+  { callee = "func_80101F24", args = [], returns = "f32", value = 0.95 },
+  { callee = "func_8008FFBC", args = [{ out = "f32[3]", range = [-50.0, 50.0], special = [0.0] }] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "_subaddieskeleton_entrypoint_0", args = ["ptr", "i32", { out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }], returns = "i32", value = 1 },
+  { callee = "_fxtwinkle_entrypoint_0", args = ["f32[3]"] },
+  { callee = "_subaddieaudioloop_entrypoint_4", args = ["ptr", "f32[3]", "i32", "ptr"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
+  { callee = "func_800C4244", args = ["i32", "f32", "i32", "f32[3]", "f32", "f32"] },
+  { callee = "func_800C3EB8", args = ["i32"] },
+  { callee = "func_800FC74C", args = ["i32"] },
+  { callee = "func_800FCCD4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FCA90", args = ["i32"] },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_800DA7A8", args = ["i32", "i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_6", args = ["i32", "i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+  { callee = "_subaddieaudioquick_entrypoint_3", args = ["ptr", "f32[3]", "ptr", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+]
+notes = "The update: the states' animations, sounds and turns and the dance (no mark passed, the dance's end of fade)."
+
+[[function]]
+original = "func_808002E0_chjinjo"
+rust = "update"
+b10 = "The dance drifts the Jinjo by products of the time step with the player's velocity and the distance to the player; where a product or the sum of a position with it is below the smallest normal float the console flushes it to 0 and the host keeps it, so the Jinjo's place and the sound's place differ in a subnormal bit."
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+]
+allow = ["func_800D8FF8", "func_8010D254", "func_800F1E6C", "func_800F1DCC", "func_800EF334", "func_800EF04C", "func_800EF3DC", "func_800EF214", "func_80800EE4_chjinjo", "func_80800F14_chjinjo", "func_80800F80_chjinjo", "func_8080102C_chjinjo", "chjinjo_entrypoint_1", "func_800D0CC8", "subaddiefade_entrypoint_0", "subaddiefade_entrypoint_1", "func_80102FE8", "func_800EE7F8", "func_800EFB24", "func_800F1EA4", "func_80013B70", "func_80013ABC", "func_80013AAC", "func_80013728", "func_800136D0", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800137F4", "func_80013818", "func_800138BC", "func_8001395C", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "mlAbsF", "sqrtf", "func_800EFD24", "func_800EEF94", "func_800EE97C"]
+stubs = [
+  { callee = "func_800E3980", args = [{ out = "f32[3]", range = [-500.0, 500.0], special = [0.0] }] },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = "ExpressionBlock*" },
+  { callee = "_suexpression_entrypoint_10", args = ["ptr", "ptr", "ptr"] },
+  { callee = "_suexpression_entrypoint_12", args = ["ptr", "f32", "f32"] },
+  { callee = "func_8010C908", args = ["ptr", "f32[3]"] },
+  { callee = "func_800DC0C0", args = [], returns = "f32", value = 0.2 },
+  { callee = "func_800901CC", args = ["f32[3]", "f32"], returns = "i32", value = 0, per_call = 4 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = 0, per_call = 16 },
+  { callee = "func_800FC63C", args = ["i32", "i32"] },
+  { callee = "func_80101F24", args = [], returns = "f32", value = 0.15 },
+  { callee = "func_8008FFBC", args = [{ out = "f32[3]", range = [-50.0, 50.0], special = [0.0] }] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "_subaddieskeleton_entrypoint_0", args = ["ptr", "i32", { out = "f32[3]", range = [-200.0, 200.0], special = [0.0] }], returns = "i32", value = 1 },
+  { callee = "_fxtwinkle_entrypoint_0", args = ["f32[3]"] },
+  { callee = "_subaddieaudioloop_entrypoint_4", args = ["ptr", "f32[3]", "i32", "ptr"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
+  { callee = "func_800C4244", args = ["i32", "f32", "i32", "f32[3]", "f32", "f32"] },
+  { callee = "func_800C3EB8", args = ["i32"] },
+  { callee = "func_800FC74C", args = ["i32"] },
+  { callee = "func_800FCCD4", args = ["i32"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "func_800FCAE0", args = ["i32", "i32", "i32"] },
+  { callee = "func_800FCA90", args = ["i32"] },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_800DA7A8", args = ["i32", "i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_6", args = ["i32", "i32"] },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+  { callee = "_subaddieaudioquick_entrypoint_3", args = ["ptr", "f32[3]", "ptr", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+]
+notes = "The update: the states' animations, sounds and turns and the dance (no mark passed, the dance's drift)."
+
+[[function]]
+original = "chjinjo_entrypoint_4"
+rust = "start_family_cutscene"
+inputs = [
+  { name = "a", type = "i32", special = [0] },
+  { name = "b", type = "i32", special = [0] },
+  { name = "c", type = "i32", special = [0] },
+]
+allow = []
+stubs = [
+  { callee = "_glcutDll_entrypoint_6", args = ["i32", "i32"] },
+]
+notes = "The close hook of the first Jinjo's dialog starts the family cutscene in the village."
+
+[[function]]
+original = "func_80800C10_chjinjo"
+rust = "on_message"
+traps = "float_to_int"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+  { name = "message", type = "i32", range = [0.0, 60.0], special = [41, 42, 19, 20, 126, 149, 0, 1, -1, 63, 61] },
+  { name = "data", type = "i32", special = [0, 1, 2, 24, 30, 511, 513, -1, 16777217] },
+]
+allow = ["func_800D0CC8", "chjinjo_entrypoint_0", "func_808000DC_chjinjo", "chjinjo_entrypoint_2", "func_80801098_chjinjo", "func_80800FC4_chjinjo", "func_8080102C_chjinjo", "chjinjo_entrypoint_1"]
+stubs = [
+  { callee = "_suexpression_entrypoint_7", args = ["ptr", "i32", "i32"] },
+  { callee = "_suexpression_entrypoint_20", args = ["ptr"], returns = "ptr", object = "ExpressionBlock*" },
+  { callee = "_suexpression_entrypoint_12", args = ["ptr", "f32", "f32"] },
+  { callee = "_suexpression_entrypoint_8", args = ["ptr", "i32"] },
+  { callee = "func_8010A6B0", args = ["ptr", "i32"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddieDll_entrypoint_4", args = ["ptr", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "func_800C05B8", args = ["i32", "u32", "ptr", "ptr", "ptr", "ptr", "i32"], returns = "i32", value = 0 },
+  { callee = "func_800D0BD4", args = ["i32", "i32"] },
+  { callee = "func_800D1338", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D129C", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D24E8", args = ["i32", "i32", "i32"], returns = "i32", value = 0 },
+  { callee = "func_80108A30", args = ["i32", "f32[3]", "f32", "i32"] },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"], returns = "i32", value = 0 },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 331 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA7A8", args = ["i32", "i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_6", args = ["i32", "i32"] },
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+  { callee = "func_800DA7A8", args = ["i32", "i32", "i32"] },
+]
+notes = "The messages: the resources, the number and the sparkles, the village Jinjo's appearance and the activation; a touch is the spec's next entry."
+
+[[function]]
+original = "func_80800C10_chjinjo"
+rust = "on_message"
+traps = "float_to_int"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+  { name = "message", type = "i32", range = [0.0, 60.0], special = [41, 42, 19, 20, 126, 149, 0, 1, -1, 63, 61] },
+  { name = "data", type = "i32", special = [0, 1, 2, 24, 30, 511, 513, -1, 16777217] },
+]
+allow = ["func_800D0CC8", "chjinjo_entrypoint_0", "func_808000DC_chjinjo", "chjinjo_entrypoint_2", "func_80801098_chjinjo", "func_80800FC4_chjinjo", "func_8080102C_chjinjo", "chjinjo_entrypoint_1"]
+stubs = [
+  { callee = "_suexpression_entrypoint_7", args = ["ptr", "i32", "i32"] },
+  { callee = "_suexpression_entrypoint_20", args = ["ptr"], returns = "ptr", object = "ExpressionBlock*" },
+  { callee = "_suexpression_entrypoint_12", args = ["ptr", "f32", "f32"] },
+  { callee = "_suexpression_entrypoint_8", args = ["ptr", "i32"] },
+  { callee = "func_8010A6B0", args = ["ptr", "i32"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddieDll_entrypoint_4", args = ["ptr", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "func_800C05B8", args = ["i32", "u32", "ptr", "ptr", "ptr", "ptr", "i32"], returns = "i32", value = 0 },
+  { callee = "func_800D0BD4", args = ["i32", "i32"] },
+  { callee = "func_800D1338", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D129C", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D24E8", args = ["i32", "i32", "i32"], returns = "i32", value = 0 },
+  { callee = "func_80108A30", args = ["i32", "f32[3]", "f32", "i32"] },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"], returns = "i32", value = 0 },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 322 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA7A8", args = ["i32", "i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_6", args = ["i32", "i32"] },
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+  { callee = "func_800DA7A8", args = ["i32", "i32", "i32"] },
+]
+notes = "The messages: the resources, the number and the sparkles, the village Jinjo's appearance and the activation; a touch is the spec's next entry."
+
+[[function]]
+original = "func_80800C10_chjinjo"
+rust = "on_message"
+traps = "float_to_int"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+  { name = "message", type = "i32", range = [62.0, 62.0], special = [62] },
+  { name = "data", type = "Marker*" },
+]
+allow = ["func_800D0CC8", "chjinjo_entrypoint_0", "func_808000DC_chjinjo", "chjinjo_entrypoint_2", "func_80801098_chjinjo", "func_80800FC4_chjinjo", "func_8080102C_chjinjo", "chjinjo_entrypoint_1"]
+stubs = [
+  { callee = "_suexpression_entrypoint_7", args = ["ptr", "i32", "i32"] },
+  { callee = "_suexpression_entrypoint_20", args = ["ptr"], returns = "ptr", object = "ExpressionBlock*" },
+  { callee = "_suexpression_entrypoint_12", args = ["ptr", "f32", "f32"] },
+  { callee = "_suexpression_entrypoint_8", args = ["ptr", "i32"] },
+  { callee = "func_8010A6B0", args = ["ptr", "i32"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddieDll_entrypoint_4", args = ["ptr", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "func_800C05B8", args = ["i32", "u32", "ptr", "ptr", "ptr", "ptr", "i32"], returns = "i32", value = 0 },
+  { callee = "func_800D0BD4", args = ["i32", "i32"] },
+  { callee = "func_800D1338", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D129C", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D24E8", args = ["i32", "i32", "i32"], returns = "i32", value = 0 },
+  { callee = "func_80108A30", args = ["i32", "f32[3]", "f32", "i32"] },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"], returns = "i32", value = 0 },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = 331 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA7A8", args = ["i32", "i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "_glcutDll_entrypoint_6", args = ["i32", "i32"] },
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+  { callee = "func_800DA7A8", args = ["i32", "i32", "i32"] },
+]
+notes = "A touch: the sound, the jump, the first Jinjo's dialog, the registry's mark, the family's counter and the award."
+
+[[function]]
+original = "func_80800EE4_chjinjo"
+rust = "turn_sound"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+]
+allow = []
+stubs = [
+  { callee = "_subaddieaudioquick_entrypoint_3", args = ["ptr", "f32[3]", "ptr", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The turn's sound."
+
+[[function]]
+original = "func_80800F14_chjinjo"
+rust = "idle_sound"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+]
+allow = []
+stubs = [
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool", per_call = 16 },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+]
+notes = "The look around's sound."
+
+[[function]]
+original = "func_80800F80_chjinjo"
+rust = "wave_sound"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+]
+allow = []
+stubs = [
+  { callee = "_subaddieaudioquick_entrypoint_3", args = ["ptr", "f32[3]", "ptr", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+notes = "The wave's sound (the village Jinjo has none)."
+
+[[function]]
+original = "func_80800FC4_chjinjo"
+rust = "family_dialog"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+]
+allow = ["func_800D0CC8", "func_808000DC_chjinjo", "chjinjo_entrypoint_0"]
+stubs = [
+  { callee = "func_800C05B8", args = ["i32", "u32", "ptr", "ptr", "ptr", "ptr", "i32"], returns = "i32", value = 0 },
+]
+notes = "The family's dialog."
+
+[[function]]
+original = "func_8080102C_chjinjo"
+rust = "award_if_pending"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+  { name = "silent", type = "i32", range = [0.0, 1.0], special = [0, 1] },
+]
+allow = ["func_800D0CC8", "chjinjo_entrypoint_1"]
+stubs = [
+  { callee = "func_800D0C78", args = ["i32", "i32", "i32"] },
+]
+notes = "The award that waits is given."
+
+[[function]]
+original = "func_80801098_chjinjo"
+rust = "after_collect"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Jinjo*" },
+  { name = "player", type = "i32", range = [0.0, 3.0], special = [0, 1, 2, 3] },
+]
+allow = ["func_800D0CC8", "func_808000DC_chjinjo", "chjinjo_entrypoint_0", "func_80800FC4_chjinjo"]
+stubs = [
+  { callee = "func_800D1338", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D129C", args = ["u32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800D035C", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA7A8", args = ["i32", "i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_800C05B8", args = ["i32", "u32", "ptr", "ptr", "ptr", "ptr", "i32"], returns = "i32", value = 0 },
+]
+notes = "After a collect: the first Jinjo's family is kept, a complete family starts its return."
+
+[[function]]
+original = "chjinjo_entrypoint_5"
+rust = "jinjo_entry"
+returns = "ptr"
+inputs = [
+]
+allow = []
+stubs = [
+]
+notes = "The descriptor getter of the Jinjo."
+
+[[function]]
+original = "chjinjo_entrypoint_6"
+rust = "village_jinjo_entry"
+returns = "ptr"
+inputs = [
+]
+allow = []
+stubs = [
+]
+notes = "The descriptor getter of the village Jinjo."

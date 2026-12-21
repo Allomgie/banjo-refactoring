@@ -13,19 +13,24 @@ pub mod dummy_jiggy;
 pub mod empty_honeycomb;
 pub mod invisibility_pot;
 pub mod jiggy;
+pub mod jinjo;
 pub mod pickups;
 
 /// What the collectibles' kinds reach, all kinds together: the union of the kinds' bundles (T27).
 /// `bt_game`'s world satisfies it; an adapter implements the traits of one kind's bundle.
 pub trait CollectiblesKindsWorld:
-    pickups::PickupsServices + empty_honeycomb::EmptyHoneycombServices + jiggy::shared::JiggyServices
+    pickups::PickupsServices
+    + empty_honeycomb::EmptyHoneycombServices
+    + jiggy::shared::JiggyServices
+    + jinjo::shared::JinjoServices
 {
 }
 
 impl<
     W: pickups::PickupsServices
         + empty_honeycomb::EmptyHoneycombServices
-        + jiggy::shared::JiggyServices,
+        + jiggy::shared::JiggyServices
+        + jinjo::shared::JinjoServices,
 > CollectiblesKindsWorld for W
 {
 }
@@ -65,5 +70,11 @@ pub fn collectible_kinds<W: CollectiblesKindsWorld>() -> Vec<(ActorId, KindEntry
     ));
     kinds.push((jiggy::bits::JIGGY_BITS_PIECE, jiggy::bits::piece_entry()));
     kinds.push((dummy_jiggy::DUMMY_JIGGY, dummy_jiggy::dummy_entry()));
+    kinds.push((jinjo::JINJO, jinjo::jinjo_entry()));
+    kinds.push((jinjo::VILLAGE_JINJO, jinjo::village_jinjo_entry()));
+    kinds.push((
+        jinjo::family_cutscene::FAMILY_CUTSCENE,
+        jinjo::family_cutscene::family_cutscene_entry(),
+    ));
     kinds
 }

@@ -168,6 +168,190 @@ mod jiggy_services {
     }
 }
 
+mod jinjo_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::collectibles::jiggy::shared::JiggyServices;
+    use bt_game_content::collectibles::jinjo::shared::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kind::ActorId;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::world::SoundScriptRef;
+    use bt_game_core::collectibles::CollectibleRef;
+    use bt_game_core::subsystems::camera::pod::PodFlags;
+    use bt_game_core::subsystems::dialog::DialogHook;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_game_core::subsystems::ui::HudItem;
+    use bt_game_core::world::manager::MapId;
+    impl bt_game_content::collectibles::jinjo::shared::JinjoServices for crate::world::World {
+        fn jinjo_family(&mut self, jinjo: u32) -> u32 {
+            not_ported!("func 800D0CC8", "content_collectibles")
+        }
+        fn jinjos_total(&mut self, family: u32) -> i32 {
+            not_ported!("func 800D129C", "content_collectibles")
+        }
+        fn jinjos_found(&mut self, family: u32) -> i32 {
+            not_ported!("func 800D1338", "content_collectibles")
+        }
+        fn collect_jiggy(&mut self, jiggy: CollectibleRef, silent: bool) {
+            not_ported!("func 800D0C78", "content_collectibles")
+        }
+        fn current_map(&mut self) -> MapId {
+            not_ported!("func 800EA05C", "content_collectibles")
+        }
+        fn progress_counter(&mut self, first: GameFlag, bits: i32) -> i32 {
+            not_ported!("func 800DA564", "content_collectibles")
+        }
+        fn set_progress_counter(&mut self, first: GameFlag, value: i32, bits: i32) {
+            not_ported!("func 800DA7A8", "content_collectibles")
+        }
+        fn start_dialog_without_choice(
+            &mut self,
+            dialog: i32,
+            options: u32,
+            camera_target: Option<&Vec3>,
+            owner: Option<MarkerId>,
+            on_close: Option<DialogHook<Self>>,
+            on_page: Option<DialogHook<Self>>,
+            argument: i16,
+        ) -> i32 {
+            not_ported!("func 800C05B8", "content_collectibles")
+        }
+        fn set_hud_counter(&mut self, item: HudItem, value: i32, extra: i32) -> bool {
+            not_ported!("func 800D24E8", "content_collectibles")
+        }
+        fn defer_spawn(
+            &mut self,
+            actor_id: ActorId,
+            position: &Vec3,
+            yaw: f32,
+            placement_value: u32,
+        ) {
+            not_ported!("func 80108A30", "content_collectibles")
+        }
+        fn set_model(&mut self, actor: ActorIndex, model: u16, animation: u16) -> u16 {
+            not_ported!("func 80103140", "content_collectibles")
+        }
+        fn acquire_expression(
+            &mut self,
+            actor: ActorIndex,
+            slot: usize,
+            model: i16,
+            yaw_limit: f32,
+            pitch_limit: f32,
+        ) {
+            not_ported!(
+                "_suexpression_entrypoint_12,_suexpression_entrypoint_20,_suexpression_entrypoint_7",
+                "content_collectibles"
+            )
+        }
+        fn set_expression_limits(&mut self, actor: ActorIndex, yaw_limit: f32, pitch_limit: f32) {
+            not_ported!(
+                "_suexpression_entrypoint_12,func 80100094",
+                "content_collectibles"
+            )
+        }
+        fn release_expression(&mut self, actor: ActorIndex, slot: usize) {
+            not_ported!("_suexpression_entrypoint_8", "content_collectibles")
+        }
+        fn reset_activity_radius(&mut self, actor: ActorIndex, everywhere: bool) {
+            not_ported!("_subaddieDll_entrypoint_4", "content_collectibles")
+        }
+        fn update_expression(&mut self, actor: ActorIndex, target: Option<&Vec3>) {
+            not_ported!("_suexpression_entrypoint_10", "content_collectibles")
+        }
+        fn push_players_out_of_actor_scaled(&mut self, actor: ActorIndex, centre: &Vec3) {
+            not_ported!("func 8010C908", "content_collectibles")
+        }
+        fn main_player_faces_away_from(&mut self, target: &Vec3, tolerance: f32) -> bool {
+            not_ported!("func 800901CC", "content_collectibles")
+        }
+        fn main_player_velocity(&mut self) -> Vec3 {
+            not_ported!("func 8008FFBC", "content_collectibles")
+        }
+        fn play_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80102424", "content_collectibles")
+        }
+        fn animation_passed(&mut self, actor: ActorIndex, time: f32) -> bool {
+            not_ported!("func 80101E14", "content_collectibles")
+        }
+        fn play_one_shot_at(
+            &mut self,
+            actor: ActorIndex,
+            position: Option<&Vec3>,
+            sound: SoundScriptRef,
+            time: f32,
+        ) -> bool {
+            not_ported!("_subaddieaudioquick_entrypoint_3", "content_collectibles")
+        }
+        fn bone_position(&mut self, actor: ActorIndex, bone: i32) -> Option<Vec3> {
+            not_ported!("_subaddieskeleton_entrypoint_0", "content_collectibles")
+        }
+        fn update_loop_sound(
+            &mut self,
+            actor: ActorIndex,
+            position: &Vec3,
+            enable: bool,
+            sound: SoundScriptRef,
+        ) -> bool {
+            not_ported!("_subaddieaudioloop_entrypoint_4", "content_collectibles")
+        }
+        fn stop_loop_sound(&mut self, actor: ActorIndex) {
+            not_ported!("_subaddieaudioloop_entrypoint_2", "content_collectibles")
+        }
+        fn play_positional_sound(
+            &mut self,
+            sound: i32,
+            pitch: f32,
+            volume: i32,
+            position: &Vec3,
+            near_distance: f32,
+            far_distance: f32,
+        ) {
+            not_ported!("func 800C4244", "content_collectibles")
+        }
+        fn play_default_unaffected(&mut self, sound: i32) {
+            not_ported!("func 800C3EB8", "content_collectibles")
+        }
+        fn stop_track(&mut self, track: i32) {
+            not_ported!("func 800FC74C", "content_collectibles")
+        }
+        fn set_theme_phase(&mut self, phase: u32) {
+            not_ported!("func 800FDC28", "content_collectibles")
+        }
+        fn end_cutscene(&mut self) {
+            not_ported!("_glcutDll_entrypoint_17", "content_collectibles")
+        }
+        fn cutscene_runs(&mut self, cutscene: i32) -> bool {
+            not_ported!("_glcutDll_entrypoint_19", "content_collectibles")
+        }
+        fn start_cutscene_keeping_music(
+            &mut self,
+            cutscene_map: MapId,
+            return_map: Option<MapId>,
+            cutscene: Option<i32>,
+        ) {
+            not_ported!("_glcutDll_entrypoint_24", "content_collectibles")
+        }
+        fn cutscene_return_map(&mut self) -> MapId {
+            not_ported!("_glcutDll_entrypoint_9", "content_collectibles")
+        }
+        fn main_enter_pod_with_node_camera(
+            &mut self,
+            track: Option<MarkerId>,
+            target: Option<MarkerId>,
+            node: i32,
+            flags: PodFlags,
+        ) -> bool {
+            not_ported!("_capod_entrypoint_13", "content_collectibles")
+        }
+        fn set_map_part(&mut self, part: i32, value: i32) {
+            not_ported!("func 800BF744", "content_collectibles")
+        }
+    }
+}
+
 mod pickups_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
