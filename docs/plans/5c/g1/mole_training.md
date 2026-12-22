@@ -1,10 +1,12 @@
-# Plan: `actors::npc::mole::training` (from `overlays/ch/mole/_training.c`; decomp `dd255b2`)
+# Plan: `actors::npc::mole::training` (from `ch/mole/_training.c`; decomp `dd255b2`)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5c-1 (2026-12-22):** the handler's door is main's `OptionMenuServices::mole_training_option_event` (was 5c-6's `MinigameWorld`), the menu through `OptionMenuServices::option_menu(at)`; §2.1 the main item of every call.
+
 Unit U4 of group 5c-1. Conventions, flag views, messages and demand:
 `jamjars.md` §0. Library: Jamjars' lesson (U1); option menu: 4d L4
-(`option_menu.md`); the handler's door: 5c-6's `MinigameWorld` (P2-166).
+(`option_menu.md`); the handler's door: main's `OptionMenuServices::mole_training_option_event` (P2-166 named 5c-6's `MinigameWorld`; plan check 2026-12-22).
 
 ## 1. Summary
 
@@ -19,7 +21,7 @@ Shape: one K2 module; the state number as `AnimationIndex` constants
 (Q-5-9 (a)); `target_yaw` holds the category or the chosen move index as
 a float number (U1 §0.1); the option menu in data block 0 through L4's
 free functions and `OptionMenu` methods; the handler as a free function
-that the world's `MinigameWorld::mole_training_option_event` calls
+that the world's `OptionMenuServices::mole_training_option_event` calls
 (P2-166); the move rows and the category choices as ROM in
 `MoleTrainingData` (K6); the option texts are code literals (constants).
 
@@ -39,6 +41,41 @@ that the world's `MinigameWorld::mole_training_option_event` calls
 | C-T10 | `func_80800C28`, `func_80800C3C` | w state; target_yaw | store 13; target_yaw := yaw (float → int → float), store 1 | as C-T9 | – | – | – | – | – |
 | C-T11 | `func_80800C70` (first update) | w target_yaw | target_yaw := yaw (float → int → float); `jamjars::set_up(actor, true)` | as C-T9 | – | – | yaw 0..7 (the category) | – | – |
 | C-T12 | `chmole_training_entrypoint_1` (descriptor) | – | – | – | update, draw, on remove, first update, constructor; no message hook | – | – | `ActorInfo<W>` (K2) | – |
+
+
+### 2.1 Main items of the calls (plan check 5c-1, 2026-12-22)
+
+Every callee outside the group, with the item main holds for it (checkout
+`29b3c97`). Reach by rule 19a (5-0 §3.5, amendment 2026-12-20): **direct**
+where the item's bound fits inside `ActorWorld` (or it is a pure function
+or a method of a block reached through `ActorWorld`); otherwise a
+**services** method of the unit's narrow `<Family>Services` trait, with the
+name and signature given: an existing world trait's where main has one,
+else the port item's name and signature without the world parameter. The
+host's impl calls the item. Where §2's rows above name a callee
+differently, this table wins.
+
+| Original | Main item | Bound | Reach |
+|---|---|---|---|
+| `func_80100094` | `bt_game_core::actors::framework::array::Actor::local_data` | method of `Actor` | direct (through `ActorWorld`) |
+| `func_80106790` | `bt_game_core::actors::framework::array::ActorArray::of_marker` | method of `ActorArray` | direct (through `ActorWorld`) |
+| `func_8008FD70` | `BySlotWorld::main_player_transformation_mask` | BySlotWorld (world trait) | services: `PlayerWorld::main_player_transformation_mask(&mut self) -> TransformationMask` |
+| `func_80101FDC` | `bt_game_core::actors::framework::animation::playback::start_animation` | `AnimationWorld + EngineWorld` | services: `start_animation` (the port item's name) |
+| `func_800DA298` | `bt_game_core::subsystems::progress::GameFlags::get` | method of `GameFlags` | services: `ProgressWorld::progress_flag(&mut self, flag: GameFlag) -> bool` |
+| `func_800DA3B8` | `bt_game_core::subsystems::progress::GameFlags::store` | method of `GameFlags` | services: `ProgressWorld::store_progress_flag(&mut self, flag: GameFlag, value: i32)` |
+| `func_800C6E38` | `bt_game_core::subsystems::progress::Progress::ability_learned` | method of `Progress` | services: `ProgressWorld::ability_learned(&mut self, ability: AbilityId) -> bool` |
+| `_gcnewoption_entrypoint_10` | `bt_game_core::subsystems::ui::option_menu::OptionMenu::set_mode` | method of `OptionMenu` | through services `option_menu(&mut self, at: OptionMenuAt) -> &mut OptionMenu` (`OptionMenuServices`'s name), then the method on the menu |
+| `_gcnewoption_entrypoint_9` | `bt_game_core::subsystems::ui::option_menu::OptionMenu::set_option_count` | method of `OptionMenu` | through services `option_menu(&mut self, at: OptionMenuAt) -> &mut OptionMenu` (`OptionMenuServices`'s name), then the method on the menu |
+| `_gcnewoption_entrypoint_31` | `bt_game_core::subsystems::ui::option_menu::OptionMenu::set_option_portrait` | method of `OptionMenu` | through services `option_menu(&mut self, at: OptionMenuAt) -> &mut OptionMenu` (`OptionMenuServices`'s name), then the method on the menu |
+| `_gcnewoption_entrypoint_12` | `bt_game_core::subsystems::ui::option_menu::OptionMenu::set_option_text` | method of `OptionMenu` | through services `option_menu(&mut self, at: OptionMenuAt) -> &mut OptionMenu` (`OptionMenuServices`'s name), then the method on the menu |
+| `_gcnewoption_entrypoint_14` | `bt_game_core::subsystems::ui::option_menu::OptionMenu::set_title_cycle` | method of `OptionMenu` | through services `option_menu(&mut self, at: OptionMenuAt) -> &mut OptionMenu` (`OptionMenuServices`'s name), then the method on the menu |
+| `_gcnewoption_entrypoint_8` | `bt_game_core::subsystems::ui::option_menu::OptionMenu::set_visible_count` | method of `OptionMenu` | through services `option_menu(&mut self, at: OptionMenuAt) -> &mut OptionMenu` (`OptionMenuServices`'s name), then the method on the menu |
+| `_gcnewoption_entrypoint_11` | `bt_game_core::subsystems::ui::option_menu::OptionMenu::start` | method of `OptionMenu` | through services `option_menu(&mut self, at: OptionMenuAt) -> &mut OptionMenu` (`OptionMenuServices`'s name), then the method on the menu |
+| `_gcnewoption_entrypoint_4` | `bt_game_core::subsystems::ui::option_menu::create_option_menu` | `OptionMenuBounds` | services: `UiWorld::create_option_menu( &mut self, owner: crate::actors::framework::array::ActorIndex, block: i16, argument: i32, hook: Option<crate::subsystems::ui::option_menu::OptionMenuHook<Self>>, strings: i32, )` |
+| `_gcnewoption_entrypoint_6` | `bt_game_core::subsystems::ui::option_menu::destroy_option_menu` | `OptionMenuBounds` | services: `UiWorld::destroy_option_menu( &mut self, owner: crate::actors::framework::array::ActorIndex, block: i16, )` |
+| `_gcnewoption_entrypoint_1` | `bt_game_core::subsystems::ui::option_menu::draw_option_menu` | `OptionMenuBounds + ZoomboxDrawWorld` | services: `UiWorld::draw_option_menu( &mut self, menu: &mut crate::subsystems::ui::option_menu::OptionMenu, gfx: &mut bt_render::gfx::display_list::DisplayList, )` |
+| `_gcnewoption_entrypoint_32` | `bt_game_core::subsystems::ui::option_menu::set_title_portrait` | `OptionMenuBounds` | services: `UiWorld::set_title_portrait( &mut self, menu: &mut crate::subsystems::ui::option_menu::OptionMenu, portrait: i16, )` |
+| `_gcnewoption_entrypoint_0` | `bt_game_core::subsystems::ui::option_menu::update_option_menu` | `OptionMenuBounds` | services: `UiWorld::update_option_menu(&mut self, menu: &mut crate::subsystems::ui::option_menu::OptionMenu)` |
 
 ## 3. State
 
@@ -64,7 +101,7 @@ Static: `MoleTrainingData` (ROM). Flags 0x53 and 0x578 (progress).
 | F-T2 | `func_80800088` | `training::update` (hook) | ported | C-T3 | fixed |
 | F-T3 | `func_80800270`, `func_808003D4` | private `greet`, `walk_in` | ported | C-T4, C-T5 | preferred |
 | F-T4 | `func_808004D0` | private `set_option_texts(world, at, category)` | ported | C-T6 | preferred |
-| F-T5 | `chmole_training_entrypoint_0` | `training::option_event(world, at, context, index, event)` (the body of `MinigameWorld::mole_training_option_event`) | ported | C-T7 | fixed |
+| F-T5 | `chmole_training_entrypoint_0` | `training::option_event(world, at, context, index, event)` (the body of `OptionMenuServices::mole_training_option_event`) | ported | C-T7 | fixed |
 | F-T6 | `func_808008E4`, `func_80800988`, `func_80800A48` | private `set_portraits`, `open_menu(world, actor, visible, count)`, `menu_due` | ported | C-T8 | preferred |
 | F-T7 | `func_80800BA8`, `func_80800C28`, `func_80800C3C` | private `practice_over`, `start_leaving`, `reset_category` | ported | C-T9, C-T10 | preferred |
 | F-T8 | `func_80800C70` | `training::first_update` (hook) | ported | C-T11 | fixed |
@@ -76,7 +113,7 @@ C-T10, C-T11): one private `category_from_yaw` (same statements).
 ## 6. The cut
 
 One module `mole::training` beside `spots` and `hill`. The impl of
-`MinigameWorld::mole_training_option_event` is the game world's (bt_game,
+`OptionMenuServices::mole_training_option_event` is the game world's (bt_game,
 R-up), one line calling F-T5; this plan declares F-T5 only.
 
 ## 7. Idioms
@@ -87,7 +124,7 @@ R-up), one line calling F-T5; this plan declares F-T5 only.
 - Each category switch is a `match` on `TrainingCategory` with the C's
   arms; the option texts and counts are code literals (constants), the
   choices ROM rows.
-- The menu: `create_option_menu`, then `option_menu_mut(world, at)` for
+- The menu: `create_option_menu`, then `OptionMenuServices::option_menu(at)` for
   the methods (L4 F2), never held across a call into the world.
 
 ## 8. Names

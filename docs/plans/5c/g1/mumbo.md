@@ -1,6 +1,8 @@
-# Plan: `actors::npc::mumbo` (from `overlays/ch/newmumbo.c`; decomp `dd255b2`)
+# Plan: `actors::npc::mumbo` (from `ch/newmumbo.c`; decomp `dd255b2`)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5c-1 (2026-12-22):** flags over main's `draw_mode`, `blink_state`, `blink_step`; 0x9F3 is main's `CAST_CUE`; `spell_bag::spawn_spell_bag_effect`; `PAID_GLOWBO` imported from `collectibles::glowbo`; interrupts as private constants; §2.1 the main item of every call. Missing on main: `territory_bit_22`, `GameFlag::FLAG_0` (D-W5-82; record PC_5c-1 §5).
 
 Unit U5 of group 5c-1. Conventions, flag views, messages and demand:
 `jamjars.md` §0 (the dialog shot: §0.4, the mumbo row).
@@ -30,7 +32,7 @@ function (C-U14); data block 0 as `MumboBlock`, the local block as
 | C-U1 | `func_80800000` (frame) | r/w block `shot_phase` | phase 0: `main_enter_pod(own marker, owner 0xA, 0)`; ≤ 1: `main_set_pod_camera_kind(1)`, phase := 2, `aim_at(own marker)`, `place_at_player`; always: `main_set_dialog_shot(shot, variant)` | none | the phases fall through (as F-S2's shape, §0.4) | – | – | – | – |
 | C-U2 | `func_8080009C` (end shot) | r/w `shot_phase` | = F-S1 (merged, §0.4) | none | – | – | – | – | – |
 | C-U3 | `func_808000DC` (say) | w behaviour 30 | `start_dialog(own marker, dialog, options, position, 0x10)` | none | – | – | – | – | – |
-| C-U4 | `func_8080011C` (paid flag) | – | `progress_flag(0x9C5)`, `current_map` | none | `NO_PAID_FLAG` for none: the module's alias of `progress::FLAG_0` (P1-06, Q-5c1-17) | – | – | `GameFlag` | – |
+| C-U4 | `func_8080011C` (paid flag) | – | `progress_flag(0x9C5)`, `current_map` | none | `NO_PAID_FLAG` for none: the module's alias of `GameFlag::FLAG_0` (D-W5-82) (P1-06, Q-5c1-17) | – | – | `GameFlag` | – |
 | C-U5 | `func_80800210` | – | drone walk: reset, byte 04, byte 05, on arrival (4a's notice hook, own marker), `walk_to(rest walk point, 200)` | none | **[D]** the pace travels as the float's bits in an integer register (no prototype): the same value | – | – | – | – |
 | C-U6 | `func_80800264` (set state) | r/w state; behaviour 3..0; presentation 13..12, 11..9; ids 8..0; territory 22; block parts, `away`; position | leaving 6: draw mode 1. Only with flag 0x9C6: `play_animation`, then entry by state: 1, 10, 11, 18, 19 parts; 2..4 C-U5; 5 C-U8(has_transformation_in(1)), C-U1(2, 1); 6 the glow fields; 7 `replace_progress_flag(0x7D)` → say 0x11D6 / 0x11E4, look limits (60, 0); 8 `item_count(0x48) > 0` → say 0x11D7 / 0x11DA; 14 C-U2, `main_player_send_interrupt(0x8D)`, `main_player_send_interrupt_at(0x3C, position)`, `away`, `replace_progress_flag(0x429)` → C-U1(5, 1) + say 0x11E6; 18 position := ROM point; 10, 11 C-U2 | none | – | – | **[D]** one caller passes a third argument (K&R) | – | – |
 | C-U7 | `func_808004E8` (message) | r state | 0x32 by state 2, 3, 4 (paid: C-U8, C-U1, say 0x11DB; not: C-U1, C-U8, state 7); 0x2E → C-U14(high half, low half); 0x52: `set_shot_scaled(row, scale)`, state < 14: `set_shot_position(row)`; 0x57: `dialog_camera_takes` → C-U1(low, high); 0x1F: standard pre-draw, parts 5 and 4 | none | answers 1 / 0 | – | – | – | – |
@@ -39,18 +41,106 @@ function (C-U14); data block 0 as `MumboBlock`, the local block as
 | C-U10 | `func_80800878`, `func_80800898` | position, yaw, pitch | C-U6(14); ease towards the ROM rest point by a quarter per axis when different; yaw and pitch × 0.25 when non-zero | none | – | – | – | – | – |
 | C-U11 | `func_8080092C` (update) | local `dialog_hold`; block; partner; state; position, rotation | the hold (1.5 while a dialog runs, else − frame delta); unpaid and run out: `add_items(0x48, 0)` (shows the count); player is Mumbo (0xD): `is_locked(banjo)` → `set_lock_target(banjo, sense position)`; not `away`: `main_player_push_out_of_cylinder(position, scaled 150, −75, 100)`; `update_expression`; states 19, 11 (by form mask: talk face to face 750/90), 1, 2, 5, 6, 7, 8 (C-U12), 13, 17, 18, 14 (`noticeable_player_within_cylinder`), 15 (`is_point_in_box`, `main_player_stable`, interrupt 0x3D), 16 (yaw and pitch from the main player), 9, 10; sound cues | the yaw to `i32` for the talk test (O9) | – | – | – | – | the unused copied table (a local), state 10's unused position |
 | C-U12 | C-U11 state 8 (`data[3]` steps) | block `glowbo_step`, `hand_point`; partner | unpaid only: 1 release, input frozen, 2; 2 drawn and `offers_item(position, 750, 0x29F, own marker)` and held 0x29F and ready: partner := held item's marker, `hand_over_to(hand_point)`, 3; 3 `glowbo::release_to_host(world, glowbo, hand_point)` (5a-5, P2-17, Q-5c1-16), C-U8(true), input free, 4; 4 state 13, 0 | none | – | – | – | – | – |
-| C-U13 | C-U11 states 13, 17 | – | 13 at 0.7: sound, `jujubag::effect` (`_chjujubagfx_entrypoint_2`); at 0.999: `start_track_if_free(0x10)`, state 17, C-U1(2, 1), `set_progress_flag(paid)`, `add_items(0x48, −1)`; 17: `set_progress_flag(0x9F3)` at 0.05, stopped → 18, cues | none | – | – | – | – | – |
+| C-U13 | C-U11 states 13, 17 | – | 13 at 0.7: sound, `spell_bag::spawn_spell_bag_effect` (`_chjujubagfx_entrypoint_2`); at 0.999: `start_track_if_free(0x10)`, state 17, C-U1(2, 1), `set_progress_flag(paid)`, `add_items(0x48, −1)`; 17: `set_progress_flag(0x9F3)` at 0.05, stopped → 18, cues | none | – | – | – | – | – |
 | C-U14 | `func_808014FC` (dialog ended) | w behaviour 30 := 0; local `left_at` | by dialog 0x11D7, 0x11D8, 0x11D9/0x11DA (left_at := position, C-U8 release, state 10), 0x11DB (by state 3/4 and the answer), 0x11EA, 0x11E6/0x11EB (C-U2) | none | – | – | – | – | – |
 | C-U15 | `chnewmumbo_entrypoint_0` | r block `hand_point` | – | none | **[D]** `s32` without a return | – | – | `hand_point(world, mumbo) -> Vec3` | the return register |
-| C-U16 | `func_8080172C`, `func_80801760` (on remove, first update) | position, scale, rotation x; block `away` | `release_expression(1)`; position := rest point, scale 0.5, `acquire_expression(1, 0x10)`; Mumbo player → `away`, 15; else paid or `in_cutscene` → ROM point, 19; flag 0x7D → 10; else 1 | none | – | – | – | – | – |
+| C-U16 | `func_8080172C`, `func_80801760` (on remove, first update) | position, scale, rotation x; block `away` | `release_expression(1)`; position := rest point, scale 0.5, `acquire_expression(1, 0x10)`; Mumbo player → `away`, 15; else paid or `ending_cutscene_runs` → ROM point, 19; flag 0x7D → 10; else 1 | none | – | – | – | – | – |
 | C-U17 | `chnewmumbo_entrypoint_1` | – | – | – | the descriptor | – | – | `ActorInfo<W>` | – |
+
+
+### 2.1 Main items of the calls (plan check 5c-1, 2026-12-22)
+
+Every callee outside the group, with the item main holds for it (checkout
+`29b3c97`). Reach by rule 19a (5-0 §3.5, amendment 2026-12-20): **direct**
+where the item's bound fits inside `ActorWorld` (or it is a pure function
+or a method of a block reached through `ActorWorld`); otherwise a
+**services** method of the unit's narrow `<Family>Services` trait, with the
+name and signature given: an existing world trait's where main has one,
+else the port item's name and signature without the world parameter. The
+host's impl calls the item. Where §2's rows above name a callee
+differently, this table wins.
+
+| Original | Main item | Bound | Reach |
+|---|---|---|---|
+| `func_800EFED0` | `bt_core::math::geometry::is_point_in_box` | no world | direct |
+| `func_80013728` | `bt_core::math::trig::normalize_degrees_signed` | no world | direct |
+| `func_800EE7F8` | `bt_core::math::vec3::copy` | no world | direct |
+| `func_80100094` | `bt_game_core::actors::framework::array::Actor::local_data` | method of `Actor` | direct (through `ActorWorld`) |
+| `func_80106790` | `bt_game_core::actors::framework::array::ActorArray::of_marker` | method of `ActorArray` | direct (through `ActorWorld`) |
+| `_suexpression_entrypoint_7` | `bt_game_core::actors::framework::expression::Actor::acquire_expression` | method of `Actor` | direct (through `ActorWorld`) |
+| `_suexpression_entrypoint_8` | `bt_game_core::actors::framework::expression::Actor::release_expression` | method of `Actor` | direct (through `ActorWorld`) |
+| `func_8010C9FC` | `bt_game_core::actors::framework::player_sense::PlayerSense::noticeable_player_within_cylinder` | method of `PlayerSense` | direct (through `ActorWorld`) |
+| `func_8010D254` | `bt_game_core::actors::framework::player_sense::PlayerSense::position` | method of `PlayerSense` | direct (through `ActorWorld`) |
+| `func_8010D278` | `bt_game_core::actors::framework::player_sense::PlayerSense::transformation` | method of `PlayerSense` | direct (through `ActorWorld`) |
+| `func_8008FD70` | `BySlotWorld::main_player_transformation_mask` | BySlotWorld (world trait) | services: `PlayerWorld::main_player_transformation_mask(&mut self) -> TransformationMask` |
+| `func_801015D0` | `DrawWorld::standard_pre_draw` | DrawWorld (world trait) | services: `standard_pre_draw` (the port item's name) |
+| `func_800FC6B0` | `bt_audio::music::tracks::Music::start_track_if_free` | method of `Music` | services: `MusicWorld::start_track_if_free(&mut self, track: i32)` |
+| `func_800DC298` | `bt_core::math::rng::Rng::chance` | method of `Rng` | services: `chance` (the port item's name) |
+| `func_800D8FF8` | `bt_core::time::FrameTime::delta` | method of `FrameTime` | services: `DialogCameraWorld::frame_delta(&mut self) -> f32`; `EngineWorld::frame_time(&self) -> &FrameTime` |
+| `func_80101E4C` | `bt_game_core::actors::framework::animation::playback::first_passed` | `AnimationWorld` | services: `first_passed` (the port item's name) |
+| `func_80101E14` | `bt_game_core::actors::framework::animation::playback::has_passed` | `AnimationWorld` | services: `has_passed` (the port item's name) |
+| `func_80101DDC` | `bt_game_core::actors::framework::animation::playback::is_stopped` | `AnimationWorld` | services: `is_stopped` (the port item's name) |
+| `func_80102424` | `bt_game_core::actors::framework::animation::playback::play_animation` | `AnimationWorld + EngineWorld` | services: `play_animation` (the port item's name) |
+| `_suexpression_entrypoint_12` | `bt_game_core::actors::framework::expression::ExpressionBlock::set_look_limits` | method of `ExpressionBlock` | services: `set_look_limits` (the port item's name) |
+| `_suexpression_entrypoint_10` | `bt_game_core::actors::framework::expression::update_expression` | `ActorWorld + ExpressionWorld + ModelWorld + EngineWorld + DialogWorld + PlayerWorld` | services: `update_expression` (the port item's name) |
+| `_subaddieaudioquick_entrypoint_2` | `bt_game_core::actors::framework::kit::audio::play_one_shot` | `ActorWorld + SoundWorld` | services: `play_one_shot` (the port item's name) |
+| `_subaddiedialog_entrypoint_3` | `bt_game_core::actors::framework::kit::talk::can_talk_face_to_face` | `ActorWorld + PlayerWorld + PartyWorld` | services: `can_talk_face_to_face` (the port item's name) |
+| `_subaddiedialog_entrypoint_11` | `bt_game_core::actors::framework::kit::talk::start_dialog` | `DialogWorld` | services: `start_dialog` (the port item's name) |
+| `_subaddiedialog_entrypoint_6` | `bt_game_core::actors::framework::kit::talk::talk_button_face_to_face` | `ActorWorld + PlayerWorld + PartyWorld + EngineWorld` | services: `talk_button_face_to_face` (the port item's name) |
+| `func_80101808` | `bt_game_core::actors::framework::model_draw::draw_with_hook` | `DrawWorld` | services: `draw_with_hook` (the port item's name) |
+| `func_80090768` | `bt_game_core::actors::player::api::main_player::hand_over_to` | `PlayersState` | services: `PlayerWorld::hand_over_to(&mut self, position: &Vec3)` |
+| `func_8008FDEC` | `bt_game_core::actors::player::api::main_player::held_item_marker` | `PlayersState` | services: `PlayerWorld::held_item_marker(&mut self) -> Option<MarkerId>` |
+| `func_8008FE14` | `bt_game_core::actors::player::api::main_player::held_item` | `PartyWorld + PlayersState + BySlotServices` | services: `PlayerWorld::held_item(&mut self) -> i32` |
+| `func_80090178` | `bt_game_core::actors::player::api::main_player::main_player_has_transformation_in` | `PlayersState` | services: `PlayerWorld::main_player_has_transformation_in(&mut self, transformations: TransformationMask) -> bool` |
+| `func_80090818` | `bt_game_core::actors::player::api::main_player::main_player_held_item_ready` | `PartyWorld + StateMachineWorld` | services: `PlayerWorld::held_item_ready(&mut self) -> bool` |
+| `func_8008FEF0` | `bt_game_core::actors::player::api::main_player::main_player_pitch` | `PlayersState` | services: `PlayerWorld::main_player_pitch(&mut self) -> f32` |
+| `func_8008FB10` | `bt_game_core::actors::player::api::main_player::main_player_push_out_of_cylinder` | `PartyWorld + PlayerWorld` | services: `PlayerWorld::main_player_push_out_of_cylinder( &mut self, centre: &Vec3, top: f32, bottom: f32, radius: f32, ) -> bool` |
+| `func_8008F8B0` | `bt_game_core::actors::player::api::main_player::main_player_reset_drone_walk` | `PartyWorld + BySlotWorld` | services: `PlayerWorld::main_player_reset_drone_walk(&mut self)` |
+| `func_80090590` | `bt_game_core::actors::player::api::main_player::main_player_send_interrupt_at` | `PartyWorld + StateMachineWorld` | services: `PlayerWorld::main_player_send_interrupt_at( &mut self, interrupt: InterruptId, position: &Vec3, ) -> InterruptReply` |
+| `func_800904C8` | `bt_game_core::actors::player::api::main_player::main_player_send_interrupt` | `PartyWorld + StateMachineWorld` | services: `PlayerWorld::main_player_send_interrupt(&mut self, interrupt: InterruptId) -> InterruptReply` |
+| `func_8008F8D8` | `bt_game_core::actors::player::api::main_player::main_player_set_drone_byte_04` | `PartyWorld + PlayerWorld` | services: `PlayerWorld::main_player_set_drone_byte_04(&mut self, value: u8)` |
+| `func_8008F938` | `bt_game_core::actors::player::api::main_player::main_player_set_drone_byte_05` | `PartyWorld + PlayerWorld` | services: `PlayerWorld::main_player_set_drone_byte_05(&mut self, value: u8)` |
+| `func_8008F904` | `bt_game_core::actors::player::api::main_player::main_player_set_drone_on_arrival` | `PartyWorld + PlayerWorld` | services: `PlayerWorld::main_player_set_drone_on_arrival(&mut self, hook: Option<ArrivalHook<Self>>, argument: i32)` |
+| `func_80090248` | `bt_game_core::actors::player::api::main_player::main_player_stable` | `PlayersState` | services: `PlayerWorld::main_player_stable(&mut self) -> bool` |
+| `func_8008F990` | `bt_game_core::actors::player::api::main_player::main_player_walk_to` | `PartyWorld + StateMachineWorld` | services: `PlayerWorld::main_player_walk_to(&mut self, target: &Vec3, pace: WalkPace)` |
+| `func_80090010` | `bt_game_core::actors::player::api::main_player::main_player_yaw` | `PlayersState` | services: `PlayerWorld::main_player_yaw(&mut self) -> f32` |
+| `func_800902E4` | `bt_game_core::actors::player::api::main_player::offers_item` | `PartyWorld + PlayersState + BySlotServices` | services: `PlayerWorld::offers_item(&mut self, position: &Vec3, radius: f32, item: i32, receiver: MarkerId) -> bool` |
+| `func_80090658` | `bt_game_core::actors::player::api::main_player::set_input_frozen` | `PartyWorld + PlayerWorld` | services: `PlayerWorld::set_input_frozen(&mut self, frozen: bool)` |
+| `func_800F6D24` | `bt_game_core::actors::player::input::conditions::Player::is_locked` | method of `Player` | services: `PlayerWorld::is_locked(&mut self, player: PlayerSlot) -> bool` |
+| `func_800F8300` | `bt_game_core::actors::player::lifecycle::Player::set_control_lock_at` | method of `Player` | services: `PlayerWorld::set_control_lock_at(&mut self, player: PlayerSlot, lock: ControlLock, target: Option<&Vec3>)` |
+| `func_800F82D4` | `bt_game_core::actors::player::lifecycle::Player::set_control_lock` | method of `Player` | services: `PlayerWorld::set_control_lock(&mut self, player: PlayerSlot, lock: ControlLock)` |
+| `func_800F54E4` | `bt_game_core::actors::player::party::roster::Players::main` | method of `Players` | services: `PartyWorld::main_player(&mut self) -> PlayerSlot` |
+| `_plsu_entrypoint_1` | `bt_game_core::actors::player::party::roster::Players::slot_of` | method of `Players` | services: `PartyWorld::slot_of_transformation(&mut self, transformation: TransformationId) -> PlayerSlot` |
+| `func_800F8804` | `bt_game_core::actors::player::state_machine::control_locks::ControlLocks::set_target` | method of `ControlLocks` | services: `set_target` (the port item's name) |
+| `func_800F7B9C` | `bt_game_core::actors::player::state_machine::send_interrupt` | `PlayersState + StateTableWorld` | services: `send_interrupt` (the port item's name) |
+| `func_800D1A04` | `bt_game_core::collectibles::inventory::Inventory::count` | method of `Inventory` | services: `CollectiblesWorld::item_count(&mut self, item: i32) -> i32` (5a `stop_n_swop`) |
+| `func_800D175C` | `bt_game_core::collectibles::inventory::add_items` | `InventoryServices` | services: `CollectiblesWorld::add_to_counter(&mut self, counter: i32, amount: i32)` |
+| `func_800D1824` | `bt_game_core::collectibles::inventory::add_items` | `InventoryServices` | services: `CollectiblesWorld::add_to_counter(&mut self, counter: i32, amount: i32)` with amount 0 |
+| `_capod_entrypoint_2` | `bt_game_core::subsystems::camera::pod::main_enter_pod` | `PodWorld` | services: `main_enter_pod` (the port item's name) |
+| `_capod_entrypoint_3` | `bt_game_core::subsystems::camera::pod::main_leave_pod` | `PodWorld` | services: `main_leave_pod` (the port item's name) |
+| `_capod_entrypoint_7` | `bt_game_core::subsystems::camera::pod::main_set_dialog_shot` | `PodWorld` | services: `main_set_dialog_shot` (the port item's name) |
+| `_capod_entrypoint_8` | `bt_game_core::subsystems::camera::pod::main_set_pod_camera_kind` | `PodWorld` | services: `main_set_pod_camera_kind` (the port item's name) |
+| `_glcutDll_entrypoint_20` | `bt_game_core::subsystems::cutscene::director::ending_cutscene_runs` | `DirectorBounds` | services: `CutsceneWorld::ending_cutscene_runs(&mut self) -> bool` |
+| `func_800C0638` | `bt_game_core::subsystems::dialog::Conversation::active` | method of `Conversation` | services: `DialogWorld::dialog_active(&mut self) -> bool` |
+| `_gcdialogcamera_entrypoint_0` | `bt_game_core::subsystems::dialog::camera::ShotCode::dialog_camera_takes` | method of `ShotCode` | services: `dialog_camera_takes` (the port item's name) |
+| `_gcdialogcamera_entrypoint_6` | `bt_game_core::subsystems::dialog::camera::aim_at` | `DialogCameraBounds` | services: `aim_at` (the port item's name) |
+| `_gcdialogcamera_entrypoint_8` | `bt_game_core::subsystems::dialog::camera::place_at_player` | `DialogCameraBounds` | services: `DialogWorld::place_dialog_camera_at_player(&mut self)` |
+| `_gcdialogcamera_entrypoint_4` | `bt_game_core::subsystems::dialog::camera::set_shot_position` | `DialogCameraBounds` | services: `set_shot_position` (the port item's name) |
+| `_gcdialogcamera_entrypoint_3` | `bt_game_core::subsystems::dialog::camera::set_shot_scaled` | `DialogCameraBounds` | services: `set_shot_scaled` (the port item's name) |
+| `_chjujubagfx_entrypoint_2` | `bt_game_core::subsystems::effects::mumbo_magic::spell_bag::spawn_spell_bag_effect` | `BagBounds` | services: `spawn_spell_bag_effect` (the port item's name) |
+| `func_800DA298` | `bt_game_core::subsystems::progress::GameFlags::get` | method of `GameFlags` | services: `ProgressWorld::progress_flag(&mut self, flag: GameFlag) -> bool` |
+| `func_800DA9E4` | `bt_game_core::subsystems::progress::GameFlags::replace` | method of `GameFlags` | services: `ProgressWorld::replace_progress_flag(&mut self, flag: GameFlag, on: bool) -> bool` |
+| `func_800DA544` | `bt_game_core::subsystems::progress::GameFlags::set` | method of `GameFlags` | services: `ProgressWorld::set_progress_flag(&mut self, flag: GameFlag)` |
+| `func_800EA05C` | `bt_game_core::world::manager::WorldManager::current_map` | method of `WorldManager` | services: `ManagerWorld::current_map(&mut self) -> MapId` |
+| `func_800DBEFC` | `bt_render::model::points::ModelPoints::get` | method of `ModelPoints` | services: `get` (the port item's name) |
+| `func_800DF744` | `bt_render::model::settings::DrawSettings::set_part_selector` | method of `DrawSettings` | services: `set_part_selector` (the port item's name) |
 
 ## 3. State
 
-State number; behaviour 30 (`talking`), 3..0 (`draw_mode` over 4a's
-`behaviour_bits_3_0`); presentation 13..12 `glow_command` over
-`presentation_bits_13_12`, 11..9 `glow_level` over
-`presentation_bits_11_9` (D2); ids 8..0 (`glow_count`, `kind_value`);
+State number; behaviour 30 (`talking`), 3..0 (`draw_mode`: main's `BehaviourFlags::draw_mode`/`set_draw_mode`);
+presentation 13..12 `glow_command` over main's `blink_state`, 11..9
+`glow_level` over main's `blink_step` (D2; plan check 2026-12-22, were
+`behaviour_bits_3_0`, `presentation_bits_13_12`, `presentation_bits_11_9`); ids 8..0 (`glow_count`, `kind_value`);
 territory 22 (over `territory_bit_22`); lifecycle 19 (`swap_locked`,
 over `kind_latch_2`) — the neutral accessors of 4a's flag table, the
 views private (P1-17, Q-5c1-2, Q-5c1-3); activity 12; `partner` (the paid Glowbo); position,
@@ -109,8 +199,8 @@ calls F-U11 (`hand_point`), owned by its own group.
 
 Dialogs `ASK_GLOWBO` (0x11D7), `GLOWBO_YES` (0x11D8), …, `SWAP_OFFER`
 (0x11DB); flags `PAID_ANYWHERE` (0x9C5), `ANIMATED` (0x9C6), `MET`
-(0x7D), `FIRST_SWAP` (0x429), `PAID_ONCE` (0x9F3); items `GLOWBOS` (0x48),
-`PAID_GLOWBO` (0x29F); interrupts 0x8D, 0x3C, 0x3D by 4c's names; the
+(0x7D), `FIRST_SWAP` (0x429), `CAST_CUE` (0x9F3: the spell bag's cue, main's name in `subsystems/effects/mumbo_magic/spell_bag.rs` and `actors/transformations/mumbo/states/cast_spell.rs`; plan check 2026-12-22, was `PAID_ONCE`); items `GLOWBOS` (0x48),
+`PAID_GLOWBO` (0x29F: main's `collectibles::glowbo::PAID_GLOWBO`, imported, no own constant; plan check 2026-12-22); interrupts 0x8D, 0x3C, 0x3D as private `InterruptId` constants of the module (main names none of them; precedent `warp_silo::HOLD_INTERRUPT`; plan check 2026-12-22, was "by 4c's names"); the
 transformation 0xD `MUMBO`; the form masks by 4c's constants.
 
 ## 9. Spec & adapter

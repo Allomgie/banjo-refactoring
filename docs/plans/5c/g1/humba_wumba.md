@@ -1,6 +1,8 @@
-# Plan: `actors::npc::humba_wumba` (from `overlays/ch/humba.c`; decomp `dd255b2`)
+# Plan: `actors::npc::humba_wumba` (from `ch/humba.c`; decomp `dd255b2`)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5c-1 (2026-12-22):** the paid Glowbo ids imported from `collectibles::glowbo`; the deferred reward through a private hook (D-W5-21); §2.1 the main item of every call. Missing on main: 0xA1 `WIGWAM_ENTERED`, the vertex list's `set_dirty` (record PC_5c-1 §5).
 
 Unit U6 of group 5c-1. Conventions, flag views, messages and demand:
 `jamjars.md` §0 (the dialog shot: §0.4, the humba row; Q-5c1-1).
@@ -45,6 +47,128 @@ rows (`HumbaData`, K6); the local block as `HumbaLocal` (R-local).
 | C-H14 | `func_80800450` (message) | state, partner | 0x49 `MAP_LOADED` → C-H13; 0xA1 (10 → 11, 15 → 16); 0x3D: `spawn_at_actor(0x29F, self)`, its target := pool centre, position := player sense position, released, partner := it, 6; 0x2E → C-H12; 0x2F answer 1 → locks 0 then 1; 0x52 `set_shot_scaled(row, scale)`; 0x57 = F-S5 (merged; its `frame` closure is C-H1's frame); 0x32 by state (17, 18, else interrupt 0x8D and 0x11BD / 0x11A4); 0x1F: standard pre-draw, `vertices_with(model_of(marker))` then `set_dirty(true)` on the vertex list (P2-25, Q-5c1-19), parts 3 and 5 off | none | 0x57: 2 / 1; others 1 / 0 | – | – | – | – |
 | C-H15 | C-H8 entry 5, C-H14 0x3D | the paid Glowbo's target and `released` | D10 (`release_to_host`, Q-5c1-16); 0x3D writes the target and `released` only | none | – | – | – | – | – |
 | C-H16 | `chhumba_entrypoint_0`, `func_80802234`, `chhumba_entrypoint_1` | scale | descriptors; the small kind's first update (2.0 on 0x122, else 1.0) | – | the descriptors (ROM) | – | – | `ActorInfo<W>` × 2 | – |
+
+
+### 2.1 Main items of the calls (plan check 5c-1, 2026-12-22)
+
+Every callee outside the group, with the item main holds for it (checkout
+`29b3c97`). Reach by rule 19a (5-0 §3.5, amendment 2026-12-20): **direct**
+where the item's bound fits inside `ActorWorld` (or it is a pure function
+or a method of a block reached through `ActorWorld`); otherwise a
+**services** method of the unit's narrow `<Family>Services` trait, with the
+name and signature given: an existing world trait's where main has one,
+else the port item's name and signature without the world parameter. The
+host's impl calls the item. Where §2's rows above name a callee
+differently, this table wins.
+
+| Original | Main item | Bound | Reach |
+|---|---|---|---|
+| `func_800F20BC` | `bt_core::math::angle::is_angle_within` | no world | direct |
+| `func_800F1DCC` | `bt_core::math::angle::signed_angle_difference` | no world | direct |
+| `func_800F1F38` | `bt_core::math::angle::turn_towards` | no world | direct |
+| `func_800F1EA4` | `bt_core::math::angle::yaw_of_xz_vector` | no world | direct |
+| `func_800F0064` | `bt_core::math::geometry::is_point_in_circle_xz` | no world | direct |
+| `func_800EE7F8` | `bt_core::math::vec3::copy` | no world | direct |
+| `func_800EF334` | `bt_core::math::vec3::scale_assign` | no world | direct |
+| `func_800EFA20` | `bt_core::math::vec3::scale_into` | no world | direct |
+| `func_800EFCD8` | `bt_core::math::vec3::set_xz_direction_keep_y` | no world | direct |
+| `func_800EEB9C` | `bt_core::math::vec3::set_xz_direction` | no world | direct |
+| `func_800EFA4C` | `bt_core::math::vec3::set` | no world | direct |
+| `_gspropctrl_entrypoint_11` | `bt_core::math::vec3::short_to_float` | no world | direct |
+| `func_800EFB24` | `bt_core::math::vec3::subtract` | no world | direct |
+| `func_80100094` | `bt_game_core::actors::framework::array::Actor::local_data` | method of `Actor` | direct (through `ActorWorld`) |
+| `func_80106790` | `bt_game_core::actors::framework::array::ActorArray::of_marker` | method of `ActorArray` | direct (through `ActorWorld`) |
+| `_suexpression_entrypoint_7` | `bt_game_core::actors::framework::expression::Actor::acquire_expression` | method of `Actor` | direct (through `ActorWorld`) |
+| `_suexpression_entrypoint_8` | `bt_game_core::actors::framework::expression::Actor::release_expression` | method of `Actor` | direct (through `ActorWorld`) |
+| `func_800FFAB0` | `bt_game_core::actors::framework::manager::Framework::mark_for_deletion` | method of `Framework` | direct (through `ActorWorld`) |
+| `func_8010C9FC` | `bt_game_core::actors::framework::player_sense::PlayerSense::noticeable_player_within_cylinder` | method of `PlayerSense` | direct (through `ActorWorld`) |
+| `func_8010D254` | `bt_game_core::actors::framework::player_sense::PlayerSense::position` | method of `PlayerSense` | direct (through `ActorWorld`) |
+| `func_801084B0` | `bt_game_core::actors::framework::spawn::spawn_at_actor` | `ActorWorld` | direct |
+| `func_80108474` | `bt_game_core::actors::framework::spawn::spawn_at_point` | `ActorWorld` | direct |
+| `func_8008FD70` | `BySlotWorld::main_player_transformation_mask` | BySlotWorld (world trait) | services: `PlayerWorld::main_player_transformation_mask(&mut self) -> TransformationMask` |
+| `func_801015D0` | `DrawWorld::standard_pre_draw` | DrawWorld (world trait) | services: `standard_pre_draw` (the port item's name) |
+| `func_800F7F50` | `PlayerWorld::offer_climb` | PlayerWorld (world trait) | services: `PlayerWorld::offer_climb( &mut self, player: PlayerSlot, bottom: &Vec3, top: &Vec3, radius: f32, first: i32, second: i32, )` |
+| `func_800FC660` | `bt_audio::music::tracks::Music::start_track_at` | method of `Music` | services: `MusicWorld::start_track(&mut self, track: i32)` |
+| `func_800FC6B0` | `bt_audio::music::tracks::Music::start_track_if_free` | method of `Music` | services: `MusicWorld::start_track_if_free(&mut self, track: i32)` |
+| `func_800DC178` | `bt_core::math::rng::Rng::next_float_in` | method of `Rng` | services: `next_float_in` (the port item's name) |
+| `func_800DC128` | `bt_core::math::rng::Rng::next_int_in` | method of `Rng` | services: `next_int_in` (the port item's name) |
+| `func_800DC0C0` | `bt_core::math::rng::Rng::next_unit` | method of `Rng` | services: `next_unit` (the port item's name) |
+| `func_800D8FF8` | `bt_core::time::FrameTime::delta` | method of `FrameTime` | services: `DialogCameraWorld::frame_delta(&mut self) -> f32`; `EngineWorld::frame_time(&self) -> &FrameTime` |
+| `_chglowbo_entrypoint_4` | `bt_game_content::collectibles::glowbo::spawn_reward_at_point` | `GlowboServices` | services: `spawn_reward_at_point` (the port item's name), queued through a private hook of the kind (D-W5-21; `spawn_reward_at_point` is not a `DeferredHook<W>`) |
+| `func_80101FDC` | `bt_game_core::actors::framework::animation::playback::start_animation` | `AnimationWorld + EngineWorld` | services: `start_animation` (the port item's name) |
+| `_chbaddiesetup_entrypoint_0` | `bt_game_core::actors::framework::deferred::DeferredCalls::push` | method of `DeferredCalls` | services: `defer_call(&mut self, hook: DeferredHook<Self>, words: &[u32])` (5a `crates`, `bill_drill_boulder`: `DeferredWorld::deferred_mut().push`) |
+| `_suexpression_entrypoint_12` | `bt_game_core::actors::framework::expression::ExpressionBlock::set_look_limits` | method of `ExpressionBlock` | services: `set_look_limits` (the port item's name) |
+| `_suexpression_entrypoint_10` | `bt_game_core::actors::framework::expression::update_expression` | `ActorWorld + ExpressionWorld + ModelWorld + EngineWorld + DialogWorld + PlayerWorld` | services: `update_expression` (the port item's name) |
+| `_subaddieaudioquick_entrypoint_2` | `bt_game_core::actors::framework::kit::audio::play_one_shot` | `ActorWorld + SoundWorld` | services: `play_one_shot` (the port item's name) |
+| `_subaddiedialog_entrypoint_11` | `bt_game_core::actors::framework::kit::talk::start_dialog` | `DialogWorld` | services: `start_dialog` (the port item's name) |
+| `_subaddiedialog_entrypoint_6` | `bt_game_core::actors::framework::kit::talk::talk_button_face_to_face` | `ActorWorld + PlayerWorld + PartyWorld + EngineWorld` | services: `talk_button_face_to_face` (the port item's name) |
+| `func_801039E4` | `bt_game_core::actors::framework::model::model_of` | `ResourceWorld` | services: `model_of` (the port item's name) |
+| `func_80108B04` | `bt_game_core::actors::framework::spawn::defer_message` | `DeferredWorld` | services: `defer_message` (the port item's name) |
+| `func_80103CB8` | `bt_game_core::actors::framework::vertices::vertices_with` | `ActorWorld + ModelWorld + ModelRenderWorld` | services: `vertices_with` (the port item's name) |
+| `func_800F5FE0` | `bt_game_core::actors::player::api::actions::cancel_talk` | `PlayersState` | services: `PlayerWorld::cancel_talk(&mut self, player: PlayerSlot) -> bool` |
+| `func_80090768` | `bt_game_core::actors::player::api::main_player::hand_over_to` | `PlayersState` | services: `PlayerWorld::hand_over_to(&mut self, position: &Vec3)` |
+| `func_8008FDEC` | `bt_game_core::actors::player::api::main_player::held_item_marker` | `PlayersState` | services: `PlayerWorld::held_item_marker(&mut self) -> Option<MarkerId>` |
+| `func_8008FE14` | `bt_game_core::actors::player::api::main_player::held_item` | `PartyWorld + PlayersState + BySlotServices` | services: `PlayerWorld::held_item(&mut self) -> i32` |
+| `func_80090270` | `bt_game_core::actors::player::api::main_player::main_player_busy` | `PartyWorld + PlayerWorld` | services: `PlayerWorld::main_player_busy(&mut self) -> bool` |
+| `func_8008FA60` | `bt_game_core::actors::player::api::main_player::main_player_can_talk_on_button` | `PartyWorld + PlayerWorld` | services: `PlayerWorld::main_player_can_talk_on_button( &mut self, transformations: TransformationMask, classes: u32, ) -> bool` |
+| `func_80090178` | `bt_game_core::actors::player::api::main_player::main_player_has_transformation_in` | `PlayersState` | services: `PlayerWorld::main_player_has_transformation_in(&mut self, transformations: TransformationMask) -> bool` |
+| `func_80090818` | `bt_game_core::actors::player::api::main_player::main_player_held_item_ready` | `PartyWorld + StateMachineWorld` | services: `PlayerWorld::held_item_ready(&mut self) -> bool` |
+| `func_800907C0` | `bt_game_core::actors::player::api::main_player::main_player_move_to` | `PartyWorld + PlayerWorld` | services: `PlayerWorld::main_player_move_to(&mut self, position: &Vec3)` |
+| `func_8008FB10` | `bt_game_core::actors::player::api::main_player::main_player_push_out_of_cylinder` | `PartyWorld + PlayerWorld` | services: `PlayerWorld::main_player_push_out_of_cylinder( &mut self, centre: &Vec3, top: f32, bottom: f32, radius: f32, ) -> bool` |
+| `func_8008F8B0` | `bt_game_core::actors::player::api::main_player::main_player_reset_drone_walk` | `PartyWorld + BySlotWorld` | services: `PlayerWorld::main_player_reset_drone_walk(&mut self)` |
+| `func_8008F964` | `bt_game_core::actors::player::api::main_player::main_player_retarget_walk` | `PartyWorld + StateMachineWorld` | services: `PlayerWorld::main_player_retarget_walk(&mut self, target: &Vec3)` |
+| `func_8008FF40` | `bt_game_core::actors::player::api::main_player::main_player_rotation` | `PlayersState` | services: `PlayerWorld::main_player_rotation(&mut self) -> Vec3` |
+| `func_800904F4` | `bt_game_core::actors::player::api::main_player::main_player_send_interrupt_from` | `PartyWorld + StateMachineWorld` | services: `PlayerWorld::main_player_send_interrupt_from( &mut self, interrupt: InterruptId, marker: Option<MarkerId>, ) -> InterruptReply` |
+| `func_800904C8` | `bt_game_core::actors::player::api::main_player::main_player_send_interrupt` | `PartyWorld + StateMachineWorld` | services: `PlayerWorld::main_player_send_interrupt(&mut self, interrupt: InterruptId) -> InterruptReply` |
+| `func_80090734` | `bt_game_core::actors::player::api::main_player::main_player_set_control_lock_at` | `PartyWorld + PlayerWorld` | services: `PlayerWorld::main_player_set_control_lock_at(&mut self, lock: ControlLock, target: Option<&Vec3>)` |
+| `func_8008F8D8` | `bt_game_core::actors::player::api::main_player::main_player_set_drone_byte_04` | `PartyWorld + PlayerWorld` | services: `PlayerWorld::main_player_set_drone_byte_04(&mut self, value: u8)` |
+| `func_8008F938` | `bt_game_core::actors::player::api::main_player::main_player_set_drone_byte_05` | `PartyWorld + PlayerWorld` | services: `PlayerWorld::main_player_set_drone_byte_05(&mut self, value: u8)` |
+| `func_8008F904` | `bt_game_core::actors::player::api::main_player::main_player_set_drone_on_arrival` | `PartyWorld + PlayerWorld` | services: `PlayerWorld::main_player_set_drone_on_arrival(&mut self, hook: Option<ArrivalHook<Self>>, argument: i32)` |
+| `func_800906DC` | `bt_game_core::actors::player::api::main_player::main_player_set_rotation` | `PartyWorld + PlayerWorld` | services: `PlayerWorld::main_player_set_rotation(&mut self, rotation: &Vec3)` |
+| `func_80090080` | `bt_game_core::actors::player::api::main_player::main_player_take_talk_button` | `PlayersState` | services: `PlayerWorld::main_player_take_talk_button(&mut self) -> bool` |
+| `func_800903D0` | `bt_game_core::actors::player::api::main_player::main_player_throw_default` | `PartyWorld + StateMachineWorld` | services: `PlayerWorld::main_player_throw_default(&mut self, point: &Vec3) -> bool` |
+| `func_800907EC` | `bt_game_core::actors::player::api::main_player::main_player_transform` | `PartyWorld + StateMachineWorld` | services: `PlayerWorld::main_player_transform(&mut self, transformation: TransformationId) -> bool` |
+| `func_8008FD48` | `bt_game_core::actors::player::api::main_player::main_player_transformation` | `PlayersState` | services: `PlayerWorld::main_player_transformation(&mut self) -> TransformationId` |
+| `func_8008F990` | `bt_game_core::actors::player::api::main_player::main_player_walk_to` | `PartyWorld + StateMachineWorld` | services: `PlayerWorld::main_player_walk_to(&mut self, target: &Vec3, pace: WalkPace)` |
+| `func_8008F9F8` | `bt_game_core::actors::player::api::main_player::main_player_walk_to` | `PartyWorld + StateMachineWorld` | services: `PlayerWorld::main_player_walk_to(&mut self, target: &Vec3, pace: WalkPace)` |
+| `func_800902E4` | `bt_game_core::actors::player::api::main_player::offers_item` | `PartyWorld + PlayersState + BySlotServices` | services: `PlayerWorld::offers_item(&mut self, position: &Vec3, radius: f32, item: i32, receiver: MarkerId) -> bool` |
+| `func_8008FE68` | `bt_game_core::actors::player::api::main_player::player_position` | `PlayersState` | services: `PlayerWorld::player_position(&mut self) -> Vec3` |
+| `func_80090658` | `bt_game_core::actors::player::api::main_player::set_input_frozen` | `PartyWorld + PlayerWorld` | services: `PlayerWorld::set_input_frozen(&mut self, frozen: bool)` |
+| `func_80090708` | `bt_game_core::actors::player::api::main_player::set_main_player_control_lock` | `PartyWorld + PlayerWorld` | services: `PlayerWorld::set_main_player_control_lock(&mut self, lock: ControlLock)` |
+| `func_800F71D4` | `bt_game_core::actors::player::input::conditions::Player::water_byte_1` | method of `Player` | services: `PlayerWorld::water_byte_of(&mut self, player: PlayerSlot) -> u8` |
+| `func_8009EA2C` | `bt_game_core::actors::player::lifecycle::handover::is_dragon_kazooie` | `ProgressWorld` | services: `is_dragon_kazooie` (the port item's name) |
+| `func_8009EAAC` | `bt_game_core::actors::player::lifecycle::handover::set_dragon_kazooie` | `ProgressWorld` | services: `set_dragon_kazooie` (the port item's name) |
+| `func_800F54E4` | `bt_game_core::actors::player::party::roster::Players::main` | method of `Players` | services: `PartyWorld::main_player(&mut self) -> PlayerSlot` |
+| `func_800D1A04` | `bt_game_core::collectibles::inventory::Inventory::count` | method of `Inventory` | services: `CollectiblesWorld::item_count(&mut self, item: i32) -> i32` (5a `stop_n_swop`) |
+| `func_800D175C` | `bt_game_core::collectibles::inventory::add_items` | `InventoryServices` | services: `CollectiblesWorld::add_to_counter(&mut self, counter: i32, amount: i32)` |
+| `func_800D1824` | `bt_game_core::collectibles::inventory::add_items` | `InventoryServices` | services: `CollectiblesWorld::add_to_counter(&mut self, counter: i32, amount: i32)` with amount 0 |
+| `_capod_entrypoint_2` | `bt_game_core::subsystems::camera::pod::main_enter_pod` | `PodWorld` | services: `main_enter_pod` (the port item's name) |
+| `_capod_entrypoint_3` | `bt_game_core::subsystems::camera::pod::main_leave_pod` | `PodWorld` | services: `main_leave_pod` (the port item's name) |
+| `_capod_entrypoint_7` | `bt_game_core::subsystems::camera::pod::main_set_dialog_shot` | `PodWorld` | services: `main_set_dialog_shot` (the port item's name) |
+| `_capod_entrypoint_12` | `bt_game_core::subsystems::camera::pod::main_set_dialog_side` | `PodWorld` | services: `main_set_dialog_side` (the port item's name) |
+| `_capod_entrypoint_8` | `bt_game_core::subsystems::camera::pod::main_set_pod_camera_kind` | `PodWorld` | services: `main_set_pod_camera_kind` (the port item's name) |
+| `_capod_entrypoint_20` | `bt_game_core::subsystems::camera::pod::main_start_fixed_camera` | `PodWorld` | services: `main_start_fixed_camera` (the port item's name) |
+| `_capod_entrypoint_6` | `bt_game_core::subsystems::camera::pod::main_start_node_camera` | `PodWorld` | services: `main_start_node_camera` (the port item's name) |
+| `_glcutDll_entrypoint_20` | `bt_game_core::subsystems::cutscene::director::ending_cutscene_runs` | `DirectorBounds` | services: `CutsceneWorld::ending_cutscene_runs(&mut self) -> bool` |
+| `func_800C0638` | `bt_game_core::subsystems::dialog::Conversation::active` | method of `Conversation` | services: `DialogWorld::dialog_active(&mut self) -> bool` |
+| `_gcdialogcamera_entrypoint_0` | `bt_game_core::subsystems::dialog::camera::ShotCode::dialog_camera_takes` | method of `ShotCode` | services: `dialog_camera_takes` (the port item's name) |
+| `_gcdialogcamera_entrypoint_6` | `bt_game_core::subsystems::dialog::camera::aim_at` | `DialogCameraBounds` | services: `aim_at` (the port item's name) |
+| `_gcdialogcamera_entrypoint_8` | `bt_game_core::subsystems::dialog::camera::place_at_player` | `DialogCameraBounds` | services: `DialogWorld::place_dialog_camera_at_player(&mut self)` |
+| `_gcdialogcamera_entrypoint_3` | `bt_game_core::subsystems::dialog::camera::set_shot_scaled` | `DialogCameraBounds` | services: `set_shot_scaled` (the port item's name) |
+| `func_800C0850` | `bt_game_core::subsystems::dialog::clear_dialog_choice` | `DialogState + DialogWorld` | services: `DialogWorld::clear_dialog_choice(&mut self)` |
+| `_fxsplash_entrypoint_1` | `bt_game_core::subsystems::effects::water::splash::spawn_double_splash` | `WaterBounds` | services: `spawn_double_splash` (the port item's name) |
+| `_fxsplash25d_entrypoint_0` | `bt_game_core::subsystems::effects::water::splash_25d::spawn_flat_splash` | `WaterBounds` | services: `spawn_flat_splash` (the port item's name) |
+| `func_800DA298` | `bt_game_core::subsystems::progress::GameFlags::get` | method of `GameFlags` | services: `ProgressWorld::progress_flag(&mut self, flag: GameFlag) -> bool` |
+| `func_800DA9E4` | `bt_game_core::subsystems::progress::GameFlags::replace` | method of `GameFlags` | services: `ProgressWorld::replace_progress_flag(&mut self, flag: GameFlag, on: bool) -> bool` |
+| `func_800DA544` | `bt_game_core::subsystems::progress::GameFlags::set` | method of `GameFlags` | services: `ProgressWorld::set_progress_flag(&mut self, flag: GameFlag)` |
+| `func_800EA05C` | `bt_game_core::world::manager::WorldManager::current_map` | method of `WorldManager` | services: `ManagerWorld::current_map(&mut self) -> MapId` |
+| `func_800BF744` | `bt_game_core::world::scene::map_layers::PartSelectors::set` | method of `PartSelectors` | services: `SceneWorld::set_map_part(&mut self, part: i32, value: i32)` |
+| `_gccubesearch_entrypoint_1` | `bt_game_core::world::spatial::prop_search::first_prop_with_id_near` | `SpatialState + ActorWorld` | services: `first_prop_with_id_near` (the port item's name) |
+| `func_80016B30` | `bt_input::controller::InputState::hold_frames` | method of `InputState` | services: `hold_frames` (the port item's name) |
+| `func_800DF744` | `bt_render::model::settings::DrawSettings::set_part_selector` | method of `DrawSettings` | services: `set_part_selector` (the port item's name) |
+| `func_800BA22C` | `bt_render::particles::emitter::Emitter::spawn` | method of `Emitter` | services: `spawn` (the port item's name) |
+| `func_800B53A4` | `bt_render::particles::manager::EmitterManager::add` | method of `EmitterManager` | services: `add` (the port item's name) |
+| `func_800BABB8` | `bt_render::particles::script::run_script` | no world | services: `run_script` (the port item's name) |
 
 ## 3. State
 
@@ -107,7 +231,8 @@ Dialogs by role (`GREETING`, `ASK_GLOWBO`, `ASK_MEGA_GLOWBO`, `NO_GLOWBO`,
 `PAID`, `STEP_IN`, `HINT`, …), flags (`SHOTS_ON` 0x9C7, `HOLD_ON` 0x9C8,
 `FIRST_HINT` 0xE2, `ISLE_MET` 0x55, `MET` 0x8F, `FIRST_TURN_BACK`
 0x1D1, `MUMBO_MET` 0x505, `PAID_BASE` 0xD5, `VISITED_BASE` 0x346), the
-actor ids 0x29F, 0x523, 0x381, the prop 0x226, the maps by
+actor ids 0x29F, 0x523 (main's `collectibles::glowbo::PAID_GLOWBO`,
+`PAID_MEGA_GLOWBO`, imported; plan check 2026-12-22), 0x381, the prop 0x226, the maps by
 `bt_game_core`'s map constants.
 
 ## 9. Spec & adapter
