@@ -1,6 +1,8 @@
-# Plan: `actors::bosses::hag1` — the engine and the drill (`hag1/engine.rs`; from `ch/digger/boss.c`, decomp `dd255b2`)
+# Plan: `actors::bosses::hag1` — the engine and the drill (from `ch/digger/boss.c`, decomp `dd255b2`; `hag1/engine.rs`)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-4 (2026-12-22):** the callees, messages, flag accessors, module paths and the group's services bounds are aligned with main (`main` at `3c78a01`) and with the checked 5b-1 plans; `hag1.md` §0.6 maps every callee of the six TUs to main's item. The record of every change, the items main lacks and the open questions is `claude-workspace/wave5/coord/plancheck/PC_5b-4.md`.
 
 Read `hag1.md` §0 first.
 
@@ -21,7 +23,7 @@ Two parts of the machine's block, run by the machine's update
 ## 2. Contract (ids C…)
 
 No stop, no wrap, no draw unless said. "The speed" is the machine's
-`Motion::speed`; remaps are 4a's `remap` (clamped), order as the C.
+`Motion::speed`; remaps are `bt_core::math::scalar::remap_clamped`, order as the C.
 
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|

@@ -1,6 +1,8 @@
-# Plan: `actors::bosses::hag1` — the quiz (`hag1/quiz.rs`; from `ch/digger/boss.c`, decomp `dd255b2`)
+# Plan: `actors::bosses::hag1` — the quiz (from `ch/digger/boss.c`, decomp `dd255b2`; `hag1/quiz.rs`)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-4 (2026-12-22):** the callees, messages, flag accessors, module paths and the group's services bounds are aligned with main (`main` at `3c78a01`) and with the checked 5b-1 plans; `hag1.md` §0.6 maps every callee of the six TUs to main's item. The record of every change, the items main lacks and the open questions is `claude-workspace/wave5/coord/plancheck/PC_5b-4.md`.
 
 Read `hag1.md` §0 first (the group's pattern, flags, demand, messages,
 questions).
@@ -13,7 +15,7 @@ the asking phase; `update` opens the option menu (4d L4, embedded in
 Grunty's block at +0x10C, P1-15), waits for the answer, plays the
 reaction and her reply line once, and reports the end to the script.
 The menu reports through `OPTION_EVENT` (`option_event`), and the timer
-slot `DIGGER_BOSS` (4b timers) marks a late answer wrong (`time_up`).
+slot 8 (`QUIZ_TIMER`, expiry `DIGGER_BOSS`; `hag1.md` §0.3 G6) marks a late answer wrong (`time_up`).
 
 ## 2. Contract (ids C…)
 
@@ -25,13 +27,13 @@ No stop, no wrap, no draw unless said.
 | C2 | `func_80802D00`; Grunty's update (quiz phases) | step, `menu_up`, `answered_right`, `reply_running`, `delay` | IDLE: –. OPEN_MENU: C6. ASKING: the menu's update. MARK_WRONG: the menu's update; `step_timer(delay)` ran out → the menu's "wrong" mark. ANSWERED: the menu's close, `menu_up` off, `set_target_classes(1)`; right and `say_once(3)` false → `speaker_camera`, `say` (reply to right), REPLYING, `reply_running`; wrong and `say_once(4)` false → the same with the other reply; else `play_animation(6)`, REACTING. REACTING: `is_stopped` → unlock the main player, `show_accessory(false)`, `play_animation(8)`, IDLE, **true**. REPLYING: reply over → `play_animation(6)`, REACTING | – | **every step 0 to 6 and one outside**; `say_once` is evaluated only after the `answered_right` test (the C's `&&`): kept |
 | C3 | `func_80802EF8`; Grunty's on-remove | – | – | – | **dropped**: empty (§5) |
 | C4 | `func_80802FEC`; Grunty's update, `dialog_ended` | step, group, question | step OPEN_MENU; C8; `set_control_lock(main, false)`; `set_control_lock_at(main, 2, her position)`; `set_phase(phase, 4)` | C8's | groups 0 to 2; [D] one caller passes a fourth argument (ignored) |
-| C5 | `func_80803078`; Grunty's `OPTION_EVENT` | step, `open`, `answered_right`, `delay`; the timer slot | event 0: C7. 2 and 3: C13, ANSWERED. 4: the chosen index (the menu's) against `right_index`, `open` off, `answered_right`, C13; right → the menu's "right" mark and the right jingle; wrong → "wrong" mark and the wrong jingle. 5: as 4 wrong without the compare. 9: the timer slot `DIGGER_BOSS`: its time and mode, the hook C12 (`fn(&mut W, MarkerId)`, P2-26) with her marker, its display on, started. 10: not `open` → MARK_WRONG, `delay` 0.4. Others: nothing | – | **events 0, 2, 3, 4 (right and wrong), 5, 9, 10 and one other** |
+| C5 | `func_80803078`; Grunty's `OPTION_EVENT` | step, `open`, `answered_right`, `delay`; the timer slot | event 0: C7. 2 and 3: C13, ANSWERED. 4: the chosen index (the menu's) against `right_index`, `open` off, `answered_right`, C13; right → the menu's "right" mark and the right jingle; wrong → "wrong" mark and the wrong jingle. 5: as 4 wrong without the compare. 9: the timer slot `QUIZ_TIMER`: its time and mode, `set_timer_expiry(QUIZ_TIMER, Some((DIGGER_BOSS, her marker)))` (C12 is the expiry's hook, P2-26), `show_timer` on, `start_timer`. 10: not `open` → MARK_WRONG, `delay` 0.4. Others: nothing | – | **events 0, 2, 3, 4 (right and wrong), 5, 9, 10 and one other** |
 | C6 | `func_80803224`; C2 | the menu, step, `menu_up`, `open` | the menu reset to its zero state, then 4d L4's set-up in the C's order (init with `message_option_owner`, the question's text and her marker; count, rows, mode, title cycle, title portrait, portrait table, the two flags, start); step ASKING, `menu_up`, `open`; `set_target_classes(9)` | – | – |
 | C7 | `func_80803338`; C5 | the menu | for the three answers: the option's text (the question's text plus 10 plus the row), the option on | – | – |
 | C8 | `func_808033A0`, `func_80803424`; C4 | the group's asked set | a random index in the group (`next_int_in(0, 20)`); up to 20 tries: unasked → mark it, the group's first text id plus the index; else the next, wrapping; all asked → clear the set, a new random index, mark, return | **Draws:** one, or two when all were asked | **O9:** a group outside 0..2: the C's lookup gives NULL and the caller reads it: panic |
 | C9 | `func_80803524`, `func_80803558`; C8 | the set | the bit `index & 7` of byte `index >> 3` | – | – |
 | C12 | `chdiggerboss_entrypoint_2`; the timer slot's hook | step | the owner's actor; step ASKING → the menu's "wrong" mark | – | step ASKING and other |
-| C13 | `func_80803610`; C5 | the timer slot | running → hook cleared, mode 0, display off | – | [D] a result declared, none returned (unread) |
+| C13 | `func_80803610`; C5 | the timer slot | `timer_running` → `set_timer_expiry(QUIZ_TIMER, None)`, mode 0, `show_timer` off | – | [D] a result declared, none returned (unread) |
 
 Exceptions: O9 at C8 (a group outside 0..2 panics); O6: C8's
 count out-parameter becomes part of the `Option`'s tuple.
@@ -42,7 +44,7 @@ count out-parameter becomes part of the `Option`'s tuple.
 |---|---|---|
 | Grunty +0x40 .. +0x58 | game state | `Quiz` (T1) |
 | Grunty +0x10C | game state | `Grunty::menu` (4d L4's `OptionMenu`, P1-15) |
-| timer slot 8 | game state | 4b's `TimerSlot::DIGGER_BOSS` |
+| timer slot 8 | game state | the timers' slot 8: `const QUIZ_TIMER: TimerSlot = TimerSlot(8)` (main has no slot constant for it); its expiry `pub const DIGGER_BOSS: TimerExpiry = TimerExpiry(8)` (allocated, PC-5b4-3, D-W5-72; this unit adds it and its arm in `bt_game`'s `run_timer_expiry`; `hag1.md` §0.3 G6) |
 | `D_80809F28` (each group's first text id), `D_80809F34` (portraits) | initialised data | `QuizData::{groups, title_portraits}` |
 
 ## 4. Types
@@ -67,7 +69,7 @@ Declarations: `workers/p5/g5b4/src/hag1/quiz.rs` (compiled).
 |---|---|---|---|---|
 | F1 | `func_80802CDC` | `quiz::reset` | ported | C1 |
 | F2 | `func_80802D00` | `quiz::update(world, actor) -> bool` | ported | C2 |
-| F3 | `func_80802EF8` | – | **dropped**: an empty function called from Grunty's on-remove; no effect, no stub | C3 |
+| F3 | `func_80802EF8` | an empty `fn` with its alias | **dropped**: an empty function called from Grunty's on-remove; no effect, no call (the alias rule of 2026-12-20: an empty `fn` carries `#[doc(alias)]`) | C3 |
 | F4 | `func_80802FEC` | `quiz::start(world, actor, Phase, group: u8)` | ported | C4 |
 | F5 | `func_80803078` | `quiz::option_event(world, actor, right_index: i16, event: u16)` | ported | C5 |
 | F6 | `func_80803224` | `quiz::open_menu` | ported | C6 |
@@ -76,7 +78,7 @@ Declarations: `workers/p5/g5b4/src/hag1/quiz.rs` (compiled).
 | F9 | `func_80803424` | `quiz::pick_question(world, actor, group) -> u16` | ported | C8 |
 | F10 | `func_80803524` | `quiz::is_asked(&AskedSet, index) -> bool` | ported | C9 |
 | F11 | `func_80803558` | `quiz::set_asked(&mut AskedSet, index, on)` | ported | C9 |
-| F12 | `chdiggerboss_entrypoint_2` | `quiz::time_up(world, owner: MarkerId)` | ported | C12 |
+| F12 | `chdiggerboss_entrypoint_2` | `quiz::time_up(world, marker: MarkerId)` (main's pattern `wasp_statue::time_up`; `bt_game`'s `run_timer_expiry` dispatches `DIGGER_BOSS` to it) | ported | C12 |
 | F13 | `func_80803610` | `quiz::stop_timer(world)` | ported | C13 |
 
 13 originals: 12 ported, 1 dropped.
@@ -127,6 +129,13 @@ menu's own reset (4d), not a byte fill.
   **Answered (2026-12-12, P2-26):** as planned: the timer hook
   `fn(&mut W, MarkerId)` goes into 4b's block as (P) (wave-4 change, part
   A's work item); 4b's name for the type wins.
+- **PC-5b4-3 (plan check; the coordinator's numbers). The timer's
+  expiry id.** Main dispatches timer hooks by `TimerExpiry` numbers that
+  the coordinator allocates; the quiz uses slot 8 and needs one.
+  Recommendation: `TimerExpiry(8)` `DIGGER_BOSS`.
+  **Answered (provisional, D-W5-72, 2026-12-22):** 8 is `DIGGER_BOSS`
+  (1 to 9 now allocated); this unit adds `pub const DIGGER_BOSS:
+  TimerExpiry = TimerExpiry(8)` and its arm in `run_timer_expiry` (§3).
 
 ## 12. Checks
 

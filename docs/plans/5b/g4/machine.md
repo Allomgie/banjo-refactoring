@@ -1,6 +1,8 @@
-# Plan: `actors::bosses::hag1` — the machine (`hag1/machine.rs`; from `ch/digger/boss.c`, decomp `dd255b2`)
+# Plan: `actors::bosses::hag1` — the machine (from `ch/digger/boss.c`, decomp `dd255b2`; `hag1/machine.rs`)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-4 (2026-12-22):** the callees, messages, flag accessors, module paths and the group's services bounds are aligned with main (`main` at `3c78a01`) and with the checked 5b-1 plans; `hag1.md` §0.6 maps every callee of the six TUs to main's item. The record of every change, the items main lacks and the open questions is `claude-workspace/wave5/coord/plancheck/PC_5b-4.md`.
 
 Read `hag1.md` §0 first.
 
@@ -29,12 +31,12 @@ No stop, no wrap, no draw unless said. "Grunty" is `grunty_of` (C12).
 | C3 | `func_8080041C`; C2, C13, Grunty's acts | **Grunty's `ShellVolley::both_sides`** (R-other); `parts` | Grunty (C12, see the domain), `play_animation`, by the new `animation_id`: 0x429 → parts 3 and 1 shown; 0x42B → `both_sides` on, parts 4 and 2; 0x42D → `both_sides` off | – | [D] the C calls C12 with no argument: its first argument register still holds the machine, so the port passes the machine; the partner is set by Grunty right after the spawn, before the first update |
 | C4 | `func_80800650`; the draw slot | – | the scene pass (`SceneWorld`): 1 → the shadow model (0x959) at alpha 0xC0 at the machine's position, rotation, scale; 0 → `draw_with_hook(pre_draw_by_message)`; 2 → `lamps::draw_halos`; others nothing | – | the three passes and one other |
 | C5 | `func_808006F8`; C11 (`PRE_DRAW`) | – | `standard_pre_draw`; `animation_id` 0 → the skeleton's pose to the model (4a); the six parts' mesh groups shown by `parts[0..6]`; mesh groups 1 to 4 hidden | – | animation 0 and other |
-| C6 | `func_808007E0`; C11 (`POSE_BONES`) | – | `bone_overrides_of(marker, 12)`; `engine::pose_bob`, `engine::pose_drill`, C32; `tilt_on` → bone 0x52's rotation override; `lift_on` → bone 0x50's translation override | – | – |
+| C6 | `func_808007E0`; C11 (`POSE`) | – | `bone_overrides_of(marker, 12)`; `engine::pose_bob`, `engine::pose_drill`, C32; `tilt_on` → bone 0x52's rotation override; `lift_on` → bone 0x50's translation override | – | – |
 | C7 | `func_808008C0`; C2, C3, C8, Grunty | `parts[i]` | – | – | parts 0 to 7 (O2: the C writes any index; the port's array bounds it: 0..8) |
 | C8 | `func_8080233C`; the first-update slot | the block | scale 0.25, `set_target_classes(3)`, C13(mode 1, animation 1), C7(5, shown), `engine::init`, `engine::drill_init`, `lamps::init`, C14, C16, C22, C28, `defer_message(7)` | – | – |
 | C9 | `func_808023D8`; the update slot | the follower's and Grunty's positions; Grunty's yaw | C2, `engine::update`, `engine::drill_update`, `lamps::update`, C18, C23, C29; the engine loop (`kit::audio`) with `whir`; `whir` → `_subaddieDll_entrypoint_7(machine, 8)`; each player slot in use → the player's push out of the machine's box (4c `func_800F4E5C` with the two box corners); a partner → Grunty := its position and yaw; a follower → its position := the machine's, 300 up | **O9:** a follower handle whose actor is gone: the C writes through NULL (panic) | with and without partner and follower |
 | C10 | `func_80802550`; the on-remove slot | `follower` | `engine::release`, `engine::drill_release`, `lamps::release`, C15, C17, C24; the follower exists (`func_801069A4`) → deleted, handle none | – | follower present, gone, none |
-| C11 | `func_808025D4`; the message slot | `follower` | `PRE_DRAW` → C5, 1; `POSE_BONES` → C6, 1; `AFTER_LOOP`: 3 → C20, 1; 6 → C25, 1; 7 → the follower spawned (`spawn_at_actor(FOLLOWER_ID)`), its handle stored, 1; other events 1; `STRUCK` → `lamps::struck`, 1; `ACTIVATED` → 1; others 0 | – | each message and event; `STRUCK` falls into `ACTIVATED`'s reply |
+| C11 | `func_808025D4`; the message slot | `follower` | `PRE_DRAW` → C5, 1; `POSE` → C6, 1; `AFTER_LOOP`: 3 → C20, 1; 6 → C25, 1; 7 → the follower spawned (`spawn_at_actor(FOLLOWER_ID)`), its handle stored, 1; other events 1; `STRUCK` → `lamps::struck`, 1; `ACTIVATED` → 1; others 0 | – | each message and event; `STRUCK` falls into `ACTIVATED`'s reply |
 | C12 | `func_808026F8`; C3, C9, `lamps`, `engine` | – | the partner's actor | – | [D] declared without a result; the C passes the lookup's result on |
 | C13 | `func_80803DC8`; C8, Grunty | `mode` | `mode`; an animation (O4: −1 none) → C3 | – | with and without an animation; [D] a result declared, none returned (unread) |
 | C14 | `func_80807640`; C8 | `animation_sound` | 0 | – | – |
@@ -44,19 +46,19 @@ No stop, no wrap, no draw unless said. "Grunty" is `grunty_of` (C12).
 | C18 | `func_80808034`; C9 | `exhaust.sound` | mode 1 → on, and on odd frames (`func_8001210C(1)`) C21; the exhaust loop (`kit::audio`) with on | – | modes 0 to 2; odd and even frames |
 | C19 | `func_808080C0`; Grunty's acts | `exhaust` | mode; 0 → a companion: `DISMISS` to it, handle none; 2 → no companion: `defer_message(3)`; 1 → nothing | – | modes 0 to 2 and one other |
 | C20 | `func_8080815C`; C11 (`AFTER_LOOP` 3) | `exhaust.companion` | event 3 → spawn `COMPANION_ID` at the machine (none → panic "machine: companion spawn failed", P1-11's guard as for Q-5b2-12, `digger/boss.c`:4474), its handle stored | – | [D] the event is tested again (always 3 here) |
-| C21 | `func_808081AC`; C18 | – | the point 80 behind, 80 up, 200 to the side (yaw + 90); `emit_preset` from it towards the machine's position, scale 1, count 1, the exhaust's particles | – | – |
+| C21 | `func_808081AC`; C18 | – | the point 80 behind, 80 up, 200 to the side (yaw + 90); `create_from_script` (`func_800BBCB8`) from it towards the machine's position, scale 1, count 1, the exhaust's particles | – | – |
 | C22 | `func_808088AC`; C8 | – | C26(true) | – | – |
 | C23 | `func_808088CC`; C9 | – | each deflector handle set → C27 with its actor | **O9:** a handle whose actor is gone: C27 gets NULL (panic) | – |
 | C24 | `func_80808948`; C10 | `ring.deflectors` | each handle set: its actor exists → deleted; the handle none | – | each of the four present, gone, none |
-| C25 | `func_808089BC`; C11 (`AFTER_LOOP` 6) | `ring.deflectors` | event 6 → two large deflectors: spawn `DEFLECTOR_ID` at the machine (`spawn_at_point`, yaw 10), active (`func_80103110`, 5-0), scale 1.5, behaviour bit 17 cleared (stage F's neutral accessor, P1-17; Q-5b4-8), variant 0x43, C27, handle; then two small: the same with scale 0.8, the fade kit's alpha 0xFF (`_subaddiefade_entrypoint_12`), variant 0x3E | – | [D] the event tested again |
+| C25 | `func_808089BC`; C11 (`AFTER_LOOP` 6) | `ring.deflectors` | event 6 → two large deflectors: spawn `DEFLECTOR_ID` at the machine (`spawn_at_point`, yaw 10), active (`func_80103110`, 5-0), scale 1.5, behaviour bit 17 cleared (`set_in_snapshot(false)`, §0.2; Q-5b4-8), variant 0x43, C27, handle; then two small: the same with scale 0.8, the fade kit's alpha 0xFF (`_subaddiefade_entrypoint_12`), variant 0x3E | – | [D] the event tested again |
 | C26 | `func_80808B40`; C22, Grunty | `ring` | on a change only: enabled; on and no first deflector → `defer_message(6)`; off → each handle set: deleted (no existence test, as the C), none | – | on/off from each; [D] the off branch deletes by a handle whose actor may be gone (stage F's delete decides; the specification keeps them present) |
 | C27 | `func_80808BE4`; C23, C25 | the deflector's position | the point from the ring's pitch, the machine's yaw plus the ring's angle, and the ring's distance (`MachineData::ring[i]`), plus the machine's position; `sync_marker_rotation(deflector)` | – | deflectors 0 to 3 |
 | C28 | `func_80808C64`; C8 | `treads` | the wheel angles 0; last position and yaw := the machine's | – | – |
 | C29 | `func_80808CD0`; C9 | `treads` | C30(0, −1, point 1), C30(1, +1, point 0), C31; last position and yaw := the machine's | – | – |
 | C30 | `func_80808D54`; C29 | `treads.scroll[i]`, `shift[i]`, `wheel_angle[i]` | §6.3 | – | moved and not; the yaw difference's sign both ways and 0; the scroll at 0 and 8192 |
-| C31 | `func_80808F44`; C29 | the machine's model | the machine's mesh-group handle (`func_801065A4`); present → the mesh kernel run on groups 1 and 2 with the `LeafKernel` variant `OffsetField { field: TextureT, amount }`, by `shift[0]` and `shift[1]` (P1-21; Q-5b4-7) | – | no handle |
+| C31 | `func_80808F44`; C29 | the machine's model | the machine's mesh groups (`MeshFx::groups_of`, `func_801065A4`); present → `run_mesh_kernel` on groups 1 and 2 with `MeshKernel::AddTextureT(amount)`, by `shift[0]` and `shift[1]` (D-W5-27, D-W5-72; this unit adds the variant; `hag1.md` §0.3 G2; Q-5b4-7) | – | no handle |
 | C32 | `func_80809078`; C6 | – | the three bones of wheel set 0 with `wheel_angle[0]`, of set 1 with `wheel_angle[1]` (rotation overrides) | – | – |
-| C33 | `chdiggerboss_entrypoint_3`; `_glid_entrypoint_0` from C31 | the vertices | **merged** into C31 as `LeafKernel::OffsetField` (P1-21; Q-5b4-7): modes 1 and 2 add `shift[0]` or `shift[1]` to each vertex's texture t | – | the owner's block read through the marker (the kernel takes the amount instead) |
+| C33 | `chdiggerboss_entrypoint_3`; `_glid_entrypoint_0` from C31 | the vertices | **merged** into C31 as `MeshKernel::AddTextureT` (`hag1.md` §0.3 G2; Q-5b4-7): modes 1 and 2 add `shift[0]` or `shift[1]` to each vertex's texture t | – | the owner's block read through the marker (the kernel takes the amount instead) |
 
 Exceptions: O9 at C9 and C23 (stale handles). No O6 or O7 exception.
 
@@ -130,7 +132,7 @@ Declarations: `workers/p5/g5b4/src/hag1/machine.rs` (compiled).
 | F30 | `func_80808D54` | `machine::roll_tread(world, machine, index, direction, &point)` | ported | C30 |
 | F31 | `func_80808F44` | `machine::treads_scroll_meshes` | ported | C31 |
 | F32 | `func_80809078` | `machine::pose_wheels(world, machine, BoneOverridesRef)` | ported | C32 |
-| F33 | `chdiggerboss_entrypoint_3` | – | **merged** into F31 (the kernel `LeafKernel::OffsetField`, P1-21; Q-5b4-7) | C33 |
+| F33 | `chdiggerboss_entrypoint_3` | the alias on the new kernel's function in `bt_render::model::mesh_kernels` (or on F31's item) | **merged** into F31 (`MeshKernel::AddTextureT`, `hag1.md` §0.3 G2; Q-5b4-7) | C33 |
 
 33 originals: 32 ported, 1 merged. C20 and C25 take the event only in
 the C (the message hook passes it); the port drops the parameter (O5:
@@ -202,15 +204,18 @@ direction × (180/π). Order as the original (f32).
 ## 10. Considered and rejected
 
 - **A vertex callback in the port** (C33 as a function the kernel
-  calls): rejected for one kernel with an amount, the `LeafKernel`
-  variant `OffsetField` (P1-21; Q-5b4-7).
+  calls): rejected for one kernel with an amount,
+  `MeshKernel::AddTextureT(i16)` (D-W5-27, D-W5-72; `hag1.md` §0.3 G2; Q-5b4-7).
 - **Reading Grunty in C3 through an argument:** the C reads her through
   the partner; kept (one source).
 
 ## 11. Open questions
 
 None of its own (uses Q-5b4-6, -7, -8; answered in `hag1.md` §0.5:
-P2-34, P1-21, P1-17).
+P2-34, P1-21, P1-17). The plan check's PC-5b4-7 (the kernels' form) is
+in `exit_lift.md` §11: **Answered (provisional, D-W5-72, 2026-12-22):**
+`MeshKernel::AddTextureT(i16)` for the treads, added by this unit (C31,
+C33).
 
 ## 12. Checks
 

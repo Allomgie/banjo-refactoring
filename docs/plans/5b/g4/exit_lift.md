@@ -1,6 +1,8 @@
-# Plan: `actors::bosses::hag1::{exit_lift, interior, battery, follower}` — the arena's small kinds (from `ch/digger/bossdoor.c`, `bossinterior.c`, `bossbattery.c`, `bossdeflect.c`, decomp `dd255b2`)
+# Plan: `actors::bosses::hag1::{exit_lift, interior, battery, follower}` — the arena's small kinds (from `ch/digger/bossdoor.c`, `ch/digger/bossinterior.c`, `ch/digger/bossbattery.c`, `ch/digger/bossdeflect.c`, decomp `dd255b2`)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-4 (2026-12-22):** the callees, messages, flag accessors, module paths and the group's services bounds are aligned with main (`main` at `3c78a01`) and with the checked 5b-1 plans; `hag1.md` §0.6 maps every callee of the six TUs to main's item. The record of every change, the items main lacks and the open questions is `claude-workspace/wave5/coord/plancheck/PC_5b-4.md`.
 
 Read `hag1.md` §0 first.
 
@@ -38,20 +40,20 @@ constants (`state::…`), set with `start_animation`.
 | C3 | `func_808000B0` (door); update slot | `height`, state, `timer`, `pod_running` | §6.2 | – | **states 1 to 4 and one other**; the timer's end |
 | C4 | `func_808002A8` (door); on-remove slot | `pod_running` | running → the pod's end (`_capod_entrypoint_22`), false | – | – |
 | C5 | `func_808002E8` (door); message slot | state, `timer` | `LOWER_LIFT` → in UP: LOWERING, `timer` 6; 1 (in any state); `ACTIVATED` → C6, 1; others 0 | – | `LOWER_LIFT` in each state |
-| C6 | `func_80800370` (door); C2, C3, C5 | the map mesh | the scene's mesh-group handle for layer 0 (`SceneWorld`, `func_800BEA88(0)`); present → the mesh kernel run on group 1 with the `LeafKernel` variant `OffsetField { field: PositionY, amount: height as i16 }` (P1-21; Q-5b4-7) | – | no handle; [D] the C passes its marker as the callback's owner |
-| C7 | `chdiggerbossdoor_entrypoint_1`; `_glid_entrypoint_0` from C6 | the vertices | **merged** into C6 as `LeafKernel::OffsetField` (P1-21; Q-5b4-7): each vertex's y += the owner's height as `i16` (truncated) | – | – |
+| C6 | `func_80800370` (door); C2, C3, C5 | the map mesh | the scene's mesh groups for layer 0 (`SceneWorld::map_layer_mesh_groups`, `func_800BEA88`); present → `run_mesh_kernel(groups, 1, MeshKernel::AddPositionY(height as i16))` (D-W5-27, D-W5-72; this unit adds the variant; `hag1.md` §0.3 G2; Q-5b4-7) | – | no handle; [D] the C passes its marker as the callback's owner |
+| C7 | `chdiggerbossdoor_entrypoint_1`; `_glid_entrypoint_0` from C6 | the vertices | **merged** into C6 as `MeshKernel::AddPositionY` (`hag1.md` §0.3 G2; Q-5b4-7): each vertex's y += the owner's height as `i16` (truncated) | – | – |
 | C8 | `chdiggerbossinterior_entrypoint_0`; registry | – | the descriptor `D_80800230` | – | – |
-| C9 | `func_8080000C` (interior); first-update slot | – | the music stopped (`MusicWorld`, `func_800FE850`) | – | – |
-| C10 | `func_8080002C` (interior); update slot | `countdown` | HUD item 0x10B := 2 − the flags set of 0xA4F (`ProgressWorld::count_set_flags(0xA4F, 2)`); the ambience loop (no position); RELEASING and `countdown` 0 before its decrement → every 0x131 (`kit::find`) gets `ai::walker::target_main_player`; the countdown decremented in any case while RELEASING | **Wrap:** the countdown (four bits) goes from 0 to 15 (Q-5b4-13) | WAITING and RELEASING; the countdown at 0, 1, 15 |
+| C9 | `func_8080000C` (interior); first-update slot | – | the theme's phase kept across the next map change (`Music::keep_theme_phase`, `func_800FE850`; the plan's former "the music stopped" was wrong) | – | – |
+| C10 | `func_8080002C` (interior); update slot | `countdown` | HUD item 0x10B := 2 − the flags set of 0xA4F (`GameFlags::count_set(0xA4F, 2)`, `func_800DA980`; `ui::show_counter`); the ambience loop (no position); RELEASING and `countdown` 0 before its decrement → every 0x131 (`kit::find`) gets `ai::walker::target_main_player::<W, Walker>` (5b-1 U1); the countdown decremented in any case while RELEASING | **Wrap:** the countdown (four bits) goes from 0 to 15 (Q-5b4-13) | WAITING and RELEASING; the countdown at 0, 1, 15 |
 | C11 | `func_808000F4` (interior); message slot | state, `countdown` | `MAP_LOADED` (0x49, P1-02) → C12(marker 0x32); flags set of 0xA4F > 0 → C12(0x33); `start_animation(RELEASING)`; `countdown` 1; 1; others 0 | – | the count 0 and more |
-| C12 | `func_80800178` (interior); C11 | the minion | the marker's pose (`kit::marker`, 0x154, the marker id) found → spawn `GROUND_MINION_ID` at its position with its yaw as `i32` (`spawn_at_point`; none → panic "interior: minion spawn failed", P1-11's guard as for Q-5b2-12, `digger/bossinterior.c`:78); the minion's `landed` (5b-1's view, `pub(in crate::actors::bosses::hag1)`, P2-18; Q-5b4-4), behaviour bit 17 cleared (stage F's neutral accessor, P1-17; Q-5b4-8), variant 100, scale := the pose's, `set_lighting_options(0x20002000, 0, 0)` | – | **O6:** the C returns its first argument (the interior), and C11 uses it as "the minion": the port returns nothing and C11 uses its own actor; marker not found |
+| C12 | `func_80800178` (interior); C11 | the minion | the marker's pose (`kit::marker`, 0x154, the marker id) found → spawn `actor_ids::GROUND_MINION` (5b-1's) at its position with its yaw as `i32` (`spawn_at_point`; none → panic "interior: minion spawn failed", P1-11's guard as for Q-5b2-12, `digger/bossinterior.c`:78); the minion's `landed` (5b-1's view, `pub(in crate::actors::bosses::hag1)`, P2-18; Q-5b4-4), behaviour bit 17 cleared (`set_in_snapshot(false)`; Q-5b4-8), variant 100, scale := the pose's, `spawn::set_lighting_options(world, minion, KindFlags(0x20002000), None)` | – | **O6:** the C returns its first argument (the interior), and C11 uses it as "the minion": the port returns nothing and C11 uses its own actor; marker not found |
 | C13 | `chdiggerbossbattery_entrypoint_0`; registry | – | the descriptor `D_808002F0` | – | – |
-| C14 | `func_8080000C` (battery); first-update slot | `home`, `timer` | `home` := the position; the position dropped to the floor (`func_800EFD24`); scale 0.25; `timer` := `next_float_in(1.5, 3.0)`; the flag `FIRST_FLAG` + variant set → deleted | **Draw:** one | [D] the scale is passed as its bit pattern from an untyped call (0.25); the flag both ways |
+| C14 | `func_8080000C` (battery); first-update slot | `home`, `timer` | `home` := the position; the position cleared to zero (`bt_core::math::vec3::clear`, `func_800EFD24`; the plan's former "dropped to the floor" was wrong); scale 0.25; `timer` := `next_float_in(1.5, 3.0)`; the flag `FIRST_FLAG` + variant set → deleted | **Draw:** one | [D] the scale is passed as its bit pattern from an untyped call (0.25); the flag both ways |
 | C15 | `func_80800090` (battery); update slot | `timer` | the hum loop at `home`; `step_timer` out → the point := `home` moved 80 along the yaw ±90 (`chance(0.5)`; an absolute yaw, not the battery's), 300 up; `electric_zap(actor, &point)`; `timer` := `next_float_in(1.5, 3.0)` | **Draws:** two when the timer runs out | – |
 | C16 | `func_80800170` (battery); message slot | the flag; the linked actor | §6.3 | **O9:** `EXPLODED` with a reply pointer whose actor is gone: the C passes NULL to the exploder (panic) | each message |
 | C17 | `chdiggerbossdeflect_entrypoint_0`; registry | – | the descriptor `D_80800040` (draw `draw_nothing`) | – | – |
-| C18 | `func_8080000C` (follower); first-update slot | actor +0x62, +0x68, +0x6A | each := 500 through stage F's neutral accessors (P1-17; Q-5b4-8) | – | – |
-| C19 | `func_80800020` (follower); update slot | – | – | – | **dropped**: empty; the slot gets `do_nothing` |
+| C18 | `func_8080000C` (follower); first-update slot | actor +0x62, +0x68, +0x6A | `model_radius`, `vertex_radius`, `vertex_draw_radius` := 500 (main's named fields; Q-5b4-8) | – | – |
+| C19 | `func_80800020` (follower); update slot | – | – | – | **dropped**: empty; the slot is `None` (main's pattern) |
 | C20 | `func_80800028` (follower); message slot | – | replies 0 | – | **dropped**: the slot gets 5-0's "no message hook" (replies 0) |
 
 Exceptions: O6 at C12; O9 at C16. No O7 exception.
@@ -61,10 +63,10 @@ Exceptions: O6 at C12; O9 at C16. No O7 exception.
 | Original | Class | Becomes |
 |---|---|---|
 | the exit lift's local word 4 (+0x28) | game state | `ExitLiftLocal::height` (R-local) |
-| ids +0x6C bits 8..0 | game state | `pod_running` (5-0's nine-bit accessor, as a flag) |
-| presentation +0x78 bits 23..20 | game state | the interior's `countdown` (5-0's neutral accessor) |
+| ids +0x6C bits 8..0 | game state | `pod_running` (`ActorIds::kind_value`, as a flag) |
+| presentation +0x78 bits 23..20 | game state | the interior's `countdown` (`PresentationFlags::kind_index`) |
 | the battery's local words 0..2 | game state | `BatteryLocal::home` (R-local) |
-| actor +0x62, +0x68, +0x6A | game state | the follower's sizes: stage F's neutral accessors by position, the offsets in their doc (P1-17; Q-5b4-8) |
+| actor +0x62, +0x68, +0x6A | game state | the follower's sizes: `Actor::model_radius`, `vertex_radius`, `vertex_draw_radius` (Q-5b4-8) |
 | `D_80800430`, `D_80800230`, `D_808002F0`, `D_80800040` | initialised data | the four descriptors |
 | `D_80800478`, `D_80800278`, `D_80800338` | initialised data | `ExitLiftData::motor`, `InteriorData::ambience`, `BatteryData::hum` |
 | the halfwords before `D_808002F0` | initialised data | `BatteryData::models` (each variant's model) |
@@ -74,12 +76,18 @@ Exceptions: O6 at C12; O9 at C16. No O7 exception.
 Declarations: `workers/p5/g5b4/src/hag1/{exit_lift, interior, battery,
 follower}.rs` (compiled).
 
-- Bundles: `ExitLiftWorld` (`MeshKernelWorld`, `SpeakerCameraWorld`,
-  `StoryWorld`), `InteriorWorld` (`MusicWorld`, `ai::AiWorld`),
-  `BatteryWorld` (`MusicWorld`, `ExploderWorld`), `FollowerWorld`.
+- Services (`hag1.md` §0.1): `ExitLiftServices` (the mesh kernel, the
+  pod camera, progress, warps) with `ExitLiftWorld`;
+  `InteriorServices` (music, progress, the HUD counter, `kit::marker`)
+  with `InteriorWorld: InteriorServices + WalkerWorld` (5b-1's walker
+  library; the plan's former `ai::AiWorld` is 5b-1's
+  `AiServices`/`WalkerWorld`); `Hag1BatteryServices` (music, the
+  exploder, the fence's `electric_zap`) with its bundle `Hag1BatteryWorld`
+  (D-W5-72); the follower
+  none.
 - **T1 `ExitLiftLocal { height }`**; states `UP` 1, `LOWERING` 2,
   `DOWN` 3, `RISING` 4; `ExitLiftData`.
-- Interior: `GROUND_MINION_ID` (0x131); states `WAITING` 1, `RELEASING`
+- Interior: 5b-1's `actor_ids::GROUND_MINION` (0x131; `hag1.md` §0.1); states `WAITING` 1, `RELEASING`
   2; `InteriorData`.
 - **T4 `BatteryLocal { home }`**, `FIRST_FLAG` (0xA1D): a re-export of
   5a-1's `PORTCULLIS_SWITCH_FLAGS` (P) (`arch_grill.md`, the constant
@@ -103,7 +111,7 @@ follower}.rs` (compiled).
 | F4 | `func_808002A8_chdiggerbossdoor` | `exit_lift::on_remove` | ported | C4 |
 | F5 | `func_808002E8_chdiggerbossdoor` | `exit_lift::on_message` | ported | C5 |
 | F6 | `func_80800370_chdiggerbossdoor` | `exit_lift::shift_map` | ported | C6 |
-| F7 | `chdiggerbossdoor_entrypoint_1` | – | **merged** into F6 (`LeafKernel::OffsetField`, P1-21; Q-5b4-7) | C7 |
+| F7 | `chdiggerbossdoor_entrypoint_1` | the alias on the new kernel's function in `bt_render::model::mesh_kernels` (or on `exit_lift::shift_map`) | **merged** into F6 (`MeshKernel::AddPositionY`, `hag1.md` §0.3 G2; Q-5b4-7) | C7 |
 | F8 | `chdiggerbossinterior_entrypoint_0` | `interior::info::<W>()` | ported | C8 |
 | F9 | `func_8080000C_chdiggerbossinterior` | `interior::first_update` | ported | C9 |
 | F10 | `func_8080002C_chdiggerbossinterior` | `interior::update` | ported | C10 |
@@ -115,8 +123,8 @@ follower}.rs` (compiled).
 | F16 | `func_80800170_chdiggerbossbattery` | `battery::on_message` | ported | C16 |
 | F17 | `chdiggerbossdeflect_entrypoint_0` | `follower::info::<W>()` | ported | C17 |
 | F18 | `func_8080000C_chdiggerbossdeflect` | `follower::first_update` | ported | C18 |
-| F19 | `func_80800020_chdiggerbossdeflect` | – | **dropped**: empty update | C19 |
-| F20 | `func_80800028_chdiggerbossdeflect` | – | **dropped**: a message hook that replies 0 | C20 |
+| F19 | `func_80800020_chdiggerbossdeflect` | an empty `fn` with its alias | **dropped**: empty update; the descriptor's slot is `None` (main's pattern, `talon_torpedo_wall`) (the alias rule of 2026-12-20: an empty `fn` carries `#[doc(alias)]`) | C19 |
+| F20 | `func_80800028_chdiggerbossdeflect` | an empty `fn` with its alias | **dropped**: a message hook that replies 0; the slot is `None` (the alias rule of 2026-12-20: an empty `fn` carries `#[doc(alias)]`) | C20 |
 
 20 originals: 17 ported, 1 merged, 2 dropped.
 
@@ -135,7 +143,7 @@ other words as the descriptors (5-0's slots). No data block.
 
 `moving` false; the main player. LOWERING: `step_timer` out → the flag
 0x43 set → the pod's end, `pod_running` false; `start_animation(DOWN)`;
-else `moving`. `height` := 4a's `remap` (`func_800F12D4`) of the timer
+else `moving`. `height` := `remap_cosine_eased` (`func_800F12D4`; eased, not linear) of the timer
 over 0..6 onto 0..−500; the main player placed at the position plus
 `height`. RISING: out → the warp (`gcgoto`, 0x15D, exit 5),
 `start_animation(UP)`; else `moving`; `height` := the remap onto
@@ -192,8 +200,9 @@ exploder's settings 9 (1, 2), 15 (2, 1.0), 13 (1); 1. `ACTIVATED` →
 
 ## 10. Considered and rejected
 
-- **Callbacks in the port** (C7): one kernel with an amount, the
-  `LeafKernel::OffsetField` variant (P1-21; Q-5b4-7).
+- **Callbacks in the port** (C7): one kernel with an amount,
+  `MeshKernel::AddPositionY(i16)` run by `ModelRenderWorld::run_mesh_kernel`
+  (D-W5-27, D-W5-72; `hag1.md` §0.3 G2; Q-5b4-7).
 - **The mapping's module name `deflector`** for 0x4FF: it is not one of
   the four 0x50A deflectors; renamed `follower` (P2-34 (b), P4-05).
 - **Stubs for the follower's empty hooks** (C19, C20): the descriptor
@@ -211,6 +220,16 @@ exploder's settings 9 (1, 2), 15 (2, 1.0), 13 (1); 1. `ACTIVATED` →
   **Answered (2026-12-12, P2-11):** keep (O1): a wrapping decrement of
   the four bits, tested before the decrement; the porter confirms the
   order in the assembly.
+- **PC-5b4-7 (plan check; D-W5-27). The form of the two mesh kernels**
+  (this plan's exit lift and `machine.md`'s treads). Each callback adds
+  one amount read before the call (the height to the vertices' y, the
+  shift to their texture t); main's kernels are closed `MeshKernel`
+  variants. Recommendation: `MeshKernel::AddPositionY(i16)` and
+  `MeshKernel::AddTextureT(i16)`, each with a kernel function in
+  `bt_render::model::mesh_kernels` that carries the callback's alias.
+  **Answered (provisional, D-W5-72, 2026-12-22):** as applied; this unit
+  adds `AddPositionY` (C6, C7), the machine unit `AddTextureT`
+  (`machine.md` C31, C33).
 
 ## 12. Checks
 

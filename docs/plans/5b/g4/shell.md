@@ -1,6 +1,8 @@
-# Plan: `actors::bosses::hag1::shell` — the mortar shell and its bomblets (`hag1/shell.rs`; from `ch/digger/bossshell.c`, decomp `dd255b2`)
+# Plan: `actors::bosses::hag1::shell` — the mortar shell and its bomblets (from `ch/digger/bossshell.c`, decomp `dd255b2`; `hag1/shell.rs`)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-4 (2026-12-22):** the callees, messages, flag accessors, module paths and the group's services bounds are aligned with main (`main` at `3c78a01`) and with the checked 5b-1 plans; `hag1.md` §0.6 maps every callee of the six TUs to main's item. The record of every change, the items main lacks and the open questions is `claude-workspace/wave5/coord/plancheck/PC_5b-4.md`.
 
 Read `hag1.md` §0 first.
 
@@ -30,13 +32,13 @@ No stop, no wrap, no draw unless said. The local block is `Motion`
 | C3 | `func_80800018`; the shell's first-update slot | pitch, yaw, `velocity` | `dist` := the distance from the position to `anchor`; `height` := its height above the anchor; pitch 45; yaw := `yaw_towards(anchor)`; speed := the square root of dist² × 9800 / (dist + height); `velocity` from pitch, yaw, speed (order as the original, f32) | – | dist + height ≤ 0: the C's division and root give inf or NaN (kept, O1) |
 | C4 | `func_808000B4`; the shell's update slot | position, `velocity`, rotation | state 1 → the egg trail (`_fxegg_entrypoint_5`, position, velocity, 1.0); position += velocity × frame time; below the anchor's height → the height clamped, C6 (and the frame goes on); `velocity.y` −= 9800 × frame time; pitch and yaw from the velocity (`func_800F1A88`); pitch += 90 | – | state 1 and other; the anchor's height crossed |
 | C5 | `func_80800188`; the shell's message slot | – | `SHOT` → C6, 1; `AFTER_LOOP` (any event) → C8, then the shell deleted (`func_800FFAB0`), 1; others 0 | – | each message |
-| C6 | `func_808001EC`; C4, C5 | – | the point 50 above; `emit_preset` (scale 1.4, count 1, the effects list's preset `_fxgenlist_entrypoint_2`); a quick sound there; `CameraWorld::start_shake_at(0, 20, 0.9, position)`; the rumble (`EngineWorld`, 0, 2.0, 0.25); 50 more up; C7(point); `set_collidable(false)`; `start_animation(2)`; `defer_message(0)` | – | [D] the shake's, rumble's and preset's floats are passed as their bit patterns from untyped calls (the values above) |
+| C6 | `func_808001EC`; C4, C5 | – | the point 50 above; `create_from_script` (scale 1.4, count 1, the effects list's preset `generic_presets::explosion_script`); a quick sound there; `shakes::start_shake_at(world, ShakeAxis 0, 20, 0.9, position)`; the rumble (`rumble_mut().request_constant(0, 2.0, 0.25)`); 50 more up; C7(point); `set_collidable(false)`; `start_animation(2)`; `defer_message(0)` | – | [D] the shake's, rumble's and preset's floats are passed as their bit patterns from untyped calls (the values above) |
 | C7 | `func_808002CC`; C6 | a light | a light (allocate), its position, colour (`ShellData::flash_colour`), range 600 to 1000, handed to the light fader (`_chlightfader_entrypoint_1`, 1.4, 5) | – | [D] declared `int`, returns nothing (unread); the floats as bit patterns |
-| C8 | `func_80800330`; C5 | the bomblets | yaw := the yaw to the player (`func_8010CD28`; [D] called with no argument, the shell is in the first argument register) + the shell's `target_yaw` (+0x54, `split_yaw`); the point := the position, its height at least 7500, then 60 up; four times: spawn `BOMBLET_ID` at the point with the yaw as `i32` (`spawn_at_point`; none → panic "shell: bomblet spawn failed", P1-11's guard as for Q-5b2-12, `digger/bossshell.c`:137), its scale := the shell's, its model 0x905 + i (`set_model`), its `Motion::speed` := the shell's; yaw := normalised (yaw + 90) | – | **O6:** the C returns its argument, which C5 deletes; the port returns nothing and C5 deletes its own actor |
+| C8 | `func_80800330`; C5 | the bomblets | yaw := the yaw to the player (`func_8010CD28`; [D] called with no argument, the shell is in the first argument register) + the shell's `target_yaw` (+0x54, the `f32` field); the point := the position, its height at least 7500, then 60 up; four times: spawn `BOMBLET_ID` at the point with the yaw as `i32` (`spawn_at_point`; none → panic "shell: bomblet spawn failed", P1-11's guard as for Q-5b2-12, `digger/bossshell.c`:137), its scale := the shell's, its model 0x905 + i (`set_model`), its `Motion::speed` := the shell's; yaw := normalised (yaw + 90) | – | **O6:** the C returns its argument, which C5 deletes; the port returns nothing and C5 deletes its own actor |
 | C9 | `func_8080044C`; the bomblet's first-update slot | `timer` | 1.75 | – | – |
-| C10 | `func_8080045C`; the bomblet's update slot | – | state 1 → the move steps (`PhysicsWorld`, the C's flags 0x400005) report a wall hit (0x20) → C12; `step_timer(timer)` ran out → `start_fade_out_and_delete` | – | state 1 and other; a wall hit and the timer's end in the same frame (C12 deleted it: the fade then runs on a deleted actor; stage F's deferred delete decides, the specification avoids it) |
+| C10 | `func_8080045C`; the bomblet's update slot | – | state 1 → the move steps (`move_actor` with `MoveSteps` of the C's word 0x400005) report `MoveResult::HIT_WALL` (0x20) → C12; `step_timer(timer)` ran out → `start_fade_out_and_delete` | – | state 1 and other; a wall hit and the timer's end in the same frame (C12 deleted it: the fade then runs on a deleted actor; stage F's deferred delete decides, the specification avoids it) |
 | C11 | `func_808004C8`; the bomblet's message slot | – | `SHOT` → C12, 1; others 0 | – | – |
-| C12 | `func_80800504`; C10, C11 | – | `emit_preset` at the position (scale 1, count 3, `bomblet_particles`); `set_collidable(false)`; deleted | – | – |
+| C12 | `func_80800504`; C10, C11 | – | `create_from_script` at the position (scale 1, count 3, `bomblet_particles`); `set_collidable(false)`; deleted | – | – |
 
 Exceptions: O6 at C8. No O7 or O9 exception.
 
@@ -45,7 +47,7 @@ Exceptions: O6 at C8. No O7 or O9 exception.
 | Original | Class | Becomes |
 |---|---|---|
 | the shell's and bomblet's local block | game state | `Motion` (`anchor` +0x18, `speed` +0x24, `velocity` +0x28) |
-| actor +0x54, +0x58 | game state | `target_yaw` (`split_yaw`), `timer` (5-0) |
+| actor +0x54, +0x58 | game state | `Actor::target_yaw: f32`, `timer` (5-0) |
 | `D_80800560`, `D_808005A8` | initialised data | the two descriptors |
 | `D_808005F0`, `D_80800600`, `D_8080060C` | initialised data | `ShellData` (T1) |
 
@@ -53,7 +55,7 @@ Exceptions: O6 at C8. No O7 or O9 exception.
 
 Declarations: `workers/p5/g5b4/src/hag1/shell.rs` (compiled).
 
-- `ShellWorld` (bundle: `LightingWorld`, `PhysicsWorld` on `BossWorld`).
+- `ShellServices: ActorWorld + ContentWorld` with its bundle `ShellWorld` (§0.1 of `hag1.md`): the light list, the light fader, particles, the shake and rumble, the move steps, `spawn_egg_smoke`.
 - `SHELL_ID` (0x4F3), `BOMBLET_ID` (0x4F4).
 - **T1 `ShellData`**: the landing sound, the flash's colour, the
   bomblets' particles. Constants (p): gravity 9800, the pitch 45, the

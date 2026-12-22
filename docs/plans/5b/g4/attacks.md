@@ -1,6 +1,8 @@
-# Plan: `actors::bosses::hag1` — Grunty's attacks (`hag1/attacks.rs`; from `ch/digger/boss.c`, decomp `dd255b2`)
+# Plan: `actors::bosses::hag1` — Grunty's attacks (from `ch/digger/boss.c`, decomp `dd255b2`; `hag1/attacks.rs`)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-4 (2026-12-22):** the callees, messages, flag accessors, module paths and the group's services bounds are aligned with main (`main` at `3c78a01`) and with the checked 5b-1 plans; `hag1.md` §0.6 maps every callee of the six TUs to main's item. The record of every change, the items main lacks and the open questions is `claude-workspace/wave5/coord/plancheck/PC_5b-4.md`.
 
 Read `hag1.md` §0 first.
 
@@ -118,7 +120,7 @@ Declarations: `workers/p5/g5b4/src/hag1/attacks.rs` (compiled).
 | F14 | `func_80807304` | `attacks::launch_shell(world, actor, side)` | ported | C14 |
 | F15 | `func_8080761C` | `attacks::both_sides(world, actor) -> bool` | ported | C15 |
 | F16 | `func_80807B18` | `attacks::reset_jump` | ported | C16 |
-| F17 | `func_80807B4C` | – | **dropped**: empty, called from the on-remove | C17 |
+| F17 | `func_80807B4C` | an empty `fn` with its alias | **dropped**: empty, called from the on-remove (the alias rule of 2026-12-20: an empty `fn` carries `#[doc(alias)]`) | C17 |
 | F18 | `func_80807B54` | `attacks::jump_step` | ported | C18 |
 | F19 | `func_80807DC0` | `attacks::allow_jumps(world, actor, below)` | ported | C19 |
 | F20 | `func_80807DF4` | `attacks::stop_jumps` | ported | C20 |
@@ -178,14 +180,14 @@ C21: the angle from her to the arena's centre; none → the yaw to the
 target ± 45 (`chance(0.5)`); start := her position + 500 up; landing :=
 600 along the yaw; spawn 0x131 at the start (none → panic "grunty: jump minion spawn
 failed", P1-11's guard as for Q-5b2-12, `digger/boss.c`:4392), its behaviour byte +0x75
-bit 1 cleared, its yaw, scale random 1.2..1.6, minion := its marker,
+bit 1 cleared (`set_in_snapshot(false)`), its yaw, scale random 1.2..1.6, minion := its marker,
 timer 1, step 2, sound. C18: step 0 → enabled and fewer 0x131 than
 `below` (`kit::find`'s count) → 1, `defer_message(4)`. 2 → `step_timer`;
 the minion's position from the arc (the remap, lerp, sine × 500);
-the main player kept out (4c `func_800F4F34` by the minion's scale);
+the main player kept out (`push_out_of_sphere`, `func_800F4F34`, by the minion's scale);
 done → dust, sound 0x419, the minion's `landed` (5b-1's view,
 `pub(in crate::actors::bosses::hag1)`, P2-18; Q-5b4-4), 3. 3 →
-`ai::walker::lift_sight_limit::<W, Walker>(minion)`; enabled → 0,
+`ai::walker::lift_sight_limit::<W, Walker>(minion)` (5b-1 U1; `Hag1World` adds `WalkerWorld`); enabled → 0,
 else 4; minion none. 4 → the beat delay down; at 0 every 0x131 gets
 `BEAT`, step 0.
 
@@ -253,6 +255,10 @@ reading, the layouts agree), item none; stopped → animation 8, 1, timer
   owner: the coordinator names the owners of `ch/bounce.c` and
   `ch/baddiesetup.c`, and the owners' names win at port time (the porter
   renames); `set_next_yaw` and `spawn_with` stay (P) until then.
+  **Plan check 5b-4 (2026-12-22):** main has both, as 5b-1 uses them:
+  `HitWorld::set_bounce_yaw(yaw)` (`_chbounce_entrypoint_3`) and
+  `HitWorld::queue_reward_spawn(words: [u32; 5])` (`_chbaddiesetup_entrypoint_5`
+  with `_entrypoint_10`); the services methods take these names.
 
 ## 12. Checks
 

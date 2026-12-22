@@ -1,6 +1,8 @@
-# Plan: `actors::bosses::hag1` — the machine's moves (`hag1/moves.rs`; from `ch/digger/boss.c`, decomp `dd255b2`)
+# Plan: `actors::bosses::hag1` — the machine's moves (from `ch/digger/boss.c`, decomp `dd255b2`; `hag1/moves.rs`)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-4 (2026-12-22):** the callees, messages, flag accessors, module paths and the group's services bounds are aligned with main (`main` at `3c78a01`) and with the checked 5b-1 plans; `hag1.md` §0.6 maps every callee of the six TUs to main's item. The record of every change, the items main lacks and the open questions is `claude-workspace/wave5/coord/plancheck/PC_5b-4.md`.
 
 Read `hag1.md` §0 first.
 
@@ -35,7 +37,7 @@ No stop, no wrap, no draw unless said. "The machine" is `machine_of`.
 | C9 | `func_808064CC`; C2, C6, C8 | `turn_sound` | `kit::audio`'s loop at her position | – | – |
 | C10 | `func_80807698`; Grunty's activation | – | lit := forced or `flicker_step` ≠ 0; each lamp of the mask: `lamps::set_state(LIT or OFF)` | – | the mask's four bits |
 | C11 | `func_80807754`; Grunty's update | `Hatch` | open time, flicker timer 2, step 1, the mask := the lamps not OFF (`lamps::state`); `end_camera`, `set_phase(phase, 1)`, `engine::set_mode(IDLING)` | – | – |
-| C12 | `func_8080783C`; Grunty's update | `Hatch`, behaviour bit 17 | HUD item 0x10B (`interior_targets_left`); the main player is the Clockwork Kazooie and the machine's bone 7 (`kit::skeleton`) touches it (radius 50) → `entered`, bit 17 := `entered` (stage F's neutral accessor, P1-17; Q-5b4-8), music stop, warp to map 0x18A; the flicker (§6.2); the open time is over (`func_800D90A4`) and not entered → `say_once(10)` false → `say`; `engine::set_mode(RUNNING)`; C5(next); **true** | **Draws:** one per masked lamp in step 2 | the flicker's steps; inside and outside the touch |
+| C12 | `func_8080783C`; Grunty's update | `Hatch`, behaviour bit 17 | HUD item 0x10B (`interior_targets_left`); the main player is the Clockwork Kazooie and the machine's bone 7 (`kit::skeleton`) touches it (radius 50) → `entered`, bit 17 := `entered` (`set_in_snapshot`, §0.2; Q-5b4-8), music stop, warp to map 0x18A; the flicker (§6.2); the open time is over (`func_800D90A4`) and not entered → `say_once(10)` false → `say`; `engine::set_mode(RUNNING)`; C5(next); **true** | **Draws:** one per masked lamp in step 2 | the flicker's steps; inside and outside the touch |
 
 Exceptions: none of O6, O7, O9.
 
@@ -150,7 +152,7 @@ lamp LIT or OFF by `chance(0.5)`; ran out → OFF, step 0, timer 2.
 ## 11. Open questions
 
 None of its own (uses Q-5b4-8 for behaviour bit 17; answered in
-`hag1.md` §0.5: P1-17's neutral accessor).
+`hag1.md` §0.5: P1-17's neutral accessor; on main `BehaviourFlags::in_snapshot`, §0.2).
 
 ## 12. Checks
 
