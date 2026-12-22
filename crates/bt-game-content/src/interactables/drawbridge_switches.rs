@@ -28,6 +28,7 @@
 //!
 //! [`HandlersRef`]: bt_game_core::actors::framework::markers::HandlersRef
 
+use crate::interactables::cauldron_keep_entry_door::messages as bridge_messages;
 use crate::interactables::kind_data;
 use crate::interactables::switch::{
     self, LinkedSwitch, Switch, SwitchWorld, bind_linked, messages, on_message_linked,
@@ -58,8 +59,8 @@ const BRIDGE_A: LinkedSwitch = LinkedSwitch {
     pressers: Some(TransformationMask(0x200)),
     deactivates_when_pressed: false,
     target: BRIDGE,
-    on_pressed: Message(0x69),
-    on_released: Some(Message(0x68)),
+    on_pressed: bridge_messages::SWITCH_1_PRESSED,
+    on_released: Some(bridge_messages::SWITCH_1_RELEASED),
     shot: None,
     library_on_press: true,
 };
@@ -70,8 +71,8 @@ const BRIDGE_B: LinkedSwitch = LinkedSwitch {
     pressers: Some(TransformationMask(0x400)),
     deactivates_when_pressed: false,
     target: BRIDGE,
-    on_pressed: Message(0x6B),
-    on_released: Some(Message(0x6A)),
+    on_pressed: bridge_messages::SWITCH_2_PRESSED,
+    on_released: Some(bridge_messages::SWITCH_2_RELEASED),
     shot: None,
     library_on_press: true,
 };

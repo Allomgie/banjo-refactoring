@@ -6105,10 +6105,10 @@ summary = "The entrance to Cauldron Keep: an electrified door (door maker + elec
 confidence = "high"
 evidence = "FLAG_436_PHYSICAL_CK_DRAWBRIDGE_OPEN; messages 0x68..0x6B combine two 2-bit switch states (sent by overlays/ch/drawbridgeswites.c, which passes 0x69/0x68); _chdoormake_entrypoint_4/5/6/8/9, _chdoor_entrypoint_0/1, _chelectricfence_entrypoint_1/2, _capod_entrypoint_13, func_800C9DE4 timed callback; three ActorInfo entrypoints."
 merge_with = ["overlays/ch/drawbridgeswites.c", "overlays/ch/cauldronenergybars.c"]
-rust_notes = "Switch-bit accumulation -> a small bitset; drawbridge = rotating platform with accelerating angular speed (x1.16 per frame: frame-rate dependent, keep it per-frame)."
+rust_notes = "Ported in `bt_game_content::interactables::cauldron_keep_entry_door` (10 of 10 functions: the keep door (0x395: fading door with sparks, data block 1 `SparkBox`) and the drawbridge (0x49F), whose messages 0x68 to 0x6B the drawbridge switches send). Compared against the original in the runner (specs `cauldron_keep_entry_door.toml`, `cauldron_keep_entry_door_run.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_arch_grill`, MODULES entries `content_interactables_arch_grill*`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -9031,10 +9031,10 @@ summary = "Parts of the Cloud Cuckooland trash can. One is the lid, built on the
 confidence = "medium"
 evidence = "Calls _chdoormake_entrypoint_3/5/8/9 and _chdoor_entrypoint_0 (door framework), and _chswitch_entrypoint_7/8/10 (switch framework, overlays/ch/swit.c). Checks func_800EA090()==0x11 (entrance). Player flag test func_800F64A4(player,0x400). Distance test > 2000 units (4,000,000 squared). Message to actor 0x40C via func_80101180. In the fantasy (= CCL) group, CCL has the Trash Can jiggy (0x4E), and ch/trashcangame.c uses CCL dialog ids."
 merge_with = []
-rust_notes = "These are pure configurations of the generic Door and Switch types. In Rust they become data (DoorConfig, SwitchConfig) plus two small hooks, so no new behaviour is needed."
+rust_notes = "Ported in `bt_game_content::interactables::trash_can_lid` (6 of 6 functions: the lid (0x40C) over the door library and its switch (0x40B)). Compared against the original in the runner (specs `trash_can_lid.toml`, `trash_can_lid_run.toml`, `trash_can_switch.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_arch_grill`, MODULES entries `content_interactables_arch_grill*`)."
 asm_only = []
 open_questions = "Is this the lid of the trash can used by ch/trashcangame.c? If so, both could share a cloud_cuckooland::trash_can module. What does player flag 0x400 mean?"
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -11570,11 +11570,11 @@ summary = "Arch grill gate in Hailfire Peaks (lava side): a grill that rises in 
 confidence = "high"
 evidence = "func_800DA7A8(0xA1A,…,3) stage count; switch TU sends func_80101180(0x288, 0x5D..0x64); movement 190*scale per stage (func_800F12D4 lerp); sounds su/baddie/audioloop+audioquick."
 merge_with = ["overlays/ch/lava/archgrill3switches.c", "overlays/ch/lava/archgrillswitch.c"]
-rust_notes = "Stage state machine -> enum; the message ids 0x5D..0x64 from the switches become typed events."
+rust_notes = "Ported in `bt_game_content::interactables::colosseum_portcullis` (5 of 5 functions: the portcullis (0x288): the stage table `PortcullisData` (ROM content), the rules, the slides). Compared against the original in the runner (spec `colosseum_portcullis.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_arch_grill`, MODULES entries `content_interactables_arch_grill*`)."
 asm_only = []
 open_questions = "World: the 'lava' folder mixes Isle o' Hags objects around the HFP entrance with HFP Lava Side objects. This TU checks no map id, so the world is inferred from the flag neighbourhood and folder name. How many grill subtypes the 12 table rows cover."
 asm_review_note = "func_80800044 is a table-driven message handler (12 rules of 10 bytes: subtype, message, param, state -> new state, camera shot, action, required stage). It advances FLAG3_A1A and re-broadcasts 0x61/0x5D to all grills (actor 0x288). Confidence raised to high: the role is now fully visible."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -11602,10 +11602,10 @@ summary = "Three switch variants for the HFP arch grill. Each wraps the generic 
 confidence = "medium"
 evidence = "_chswitch_entrypoint_7/8/10 (overlays/ch/swit.c); flags 0xA1D-0xA1F; func_80101180(0x288,…) broadcast to the grill (core2/1EDA900 actor_messages)."
 merge_with = ["overlays/ch/lava/archgrill.c", "overlays/ch/swit.c"]
-rust_notes = "Three ActorInfo rows of a generic Switch kind with {flag, model, on-msg, off-msg}. Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine."
+rust_notes = "Ported in `bt_game_content::interactables::colosseum_portcullis` (11 of 11 functions: the three flag switches (far, top, middle) as linked switches). Compared against the original in the runner (spec `colosseum_portcullis_switches.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_arch_grill`, MODULES entries `content_interactables_arch_grill*`)."
 asm_only = []
 open_questions = "World: the 'lava' folder mixes Isle o' Hags objects around the HFP entrance (entry door, entrance bridge) with HFP Lava Side objects; this TU checks no map id, so the world is inferred from flag neighbourhood and folder name."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -11625,10 +11625,10 @@ summary = "Stub actor type next to the arch grill: its message handler returns 0
 confidence = "low"
 evidence = "func_80800000 returns 0, func_80800014 is empty, entrypoint_0 returns D_80800030 (ActorInfo)."
 merge_with = ["overlays/ch/lava/archgrill.c"]
-rust_notes = "Only needs an ActorInfo row (model, no behaviour) or can be dropped if the actor is never placed."
+rust_notes = "Ported in `bt_game_content::interactables::colosseum_portcullis` (3 of 3 functions: the inert switch (empty first update, hook answering 0)). Compared against the original in the runner (spec `colosseum_portcullis_inert_switch.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_arch_grill`, MODULES entries `content_interactables_arch_grill*`)."
 asm_only = []
 open_questions = "Whether this actor is placed in any map is unknown; it may be a leftover."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -12321,10 +12321,10 @@ summary = "Two switch variants for a GGM grill door: generic switches on FLAG3_A
 confidence = "high"
 evidence = "_chswitch_entrypoint_7/8/10; flags 0xA26/0xA28; func_80101180(0x4C2, 0x79..0x7C); grilldoor.c accepts exactly messages 0x79..0x7C."
 merge_with = ["overlays/ch/mine/grilldoor.c", "overlays/ch/swit.c"]
-rust_notes = "Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine."
+rust_notes = "Ported in `bt_game_content::interactables::grill_door` (8 of 8 functions: the two floor switches (0x49D, 0x49E) as linked switches of the switch library (`bind_linked`, `on_message_linked`)). Compared against the original in the runner (spec `grill_door_switches.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_arch_grill`, MODULES entries `content_interactables_arch_grill*`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -12344,10 +12344,10 @@ summary = "Grill door in Glitter Gulch Mine that needs both switches: messages 0
 confidence = "high"
 evidence = "Bit logic in func_80800068 (unk6C_0 two-bit mask), FLAG_43B; _chdoormake_entrypoint_3/8, _chdoor_entrypoint_0/1; switches in mine/grill2switches.c."
 merge_with = ["overlays/ch/mine/grill2switches.c", "overlays/ch/doormake.c"]
-rust_notes = "Two bools instead of the bitfield; door behaviour from the shared Door kind."
+rust_notes = "Ported in `bt_game_content::interactables::grill_door` (4 of 4 functions: the grill door (0x4C2) over the door library, its pair of switch bits `SwitchPair`, and its descriptor). Compared against the original in the runner (specs `grill_door.toml`, `grill_door_run.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_arch_grill`, MODULES entries `content_interactables_arch_grill*`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -13640,10 +13640,10 @@ summary = "The grill that opens the Pine Grove door on the Isle o' Hags Plateau:
 confidence = "high"
 evidence = "func_80800000: _chdoormake_entrypoint_3(this, yaw, 90, size*1.1, 1, 0x3EA) plus _chdoormake_entrypoint_5/6/8/9 (overlays/ch/doormake.c); flag 0x3EA = FLAG_3EA_PHYSICAL_IoH_PineGroveDoorOpen. func_80800148: message 0x40 in state 1 -> state 3 and func_800FC660(0xE). func_808000DC: after the animation func_80101180(0x518,7,0). MAP_152_IOH_PLATEAU exists in maps.h ('platue' in the TU name)."
 merge_with = []
-rust_notes = "Door = data for the generic door (chdoormake) plus a small Grill actor; the broadcast to 0x518 becomes a direct link."
+rust_notes = "Ported in `bt_game_content::interactables::pine_grove_door` (6 of 6 functions: the door (0x518, a sliding door over the door library that rises by 1.1 of its model's height; the height is the services method `scaled_model_height`; `is_stopped` and `send_to_actor_id` are services of the grill's hooks) and the grill (0x519) with their hooks and two descriptors). Compared against the original in the runner (spec `pine_grove_door.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_arch_grill`, MODULES entries `content_interactables_arch_grill*`)."
 asm_only = []
 open_questions = "Which of the two ActorInfos (D_808001D0 / D_80800238) is the door and which the grill is inferred from the function order."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15928,10 +15928,10 @@ summary = "The timed grille in Glitter Gulch Mine's waterfall area: a chdoormake
 confidence = "medium"
 evidence = "Timer expiry callback chwaterfallgrill_entrypoint_0 checks func_800EA05C()==0xC7 (MAP_C7_GGM_GLITTER_GULCH_MINE) and then sends message 8 (close) to actor kind 0x11B; otherwise clears flag 0x9F2. Timer slot 0 with 35 s via func_800CE8D8/func_800CE928 (1EA78C0). Player box test func_8010CB0C -> flag 0x503 + jingle func_800FC660(0x10). Door built with _chdoormake_entrypoint_3/5/8/9/10/11 (sub-parts flags 0x501/0x502) and _chdoor_entrypoint_0/1. Partner switch is overlays/ch/waterfall/grillswitch.c (sends message 7 to 0x11B)."
 merge_with = ["overlays/ch/waterfall/grillswitch.c"]
-rust_notes = "Door spec + small state; timer expiry callback that compares the map id -> event handler on the timer. Actor kind 0x11B = this grill (target of switch messages 7/8)."
+rust_notes = "Ported in `bt_game_content::interactables::waterfall_grill` (5 of 5 functions: the grill (0x11B) over the door library with the 35-second countdown (`TimerExpiry(9)`, `WaterfallGrillServices`)). Compared against the original in the runner (specs `waterfall_grill.toml`, `waterfall_grill_run.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_arch_grill`, MODULES entries `content_interactables_arch_grill*`)."
 asm_only = []
 open_questions = "That the area behind it is the GGM 'Waterfall Cavern' jiggy (jiggies.h GGM_WATERFALL_CAVERN) is inferred, not confirmed by a flag mapping of 0x503."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15951,10 +15951,10 @@ summary = "The switch for the GGM waterfall grille: a generic chswitch that, whe
 confidence = "medium"
 evidence = "func_80101180(0x11B,7,0) on message 7, then _chswitch_entrypoint_10; init via _chswitch_entrypoint_7(this,0)/_chswitch_entrypoint_8(this,0x201). Same actor kind 0x11B is messaged by waterfall/grill.c's timer callback."
 merge_with = ["overlays/ch/waterfall/grill.c"]
-rust_notes = "Pure configuration of the shared Switch type (on_press: send(0x11B, Open))."
+rust_notes = "Ported in `bt_game_content::interactables::waterfall_grill` (3 of 3 functions: the switch (0x11C) as a linked switch). Compared against the original in the runner (spec `waterfall_grill_switch.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_arch_grill`, MODULES entries `content_interactables_arch_grill*`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

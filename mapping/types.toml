@@ -38574,3 +38574,35 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The lift's local block: the ride's end (local +0x18) and start (local +0x28), in offset order."
+
+# 5a-1 arch_grill (bt_game_content::interactables::{colosseum_portcullis, cauldron_keep_entry_door})
+
+[[type]]
+name = "PortcullisData"
+module = "bt_game::interactables::colosseum_portcullis"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the Hailfire Peaks arch grill (overlays/ch/lava/archgrill.c): the table of twelve rows D_80800610_chlavaarchgrill (10 bytes a row: variant, message, argument, state, next state, shot, action, stage) and the sounds D_80800688_chlavaarchgrill (slide loop) and D_80800698_chlavaarchgrill (stop)."
+
+[[type]]
+name = "CauldronKeepEntryData"
+module = "bt_game::interactables::cauldron_keep_entry_door"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the Cauldron Keep entrance (overlays/ch/cauldronentrydoor.c): the door's hum D_80800520_chcauldronentrydoor, the bridge's landing sound D_80800534_chcauldronentrydoor and its lowering loop D_80800540_chcauldronentrydoor."
+
+[[type]]
+name = "SparkBox"
+module = "bt_game::interactables::cauldron_keep_entry_door"
+kind = "struct"
+size = 0x18
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The data block 1 of the Cauldron Keep entrance door (func_80100094(actor, 1), 24 bytes): the box of the door's model, scaled, in which its sparks crackle (low corner, high corner; the high corner's depth is 40 units above the low one's)."

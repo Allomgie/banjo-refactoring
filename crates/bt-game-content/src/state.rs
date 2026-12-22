@@ -19,9 +19,11 @@ use crate::interactables::bill_drill_boulder::BoulderData;
 use crate::interactables::bill_drill_plate::BillDrillPlateData;
 use crate::interactables::breakables::hfp_stone_building::StoneBuildingData;
 use crate::interactables::cauldron_energy_bars::EnergyBarsData;
+use crate::interactables::cauldron_keep_entry_door::CauldronKeepEntryData;
 use crate::interactables::cave_of_horrors_doors::CaveOfHorrorsDoorsData;
 use crate::interactables::climb_base::ClimbBaseData;
 use crate::interactables::code_chamber_door::CodeChamberDoorData;
+use crate::interactables::colosseum_portcullis::PortcullisData;
 use crate::interactables::cracked_arch_wall::CrackedArchWallData;
 use crate::interactables::crates::CrateData;
 use crate::interactables::dirt_pile::DirtPiles;
@@ -198,6 +200,12 @@ pub struct Interactables {
     pub weldar_door: crate::interactables::weldar_door::WeldarDoorData,
     /// The dumbwaiter lift's ROM content.
     pub dumbwaiter_lift: crate::interactables::dumbwaiter_lift::DumbwaiterData,
+    /// The Colosseum portcullis' ROM content (`chlavaarchgrill`: `D_80800610_chlavaarchgrill`,
+    /// `D_80800688_chlavaarchgrill`, `D_80800698_chlavaarchgrill`).
+    pub colosseum_portcullis: PortcullisData,
+    /// The Cauldron Keep entrance's ROM content (`chcauldronentrydoor`: `D_80800520_`, `D_80800534_`,
+    /// `D_80800540_chcauldronentrydoor`).
+    pub cauldron_keep_entry: CauldronKeepEntryData,
 }
 
 /// The state of `actors::enemies`.

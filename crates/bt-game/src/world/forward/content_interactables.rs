@@ -1327,6 +1327,37 @@ mod cannon_services {
     }
 }
 
+mod cauldron_keep_entry_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::cauldron_keep_entry_door::*;
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_core::actors::framework::ActorIndex;
+    use bt_game_core::actors::framework::MarkerId;
+    impl bt_game_content::interactables::cauldron_keep_entry_door::CauldronKeepEntryServices
+        for crate::world::World
+    {
+        fn chance(&mut self, probability: f32) -> bool {
+            not_ported!("func 800DC298", "content_interactables")
+        }
+        fn electric_arc(&mut self, actor: ActorIndex, box_min: &Vec3, box_max: &Vec3) {
+            not_ported!("_chelectricfence_entrypoint_2", "content_interactables")
+        }
+        fn electric_zap(&mut self, actor: ActorIndex, position: &Vec3) {
+            not_ported!("_chelectricfence_entrypoint_1", "content_interactables")
+        }
+        fn bounds(&mut self, marker: MarkerId) -> (f32, Vec3) {
+            not_ported!("func 800EC75C", "content_interactables")
+        }
+        fn fetch_data_block(&mut self, actor: ActorIndex, slot: usize) {
+            not_ported!("func 80100094", "content_interactables")
+        }
+        fn scaled_model_bounds(&mut self, actor: ActorIndex) -> Option<(Vec3, Vec3)> {
+            not_ported!("func 80104004", "content_interactables")
+        }
+    }
+}
+
 mod climb_base_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
@@ -2881,6 +2912,21 @@ mod perspex_box_switch_services {
     }
 }
 
+mod pine_grove_door_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_content::interactables::pine_grove_door::*;
+    use bt_game_content::interactables::switch::SwitchWorld;
+    use bt_game_core::actors::framework::ActorIndex;
+    impl bt_game_content::interactables::pine_grove_door::PineGroveDoorServices
+        for crate::world::World
+    {
+        fn scaled_model_height(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80103EF4", "content_interactables")
+        }
+    }
+}
+
 mod roar_grill_services {
     #![allow(unused_imports, unused_variables)]
     use bt_game_content::interactables::breakables::BreakServices;
@@ -3640,6 +3686,19 @@ mod tnt_services {
     }
 }
 
+mod trash_can_lid_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_content::interactables::trash_can_lid::*;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::world::manager::ManagerWorld;
+    impl bt_game_content::interactables::trash_can_lid::TrashCanLidServices for crate::world::World {
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_interactables")
+        }
+    }
+}
+
 mod wall_crusher_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
@@ -4228,6 +4287,45 @@ mod wasp_statue_services {
             radius_scale: f32,
         ) {
             not_ported!("func 8010C93C", "content_interactables")
+        }
+    }
+}
+
+mod waterfall_grill_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_content::interactables::waterfall_grill::*;
+    use bt_game_core::subsystems::timers::TimerExpiry;
+    use bt_game_core::subsystems::timers::TimerExpiryCall;
+    use bt_game_core::subsystems::timers::TimerSlot;
+    use bt_game_core::world::manager::ManagerWorld;
+    impl bt_game_content::interactables::waterfall_grill::WaterfallGrillServices
+        for crate::world::World
+    {
+        fn start_timer(&mut self, slot: TimerSlot, time: f32, display: i16) {
+            not_ported!("func 800CE8D8", "content_interactables")
+        }
+        fn enable_timer(&mut self, slot: TimerSlot, enable: bool) {
+            not_ported!("func 800CE88C", "content_interactables")
+        }
+        fn set_timer_expiry(&mut self, slot: TimerSlot, expiry: Option<TimerExpiryCall>) {
+            not_ported!("func 800CE928", "content_interactables")
+        }
+        fn timer_expiry(&mut self, slot: TimerSlot) -> Option<TimerExpiry> {
+            not_ported!("func 800CE95C", "content_interactables")
+        }
+        fn timer_running(&mut self, slot: TimerSlot) -> bool {
+            not_ported!("func 800CEAA8", "content_interactables")
+        }
+        fn player_within_cylinder(
+            &mut self,
+            centre: &Vec3,
+            radius: i32,
+            top: i32,
+            bottom: i32,
+        ) -> bool {
+            not_ported!("func 8010CB0C", "content_interactables")
         }
     }
 }

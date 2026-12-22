@@ -17,10 +17,12 @@ pub mod bubble_elevator;
 pub mod canary_mary_cage;
 pub mod cannon;
 pub mod cauldron_energy_bars;
+pub mod cauldron_keep_entry_door;
 pub mod cave_of_horrors_doors;
 pub mod climb_base;
 pub mod code_chamber_door;
 pub mod colosseum_doors;
+pub mod colosseum_portcullis;
 pub mod cracked_arch_wall;
 pub mod crash_mat;
 pub mod crates;
@@ -37,6 +39,7 @@ pub mod flight_pad_switch;
 pub mod footwear;
 pub mod ggm_lobby_door;
 pub mod gold_snakehead;
+pub mod grill_door;
 pub mod heggy_split_up_cover;
 pub mod ice_cube;
 pub mod jade_snake_grove_gate;
@@ -52,6 +55,7 @@ pub mod mumbo_pad;
 pub mod mumbo_skull;
 pub mod onion_platform;
 pub mod perspex_box;
+pub mod pine_grove_door;
 pub mod poster;
 pub mod roar_grill;
 pub mod roof_breakables;
@@ -69,12 +73,14 @@ pub mod talon_torpedo_wall;
 pub mod targitzan_temple;
 pub mod tnt;
 pub mod tnt_demolition;
+pub mod trash_can_lid;
 pub mod ufo_exterior_door;
 pub mod wall_crusher;
 pub mod warp_pad;
 pub mod warp_silo;
 pub mod washer_door;
 pub mod wasp_statue;
+pub mod waterfall_grill;
 pub mod weldar_door;
 pub mod world_entry_doors;
 
@@ -105,7 +111,9 @@ use bubble_elevator::{BubbleElevatorBounds, bubble_elevator_kinds};
 use canary_mary_cage::{CanaryMaryCageServices, canary_mary_cage_kinds};
 use cannon::{CannonBounds, cannon_kinds};
 use cauldron_energy_bars::cauldron_energy_bars_kinds;
+use cauldron_keep_entry_door::{CauldronKeepEntryServices, cauldron_keep_entry_door_kinds};
 use climb_base::{ClimbBaseServices, climb_base_kinds};
+use colosseum_portcullis::{ColosseumPortcullisWorld, colosseum_portcullis_kinds};
 use crash_mat::{CrashMatServices, crash_mat_kinds};
 use crates::{CratesServices, crates_kinds};
 use deflector::{DeflectorServices, deflector_kinds};
@@ -117,6 +125,7 @@ use fire_torch::{FireTorchBounds, fire_torch_kinds};
 use flight_pad_switch::{FlightPadWorld, flight_pad_kinds};
 use footwear::{FootwearServices, footwear_kinds};
 use gold_snakehead::{GoldSnakeheadServices, gold_snakehead_kinds};
+use grill_door::{GrillDoorWorld, grill_door_kinds};
 use ice_cube::{IceCubeServices, ice_cube_kinds};
 use lagoon_inn_blocked_wall::{LagoonInnBlockedWallServices, lagoon_inn_blocked_wall_kinds};
 use link_grills::{LinkGrillsWorld, link_grills_kinds};
@@ -124,6 +133,7 @@ use move_pads::{MovePadsBounds, move_pads_kinds};
 use mumbo_pad::{MumboPadFamilyWorld, mumbo_pad_kinds};
 use onion_platform::{OnionPlatformBounds, onion_platform_kinds};
 use perspex_box::{PerspexBoxWorld, perspex_box_kinds};
+use pine_grove_door::{PineGroveDoorServices, pine_grove_door_kinds};
 use roar_grill::{RoarGrillServices, roar_grill_kinds};
 use shock_pad_switch::{ShockPadSwitchWorld, shock_pad_switch_kinds};
 use signpost::{SignpostServices, signpost_kinds};
@@ -145,10 +155,12 @@ use slab_door::slab_switch::{SlabSwitchWorld, slab_switch_entry};
 use slab_door::{SlabDoorWorld, slab_door_entry};
 use targitzan_temple::{TempleDoorsServices, targitzan_temple_kinds};
 use tnt::{TntServices, tnt_kinds};
+use trash_can_lid::{TrashCanLidWorld, trash_can_lid_kinds};
 use warp_pad::{WarpPadBounds, warp_pad_kinds};
 use warp_silo::{WarpSiloBounds, warp_silo_kinds};
 use washer_door::{WasherDoorServices, washer_door_kinds};
 use wasp_statue::{WaspStatueWorld, wasp_statue_kinds};
+use waterfall_grill::{WaterfallGrillWorld, waterfall_grill_kinds};
 use weldar_door::{WashingMachineSwitchWorld, WeldarDoorServices, weldar_door_kinds};
 use world_entry_doors::{WorldEntryServices, world_entry_doors_kinds};
 
@@ -211,6 +223,12 @@ pub trait InteractablesWorld:
     + WeldarDoorServices
     + WashingMachineSwitchWorld
     + DumbwaiterWorld
+    + ColosseumPortcullisWorld
+    + GrillDoorWorld
+    + CauldronKeepEntryServices
+    + PineGroveDoorServices
+    + TrashCanLidWorld
+    + WaterfallGrillWorld
 {
 }
 
@@ -269,7 +287,13 @@ impl<
         + WasherDoorServices
         + WeldarDoorServices
         + WashingMachineSwitchWorld
-        + DumbwaiterWorld,
+        + DumbwaiterWorld
+        + ColosseumPortcullisWorld
+        + GrillDoorWorld
+        + CauldronKeepEntryServices
+        + PineGroveDoorServices
+        + TrashCanLidWorld
+        + WaterfallGrillWorld,
 > InteractablesWorld for W
 {
 }
@@ -342,5 +366,11 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(ice_cube_kinds::<W>());
     kinds.extend(lagoon_inn_blocked_wall_kinds::<W>());
     kinds.extend(roar_grill_kinds::<W>());
+    kinds.extend(colosseum_portcullis_kinds::<W>());
+    kinds.extend(grill_door_kinds::<W>());
+    kinds.extend(waterfall_grill_kinds::<W>());
+    kinds.extend(pine_grove_door_kinds::<W>());
+    kinds.extend(trash_can_lid_kinds::<W>());
+    kinds.extend(cauldron_keep_entry_door_kinds::<W>());
     kinds
 }
