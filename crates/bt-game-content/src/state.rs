@@ -197,6 +197,14 @@ pub struct Collectibles {
     pub nests: crate::collectibles::nests::NestsData,
     /// The honeycomb energy kinds' ROM content.
     pub honeycomb_energy: crate::collectibles::honeycomb_energy::HoneycombEnergyData,
+    /// The Glowbo's ROM content.
+    pub glowbo: crate::collectibles::glowbo::GlowboData,
+    /// The ice key's ROM content.
+    pub ice_key: crate::collectibles::stop_n_swop::ice_key::IceKeyData,
+    /// The eggs' ROM content.
+    pub eggs: crate::collectibles::stop_n_swop::eggs::EggsData,
+    /// The BK cart's ROM content.
+    pub bk_cart: crate::collectibles::stop_n_swop::bk_cart::BkCartData,
     /// The honeycomb energy kinds' state: the live drops (`D_80127194`).
     pub honey_drops: crate::collectibles::honeycomb_energy::HoneycombEnergy,
 }

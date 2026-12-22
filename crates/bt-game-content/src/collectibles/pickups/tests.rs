@@ -877,6 +877,8 @@ crate::collectibles::jiggy::shared::unreachable_jiggy_services!(World);
 crate::collectibles::jinjo::shared::unreachable_jinjo_services!(World);
 crate::collectibles::nests::shared::unreachable_nests_services!(World);
 crate::collectibles::honeycomb_energy::shared::unreachable_honey_services!(World);
+crate::collectibles::glowbo::shared::unreachable_glowbo_services!(World);
+crate::collectibles::stop_n_swop::unreachable_stop_n_swop_services!(World);
 
 #[test]
 fn the_family_registers_each_kind_under_the_id_of_its_descriptor() {
@@ -888,9 +890,10 @@ fn the_family_registers_each_kind_under_the_id_of_its_descriptor() {
     // The eleven thrown kinds, then the doubloon, the ticket, the page, the honeycomb, the pot and the seed,
     // then the jiggy, its unlock notice, the collect sequence, the dance, the container, the piece and the dummy,
     // then the Jinjo, the village Jinjo and the family cutscene's controller, then the thirteen nests and the
-    // three honeycomb energy kinds.
-    assert_eq!(ids.len(), 43);
+    // three honeycomb energy kinds, then the four Glowbo kinds and the ice key, the egg and the cart.
+    assert_eq!(ids.len(), 50);
     use crate::collectibles::dummy_jiggy::DUMMY_JIGGY;
+    use crate::collectibles::glowbo::{GLOWBO, PAID_GLOWBO, PAID_MEGA_GLOWBO, REWARD_GLOWBO};
     use crate::collectibles::honeycomb_energy::{BIG_HONEY_DROP, HONEY_DROP, PLACED_HONEYCOMB};
     use crate::collectibles::jiggy::JIGGY;
     use crate::collectibles::jiggy::bits::{JIGGY_BITS_CONTAINER, JIGGY_BITS_PIECE};
@@ -904,6 +907,7 @@ fn the_family_registers_each_kind_under_the_id_of_its_descriptor() {
         GOLD_FEATHER_NEST, GRENADE_EGG_NEST, ICE_EGG_NEST, ITEM_45_NEST, NOTE_NEST,
         RED_FEATHER_NEST, SPECIAL_NEST, TREBLE_CLEF_NEST,
     };
+    use crate::collectibles::stop_n_swop::{bk_cart::BK_CART, eggs::EGG, ice_key::ICE_KEY};
     let later_kinds = [
         JIGGY,
         JIGGY_NOTICE,
@@ -931,6 +935,13 @@ fn the_family_registers_each_kind_under_the_id_of_its_descriptor() {
         PLACED_HONEYCOMB,
         HONEY_DROP,
         BIG_HONEY_DROP,
+        GLOWBO,
+        PAID_GLOWBO,
+        PAID_MEGA_GLOWBO,
+        REWARD_GLOWBO,
+        ICE_KEY,
+        EGG,
+        BK_CART,
     ]
     .map(|id| id.0);
     for id in [0x4E5, 0x3C6, 0x136, 0x220, 0x2BB, 0x40D]

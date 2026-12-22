@@ -5218,10 +5218,10 @@ summary = "The BK cart: a Banjo-Kazooie cartridge creature that holds a Stop 'n'
 confidence = "medium"
 evidence = "gameflags.h: FLAG_342_FTT_BK_CART; variants check item 0x53 or flag 0x3E2 (variant 0), FLAG_3E3/3E4_SNS_EGG_ACQUIRED/HATCHED_BLUE (variant 1), FLAG_3E5/3E6 pink (variant 2); hit 0x40/0x3F -> _chbounce_entrypoint_5(0x13, ...) drop; gc/dialog/camera; su/baddie/routeDll. Overlay neighbours: chicekey, chheggy, chicekeydoor, chsecreteggs (Stop 'n' Swop items)."
 merge_with = []
-rust_notes = "Variant enum {IceKey, BlueEgg, PinkEgg}; the 'already collected' check becomes a match over typed flags."
+rust_notes = "Ported in `bt_game_content::collectibles::stop_n_swop::bk_cart` (4 of 4 functions: first update, update, message hook and the item's drop; variants 50 to 52, others panic). Compared against the original in the runner (spec verification/specs/bt_game_content/collectibles/stop_n_swop/bk_cart.toml)."
 asm_only = []
 open_questions = "Which worlds the three carts are placed in is not visible in the code, so world is global. 'stop_n_swop' is a new sub-module under collectibles (the Stop 'n' Swop items: eggs, ice key, cart)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -9693,10 +9693,10 @@ summary = "Glowbo collectible (normal and Mega Glowbo). Entrypoint_0 is the wand
 confidence = "high"
 evidence = "FLAG_056_STATE_MEGA_GLOWBO, MAP_157_IOH_WUMBA (Mega Glowbo scale 0.75), JRL maps 0x1A7-0x1A9 use subaddiesect sector culling; message 0x3E (collected) calls func_800D1844(0x48/0x54) (inventory counters, core2/1EAAD80) and func_800D0BD4 (collectible registry, core2/1EA9160) and dialog 0xD03; light via func_800C8A98/C8CB8/C8E84 (1EA1DA0 point lights); spawn helper actor 0x2A0 via func_80108474 at the player position (func_8008FE94) through _chbaddiesetup_entrypoint_0. Called from 13 TUs (humba, wumbawigwam, mumbo/healspell, gold/statue, powerhut, rainbow, uffy, ...)."
 merge_with = []
-rust_notes = "Three actor kinds (wandering, offered/arc, spent) share one data struct; the light handle becomes an owned light component that is released on despawn. entrypoint_6 (register spawn callback) becomes a plain function `spawn_spent_glowbo(world, player_pos)`. Route following belongs to the shared baddie route component. Inventory/registry updates go through bt_game::collectibles."
+rust_notes = "Ported in `bt_game_content::collectibles::glowbo` (18 of 18 functions: the Glowbo, the paid and Mega kinds and the reward Glowbo over `GlowboServices: RouteServices: JinjoServices`; the ROM data (speed curve, sounds, light colour, speeds, movement, burst, reward point) is `GlowboData`; the route kit's calls are `glowbo::shared`). Compared against the original in the runner (spec verification/specs/bt_game_content/collectibles/glowbo.toml). Bounded loop in `arc_speed` and a panic on a speed-table index >= 18 are [A] items of the report."
 asm_only = []
 open_questions = "Which callbacks descriptors entrypoint_1 and entrypoint_2 (data D_80801540/D_80801588) actually point to is not visible in C; the role of the props is inferred from their motion code and callers. func_800136E4 is unresolved (looks like an angle wrap/mod)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -10310,10 +10310,10 @@ summary = "Ice Key collectible (Stop 'n' Swop item): on collection it bursts par
 confidence = "medium"
 evidence = "On message 0x3E it calls func_800D1844(0x53) (inventory 1EAAD80). Ch/icekeydoor consumes the same item: func_800D1A04/func_800D1804(0x53). Dialog 0x1550 is in the Stop 'n' Swop text range near Heggy's 0x153A-0x1549. No map is checked."
 merge_with = []
-rust_notes = "A trivial collectible. Group it with the other Stop 'n' Swop items (heggy eggs, ice key door, mega glowbo) under one collectibles::stop_n_swop module."
+rust_notes = "Ported in `bt_game_content::collectibles::stop_n_swop::ice_key` (2 of 2 functions over `StopNSwopServices: GlowboServices`; the burst is `IceKeyData`). Compared against the original in the runner (spec verification/specs/bt_game_content/collectibles/stop_n_swop/ice_key.toml)."
 asm_only = []
 open_questions = "Where is the Ice Key placed? There is no map check in the code. The world is 'global' until the setup data is checked."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -14275,10 +14275,10 @@ summary = "The Stop 'n' Swop eggs (pink 0x974, blue 0x975, yellow 0x976): collec
 confidence = "high"
 evidence = "Header ch/secreteggs.h; FLAG_3E3_SNS_EGG_ACQUIRED_BLUE, FLAG_3E5_SNS_EGG_ACQUIRED_PINK, FLAG_3E7_SNS_EGG_HATCHED_YELLOW; model ids 0x974-0x976 select sparkle sprites 0x9DF/0x9E0/0x9E2; collect message 0x3E -> func_800D1844(0x52) (inventory counters, core2/1EAAD80), dialogs 0x1551/0x1552; _plsu_entrypoint_3 / func_800F7BC8(player, 0x53, ..) probably hand the egg to the player (carry/show); message to 0x514 (Heggy, ch/heggy.c) when hatched."
 merge_with = ["overlays/ch/icekey.c"]
-rust_notes = "EggColour enum from the model id. The yellow-egg hatch belongs to the Heggy interaction. Flags become named progress flags."
+rust_notes = "Ported in `bt_game_content::collectibles::stop_n_swop::eggs` (5 of 5 functions: the pink, blue and yellow egg; `EggColour::of_model`; the draw hook func_801018A4 has no port item). Compared against the original in the runner (spec verification/specs/bt_game_content/collectibles/stop_n_swop/eggs.toml); the hatch's message to actor 0x514 is a rule-20 coverage gap."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

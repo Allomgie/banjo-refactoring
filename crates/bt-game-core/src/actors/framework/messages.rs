@@ -237,6 +237,9 @@ impl Message {
     pub const DUO_SPLIT_UP: Message = Message(0x16);
     /// Tells the actors the duo has rejoined (`ba/duo.c`).
     pub const DUO_REJOINED: Message = Message(0x17);
+    /// The message that tells an egg the player is done with it (the player's hatch state sends it to the egg
+    /// it sat on; `ch/secreteggs.c` starts its hatch on it).
+    pub const DONE_WITH_EGG: Message = Message(0x18);
     /// The hit handler's message to the hitter (`core2/1E67DA0.c`): the reply picks the kind of push or
     /// hit; the argument packs the hit type and the player's id. Torpedoes, coasters and the antab
     /// answer it.

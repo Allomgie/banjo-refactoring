@@ -1,0 +1,566 @@
+# Harness specification for bt_game_content::collectibles::stop_n_swop::bk_cart (docs/VERIFICATION.md §4; wave 5 unit 5a-5, plan g5/stop_n_swop.md): the cartridge creature, overlays/ch/bkcart.c
+# (overlay chbkcart).
+#
+# A cart is an object the input points to (0x9C bytes): the marker (+0x00; its halfword at +0x16 is the animation the dropped egg takes over), the
+# position (+0x04), the inline words (+0x24 the speed, +0x28 the route block's number as a float, +0x2C the top speed), the scale (+0x38), the
+# rotation (+0x44), the heading (+0x54), the territory (+0x70, the kind state in bits 15..10), the behaviour (+0x74, the variant 50 to 52 in
+# bits 15..7 and the introduction's latch in bit 30), the presentation (+0x78, the halt in bit 2) and the handle of its route block (+0x82).
+# The route block is the heap block of the handle (func_80100094 and func_8001B798 run for real; the table of the handles is the state word
+# `handles`). The player-sense place and its notice flag are the state words D_80136F50 (func_8010C710, func_8010CB84 and func_8010CA74 run for
+# real). The route kit's steps, the registry, the flags, the dialog, the animation, the movement steps, the bounce, the dialog camera and the sounds
+# are stubs of the port's services (4 functions: the message hook is one function of the original; its drop of the item is the port's `drop_item`).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_content::collectibles::stop_n_swop::bk_cart"
+tu = "overlays/ch/bkcart.c"
+overlays = ["chbkcart", "subaddiefade", "subaddierouteDll"]
+verification = "snapshot"
+callees = "function"
+cases = 800
+
+
+[[layout]]
+name = "Marker"
+size = 48
+fields = [
+  { offset = 0x0, type = "u32", name = "tag", special = [0, 1] },
+  { offset = 0x14, type = "u16", name = "model", range = [0, 65535], special = [0x974, 0x975, 0x976, 0, 1, 0xffff] },
+  { offset = 0x16, type = "u16", name = "animation", range = [0, 65535], special = [0, 1, 0x1d4, 0xffff] },
+  { offset = 0x1a, type = "u16", name = "packed", range = [0, 65535], special = [0, 0x20, 0x40, 0x60, 0xffe0, 0xffff] },
+]
+
+[[layout]]
+name = "Sense"
+size = 16
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0] },
+  { offset = 0xc, type = "i16", name = "active", special = [0, 1] },
+  { offset = 0xe, type = "i16", name = "ok", special = [0, 1, -1] },
+]
+
+[[layout]]
+name = "RouteBlock"
+size = 12
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "obstacle_position", range = [-100, 100], special = [0, 1, -1] },
+  { offset = 0x6, type = "u16", name = "block", range = [0, 31], special = [0, 1, 0x1c, 0x1f] },
+  { offset = 0x8, type = "u32", name = "obstacle", range = [0, 0], special = [0] },
+]
+
+[[layout]]
+name = "HandleTable"
+size = 16
+fields = [
+  { offset = 0x8, type = "ptr", name = "route_block", points_to = "RouteBlock" },
+]
+
+[[layout]]
+name = "Cart"
+size = 156
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x24, type = "f32", name = "speed", range = [0.0, 500.0], special = [0.0, 150.0, 400.0] },
+  { offset = 0x28, type = "f32", name = "node", range = [0.0, 40.0], special = [0.0, 1.0, 28.0, 31.0] },
+  { offset = 0x2c, type = "f32", name = "top_speed", range = [0.0, 500.0], special = [0.0, 150.0, 400.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.1, 3.0], special = [1.0, 0.5] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 360.0] },
+  { offset = 0x54, type = "f32", name = "target_yaw", range = [-360.0, 360.0], special = [0.0, 180.0, -180.0] },
+  { offset = 0x70, type = "u32", name = "territory", range = [0, 6143], special = [0, 0x400, 0x800, 0xc00, 0x1000, 0x1400, 0x2800] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 4, 0xffffffff, 0xfffffffb] },
+  { offset = 0x82, type = "i16", name = "handle_0", range = [1, 1] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [6400, 6783], special = [0x1900, 0x1980, 0x1a00, 0x40001900, 0x40001980, 0x40001a00, 0, 0x40000000, 0xffffffff] },
+]
+
+[[layout]]
+name = "CartDrop"
+size = 156
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x24, type = "f32", name = "speed", range = [0.0, 500.0], special = [0.0, 150.0, 400.0] },
+  { offset = 0x28, type = "f32", name = "node", range = [0.0, 40.0], special = [0.0, 1.0, 28.0, 31.0] },
+  { offset = 0x2c, type = "f32", name = "top_speed", range = [0.0, 500.0], special = [0.0, 150.0, 400.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.1, 3.0], special = [1.0, 0.5] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 360.0] },
+  { offset = 0x54, type = "f32", name = "target_yaw", range = [-360.0, 360.0], special = [0.0, 180.0, -180.0] },
+  { offset = 0x70, type = "u32", name = "territory", range = [0, 6143], special = [0, 0x400, 0x800, 0xc00, 0x1000, 0x1400, 0x2800] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 4, 0xffffffff, 0xfffffffb] },
+  { offset = 0x82, type = "i16", name = "handle_0", range = [1, 1] },
+  { offset = 0x74, type = "u32", name = "behaviour", range = [6400, 6783], special = [0x1900, 0x1980, 0x1a00, 0x1a7f, 0x1912] },
+]
+
+[[layout]]
+name = "Bounced"
+size = 156
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.1, 3.0], special = [1.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, 90.0] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.01, 0.05]
+special = [0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[state]]
+name = "sense"
+global = "D_80136F50"
+layout = "Sense"
+
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleTable"
+
+
+[[function]]
+original = "chbkcart_entrypoint_0"
+rust = "bk_cart_entry"
+returns = "ptr"
+inputs = [
+]
+allow = []
+stubs = [
+]
+notes = "The descriptor getter of the cart (D_80800880_chbkcart)."
+
+
+[[function]]
+original = "func_80800000_chbkcart"
+rust = "first_update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Cart*" },
+]
+allow = ["rare_memset", "func_800F0064", "func_800EFFB4", "func_800EFC7C", "func_800F0E00", "func_800F13F0", "func_800EFB24", "func_800F10B4", "func_800EEAA4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_800DC0C0", "func_800DC178", "func_800EE780", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EEF94", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFD24", "func_800F0D50", "func_800F1344", "func_800F13C4", "func_800F1A88", "func_800F1DCC", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "func_80100094", "func_8001B798", "subaddierouteDll:*", "func_8010CA74", "func_8010C710", "func_8010CB84", "func_800F15F8", "func_800D8FF8", "func_800F3780", "subaddiefade_entrypoint_3"]
+stubs = [
+  { callee = "func_800D1A04", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_8010CEAC", args = ["ptr"] },
+  { callee = "subaddierouteDll_entrypoint_4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "subaddierouteDll_entrypoint_5", args = ["ptr", "ptr", "i32", "f32", "f32", "f32"] },
+  { callee = "subaddierouteDll_entrypoint_6", args = ["ptr", "ptr", "i32", "i32", "f32", "i32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_7", args = ["ptr", "ptr", "f32", "f32", "f32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_1", args = ["ptr"] },
+  { callee = "func_8010C500", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010CD50", args = ["ptr", "i32"], returns = "f32", value = "random", per_call = 2 },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_801026CC", args = ["ptr", "u32", "u32", "u32", "f32"] },
+  { callee = "func_8010C3A8", args = ["ptr", "i32", "f32"] },
+  { callee = "func_80101F24", args = [], returns = "f32", value = "random" },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C4140", args = ["i32", "f32[3]", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_chbounce_entrypoint_3", args = ["f32"] },
+  { callee = "_chbounce_entrypoint_5", args = ["i32", "ptr"], returns = "ptr", object = "Bounced*" },
+  { callee = "_chbounce_entrypoint_7", args = ["i32", "f32[3]", "i32"], returns = "ptr", object = "Bounced*" },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_8010A590", args = ["ptr"] },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_gcdialogcamera_entrypoint_4", args = ["f32[3]"] },
+  { callee = "_gcdialogcamera_entrypoint_3", args = ["f32[4]", "f32"] },
+]
+notes = "The first update (random answers)."
+
+[[function]]
+original = "func_80800000_chbkcart"
+rust = "first_update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Cart*" },
+]
+allow = ["rare_memset", "func_800F0064", "func_800EFFB4", "func_800EFC7C", "func_800F0E00", "func_800F13F0", "func_800EFB24", "func_800F10B4", "func_800EEAA4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_800DC0C0", "func_800DC178", "func_800EE780", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EEF94", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFD24", "func_800F0D50", "func_800F1344", "func_800F13C4", "func_800F1A88", "func_800F1DCC", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "func_80100094", "func_8001B798", "subaddierouteDll:*", "func_8010CA74", "func_8010C710", "func_8010CB84", "func_800F15F8", "func_800D8FF8", "func_800F3780", "subaddiefade_entrypoint_3"]
+stubs = [
+  { callee = "func_800D1A04", args = ["i32"], returns = "i32", value = 0, per_call = 4 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0, per_call = 8 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_8010CEAC", args = ["ptr"] },
+  { callee = "subaddierouteDll_entrypoint_4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "subaddierouteDll_entrypoint_5", args = ["ptr", "ptr", "i32", "f32", "f32", "f32"] },
+  { callee = "subaddierouteDll_entrypoint_6", args = ["ptr", "ptr", "i32", "i32", "f32", "i32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_7", args = ["ptr", "ptr", "f32", "f32", "f32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_1", args = ["ptr"] },
+  { callee = "func_8010C500", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010CD50", args = ["ptr", "i32"], returns = "f32", value = "random", per_call = 2 },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_801026CC", args = ["ptr", "u32", "u32", "u32", "f32"] },
+  { callee = "func_8010C3A8", args = ["ptr", "i32", "f32"] },
+  { callee = "func_80101F24", args = [], returns = "f32", value = "random" },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C4140", args = ["i32", "f32[3]", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_chbounce_entrypoint_3", args = ["f32"] },
+  { callee = "_chbounce_entrypoint_5", args = ["i32", "ptr"], returns = "ptr", object = "Bounced*" },
+  { callee = "_chbounce_entrypoint_7", args = ["i32", "f32[3]", "i32"], returns = "ptr", object = "Bounced*" },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_8010A590", args = ["ptr"] },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_gcdialogcamera_entrypoint_4", args = ["f32[3]"] },
+  { callee = "_gcdialogcamera_entrypoint_3", args = ["f32[4]", "f32"] },
+]
+notes = "The first update of a cart whose item is not had."
+
+[[function]]
+original = "func_80800000_chbkcart"
+rust = "first_update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Cart*" },
+]
+allow = ["rare_memset", "func_800F0064", "func_800EFFB4", "func_800EFC7C", "func_800F0E00", "func_800F13F0", "func_800EFB24", "func_800F10B4", "func_800EEAA4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_800DC0C0", "func_800DC178", "func_800EE780", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EEF94", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFD24", "func_800F0D50", "func_800F1344", "func_800F13C4", "func_800F1A88", "func_800F1DCC", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "func_80100094", "func_8001B798", "subaddierouteDll:*", "func_8010CA74", "func_8010C710", "func_8010CB84", "func_800F15F8", "func_800D8FF8", "func_800F3780", "subaddiefade_entrypoint_3"]
+stubs = [
+  { callee = "func_800D1A04", args = ["i32"], returns = "i32", value = 5, per_call = 4 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 1, per_call = 8 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_8010CEAC", args = ["ptr"] },
+  { callee = "subaddierouteDll_entrypoint_4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "subaddierouteDll_entrypoint_5", args = ["ptr", "ptr", "i32", "f32", "f32", "f32"] },
+  { callee = "subaddierouteDll_entrypoint_6", args = ["ptr", "ptr", "i32", "i32", "f32", "i32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_7", args = ["ptr", "ptr", "f32", "f32", "f32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_1", args = ["ptr"] },
+  { callee = "func_8010C500", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010CD50", args = ["ptr", "i32"], returns = "f32", value = "random", per_call = 2 },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_801026CC", args = ["ptr", "u32", "u32", "u32", "f32"] },
+  { callee = "func_8010C3A8", args = ["ptr", "i32", "f32"] },
+  { callee = "func_80101F24", args = [], returns = "f32", value = "random" },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C4140", args = ["i32", "f32[3]", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_chbounce_entrypoint_3", args = ["f32"] },
+  { callee = "_chbounce_entrypoint_5", args = ["i32", "ptr"], returns = "ptr", object = "Bounced*" },
+  { callee = "_chbounce_entrypoint_7", args = ["i32", "f32[3]", "i32"], returns = "ptr", object = "Bounced*" },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_8010A590", args = ["ptr"] },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_gcdialogcamera_entrypoint_4", args = ["f32[3]"] },
+  { callee = "_gcdialogcamera_entrypoint_3", args = ["f32[4]", "f32"] },
+]
+notes = "The first update of a cart whose item is had (deleted)."
+
+[[function]]
+original = "func_80800130_chbkcart"
+rust = "update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Cart*" },
+]
+allow = ["rare_memset", "func_800F0064", "func_800EFFB4", "func_800EFC7C", "func_800F0E00", "func_800F13F0", "func_800EFB24", "func_800F10B4", "func_800EEAA4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_800DC0C0", "func_800DC178", "func_800EE780", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EEF94", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFD24", "func_800F0D50", "func_800F1344", "func_800F13C4", "func_800F1A88", "func_800F1DCC", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "func_80100094", "func_8001B798", "subaddierouteDll:*", "func_8010CA74", "func_8010C710", "func_8010CB84", "func_800F15F8", "func_800D8FF8", "func_800F3780", "subaddiefade_entrypoint_3"]
+stubs = [
+  { callee = "func_800D1A04", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_8010CEAC", args = ["ptr"] },
+  { callee = "subaddierouteDll_entrypoint_4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "subaddierouteDll_entrypoint_5", args = ["ptr", "ptr", "i32", "f32", "f32", "f32"] },
+  { callee = "subaddierouteDll_entrypoint_6", args = ["ptr", "ptr", "i32", "i32", "f32", "i32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_7", args = ["ptr", "ptr", "f32", "f32", "f32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_1", args = ["ptr"] },
+  { callee = "func_8010C500", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010CD50", args = ["ptr", "i32"], returns = "f32", value = "random", per_call = 2 },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_801026CC", args = ["ptr", "u32", "u32", "u32", "f32"] },
+  { callee = "func_8010C3A8", args = ["ptr", "i32", "f32"] },
+  { callee = "func_80101F24", args = [], returns = "f32", value = "random" },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C4140", args = ["i32", "f32[3]", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_chbounce_entrypoint_3", args = ["f32"] },
+  { callee = "_chbounce_entrypoint_5", args = ["i32", "ptr"], returns = "ptr", object = "Bounced*" },
+  { callee = "_chbounce_entrypoint_7", args = ["i32", "f32[3]", "i32"], returns = "ptr", object = "Bounced*" },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_8010A590", args = ["ptr"] },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_gcdialogcamera_entrypoint_4", args = ["f32[3]"] },
+  { callee = "_gcdialogcamera_entrypoint_3", args = ["f32[4]", "f32"] },
+]
+notes = "The update: every state (random answers)."
+
+[[function]]
+original = "func_80800130_chbkcart"
+rust = "update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Cart*" },
+]
+allow = ["rare_memset", "func_800F0064", "func_800EFFB4", "func_800EFC7C", "func_800F0E00", "func_800F13F0", "func_800EFB24", "func_800F10B4", "func_800EEAA4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_800DC0C0", "func_800DC178", "func_800EE780", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EEF94", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFD24", "func_800F0D50", "func_800F1344", "func_800F13C4", "func_800F1A88", "func_800F1DCC", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "func_80100094", "func_8001B798", "subaddierouteDll:*", "func_8010CA74", "func_8010C710", "func_8010CB84", "func_800F15F8", "func_800D8FF8", "func_800F3780", "subaddiefade_entrypoint_3"]
+stubs = [
+  { callee = "func_800D1A04", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_8010CEAC", args = ["ptr"] },
+  { callee = "subaddierouteDll_entrypoint_4", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "subaddierouteDll_entrypoint_5", args = ["ptr", "ptr", "i32", "f32", "f32", "f32"] },
+  { callee = "subaddierouteDll_entrypoint_6", args = ["ptr", "ptr", "i32", "i32", "f32", "i32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_7", args = ["ptr", "ptr", "f32", "f32", "f32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_1", args = ["ptr"] },
+  { callee = "func_8010C500", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "func_8010CD50", args = ["ptr", "i32"], returns = "f32", value = "random", per_call = 2 },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_801026CC", args = ["ptr", "u32", "u32", "u32", "f32"] },
+  { callee = "func_8010C3A8", args = ["ptr", "i32", "f32"] },
+  { callee = "func_80101F24", args = [], returns = "f32", value = "random" },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C4140", args = ["i32", "f32[3]", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_chbounce_entrypoint_3", args = ["f32"] },
+  { callee = "_chbounce_entrypoint_5", args = ["i32", "ptr"], returns = "ptr", object = "Bounced*" },
+  { callee = "_chbounce_entrypoint_7", args = ["i32", "f32[3]", "i32"], returns = "ptr", object = "Bounced*" },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_8010A590", args = ["ptr"] },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_gcdialogcamera_entrypoint_4", args = ["f32[3]"] },
+  { callee = "_gcdialogcamera_entrypoint_3", args = ["f32[4]", "f32"] },
+]
+notes = "The update (the run): a turn frame, the player in the territory."
+
+[[function]]
+original = "func_80800130_chbkcart"
+rust = "update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Cart*" },
+]
+allow = ["rare_memset", "func_800F0064", "func_800EFFB4", "func_800EFC7C", "func_800F0E00", "func_800F13F0", "func_800EFB24", "func_800F10B4", "func_800EEAA4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_800DC0C0", "func_800DC178", "func_800EE780", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EEF94", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFD24", "func_800F0D50", "func_800F1344", "func_800F13C4", "func_800F1A88", "func_800F1DCC", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "func_80100094", "func_8001B798", "subaddierouteDll:*", "func_8010CA74", "func_8010C710", "func_8010CB84", "func_800F15F8", "func_800D8FF8", "func_800F3780", "subaddiefade_entrypoint_3"]
+stubs = [
+  { callee = "func_800D1A04", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_8010CEAC", args = ["ptr"] },
+  { callee = "subaddierouteDll_entrypoint_4", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "subaddierouteDll_entrypoint_5", args = ["ptr", "ptr", "i32", "f32", "f32", "f32"] },
+  { callee = "subaddierouteDll_entrypoint_6", args = ["ptr", "ptr", "i32", "i32", "f32", "i32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_7", args = ["ptr", "ptr", "f32", "f32", "f32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_1", args = ["ptr"] },
+  { callee = "func_8010C500", args = ["ptr"], returns = "i32", value = 0 },
+  { callee = "func_8010CD50", args = ["ptr", "i32"], returns = "f32", value = "random", per_call = 2 },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_801026CC", args = ["ptr", "u32", "u32", "u32", "f32"] },
+  { callee = "func_8010C3A8", args = ["ptr", "i32", "f32"] },
+  { callee = "func_80101F24", args = [], returns = "f32", value = "random" },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = 1 },
+  { callee = "func_800C4140", args = ["i32", "f32[3]", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_chbounce_entrypoint_3", args = ["f32"] },
+  { callee = "_chbounce_entrypoint_5", args = ["i32", "ptr"], returns = "ptr", object = "Bounced*" },
+  { callee = "_chbounce_entrypoint_7", args = ["i32", "f32[3]", "i32"], returns = "ptr", object = "Bounced*" },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_8010A590", args = ["ptr"] },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_gcdialogcamera_entrypoint_4", args = ["f32[3]"] },
+  { callee = "_gcdialogcamera_entrypoint_3", args = ["f32[4]", "f32"] },
+]
+notes = "The update (the run): a turn frame, a random turn, the step sound."
+
+[[function]]
+original = "func_80800130_chbkcart"
+rust = "update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Cart*" },
+]
+allow = ["rare_memset", "func_800F0064", "func_800EFFB4", "func_800EFC7C", "func_800F0E00", "func_800F13F0", "func_800EFB24", "func_800F10B4", "func_800EEAA4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_800DC0C0", "func_800DC178", "func_800EE780", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EEF94", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFD24", "func_800F0D50", "func_800F1344", "func_800F13C4", "func_800F1A88", "func_800F1DCC", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "func_80100094", "func_8001B798", "subaddierouteDll:*", "func_8010CA74", "func_8010C710", "func_8010CB84", "func_800F15F8", "func_800D8FF8", "func_800F3780", "subaddiefade_entrypoint_3"]
+stubs = [
+  { callee = "func_800D1A04", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_8010CEAC", args = ["ptr"] },
+  { callee = "subaddierouteDll_entrypoint_4", args = ["ptr"], returns = "i32", value = 0 },
+  { callee = "subaddierouteDll_entrypoint_5", args = ["ptr", "ptr", "i32", "f32", "f32", "f32"] },
+  { callee = "subaddierouteDll_entrypoint_6", args = ["ptr", "ptr", "i32", "i32", "f32", "i32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_7", args = ["ptr", "ptr", "f32", "f32", "f32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_1", args = ["ptr"] },
+  { callee = "func_8010C500", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010CD50", args = ["ptr", "i32"], returns = "f32", value = "random", per_call = 2 },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_801026CC", args = ["ptr", "u32", "u32", "u32", "f32"] },
+  { callee = "func_8010C3A8", args = ["ptr", "i32", "f32"] },
+  { callee = "func_80101F24", args = [], returns = "f32", value = "random" },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = 0 },
+  { callee = "func_800C4140", args = ["i32", "f32[3]", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_chbounce_entrypoint_3", args = ["f32"] },
+  { callee = "_chbounce_entrypoint_5", args = ["i32", "ptr"], returns = "ptr", object = "Bounced*" },
+  { callee = "_chbounce_entrypoint_7", args = ["i32", "f32[3]", "i32"], returns = "ptr", object = "Bounced*" },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_8010A590", args = ["ptr"] },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_gcdialogcamera_entrypoint_4", args = ["f32[3]"] },
+  { callee = "_gcdialogcamera_entrypoint_3", args = ["f32[4]", "f32"] },
+]
+notes = "The update (the run) without a turn frame."
+
+[[function]]
+original = "func_80800130_chbkcart"
+rust = "update"
+traps = "float_to_int"
+inputs = [
+  { name = "actor", type = "Cart*" },
+]
+allow = ["rare_memset", "func_800F0064", "func_800EFFB4", "func_800EFC7C", "func_800F0E00", "func_800F13F0", "func_800EFB24", "func_800F10B4", "func_800EEAA4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_800DC0C0", "func_800DC178", "func_800EE780", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EEF94", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFD24", "func_800F0D50", "func_800F1344", "func_800F13C4", "func_800F1A88", "func_800F1DCC", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "func_80100094", "func_8001B798", "subaddierouteDll:*", "func_8010CA74", "func_8010C710", "func_8010CB84", "func_800F15F8", "func_800D8FF8", "func_800F3780", "subaddiefade_entrypoint_3"]
+stubs = [
+  { callee = "func_800D1A04", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 1, per_call = 8 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_8010CEAC", args = ["ptr"] },
+  { callee = "subaddierouteDll_entrypoint_4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "subaddierouteDll_entrypoint_5", args = ["ptr", "ptr", "i32", "f32", "f32", "f32"] },
+  { callee = "subaddierouteDll_entrypoint_6", args = ["ptr", "ptr", "i32", "i32", "f32", "i32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_7", args = ["ptr", "ptr", "f32", "f32", "f32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_1", args = ["ptr"] },
+  { callee = "func_8010C500", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010CD50", args = ["ptr", "i32"], returns = "f32", value = "random", per_call = 2 },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_801026CC", args = ["ptr", "u32", "u32", "u32", "f32"] },
+  { callee = "func_8010C3A8", args = ["ptr", "i32", "f32"] },
+  { callee = "func_80101F24", args = [], returns = "f32", value = "random" },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C4140", args = ["i32", "f32[3]", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = 1 },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "_chbounce_entrypoint_3", args = ["f32"] },
+  { callee = "_chbounce_entrypoint_5", args = ["i32", "ptr"], returns = "ptr", object = "Bounced*" },
+  { callee = "_chbounce_entrypoint_7", args = ["i32", "f32[3]", "i32"], returns = "ptr", object = "Bounced*" },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_8010A590", args = ["ptr"] },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_gcdialogcamera_entrypoint_4", args = ["f32[3]"] },
+  { callee = "_gcdialogcamera_entrypoint_3", args = ["f32[4]", "f32"] },
+]
+notes = "The update: the introduction ends, the staggers and the fall apart."
+
+[[function]]
+original = "func_808004DC_chbkcart"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Cart*" },
+  { name = "message", type = "i32", special = [0x40, 0x3F, 0x95, 0x2E, 0x52, 0, 1, -1] },
+  { name = "argument", type = "i32", special = [0, 1] },
+]
+allow = ["rare_memset", "func_800F0064", "func_800EFFB4", "func_800EFC7C", "func_800F0E00", "func_800F13F0", "func_800EFB24", "func_800F10B4", "func_800EEAA4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_800DC0C0", "func_800DC178", "func_800EE780", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EEF94", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFD24", "func_800F0D50", "func_800F1344", "func_800F13C4", "func_800F1A88", "func_800F1DCC", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "func_80100094", "func_8001B798", "subaddierouteDll:*", "func_8010CA74", "func_8010C710", "func_8010CB84", "func_800F15F8", "func_800D8FF8", "func_800F3780", "subaddiefade_entrypoint_3"]
+stubs = [
+  { callee = "func_800D1A04", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_8010CEAC", args = ["ptr"] },
+  { callee = "subaddierouteDll_entrypoint_4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "subaddierouteDll_entrypoint_5", args = ["ptr", "ptr", "i32", "f32", "f32", "f32"] },
+  { callee = "subaddierouteDll_entrypoint_6", args = ["ptr", "ptr", "i32", "i32", "f32", "i32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_7", args = ["ptr", "ptr", "f32", "f32", "f32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_1", args = ["ptr"] },
+  { callee = "func_8010C500", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010CD50", args = ["ptr", "i32"], returns = "f32", value = "random", per_call = 2 },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_801026CC", args = ["ptr", "u32", "u32", "u32", "f32"] },
+  { callee = "func_8010C3A8", args = ["ptr", "i32", "f32"] },
+  { callee = "func_80101F24", args = [], returns = "f32", value = "random" },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C4140", args = ["i32", "f32[3]", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_chbounce_entrypoint_3", args = ["f32"] },
+  { callee = "_chbounce_entrypoint_5", args = ["i32", "ptr"], returns = "ptr", object = "Bounced*" },
+  { callee = "_chbounce_entrypoint_7", args = ["i32", "f32[3]", "i32"], returns = "ptr", object = "Bounced*" },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_8010A590", args = ["ptr"] },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_gcdialogcamera_entrypoint_4", args = ["f32[3]"] },
+  { callee = "_gcdialogcamera_entrypoint_3", args = ["f32[4]", "f32"] },
+]
+notes = "The message hook: the shot, the struck, the activation, the dialog."
+
+[[function]]
+original = "func_808004DC_chbkcart"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "CartDrop*" },
+  { name = "message", type = "i32", special = [0x3D] },
+  { name = "argument", type = "i32", special = [0, 1] },
+]
+allow = ["rare_memset", "func_800F0064", "func_800EFFB4", "func_800EFC7C", "func_800F0E00", "func_800F13F0", "func_800EFB24", "func_800F10B4", "func_800EEAA4", "func_80013788", "func_800137AC", "func_800137C4", "func_80013818", "func_800138BC", "func_8001395C", "func_80013A7C", "func_800DC0C0", "func_800DC178", "func_800EE780", "func_800EE97C", "func_800EEB40", "func_800EEEA8", "func_800EEF94", "func_800EF174", "func_800EF2A0", "func_800EF4E4", "func_800EFA20", "func_800EFD24", "func_800F0D50", "func_800F1344", "func_800F13C4", "func_800F1A88", "func_800F1DCC", "func_800F2108", "func_800F22EC", "func_800F2388", "func_800FF060", "func_80100094", "func_8001B798", "subaddierouteDll:*", "func_8010CA74", "func_8010C710", "func_8010CB84", "func_800F15F8", "func_800D8FF8", "func_800F3780", "subaddiefade_entrypoint_3"]
+stubs = [
+  { callee = "func_800D1A04", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_8010CEAC", args = ["ptr"] },
+  { callee = "subaddierouteDll_entrypoint_4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "subaddierouteDll_entrypoint_5", args = ["ptr", "ptr", "i32", "f32", "f32", "f32"] },
+  { callee = "subaddierouteDll_entrypoint_6", args = ["ptr", "ptr", "i32", "i32", "f32", "i32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_7", args = ["ptr", "ptr", "f32", "f32", "f32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_1", args = ["ptr"] },
+  { callee = "func_8010C500", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010CD50", args = ["ptr", "i32"], returns = "f32", value = "random", per_call = 2 },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_801026CC", args = ["ptr", "u32", "u32", "u32", "f32"] },
+  { callee = "func_8010C3A8", args = ["ptr", "i32", "f32"] },
+  { callee = "func_80101F24", args = [], returns = "f32", value = "random" },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C4140", args = ["i32", "f32[3]", "i32"] },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_chbounce_entrypoint_3", args = ["f32"] },
+  { callee = "_chbounce_entrypoint_5", args = ["i32", "ptr"], returns = "ptr", object = "Bounced*" },
+  { callee = "_chbounce_entrypoint_7", args = ["i32", "f32[3]", "i32"], returns = "ptr", object = "Bounced*" },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_8010A590", args = ["ptr"] },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_gcdialogcamera_entrypoint_4", args = ["f32[3]"] },
+  { callee = "_gcdialogcamera_entrypoint_3", args = ["f32[4]", "f32"] },
+]
+notes = "The message hook: the drop of the item (the variant of the cart is one of the three)."

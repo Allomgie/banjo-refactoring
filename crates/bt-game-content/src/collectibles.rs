@@ -11,12 +11,14 @@ pub mod cheato_page;
 pub mod doubloon;
 pub mod dummy_jiggy;
 pub mod empty_honeycomb;
+pub mod glowbo;
 pub mod honeycomb_energy;
 pub mod invisibility_pot;
 pub mod jiggy;
 pub mod jinjo;
 pub mod nests;
 pub mod pickups;
+pub mod stop_n_swop;
 
 /// What the collectibles' kinds reach, all kinds together: the union of the kinds' bundles (T27).
 /// `bt_game`'s world satisfies it; an adapter implements the traits of one kind's bundle.
@@ -27,6 +29,8 @@ pub trait CollectiblesKindsWorld:
     + jinjo::shared::JinjoServices
     + nests::shared::NestsServices
     + honeycomb_energy::shared::HoneyServices
+    + glowbo::shared::GlowboServices
+    + stop_n_swop::StopNSwopServices
 {
 }
 
@@ -36,7 +40,9 @@ impl<
         + jiggy::shared::JiggyServices
         + jinjo::shared::JinjoServices
         + nests::shared::NestsServices
-        + honeycomb_energy::shared::HoneyServices,
+        + honeycomb_energy::shared::HoneyServices
+        + glowbo::shared::GlowboServices
+        + stop_n_swop::StopNSwopServices,
 > CollectiblesKindsWorld for W
 {
 }
@@ -84,5 +90,10 @@ pub fn collectible_kinds<W: CollectiblesKindsWorld>() -> Vec<(ActorId, KindEntry
     ));
     kinds.extend(nests::nest_kinds());
     kinds.extend(honeycomb_energy::honey_kinds());
+    kinds.push((glowbo::GLOWBO, glowbo::glowbo_entry()));
+    kinds.push((glowbo::PAID_GLOWBO, glowbo::paid_glowbo_entry()));
+    kinds.push((glowbo::PAID_MEGA_GLOWBO, glowbo::paid_mega_glowbo_entry()));
+    kinds.push((glowbo::REWARD_GLOWBO, glowbo::reward_glowbo_entry()));
+    kinds.extend(stop_n_swop::stop_n_swop_kinds());
     kinds
 }

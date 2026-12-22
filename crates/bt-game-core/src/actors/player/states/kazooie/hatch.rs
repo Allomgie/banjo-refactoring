@@ -69,8 +69,6 @@ const HATCH_ANIMATION: i32 = 0x140;
 
 /// The message that asks the egg whether it can hatch (1 asks again at the mark).
 const ASK_EGG: Message = Message(0xA0);
-/// The message that tells the egg the player is done with it.
-const DONE_WITH_EGG: Message = Message(0x18);
 /// The music track a refused egg starts.
 const REFUSED_TRACK: i32 = 0xE;
 
@@ -238,7 +236,7 @@ pub fn kazooie_hatch_update<W: KazooieMovesBounds>(world: &mut W, player: Player
                 let slot = world.player(player).slot;
                 let egg = hatch_egg(world, player)
                     .expect("kazooie hatch: the hatching without the egg's marker");
-                if world.send_to_marker(egg, DONE_WITH_EGG, slot.0) > 0 {
+                if world.send_to_marker(egg, Message::DONE_WITH_EGG, slot.0) > 0 {
                     return;
                 }
                 next = after_hatch_state(world, player);

@@ -1,0 +1,65 @@
+# Harness specification for bt_game_content::collectibles::stop_n_swop::ice_key (docs/VERIFICATION.md §4; wave 5 unit 5a-5, plan g5/stop_n_swop.md): the Ice Key, overlays/ch/icekey.c
+# (overlay chicekey).
+#
+# The key is an object the input points to (0x9C bytes): the marker (+0x00) and the position (+0x04). Its message hook answers the touch (0x3E)
+# with the burst of particles at the key's own place (D_808000A0_chicekey), the item, the dialog, the jingle and the marker's deletion; every
+# service is a stub of the port's (2 functions).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_content::collectibles::stop_n_swop::ice_key"
+tu = "overlays/ch/icekey.c"
+overlays = ["chicekey"]
+verification = "snapshot"
+callees = "function"
+cases = 800
+
+
+[[layout]]
+name = "Marker"
+size = 48
+fields = [
+  { offset = 0x0, type = "u32", name = "tag", special = [0, 1] },
+  { offset = 0x14, type = "u16", name = "model", range = [0, 65535], special = [0x974, 0x975, 0x976, 0, 1, 0xffff] },
+  { offset = 0x16, type = "u16", name = "animation", range = [0, 65535], special = [0, 1, 0x1d4, 0xffff] },
+  { offset = 0x1a, type = "u16", name = "packed", range = [0, 65535], special = [0, 0x20, 0x40, 0x60, 0xffe0, 0xffff] },
+]
+
+[[layout]]
+name = "IceKey"
+size = 156
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+]
+
+[[function]]
+original = "chicekey_entrypoint_0"
+rust = "ice_key_entry"
+returns = "ptr"
+inputs = [
+]
+allow = []
+stubs = [
+]
+notes = "The descriptor getter of the Ice Key (D_808000EC_chicekey)."
+
+
+[[function]]
+original = "func_80800000_chicekey"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "IceKey*" },
+  { name = "message", type = "i32", special = [0x3E, 0, 1, -1, 0x3F, 0x95] },
+  { name = "argument", type = "i32", special = [0, 1] },
+]
+allow = []
+stubs = [
+  { callee = "func_800BBCB8", args = ["f32[3]", "f32[3]", "f32", "i32", "ptr"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+  { callee = "func_800FFA88", args = ["ptr"] },
+]
+notes = "The message hook: the touch collects the key."

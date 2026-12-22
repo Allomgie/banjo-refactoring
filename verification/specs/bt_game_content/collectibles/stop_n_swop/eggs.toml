@@ -1,0 +1,362 @@
+# Harness specification for bt_game_content::collectibles::stop_n_swop::eggs (docs/VERIFICATION.md §4; wave 5 unit 5a-5, plan g5/stop_n_swop.md): the Stop 'n' Swop eggs, overlays/ch/secreteggs.c
+# (overlay chsecreteggs).
+#
+# An egg is an object the input points to (0x9C bytes): the marker (+0x00; its halfword at +0x14 is the model that names the colour: 0x974 pink,
+# 0x975 blue, 0x976 yellow), the position (+0x04), the ids (+0x6C), the territory (+0x70, the kind state in bits 15..10: 1 idle, 2 hatching) and the
+# presentation (+0x78, the bit 5 of the yellow egg that hatches). The sparkle, the sounds, the player, the flags, the dialog, the item, the
+# animation and the draw's selector are stubs of the port's services; the fade (_subaddiefade_entrypoint_3) runs as it is. The hatch's message to
+# the actor 0x514 (func_80101180, the kit's send_to_actor_id) is a call the port makes on the framework's actors: the adapter logs it after the
+# hatch flag (a coverage gap of the oracle, pinned by the unit tests, rule 20). The egg's descriptor has the draw func_801018A4, which has no
+# port item (the report names it) (5 functions).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+
+module = "bt_game_content::collectibles::stop_n_swop::eggs"
+tu = "overlays/ch/secreteggs.c"
+overlays = ["chsecreteggs", "subaddiefade"]
+verification = "snapshot"
+callees = "function"
+cases = 800
+
+
+[[layout]]
+name = "Marker"
+size = 48
+fields = [
+  { offset = 0x0, type = "u32", name = "tag", special = [0, 1] },
+  { offset = 0x14, type = "u16", name = "model", range = [0, 65535], special = [0x974, 0x975, 0x976, 0, 1, 0xffff] },
+  { offset = 0x16, type = "u16", name = "animation", range = [0, 65535], special = [0, 1, 0x1d4, 0xffff] },
+  { offset = 0x1a, type = "u16", name = "packed", range = [0, 65535], special = [0, 0x20, 0x40, 0x60, 0xffe0, 0xffff] },
+]
+
+[[layout]]
+name = "Egg"
+size = 156
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x6c, type = "u32", name = "ids", range = [0, 0], special = [0] },
+  { offset = 0x70, type = "u32", name = "territory", range = [0, 3071], special = [0, 0x400, 0x800] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0x20, 0xffffffdf, 0xffffffff] },
+]
+
+[[function]]
+original = "chsecreteggs_entrypoint_0"
+rust = "egg_entry"
+returns = "ptr"
+inputs = [
+]
+allow = []
+stubs = [
+]
+notes = "The descriptor getter of the eggs (D_8080050C_chsecreteggs)."
+
+
+[[function]]
+original = "func_80800000_chsecreteggs"
+rust = "sparkle"
+inputs = [
+  { name = "actor", type = "Egg*" },
+]
+allow = ["subaddiefade_entrypoint_3", "func_80800000_chsecreteggs"]
+stubs = [
+  { callee = "func_800B53A4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"] },
+  { callee = "func_800BA3FC", args = ["i32", "i32"] },
+  { callee = "func_800BA22C", args = ["i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800C4140", args = ["u32", "f32[3]", "u32"] },
+  { callee = "_plsu_entrypoint_3", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7BC8", args = ["i32", "i32", "ptr"] },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F7700", args = ["i32", "i32", "f32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80101180", args = ["i32", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+]
+notes = "The sparkle of an egg."
+
+[[function]]
+original = "func_808000C0_chsecreteggs"
+rust = "first_update"
+inputs = [
+  { name = "actor", type = "Egg*" },
+]
+allow = ["subaddiefade_entrypoint_3", "func_80800000_chsecreteggs"]
+stubs = [
+  { callee = "func_800B53A4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"] },
+  { callee = "func_800BA3FC", args = ["i32", "i32"] },
+  { callee = "func_800BA22C", args = ["i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800C4140", args = ["u32", "f32[3]", "u32"] },
+  { callee = "_plsu_entrypoint_3", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7BC8", args = ["i32", "i32", "ptr"] },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F7700", args = ["i32", "i32", "f32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80101180", args = ["i32", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+]
+notes = "The first update (random answers)."
+
+[[function]]
+original = "func_808000C0_chsecreteggs"
+rust = "first_update"
+inputs = [
+  { name = "actor", type = "Egg*" },
+]
+allow = ["subaddiefade_entrypoint_3", "func_80800000_chsecreteggs"]
+stubs = [
+  { callee = "func_800B53A4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"] },
+  { callee = "func_800BA3FC", args = ["i32", "i32"] },
+  { callee = "func_800BA22C", args = ["i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 1, per_call = 4 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800C4140", args = ["u32", "f32[3]", "u32"] },
+  { callee = "_plsu_entrypoint_3", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7BC8", args = ["i32", "i32", "ptr"] },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F7700", args = ["i32", "i32", "f32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80101180", args = ["i32", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+]
+notes = "The first update of a hatching egg whose flag is set (deleted)."
+
+[[function]]
+original = "func_808000C0_chsecreteggs"
+rust = "first_update"
+inputs = [
+  { name = "actor", type = "Egg*" },
+]
+allow = ["subaddiefade_entrypoint_3", "func_80800000_chsecreteggs"]
+stubs = [
+  { callee = "func_800B53A4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"] },
+  { callee = "func_800BA3FC", args = ["i32", "i32"] },
+  { callee = "func_800BA22C", args = ["i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0, per_call = 4 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800C4140", args = ["u32", "f32[3]", "u32"] },
+  { callee = "_plsu_entrypoint_3", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7BC8", args = ["i32", "i32", "ptr"] },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F7700", args = ["i32", "i32", "f32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80101180", args = ["i32", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+]
+notes = "The first update of a hatching egg (not collidable)."
+
+[[function]]
+original = "func_80800118_chsecreteggs"
+rust = "update"
+inputs = [
+  { name = "actor", type = "Egg*" },
+]
+allow = ["subaddiefade_entrypoint_3", "func_80800000_chsecreteggs"]
+stubs = [
+  { callee = "func_800B53A4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"] },
+  { callee = "func_800BA3FC", args = ["i32", "i32"] },
+  { callee = "func_800BA22C", args = ["i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800C4140", args = ["u32", "f32[3]", "u32"] },
+  { callee = "_plsu_entrypoint_3", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7BC8", args = ["i32", "i32", "ptr"] },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F7700", args = ["i32", "i32", "f32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80101180", args = ["i32", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+]
+notes = "The update: the idle sounds, the hatch and the fade (random answers)."
+
+[[function]]
+original = "func_80800118_chsecreteggs"
+rust = "update"
+inputs = [
+  { name = "actor", type = "Egg*" },
+]
+allow = ["subaddiefade_entrypoint_3", "func_80800000_chsecreteggs"]
+stubs = [
+  { callee = "func_800B53A4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"] },
+  { callee = "func_800BA3FC", args = ["i32", "i32"] },
+  { callee = "func_800BA22C", args = ["i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = 1, per_call = 4 },
+  { callee = "func_800C4140", args = ["u32", "f32[3]", "u32"] },
+  { callee = "_plsu_entrypoint_3", args = ["ptr"], returns = "i32", value = -1 },
+  { callee = "func_800F7BC8", args = ["i32", "i32", "ptr"] },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F7700", args = ["i32", "i32", "f32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80101180", args = ["i32", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+]
+notes = "The update: both windows passed, no player stands on the egg."
+
+[[function]]
+original = "func_80800118_chsecreteggs"
+rust = "update"
+inputs = [
+  { name = "actor", type = "Egg*" },
+]
+allow = ["subaddiefade_entrypoint_3", "func_80800000_chsecreteggs"]
+stubs = [
+  { callee = "func_800B53A4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"] },
+  { callee = "func_800BA3FC", args = ["i32", "i32"] },
+  { callee = "func_800BA22C", args = ["i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = 0, per_call = 4 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = 0, per_call = 4 },
+  { callee = "func_800C4140", args = ["u32", "f32[3]", "u32"] },
+  { callee = "_plsu_entrypoint_3", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7BC8", args = ["i32", "i32", "ptr"] },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F7700", args = ["i32", "i32", "f32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = 0, per_call = 4 },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = 1 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80101180", args = ["i32", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+]
+notes = "The update: the hatch ends and the flag is not yet set (the flag, the message, the fade)."
+
+[[function]]
+original = "func_80800118_chsecreteggs"
+rust = "update"
+inputs = [
+  { name = "actor", type = "Egg*" },
+]
+allow = ["subaddiefade_entrypoint_3", "func_80800000_chsecreteggs"]
+stubs = [
+  { callee = "func_800B53A4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"] },
+  { callee = "func_800BA3FC", args = ["i32", "i32"] },
+  { callee = "func_800BA22C", args = ["i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800C4140", args = ["u32", "f32[3]", "u32"] },
+  { callee = "_plsu_entrypoint_3", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7BC8", args = ["i32", "i32", "ptr"] },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F7700", args = ["i32", "i32", "f32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = 1, per_call = 4 },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80101180", args = ["i32", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+]
+notes = "The update: the hatch's sounds and the sparkle."
+
+[[function]]
+original = "func_80800328_chsecreteggs"
+rust = "on_message"
+returns = "i32"
+inputs = [
+  { name = "actor", type = "Egg*" },
+  { name = "message", type = "i32", special = [0x18, 0x1F, 0x3E, 0, 1, -1, 0x95] },
+  { name = "argument", type = "i32", special = [0, 1] },
+]
+allow = ["subaddiefade_entrypoint_3", "func_80800000_chsecreteggs"]
+stubs = [
+  { callee = "func_800B53A4", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"] },
+  { callee = "func_800BA3FC", args = ["i32", "i32"] },
+  { callee = "func_800BA22C", args = ["i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800FFA88", args = ["ptr"] },
+  { callee = "func_8010A570", args = ["ptr"] },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800C4140", args = ["u32", "f32[3]", "u32"] },
+  { callee = "_plsu_entrypoint_3", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7BC8", args = ["i32", "i32", "ptr"] },
+  { callee = "func_800F54E4", args = [], returns = "u32", value = "random" },
+  { callee = "func_800F7700", args = ["i32", "i32", "f32[3]"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80101180", args = ["i32", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "ptr", "i32"] },
+  { callee = "func_800D1844", args = ["i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+]
+notes = "The message hook: the hatch, the pre-draw and the touch."
