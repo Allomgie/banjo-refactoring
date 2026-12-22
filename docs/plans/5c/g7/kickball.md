@@ -1,4 +1,6 @@
-# Plan: `bt_game_content::subsystems::minigame::kickball` (from `su/kickball.c` and the shared parts of `ch/stoneballcontrol.c`, `ch/collballcontrol.c`; decomp `dd255b2`)
+# Plan: `bt_game_content::subsystems::minigame::kickball` (from `su/kickball.c`; decomp `dd255b2`)
+
+> **Plan check 5c-7 (2026-12-22):** aligned to main `29b3c97` and to 5c-6's checked API (`PC_5c-6.md` §8, D-W5-83/-84). The heading names this unit's TU only (`su/kickball.c`, 21 functions); the group's other TUs are the units of §0.1 (the old heading made the tool count all 162 here). Main's names for every callee the group names: §0.7, paragraph "Main's names (plan check 5c-7)"; the flag views §0.4 and the messages §0.5 are main's. Bounds: narrow services traits (§0.3). Record: `claude-workspace/wave5/coord/plancheck/PC_5c-7.md`.
 
 > **Erratum (2026-12-19, wave-6 answers):** Bottles' revenge (6-3) is the only sender of messages 1, 2 and 0x97, so they are global `Message` constants (P1-01, Q-63-1, Q-63-3): `BIND_CONTROLLER` → `Message::POSSESSED` (1). The provisional module constants are not declared; the first porter who needs one adds it to 4a's `impl Message` under the global name. Lifecycle bit 24 means "may be possessed"; its only reader is Bottles' revenge (Q-63-4). 6-3's porter renames `lifecycle_bit_24` / `set_lifecycle_bit_24` to `possessable` / `set_possessable` at every call site; until then the live name is used.
 
@@ -10,7 +12,12 @@
 >   P1-02, P1-05, P1-12, P1-13, P1-14, P1-17, P2-22, P2-30, P2-34; P1-03's
 >   0x0E, P4-09's 0x01); each §11 question carries its `Answered` line;
 >   the scratch crate follows (`ButtonHistory` in the kicker's block).
->   Open: none of the group's own; 0x01's name waits for 6-3 (P4-09).
+>   Open: none of the group's own; 0x01 is `Message::POSSESSED` on main
+>   (the 2026-12-19 erratum, P1-01/Q-63-1).
+> - **Plan check 5c-7 (2026-12-22):** tool fixes (headings, §2 names
+>   written out), alignment to main and to 5c-6 §8; record
+>   `wave5/coord/plancheck/PC_5c-7.md`. Porting order: U1, U4, U2, U3
+>   (§0.1; Q-PC7-1..4 answered provisionally, D-W5-93, in §11).
 > - **State (2026-11-22, run 3): DONE.** All four unit plans written
 >   (`kickball.md`, `kickball_controllers.md`, `kickball_balls.md`,
 >   `kickball_kickers.md`). Run 3 also merged the kickers' wander (a 42nd
@@ -50,7 +57,17 @@ unit's plan refers to it.
 | `kickball_balls.md` | `kickball::mayan::ball` (26), `kickball::colosseum::ball` (25); the shared `kickball::ball` | 51 | 1,690 |
 | `kickball_kickers.md` | `kickball::mayan::kicker` (24), `kickball::colosseum::kicker` (16); the shared `kickball::kicker` | 40 | 1,390 |
 
-Sum 162. The cut follows the kinds: the controller, the ball and the
+Sum 162. **Porting counts (plan check 5c-7):** the rows above are the
+mapping's targets; a unit ports the functions it declares, so U2 ports 43
+originals (its 50 rows less the 8 Colosseum kicker rows, plus the Mayan
+blast of `mayan::ball`), U3 50 (its 51 less the Mayan blast), U4 48 (its
+40 plus the 8 Colosseum kicker rows). When P2-34's move of the 84 merged
+rows (W-18) is made, each unit moves (D-W5-93, Q-PC7-3) the rows of the shared functions it
+declares, in its own commit, and the tool's counts become 21, 43, 50, 48.
+Order (D-W5-93, Q-PC7-4): U1, then U4, U2, U3 (U4 needs only U1 and `ball::states`, U2 calls
+U4's `kicker::{set_state, knock, set_slot}`, U3 calls U2's `blast` and
+U4's `slot_of`; whichever of U3 and U4 lands first adds `kickball/ball.rs`
+with only `pub mod states`, D-W5-78). The cut follows the kinds: the controller, the ball and the
 kicker of both games, so that each shared function sits in the unit of the
 twins that share it. Every original has its row in the unit of its mapping
 target; where a shared function's two originals have targets in two units
@@ -113,9 +130,17 @@ carries all aliases"); a hook slot gets a thin per-game hook that passes
   `construct_from_argument` (`func_80107C2C`), the alternative update
   `follow_path` (`func_80105834`), the controllers' empty draw
   (`func_8010A730`).
-- **Hooks** (K3, K5): `fn name<W: <Bundle>>(world: &mut W, actor:
-  ActorIndex, …)`; bundles `RulesWorld` (U1), `ControllerWorld` (U2, also
-  the balls'), `KickerWorld` (U4) with blanket impls. Locals are read
+- **Hooks** (K3, K5): `fn name<W: <Bound>>(world: &mut W, actor:
+  ActorIndex, …)`. Bounds (plan check 5c-7, rule 19a and the erratum of
+  2026-12-20): narrow services traits instead of the bundles:
+  `KickballServices` (U1; was `RulesWorld`),
+  `KickballControllerServices: KickballServices + ScoreboardServices`
+  (U2; was `ControllerWorld`), `KickballBallServices` (U3) and
+  `KickerServices` (U4) (both were `ControllerWorld`/`KickerWorld`), each
+  over `KickballServices` and the bounds of the shared functions it calls.
+  A callee inside the bound is called directly; the others are methods
+  (one line each, the port item and its bound; an existing trait's method
+  keeps its name and signature). Locals are read
   into Rust locals, the calls made, stores written back; a store the
   original makes before a call that can stop stays before it.
 - **State numbers** (Q-5-9 (a)): `AnimationIndex` constants of each kind's
@@ -126,22 +151,39 @@ carries all aliases"); a hook slot gets a thin per-game hook that passes
 - **Blocks** (K1): the controller's data block 0 is `Match` (T7, both
   games: the two TUs' views lay it out alike); the balls' `BallState`
   (U3), the kickers' `KickerState` (U4); the local block of the balls and
-  the kickers is `Motion` (T8).
+  the kickers is main's `subsystems::physics::steps::Motion` (T8; D-W5-60:
+  no kind-local copy; `anchor` is the target, `velocity` the step,
+  `vertical` the kicker's turn, through private views; whichever unit lands
+  first adds `impl KindState for Motion`, D-W5-78).
 - **Data** (K6): `KickballData` (T12) in `Content::minigames.kickball`;
   no initialised variable of the three TUs is written by the code. No
   values of initialised data in the plans.
 - **Integers in floats** (T26): none in this group.
-- **Literals** (PORTING_GUIDE §8): dialog texts, flags, records, actor
-  and marker ids, maps, music, HUD items, sounds are named constants of
-  the module that uses them (`texts::`, `flags::`, `records::`, …).
+- **Literals** (PORTING_GUIDE §8; homes by 5-0 §4.3, plan check 5c-7):
+  game flags beside `GameFlag` (0x65A is main's `GameFlag::KICKBALL_NO_JUMP`,
+  which U2 renames `KICKBALL_RUNNING`, D-W5-93; 0x6AD is
+  `ui::intro_text::SHOWING_FLAG`;
+  the others are new, the header has no names); the ball and kicker ids,
+  which other kinds spawn and search, in `bt_game_content::actor_ids`; the
+  maps as `MapId` constants with the `maps.h` names (`MT_KICKBALL_STADIUM`,
+  `MT_KICKBALL_1` …; none of the nine is on main); dialog texts as
+  `DialogId` constants of the module (D-W5-84; `kit::talk::start_dialog`
+  takes the `u32`, `.0`); records as `RecordId` (5c-6 U1); music,
+  HUD items and sounds as module constants.
 
 ### 0.4 Flag views (R-bit, L1; Q-5c6-7 (a), Q-5c7-4, P1-17)
 
-Each bit or range below is one neutral accessor named by position in 4a's
-flag table (P1-17; wave-4 change: work item W-3); the views in the table
-are this group's private wrappers over them. The scratch names by
-position: `lifecycle_bit_31`, `lifecycle_bit_29`, `lifecycle_bits_28_27`,
-`lifecycle_bit_24`, `behaviour_bit_17`; bit 19 is `kind_latch_2` (P1-17).
+Each bit or range below is one accessor of main's flag table
+(`actors/framework/flags.rs`); the views in the table are this group's
+private wrappers over them. **Main's names (plan check 5c-7; framework
+deciders keep theirs, D-W5-8, -87):** lifecycle bit 31 `blocks_routes`
+(`kit::route`), bit 29 `player_driven` (`kit::chase`, `kit::joy`), bits
+28..27 `controller` / `set_controller`, bit 24 `lifecycle_bit_24` (6-3
+renames it `possessable`), bit 20 `kind_latch`, bit 19 `kind_latch_2`;
+ids `kind_value`, `actor_id`; behaviour bit 17 `in_snapshot` (the snapshot
+decides on it; was `behaviour_bit_17`); presentation 23..20 `kind_index`;
+activity bit 12 `drawn_this_frame` (was `frame_flag()`); the state number
+`TerritoryFlags::kind_state` / `set_kind_state`.
 
 | Where | Bits | View | Kind | Units |
 |---|---|---|---|---|
@@ -154,9 +196,9 @@ position: `lifecycle_bit_31`, `lifecycle_bit_29`, `lifecycle_bits_28_27`,
 | ids +0x6C | 8..0 | `kind_value` (P3-19): the kicker's slot | kicker | U1, U4 |
 | | 20..9 | `actor_id()` (F) | balls | U2 (the counts) |
 | territory +0x70 | 15..10 | the state number | all | all |
-| behaviour +0x74 | 17 | `behaviour_bit_17` (P1-17, W-3; the ball's first update clears it) | balls | U3, Q-5c7-4 |
-| presentation +0x78 | 23..20 | the neutral field (P3-19): `shot_phase()` (controller) | controller | U2 |
-| activity +0x7C | 12 | `frame_flag()` (F) | kicker draw, balls | U1, U3 |
+| behaviour +0x74 | 17 | main's `in_snapshot` (the ball's first update clears it: `set_in_snapshot(false)`) | balls | U3, Q-5c7-4 |
+| presentation +0x78 | 23..20 | `kind_index` (P3-19): `shot_phase()` (controller) | controller | U2 |
+| activity +0x7C | 12 | `drawn_this_frame` (F) | kicker draw, balls | U1, U3 |
 | actor +0x3C | – | `partner` (Q-5-5): the controller's marker (balls, kickers) | balls, kickers | all |
 | actor +0x58 | – | `timer` (T25): the controller's exit pause, the kicker's kick strength | both | U2, U4 |
 | actor +0x50, +0x54 | – | `target_pitch` (the ball: its squared speed; the kicker: the kick phase), `target_yaw` | balls, kickers | U3, U4 |
@@ -167,9 +209,9 @@ position: `lifecycle_bit_31`, `lifecycle_bit_29`, `lifecycle_bits_28_27`,
 
 | Id | Name | Owner | Notes |
 |---|---|---|---|
-| 0x01 | **provisional** `BIND_CONTROLLER`, a module constant `kicker::messages::BIND_CONTROLLER` (P1-02, P1-01 rule 2) | this group | the kickers bind their reader to the controller in their bits 28..27 (U4); sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09) |
+| 0x01 | `Message::POSSESSED` (on main's catalogue; the 2026-12-19 erratum, P1-01, Q-63-1; was the provisional `kicker::messages::BIND_CONTROLLER`) | 6-3 (Bottles' revenge, `ch/evilspirit.c`, the only sender) | the kickers bind their reader to the controller in their bits 28..27 (U4) |
 | 0x0B | `SHOT_END` | 5a-1 | the controllers: the opening shot ended (phase 2), reply 3 |
-| 0x0E | `POD_NODE_REACHED` (P), global (P1-03; not 5c-5's `SHOT_STEP`) | the pod (5b-2's name) | the controllers: the pod's node-camera step; the stage's line at a mark |
+| 0x0E | `Message::POD_NODE_REACHED` (on main's catalogue; P1-03; not 5c-5's `SHOT_STEP`) | the pod | the controllers: the pod's node-camera step; the stage's line at a mark |
 | 0x2E | `DIALOG_ENDED` | 4a g3 | the dialog in the high half, the answer in the low half (read as two `i16`) |
 | 0x30 | `DIALOG_CHOICE` | 4a g3 | the result dialog's queries (the winner, the record) |
 | 0x3D | `AFTER_LOOP` | 4a g2 | `defer_message`'s delivery: spawn a ball of the argument's kind |
@@ -185,14 +227,24 @@ position: `lifecycle_bit_31`, `lifecycle_bit_29`, `lifecycle_bits_28_27`,
   `main_node_camera_passed`); no `DIALOG_SHOT` or dialog-camera calls.
   The phase they keep is the opening shot's (presentation bits), not a
   `ShotPhase`.
-- **5c-6's shell:** the match end uses `MinigameWorld::submit_record`,
-  `record`, `rank_scores` (`Ranking`, `Place`) and, in the Colosseum,
-  `MinigameWorld::set_tournament_ascending` (F-M24's function, which 5c-6
-  adds: P1-05);
-  no `SubGame`, no `finish_round` (kickball's end is its own).
+- **5c-6's shell** (as checked, `PC_5c-6.md` §8, D-W5-83): the match end
+  calls `MinigameWorld::submit_record(order: RecordOrder, record:
+  RecordId, value: i32) -> RecordResult` and `record(record: RecordId) ->
+  i16` (5c-6 U1; main's `MinigameWorld` moves to `subsystems::minigame`)
+  and, in the Colosseum, `MinigameWorld::set_tournament_ascending(value:
+  u32)` (F-M30 = F-M24, P1-05); the ranking is the scoreboard's
+  `scoreboard::rank<W: ScoreboardServices>(world, scores: &[i32; 4],
+  count: usize, ascending: bool) -> Ranking` (5c-6 U3,
+  `sumultiscore_entrypoint_2`; was `MinigameWorld::rank_scores`), called
+  directly, `ScoreboardServices` a supertrait of U2's services trait;
+  `Ranking { places: [Place; 4], winner: Option<usize> }`. No `SubGame`,
+  no `finish_round` (kickball's end is its own).
 - **5c-5's kickball coach and stadium guard** (`mayahem_hosts.md`): no
   call between them and this group; flag 0x65A ("kickball runs", set by
-  both controllers) is this group's write.
+  both controllers) is this group's write: main's
+  `GameFlag::KICKBALL_NO_JUMP` (the stony's jump reads it), which
+  `kickball_controllers.md` renames `GameFlag::KICKBALL_RUNNING` with
+  `stony.rs` (D-W5-93, Q-PC7-1).
 
 ### 0.7 Demand of the group (R-up)
 
@@ -205,6 +257,88 @@ position: `lifecycle_bit_31`, `lifecycle_bit_29`, `lifecycle_bits_28_27`,
 | D5 | the input reader `func_800BD0DC`, `BD09C`, `BD268`, `BD28C`, `BD2D0`, `BCFC4`, `BCD78`, `BD030` | 4c (`ButtonHistory`, D-20) | a `ButtonHistory` value in the kicker's block, the calls its methods; no `ReaderWorld` (P2-30, Q-5c7-10) |
 | D6 | lifecycle bits 31, 29, 28..27, 24; behaviour bit 17 | 4a's flag table (P1-17; wave-4 change: work item W-3) | neutral accessors by position, private views (§0.4, Q-5c7-4) |
 | D7 | `func_800138D0` | lower (5-0 §5) | `blend_wave(phase)` (the mapping's open question names it the texture blend) |
+
+**Main's names (plan check 5c-7).** D1 to D3, D5 to D7 are on main; D4
+comes with 5c-6 U1:
+
+- D1 `timers::timer_crossed_time(world, slot: TimerSlot, threshold: f32)
+  -> bool` (the time went below the threshold in this step; was
+  `timer_left_below`); D2 `PartyWorld::velocity_of(player) -> Vec3`; D3
+  `kit::find::nearest_to_point(framework, point, id: Option<ActorId>,
+  excluded_state: Option<u32>) -> Nearest` (was `find_nearest`),
+  `kit::find::actors_of_ids(framework, ids: &[i16], limit) ->
+  Vec<ActorIndex>` (was `find_all_of_ids`), `kit::joy::steer_by_stick(world,
+  actor) -> f32` (was `stick_speed`), `kit::multi::fix_cameras(world, place)`
+  (was `multi_start`); D4 5c-6 U1's `MinigameWorld::set_tournament_ascending`;
+  D5 `bt_input::mapping::ButtonHistory` (`new`, `free`, `set_controller`,
+  `set_mode(HistoryMode::Live)`, `update`, `just_released`, `just_pressed`,
+  `state_duration`); D6 §0.4; D7 `bt_core::math::trig::cos_degrees` (the
+  blend is the cosine of the phase; `blend_wave` is dropped).
+- The model draw (U1, U3): `ModelRenderWorld::{set_render_mode,
+  set_pre_draw_hook, set_env_alpha, set_part_selector (was
+  set_model_option), draw_model}`; `model::model_of(world, marker)`;
+  `model_draw::{standard_pre_draw, set_standard_draw}`;
+  `metrics::prepare_model_override`; the model points
+  `EngineWorld::model_points(handle).get(index)` (`func_800DBEFC`, was
+  `model_point`); the last draw's visibility a services method
+  `model_draw_result(&mut self) -> i32` (`func_800DF350`, the name of the
+  weather's environments).
+- Animation and turning: `playback::{play_animation, start_animation,
+  has_passed, set_duration, animation_id}`; the controller through
+  `animation::pool::of_actor_mut` (`set_animation_index`, `start`,
+  `set_playback_type`); `rotation::yaw_towards(actor, target)`,
+  `Rotation::turn_yaw_by(max_step)` ("turn n", `func_80102B2C`),
+  `Rotation::facing_target(tolerance)`; `bt_core::math::angle::
+  yaw_between_points` (`func_800F1DF4`, was `lower::yaw_towards`);
+  `normalize_degrees`, `sin_cos_degrees` (`SinCos`, was `sin_deg`/`cos_deg`).
+- Numbers: `EngineWorld::rng_mut()`'s `next_float_in` (was `random_in`),
+  `next_unit` (`random_unit`), `next_int_in` (`random_int_in`), `chance`;
+  `EngineWorld::frame_time()`, `bt_core::time::step_timer`;
+  `scalar::remap_clamped`, `float::{truncate_to_i32, truncate_to_u32}`,
+  `vec3::{set_xz_direction_keep_y, length, …}`, `geometry::{is_point_in_sphere,
+  is_point_in_circle_xz}`.
+- World and blocks: `local::{block, block_mut, set_block}` (R-local),
+  `ManagerWorld::current_map`, `map_query::map_ray_hit`,
+  `GridWorld::{cubes_around, cubes_around_and_outside}` with
+  `CubeProps::in_range` (was `markers_around`), the actor of a marker a
+  services method `actor_of_marker(&mut self, marker) -> ActorIndex`
+  (`func_80106790`, 5a's switch and breakables name; was `actor_of`),
+  `spawn::{spawn_at_actor, defer_message, construct_from_argument}`,
+  `markers::set_collidable`, `Framework::mark_for_deletion`,
+  `paths::follower::follow_path`, `draw::draw_nothing` (`func_8010A730`).
+- Player: `PlayerWorld::{player_position_of, place, set_rotation,
+  set_control_lock, is_stable, attack_on, push_main_player_out_of_sphere}`,
+  `main_player::main_player_has_transformation_in` ("not a Stony"),
+  `StateMachineWorld::send_interrupt(player, InterruptId::STONY_KICKED)`
+  (0x38), `requests::push_from_point(world, player, kind, point)` (was
+  `push_from`), `ControlMaskStack::{push, pop}` (was
+  `push_control_mask`/`pop_control_mask`), `PlayerAttach::{attach,
+  detach}`, `attach::send_attach_event`, `SessionWorld::player_count`.
+- Sounds, effects, HUD: `kit::audio::play_one_shot`;
+  `SoundWorld::play_packed_positional_sound(packed, position, distances)`
+  (`func_800C4140`, PS-2; was `play_packed_at`); the music mode a services
+  method `set_theme_phase(&mut self, phase: u32)` (`func_800FDC28`, the
+  name of jinjo's and 5c-6's services); `MusicWorld::start_track_if_free`
+  (the jingles); `EffectsWorld::spawn_debris(DebrisBurst)` (was
+  `spawn_dust_cloud`); `ParticleWorld::{run_particle_script,
+  spawn_particles, create_from_script}`; the emitter's asset type a
+  services method `set_emitter_asset_type_from(&mut self, emitter:
+  EmitterId, sprite: u16)` (`func_800BA670`; `subsystems::effects`' name,
+  D-W5-93, Q-PC7-2);
+  `Actor::start_fade_out_and_delete` (`kit::fade`); the counters
+  `Counters::{set_style, set_now}` (`hud_mut().counters`),
+  `ui::{set_counter, flash_counter}`.
+- Session, camera, dialog, timers, progress: `SessionWorld::{in_replay_mode,
+  leave_replay_entry, restart_replay_entry}`; `pod::{main_release_pod,
+  main_enter_pod_with_node_camera, main_node_camera_passed(world, mark)}`,
+  `camera::facades::fix_main_camera`; `kit::talk::start_dialog(world,
+  owner, dialog: u32, options, camera_target: &Vec3, argument: i16) -> u32`
+  (was `kit::talk`; D-W5-67: `Option<&Vec3>` once 5b-5 U5 lands);
+  `ui::intro_text::{show_intro_text, show_map_intro_text}`;
+  `goto::warp_to(world, map, exit)`; `timers::{start_timer, enable_timer,
+  timer_expired}`; `ProgressWorld::{progress_flag, set_progress_flag,
+  store_progress_flag(flag, value: i32), replace_progress_flag}`;
+  `collectibles::registry::is_spawned`.
 
 ### 0.8 The group's questions
 
@@ -227,29 +361,29 @@ merges are U2 to U4's).
 | C | Original | Reads / writes | Calls | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|---|
 | C1 | `func_80800000_sukickball` | r the partner's model | `set_render_mode(3)`, `draw_model(position, the ROM rotation, scale, no pivot, model_of(partner))` | none | – | – | partner set (the spawner writes it) [O5: a missing partner panics] | gfx stand-in (I19) | – |
-| C2 | `sukickball_entrypoint_0` (draw) | r block 0's phase, w block 0's model point; r alpha, rotation x and z, partner | `set_pre_draw_hook`, `blend_wave(phase)`; pass 1 when the blend is at least the code's first bound: option (3,1), env alpha, `draw_model`, visible → `model_point(4)`; pass 2 below the second bound: option (3,2), env alpha `alpha − blend`, the same with point 5; visible → C1 at the position lowered, scale 0.4 | the float-to-`i32` of the blend (`truncate_to_i32`) | the blend as `i32`, its absolute value; the second alpha as `i32` (negative when the blend exceeds the alpha) | the absolute value of `i32::MIN` stays negative (`wrapping_abs`) | – | gfx stand-in | the rotation template's read (all three axes are written before use) |
+| C2 | `sukickball_entrypoint_0` (draw) | r block 0's phase, w block 0's model point; r alpha, rotation x and z, partner | `set_pre_draw_hook`, `cos_degrees(phase)` (D7); pass 1 when the blend is at least the code's first bound: option (3,1), env alpha, `draw_model`, visible → `model_point(4)`; pass 2 below the second bound: option (3,2), env alpha `alpha − blend`, the same with point 5; visible → C1 at the position lowered, scale 0.4 | the float-to-`i32` of the blend (`truncate_to_i32`) | the blend as `i32`, its absolute value; the second alpha as `i32` (negative when the blend exceeds the alpha) | the absolute value of `i32::MIN` stays negative (`wrapping_abs`) | – | gfx stand-in | the rotation template's read (all three axes are written before use) |
 | C3 | `sukickball_entrypoint_1` (draw) | r ids nine bits (slot), activity bit 12, partner | `set_model_option(1, colours[slot])`, the standard draw, bit 12 → C1 at the position, scale 0.5 | none | – | – | slot below the table's length [O5: `set_slot` writes 0 to 3; data-driven: the table is ROM content, out of range panics (E)] | gfx | – |
 | C4 | `sukickball_entrypoint_2` | r the local speed, the animation id; r/w block 0's footstep cooldown | speed above 0.5: idle playing → switch to walk and restart; duration `remap_clamped(speed, slow, fast, 1.0, 0.5)`; else not idle → idle, duration 8, restart; cooldown ≤ 0 and (`has_passed(0.5)` or else `has_passed(0.0)`) → the footstep at the position, cooldown 1 | none | the footstep's packed sound and range words | – | – | – | – |
 | C5 | `sukickball_entrypoint_3` | – | `current_map` | none | – | – | maps: the five stages, others `ROUND_1` | – | – |
-| C6 | `sukickball_entrypoint_4` | r/w the point | per goal: the line's coordinate; the other axis outside the mouth → `random_in(±mouth)` | none | – | – | goals 0 to 3; another goal leaves the point | point in/out (I21) | – |
+| C6 | `sukickball_entrypoint_4` | r/w the point | per goal: the line's coordinate; the other axis outside the mouth → `next_float_in(±mouth)` | none | – | – | goals 0 to 3; another goal leaves the point | point in/out (I21) | – |
 | C7 | `sukickball_entrypoint_5` | r/w position, r/w `previous` | `map_ray_hit(previous → position, mask, radius)`: hit → the push (difference, projection on the normal, flat, length 5) added, `previous` := position, 1; else the four walls with the goal mouths (the code's bounds, one of them 690 where the others are 696), clamped → position := `previous` | none | – | – | – | `previous` in/out | – |
-| C8, C9 | `sukickball_entrypoint_6`, `_7` | r `slot_kinds[slot]` | – | none | – | – | slot 0 to 3 [O5: callers loop below 4 or the team count] | – | – |
+| C8, C9 | `sukickball_entrypoint_6`, `sukickball_entrypoint_7` | r `slot_kinds[slot]` | – | none | – | – | slot 0 to 3 [O5: callers loop below 4 or the team count] | – | – |
 | C10 | `sukickball_entrypoint_8` | r `kickers[slot]` | – | none | the word as a marker | – | slot 0 to 3 (the controller asks slot stage + 1) | – | – |
 | C11 | `sukickball_entrypoint_9` | r state number, stage; r/w scores, the sound cooldowns | only in `PLAYING`: the event's points (+2, +4, −1 and −2 clamped at 0; `BURST` nothing); the sound: team 0 outside multiplayer, or in multiplayer `chance(0.5)`, picks the good or the bad one; the sound when its cooldown ≤ 0, cooldown 1 | none | the scores as `i32` (`+=` cannot wrap for real scores: plain `+` panics in debug: `wrapping_add`) | the score's add (`wrapping_add`) | team 0 to 3; events 1 to 5, others nothing | – | – |
-| C12 to C14 | `sukickball_entrypoint_10`, `_11`, `_12` | w/r `holding[slot]` | – | none | the stored byte (`as u8`) | – | slot 0 to 3 | – | – |
-| C15 | `sukickball_entrypoint_13` | r/w both points | within the radius: the copies, equal x and z → `random_in(±5)` twice on `b`; the difference set to the radius times 1.1; `b` := old `a` − difference, `a` := old `b` + difference; the heights restored; 1; else 0 | none | – | – | – | both points in/out | the difference's ROM template (all three written) |
+| C12 to C14 | `sukickball_entrypoint_10`, `sukickball_entrypoint_11`, `sukickball_entrypoint_12` | w/r `holding[slot]` | – | none | the stored byte (`as u8`) | – | slot 0 to 3 | – | – |
+| C15 | `sukickball_entrypoint_13` | r/w both points | within the radius: the copies, equal x and z → `next_float_in(±5)` twice on `b`; the difference set to the radius times 1.1; `b` := old `a` − difference, `a` := old `b` + difference; the heights restored; 1; else 0 | none | – | – | – | both points in/out | the difference's ROM template (all three written) |
 | C16 | `sukickball_entrypoint_14` | w target yaw; r the local target, state, slot | `yaw_towards` (4a's row [D]); state `FACE` → C17; not facing within 8 → turn by 8 | none | – | – | – | – | – |
 | C17 | `sukickball_entrypoint_15` | – | ROM row | none | – | – | slot below the table's length [O5, E] | – | – |
 | C18 | `sukickball_entrypoint_16` | w the point | per goal | none | – | – | goals 0 to 3, another leaves the point | point out | – |
 | C19 | `sukickball_entrypoint_17` [D: declared `s32`, no `return`; no caller reads it] | r stage, slot kinds | not `TEMPLE`: for slots 0 to 3, player slots → C18, `place(player, point)` | none | – | – | – | – | – |
-| C20 | `sukickball_entrypoint_18` | r stage | the first item's style by stage (rounds one style, multiplayer another, the temple none); the three others' styles | none | – | – | – | – | – |
-| C21 | `sukickball_entrypoint_19` | r scores, winners, `scores_shown`; w `scores_shown` | for each of `count` items: not shown yet → `show_counter_value(item, 0)`, else `roll_counter(item, score, 0)`; flash and a winner → `highlight_counter` | none | – | – | count 1 to 4 [O5: the team count; above 4 the scores' read panics (E): DEVIATIONS row]; count 0 or less: only the store | – | – |
+| C20 | `sukickball_entrypoint_18` | r stage | the first item's style by stage (rounds one style, multiplayer another, the temple none); the three others' styles (`Counters::set_style`) | none | – | – | – | – | – |
+| C21 | `sukickball_entrypoint_19` | r scores, winners, `scores_shown`; w `scores_shown` | for each of `count` items: not shown yet → `Counters::set_now(item, 0)`, else `ui::set_counter(world, item, score, 0)`; flash and a winner → `ui::flash_counter(world, item)` | none | – | – | count 1 to 4 [O5: the team count; above 4 the scores' read panics (E): DEVIATIONS row]; count 0 or less: only the store | – | – |
 
 ## 3. State
 
 The controller's data block 0 is `Match` (T7), installed by the
 controller's first update (`set_block`, R-zero: the zeroed block). The
-local block of the balls and the kickers is `Motion` (T8). No state of
+local block of the balls and the kickers is main's `Motion` (T8, D-W5-60). No state of
 its own in `Content`; the ROM tables are `KickballData` (T12).
 
 ## 4. Types
@@ -265,7 +399,8 @@ pub struct Match { goal_sound_timers: [f32; 2], slot_kinds: [SlotKind; 4],
     kickers: [Option<MarkerId>; 4], scores: [i32; 4], winners: [u8; 4],
     holding: [BallKind; 4], scores_shown: bool, stage: Stage,
     team_count: u8, winner: u8, set_up: bool }          // T7 (R-block)
-pub struct Motion { target: Vec3, speed: f32, step: Vec3, turn: f32 } // T8 (R-local)
+// T8 (R-local): main's subsystems::physics::steps::Motion { anchor (the target), speed,
+//     velocity (the step), vertical (the turn) } (D-W5-60; plan check 5c-7)
 pub enum Game { Mayan, Colosseum }                       // T9
 pub struct BallIds<T> { scoring: T, penalty: T, bursting: T } // T10
 pub struct KickballGame { … }                            // T11 (R-param; §0.2)
@@ -308,11 +443,13 @@ views read the same offsets]; T11 [preferred: Q-5c7-1]; T12 to T14
 
 Callers: F1 by F2, F3; F2 is the draw of every ball descriptor (U3); F3,
 F4, F16 the kickers' (U4); F5, F17 to F21 the controllers and kickers;
-F6 to F15 the balls, kickers and controllers. Bundle `RulesWorld`:
-`ActorWorld`, `LocalsWorld`, `ContentWorld`, `EngineWorld` (frame time),
-`bt_core`'s rng through `EngineWorld::rng_mut` (`random_in`, `chance`),
-`SoundWorld`, 4b's counters, 4a's `ModelRenderWorld`, 4c's player
-facade, `ManagerWorld`, 4b's spatial query.
+F6 to F15 the balls, kickers and controllers. Bound (plan check 5c-7):
+`KickballServices: ActorWorld + ContentWorld` (was the bundle
+`RulesWorld`); what the code reaches: `EngineWorld` (frame time, rng,
+model points), `SoundWorld`, `ModelRenderWorld`, `UiState + UiWorld` (the
+counters), `PlayerWorld` (`place`), `ManagerWorld` (`current_map`),
+`MapQueryWorld` (`map_ray_hit`); methods `model_draw_result`
+(`func_800DF350`). Main's names: §0.7.
 
 ## 6. Cut
 
@@ -351,7 +488,7 @@ slot carries.
   with a ball or kicker actor with blocks; the draws with a gfx stand-in
   (I19). F6, F7, F15, F18 with point arrays (I21).
 - Stubs in order: the model draw's calls, the counters, `place`, the
-  sounds, `random_in` / `chance` through the rng (O13: the stubbed draws
+  sounds, `next_float_in` / `chance` through the rng (O13: the stubbed draws
   return the oracle's values), `map_ray_hit`.
 - DEVIATIONS rows: F3 and F17 out of their tables, F21 with a count above
   4 (the E rule: a unique panic message each).
@@ -420,6 +557,35 @@ slot carries.
   are lifecycle bit 19). Planned with the neutral names.
   **Answered (2026-12-12, P2-22):** the provisional names stay; the
   author renames any of them at will.
+- **Q-PC7-1 (plan check 5c-7; flag 0x65A).** Main names it
+  `GameFlag::KICKBALL_NO_JUMP` (4d T3's reader name, marked [P]); the two
+  controllers are its only setters (the match runs), the stony's jump its
+  one reader. Recommended: rename it to the setters' meaning.
+  **Answered (provisional, D-W5-93, 2026-12-22):** `kickball_controllers.md` renames 0x65A to
+  `GameFlag::KICKBALL_RUNNING` and switches `stony.rs`'s reader in the
+  same commit (local hunks in `progress.rs`, `stony.rs`; as D-W5-84).
+- **Q-PC7-2 (plan check 5c-7; `func_800BA670`).** Main has the
+  emitter's asset type in three local traits under three names
+  (`subsystems::effects::egg_effects`' `set_emitter_asset_type_from`, the
+  eggs' explosion's `set_emitter_asset_type`, the submarine's
+  `set_asset_type_from`). Recommended: the owner module's name.
+  **Answered (provisional, D-W5-93, 2026-12-22):** the balls' services method is `subsystems::effects`' existing
+  `set_emitter_asset_type_from(&mut self, emitter: EmitterId, sprite:
+  u16)`.
+- **Q-PC7-3 (plan check 5c-7; P2-34's mapping move).** Which unit
+  moves which of the merged rows. Recommended: each unit its own.
+  **Answered (provisional, D-W5-93, 2026-12-22):** each unit moves the mapping rows of the shared functions it
+  declares, in its own commit (`kickball_controllers.md` 23 rows to
+  `kickball::controller`, `kickball_balls.md` 24 to `kickball::ball`,
+  `kickball_kickers.md` 38 to `kickball::kicker`, 8 of them from
+  `colosseum`).
+- **Q-PC7-4 (plan check 5c-7; the order of U2 to U4).** The three
+  units call each other (U2 → U4's `set_state`, `knock`, `set_slot`; U3 →
+  U2's `blast`, U4's `slot_of`; U4 → U3's `ball::states`).
+  **Answered (provisional, D-W5-93, 2026-12-22):** order `kickball.md` → `kickball_kickers.md` →
+  `kickball_controllers.md` → `kickball_balls.md`; the first of the
+  kickers and the balls to land adds `kickball/ball.rs` with only
+  `pub mod states` (D-W5-78), the balls fill it.
 
 ## 12. Checks
 
