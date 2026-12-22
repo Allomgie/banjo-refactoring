@@ -167,6 +167,8 @@ plan, the tool counts both (37).
 | F34 | `func_808002FC_chklungospiral` | `spiral::frame_for_dialog` | **wrapper** of F-S2 | C32 |
 | F35 | `func_808003AC_chklungospiral` | `spiral::start_node_shot` | **wrapper** of F-S3 | C33 |
 | F36 | `func_80800430_chklungospiral` | `spiral::end_shot -> bool` | **wrapper** of F-S1 | C34 |
+
+> **D-W5-80 (2026-12-22, provisional):** 5c-5's F-S1 (`actors::npc::jolly_roger::dialog_shot`) keeps its `ShotPhase` result; this wrapper answers `phase != ShotPhase::IDLE`. No change to 5c-5's API.
 | F37 | `func_80800480_chklungospiral` | `spiral::stomp_effects` | ported | C35 |
 
 37 originals: 33 ported, 4 thin wrappers over 5c-5's `dialog_shot`

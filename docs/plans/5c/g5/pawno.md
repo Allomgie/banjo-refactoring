@@ -2,6 +2,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5c-5 (2026-12-22):** §2 names every original in full (tool check); names aligned to main at `29b3c97` (record `claude-workspace/wave5/coord/plancheck/PC_5c-5.md` §4): `Message::DIALOG_AIM_YOURSELF` (0x52), `Message::DIALOG_FRAME_SHOT` (0x57), `drawn_this_frame`, the flag views as 4a named them, and the other calls listed there; items missing on main are in its §5, open points in its §6 (not answered here).
+
 Group 5c-5; the group's shared sections are §0 of `jolly_roger.md`
 (conventions §0.2, flag views §0.3, messages §0.4, the helper
 `dialog_shot` §0.5, demand §0.6).
@@ -31,27 +33,27 @@ point, a wrap or a random draw unless it says so.
 
 | Id | Original | Reads / writes | Calls, in order | Raw values | Domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|
-| C1 | `chpawnbroker_entrypoint_0`, `_1`, `_2` | – | – | the descriptors: Pawno (update F2, alternative update `follow_path`, standard draw, on-remove F4, first update F3, spawn hook, message F5); the shop item (F17, `follow_path`, standard draw, first update F18, spawn hook, message F19); the prop (F21, `follow_path`, standard draw, first update F22, spawn hook, no message hook) | – | the registry's rows | – |
-| C2 | `80800024` (Pawno's update) | state, block 1 | `add_items(DOUBLOONS, 0)` (the show form, P2-01); `keep_out_of_cylinder(counter_point, 60, 0, 60, 2)`; `keep_out_of_cylinder(position, 250, 0, 100, 10)` (4d L9 F2); `update_expression(None)`; animation ≠ 0x115 or not `timer_within(0.55, 0.99)` → `set_look_pause(1)`. By state: 2: C7, then F9(first offer, flag 0x6A5) → F13(shot 3, variant 0); 6: C7, F9(second offer, 0x6A6) → F13(3, 0); 5 and 8: C7, F9(waiting, flag 0) → F13(5, 1); 4: C6; stopped → `play_animation(5)`, `send_to_actor_id(SHOP_ITEM, SOLD, 0)`, set flag 0xB4; 7: the same with 8 and flag 0xB5; 3: C7, `model_centre`, `ItemExchange::update(actor, centre)` → `start_dialog(marker, 0xFE8, 14, position, 0x53)`, `play_animation(1)`; others: C7 | flag 0 means "no first flag" (4a g3 T3) | states 2..8, others | – | – |
-| C3 | `80800320` (Pawno's first update) | counter point, state, block 0 | counter := the position of prop 0x154 near the actor (`first_prop_with_id_near_actor`, `short_to_float`). Jiggy and page collected → 8; jiggy collected: near := the nearest player is found and closer than 250 to the counter (`nearest_to`, `distance`); flag 0xB5 → page not spawned → `spawn_collectible(page, counter, 3, None)`; 8; else not near → the same spawn, 6; else 5; else flag 0xB4 → 5; else 2. State not 5 or 8 → `defer_message(actor, SHOP_ITEM)`. `ItemExchange::init(DOUBLOON_MODEL, -1, 3)`, `set_count(0xB4 ? 5 : 20)`; `start_animation(state)`; `set_collision_scale(0.8)` | no prop 0x154: the original reads through null [port: panic] | the flag and collectible combinations; player found or not | – | – |
-| C4 | `80800514` (on remove) | – | `release_expression(1)` | – | – | – | – |
-| C5 | `80800534` (message hook) | – | `DIALOG_ENDED` → F10(high half, low half, both `i16`); `AFTER_LOOP` → F8(argument); `DIALOG_CAMERA` → `set_shot_scaled(framing, scale)`; `DIALOG_SHOT` → F11(low half, high half **unsigned**), its reply; `SHOT_END` → F12, reply 4; `ACTIVATED` → `acquire_expression(1, model 0x53)`, look limits (70, 30), range 1000, `defer_message(actor, PROP)`. Handled: 1; others: 0 | – | messages handled and not | – | – |
-| C6 | `80800664` | – | `play_one_shot_at(position, handing sound, 0.52)` | K&R with the actor as a word; declared `int` without a return [D] | – | – | the result |
-| C7 | `80800694` | – | `play_one_shot_at_any(position, idle sound, times)`; `play_one_shot_at(position, idle sound b, 0.0)`; the same with idle sound c | – | – | – | the results |
-| C8 | `808006FC` (after loop) | partner | 0x136: `spawn_at_point(0x136, counter, 10)`; `SHOP_ITEM`: `spawn_at_point(SHOP_ITEM, counter, 0)`; `PROP`: `spawn_at_actor(PROP, actor)`, then the new actor's scale := Pawno's, `copy_lighting_options(new, actor)`, partner := the new actor's marker | **stop points**: the spawns convert the position (4a g2 C4, C5); the reads and the store after them stay after them [O9]. No new actor: the original reads through null [port: panic]. 0x136 has no sender in this TU [kept] | the three ids, others (nothing) | – | – |
-| C9 | `808007BC` (approach) | `Content` rules' `first_flag` (state) | first_flag := the argument; `approach_by_form(position, rules, texts)`; none → false; `role_of_dialog(dialog, texts)` ≠ `OTHER_FORM` → true, else false | the flag stored as `u16` | dialog none, each role | the rules record is state | – |
-| C10 | `8080083C` (dialog ended) | latch, block 0, state | 0xFE4, 0xFE6, 0x105B → `start_dialog(marker, 0xFEA, 0x4E, position, 0x53)`. 0xFEA: flag 0xB4 → F15(5, answer), `start_dialog(…, it, 14, …)`, 0x1040 → latch false; else F15(20, answer), the same, 0x1040 → latch true. 0x1040: `ItemExchange::begin`, `play_animation(3)`. 0xFE8: `play_animation(latch ? 4 : 7)`, `play_animation(partner's actor, 2)`, F14(3, 0x30). Others: state := 0xB5 → 8; 0xB4 → (jiggy collected and page spawned → 6, else 5); else 2; F12; `play_animation(state)` | K&R; F12 gets a second argument it does not read [D] | the dialogs listed, others | – | – |
-| C11 | `80800A50` | phase | F-S5 (§0.5) | – | phase 2 and not | – | – |
-| C12 | `80800AA8` | phase | F-S1 | – | – | – | – |
-| C13 | `80800AE4` | phase | F-S2 with Pawno's framing and position | the copy has no arm for phase 3 (§0.5¹) | phases 0..2 | phase 3 excluded | phase 3 (never stored) |
-| C14 | `80800B88` | phase | F-S3 with `speaker: None` (P1-04) | as C13 | phases 0..2 | as C13 | as C13 |
-| C15 | `80800C00` (price dialog) | – | answer > 0: `item_count(DOUBLOONS) ≥ price` → `has_transformation_in(main_player, 0x201)` → 0x1040, else 0x1225; fewer → 0xFE9; answer ≤ 0 → 0xFE7 | – | answers ≤ 0, > 0; counts below, at, above | – | – |
-| C16 | `80800C70` (shop item's update) | state | state 1 → F18 (K&R without arguments: the actor is still the first argument; the port passes it); others: nothing | – | states 1, 2, others | – | – |
-| C17 | `80800CB4` (shop item's first update) | position y, partner, state | y −= 40; jiggy not collected → the item := the actor of `collectible_marker(jiggy)`; else page not collected → the item := the nearest actor 0x136 to the position (`kit::find`); partner := the item's marker; `set_collidable(item, false)`; `play_animation(2)` | both collected: the original reads an uninitialised item [port: panic, outside the domain]; no actor found: the original reads through null [port: panic] | the two collectibles' states | both collected excluded | – |
-| C18 | `80800D5C` (shop item's message hook) | – | `SOLD` → `emit_particles(position, position, scale, 40, sparkles)`, `play_one_shot(position, vanish sound)`, `set_collidable(partner's actor, true)`, `mark_for_deletion`, reply 1; others 0 | – | – | – | – |
-| C19 | `80800DE8` (prop's update) | state | state 2 → C20; stopped → `play_animation(1)` | – | states 2, others | – | – |
-| C20 | `80800E34` (prop's first update) | – | nothing | – | – | – | – |
-| C21 | `80800E3C` | – | `play_one_shot_at_any(position, prop sound, times)`; `play_one_shot_at(position, prop sound b, 0.5)`; the same at 0.87 | – | – | – | the results |
+| C1 | `chpawnbroker_entrypoint_0`, `chpawnbroker_entrypoint_1`, `chpawnbroker_entrypoint_2` | – | – | the descriptors: Pawno (update F2, alternative update `follow_path`, standard draw, on-remove F4, first update F3, spawn hook, message F5); the shop item (F17, `follow_path`, standard draw, first update F18, spawn hook, message F19); the prop (F21, `follow_path`, standard draw, first update F22, spawn hook, no message hook) | – | the registry's rows | – |
+| C2 | `func_80800024_chpawnbroker` (Pawno's update) | state, block 1 | `add_items(DOUBLOONS, 0)` (the show form, P2-01); `keep_out_of_cylinder(counter_point, 60, 0, 60, 2)`; `keep_out_of_cylinder(position, 250, 0, 100, 10)` (4d L9 F2); `update_expression(None)`; animation ≠ 0x115 or not `timer_within(0.55, 0.99)` → `set_look_pause(1)`. By state: 2: C7, then F9(first offer, flag 0x6A5) → F13(shot 3, variant 0); 6: C7, F9(second offer, 0x6A6) → F13(3, 0); 5 and 8: C7, F9(waiting, flag 0) → F13(5, 1); 4: C6; stopped → `play_animation(5)`, `send_to_actor_id(SHOP_ITEM, SOLD, 0)`, set flag 0xB4; 7: the same with 8 and flag 0xB5; 3: C7, `model_centre`, `ItemExchange::update(actor, centre)` → `start_dialog(marker, 0xFE8, 14, position, 0x53)`, `play_animation(1)`; others: C7 | flag 0 means "no first flag" (4a g3 T3) | states 2..8, others | – | – |
+| C3 | `func_80800320_chpawnbroker` (Pawno's first update) | counter point, state, block 0 | counter := the position of prop 0x154 near the actor (`first_prop_with_id_near_actor`, `short_to_float`). Jiggy and page collected → 8; jiggy collected: near := the nearest player is found and closer than 250 to the counter (`nearest_to`, `distance`); flag 0xB5 → page not spawned → `spawn_collectible(page, counter, 3, None)`; 8; else not near → the same spawn, 6; else 5; else flag 0xB4 → 5; else 2. State not 5 or 8 → `defer_message(actor, SHOP_ITEM)`. `ItemExchange::init(DOUBLOON_MODEL, -1, 3)`, `set_count(0xB4 ? 5 : 20)`; `start_animation(state)`; `set_collision_scale(0.8)` | no prop 0x154: the original reads through null [port: panic] | the flag and collectible combinations; player found or not | – | – |
+| C4 | `func_80800514_chpawnbroker` (on remove) | – | `release_expression(1)` | – | – | – | – |
+| C5 | `func_80800534_chpawnbroker` (message hook) | – | `DIALOG_ENDED` → F10(high half, low half, both `i16`); `AFTER_LOOP` → F8(argument); `DIALOG_AIM_YOURSELF` → `set_shot_scaled(framing, scale)`; `DIALOG_FRAME_SHOT` → F11(low half, high half **unsigned**), its reply; `SHOT_END` → F12, reply 4; `ACTIVATED` → `acquire_expression(1, model 0x53)`, look limits (70, 30), range 1000, `defer_message(actor, PROP)`. Handled: 1; others: 0 | – | messages handled and not | – | – |
+| C6 | `func_80800664_chpawnbroker` | – | `play_one_shot_at(position, handing sound, 0.52)` | K&R with the actor as a word; declared `int` without a return [D] | – | – | the result |
+| C7 | `func_80800694_chpawnbroker` | – | `play_one_shot_at_any(position, idle sound, times)`; `play_one_shot_at(position, idle sound b, 0.0)`; the same with idle sound c | – | – | – | the results |
+| C8 | `func_808006FC_chpawnbroker` (after loop) | partner | 0x136: `spawn_at_point(0x136, counter, 10)`; `SHOP_ITEM`: `spawn_at_point(SHOP_ITEM, counter, 0)`; `PROP`: `spawn_at_actor(PROP, actor)`, then the new actor's scale := Pawno's, `copy_lighting_options(new, actor)`, partner := the new actor's marker | **stop points**: the spawns convert the position (4a g2 C4, C5); the reads and the store after them stay after them [O9]. No new actor: the original reads through null [port: panic]. 0x136 has no sender in this TU [kept] | the three ids, others (nothing) | – | – |
+| C9 | `func_808007BC_chpawnbroker` (approach) | `Content` rules' `first_flag` (state) | first_flag := the argument; `approach_by_form(position, rules, texts)`; none → false; `role_of_dialog(dialog, texts)` ≠ `OTHER_FORM` → true, else false | the flag stored as `u16` | dialog none, each role | the rules record is state | – |
+| C10 | `func_8080083C_chpawnbroker` (dialog ended) | latch, block 0, state | 0xFE4, 0xFE6, 0x105B → `start_dialog(marker, 0xFEA, 0x4E, position, 0x53)`. 0xFEA: flag 0xB4 → F15(5, answer), `start_dialog(…, it, 14, …)`, 0x1040 → latch false; else F15(20, answer), the same, 0x1040 → latch true. 0x1040: `ItemExchange::begin`, `play_animation(3)`. 0xFE8: `play_animation(latch ? 4 : 7)`, `play_animation(partner's actor, 2)`, F14(3, 0x30). Others: state := 0xB5 → 8; 0xB4 → (jiggy collected and page spawned → 6, else 5); else 2; F12; `play_animation(state)` | K&R; F12 gets a second argument it does not read [D] | the dialogs listed, others | – | – |
+| C11 | `func_80800A50_chpawnbroker` | phase | F-S5 (§0.5) | – | phase 2 and not | – | – |
+| C12 | `func_80800AA8_chpawnbroker` | phase | F-S1 | – | – | – | – |
+| C13 | `func_80800AE4_chpawnbroker` | phase | F-S2 with Pawno's framing and position | the copy has no arm for phase 3 (§0.5¹) | phases 0..2 | phase 3 excluded | phase 3 (never stored) |
+| C14 | `func_80800B88_chpawnbroker` | phase | F-S3 with `speaker: None` (P1-04) | as C13 | phases 0..2 | as C13 | as C13 |
+| C15 | `func_80800C00_chpawnbroker` (price dialog) | – | answer > 0: `item_count(DOUBLOONS) ≥ price` → `has_transformation_in(main_player, 0x201)` → 0x1040, else 0x1225; fewer → 0xFE9; answer ≤ 0 → 0xFE7 | – | answers ≤ 0, > 0; counts below, at, above | – | – |
+| C16 | `func_80800C70_chpawnbroker` (shop item's update) | state | state 1 → F18 (K&R without arguments: the actor is still the first argument; the port passes it); others: nothing | – | states 1, 2, others | – | – |
+| C17 | `func_80800CB4_chpawnbroker` (shop item's first update) | position y, partner, state | y −= 40; jiggy not collected → the item := the actor of `collectible_marker(jiggy)`; else page not collected → the item := the nearest actor 0x136 to the position (`kit::find::nearest_to_point`); partner := the item's marker; `set_collidable(item, false)`; `play_animation(2)` | both collected: the original reads an uninitialised item [port: panic, outside the domain]; no actor found: the original reads through null [port: panic] | the two collectibles' states | both collected excluded | – |
+| C18 | `func_80800D5C_chpawnbroker` (shop item's message hook) | – | `SOLD` → `create_from_script(position, position, scale, 40, sparkles)`, `play_one_shot(position, vanish sound)`, `set_collidable(partner's actor, true)`, `mark_for_deletion`, reply 1; others 0 | – | – | – | – |
+| C19 | `func_80800DE8_chpawnbroker` (prop's update) | state | state 2 → C20; stopped → `play_animation(1)` | – | states 2, others | – | – |
+| C20 | `func_80800E34_chpawnbroker` (prop's first update) | – | nothing | – | – | – | – |
+| C21 | `func_80800E3C_chpawnbroker` | – | `play_one_shot_at_any(position, prop sound, times)`; `play_one_shot_at(position, prop sound b, 0.5)`; the same at 0.87 | – | – | – | the results |
 
 Exceptions to O6/O7: none. O9: C8.
 
@@ -118,7 +120,7 @@ alias (read the phase, call the shared function, write the phase).
 Bundle: `PawnoWorld` over `ActorWorld`, `ContentWorld`, `ProgressWorld`,
 `PlayerWorld`, `CollectiblesWorld`, `SpatialWorld`, `ApproachWorld`,
 `ExchangeWorld`, `ExpressionWorld`, `DialogWorld`, `DeflectWorld`,
-`DialogShotWorld`, `FrameworkWorld`, `RenderWorld`, `SoundWorld`.
+`DialogShotServices`, `FrameworkWorld`, `RenderWorld`, `SoundWorld`.
 
 ## 6. The cut
 
@@ -152,7 +154,7 @@ N1 `DOUBLOONS` (item 0x4E), `DOUBLOON_MODEL` (0x4E4), `SHOP_ITEM`
 - F13, F14: phase 3 is outside the domain (§0.5¹).
 - F18: the case "both collected" is outside the domain (the original
   reads an uninitialised value).
-- C5: `DIALOG_SHOT` arguments with bit 31 set (the unsigned shift).
+- C5: `DIALOG_FRAME_SHOT` arguments with bit 31 set (the unsigned shift).
 - F8: the spawn's conversion (O9) with positions outside the `i32`
   range.
 
@@ -174,6 +176,9 @@ N1 `DOUBLOONS` (item 0x4E), `DOUBLOON_MODEL` (0x4E4), `SHOP_ITEM`
   **Answered (2026-12-12, P1-01):** a module constant of the sender,
   `pawno::messages::SOLD` (the global 0x05 is 4d T1's
   `TARGET_DETONATE`; P1-03).
+  **Answered (provisional, D-W5-81, 2026-12-22):** the module constant stays beside the
+  catalogue's `TARGET_DETONATE` (meanings differ), its doc naming the shared
+  id (PC-5c5-3).
 - Q-5a5-1 (5a-5's): this TU's use of `D0B68` and `D0A9C` fits 5a-5's
   reading (collected and spawned); listed in the group report as
   support, no new question. **Answered (2026-12-12, P1-24):**
