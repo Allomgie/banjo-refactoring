@@ -1,0 +1,133 @@
+# Harness specification for bt_game_content::interactables::signpost (docs/VERIFICATION.md §4; wave 5, unit 5a-2 U8, plan
+# 5a/g2/small_triggers.md): the hint signposts, overlays/ch/signpost.c (overlay chsignpost): the first update (func_8080000C), the
+# update (func_80800058) and the message hook (func_8080019C). The end of a dialog (func_80800230), the empty step of a dialog
+# (func_80800264) and the display of a hint (func_80800274) are private to the port and run for real in the cases of their callers; the
+# descriptor getter
+# (chsignpost_entrypoint_0) only hands out the address of a descriptor, and the unit tests of the module check the hooks in their slots
+# (INTERFACE §9).
+#
+# The actor is the object the input points to (the layout SignActor): the marker (+0x00, passed on as it is), position (+0x04), the
+# hint number (+0x28), scale (+0x38), rotation (+0x44), the territory word (+0x70: the kind's state in bits 15 to 10, the positional
+# sounds in bit 0) and the flag word (+0x74, whose bits 15 to 7 are the placement value). What the actors know of the player is the
+# state D_80136F50. Every callee outside the TU is a stub whose calls (callee, arguments, order) are compared, except the maths and
+# the tests of the player's place that run for real (the sphere test, the angle to the player and the turn arithmetic) and the
+# change of the scale (func_80102FDC). The camera's framing (D_80800328_chsignpost: four floats) is the ROM's.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::signpost"
+tu = "overlays/ch/signpost.c"
+overlays = ["chsignpost"]
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x4, type = "u32", name = "pose", special = [0, 1] },
+]
+
+[[layout]]
+name = "SignActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-400.0, 400.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x28, type = "i32", name = "hint", range = [-3.0, 60.0], special = [0, 0x31, 0x30, 0x2F, 0x4D, 0x37, 0x36, 0x38, 0x3F, 0x35] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 180.0, 360.0] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0x400, 0x401, 0x800, 0x801, 0xC00, 0x0, 0x1, 0x400, 0x400, 0x401, 0xFFFF, 0xFFFFFFFF, 0x800, 0x7FF] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x80, 0x1900, 0x3F80, 0xFF80, 0xFFFF] },
+]
+
+# D_80136F50: the cached main player and the list of players in range (the position and the "active" halfword are read).
+[[layout]]
+name = "PlayerSense"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-800.0, 800.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0xC, type = "i16", name = "present", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0xE, type = "i16", name = "noticeable", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0x10, type = "i32", name = "transformation" },
+  { offset = 0x14, type = "i32", name = "movement_class" },
+  { offset = 0x18, type = "i32[8]", name = "slots" },
+  { offset = 0x38, type = "i32", name = "count", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x3C, type = "i32", name = "cursor", range = [0.0, 9.0], special = [0, 8] },
+]
+
+
+# ---- state ----
+
+[[state]]
+name = "player_sense"
+global = "D_80136F50"
+layout = "PlayerSense"
+
+# ---- ROM ----
+
+[[rom]]
+name = "FRAMING_0"
+global = "D_80800328_chsignpost+0"
+type = "f32"
+
+[[rom]]
+name = "FRAMING_1"
+global = "D_80800328_chsignpost+4"
+type = "f32"
+
+[[rom]]
+name = "FRAMING_2"
+global = "D_80800328_chsignpost+8"
+type = "f32"
+
+[[rom]]
+name = "FRAMING_3"
+global = "D_80800328_chsignpost+12"
+type = "f32"
+
+# ---- functions ----
+
+[[function]]
+original = "func_8080000C_chsignpost"
+rust = "first_update"
+allow = ["func_80102FDC"]
+inputs = [
+  { name = "actor", type = "SignActor*" },
+]
+notes = "The model is drawn at three quarters of the placed scale, and the hint number is the placement value minus 0x32."
+
+[[function]]
+original = "func_80800058_chsignpost"
+rust = "update"
+b10 = "Diverges for inputs just above the smallest normal float (about 1.2e-38): the console traps on a subnormal result the port computes through. Latent: a sign sees positions and angles of the level, whole numbers of degrees and units."
+allow = ["func_8010CAC0", "func_8010CD88", "func_8010CE28", "func_800EFFB4", "func_800F18FC", "func_80013728", "mlAbsF", "sqrtf", "func_800EEAD4", "func_800EEB40", "func_800EF1B8", "func_800EF04C", "func_80800274_chsignpost", "func_800EFB24", "func_800EE7F8", "func_800EEFD4", "func_800EEB9C", "func_800EF934", "func_800EF3DC", "func_800EEDE8", "func_80013B70", "func_80013788", "func_800EFFB4", "func_800F18FC", "func_80013ABC"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F4B8C", args = ["i32", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "i32", "f32[3]", "i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_subaddiedialog_entrypoint_6", args = ["f32[3]", "i32", "i32", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D3E40", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "actor", type = "SignActor*" },
+]
+notes = "While the sign waits (state 1): before the tutorial was seen, a player near the sign and facing it who can talk gets the tutorial text and the sign's animation; afterwards the talk button, pressed facing the sign, starts the hint (state 2). func_800D3E40 takes the text as a stray second argument that the cheat's test ignores."
+
+[[function]]
+original = "func_8080019C_chsignpost"
+rust = "on_message"
+returns = "i32"
+allow = ["func_80800230_chsignpost", "func_80800264_chsignpost"]
+stubs = [
+  { callee = "_gcdialogcamera_entrypoint_3", args = ["ptr", "f32"] },
+]
+inputs = [
+  { name = "actor", type = "SignActor*" },
+  { name = "message", type = "i32", range = [0.0, 100.0], special = [0x2E, 0x2F, 0x52, 0, 0x2D, 0x30, 0x53] },
+  { name = "payload", type = "i32" },
+]
+notes = "The end of the dialog (0x2E) takes the sign from reading back to waiting, the dialog's step (0x2F) does nothing, and the dialog camera (0x52) is framed by the sign's scale; each answers 1, every other message 0."

@@ -1,0 +1,32 @@
+# Harness specification for bt_game_content::interactables::bounce (docs/VERIFICATION.md §4; wave 5, unit 5a-2 U8, plan
+# 5a/g2/small_triggers.md): the bouncy object of Cloud Cuckooland, overlays/ch/fantasy/bounce.c (overlay chfantasybounce): the first update
+# (func_80800000_chfantasybounce) that puts the actor at a fixed place. The two descriptor getters (chfantasybounce_entrypoint_0 and
+# _1) are not here: they only hand out the address of a descriptor, and the unit tests of the module check the hooks in their slots
+# (INTERFACE §9).
+#
+# The actor is the object the input points to (the layout Actor): the position (+0x04). The original is handed the actor as a float
+# array and writes through pos_out + 1, the address of the actor's position; the vector write (func_800EFA4C) runs for real.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::bounce"
+tu = "overlays/ch/fantasy/bounce.c"
+overlays = ["chfantasybounce"]
+verification = "snapshot"
+callees = "function"
+cases = 100
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-3000.0, 3000.0], special = [0.0, -0.0, 100.0] },
+]
+
+[[function]]
+original = "func_80800000_chfantasybounce"
+rust = "first_update"
+allow = ["func_800EFA4C"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The actor's position becomes (-11042.55, 8498.5, -9508.55)."

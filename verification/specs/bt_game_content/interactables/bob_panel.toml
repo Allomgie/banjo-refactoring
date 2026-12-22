@@ -1,0 +1,52 @@
+# Harness specification for bt_game_content::interactables::bob_panel (docs/VERIFICATION.md §4; wave 5, unit 5a-2 U8, plan
+# 5a/g2/small_triggers.md): the static panel of the Bob level that deflects what comes near, overlays/ch/bobpanel.c (overlay
+# chbobpanel): the first update (func_80800000) and the message hook (func_8080004C). The descriptor getter (chbobpanel_entrypoint_0)
+# is not here: it only hands out the address of a descriptor, and the unit tests of the module check the hooks in their slots
+# (INTERFACE §9).
+#
+# The actor is the object the input points to (the layout Actor): the position (+0x04). The original declares the model's height
+# (func_80103EF4) without a parameter, but the actor is still in the argument register, so the stub sees it. Every callee outside the TU is a stub whose
+# calls (callee, arguments, order) are compared.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::bob_panel"
+tu = "overlays/ch/bobpanel.c"
+overlays = ["chbobpanel"]
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-3000.0, 3000.0], special = [0.0, -0.0, 100.0] },
+]
+
+[[function]]
+original = "func_80800000_chbobpanel"
+rust = "first_update"
+stubs = [
+  { callee = "func_80103EF4", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "func_80103EAC", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "_sudeflect_entrypoint_1", args = ["f32[3]", "f32", "f32", "f32", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "A cylinder of the model's height and radius is kept clear of the players, the camera, the eggs and the projectiles (mask 0x1E)."
+
+[[function]]
+original = "func_8080004C_chbobpanel"
+rust = "on_message"
+returns = "i32"
+stubs = [
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "message", type = "i32", range = [0.0, 80.0], special = [0x1F, 0x1E, 0x20, 0] },
+  { name = "argument", type = "i32" },
+]
+notes = "The pre-draw message (0x1F) draws the model and selects three of its parts; every other message answers 0."

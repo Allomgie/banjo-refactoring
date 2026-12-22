@@ -1,0 +1,302 @@
+# Harness specification for bt_game_content::interactables::wasp_statue (docs/VERIFICATION.md §4; wave 5, unit 5a-2 U8, plan
+# 5a/g2/small_triggers.md): the wasp statue puzzle of Cloud Cuckooland, overlays/ch/waspstatue.c (overlay chwaspstatue): the first update
+# (func_80800000), the update (func_8080003C), the message hook (func_80800350) and the timer's
+# expiry (chwaspstatue_entrypoint_0); the change of state (func_80800134) is private to the port and runs for real in the cases of its
+# callers. The door of the puzzle (func_80800544) is in wasp_door.toml; the two descriptor getters
+# (chwaspstatue_entrypoint_1 and _2) are not here: they only hand out the address of a descriptor, and the unit tests of the module
+# check the hooks in their slots (INTERFACE §9).
+#
+# The world is the door adapter's DoorCase (D-W5-41): the kit runs for real, the actor's kind is the callback kind_a.info with a
+# descriptor without animation table, the marker is a slot of the pool with a prop of its own. The actor is the object the input points
+# to (the layout Actor): the timer (+0x58), the ids (+0x6C: the hits left in bits 8 to 0), the territory (+0x70: the state in bits 15 to
+# 10). Every callee outside the TU is a stub whose calls (callee, arguments, order) are compared, except the message to the door
+# (func_80101180), the lookup of the statue's actor by its marker (func_80106790) and the remap of the fade (func_800F10B4), which run
+# for real.
+#
+module = "bt_game_content::interactables::wasp_statue"
+tu = "overlays/ch/waspstatue.c"
+overlays = ["chwaspstatue", "chdoormake"]
+verification = "snapshot"
+callees = "tu"
+cases = 1500
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+  { offset = 0x8, type = "ptr", name = "handlers" },
+  { offset = 0xc, type = "u32", name = "custom_hits", range = [0.0, 65535.0], special = [0, 1, 65535] },
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 65534, 65535] },
+  { offset = 0x14, type = "u16", name = "model", special = [0, 1, 65534, 65535] },
+  { offset = 0x16, type = "u16", name = "animation" },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 65534, 65535] },
+  { offset = 0x1a, type = "u16", name = "actor_slot", special = [0, 31, 32, 65504, 65535] },
+  { offset = 0x1c, type = "i16", name = "cube", special = [-1, 0, 1, 32767, -32768] },
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 512, 1024, 1536, 4294965759, 4294967295] },
+]
+[[layout]]
+name = "UsedSlots"
+size = 0x1c
+fields = [
+  { offset = 0x0, type = "u8[25]", name = "used", special = [0, 127, 254, 255] },
+]
+[[layout]]
+name = "CubeProp"
+size = 0xc
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "i16[3]", name = "position", special = [0, -1, 32767, -32768] },
+  { offset = 0xa, type = "u16", name = "flags", special = [0, 2, 65533, 65535] },
+]
+[[layout]]
+name = "Actor"
+size = 0x9c
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.1, 4.0], special = [1.0, 0.5, 2.0, 0.1] },
+  { offset = 0x3c, type = "u32", name = "partner", range = [0.0, 0.0] },
+  { offset = 0x40, type = "u32", name = "link", range = [0.0, 0.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0, 90.0, -90.0, 360.0, 180.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 4.0], special = [0.0, 0.0001, 0.1, 0.19, 0.2, 0.21, 1.0, 0.5, 1.2] },
+  { offset = 0x5F, type = "u8", name = "loop_sound", special = [0, 1, 2, 255] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x80000, 0x100000, 0x180000, 0xFFFFFFFF, 0x10000] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 1, 5, 9, 0x1FF] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0x1800, 0x1C00, 0x2000, 0x2400, 0xFC00, 0x1FFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x10001980, 0x1980, 0x10000000, 0x10000080, 0x500, 0x3F80, 0x7F80, 0xFFFFFFFF] },
+  { offset = 0x78, type = "u32", name = "kind_table_flags", range = [0.0, 0.0] },
+  { offset = 0x7c, type = "u32", name = "activity", special = [0, 16384, 0xFFFFBFFF, 0xFFFFFFFF] },
+  { offset = 0x82, type = "i16", name = "handle_0", range = [0.0, 0.0] },
+  { offset = 0x84, type = "i16", name = "handle_1", range = [0.0, 0.0] },
+  { offset = 0x86, type = "i16", name = "handle_2", range = [0.0, 0.0] },
+  { offset = 0x8c, type = "i16", name = "animation", range = [0.0, 0.0] },
+]
+[[layout]]
+name = "Block"
+size = 0x48
+fields = [
+  { offset = 0x0, type = "u32", name = "options", range = [0.0, 65535.0], special = [0, 0x1, 0x2, 0x4, 0x6, 0x10, 0x14, 0x20, 0x40, 0x80, 0x82, 0x100, 0x200, 0x400, 0x402, 0x800, 0x1000, 0x2000, 0x4000, 0x4082, 0x4800, 0x7FFF, 0xFFFF] },
+  { offset = 0x4, type = "i16", name = "flag", range = [-1.0, 2500.0], special = [-1, 0, 1, 0x9CC, 0x38F, 0x7FFF] },
+  { offset = 0x8, type = "u8", name = "motion", special = [0x4, 0x8, 0xC, 0x10, 0x14, 0x6, 0xA, 0x0, 0x5] },
+  { offset = 0xA, type = "i16", name = "move_time", range = [-2.0, 2.0], special = [0, 1, 0x100, 0x200, -512, 0x7FFF] },
+  { offset = 0xC, type = "i16", name = "open_delay", special = [0, 1, 0x80, 0x300] },
+  { offset = 0xE, type = "i16", name = "close_delay", special = [0, 1, 0x80, 0x300] },
+  { offset = 0x10, type = "i16[7]", name = "pose", special = [0, 1, 90, -90, 180, 360, 1000, -1000] },
+  { offset = 0x1E, type = "u16", name = "shot_options_0", special = [0, 1, 0x8000] },
+  { offset = 0x20, type = "u8", name = "cutscene_0", range = [0.0, 3.0], special = [0, 1, 0xFF] },
+  { offset = 0x21, type = "u8", name = "shot_0", range = [0.0, 3.0], special = [0, 1, 7] },
+  { offset = 0x22, type = "u16", name = "armed_flag_0", range = [32768.0, 32771.0], special = [0, 1, 2, 3, 0x8000, 0x8001, 0xFFFF, 0x7FFF, 5] },
+  { offset = 0x24, type = "i16", name = "mark_0", special = [0, 1, 0x100, -1] },
+  { offset = 0x26, type = "u16", name = "shot_options_1", special = [0, 1, 0x8000] },
+  { offset = 0x28, type = "u8", name = "cutscene_1", range = [0.0, 3.0], special = [0, 1, 0xFF] },
+  { offset = 0x29, type = "u8", name = "shot_1", range = [0.0, 3.0], special = [0, 1, 7] },
+  { offset = 0x2A, type = "u16", name = "armed_flag_1", range = [32768.0, 32771.0], special = [0, 1, 2, 3, 0x8000, 0x8001, 0xFFFF, 0x7FFF, 5] },
+  { offset = 0x2C, type = "i16", name = "mark_1", special = [0, 1, 0x100, -1] },
+  { offset = 0x2E, type = "i16[3]", name = "loop_sound", range = [0.0, 3.0], special = [0, 1, 0x4C0, 0x100] },
+  { offset = 0x34, type = "i16[5]", name = "start_sound", range = [0.0, 3.0], special = [0, 1, 0x4C7, 0x100] },
+  { offset = 0x3E, type = "i16[5]", name = "end_sound", range = [0.0, 3.0], special = [0, 1, 0x4C7, 0x100] },
+]
+
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "Block" },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0x8, type = "u32", name = "anim_table", range = [0.0, 0.0] },
+  { offset = 0x40, type = "callback", name = "on_message", callee = "a.on_message" },
+]
+
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 12
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.050000004]
+
+[[state]]
+name = "markers"
+global = "D_80132ED0"
+layout = "Marker"
+count = 200
+
+[[state]]
+name = "used"
+global = "D_80135450"
+layout = "UsedSlots"
+
+[[state]]
+name = "next_number"
+global = "D_8013546C"
+type = "i32"
+range = [1700.0, 32780.0]
+special = [0, -1, 0x6B6, 0x6B7, 0x6B8, 0x7FFE, 0x7FFF, 0x8000, 2147483647, -2147483648]
+
+[[state]]
+name = "secondary_seed"
+global = "D_8012C7F4"
+type = "u32"
+
+# D_80136EE0: the cell of the actors' vector (header: the first, one past the last and the end of the room). The vector holds the
+# case's actor only, the actor with the index 0, whose marker the timer's expiry is called with.
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+[[layout]]
+name = "ActorVector"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "room" },
+]
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[function]]
+original = "func_80800000_chwaspstatue"
+rust = "first_update"
+traps = "float_to_int"
+allow = ["vector_at", "func_801067C4", "func_8010682C", "vector_size", "func_80101180", "func_80106790", "func_800F10B4", "func_800FFAB0"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_subaddieDll_entrypoint_4", args = ["ptr", "i32"] },
+  { callee = "func_800CE8D8", args = ["i32", "f32", "i32"] },
+  { callee = "func_800CE928", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800CE88C", args = ["i32", "i32"] },
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "i32", "f32[3]", "i32"] },
+  { callee = "func_800FC6B0", args = ["i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800D91EC", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D90A4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010C93C", args = ["ptr", "f32[3]", "f32"] },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF6BC", args = ["i32", "i32"] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+notes = "The statue starts done (state 6) once the puzzle's flag 0x35A is set, else idle (state 1)."
+[[function]]
+original = "func_8080003C_chwaspstatue"
+rust = "update"
+traps = "float_to_int"
+allow = ["vector_at", "func_801067C4", "func_8010682C", "vector_size", "func_80101180", "func_80106790", "func_800F10B4", "func_800FFAB0"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_subaddieDll_entrypoint_4", args = ["ptr", "i32"] },
+  { callee = "func_800CE8D8", args = ["i32", "f32", "i32"] },
+  { callee = "func_800CE928", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800CE88C", args = ["i32", "i32"] },
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "i32", "f32[3]", "i32"] },
+  { callee = "func_800FC6B0", args = ["i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800D91EC", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D90A4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010C93C", args = ["ptr", "f32[3]", "f32"] },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF6BC", args = ["i32", "i32"] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+notes = "The states: the countdown has started (2): the timer counts up to 2 and, once the hits have begun (flag 0x6D8), the statue counts; counting (3) shows the hits left; time up (4) waits out its timer and idles; solved (5) is done. Every frame the players are pushed out of the statue."
+[[function]]
+original = "func_80800350_chwaspstatue"
+rust = "on_message"
+traps = "float_to_int"
+returns = "i32"
+allow = ["vector_at", "func_801067C4", "func_8010682C", "vector_size", "func_80101180", "func_80106790", "func_800F10B4", "func_800FFAB0"]
+inputs = [
+  { name = "actor", type = "Actor*" },
+  { name = "message", type = "i32", range = [0.0, 100.0], special = [0x3F, 0x40, 0xB, 0x1F, 0x30, 0, 0x3E, 0x41] },
+  { name = "argument", type = "i32", special = [21, 0x14160000, 0x14160001, 0x1416, 0, 1, -1, 20, 22] },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_subaddieDll_entrypoint_4", args = ["ptr", "i32"] },
+  { callee = "func_800CE8D8", args = ["i32", "f32", "i32"] },
+  { callee = "func_800CE928", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800CE88C", args = ["i32", "i32"] },
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "i32", "f32[3]", "i32"] },
+  { callee = "func_800FC6B0", args = ["i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800D91EC", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D90A4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010C93C", args = ["ptr", "f32[3]", "f32"] },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF6BC", args = ["i32", "i32"] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+notes = "A strike (0x3F) says its text once, a shot (0x40) starts the countdown or counts a hit, the end of the shot's cutscene (0xB) with the argument 21 starts the counting, the pre-draw (0x1F) fades the statue by its timer, and the answer of the question (0x30) sets the number of hits."
+[[function]]
+original = "chwaspstatue_entrypoint_0"
+rust = "time_up"
+traps = "float_to_int"
+allow = ["vector_at", "func_801067C4", "func_8010682C", "vector_size", "func_80101180", "func_80106790", "func_800F10B4", "func_800FFAB0"]
+inputs = [
+  { name = "unused", type = "Actor*" },
+  { name = "marker", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_subaddieDll_entrypoint_4", args = ["ptr", "i32"] },
+  { callee = "func_800CE8D8", args = ["i32", "f32", "i32"] },
+  { callee = "func_800CE928", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800CE88C", args = ["i32", "i32"] },
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "i32", "f32[3]", "i32"] },
+  { callee = "func_800FC6B0", args = ["i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800D91EC", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D90A4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010C93C", args = ["ptr", "f32[3]", "f32"] },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF6BC", args = ["i32", "i32"] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+notes = "The countdown's expiry: the statue the marker belongs to is out of time (state 4)."

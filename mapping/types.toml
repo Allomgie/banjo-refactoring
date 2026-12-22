@@ -38068,3 +38068,95 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The ROM content of the walking hive (overlays/ch/bad/beehive.c): the step sound (D_80800AEC), the two break sounds, the burst's script (D_80800BE4), the rest and walk windows (D_80800B64, D_80800B74), the speed curve (D_80800B90), the speed range (D_80800BD8) and the ice chunks (D_80800ABC)."
+
+# 5a-2 U8 small_triggers (overlays/ch/climbbase.c, signpost.c, footwear.c, electricfence.c, area51gate.c)
+
+[[type]]
+name = "ClimbBaseData"
+module = "bt_game::interactables::climb_base"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the climb bases (overlays/ch/climbbase.c): the table of scale presets D_808003B0_chclimbbase, (style, scale) pairs that end with style 4."
+
+[[type]]
+name = "ClimbBase"
+module = "bt_game::interactables::climb_base"
+kind = "struct"
+size = 0x10
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of the climb base (actor local words 0 to 3): where the climb ends (words 0 to 2) and the climb style (word 3)."
+
+[[type]]
+name = "Signpost"
+module = "bt_game::interactables::signpost"
+kind = "struct"
+size = 0x14
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of the hint signpost (actor local word 4 is the only one used): the number of the hint text."
+
+[[type]]
+name = "FootwearRow"
+module = "bt_game::interactables::footwear"
+kind = "struct"
+size = 0xA
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One row of the special-shoe table D_808006E0_chfootwear (five halfwords per kind): the ability needed, the interrupt that puts the shoes on, the player state timer that runs while worn, the sparkle when taken, the flag of the first-time hint."
+
+[[type]]
+name = "FootwearData"
+module = "bt_game::interactables::footwear"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the special-shoe pickups (overlays/ch/footwear.c): the rows D_808006E0_chfootwear, the loop sound D_80800754_chfootwear of the kinds 0 and 4, its animation times D_80800768_chfootwear (ends at -1.0), and the one-shot sound D_80800774_chfootwear of the kind 1."
+
+[[type]]
+name = "Footwear"
+module = "bt_game::interactables::footwear"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of a special-shoe pickup (actor local words 0 to 7): the hover home, the cooldown, the alpha it fades to, the kind number, the pair state and the angle on the circle."
+
+[[type]]
+name = "ElectricFenceData"
+module = "bt_game::interactables::electric_fence"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the electric fence (overlays/ch/electricfence.c): its loop sound D_80800508_chelectricfence."
+
+[[type]]
+name = "FieldBox"
+module = "bt_game::interactables::electric_fence"
+kind = "struct"
+size = 0x1C
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of the electric fence and of the Area 51 gate (actor local words 0 to 2 and 4 to 6; word 3 unused): the corners of the scaled model box."
+
+[[type]]
+name = "Area51GateData"
+module = "bt_game::interactables::area51_gate"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the Area 51 gate (overlays/ch/area51gate.c): the blow-up sound D_808002D8_charea51gate."

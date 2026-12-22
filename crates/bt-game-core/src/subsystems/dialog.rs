@@ -2310,6 +2310,7 @@ mod tests {
             radius: f32,
             first: i32,
             second: i32,
+            facing: f32,
         ) {
             unreachable!(concat!(
                 "PlayerWorld::offer_climb_at is not called by ",

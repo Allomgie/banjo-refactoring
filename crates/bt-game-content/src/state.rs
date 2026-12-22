@@ -12,17 +12,21 @@
 //! parameter tables, dialog tables) is ROM content: a struct of typed tables
 //! per module, loaded by `bt_game`'s loader at start-up.
 
+use crate::interactables::area51_gate::Area51GateData;
 use crate::interactables::beehive::BeehiveData;
 use crate::interactables::beehive::walking::WalkingBeehiveData;
 use crate::interactables::bill_drill_boulder::BoulderData;
 use crate::interactables::bill_drill_plate::BillDrillPlateData;
 use crate::interactables::breakables::hfp_stone_building::StoneBuildingData;
 use crate::interactables::cave_of_horrors_doors::CaveOfHorrorsDoorsData;
+use crate::interactables::climb_base::ClimbBaseData;
 use crate::interactables::code_chamber_door::CodeChamberDoorData;
 use crate::interactables::cracked_arch_wall::CrackedArchWallData;
 use crate::interactables::crates::CrateData;
 use crate::interactables::dirt_pile::DirtPiles;
+use crate::interactables::electric_fence::ElectricFenceData;
 use crate::interactables::exploding_chain_links::ChainLinksData;
+use crate::interactables::footwear::FootwearData;
 use crate::interactables::heggy_split_up_cover::SplitUpCoverData;
 use crate::interactables::jade_snake_grove_gate::JadeSnakeGroveGateData;
 use crate::interactables::kickball_stadium_doors::KickballDoorsData;
@@ -144,6 +148,14 @@ pub struct Interactables {
     pub sunlight: SunlightData,
     /// The Terrydactyland switches' ROM content.
     pub dino_switches: crate::interactables::dino_switches::DinoSwitchesData,
+    /// The climb bases' ROM content.
+    pub climb_base: ClimbBaseData,
+    /// The shoe pickups' ROM content.
+    pub footwear: FootwearData,
+    /// The electric fence's ROM content.
+    pub electric_fence: ElectricFenceData,
+    /// Area 51's gate's ROM content.
+    pub area51_gate: Area51GateData,
 }
 
 /// The state of `actors::enemies`.

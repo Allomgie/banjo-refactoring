@@ -4,22 +4,30 @@
 //! receives are listed under `bt_game::interactables` in `docs/TU_MAP.md` and
 //! `docs/TU_MAP_OVERLAYS.md`.
 
+pub mod area51_gate;
 pub mod beehive;
 pub mod bill_drill_boulder;
 pub mod bill_drill_plate;
+pub mod bob_panel;
+pub mod bounce;
 pub mod breakables;
 pub mod bubble_elevator;
 pub mod cannon;
 pub mod cave_of_horrors_doors;
+pub mod climb_base;
 pub mod code_chamber_door;
 pub mod colosseum_doors;
 pub mod cracked_arch_wall;
+pub mod crash_mat;
 pub mod crates;
+pub mod deflector;
 pub mod dino_switches;
 pub mod dirt_pile;
 pub mod door;
+pub mod electric_fence;
 pub mod exploding_chain_links;
 pub mod fire_torch;
+pub mod footwear;
 pub mod heggy_split_up_cover;
 pub mod jade_snake_grove_gate;
 pub mod kickball_stadium_doors;
@@ -30,6 +38,7 @@ pub mod mumbo_skull;
 pub mod onion_platform;
 pub mod poster;
 pub mod roof_breakables;
+pub mod signpost;
 pub mod slab_door;
 pub mod spiral_mountain_egg_grate;
 pub mod split_up_pads;
@@ -44,6 +53,7 @@ pub mod tnt_demolition;
 pub mod ufo_exterior_door;
 pub mod warp_pad;
 pub mod warp_silo;
+pub mod wasp_statue;
 
 use bt_game_core::actors::framework::{KindDataRef, KindEntry, OverlayRef, kind::ActorId};
 
@@ -60,17 +70,26 @@ pub(crate) const fn kind_data(overlay: u16, symbol_address: u32) -> KindDataRef 
 /// Where the overlays are loaded.
 const OVERLAY_BASE: u32 = 0x8080_0000;
 
+use area51_gate::{Area51GateServices, area51_gate_kinds};
 use beehive::{BeehiveServices, beehive_kinds};
 use bill_drill_boulder::{BillDrillServices, bill_drill_kinds};
+use bob_panel::{BobPanelServices, bob_panel_kinds};
+use bounce::bounce_kinds;
 use breakables::{BreakablesWorld, breakables_kinds};
 use bubble_elevator::{BubbleElevatorBounds, bubble_elevator_kinds};
 use cannon::{CannonBounds, cannon_kinds};
+use climb_base::{ClimbBaseServices, climb_base_kinds};
+use crash_mat::{CrashMatServices, crash_mat_kinds};
 use crates::{CratesServices, crates_kinds};
+use deflector::{DeflectorServices, deflector_kinds};
 use dino_switches::{DinoSwitchesWorld, dino_switches_kinds};
+use electric_fence::{ElectricFenceServices, electric_fence_kinds};
 use fire_torch::{FireTorchBounds, fire_torch_kinds};
+use footwear::{FootwearServices, footwear_kinds};
 use move_pads::{MovePadsBounds, move_pads_kinds};
 use mumbo_pad::{MumboPadFamilyWorld, mumbo_pad_kinds};
 use onion_platform::{OnionPlatformBounds, onion_platform_kinds};
+use signpost::{SignpostServices, signpost_kinds};
 use split_up_pads::{SplitUpPadsBounds, split_up_pads_kinds};
 use superstash::{SuperstashBounds, superstash_kinds};
 use swappy::{SwappyBounds, swappy_kinds};
@@ -84,23 +103,32 @@ use targitzan_temple::{TempleDoorsServices, targitzan_temple_kinds};
 use tnt::{TntServices, tnt_kinds};
 use warp_pad::{WarpPadBounds, warp_pad_kinds};
 use warp_silo::{WarpSiloBounds, warp_silo_kinds};
+use wasp_statue::{WaspStatueWorld, wasp_statue_kinds};
 
 /// What the interactables reach, all kinds together: the union of the kinds'
 /// bundles (T27). `bt_game`'s world satisfies it; an adapter implements the
 /// traits of one kind's bundle.
 pub trait InteractablesWorld:
-    BillDrillServices
+    Area51GateServices
+    + BillDrillServices
+    + BobPanelServices
     + BreakablesWorld
     + BubbleElevatorBounds
     + CannonBounds
     + DinoSwitchesWorld
     + FireTorchBounds
     + JadeSnakeGroveGateServices
+    + ClimbBaseServices
+    + CrashMatServices
+    + DeflectorServices
+    + ElectricFenceServices
+    + FootwearServices
     + MovePadsBounds
     + MumboPadFamilyWorld
     + OnionPlatformBounds
     + SlabDoorWorld
     + RoundDoorsServices
+    + SignpostServices
     + SlabSwitchWorld
     + TempleDoorsServices
     + TntServices
@@ -111,22 +139,31 @@ pub trait InteractablesWorld:
     + SwappyBounds
     + WarpPadBounds
     + WarpSiloBounds
+    + WaspStatueWorld
 {
 }
 
 impl<
-    W: BillDrillServices
+    W: Area51GateServices
+        + BillDrillServices
+        + BobPanelServices
         + BreakablesWorld
         + BubbleElevatorBounds
         + CannonBounds
         + DinoSwitchesWorld
         + FireTorchBounds
         + JadeSnakeGroveGateServices
+        + ClimbBaseServices
+        + CrashMatServices
+        + DeflectorServices
+        + ElectricFenceServices
+        + FootwearServices
         + MovePadsBounds
         + MumboPadFamilyWorld
         + OnionPlatformBounds
         + SlabDoorWorld
         + RoundDoorsServices
+        + SignpostServices
         + SlabSwitchWorld
         + TempleDoorsServices
         + TntServices
@@ -136,7 +173,8 @@ impl<
         + SuperstashBounds
         + SwappyBounds
         + WarpPadBounds
-        + WarpSiloBounds,
+        + WarpSiloBounds
+        + WaspStatueWorld,
 > InteractablesWorld for W
 {
 }
@@ -176,5 +214,15 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
         colosseum_doors::colosseum_door_entry(),
     ));
     kinds.extend(jade_snake_grove_gate_kinds::<W>());
+    kinds.extend(climb_base_kinds::<W>());
+    kinds.extend(signpost_kinds::<W>());
+    kinds.extend(footwear_kinds::<W>());
+    kinds.extend(deflector_kinds::<W>());
+    kinds.extend(crash_mat_kinds::<W>());
+    kinds.extend(bounce_kinds::<W>());
+    kinds.extend(bob_panel_kinds::<W>());
+    kinds.extend(wasp_statue_kinds::<W>());
+    kinds.extend(electric_fence_kinds::<W>());
+    kinds.extend(area51_gate_kinds::<W>());
     kinds
 }

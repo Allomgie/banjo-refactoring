@@ -4643,10 +4643,10 @@ summary = "The electrified gate of Area 51 in Witchyworld's Space Zone. Touching
 confidence = "medium"
 evidence = "Uses _chelectricfence_entrypoint_1/2 (shock, sparks) and _chexploder_entrypoint_4/12; on 0x90 sets func_800DA544(0xA7) and despawns. Player checks func_800F64A4(player, 0x8000) and func_800F79DC (damage). The name and its overlay neighbours (chhellterskelter, chcablecar, chghostdoor, chbouncycastle, chspotlight, chballoonburst) point to Witchyworld; FLAG_0A7 itself is still unnamed."
 merge_with = ["overlays/ch/electricfence.c"]
-rust_notes = "Message handler -> match on an ActorMessage enum (0x3E touch, 0x40 egg hit, 0x90 explosion, 0x95 first activation)."
+rust_notes = "Ported in `bt_game_content::interactables::area51_gate` (5 of 5 functions): the electrified gate of Area 51 (`Area51GateServices`; the explosion's sound is `Area51GateData`). Oracle-tested against the original (adapter content_interactables_*, specs in verification/specs/bt_game_content/interactables). Report: reports/porting/bt_game_content/small_triggers.md."
 asm_only = []
 open_questions = "FLAG_0A7 is unnamed in gameflags.h. The world comes from the overlay name and its neighbours, not from a map id."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -5286,10 +5286,10 @@ summary = "A static panel prop ('bobpanel') that deflects projectiles within its
 confidence = "low"
 evidence = "func_80800000 calls _sudeflect_entrypoint_1(pos, model height func_80103EF4, 0, model radius func_80103EAC, 0x1E); the draw handler (message 0x1F) calls func_801015D0 and func_800DF744(2,3)/(3,1)/(4,1). No flags, maps or dialogs. Overlay neighbours chquiz, chquizexitdoor, chtoxicroomprops, chdeflect."
 merge_with = []
-rust_notes = "Pure data in Rust (a prop with a deflect volume and texture frames)."
+rust_notes = "Ported in `bt_game_content::interactables::bob_panel` (3 of 3 functions): the BOB panel (`BobPanelServices`). Oracle-tested against the original (adapter content_interactables_*, specs in verification/specs/bt_game_content/interactables). Report: reports/porting/bt_game_content/small_triggers.md."
 asm_only = []
 open_questions = "What 'bob' refers to and where the panel is placed is unknown; maybe a quiz or Grunty Industries prop."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -6151,10 +6151,10 @@ summary = "Generic climb trigger at the foot of a climbable pole (actor 0x1F9) o
 confidence = "high"
 evidence = "_gccubesearch_entrypoint_13(0x1FA/0x1FB), _gclevel_entrypoint_4(0x80), player api func_800F7F50 / func_800F7F00 (core2/1ECE0B0, start climbing), func_8010D254 player position; two ActorInfo entrypoints; no map checks."
 merge_with = []
-rust_notes = "Becomes a trigger volume that sends an Interrupt::StartClimb { base, top, radius, style } to the player state machine (§4.2)."
+rust_notes = "Ported in `bt_game_content::interactables::climb_base` (6 of 6 functions): the pole and wall climb bases (`ClimbBaseServices`; the table of scale presets is `ClimbBaseData`). Oracle-tested against the original (adapter content_interactables_*, specs in verification/specs/bt_game_content/interactables). Report: reports/porting/bt_game_content/small_triggers.md."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -6385,10 +6385,10 @@ summary = "A crash mat that plays a sound (sfx 0x599C5699) once when the main pl
 confidence = "medium"
 evidence = "_plsu_entrypoint_3(marker) (overlays/pl/su.c) returns the index of the player standing on this marker or -1; the update plays func_800C3F48(0x599C5699) when player 0 newly stands on it and the countdown func_800D90A4(&unk58) has run out; unk64_20 remembers the 'standing' edge."
 merge_with = []
-rust_notes = "Tiny kind: edge detection on 'player 0 standing on me' plus cooldown timer. Note the C tests !index, so only player slot 0 triggers it."
+rust_notes = "Ported in `bt_game_content::interactables::crash_mat` (2 of 2 functions): the crash mat (`CrashMatServices`). Oracle-tested against the original (adapter content_interactables_*, specs in verification/specs/bt_game_content/interactables). Report: reports/porting/bt_game_content/small_triggers.md."
 asm_only = []
 open_questions = "Which maps use it is unknown; it has no world-specific checks."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -6523,10 +6523,10 @@ summary = "An invisible deflector: it pushes players out of a cylinder (radius =
 confidence = "medium"
 evidence = "func_80800000: func_800C6E38(0x14) (core2/1EA0690.c: flag 0xED+0x14 = FLAG_101_ABILITY_GRIP_GRAB) -> func_800FFAB0 (despawn); func_80800034: _sudeflect_entrypoint_0(pos, 0, scale*100, 2), flag 2 = push the 8 player slots out (overlays/su/deflect.c); ActorInfo getter."
 merge_with = []
-rust_notes = "Trivial kind: config {radius from scale, required ability}. su/deflect becomes a reusable push-out helper in subsystems::physics (players, camera, eggs by bitmask)."
+rust_notes = "Ported in `bt_game_content::interactables::deflector` (3 of 3 functions): the deflector (`DeflectorServices`). Oracle-tested against the original (adapter content_interactables_*, specs in verification/specs/bt_game_content/interactables). Report: reports/porting/bt_game_content/small_triggers.md."
 asm_only = []
 open_questions = "Which maps place it is unknown. The ability id 0x14 is hard-coded, so every instance waits for Grip Grab; check whether the placements are all in Mayahem Temple (where Grip Grab is taught) before keeping it global."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -7771,10 +7771,10 @@ summary = "Electric fence actor (with crackling loop sound and random spark arcs
 confidence = "medium"
 evidence = "func_800EA05C()==0x124 = MAP_124_WW_SAUCER_OF_PERIL (maps.h) disables the fence there. entrypoint_1 callers: ch/area51gate.c, cablespark.c, cauldronenergybars.c, cauldronentrydoor.c, digger/boss.c, digger/bossbattery.c, factory/robot.c, klungo/doors.c, weldarboss.c; entrypoint_2 callers: area51gate.c, cauldronentrydoor.c. Effects: func_800BBCB8 (particle bursts), func_800B5BE4/func_800BABB8/func_800BA930 (emitters, 1E8F430/1E93440), func_800C8A98/C8E84/C8E54 + _chlightfader (1EA1DA0 light). Message 0x95 sets collidable only when the player is active and lacks flag 0x8000."
 merge_with = []
-rust_notes = "Split: the fence actor is an interactable; the zap/arc helpers are an effect service called directly by many actors (in Rust plain functions taking a position/box, not overlay entrypoints). The two shared entries (chelectricfence_entrypoint_1 and _2) are ported (wave 4d, l5/lights) as bt_game_core::subsystems::effects::electric_sparks::{electric_zap, electric_arc}; the fence actor's four functions are not."
+rust_notes = "Ported in `bt_game_content::interactables::electric_fence` (4 of 4 functions): the electric fence (`ElectricFenceServices`; the sound is `ElectricFenceData`). Oracle-tested against the original (adapter content_interactables_*, specs in verification/specs/bt_game_content/interactables). Report: reports/porting/bt_game_content/small_triggers.md."
 asm_only = []
 open_questions = "The fence's main placement world is inferred from the 0x124 check and the Area 51 gate users (Witchyworld); it may also be used in other maps. Flag 0x8000 tested on the player (func_800F64A4) is not named."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8830,10 +8830,10 @@ summary = "A tiny Cloud Cuckooland actor that only provides two ActorInfo descri
 confidence = "low"
 evidence = "Only callee is func_800EFA4C (vec3 set, core2/1EC8070) with float constants 0xC62C8A36/0x4604CA00/0xC6149236. Two entrypoints return D_80800060/D_808000A8 (ActorInfo data). It sits in the fantasy (= CCL) group. No callers in decomp C."
 merge_with = []
-rust_notes = "Nearly all behaviour is in the data descriptors, so port it as two ActorInfo entries plus one placement fn. Check the descriptor data to see which generic callbacks it uses."
+rust_notes = "Ported in `bt_game_content::interactables::bounce` (3 of 3 functions): the bounce pad (`BounceServices`). Oracle-tested against the original (adapter content_interactables_*, specs in verification/specs/bt_game_content/interactables). Report: reports/porting/bt_game_content/small_triggers.md."
 asm_only = []
 open_questions = "It is unclear what this actor is (Jelly Castle bounce? a trampoline?). To find out, read the descriptor data D_80800060/D_808000A8 and the spawn table."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -9446,10 +9446,10 @@ summary = "The special-shoe pickups (five kinds, one ActorInfo each via entrypoi
 confidence = "medium"
 evidence = "func_80800000 maps actor ids 0x21A/0x22E/0x3DB/0x16A/0x471 to kind 0..4; func_8080050C checks func_800C6E38 (ability learned, core2/1EA0690), func_800F64A4(player,0x501), func_800F6D24 and hands the shoes over with func_800F7C0C(player, D_808006E2[kind], ..) == 2; func_800F549C(player, kind) == 0 waits until they wear off. Hint dialog via _sudialog_entrypoint_0 when the move is not learned; flag 0x64F gates pickup; _fxsparkle_entrypoint_1 on pickup."
 merge_with = []
-rust_notes = "Five ActorInfo descriptors over one implementation -> one actor kind with a ShoeKind enum and a const table (ability id, shoe id, hint text, sparkle). States 1-4 (available, picked, worn, cooldown) -> enum. func_800136E4 (core1, unresolved here) is an angle wrap helper from bt_core::math."
+rust_notes = "Ported in `bt_game_content::interactables::footwear` (12 of 12 functions): the five shoe pickups (`FootwearServices`; the table of rows is `FootwearData`). Oracle-tested against the original (adapter content_interactables_*, specs in verification/specs/bt_game_content/interactables). Report: reports/porting/bt_game_content/small_triggers.md."
 asm_only = []
 open_questions = "Which actor id is which shoe type was not checked against an actor list; func_800136E4 is unresolved in the fact sheet. Could also go to collectibles, but the pickup respawns and changes player state like a pad."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -10704,10 +10704,10 @@ summary = "The wobbly jelly castle: each time the player lands on it (a pl/su st
 confidence = "medium"
 evidence = "It uses _plsu_entrypoint_3(marker) (player-on-object test), func_800D90A4 (countdown timer in core2/1EB2840) and func_800C3F48(0x599C5699) (sfx_source core2/1E9A960, packed sfx id with parameters). The world comes from the name: Jelly Castle is a Cloud Cuckooland jiggy area. There are no map checks."
 merge_with = []
-rust_notes = "A tiny actor: an edge-triggered 'player just landed' check plus a cooldown. A good candidate for a generic 'on landed play sfx' component."
+rust_notes = "Ported in `bt_game_content::interactables::crash_mat` (2 of 2 functions): the jelly castle mat, in the module of the crash mat (PS-0; `CrashMatServices`). Oracle-tested against the original (adapter content_interactables_*, specs in verification/specs/bt_game_content/interactables). Report: reports/porting/bt_game_content/small_triggers.md."
 asm_only = []
 open_questions = "The world comes from the name only."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -14321,10 +14321,10 @@ summary = "Hint signposts: the first time the player reads any sign (FLAG_03A_FT
 confidence = "high"
 evidence = "FLAG_03A_FTT_SIGNPOST; su/baddie/dialog entrypoints 6 (talk prompt) and 11 (show text); func_800D3E40(6) reads cheat flags (core2/1EAD6C0, see core.toml); gc/dialog/camera on message 0x52; index from actor+0x76 >> 7."
 merge_with = []
-rust_notes = "Text id = base + index -> const table; the cheat gate is a lookup in subsystems::cheats."
+rust_notes = "Ported in `bt_game_content::interactables::signpost` (7 of 7 functions): the hint signposts (`SignpostServices`; the empty `func_80800264_chsignpost` is the `DIALOG_STEP` arm). Oracle-tested against the original (adapter content_interactables_*, specs in verification/specs/bt_game_content/interactables). Report: reports/porting/bt_game_content/small_triggers.md."
 asm_only = []
 open_questions = "Which cheat index 6 is (probably a 'signpost hints' cheat) is not confirmed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15882,10 +15882,10 @@ summary = "A Zubba/wasp statue puzzle in Cloud Cuckooland with a timed sub-task:
 confidence = "medium"
 evidence = "Flags 0x35A (FLAG_35A_UNK), 0x6D8/0x6D9/0x6DA (FLAG2_*_UNK, first-time dialogs 0x1416..0x1419), 0x9FD door flag. Timer slot 0 with 10 s and expiry callback chwaspstatue_entrypoint_0 (func_800CE8D8/func_800CE928 in 1EA78C0), HUD counter 0xFF (1EABAC0), camera pods _capod_entrypoint_13 (0x15/0x1B), _chdoormake_entrypoint_3/5/6/8/9/10 with model 0x83/flag 0x9FD and func_800F64A4(player,0x20): 0x20 = ALLOW_BEE (core2/1ECE0B0.h AllowedTransformation, 1<<(TRANSFORM_6_BEE-1)); the Bee transformation comes from Humba in CCL. func_80101180(0x411,7,0) sends 'open' to another actor kind. No map id is checked in the code."
 merge_with = ["overlays/ch/doormake.c"]
-rust_notes = "State byte (actor+0x72>>10) -> enum StatueState. The door part is pure data for the shared Door builder; express as a DoorSpec. Countdown expiry callback -> closure/enum event on the timer slot."
+rust_notes = "Ported in `bt_game_content::interactables::wasp_statue` (8 of 8 functions): the wasp statue and its door (`WaspStatueServices`, `WaspDoorServices`). Oracle-tested against the original (adapter content_interactables_*, specs in verification/specs/bt_game_content/interactables). Report: reports/porting/bt_game_content/small_triggers.md."
 asm_only = []
 open_questions = "World inferred from the Bee check and the name (no map id in code). Whether this door is the entrance of the Zubbas' hive is unconfirmed. Which actor id 0x411 is and what ActorInfo entrypoint_1 vs entrypoint_2 describe is not visible."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

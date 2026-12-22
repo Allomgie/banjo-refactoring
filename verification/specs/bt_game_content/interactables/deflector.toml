@@ -1,0 +1,60 @@
+# Harness specification for bt_game_content::interactables::deflector (docs/VERIFICATION.md §4; wave 5, unit 5a-2 U8, plan
+# 5a/g2/small_triggers.md): the invisible deflector that keeps the players out of a sphere until Grip Grab is learned,
+# overlays/ch/deflect.c (overlay chdeflect): the first update (func_80800000) and the update (func_80800034). The descriptor getter
+# (chdeflect_entrypoint_0) is not here: it only hands out the address of a descriptor, and the unit tests of the module check the
+# hooks in their slots (INTERFACE §9).
+#
+# The actor is the object the input points to (the layout Actor): position (+0x04), scale (+0x38) and the link (+0x40, none), the flag word (+0x64), in
+# which the removal sets a bit, and the words +0x74 and +0x78, whose deletion bits it clears; the number of the actors marked for
+# deletion is the state word D_80135A50. Every callee outside the TU is a stub whose calls (callee, arguments, order) are compared, except the removal
+# (func_800FFAB0), which runs for real.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::deflector"
+tu = "overlays/ch/deflect.c"
+overlays = ["chdeflect"]
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-3000.0, 3000.0], special = [0.0, -0.0, 100.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.1, 20.0], special = [1.0, 0.5, 2.0, 0.0] },
+  { offset = 0x40, type = "u32", name = "link", range = [0.0, 0.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle" },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0xFFFFFFFF, 0x01000000, 0xFEFFFFFF] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0xFFFFFFFF, 0x4, 0xFFFFFFFB] },
+]
+
+# D_80135A50: the number of actors marked for deletion, which the removal counts up.
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [0.0, 100.0]
+
+[[function]]
+original = "func_80800000_chdeflect"
+rust = "first_update"
+allow = ["func_800FFAB0", "func_80106790", "func_80101180", "func_800F10B4"]
+stubs = [
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "The deflector removes itself once the ability (Grip Grab, 0x14) is learned. The original has no return statement; its register is not compared."
+
+[[function]]
+original = "func_80800034_chdeflect"
+rust = "update"
+stubs = [
+  { callee = "_sudeflect_entrypoint_0", args = ["f32[3]", "f32", "f32", "i32"], returns = "i32" },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "Every frame the players are kept out of the sphere at the actor's position whose radius is its scale times 100."

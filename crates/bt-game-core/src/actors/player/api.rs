@@ -312,7 +312,8 @@ pub trait PlayerWorld {
     fn item_word(&mut self, player: PlayerSlot, item: i32) -> i32;
     fn show_item(&mut self, player: PlayerSlot, item: i32);
     fn item_count(&mut self, player: PlayerSlot, item: i32) -> i32;
-    /// `func_800F7F00`, `func_800F7F50` (4c-4: the two forms of `ClimbTarget::offer`).
+    /// `func_800F7F50` (4c-4: `ClimbTarget::offer`): offers a pole to climb.
+    #[doc(alias = "func_800F7F50")]
     fn offer_climb(
         &mut self,
         player: PlayerSlot,
@@ -322,6 +323,10 @@ pub trait PlayerWorld {
         first: i32,
         second: i32,
     );
+    /// `func_800F7F00` (4c-4: `ClimbTarget::offer_with`): offers a wall to climb, with the
+    /// direction it faces.
+    #[doc(alias = "func_800F7F00")]
+    #[allow(clippy::too_many_arguments)] // the original's own seven arguments and the player
     fn offer_climb_at(
         &mut self,
         player: PlayerSlot,
@@ -330,6 +335,7 @@ pub trait PlayerWorld {
         radius: f32,
         first: i32,
         second: i32,
+        facing: f32,
     );
     /// `func_800F8150`, `func_800F817C` (4c-5: the model bytes +0x17, +0x18).
     fn set_model_banjo_alone(&mut self, player: PlayerSlot, value: u8);

@@ -1774,7 +1774,7 @@ mod player_world {
             first: i32,
             second: i32,
         ) {
-            not_ported!("func 800F7F00,func 800F7F50", "actors_player")
+            not_ported!("func 800F7F50", "actors_player")
         }
         fn offer_climb_at(
             &mut self,
@@ -1784,8 +1784,9 @@ mod player_world {
             radius: f32,
             first: i32,
             second: i32,
+            facing: f32,
         ) {
-            not_ported!("PlayerWorld::offer_climb_at", "actors_player")
+            not_ported!("func 800F7F00", "actors_player")
         }
         fn set_model_banjo_alone(&mut self, player: PlayerSlot, value: u8) {
             not_ported!("func 800F8150,func 800F817C", "actors_player")

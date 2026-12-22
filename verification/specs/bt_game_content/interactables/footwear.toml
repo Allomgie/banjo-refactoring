@@ -1,0 +1,331 @@
+# Harness specification for bt_game_content::interactables::footwear (docs/VERIFICATION.md §4; wave 5, unit 5a-2 U8, plan
+# 5a/g2/small_triggers.md): the five special-shoe pickups, overlays/ch/footwear.c (overlay chfootwear): the first update (func_80800000),
+# the update (func_808000B8), the message hook (func_80800364), the change of the pickup's state (func_80800424) and the test whether
+# the player may take the shoes (func_8080050C, with its two wrappers func_80800644 and func_80800664). The five descriptor getters
+# (chfootwear_entrypoint_0 to _4) are not here: they only hand out the address of a descriptor, and the unit tests of the module check
+# the hooks in their slots (INTERFACE §9).
+#
+# The actor is the object the input points to (the layout FootActor): the marker (+0x00; the object's words +0x24 and +0x28 are the
+# marker's packed bits, whose bit 9 the original's collidable switch sets), position (+0x04), the local block (+0x18: the home, the
+# cooldown, the alpha the pickup is fading to, the kind's number, the state and the angle of its circle), rotation (+0x44), the yaw
+# of the pickup (+0x50: the facing the player is turned to), the yaw the pickup turns to (+0x54), the flag word (+0x64, whose bit 16
+# is the visibility), the ids (+0x6C: the actor id in bits 20 to 9), the presentation word (+0x78: bits 23 to 20 are the wearer's
+# slot) and the alpha (+0x9B). The toucher of the message is a marker (the layout Toucher: the player's slot at +0x1A and the kind in
+# the high ten bits of the word at +0x24). The frame time is the state word D_8012C760. Every callee outside the TU is a stub whose
+# calls (callee, arguments, order) are compared, except the maths that runs for real (the vector arithmetic, the circle, the turn
+# arithmetic, the yaw towards the target, the frame time) and the collidable switch. The tables are the ROM's: the five rows of
+# D_808006E0_chfootwear (the ability, the interrupt, the timer, the sparkle and the hint of each shoe) and the times of the loop's
+# sound (D_80800768_chfootwear); the two sounds (D_80800754_chfootwear and D_80800774_chfootwear) are named by the address of their
+# symbols only. The dead reads of the player's and the camera's position before the pickup's turn (func_8010D23C, func_8010D254 and
+# func_800E3980; the position comes from func_8010D600) run for real.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::footwear"
+tu = "overlays/ch/footwear.c"
+overlays = ["chfootwear"]
+verification = "snapshot"
+callees = "function"
+cases = 800
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x4, type = "u32", name = "pose", special = [0, 1] },
+  { offset = 0x24, type = "u32", name = "packed_high", special = [0, 0xFFFFFFFF] },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x200, 0xFFFFFDFF, 0xFFFFFFFF] },
+]
+
+# The marker of a toucher: its slot of the player (bits 15 to 5 of the halfword at +0x1A) and its kind (the high ten bits at +0x24).
+[[layout]]
+name = "Toucher"
+size = 0x30
+fields = [
+  { offset = 0x1A, type = "u16", name = "slot", special = [0, 0x20, 0x40, 0x60, 0xFFE0, 0x7FFF, 1] },
+  { offset = 0x24, type = "u32", name = "packed_high", special = [0, 1, 0x400000, 0x3FFFFF, 0xFFFFFFFF, 0x80000000, 0x9B400000] },
+]
+
+[[layout]]
+name = "FootActor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x04, type = "f32[3]", name = "position", range = [1.0, 400.0], special = [0.0, -0.0, 1.0, -1.0, -50.0, -400.0] },
+  { offset = 0x18, type = "f32[3]", name = "home", range = [-400.0, 400.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x24, type = "f32", name = "cooldown", range = [-1.0, 2.0], special = [0.0, 1.0] },
+  { offset = 0x28, type = "i32", name = "target_alpha", range = [0.0, 300.0], special = [0, 120, 255] },
+  { offset = 0x2C, type = "i32", name = "kind", range = [0.0, 4.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x30, type = "i32", name = "state", range = [0.0, 5.0], special = [0, 1, 2, 3, 4, 1, 1, 2, 3, 4] },
+  { offset = 0x34, type = "f32", name = "angle", range = [1.0, 720.0], special = [0.0, 1000.0, -0.0, 359.99, 360.0, -45.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0, 360.0] },
+  { offset = 0x50, type = "f32", name = "pickup_yaw", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0] },
+  { offset = 0x54, type = "f32", name = "target_yaw", range = [-720.0, 720.0], special = [0.0, -0.0, 90.0] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x10000, 0xFFFEFFFF, 0xFFFFFFFF, 0x10000, 0x10000] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0x43400, 0x45C00, 0x7B600, 0x2D400, 0x8E200, 0, 0x43401, 0x45C01, 0x7B7FF, 0x1FF, 0x43400, 0x45C00, 0x7B600, 0x2D400, 0x8E200] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0x100000, 0x200000, 0x300000, 0xF00000, 0xFFFFFFFF, 0x800000] },
+  { offset = 0x9B, type = "u8", name = "alpha", special = [0, 1, 4, 5, 6, 115, 116, 120, 124, 125, 126, 250, 251, 255] },
+]
+
+# D_80136F50: the cached main player (read by the dead reads of the pickup's turn).
+[[layout]]
+name = "PlayerSense"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-800.0, 800.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0xC, type = "i16", name = "present", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0xE, type = "i16", name = "noticeable", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0x10, type = "i32", name = "transformation" },
+  { offset = 0x14, type = "i32", name = "movement_class" },
+  { offset = 0x18, type = "i32[8]", name = "slots" },
+  { offset = 0x38, type = "i32", name = "count", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x3C, type = "i32", name = "cursor", range = [0.0, 9.0], special = [0, 8] },
+]
+
+[[layout]]
+name = "Position"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-400.0, 400.0], special = [0.0, -0.0, 1.0] },
+]
+
+# ---- state ----
+
+# D_8012C760: the frame time (func_800D8FF8 returns it).
+# D_8012D500: the pointer to the current view, which the dead read of the camera's position (func_800E3980) goes through.
+[[layout]]
+name = "ViewPointer"
+size = 4
+fields = [
+  { offset = 0, type = "ptr", name = "view", points_to = "View" },
+]
+
+[[layout]]
+name = "View"
+size = 0x168
+fields = [
+  { offset = 0, type = "f32[3]", name = "position", range = [-400.0, 400.0], special = [0.0, -0.0, 1.0] },
+  { offset = 12, type = "f32[3]", name = "forward", range = [-1.0, 1.0], special = [0.0, -0.0, 1.0, -1.0] },
+  { offset = 24, type = "f32[3]", name = "rotation", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 360.0, -90.0] },
+]
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.001, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.5, 3.0]
+
+[[state]]
+name = "player_sense"
+global = "D_80136F50"
+layout = "PlayerSense"
+
+[[state]]
+name = "current_view"
+global = "D_8012D500"
+layout = "ViewPointer"
+
+# ---- ROM ----
+
+[[rom]]
+name = "ROW_0_ABILITY"
+global = "D_808006E0_chfootwear+0"
+type = "i16"
+
+[[rom]]
+name = "ROW_0_INTERRUPT"
+global = "D_808006E0_chfootwear+2"
+type = "i16"
+
+[[rom]]
+name = "ROW_0_TIMER"
+global = "D_808006E0_chfootwear+4"
+type = "i16"
+
+[[rom]]
+name = "ROW_0_SPARKLE"
+global = "D_808006E0_chfootwear+6"
+type = "i16"
+
+[[rom]]
+name = "ROW_0_HINT"
+global = "D_808006E0_chfootwear+8"
+type = "i16"
+
+[[rom]]
+name = "ROW_1_ABILITY"
+global = "D_808006E0_chfootwear+10"
+type = "i16"
+
+[[rom]]
+name = "ROW_1_INTERRUPT"
+global = "D_808006E0_chfootwear+12"
+type = "i16"
+
+[[rom]]
+name = "ROW_1_TIMER"
+global = "D_808006E0_chfootwear+14"
+type = "i16"
+
+[[rom]]
+name = "ROW_1_SPARKLE"
+global = "D_808006E0_chfootwear+16"
+type = "i16"
+
+[[rom]]
+name = "ROW_1_HINT"
+global = "D_808006E0_chfootwear+18"
+type = "i16"
+
+[[rom]]
+name = "ROW_2_ABILITY"
+global = "D_808006E0_chfootwear+20"
+type = "i16"
+
+[[rom]]
+name = "ROW_2_INTERRUPT"
+global = "D_808006E0_chfootwear+22"
+type = "i16"
+
+[[rom]]
+name = "ROW_2_TIMER"
+global = "D_808006E0_chfootwear+24"
+type = "i16"
+
+[[rom]]
+name = "ROW_2_SPARKLE"
+global = "D_808006E0_chfootwear+26"
+type = "i16"
+
+[[rom]]
+name = "ROW_2_HINT"
+global = "D_808006E0_chfootwear+28"
+type = "i16"
+
+[[rom]]
+name = "ROW_3_ABILITY"
+global = "D_808006E0_chfootwear+30"
+type = "i16"
+
+[[rom]]
+name = "ROW_3_INTERRUPT"
+global = "D_808006E0_chfootwear+32"
+type = "i16"
+
+[[rom]]
+name = "ROW_3_TIMER"
+global = "D_808006E0_chfootwear+34"
+type = "i16"
+
+[[rom]]
+name = "ROW_3_SPARKLE"
+global = "D_808006E0_chfootwear+36"
+type = "i16"
+
+[[rom]]
+name = "ROW_3_HINT"
+global = "D_808006E0_chfootwear+38"
+type = "i16"
+
+[[rom]]
+name = "ROW_4_ABILITY"
+global = "D_808006E0_chfootwear+40"
+type = "i16"
+
+[[rom]]
+name = "ROW_4_INTERRUPT"
+global = "D_808006E0_chfootwear+42"
+type = "i16"
+
+[[rom]]
+name = "ROW_4_TIMER"
+global = "D_808006E0_chfootwear+44"
+type = "i16"
+
+[[rom]]
+name = "ROW_4_SPARKLE"
+global = "D_808006E0_chfootwear+46"
+type = "i16"
+
+[[rom]]
+name = "ROW_4_HINT"
+global = "D_808006E0_chfootwear+48"
+type = "i16"
+
+[[rom]]
+name = "LOOP_TIME_0"
+global = "D_80800768_chfootwear+0"
+type = "f32"
+
+[[rom]]
+name = "LOOP_TIME_1"
+global = "D_80800768_chfootwear+4"
+type = "f32"
+
+[[rom]]
+name = "LOOP_TIME_2"
+global = "D_80800768_chfootwear+8"
+type = "f32"
+
+# ---- functions ----
+
+[[function]]
+original = "func_80800000_chfootwear"
+rust = "first_update"
+allow = ["func_800EE7F8", "func_80800424_chfootwear", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610"]
+stubs = [
+  { callee = "_subaddieDll_entrypoint_4", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "FootActor*" },
+]
+notes = "The kind's number comes from the actor id, the home is the placed position, the pickup's yaw is the placed yaw, the circle starts at 0, and the pickup hovers."
+
+[[function]]
+original = "func_808000B8_chfootwear"
+rust = "update"
+allow = ["func_800D8FF8", "func_800136D0", "func_800EFCD8", "func_800EE780", "func_80102D78", "func_80800424_chfootwear", "func_80800644_chfootwear", "func_8080050C_chfootwear", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010D23C", "func_8010D254", "func_800E3980", "mlAbsF", "sqrtf", "func_800F18FC", "func_80013728", "func_800EEAD4", "func_800EFFB4", "func_800EE7F8", "func_800EF04C", "func_800EEB40", "func_800EF1B8", "func_800137F4", "func_80013788", "func_80013818", "func_80013728", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800F1DCC", "func_800F1DF4", "func_800F2094", "func_800CA7E4"]
+stubs = [
+  { callee = "_subaddieaudioquick_entrypoint_4", args = ["ptr", "f32[3]", "ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddieaudioquick_entrypoint_3", args = ["ptr", "f32[3]", "ptr", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010D600", args = [{ out = "f32[3]", range = [1.0, 400.0], special = [0.0, -1.0, -100.0, -400.0] }] },
+  { callee = "func_80102BF8", args = ["ptr", "f32", "f32", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F6D24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F65D0", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_sudialog_entrypoint_0", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_20", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800D90A4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F549C", args = ["i32", "i32"], returns = "f32", value = "random" },
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "i32"] },
+  { callee = "_subaddieDll_entrypoint_4", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "FootActor*" },
+]
+notes = "A hovering pickup circles (kinds 0 and 4), plays its sound (kind 1) or turns towards the player (kinds 2 and 3), and fades to full alpha while the player may take it, else to 120; a taken pickup waits out its cooldown and is worn or returns; a worn one returns when the wearer's timer is out; a returning one hovers again."
+
+[[function]]
+original = "func_80800364_chfootwear"
+rust = "on_message"
+returns = "i32"
+allow = ["func_80800664_chfootwear", "func_8080050C_chfootwear", "func_80800424_chfootwear", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6D24", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F65D0", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C6E38", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7C0C", args = ["i32", "i32", "f32"], returns = "i32", value = "random" },
+  { callee = "_sudialog_entrypoint_0", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_fxsparkle_entrypoint_1", args = ["f32[3]", "i32"] },
+  { callee = "_subaddieDll_entrypoint_4", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "FootActor*" },
+  { name = "message", type = "i32", range = [0.0, 100.0], special = [0x3E, 0x3F, 0x3D, 0, 0x3E, 0x3E, 0x3E] },
+  { name = "toucher", type = "Toucher*" },
+]
+notes = "A player's marker touching the pickup (message 0x3E, toucher kind 0), once the shoes are unlocked (flag 0x64F) and the player may take them, takes them: the wearer is the player's slot, the pickup is taken and the answer is 1; else 0."

@@ -1,0 +1,45 @@
+# Harness specification for bt_game_content::interactables::crash_mat (docs/VERIFICATION.md §4; wave 5, unit 5a-2 U8, plan
+# 5a/g2/small_triggers.md): the crash mat that plays a sound when the main player steps on it, overlays/ch/crashmat.c (overlay chcrashmat): the update (func_80800000_chcrashmat). The descriptor getter
+# (chcrashmat_entrypoint_0) is not here: it only hands out the address of a descriptor, and the unit tests of the module check the hook in
+# its slot (INTERFACE §9).
+#
+# The actor is the object the input points to (the layout Actor): the marker (+0x00, passed on as it is), the timer (+0x58) and the flag
+# word (+0x64; bit 20 remembers that the player stood on the mat in the last frame). Every callee outside the TU is a stub whose calls
+# (callee, arguments, order) are compared; the timer's step (func_800D90A4) is a stub too, so the timer is only ever set (to 0.5).
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::crash_mat"
+tu = "overlays/ch/crashmat.c"
+overlays = ["chcrashmat"]
+verification = "snapshot"
+callees = "function"
+cases = 300
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x4, type = "u32", name = "pose", special = [0, 1] },
+]
+
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 2.0], special = [0.0, 0.5, -0.0, 0.25] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x100000, 0xFFEFFFFF, 0xFFFFFFFF] },
+]
+
+[[function]]
+original = "func_80800000_chcrashmat"
+rust = "update"
+stubs = [
+  { callee = "_plsu_entrypoint_3", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D90A4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C3F48", args = ["u32"] },
+]
+inputs = [
+  { name = "actor", type = "Actor*" },
+]
+notes = "While the main player (slot 0) stands on the mat its timer is stepped; when it has run out and the player was not standing there in the last frame, the squelch plays and the timer starts again at half a second; the flag remembers whether the player stood there."

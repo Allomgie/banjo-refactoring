@@ -1,0 +1,157 @@
+# Harness specification for bt_game_content::interactables::climb_base (docs/VERIFICATION.md §4; wave 5, unit 5a-2 U8, plan
+# 5a/g2/small_triggers.md): the climb trigger at the foot of a pole, a ladder or a rope, overlays/ch/climbbase.c (overlay chclimbbase):
+# the search for the nearest top (func_80800000), the climb style (func_808000FC), the first update (func_80800128) and the update
+# (func_80800200). The two descriptor getters (chclimbbase_entrypoint_0 and _1) are not here: they only hand out the address of a
+# descriptor, and the unit tests of the module check the hooks in their slots (INTERFACE §9).
+#
+# The actor is the object the input points to (the layout ClimbActor): position (+0x04), the local block (+0x18: the top's position,
+# +0x24 the climb style), scale (+0x38), rotation (+0x44), the word of the ids (+0x6C: the kind's value in bits 8 to 0, the actor id in
+# bits 20 to 9), the flag word (+0x74, whose bits 15 to 7 are the placement value) and the activity (+0x7C). The player's position is
+# the state D_80136F50 (func_8010D254 reads it). Every callee outside the TU is a stub whose calls (callee, arguments, order) are
+# compared, except the maths that runs for real (the distances, the copy and the difference of two points). The table of scale
+# presets (D_808003B0_chclimbbase) is the ROM's: four pairs of a style and a scale.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::climb_base"
+tu = "overlays/ch/climbbase.c"
+overlays = ["chclimbbase"]
+verification = "snapshot"
+callees = "function"
+cases = 600
+
+[[layout]]
+name = "ClimbActor"
+size = 0x9C
+fields = [
+  { offset = 0x04, type = "f32[3]", name = "position", range = [-60.0, 60.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x18, type = "f32[3]", name = "top", range = [-60.0, 60.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x24, type = "i32", name = "style", range = [0.0, 5.0], special = [0, 1, 2, 3, 4] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.5, 1.5], special = [1.0, 1.01, 1.02, 1.03, 1.04, 0.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0, -0.0, 90.0] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0x3F2, 0x2DC0, 0x3F2000, 0x2DC001, 0x2DC002, 0x3F2001, 0x3F2002, 0x2DC000] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x80, 0x1F80, 0xFF80, 0x3F00, 0x7F80, 0xFFFF] },
+  { offset = 0x7C, type = "u32", name = "activity" },
+]
+
+# D_80136F50: the cached main player and the list of players in range (the position and the "active" halfword are read).
+[[layout]]
+name = "PlayerSense"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-60.0, 60.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0xC, type = "i16", name = "present", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0xE, type = "i16", name = "noticeable", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0x10, type = "i32", name = "transformation" },
+  { offset = 0x14, type = "i32", name = "movement_class" },
+  { offset = 0x18, type = "i32[8]", name = "slots" },
+  { offset = 0x38, type = "i32", name = "count", range = [0.0, 8.0], special = [0, 1, 8] },
+  { offset = 0x3C, type = "i32", name = "cursor", range = [0.0, 9.0], special = [0, 8] },
+]
+
+[[layout]]
+name = "Top"
+size = 12
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-60.0, 60.0], special = [0.0, -0.0, 1.0] },
+]
+
+# ---- state ----
+
+[[state]]
+name = "player_sense"
+global = "D_80136F50"
+layout = "PlayerSense"
+
+# ---- ROM ----
+
+[[rom]]
+name = "PRESET_0_STYLE"
+global = "D_808003B0_chclimbbase+0"
+type = "i32"
+
+[[rom]]
+name = "PRESET_0_SCALE"
+global = "D_808003B0_chclimbbase+4"
+type = "f32"
+
+[[rom]]
+name = "PRESET_1_STYLE"
+global = "D_808003B0_chclimbbase+8"
+type = "i32"
+
+[[rom]]
+name = "PRESET_1_SCALE"
+global = "D_808003B0_chclimbbase+12"
+type = "f32"
+
+[[rom]]
+name = "PRESET_2_STYLE"
+global = "D_808003B0_chclimbbase+16"
+type = "i32"
+
+[[rom]]
+name = "PRESET_2_SCALE"
+global = "D_808003B0_chclimbbase+20"
+type = "f32"
+
+[[rom]]
+name = "PRESET_3_STYLE"
+global = "D_808003B0_chclimbbase+24"
+type = "i32"
+
+[[rom]]
+name = "PRESET_3_SCALE"
+global = "D_808003B0_chclimbbase+28"
+type = "f32"
+
+# ---- functions ----
+
+[[function]]
+original = "func_80800000_chclimbbase"
+rust = "find_top"
+returns = "i32"
+allow = ["func_800EFB8C", "func_800EE7F8", "sqrtf"]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_13", args = [{ out = "f32[3]", range = [-60.0, 60.0], special = [0.0] }, "i32", "f32[3]"], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "actor", type = "ClimbActor*" },
+  { name = "top_pos", type = "Top*" },
+]
+notes = "The nearer of the two tops (ids 0x1FA and 0x1FB, searched around the actor) is copied to top_pos and its number (1 or 2) goes to the kind's value; the answer is whether there was one. top_pos is the actor's local block in the first update: the port keeps it there, the adapter hands it back."
+
+[[function]]
+original = "func_808000FC_chclimbbase"
+rust = "climb_style"
+returns = "i32"
+stubs = [
+  { callee = "_gclevel_entrypoint_4", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The style is 2 when the level has the feature 0x80, else 1."
+
+[[function]]
+original = "func_80800128_chclimbbase"
+rust = "first_update"
+allow = ["func_80800000_chclimbbase", "func_808000FC_chclimbbase", "func_800EEAD4", "func_800EFB8C", "func_800EE7F8", "sqrtf"]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_13", args = [{ out = "f32[3]", range = [-60.0, 60.0], special = [0.0] }, "i32", "f32[3]"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "_gclevel_entrypoint_4", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+inputs = [
+  { name = "actor", type = "ClimbActor*" },
+]
+notes = "The first update finds the top, takes the style from the level (scale 1) or from the table of presets (the first pair of the scale, else the last), and sets the activity's radius to the distance to the top plus 500."
+
+[[function]]
+original = "func_80800200_chclimbbase"
+rust = "update"
+allow = ["func_800EFB24", "func_8010D254", "func_800EE7F8", "sqrtf"]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F7F50", args = ["i32", "f32[3]", "f32[3]", "f32", "i32", "i32"] },
+  { callee = "func_800F7F00", args = ["i32", "f32[3]", "f32[3]", "f32", "i32", "i32", "f32"] },
+]
+inputs = [
+  { name = "actor", type = "ClimbActor*" },
+]
+notes = "A player inside the radius (the placement value plus 25) of the foot and between the foot's and the top's heights is offered the climb: the pole's or the wall's, by the actor id."
