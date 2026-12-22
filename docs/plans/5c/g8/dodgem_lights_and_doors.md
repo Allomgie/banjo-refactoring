@@ -1,6 +1,13 @@
-# Plan: `dodgems::{target_light, lobby_doors, dome_doors}` (from `ch/dodgemcontrol.c` part 3 of 3, `ch/dodgemdoors.c`, `ch/powerhutwity.c` part; decomp `dd255b2`)
+# Plan: `bt_game_content::subsystems::minigame::dodgems::{target_light, lobby_doors, dome_doors}` (from `ch/dodgemcontrol.c` part 3 of 3, `ch/dodgemdoors.c`, `ch/powerhutwity.c` part; decomp `dd255b2`)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5c-8 (2026-12-22):** heading's module given in full
+> (tool fix); §2 names in full (tool 13 = plan 13: 6 + 4 + 3); §2.1
+> gives main's items of the calls (where a row's word differs, §2.1
+> wins); 5a-4's `coin_box::messages::PAID` is not on main yet: the first
+> of this unit and 5a-4 U5 to land adds it (D-W5-78, D-W5-97); this unit
+> lands after U4 + U5 (Q-PC8-3); record `claude-workspace/wave5/coord/plancheck/PC_5c-8.md`.
 
 Group 5c-8, unit U6. Progress note, group report and all open questions:
 `canary_mary_race.md`. U4's types and bundle (`dodgems.md`).
@@ -36,7 +43,7 @@ is its variant after C7.
 | C2 | `func_80801C18` (C3) [D: K&R, the second argument unused] | – | `play_animation(state)`; `FADING_OUT`: `start_fade_out` | none | – | none | – | – | – |
 | C3 | `func_80801C60` (kind: update) | r/w timer, the controller's slot; r colour | see F3 | none | the handle is used without a test (K9) | none | – | – | – |
 | C4 | `func_80801F00` (kind: on remove) [K&R: the handle passed twice] | r handle | handle not 0: `free_light` | none | – | none | – | – | – |
-| C5 | `func_80801F2C` (kind: first update) | w scale, handle, timer; the controller's `intro_done`, `intro_shot` | scale 0.8; `set_model_keeping_animation(light_models[colour], the marker's animation)`; `new_light`; `set_light_radii_pair(scale × 500, scale × 800)`; `set_light_color` with three zero integers (`func_800C8FB0`); `set_light_position`; `start_fade_in`; timer by slot 0, 1, 2: 6, 5, 4; both controller flags false | none | other slots keep the timer as constructed | none | slot below the capacity (3) | the handle as the word | – |
+| C5 | `func_80801F2C` (kind: first update) | w scale, handle, timer; the controller's `intro_done`, `intro_shot` | scale 0.8; `set_model_keeping_animation(light_models[colour], the marker's animation)`; `allocate_light` (main's; was `new_light`); `set_light_radii_pair(scale × 500, scale × 800)`; `set_light_channels` with three zero integers (`func_800C8FB0`; main's `LightServices` name, was `set_light_color`); `set_light_position`; `start_fade_in`; timer by slot 0, 1, 2: 6, 5, 4; both controller flags false | none | other slots keep the timer as constructed | none | slot below the capacity (3) | the handle as the word | – |
 | C6 | `chdodgemcontrol_entrypoint_1` (4a's kind table) | – | – | none | – | – | – | the descriptor (5-0 K2): update C3, draw `standard_draw`, on remove C4, first update C5; no message hook | – |
 | C7 | `func_80800000_chdodgemdoors` (kind: first update) | w variant, position | variant := variant − 0x32; z := −645; `set_model(0x767 + index, the marker's animation)`; `set_prop_flag`; flag 0xAB + index set → `start_animation(OPEN)`, y := 275 | none | – | the variant's nine bits (a variant below 0x32 wraps: Q-5c8-12) | variants 0x32 to 0x34 | – | `set_model`'s answer |
 | C8 | `func_808000A0_chdodgemdoors` (kind: message) | r flags, index | see F8 | none | other messages 0; door 1 and 2 answer `PAID` with 1 and do nothing | none | – | – | – |
@@ -50,7 +57,7 @@ is its variant after C7.
 alpha 255 → C2(`LIT`). `LIT`: timer above 0 → − frame time; else
 C2(`FADING_OUT`). `FADING_OUT`: `add_fade_alpha(−7)`. Then by the state
 now: `FADING_OUT`: a ROM triple (`D_80804EB4`) with the colour's channel
-:= alpha, `set_light_color`; alpha 0 → slot `Free`,
+:= alpha, `set_light_colour` (`func_800C8E84`, `&IntRgb`; main's name, was `set_light_color`); alpha 0 → slot `Free`,
 `mark_for_deletion`. `FADING_IN`: the same with `D_80804EC0`. Then, the
 state below `FADING_OUT`: slot `Collected` → C1(`burst_assets[colour]`),
 slot `Free`, delete; `Taken` → slot `Free`, delete.
@@ -59,12 +66,39 @@ slot `Free`, delete; `Taken` → slot `Free`, delete.
 0xA5, flag 0xA8 + index set and flag 0xAB + index clear →
 `start_animation(RISING)`, `main_enter_pod_with_node_camera(own marker,
 none, index × 2 + 3, 0x2010)`, set flag 0xAB + index, index 0 to 2:
-`unlock_replay_entry(0x64 + index)`. Then (any state) index 2, flag 0xB0
-set and the dodgem jiggy (0x16, 1) not collected → `spawn_collectible`
-(jiggy, no position, mode 1, no parent), the pod with node camera (own
+`unlock_frontend_entry(0x64 + index)` (main's `SessionWorld` name; was `unlock_replay_entry`). Then (any state) index 2, flag 0xB0
+set and the dodgem jiggy (0x16, 1) not collected → `spawn_collectible_now`
+(`func_800D10D4`; was `spawn_collectible`; jiggy, no position, mode 1, no parent), the pod with node camera (own
 marker, none, 1, 0x10). → 1. `interactables::coin_box::messages::PAID` (0x0A, 5a-4's module constant, imported; Q-5c8-9, P1-01) at door 0: set flag
 0xAB, `start_animation(RISING)`, the pod (node 3, 0x2010),
-`unlock_replay_entry(0x64)` (this order) → 1.
+`unlock_frontend_entry(0x64)` (this order) → 1.
+
+### 2.1 Main items of the calls (plan check 5c-8, 2026-12-22)
+
+Reach as U4 §2.1 (rule 19a). The target light uses U4's
+`DodgemsServices`; the lobby doors `LobbyDoorServices` (T16); the dome
+doors 5a-1's `DoorWorld`.
+
+| Plan word (rows) | Original | Main item | Reach |
+|---|---|---|---|
+| the burst (C1) | `func_800B53A4`, `func_800BABB8`, `func_800BA3FC`, `func_800BA22C` | `ParticleWorld::{add_emitter(capacity) -> EmitterId, run_particle_script(emitter, position, point, scale, script: ParticleScriptRef) -> EmitterId, set_emitter_asset(emitter, asset: u16), spawn_particles(emitter, count)}` | `ParticleWorld` methods (the plan's `run_emitter_script` is `run_particle_script`) |
+| `model_centre` (C1) | `func_80103DFC` | `actors::framework::metrics::model_centre(world, actor) -> Vec3` (`ActorWorld + ModelWorld`) | services |
+| sounds (C1, C9) | `_subaddieaudioquick_entrypoint_2` | `kit::audio::play_one_shot` | services |
+| animation (C2, C7 to C9) | `func_80102424`, `func_80101FDC` | `animation::playback::{play_animation, start_animation}` | services of those names |
+| the fade (C2, C3, C5) | `_subaddiefade_entrypoint_0`, `_2`, `_5`, `_6` | `Actor::{alpha, start_fade_in, start_fade_out, add_alpha(delta: i32)}` (`kit::fade`) | direct (the plan's `add_fade_alpha` is `add_alpha`) |
+| controller, slot, delete (C3, C5) | `func_80106790`, `func_80100094`, `func_800FFAB0` | `Actors::of_marker`, `Actor::local_data`, `Framework::mark_for_deletion` | direct |
+| frame time (C3, C9) | `func_800D8FF8` | `FrameTime::delta` | services `frame_delta` |
+| the point light (C3 to C5) | `func_800C8A98`, `func_800C8E54`, `func_800C8FB0`, `func_800C8E84`, `func_800C8CB8`, `func_800C8B84` | `subsystems::effects::lights::LightServices::{allocate_light() -> LightId, set_light_radii_pair(light, inner, outer), set_light_channels(light, red, green, blue), set_light_colour(light, &IntRgb), set_light_position(light, &Vec3), free_light(light)}` | `LightServices` methods (a supertrait); the plan's `new_light` is `allocate_light`, C5's `set_light_color` with three integers is `set_light_channels` (`func_800C8FB0`), F3's with the ROM triple `set_light_colour` (`func_800C8E84`) |
+| models, prop flag (C5, C7) | `func_801032B0`, `func_80103140`, `func_8010A63C` | `model::{set_model_keeping_animation, set_model}` (`ResourceWorld`); `markers::set_prop_flag(world, actor)` | the models services; `set_prop_flag` direct |
+| flags (C7 to C9) | `func_800DA298`, `func_800DA544` | `GameFlags::{get, set}` | services `progress_flag`, `set_progress_flag` |
+| the node camera (C8) | `_capod_entrypoint_13` | `pod::main_enter_pod_with_node_camera(track, target, node, flags: PodFlags) -> bool` | services |
+| `unlock_replay_entry(0x64 + index)` (C8) | `_gcfrontend_entrypoint_9` | `SessionWorld::unlock_frontend_entry(entry: i32)` (PS-2, D-W5-19) | `SessionWorld` method |
+| the dodgem jiggy (C8) | `func_800D0A9C`, `func_800D10D4` | `collectibles::registry::{is_spawned, spawn_collectible_now(world, item, position, mode, parent) -> Option<MarkerId>}` (`CollectibleServices`) | services; the original is the immediate spawn, main's `spawn_collectible_now` (the plan's `spawn_collectible` is `func_800D1000`) |
+| the dome doors (C11 to C13) | `_chdoormake_entrypoint_3`, `_6`, `_8`; the hooks | `interactables::door::build::{make_sliding(world, actor, yaw, pitch, distance, options: DoorOptions, flag: Option<GameFlag>) -> DoorStart, set_open_delay(world, actor, seconds), use_sound_preset(world, actor, preset: usize)}`; `interactables::door::{update, on_message}` | direct over `DoorWorld` |
+| the light's handle (T26, O4) | – | `bt_render::lighting::light_list::LightId`; `actors::framework::deferred::{word_of, float_of_word}` | direct; the handle is `Option<LightId>` |
+| the door's variant (C7, §3) | – | `BehaviourFlags::{placement_value, set_placement_value}` (bits 15..7, nine bits) | direct |
+| the rise sound's latch (C9, §3) | – | `BehaviourFlags::talk_latched` (bit 30), view `rise_sound_started` | direct |
+| messages (C8, N6) | – | `Message::MAP_LOADED`; `interactables::coin_box::messages::PAID` (5a-4 U5, not on main yet; if this unit lands first it adds `interactables/coin_box.rs` with only `pub mod messages { PAID }`, D-W5-97); the power hut's `interactables::door::messages::OPEN` | direct |
 
 ## 3. State (ids T…)
 
@@ -73,8 +107,8 @@ marker, none, 1, 0x10). → 1. `interactables::coin_box::messages::PAID` (0x0A, 
   partner the controller; the fade (4a g1's `kit::fade`); scale. The
   slot, colour and position live in the controller's block (U4 T4).
 - **Lobby door:** state 1 to 3 (T15); the variant (behaviour bits 15..7,
-  rewritten to the index); behaviour bit 30 (`kind_behaviour_bit`, view
-  `rise_sound_started`); y. Flags 0xA5, 0xA8 + i, 0xAB + i, 0xB0; the
+  `BehaviourFlags::placement_value`, rewritten to the index); behaviour
+  bit 30 (`BehaviourFlags::talk_latched`, view `rise_sound_started`); y. Flags 0xA5, 0xA8 + i, 0xAB + i, 0xB0; the
   jiggy (0x16, 1); replay entries 0x64 to 0x66.
 - **Dome door:** the door library's block (5a-1); flag 0xEC.
 
@@ -84,9 +118,9 @@ marker, none, 1, 0x10). → 1. `interactables::coin_box::messages::PAID` (0x0A, 
 |---|---|---|
 | T14 | `target_light::state` (`FADING_IN` 1, `LIT` 2, `FADING_OUT` 3) | `AnimationIndex` constants |
 | T15 | `lobby_doors::state` (`CLOSED` 1, `RISING` 2, `OPEN` 3) | as 5a-1's `GI_CLOSED` … |
-| T16 | `trait LobbyDoorWorld` (bundle) | the dome doors use 5a-1's `DoorWorld` |
+| T16 | `trait LobbyDoorServices: ActorWorld + SessionWorld` (narrow, erratum 2026-12-20; was the bundle `LobbyDoorWorld`) | its methods are §2.1's; the dome doors use 5a-1's `DoorWorld` |
 
-O4: the light's handle is `Option<LightRef>` (one test, C4's `!= 0`). O5:
+O4: the light's handle is `Option<LightId>` (main's `bt_render` id) (one test, C4's `!= 0`). O5:
 the door's variant stays the field's nine bits (Q-5c8-12). O14: the ROM
 rows by their aliases (U4 T6).
 
@@ -125,8 +159,10 @@ rows by their aliases (U4 T6).
   dome door is a "member" of the library as 5a-1's other doors.
 - The light's handle through T26's `word_of` / `float_of_word` (a word in
   a float field).
-- `set_light_color` takes three integers (bt_render's `set_color`,
-  aliases of both originals); 5a-4's float form is not used.
+- The light's colour: `LightServices::set_light_channels` (three integers,
+  `func_800C8FB0`) in C5 and `set_light_colour(&IntRgb)` (`func_800C8E84`)
+  in F3 (main's names; was one `set_light_color` for both); 5a-4's float
+  form is not used.
 
 ## 8. Names (ids N…)
 
@@ -161,11 +197,11 @@ rows by their aliases (U4 T6).
 ## 11. Open questions
 
 All in `canary_mary_race.md` §11; this unit raises Q-5c8-9, Q-5c8-10 and
-Q-5c8-12.
+Q-5c8-12; the plan check's Q-PC8-3 (order, `PAID`, D-W5-97) concerns it.
 
 ## 12. Checks
 
-- K9: the light with no handle (`new_light` none): the C passes 0 to
-  `set_color`; the porter confirms bt_render's behaviour for 0 and keeps
+- K9: the light with no handle (`allocate_light` none): the C passes 0 to
+  `set_light_channels` / `set_light_colour`; the porter confirms bt_render's behaviour for 0 and keeps
   it.
 - `cargo check` (`workers/p5/g5c8`).

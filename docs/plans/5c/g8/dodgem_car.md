@@ -2,9 +2,16 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5c-8 (2026-12-22):** §2 names in full (tool 28 = plan
+> 28); §2.1 gives main's items of the calls (where a row's word differs,
+> §2.1 wins); the stick's strength is main's `stick_heading_with` form
+> (P2-25's option with `Option<&mut f32>`); this unit lands in one
+> integration with U4 (Q-PC8-3, D-W5-97); record
+> `claude-workspace/wave5/coord/plancheck/PC_5c-8.md`.
+
 Group 5c-8, unit U5. Progress note, group report and all open questions:
-`canary_mary_race.md`. Types T1 to T9 and the bundle `DodgemsWorld` are
-U4's (`dodgems.md`).
+`canary_mary_race.md`. Types T1 to T9 and the services trait `DodgemsServices`
+(was the bundle `DodgemsWorld`) are U4's (`dodgems.md`).
 
 ## 1. Summary
 
@@ -34,8 +41,8 @@ is bt_core's `set_xz_direction`. The controller is `of_marker(partner)`
 | C1 | `func_80800044` (C14) | r position, rotation | `set(0, 20, 5)`, `rotate_y(yaw)`, `add_assign(position)`, `copy(rotation)`, `main_player_place`, `main_player_set_rotation` | none | – | none | – | – | – |
 | C2 | `func_808000B8` (C9 to C12) | r ROM `turn_interrupts` | `main_player_send_interrupt` | none | – | none | turn 0 to 3 | – | the reply |
 | C3 | `func_80801084` (C19 ×4) | r/w both points | `is_point_in_circle_xz(a, radius, b)`; inside: `copy` ×2; x and z equal: `next_float_in(−5, 5)` added to b's x, then z; `set_length(a − b, length + 5)`, `subtract`, `add` | none | the copies are taken before the nudge; b := old a − push, a := old b + push; both y restored | none | – | – | the answer (no caller reads it) |
-| C4 | `func_8080207C` (kind: message) | r `kind_value` | `PRE_DRAW`: `standard_pre_draw`, `set_model_part(3, part)`, `set_model_part(4, part)` → 1; else 0 | none | – | none | index 0 to 3 | – | – |
-| C5 | `func_80802104` (C6 ×8, C19) | r/w rumble cooldown | not above 0: cooldown 1.5; car 0 or `player_driven`: `rumble(index, 0.5, 1.0)` | none | – | none | – | – | – |
+| C4 | `func_8080207C` (kind: message) | r `kind_value` | `PRE_DRAW`: `standard_pre_draw`, `set_part_selector(3, part)`, `set_part_selector(4, part)` (main's names; was `set_model_part`) → 1; else 0 | none | – | none | index 0 to 3 | – | – |
+| C5 | `func_80802104` (C6 ×8, C19) | r/w rumble cooldown | not above 0: cooldown 1.5; car 0 or `player_driven`: `start_rumble(index, 0.5, 1.0)` (main's name; was `rumble`) | none | – | none | – | – | – |
 | C6 | `func_80802180` (C14) | r/w position, yaw, speed, step, push, spin, bump cooldown | see F6 | none | the front-z wall uses offset 75 (the others 48.75) | none | – | – | – |
 | C7 | `func_808026D0` (C8 to C12) [D: K&R, the first call without the car: the register still holds it] | – | `set_playback_type(Once)`, `set_controller_direction(Forward)`, `start_controller` | none | – | none | – | – | – |
 | C8 | `func_80802720` (C13) [D: as C7] | – | `set_controller_animation(DRIVE)`, `set_duration(10000000.0)`, C7 | none | – | none | – | – | – |
@@ -92,8 +99,8 @@ order), else stopped → C8; a hit stopped → C8. Below −10: the mirror
 and `set_source_volume(truncated volume)` on the source +0x5F,
 `next_unit` below 0.01 → `set_default_volume(truncated volume)`,
 `play_pooled_sound(8, false, position, engine hum)`. Riding → C1. By
-state: `STOPPING`: speed × 0.8. `PLAYER`: (heading, strength) :=
-`stick_heading_and_strength(own, truncated yaw) -> (i32, f32)` (4a g3 F29's answered form, Q-5c8-8, P2-25; wave-4 change: work item W-7), target yaw
+state: `STOPPING`: speed × 0.8. `PLAYER`: heading :=
+`stick_heading_with(own, truncated yaw, Some(&mut strength)) -> i32` (main's form of 4a g3 F29 as W-7 landed: P2-25's option `strength: Option<&mut f32>`; was `stick_heading_and_strength -> (i32, f32)`, Q-5c8-8), target yaw
 := heading; speed below top → + strength × acceleration; C6; not
 `player_driven` → `set_kind_state(AI)`; C13. `AI`: `player_driven` →
 `set_kind_state(PLAYER)` (the frame goes on as AI); avoid timer not
@@ -133,6 +140,32 @@ Domes: rivals other than self within 300 of car 0 (squared 90000, `<`):
 two or more → timer not above 0: a point (`next_float_in(−600, 600)` for
 x, then z; y 0), target yaw towards it, timer `next_float_in(0.5, 1.5)`;
 else target yaw towards car 0.
+
+### 2.1 Main items of the calls (plan check 5c-8, 2026-12-22)
+
+Reach as U4 §2.1 (rule 19a; the services trait is U4's
+`DodgemsServices`). The calls U4 §2.1 lists (`of_marker`, local data,
+`next_unit`, `next_float_in`, `play_pooled_sound`, `start_dialog`,
+`player_count`, the flag views) take the same items; the others:
+
+| Plan word (rows) | Original | Main item | Reach |
+|---|---|---|---|
+| vector, angle and scalar arithmetic (C1, C3, C6, C14 to C19, C27) | `func_800EFA4C`, `func_800EF934`, `func_800EF04C`, `func_800EE7F8`, `func_800F0064`, `func_800EF368`, `func_800EEF94`, `func_800EFB24`, `func_800EE780`, `func_800F1DCC`, `mlAbsF`, `func_800138D0`, `func_800EEB9C`, `func_800EF334`, `func_800F11E4`, `func_800EFFB4`, `func_800F1DF4`, `func_800EEB40`, `func_800EFD24` | `bt_core::math::vec3::{set, rotate_y, add_assign, copy, set_length, length, subtract, add, set_xz_direction, scale_assign, distance_squared, clear}`, `geometry::{is_point_in_circle_xz, is_point_in_sphere}`, `angle::{signed_angle_difference, yaw_between_points}`, `scalar::{abs_f32, remap_unchecked}`, `trig::cos_degrees` | direct |
+| carry the player (C1) | `func_800906B0`, `func_800906DC` | `main_player::{main_player_place(&Vec3), main_player_set_rotation(&Vec3)}` | services of those names |
+| interrupts (C2, C13, C22, C23) | `func_800904C8`, `func_800904F4` | `main_player::{main_player_send_interrupt(InterruptId), main_player_send_interrupt_from(InterruptId, Option<MarkerId>)}` | services; 0x27 is `InterruptId::MOUNT`; 0x28 and 0x74 to 0x76 have no public constant: module constants of the unit (the ROM's `turn_interrupts` as `InterruptId`) |
+| `set_model_part(3 / 4, part)` (C4) | `func_801015D0`, `func_800DF744` | `model_draw::standard_pre_draw`; `ModelRenderWorld::set_part_selector(part, value)` | services `standard_pre_draw`, `set_part_selector(&mut self, part: i32, value: i32)` |
+| `rumble(index, 0.5, 1.0)` (C5) | `func_80018820` | `bt_input::controller` constant rumble | services `start_rumble(&mut self, channel: usize, intensity: f32, duration: f32)` (the exploder's landed name) |
+| frame time (C6, C14) | `func_800D8FF8` | `FrameTime::delta` | services `frame_delta` |
+| turning (C6, C18) | `func_80102CF4`, `func_80102B2C`, `func_80102D78` | `Actor::{facing_target(tolerance), turn_yaw_by(max_step)}`, `rotation::yaw_towards(actor, &Vec3)` | direct |
+| the animation controller (C7 to C14, C20) | `func_80104248`, `anctrl_setPlaybackType`, `func_8008B188`, `anctrl_start`, `anctrl_setIndex`, `func_8008B28C`, `anctrl_isStopped` | `ActorAnimations::of_actor_mut(actor)` and `AnimationController::{set_playback_type(PlaybackType), set_direction(Direction), start, set_animation_index, direction, is_stopped}` (reached through `AnimationWorld`) | services, one per call group of C7 to C13 (5a-5 jiggy's `play_animation_once` form), each panicking without a controller (G11, §7) |
+| animation (C8 to C14, C20) | `func_80101CDC`, `func_801022E4`, `func_80101E14`, `func_80101E4C`, `func_80101FDC` | `animation::playback::{set_duration, animation_id, has_passed, first_passed(times) -> Option<usize>, start_animation}` (`AnimationWorld`) | services of those names |
+| engine sound (C14) | `_subaddieaudioloop_entrypoint_4`, `func_800C31DC`, `func_800C3058`, `func_800C4B70` | `kit::audio::update_loop_sound(world, actor, position, enable, …)`; `bt_audio::sfx` pitch, volume, default volume | services `update_loop_sound`; `SoundWorld::{set_source_pitch, set_source_volume(source, volume: u32), set_default_volume}` |
+| `stick_heading_and_strength(own, truncated yaw)` (C14) | `_subaddiejoy_entrypoint_2` | `actors::framework::kit::joy::stick_heading_with(world, actor, fallback: i32, magnitude: Option<&mut f32>) -> i32` (`JoyWorld`; W-7 as landed) | services `stick_heading_with(&mut self, actor: ActorIndex, fallback: i32, magnitude: Option<&mut f32>) -> i32`; the strength is read from `Some(&mut strength)` |
+| quick sounds (C14) | `_subaddieaudioquick_entrypoint_2` | `kit::audio::play_one_shot` | services |
+| the player's model (C22) | `func_80103140` | `model::set_model` (`ResourceWorld`) | services |
+| random index (C27) | `func_800DC128` | `Rng::next_int_in` | services `next_int_in(low, high)` |
+| float to int (§7) | – | `bt_core::math::float::truncate_to_i32` | direct |
+| flag views (§3) | – | `LifecycleFlags::{kind_latch (bit 20), player_driven, set_player_driven, controller, kind_value}`; `TerritoryFlags::set_kind_state`; the mode `PresentationFlags::kind_index` | direct |
 
 ## 3. State (ids T…)
 
@@ -206,7 +239,7 @@ Views: `index(world, car) -> usize` (`kind_value`), `carries_player`.
 - Float→int: the yaw for the stick (`truncate_to_i32`), `yaw_from`, the
   target index, the volume.
 - `func_80104248`'s controller without a test (G11): the methods of
-  `DodgemServices` panic without a controller.
+  `DodgemsServices` that reach it panic without a controller.
 - The two "×0.9 / ×0.7" factors are the literals as compiled (0.8999938965,
   0.6999969482), not 0.9 and 0.7.
 
@@ -243,7 +276,8 @@ Views: `index(world, car) -> usize` (`kind_value`), `carries_player`.
 
 ## 11. Open questions
 
-All in `canary_mary_race.md` §11; this unit raises Q-5c8-8 and Q-5c8-11.
+All in `canary_mary_race.md` §11; this unit raises Q-5c8-8 and Q-5c8-11;
+the plan check's Q-PC8-3 (order, D-W5-97) concerns it.
 
 ## 12. Checks
 

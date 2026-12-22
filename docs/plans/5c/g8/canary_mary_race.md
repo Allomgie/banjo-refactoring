@@ -4,6 +4,14 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5c-8 (2026-12-22):** §2 names in full (tool 47 = plan
+> 47; the 26 CCL twins of the merged rows are still mapped to
+> `cloud_cuckooland`; this unit moves them in its commit, Q-PC8-1); §2.1 gives main's items of the calls
+> (where a row's word differs, §2.1 wins); words aligned in place are in
+> the record; Q-PC8-1 to -3 (§11) are answered provisionally by
+> D-W5-97 (the twins' mapping rows move with U1 and U2; 0x0D is
+> `RELEASE_HELD`; U1 + U2 and U4 + U5 land together), see the record `claude-workspace/wave5/coord/plancheck/PC_5c-8.md`.
+
 > **PROGRESS NOTE of group 5c-8 (keep current; a resumed run starts here)**
 >
 > - **State (2026-11-22): done.** U1 to U6 written, the questions
@@ -32,6 +40,8 @@
 >
 >   Porting order: U1, U2 (the shared code lives in their rows), U3; U4,
 >   U6, U5 (the car calls the controller's and the light's functions).
+>   **Plan check 5c-8 (D-W5-97, Q-PC8-3):** U1 and U2 land in one
+>   integration, then U3; U4 and U5 in one, then U6.
 > - **Read in full (C):** `ch/handcart.c` and `ch/clockworkmouse.c` (each
 >   twice), `ch/dodgemcontrol.c` (twice), `ch/dodgemdoors.c`,
 >   `ch/powerhutwity.c` (the shared TU, whole). The group's five entries
@@ -80,7 +90,7 @@ N-13's "five small functions": Q-5c8-1.
 
 This unit also holds the hand cart's own code: rails, wobble, wheel
 sparks, wheels and loop sound, its first update, update and draw, and
-4d S2's up-call `hand_cart_pump_time`.
+4d S2's up-call `hand_cart_pump_time` (main: `RideServices`, `actors::player::states::ride`).
 
 ## 2. Contract (ids C…)
 
@@ -139,6 +149,53 @@ time is bt_core's (`func_800D8FF8`). CCL aliases are named in §5.
 | C46 | `chhandcart_entrypoint_0` (4a's kind table) | – | – | none | – | – | – | the descriptor (5-0 K2) | – |
 | C47 | `chhandcart_entrypoint_1` (`bs/ride.c`, 4d S2 C8) [D: declared void; the float of `func_80101F24` is handed on in the register] | – | `func_80106790`, `func_80101F24` | none | – | none | a marker with an actor | the result as `f32` | – |
 
+### 2.1 Main items of the calls (plan check 5c-8, 2026-12-22)
+
+Reach by rule 19a: **direct** for pure functions, `Actor`/`Framework`
+methods and items bound by `ActorWorld`; else a method of `RaceServices`
+(T24; U2 and U3 use the same trait) with the name and signature given;
+where an existing trait has the callee, that trait's method. U2's and
+U3's §2.1 list only the calls this table does not have.
+
+| Plan word (rows) | Original | Main item | Reach |
+|---|---|---|---|
+| the race counters (C1 to C3, C6) | `func_800DA564`, `func_800DA7A8` | `subsystems::progress::GameFlags::{counter, set_counter}` | services `progress_counter(&mut self, first: GameFlag, bits: i32) -> i32`, `set_progress_counter(&mut self, first: GameFlag, value: i32, bits: i32)` (the landed names) |
+| flags (C36, C40) | `func_800DA298`, `func_800DA544` | `GameFlags::{get, set}` | services `progress_flag(&mut self, flag: GameFlag) -> bool`, `set_progress_flag(&mut self, flag: GameFlag)` |
+| theme phase, tracks (C2) | `func_800FDC28`, `func_800FC660` | `bt_audio::music::Theme::set_theme_phase`; `Music::start_track_at` (the wrapper with the track's own volume) | services `set_theme_phase(&mut self, phase: u32)` (5a-5 Jinjo's form); `MusicWorld::start_track(track)` |
+| `gcgoto_1` (C4) | `_gcgoto_entrypoint_1` | `world::transit::goto::warp_to(world, map: MapId, exit: i32)` (`GotoServices`) | services `warp_to(&mut self, map: MapId, entrance: i32)` (the landed name) |
+| `gcintrotext_0` (C7) | `_gcintrotext_entrypoint_0` | `subsystems::ui::intro_text::disable_intro_texts(world)` (`IntroTextBounds`) | services `disable_intro_texts(&mut self)` |
+| blocks 0 and 1 (C8, C11, all) | `func_80100074`, `func_80100094` | `Actor::{resize_local_data(slot, size), local_data(slot)}` | direct |
+| the camera track (C8, C9) | `_susplinet_entrypoint_0`, `_6` to `_15`, `_17` to `_19` | `subsystems::paths::timed_spline::{TimedSpline::new(count, vector_channels, scalar_channels), new_timed_spline(world, …)}`; `TimedSpline::{set_key_flags(key, KeyFlags, on), cut_crossed, vector_sample, scalar, time, set_time, set_previous_time, key_times_mut, key_speeds_mut, vector_channel, scalar_channel, sample}` | the methods direct; `new_timed_spline` services (bound `ProgressWorld`) |
+| vector and angle arithmetic (C8, C9, C19, C28 to C35) | `func_800EE7F8`, `func_800EF5A0`, `func_800EFA4C`, `func_800EF4E4`, `func_800EF04C`, `func_800EE7B4`, `func_800EFD24`, `func_800A516C`, `func_800F0EF0`, `func_800F1DCC`, `func_800F10B4`, `func_800136E4`, `func_800F1828`, `func_80013970` | `bt_core::math::vec3::{copy, rotate_xyz, set, rotate_x_then_y, add_assign, add_scaled, clear}`, `spatial::look_rotation`, `scalar::{unwrap_keyframe_angles, remap_clamped}`, `angle::{signed_angle_difference, pitch_between_points}`, `trig::{normalize_degrees, sin_degrees}` | direct |
+| frame time (C9, C27, C28, C33) | `func_800D8FF8` | `bt_core::time::FrameTime::delta` | services `frame_delta(&mut self) -> f32` (5a's form) |
+| random draws (C28, C29, C33) | `func_800DC0C0`, `func_800DC128`, `func_800DC178` | `bt_core::math::rng::Rng::{next_unit, next_int_in, next_float_in}` | services `next_unit(&mut self) -> f32`, `next_int_in(&mut self, low: i32, high: i32) -> i32`, `next_float_in(&mut self, low: f32, high: f32) -> f32` (5a's form; order and count as §7) |
+| `of_marker` (C9, C25, C47, …) | `func_80106790` | `Actors::of_marker(markers, marker) -> ActorIndex` | direct |
+| path following (C9, C18, C34, C40) | `func_80105AE8`, `func_80105998`, `func_80105A9C`, `func_80105834`, `func_801058C4` | `subsystems::paths::follower::{follower_parameter, parameter_passed(actor, t), set_path_speed, follow_path (bound `PathsEnv`), start_path(actor, path, speed, to_start)}` | services of those names and signatures |
+| the pod (C9, C10, C13 to C17, C43) | `_capod_entrypoint_1`, `_2`, `_3`, `_6`, `_7`, `_8`, `_19`, `_20` | `subsystems::camera::pod::{main_set_pod_pose(&Vec3, &Vec3), main_enter_pod(target: Option<MarkerId>, owner: PodOwner, flags: PodFlags) -> bool, main_leave_pod(keep_view: bool) -> i32, main_start_node_camera(track: Option<MarkerId>, node, flags) -> i32, main_set_dialog_shot(shot, variant), main_set_pod_camera_kind(PodCameraKind), main_set_node_camera_look_point(&Vec3), main_start_fixed_camera(track, node, flags) -> i32}` (`PodWorld`) | services of those names and signatures |
+| the dialog camera (C13) | `_gcdialogcamera_entrypoint_6`, `_8` | `subsystems::dialog::camera::{aim_at(world, MarkerId), place_at_player(world)}` (`DialogCameraBounds`) | services `aim_at(&mut self, actor: MarkerId)`, `place_at_player(&mut self)` |
+| push sphere (C12) | `func_8008FB58` | `actors::player::api::main_player::push_main_player_out_of_sphere(world, centre, height, radius) -> bool` | services (that signature) |
+| wheels (C19) | `func_8010262C`, `func_800E0AFC` | `animation::posing::bone_overrides_of(world, marker, capacity) -> Option<BoneOverridesRef>`; `bt_render::model::bone_overrides::BoneOverrides::add(kind, bone, weight, value)` | services `bone_overrides_of` (the landed form), the overrides through it |
+| animation (C19, C24, C47) | `func_80101CDC`, `func_80102424`, `func_80101F24` | `animation::playback::{set_duration, play_animation, timer}` (`AnimationWorld`) | services of those names |
+| loop sound, pitch (C19, C33) | `func_800C4350`, `func_800C31DC` | `bt_audio::sfx` script, pitch | `SoundWorld::{run_sound_script, set_source_pitch}` |
+| quick sounds (C21, C33) | `_subaddieaudioquick_entrypoint_2` | `kit::audio::play_one_shot(world, actor, position: Option<&Vec3>, sound: SoundDesc)` | services `play_one_shot` |
+| interrupts, throw (C20, C24) | `func_800904C8`, `func_800904F4`, `func_800903D0` | `main_player::{main_player_send_interrupt(InterruptId) -> InterruptReply, main_player_send_interrupt_from(InterruptId, Option<MarkerId>) -> InterruptReply, main_player_throw_default(&Vec3) -> bool}` | services of those names; 0x27 is main's `InterruptId::MOUNT`; 0x28 has no public constant (ride.rs keeps it private): a module constant |
+| the ridden actor (C22, C26) | `func_8009EA64` | `actors::player::lifecycle::handover::PlayerHandover::ride_actor() -> i32` | services `ride_actor(&mut self) -> i32` |
+| `subaddieDll_4` (C23) | `_subaddieDll_entrypoint_4` | `kit::util::reset_activity_radius(world, actor, everywhere: bool)` | direct (D-W5-52) |
+| control mask, main player (C24) | `func_800F4CC0`, `func_800F4CEC`, `func_800F54E4` | `ControlMaskStack::{pop, push(ControlMask)}`, `Players::main()` | services `pop_control_mask(&mut self, player: PlayerSlot)`, `push_control_mask(&mut self, player: PlayerSlot, mask: ControlMask)`, `main_player(&mut self) -> PlayerSlot` (the landed names) |
+| models (C24, C40) | `func_80103140` | `actors::framework::model::set_model(world, actor, model, animation) -> u16` (`ResourceWorld`) | services `set_model` |
+| hold the player (C26, C36) | `func_800907C0`, `func_800906DC`, `func_80090010`, `func_80090178` | `main_player::{main_player_move_to(&Vec3), main_player_set_rotation(&Vec3), main_player_yaw() -> f32, main_player_has_transformation_in(TransformationMask) -> bool}` | services of those names |
+| the pump button (C27) | `func_80016B30` | `bt_input::controller` `hold_frames(pad, Button)` | services `hold_frames(&mut self, pad: usize, button: Button) -> i32` (the landed name) |
+| wheel contact (C31) | `func_800BEF00` | `world::spatial::map_query::map_segment_hit(world, from, to, normal, skip: SurfaceFlags) -> Option<TriangleHit>` (`MapQueryWorld`) | services (that signature) |
+| the player near (C36) | `func_8010C9B0`, `func_8010CB0C` | `PlayerSense::{noticeable_player_within(centre, radius), player_within_cylinder(centre, radius, top, bottom)}` | services `noticeable_player_within`, `player_within_cylinder` (the landed names) |
+| Mary's spawn (C38, C39) | `_gccubesearch_entrypoint_1`, `_gspropctrl_entrypoint_11`, `func_800EE88C`, `func_80108528`, `func_80100120` | `world::spatial::prop_search::first_prop_with_id_near(world, id, &Vec3) -> Option<NodePropRef>`; `vec3::short_to_float`; `actors::framework::spawn::spawn_at_point(world, actor_id, …) -> Option<ActorIndex>`; `manager::run_first_update` (`ResourceWorld`) | `first_prop_with_id_near`, `run_first_update` services; `short_to_float`, `spawn_at_point` direct |
+| first update (C40) | `func_800D0A9C`, `_glcutDll_entrypoint_20`, `func_800EA05C`, `func_80108B04`, `_glsplinefind_entrypoint_0`, `_gccubesearch_entrypoint_0` | `collectibles::registry::is_spawned(world, CollectibleRef)`; `cutscene::director::ending_cutscene_runs`; `WorldManager::current_map`; `spawn::defer_message(world, actor, argument: u32)` (`DeferredWorld`); `paths::find::find_path_at_node_prop(world, id) -> (PathId, Option<Vec3>)`; `prop_search::first_prop_with_id_near_actor(world, id, Option<ActorIndex>)` | services `is_spawned`, `ending_cutscene_runs`, `current_map(&mut self) -> MapId`, `defer_message(&mut self, actor: ActorIndex, argument: u32)`, `find_path_at_node_prop`, `first_prop_with_id_near_actor` |
+| pre-draw, draw (C41, C45) | `func_801015D0`, `func_801018A4` | `model_draw::{standard_pre_draw (bound DrawWorld), draw_with_message_setup (DrawWorld + ManagerWorld)}` | services of those names |
+| the sparks' sprites (C45) | `func_800D674C`, `func_800E2588`, `func_800E2594`, `func_800E2720`, `func_800E2A14` | `bt_render::sprite::renderer` batch | services `sprite_asset(&mut self, sprite: i32) -> Option<AssetRef>`, `set_sprite_combine_mode`, `begin_sprite_batch`, `draw_sprite_billboard`, `end_sprite_batch` (the names of `mumbo_magic::effect`'s services; the porter checks the billboard's frame and flip against C45) |
+| says (C42) | `_subaddiedialog_entrypoint_11` | `kit::talk::start_dialog(world, owner: Option<MarkerId>, dialog: u32, options: u32, camera_target: &Vec3, argument: i16) -> u32` (`DialogWorld`) | services `start_dialog` (that signature); dialog numbers are `DialogId` (D-W5-84), passed as `.0` |
+| C47 | `chhandcart_entrypoint_1` | the up-call `RideServices::hand_cart_pump_time(&mut self, vehicle: MarkerId) -> f32` (`bt_game_core::actors::player::states::ride`; bt_game forwards it as a stand-in today) | this unit's function is what bt_game's forward calls |
+| messages (C44) | – | `Message::{SHOT_END, POD_NODE_REACHED, PRE_DRAW, AFTER_LOOP}` (main's catalogue) | direct |
+| flag views (§3) | – | `LifecycleFlags::kind_latch_2` (rematch), `BehaviourFlags::talk_latched` (bit 30), `ActivityFlags::drawn_this_frame` (bit 12) | direct |
+
 ## 3. State (ids T…)
 
 - **The vehicle's block 0** (`HandcartMemory`, T15): path +0, pump timer
@@ -154,11 +211,11 @@ time is bt_core's (`func_800D8FF8`). CCL aliases are named in §5.
 - **Actor fields:** partner +0x3C, target pitch +0x50 and yaw +0x54, the
   loop sound's source +0x5F, scale; lifecycle bit 19 = rematch (4a's
   neutral `kind_latch_2`, P1-17, W-3; a private view `rematch`); behaviour bit 30 = talking
-  (`kind_behaviour_bit`); activity bit 12 (`frame_flag`) gates the
-  sparks; the path follower (+0x7C bits 11..0).
+  (`BehaviourFlags::talk_latched`, main's name); activity bit 12
+  (`ActivityFlags::drawn_this_frame`, main's name) gates the sparks; the path follower (+0x7C bits 11..0).
 - **Progress:** the counters of T1 and T2 (Glitter Gulch Mine: 0xA4C,
   three bits; 0x9DC, two bits); flags 0x066, 0x507, 0x508.
-- **Content:** `Content::races` (`RaceContent`, T19) with each race's
+- **Content:** `Content::minigames.canary_mary_race` (`RaceContent`, T19; a field this unit adds to main's empty `Minigames`) with each race's
   `RaceData` (T14: the knot and event rows per track, the vehicle's loop
   sound, Canary Mary's sound rows and marks, the dialog framings) and the
   hand cart's `HandcartData` (T20). All ROM rows (R-rows).
@@ -184,16 +241,16 @@ time is bt_core's (`func_800D8FF8`). CCL aliases are named in §5.
 | T15 | `HandcartState` with `[Spark; 60]` | the four arrays as one array of `Spark` (T16) |
 | T16 | `Spark { offset, position, velocity, alpha: u8, corner: Corner }`, `Corner(u8)` | – |
 | T18 | `enum Side { Right, Left }` | the spark timers' index; right is +x in the cart's frame |
-| T19 | `RaceContent` | `Content::races` |
+| T19 | `RaceContent` | `Content::minigames.canary_mary_race` |
 | T20 | `HandcartData` | the clack and the two finish sound rows |
 | T21 | `mod state` (shared numbers, §8 N2) | the pair setters give both kinds the same number |
 | T22 | `RaceLocal { words: [f32; 3], speed }` | – |
 | T23 | `trait Race` with `type Vehicle: Embeds<RaceVehicleState>`, consts and the separate copies; `GlitterGulchRace`, `CloudCuckoolandRace` (U3) | R-param |
-| T24 | `trait RaceWorld` (bundle) | 5-0 K4 |
+| T24 | `trait RaceServices: ActorWorld + ContentWorld` (narrow, erratum 2026-12-20; was the bundle `RaceWorld`) | its methods are §2.1's; U2 and U3 use it |
 
 ## 5. Functions (ids F…)
 
-Every row's function is generic over `W: RaceWorld`; `R` is `R: Race`.
+Every row's function is generic over `W: RaceServices`; `R` is `R: Race`.
 A row with two originals is a merged function; its CCL original is listed
 here and not in U3.
 
@@ -245,7 +302,7 @@ here and not in U3.
 | F44 | `func_80802468_chhandcart`, `func_80801BF0_chclockworkmouse` | `vehicle_message::<R>(world, vehicle, Message, argument) -> i32` | hook | C44 | fixed |
 | F45 | `func_8080256C_chhandcart` | `handcart_draw` (draw hook) | hook | C45 | fixed signature |
 | F46 | `chhandcart_entrypoint_0` | `handcart_entry()`, `handcart_info()` | kind | C46 | fixed |
-| F47 | `chhandcart_entrypoint_1` | `hand_cart_pump_time(world, vehicle: MarkerId) -> f32` (4d S2's `MinigameWorld` up-call, R-up; 4d's name kept, its doc says "the ridden vehicle's animation timer", P2-31) | fn | C47 | fixed |
+| F47 | `chhandcart_entrypoint_1` | `hand_cart_pump_time(world, vehicle: MarkerId) -> f32` (4d S2's up-call, R-up: main's `RideServices::hand_cart_pump_time(&mut self, vehicle: MarkerId) -> f32` in `bt_game_core::actors::player::states::ride`, not `MinigameWorld`; 4d's name kept; P2-31's doc line "the ridden vehicle's animation timer" is not on main yet: a local hunk of this unit, W-15) | fn | C47 | fixed |
 
 **F40 in words** (the C has the order): scale 0.425; rematch := the first
 reward collected; phase Idle; pump timer 0. While the ending cutscene
@@ -264,6 +321,9 @@ reward point from the prop 0x201 (rematch) or 0x1F6 near the actor, F39
   through `Embeds<RaceVehicleState>` (T7) of `R::Vehicle`; the literals
   are `R`'s consts; F9's only differing literal is
   `R::camera_distance(track)`.
+- The mapping (Q-PC8-1, D-W5-97): this unit's commit moves the 26 CCL
+  twin rows of `ch/clockworkmouse.c` to `canary_mary_race` and adds that
+  TU to the heading.
 - The separate copies are trait functions of `Race` (F4, F24, F41 here;
   `set_mary_state` in U2; U3's own), so that the shared functions call
   them without knowing the race.
@@ -274,8 +334,9 @@ reward point from the prop 0x201 (rematch) or 0x1F6 near the actor, F39
 
 ## 7. Idioms
 
-- Callees by 4a to 4d's names (`tools/callees.txt`); no new service.
-  The unit implements one up-call: F47 (4d S2's `hand_cart_pump_time`).
+- Callees by main's items (§2.1, plan check 5c-8; was 4a to 4d's names
+  by `tools/callees.txt`); the services methods are §2.1's. The unit
+  implements one up-call: F47 (`RideServices::hand_cart_pump_time`).
 - `of_marker(partner)` where the C has no null test: `expect`-style panic
   (G11); where it tests, `Option`.
 - A missing node prop or failed spawn panics where the C reads through
@@ -433,6 +494,36 @@ U2 and U3 raise no further questions. The dodgems (U4 to U6):
   **Answered (2026-12-12, P2-09):** accepted, each with the O5 statement:
   the lobby door's variant by the placement evidence (ROM walk, Q-5-9),
   the others by the callers listed.
+
+The plan check 5c-8 (2026-12-22, record `PC_5c-8.md` §6) adds three:
+
+- **Q-PC8-1 (against the mapping).** The 36 CCL twins of the merged rows
+  (U1 26, U2 10) are ported in `canary_mary_race` and
+  `actors::npc::canary_mary`, but the mapping targets all 55 functions of
+  `ch/clockworkmouse.c` at `canary_mary_race::cloud_cuckooland` (P2-34
+  settled only Canary Mary's module). Recommendation: as D-W5-93, U1 and
+  U2 each move their twin rows in their own commit.
+  **Answered (provisional, D-W5-97, 2026-12-22):** U1 moves its 26 twin
+  rows of `ch/clockworkmouse.c` to `canary_mary_race`, U2 its 10 to
+  `actors::npc::canary_mary`, each in its own commit, and adds
+  `ch/clockworkmouse.c` to its heading in that commit; U3's count is then
+  19. A mapping edit, for the author.
+- **Q-PC8-2 (against P1-03, Q-5c8-3).** 0x0D is main's
+  `Message::RELEASE_HELD`: the collectible registry sends it to a spawned
+  reward's parent (Canary Mary) with the packed item as the argument and
+  the new marker as the reply pointer. Recommendation: the catalogue's
+  name, as applied in U2 and U3 (D-W5-12, D-W5-75).
+  **Answered (provisional, D-W5-97, 2026-12-22):** `Message::RELEASE_HELD`
+  in U2 and U3 as applied; no module constant `DIALOG_CUE`. It overrides
+  P1-03's answer, for the author.
+- **Q-PC8-3 (order).** U1's `impl Race for GlitterGulchRace` needs U2's
+  `set_mary_state` and `set_mary_and_vehicle_state`; U4 C27 calls U5's
+  `car::command` while U5 uses U4's types. Recommendation: each pair lands
+  in one integration step.
+  **Answered (provisional, D-W5-97, 2026-12-22):** U1 and U2 land in one
+  integration, then U3; U4 and U5 in one, then U6. U6's
+  `interactables::coin_box::messages::PAID` (5a-4 U5): the first of the
+  two units to land adds it (D-W5-78), the other imports it.
 
 ## 12. Checks
 

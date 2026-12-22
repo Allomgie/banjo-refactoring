@@ -6,10 +6,18 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5c-8 (2026-12-22):** §2 names in full (tool 28 = plan
+> 28); §2.1 gives main's items of the calls (where a row's word differs,
+> §2.1 wins); the mini-game calls follow PC_5c-6 §8 (D-W5-83: records
+> through `MinigameWorld`, the rank and the score popup called directly);
+> this unit lands in one integration with U5, then U6 (Q-PC8-3, D-W5-97);
+> record `claude-workspace/wave5/coord/plancheck/PC_5c-8.md`.
+
 Group 5c-8, unit U4. Progress note, group report and all open questions:
 `canary_mary_race.md`. The car is U5 (`dodgem_car.md`), the target
 light and the doors U6 (`dodgem_lights_and_doors.md`); the three kinds of
-the TU share the bundle `DodgemsWorld` (T9) and the ROM data (T6).
+the TU share the services trait `DodgemsServices` (T9; was the bundle
+`DodgemsWorld`) and the ROM data (T6).
 
 ## 1. Summary
 
@@ -70,7 +78,7 @@ the game ends (C13) when `timer_crossed_time(0, 6.0)` is false and
 `timer_expired(0)` true; then every slot below the capacity: `Lit` →
 for every car (C2) within 150 of the slot's position (squared 22500,
 `<`): in a dome a car other than car 0 marks the slot `Taken`; else (car
-0, or any car in multiplayer) `show_score(points, 0, position, 1)`,
+0, or any car in multiplayer) `score_popup::queue(world, points, 0, &position, 1)` (5c-6's content function, direct; was `show_score`),
 C14(car, points), slot `Collected`. When a slot is `Free`:
 `defer_message(own, −1)` once after the loop. `GAME_OVER`: C28(true).
 
@@ -91,24 +99,26 @@ it with empty arms: the call stays); domes: `replace_progress_flag(0x419
 + mode, true)` answers false and not `replay_active` →
 `main_enter_pod_with_node_camera(own marker, none, 1, 0x2020)`,
 `intro_shot`; else `intro_done`, `shot_ended`, `fix_main_camera(0)`;
-multiplayer: `intro_done`, `shot_ended`, `multi_start(0)` → 1.
+multiplayer: `intro_done`, `shot_ended`, `kit::multi::fix_cameras(world, 0)` (main's; was `multi_start(0)`) → 1.
 `DIALOG_ENDED`: C10 → 1. `DIALOG_CHOICE` by the dialog: `RULES` with
 choice 0 → C11, else C8; `MULTIPLAYER_WINNER` → `winner`; `WON`,
-`NEW_RECORD` → car 0's score; `NO_RECORD[m]` → `record(0x8A + m)`;
+`NEW_RECORD` → car 0's score; `NO_RECORD[m]` → `MinigameWorld::record(RecordId(0x8A + m))`;
 `LOST` → C11; others → 1. `AFTER_LOOP` with −1: C7 for the first `Free`
 slot below the capacity → 1.
 
 **F13 (game over):** `set_kind_state(GAME_OVER)`, C26(`Stop`). A record
-attempt in a dome: `submit_record(HIGHER_IS_BETTER, 0x8A + mode, car 0's
-score)` is `Beaten` → `NEW_RECORD[m]`, else `NO_RECORD[m]`; C9. A first
+attempt in a dome: `MinigameWorld::submit_record(RecordOrder::HIGHER_IS_BETTER,
+RecordId(0x8A + mode), car 0's score)` is `RecordResult::Beaten` → `NEW_RECORD[m]`, else `NO_RECORD[m]`; C9. A first
 game in a dome: car 0's score at least C11 → `WON[m]` and
 `submit_record` (the same row), else `LOST`; C9. Multiplayer:
-`rank_scores(scores, car_count, false)`; `flashed[i]` := rank 1; a
-winner → `winner`, `start_track_if_free(0x16)`, `MULTIPLAYER_WINNER`;
+`scoreboard::rank(world, &scores, car_count, false)` (5c-6, direct,
+D-W5-83; was `rank_scores`); `flashed[i]` := `places[i].rank == 1`; a
+winner (`Ranking::winner`) → `winner`, `start_track_if_free(0x16)`, `MULTIPLAYER_WINNER`;
 none → (0x17), `MULTIPLAYER_DRAW`; C9.
 
-**F19 (first update):** `record(0x8A)` is 0 → `submit_record` 3 for the
-three dome records (`HIGHER_IS_BETTER`). By `current_map`: 0xDE, 0xDF,
+**F19 (first update):** `MinigameWorld::record(RecordId(0x8A))` is 0 →
+`MinigameWorld::submit_record` 3 for the three dome records
+(`RecordOrder::HIGHER_IS_BETTER`). By `current_map`: 0xDE, 0xDF,
 0xE0 set the mode (0, 1, 2), capacity 3, C17 (asked by
 `SECOND_DOOR_OPEN`, `THIRD_DOOR_OPEN`, the dodgem jiggy (0x16, 1)
 collected) and the car count from the ROM row; 0x186: for players 0 to
@@ -116,12 +126,50 @@ collected) and the car count from the ROM row; 0x186: for players 0 to
 `player_count`, capacity 3. Then the capacity clamp, `shot_ended` false,
 C23, `set_map_part(1, 1)`, C18.
 
-**F21 (wait for start):** `START_BLOCKED` set → nothing. Else every car
+**F21 (wait for start):** `ui::intro_text::SHOWING_FLAG` (0x6AD, main's
+public constant; was `START_BLOCKED`) set → nothing. Else every car
 must be `ready` (else return); with `shot_ended` and `intro_done`:
 `intro_shot` → `main_release_pod` (K&R: the car count and the block, K6);
 domes `fix_main_camera(0)`; `set_map_part(1, 0)`; C9 with
 `READY_MULTIPLAYER` (multiplayer), `READY` (record attempt) or `RULES`,
 options 0; `set_kind_state(INTRO_DIALOG)`.
+
+### 2.1 Main items of the calls (plan check 5c-8, 2026-12-22)
+
+Reach by rule 19a: **direct** for pure functions, `Actor`/`Framework`
+methods and items bound by `ActorWorld`; else a method of
+`DodgemsServices` (T9; U5 and U6's target light use it) with the name
+and signature given; where an existing trait has the callee, that
+trait's method (the trait a supertrait of `DodgemsServices`).
+
+| Plan word (rows) | Original | Main item | Reach |
+|---|---|---|---|
+| `of_marker`, the block (C2, all) | `func_80106790`, `func_80100094` | `Actors::of_marker`, `Actor::local_data` | direct |
+| the game timer (C3, F10) | `func_800CEB54`, `func_800CEAD0`, `func_800CE8D8`, `func_800CE88C` | `subsystems::timers::{timer_crossed_time(slot, threshold), timer_expired(slot), start_timer(slot, time, display: i16), enable_timer(slot, enable)}` (`TimerState`); slot `TimerSlot(0)` | services of those names |
+| distances, copies (C3, C6, C7) | `func_800EEB40`, `func_800EE7F8` | `bt_core::math::vec3::{distance_squared, copy}` | direct |
+| `show_score(points, 0, position, 1)` (C3) | `_chscorepoints_entrypoint_2` | content `subsystems::minigame::score_popup::queue(world, points: i32, viewer: i32, position: &Vec3, options: i32)` (5c-6 U4; not on main yet) | direct (`ScorePopupServices` a supertrait; PC_5c-6 §8) |
+| `defer_message(own, −1)` (C3) | `func_80108B04` | `actors::framework::spawn::defer_message(world, actor, argument: u32)` | services `defer_message(&mut self, actor: ActorIndex, argument: u32)` |
+| the colour, the position (C4, C5) | `func_800DC0C0`, `func_800DC178` | `Rng::{next_unit, next_float_in}` | services `next_unit`, `next_float_in(low, high)` (5a's form) |
+| spawns (C7, C24) | `func_801084B0`, `func_80108944` | `spawn::spawn_at_actor(world, actor_id, actor) -> Option<ActorIndex>`; `spawn::copy_lighting_options(world, to, from)` (`ResourceWorld`) | `spawn_at_actor` direct; services `copy_lighting_options` |
+| music (C9, C13) | `func_800FC6B0`, `func_800FDC28` | `MusicWorld::start_track_if_free(track)`; `Theme::set_theme_phase` | `MusicWorld::start_track_if_free`; services `set_theme_phase(&mut self, phase: u32)` |
+| `start_dialog` (C9) | `_subaddiedialog_entrypoint_11` | `kit::talk::start_dialog(world, owner, dialog: u32, options, camera_target: &Vec3, argument: i16) -> u32` | services (that signature); dialogs as `DialogId` (D-W5-84) |
+| replay entries, replay, players (F10, C17, F12, F19) | `_gcfrontend_entrypoint_10`, `_11`, `func_800D395C`, `_gcstatusDll_entrypoint_11` | `SessionWorld::{leave_replay_entry, restart_replay_entry, in_replay_mode, player_count}` (the erratum's `in_replay_mode`) | `SessionWorld` methods |
+| flags (F10, F12, F19, F21) | `func_800DA3B8`, `func_800DA9E4`, `func_800DA298` | `GameFlags::{store, replace, get}` | services `store_progress_flag(&mut self, flag: GameFlag, value: bool)`, `replace_progress_flag(&mut self, flag: GameFlag, on: bool) -> bool`, `progress_flag` (the landed names) |
+| `warp_to`, `current_map` (F10, F12, F19) | `_gcgoto_entrypoint_1`, `func_800EA05C` | `goto::warp_to`, `WorldManager::current_map` | services `warp_to(&mut self, map: MapId, entrance: i32)`, `current_map(&mut self) -> MapId` |
+| the pod (F12, F21) | `_capod_entrypoint_17`, `_13`, `_14` | `pod::{main_node_camera_passed(mark: f32) -> bool, main_enter_pod_with_node_camera(track, target, node, flags) -> bool, main_release_pod(keep_view: bool) -> i32}` | services of those names (K6 for the argument) |
+| `fix_main_camera(0)` (F12, F21) | `func_800A54F8` | `subsystems::camera::facades::fix_main_camera(world, place)` (`CameraWorld + PlayerWorld`) | services `fix_main_camera(&mut self, place: i32)` |
+| `multi_start(0)` (F12) | `_subaddiemulti_entrypoint_4` | `actors::framework::kit::multi::fix_cameras(world, place)` (`PlayerWorld + CameraWorld`) | services `fix_cameras(&mut self, place: i32)` |
+| `record`, `submit_record` (F12, F13, F19) | `func_800D211C`, `func_800D2054` | `MinigameWorld::{record(RecordId) -> i16, submit_record(RecordOrder, RecordId, value: i32) -> RecordResult}` (5c-6 U1; `RecordId(0x8A + mode)`, `RecordOrder::HIGHER_IS_BETTER`, `RecordResult::Beaten`; not on main yet) | `MinigameWorld` methods (supertrait) |
+| `rank_scores(scores, car_count, false)` (F13) | `_sumultiscore_entrypoint_2` | `subsystems::minigame::scoreboard::rank(world, scores: &[i32; 4], count: usize, ascending: bool) -> Ranking` (5c-6 U3; not on main yet) | direct (`ScoreboardServices` a supertrait; D-W5-83); `flashed[i]` := `places[i].rank == 1`, the winner from `Ranking::winner` |
+| sounds (C14) | `func_8010D930` | `bt_audio::sfx::channel_pool` play | services `play_pooled_sound(&mut self, pool: i32, pan: i32, position: &Vec3, sound: SoundScriptRef)` (the landed name; the plan's `false` is pan 0) |
+| intro texts (C17) | `_chintrotext_entrypoint_1`, `_2` | `ui::intro_text::{show_intro_text(world, strings: u16, index: i16, timing: u8, placement: IntroPlacement), show_map_intro_text(world, even_excluded: bool) -> bool}` | services of those names |
+| HUD counters (C18, C28) | `func_800D2748`, `func_800D2770`, `func_800D24E8`, `func_800D28A0` | `UiWorld::{set_counter_style(item, style: u8), set_counter_now(item, value), set_counter(item, value, extra) -> bool, flash_counter(item) -> bool}` | `UiWorld` methods (the plan's names) |
+| the dodgem jiggy (F19) | `func_800D0A9C` | `collectibles::registry::is_spawned` | services |
+| players (F19) | `func_800F6438`, `func_800F4CEC` | `actors::player::api::queries::is_present(world, player) -> i32`; `ControlMaskStack::push` | services `is_present(&mut self, player: PlayerSlot) -> i32`, `push_control_mask(&mut self, player: PlayerSlot, mask: ControlMask)` (the landed names) |
+| `set_map_part(1, …)` (F19, F21) | `func_800BF744` | `world::scene::map_layers::PartSelectors::set(part, value)` | services `set_map_part(&mut self, part: i32, value: i32)` (the landed name) |
+| the mode, the state, the car flags (§3, C22, C25) | – | `PresentationFlags::{kind_index, set_kind_index}` (the erratum); `TerritoryFlags::set_kind_state`; `LifecycleFlags::{kind_latch_2, set_player_driven, set_controller, set_lifecycle_bit_24, kind_value, set_kind_value}` | direct |
+| `START_BLOCKED` 0x6AD (F21, N2) | – | `subsystems::ui::intro_text::SHOWING_FLAG` (main's public constant; as PC_5c-7) | direct |
+| messages (F12, N4) | – | `Message::{SHOT_END, POD_NODE_REACHED, DIALOG_ENDED, DIALOG_CHOICE, AFTER_LOOP, MAP_LOADED}` | direct |
 
 ## 3. State (ids T…)
 
@@ -137,7 +185,8 @@ options 0; `set_kind_state(INTRO_DIALOG)`.
 - **Progress:** the win flags 0xA9, 0xAA, 0xB0 (written), the door flags
   0xAC, 0xAD, the intro flags 0x419 + mode, 0x6AD (read); records 0x8A to
   0x8C; timer slot 0; HUD items 0xC3 to 0xC6.
-- **Content:** `Content::dodgems` (`DodgemsData`, T6), ROM rows.
+- **Content:** `Content::minigames.dodgems` (`DodgemsData`, T6; a field
+  this unit adds to main's empty `Minigames`), ROM rows.
 
 ## 4. Types (ids T…)
 
@@ -151,7 +200,7 @@ options 0; `set_kind_state(INTRO_DIALOG)`.
 | T6 | `DodgemsData { car_counts, start_yaws, start_positions, car_parts, turn_interrupts, light_models, burst_assets, burst_script, sounds, reaction_marks }` | R-rows, the TU's ROM tables |
 | T7 | `DodgemSounds` | the sound rows of the three kinds |
 | T8 | `mod state` (`WAITING` 1, `INTRO_DIALOG` 2, `PLAYING` 3, `GAME_OVER` 4) | `AnimationIndex` constants, a do-nothing last arm |
-| T9 | `trait DodgemsWorld` (bundle, 5-0 K4) | the three kinds of the TU |
+| T9 | `trait DodgemsServices: ActorWorld + ContentWorld + MinigameWorld + ScoreboardServices + ScorePopupServices + LightServices + UiWorld + SessionWorld + MusicWorld + SoundWorld` (narrow, erratum 2026-12-20; was the bundle `DodgemsWorld`) | the three kinds of the TU; its own methods are §2.1's and U5's, U6's |
 
 ## 5. Functions (ids F…)
 
@@ -217,8 +266,8 @@ Views: `mode(world, actor) -> DodgemsMode` (also the cars'),
 | Id | Item | Name |
 |---|---|---|
 | N1 | module | `subsystems::minigame::dodgems` (mapping) |
-| N2 | `flags` | `START_BLOCKED` 0x6AD (provisional: the flag list's owner names it), `INTRO_SEEN` 0x419 (+ mode), `WON_ONE_RIVAL` 0xA9, `WON_TWO_RIVALS` 0xAA, `WON_THREE_RIVALS` 0xB0, `SECOND_DOOR_OPEN` 0xAC, `THIRD_DOOR_OPEN` 0xAD |
-| N3 | `dialogs` | `RIVAL_1_TAUNT` 0x10BB, `RIVAL_3_TAUNT` 0x10BC, `RIVAL_2_TAUNT` 0x10BD, `RULES` 0x10FC, `READY` 0x10D3, `READY_MULTIPLAYER` 0x10EB, `WON` [0x10D4, 0x10D5, 0x10D6], `LOST` 0x10D7, `NEW_RECORD` [0x10EC, 0x10EE, 0x10F0], `NO_RECORD` [0x10ED, 0x10EF, 0x10F1], `MULTIPLAYER_WINNER` 0x10D9, `MULTIPLAYER_DRAW` 0x10DA, `TRY_AGAIN` 0xCEB |
+| N2 | `flags` | 0x6AD is main's `ui::intro_text::SHOWING_FLAG` (was the provisional `START_BLOCKED`), `INTRO_SEEN` 0x419 (+ mode), `WON_ONE_RIVAL` 0xA9, `WON_TWO_RIVALS` 0xAA, `WON_THREE_RIVALS` 0xB0, `SECOND_DOOR_OPEN` 0xAC, `THIRD_DOOR_OPEN` 0xAD |
+| N3 | `dialogs` (`DialogId` constants, D-W5-84) | `RIVAL_1_TAUNT` 0x10BB, `RIVAL_3_TAUNT` 0x10BC, `RIVAL_2_TAUNT` 0x10BD, `RULES` 0x10FC, `READY` 0x10D3, `READY_MULTIPLAYER` 0x10EB, `WON` [0x10D4, 0x10D5, 0x10D6], `LOST` 0x10D7, `NEW_RECORD` [0x10EC, 0x10EE, 0x10F0], `NO_RECORD` [0x10ED, 0x10EF, 0x10F1], `MULTIPLAYER_WINNER` 0x10D9, `MULTIPLAYER_DRAW` 0x10DA, `TRY_AGAIN` 0xCEB |
 | N4 | messages | P1-03's table: `POD_NODE_REACHED` 0x0E (P), 0x30 `DIALOG_CHOICE`, 0x49 `MAP_LOADED` (Q-5c8-10, P1-02) |
 
 ## 9. For the specification and the adapter
@@ -246,7 +295,7 @@ Views: `mode(world, actor) -> DodgemsMode` (also the cars'),
 ## 11. Open questions
 
 All in `canary_mary_race.md` §11; this unit raises Q-5c8-7, Q-5c8-10 and
-Q-5c8-12.
+Q-5c8-12; the plan check's Q-PC8-3 (order, D-W5-97) concerns it.
 
 ## 12. Checks
 

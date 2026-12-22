@@ -2,6 +2,14 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5c-8 (2026-12-22):** §2 names in full (tool 17 = plan
+> 17; the 10 CCL twins are still mapped to `cloud_cuckooland`; this
+> unit moves them in its commit, Q-PC8-1, D-W5-97); §2.1 gives main's items of the calls (where a row's word
+> differs, §2.1 wins); 0x0D is the catalogue's `Message::RELEASE_HELD`
+> (D-W5-97, provisional; it overrides P1-03's module constant, for the
+> author: Q-PC8-2); this unit lands with U1 (Q-PC8-3); record
+> `claude-workspace/wave5/coord/plancheck/PC_5c-8.md`.
+
 Group 5c-8, unit U2. Progress note, group report and all open questions:
 `canary_mary_race.md`. Types T1 to T24 are U1's.
 
@@ -106,15 +114,49 @@ partner's partner := none, delete Mary.
 
 **F15 (message):** `POD_NODE_REACHED` (0x0E, P1-03) U1 F43 → 3; `DIALOG_STEP`: `WON` spawns
 the first reward, `WON_REMATCH` the Cheato page (4, 4), each at the
-partner's reward point (mode 1, Mary's marker) → 1; `messages::DIALOG_CUE` (0x0D, this module's constant, P1-03): cue 1
+partner's reward point (mode 1, Mary's marker) → 1; `Message::RELEASE_HELD` (0x0D, main's catalogue: the collectible registry sends it to the parent of a reward it spawns, Mary here, with the packed item as the argument, whose low half (1 jiggy, 4 Cheato page) is the cue, and the new collectible's marker as the reply pointer; was P1-03's module constant `DIALOG_CUE`, plan check 5c-8, Q-PC8-2): cue 1
 node shot 0x1D, cue 4 node shot 0x19 (flags 0x2000, track = the reply
 pointer) → 1; `DIALOG_ENDED` by dialog (freed → flag 0x57A and
 `FLY_OUT`; intro, lost → end the camera, `IDLE`; countdown → `RACING`;
 left behind → progress 0, warp, interrupt 0x28; rematch offer → end the
 camera, `IDLE`, rematch on both; farewell → end the camera,
-`DEPARTING`), then talking := false → 1; `DIALOG_CAMERA`: framing 0 for
+`DEPARTING`), then talking := false → 1; `DIALOG_AIM_YOURSELF` (0x52, main's catalogue; was `DIALOG_CAMERA`): framing 0 for
 animation 0x7D, else 1, scaled by Mary's scale → 1; `PRE_DRAW`: standard
 pre-draw, part selector 3 := 1 in `CAGED`/`FREED`, else 0 → 1; else 0.
+
+### 2.1 Main items of the calls (plan check 5c-8, 2026-12-22)
+
+Reach as U1 §2.1 (rule 19a; the services trait is U1's `RaceServices`).
+The calls U1 §2.1 already lists (local data, frame time, `of_marker`,
+the flags, path following, theme phase and tracks, interrupts, vector
+arithmetic, `play_one_shot`, `first_prop_with_id_near`, `is_spawned`,
+`ending_cutscene_runs`, `current_map`, `find_path_at_node_prop`,
+`play_animation`, `start_dialog`, the pre-draw and draw) take the same
+items; the others:
+
+| Plan word (rows) | Original | Main item | Reach |
+|---|---|---|---|
+| animation id, marks, end (C1, C10, C14) | `func_801022E4`, `func_80101F24`, `func_80101E14`, `func_80101DDC` | `animation::playback::{animation_id, timer, has_passed, is_stopped}` (`AnimationWorld`) | services of those names |
+| her sounds (C1) | `_subaddieaudioquick_entrypoint_3`, `_4` | `kit::audio::{play_one_shot_at(world, actor, position, sound, time), play_one_shot_at_any(…, times)}` (`AnimationWorld + SoundWorld`) | services of those names |
+| the chance (C1) | `func_800DC298` | `Rng::chance(chance) -> bool` | services `chance(&mut self, chance: f32) -> bool` (as U1's draws) |
+| a dialog runs (C1) | `func_800C0638` | `subsystems::dialog::Conversation::active` | `DialogWorld::dialog_active()` |
+| delete (C3, C14) | `func_800FFAB0` | `Framework::mark_for_deletion(actor)` | direct |
+| the expression (C3, C4, C14) | `_suexpression_entrypoint_7`, `_8`, `_12`, `_10` | `Actor::{acquire_expression(tables, slot, model), release_expression(slot)}`, `ExpressionBlock::set_look_limits(yaw, pitch)`; `expression::update_expression(world, actor, target)` (wide bound) | the first three direct; services `update_expression` |
+| the player's locks and state (C6, C14) | `func_80090708`, `func_80090734`, `func_80090658`, `func_8008FD70`, `func_80090270`, `func_80090248` | `main_player::{set_main_player_control_lock(ControlLock), main_player_set_control_lock_at(ControlLock, Option<&Vec3>), set_input_frozen(bool), main_player_transformation_mask() -> TransformationMask, main_player_busy() -> bool, main_player_stable() -> bool}` | services of those names |
+| leave the cube grid (F6 `CAGED`) | `_subaddieDll_entrypoint_0` | `kit::util::leave_cube_grid(world, actor)` (wide bound) | services `leave_cube_grid` |
+| `set_dialog_camera(0x6B, 0)` (F6) | `func_800C01A8` | `subsystems::dialog::set_dialog_camera(world, shot: i16, argument: i32)` (`DialogWorld`) | services (that signature) |
+| the pod with node camera (F6) | `_capod_entrypoint_13` | `pod::main_enter_pod_with_node_camera(track, target, node, flags: PodFlags) -> bool` | services (that signature) |
+| turn to the player (C10) | `func_8010CD28`, `func_80102B2C` | `player_sense::yaw_to_player(framework, actor) -> f32`; `Actor::turn_yaw_by(max_step)` | direct |
+| keep the player out (C11) | `_sudeflect_entrypoint_1` | `subsystems::physics::deflect::keep_out_of_cylinder(world, centre, y_max, y_min, radius, mask: KeepOutMask) -> KeepOutMask` (`DeflectWorld`) | services (that signature) |
+| talk (F14) | `_subaddiedialog_entrypoint_3`, `_6`; `func_800DA9E4` | `kit::talk::{can_talk_face_to_face(world, point, yaw, range, angle, classes: TalkClasses) -> bool, talk_button_face_to_face(…) -> i32}`; `GameFlags::replace` | services of those names; services `replace_progress_flag(&mut self, flag: GameFlag, on: bool) -> bool` (the landed name) |
+| cutscenes, level (F14) | `_glcutDll_entrypoint_6`, `_17`, `_gclevel_entrypoint_3` | `cutscene::director::{start_cutscene(map, cutscene), end_cutscene}`; `world::manager::level::level_is_open(world, LevelId) -> bool` | services of those names |
+| release the follower (F14) | `func_80105634` | `paths::follower::release_path_follower` | services |
+| the reward (F15) | `func_800D1000`, `func_80101080` | `collectibles::registry::spawn_collectible(world, item, position, mode, parent: Option<MarkerId>)` (`CollectibleServices`); `MessageReplies::pointer() -> Option<ReplyRef>` | services `spawn_collectible`; `pointer` direct (`ReplyRef::Marker`) |
+| the dialog framing (F15) | `_gcdialogcamera_entrypoint_3` | `dialog::camera::set_shot_scaled(world, framing: &[f32; 4], scale)` | services (that signature) |
+| part selector (F15 `PRE_DRAW`) | `func_800DF744` | `ModelRenderWorld::set_part_selector(part, value)` | services `set_part_selector(&mut self, part: i32, value: i32)` |
+| messages (F15) | – | `Message::{POD_NODE_REACHED, DIALOG_STEP, DIALOG_ENDED, DIALOG_AIM_YOURSELF (0x52; the plan's DIALOG_CAMERA), PRE_DRAW, RELEASE_HELD (0x0D; P1-03's DIALOG_CUE, Q-PC8-2)}` | direct |
+| dialog numbers (N2) | – | `subsystems::dialog::DialogId` constants (D-W5-84) | direct |
+| the yaw for the talk checks (§7) | – | `bt_core::math::float::truncate_to_i32` | direct |
 
 ## 3. State (ids T…)
 
@@ -124,7 +166,7 @@ pre-draw, part selector 3 := 1 in `CAGED`/`FREED`, else 0 → 1; else 0.
 - The local block `RaceLocal` (speed, word 3).
 - Fields: timer +0x58 (T25), target pitch/yaw, partner; lifecycle 19
   (rematch; 4a's `kind_latch_2`, P1-17), 16 (visible); behaviour 30
-  (talking; `kind_behaviour_bit`).
+  (talking; `BehaviourFlags::talk_latched`, main's name).
 - Progress: flags 0x066, 0x507, 0x508, 0x054, 0x57A, 0x42A, the cage's
   0x000 and 0x001 (flag set 0); U1's counters.
 
@@ -157,6 +199,10 @@ indexed by rematch.
 
 ## 6. The cut
 
+- The mapping (Q-PC8-1, D-W5-97): this unit's commit moves the 10 CCL
+  twin rows of `ch/clockworkmouse.c` to `actors::npc::canary_mary` and
+  adds that TU to the heading. It lands in one integration with U1
+  (Q-PC8-3).
 - F6 (about 160 lines) splits into leave/enter and the two long entries;
   F14 (210 lines) into one helper per group of states; F15 (100 lines)
   into one helper per message. The hooks keep the dispatch.
@@ -181,8 +227,8 @@ indexed by rematch.
 | Id | Item | Name |
 |---|---|---|
 | N1 | module | `actors::npc::canary_mary` (mapping) |
-| N2 | `dialogs` | `CAGE_FIRST` 0xF7E, `CAGE_REPEAT` 0xFA7, `FREED_BY_BANJO` 0xF7F, `FREED_BY_DETONATOR` 0xFA9, `INTRO` 0xFB7, `INTRO_AFTER_FREEING` 0xF80, `CHALLENGE` 0xFAD, `CHALLENGE_REMATCH` 0xFAE, `DETONATOR_FIRST` 0xFB0, `DETONATOR_REPEAT` 0xFB1, `DETONATOR_REPEAT_REMATCH` 0xFB2, `COUNTDOWN` 0xCEC, `LEFT_BEHIND` 0xF83, `LEFT_BEHIND_REMATCH` 0xF88, `LOST` 0xF82, `LOST_REMATCH` 0xF87, `WON` 0xF84, `WON_REMATCH` 0xF89, `REMATCH_OFFER` 0xF85, `FAREWELL` 0xFAF |
-| N3 | messages | P1-03's table: `POD_NODE_REACHED` 0x0E (P, global); 0x0D `canary_mary::messages::DIALOG_CUE`, a module constant declared here and imported by CCL's Canary Mary (U3) (Q-5c8-3, P1-03) |
+| N2 | `dialogs` (`DialogId` constants, D-W5-84) | `CAGE_FIRST` 0xF7E, `CAGE_REPEAT` 0xFA7, `FREED_BY_BANJO` 0xF7F, `FREED_BY_DETONATOR` 0xFA9, `INTRO` 0xFB7, `INTRO_AFTER_FREEING` 0xF80, `CHALLENGE` 0xFAD, `CHALLENGE_REMATCH` 0xFAE, `DETONATOR_FIRST` 0xFB0, `DETONATOR_REPEAT` 0xFB1, `DETONATOR_REPEAT_REMATCH` 0xFB2, `COUNTDOWN` 0xCEC, `LEFT_BEHIND` 0xF83, `LEFT_BEHIND_REMATCH` 0xF88, `LOST` 0xF82, `LOST_REMATCH` 0xF87, `WON` 0xF84, `WON_REMATCH` 0xF89, `REMATCH_OFFER` 0xF85, `FAREWELL` 0xFAF |
+| N3 | messages | P1-03's table: `POD_NODE_REACHED` 0x0E (P, global); 0x0D is the catalogue's `Message::RELEASE_HELD` (plan check 5c-8: the brief's rule "never a second name", as D-W5-12 and D-W5-75; it overrides P1-03's module constant `canary_mary::messages::DIALOG_CUE`, which is not declared; for the author: Q-PC8-2) |
 
 ## 9. For the specification and the adapter
 
@@ -203,7 +249,8 @@ indexed by rematch.
 ## 11. Open questions
 
 All in `canary_mary_race.md` §11. This unit raises Q-5c8-3 (the cue
-message, answered by P1-03) and follows Q-5c8-1 (a) (P1-15).
+message, answered by P1-03) and follows Q-5c8-1 (a) (P1-15); Q-PC8-1
+  to -3 (plan check, answered provisionally by D-W5-97) concern it.
 
 ## 12. Checks
 

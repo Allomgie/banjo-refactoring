@@ -2,6 +2,16 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5c-8 (2026-12-22):** the tool counts 55 for
+> `ch/clockworkmouse.c`, as the mapping targets all of it here; the 36
+> it marks "not named" are U1's 26 and U2's 10 merged rows (plan's own
+> 19 + 36 = 55, checked one by one). U1's and U2's commits move the merged
+> rows' mapping (Q-PC8-1, D-W5-97); until then the count stays 55, after
+> them it is 19. 0x0D is the catalogue's `RELEASE_HELD` (D-W5-97; for
+> the author: Q-PC8-2). This unit lands after U1 + U2 (Q-PC8-3). §2.1 gives main's items of the
+> calls (where a row's word differs, §2.1 wins); record
+> `claude-workspace/wave5/coord/plancheck/PC_5c-8.md`.
+
 Group 5c-8, unit U3. Progress note, group report and all open questions:
 `canary_mary_race.md`. Types T1 to T24 are U1's.
 
@@ -51,6 +61,27 @@ without one, G11).
 | C17 | `func_80802CC8` (kind: update and alternative update) | see §5 F17 | `suexpression_10`; by state; U2 F1; the partner on track 2/4: U1 F18, F9 | none | – | none | – | – | – |
 | C18 | `func_808032F8` (kind: message) | see §5 F18 | see §5 F18 | none | – | none | as U2 C15 | – | – |
 | C19 | `chclockworkmouse_entrypoint_1` | – | – | none | – | – | – | the descriptor | – |
+
+### 2.1 Main items of the calls (plan check 5c-8, 2026-12-22)
+
+Reach as U1 §2.1 (rule 19a; the services trait is U1's `RaceServices`).
+The calls U1 §2.1 and U2 §2.1 list take the same items here (interrupts
+and throw, the ridden actor, control mask, models, animation, loop
+sound, path following, flags, `of_marker`, the player near and held,
+`is_spawned`, `find_path_at_node_prop`, `defer_message`, the sprites,
+the pre-draw and draw, the expression, the player's locks, cutscenes,
+talk, `spawn_collectible`, `MessageReplies::pointer`, the dialog framing,
+the part selector); the others:
+
+| Plan word (rows) | Original | Main item | Reach |
+|---|---|---|---|
+| the rider's point (C2) | `func_800EEB9C`, `func_800EF04C` | `bt_core::math::vec3::{set_xz_direction, add_assign}` | direct |
+| the sparkles' trail (C7) | `func_800D7520`, `func_800C7B7C`, `func_800C7A68` | `subsystems::paths::registry::path(registry, PathId) -> Option<&SplinePath>`; `bt_core::math::spline_path::{parameter_after_distance, position}` | `registry::path` over `PathState::paths().registry` (`PathState` as a supertrait of `RaceServices`); the spline functions direct |
+| the spring's pose (C11) | `func_801040D0`, `func_800DF41C`, `func_800D93A0`, `func_800DFF2C` | `bt_render::model::bone_pose::BonePose::{identity, set_rotation}`; `bt_core::math::quaternion::from_euler_degrees_yxz`; `ModelRenderWorld::set_bone_matrix_variant(pose)` | the pose and quaternion direct; services `set_bone_matrix_variant` (the landed name) |
+| cutscene 0x55 runs (F17) | `_glcutDll_entrypoint_19` | `cutscene::director::cutscene_runs(world, cutscene) -> bool` (`DirectorBounds`) | services |
+| `capod_14` (F18, K5) | `_capod_entrypoint_14` | `subsystems::camera::pod::main_release_pod(world, keep_view: bool) -> i32` | services (that signature); the argument per K5 |
+| messages (F18) | – | `Message::{POD_NODE_REACHED, DIALOG_STEP, DIALOG_ENDED, DIALOG_AIM_YOURSELF (0x52; the plan's DIALOG_CAMERA), SHOT_END, PRE_DRAW, RELEASE_HELD (0x0D; P1-03's DIALOG_CUE, Q-PC8-2)}` | direct |
+| dialog numbers (N2) | – | `subsystems::dialog::DialogId` constants (D-W5-84) | direct |
 
 ## 3. State (ids T…)
 
@@ -123,9 +154,9 @@ partner's camera, unlink, **delete without the level check**.
 
 **F18:** `POD_NODE_REACHED` (0x0E, P1-03) → 3; `DIALOG_STEP`: `WON` → collectible (0x4A, 1),
 `WON_REMATCH` → (0x16, 4), at the partner's reward point → 1;
-`canary_mary::messages::DIALOG_CUE` (0x0D, U2's module constant, P1-03): cue 1 node shot **0x17**, cue 4 **0x19** → 1;
-`DIALOG_ENDED` as U2 (`INTRO` ends like U2's intro) → 1; `DIALOG_CAMERA`
-→ 1; **`SHOT_END`: argument 0x1F in `HIDDEN`: `capod_14` [D: called
+`Message::RELEASE_HELD` (0x0D, main's catalogue, as U2 F15; was U2's module constant `DIALOG_CUE`, P1-03; plan check 5c-8, Q-PC8-2): cue 1 node shot **0x17**, cue 4 **0x19** → 1;
+`DIALOG_ENDED` as U2 (`INTRO` ends like U2's intro) → 1; `DIALOG_AIM_YOURSELF`
+(0x52, main's catalogue; was `DIALOG_CAMERA`) → 1; **`SHOT_END`: argument 0x1F in `HIDDEN`: `capod_14` (`pod::main_release_pod(keep_view)`) [D: called
 without its argument], C16(`WALK_TO_START`) → 4; else → 3**; `PRE_DRAW`:
 standard pre-draw, part selector 3 := 0 → 1; else 0.
 
@@ -147,7 +178,7 @@ standard pre-draw, part selector 3 := 0 → 1; else 0.
 | Id | Item | Name |
 |---|---|---|
 | N1 | module | `canary_mary_race::cloud_cuckooland` (mapping) |
-| N2 | `dialogs` | `INTRO` 0x1426, `CHALLENGE` 0x1427, `CHALLENGE_REMATCH` 0x1436, `LOST` 0x1428, `LOST_REMATCH` 0x142C, `LEFT_BEHIND` 0x1429, `LEFT_BEHIND_REMATCH` 0x142D, `WON` 0x142A, `WON_REMATCH` 0x142E, `REMATCH_OFFER` 0x142B, `FAREWELL` 0x142F; `COUNTDOWN` is U2's |
+| N2 | `dialogs` (`DialogId` constants, D-W5-84) | `INTRO` 0x1426, `CHALLENGE` 0x1427, `CHALLENGE_REMATCH` 0x1436, `LOST` 0x1428, `LOST_REMATCH` 0x142C, `LEFT_BEHIND` 0x1429, `LEFT_BEHIND_REMATCH` 0x142D, `WON` 0x142A, `WON_REMATCH` 0x142E, `REMATCH_OFFER` 0x142B, `FAREWELL` 0x142F; `COUNTDOWN` is U2's |
 | N3 | kinds | `mouse`, `cloud_mary` |
 
 ## 9. For the specification and the adapter
@@ -172,7 +203,8 @@ standard pre-draw, part selector 3 := 0 → 1; else 0.
 
 ## 11. Open questions
 
-All in `canary_mary_race.md` §11 (Q-5c8-1, Q-5c8-3, Q-5c8-5 concern this
+All in `canary_mary_race.md` §11 (Q-5c8-1, Q-5c8-3, Q-5c8-5 and the plan
+check's Q-PC8-1 to -3, answered provisionally by D-W5-97, concern this
 unit).
 
 ## 12. Checks
