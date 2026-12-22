@@ -6059,10 +6059,10 @@ summary = "A switch in Witchyworld's Crazy Castle (generic chswitch with flag 0x
 confidence = "medium"
 evidence = "_chswitch_entrypoint_7/9/10 (overlays/ch/swit.c), FLAG_0A2, marker lookup _subaddiemarker_entrypoint_1(0x4E8), spawn func_80108528(0x210), _chappearfx_entrypoint_1, _capod_entrypoint_13. Actor 0x210 is also spawned by bouncycastle.c."
 merge_with = ["overlays/ch/bouncycastle.c"]
-rust_notes = "Generic switch + 'on pressed: spawn X at marker' data; no own state machine."
+rust_notes = "`bt_game_content::interactables::shock_pad_switch`: 3 of 3. Oracle specs shock_pad_switch_castle.toml (adapter content_interactables_switch_sets); the getters and the kind registrations are checked by content_kind_registration and the registration entries, the branches the oracle world cannot run (spawns, searches, corridor edges) by unit tests (switch_sets_tests.rs)."
 asm_only = []
 open_questions = "Map is inferred from the name (MAP_E1/E2 Crazy Castle); not checked in code."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -7377,10 +7377,10 @@ summary = "Three switch actors built on the generic switch: two drawbridge switc
 confidence = "medium"
 evidence = "_chswitch_entrypoint_7/8/9/10 (overlays/ch/swit.c). func_80101180(0x49F, 0x68..0x6B, 0) broadcasts to actor kind 0x49F; func_80101180(0x395,7,0). Flags 0xA20, 0xA21 (unnamed) and 0x58E = FLAG_58E_PHYSICAL_CK_LaserGridDeactivated (gameflags.h). Three ActorInfo getters (entrypoints 0-2)."
 merge_with = []
-rust_notes = "Three rows of switch configuration {flag, mask, target_kind, msg_on, msg_off}; no own logic beyond forwarding to the generic switch."
+rust_notes = "`bt_game_content::interactables::drawbridge_switches`: 11 of 11. Oracle specs drawbridge_switches.toml (adapter content_interactables_switch_sets) (adapter content_interactables_switch_sets); the getters and the kind registrations are checked by content_kind_registration and the registration entries, the branches the oracle world cannot run (spawns, searches, corridor edges) by unit tests (switch_sets_tests.rs)."
 asm_only = []
 open_questions = "The world is inferred only from flag 0x58E (Cauldron Keep laser grid); flags 0xA20/0xA21 and actor kinds 0x49F/0x395 are not named. If the drawbridge belongs to another world, only the 'world' field changes."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8040,11 +8040,11 @@ summary = "Grunty Industries wall crusher: two linked wall halves slam together 
 confidence = "high"
 evidence = "FLAG_329_PHYSICAL_GI_WallCrusherTurnedOff (gameflags.h) read via func_800DA298(0x329) and set through _chswitch_entrypoint_7(this, 0x329). Partner wall found via _subaddiefind_entrypoint_1(…,0x3BA,…) and stored in unk3C. Shake func_800E1610/func_800E148C (1EBAA10), rumble func_80018820, player hurt/eject func_800F7B9C(player,0x5C)/func_800F7F98, player box collision func_800F4D18; cutscene camera _capod_entrypoint_13 with 0x1E/0x22. Mr Tannoy dialog 0x1340."
 merge_with = []
-rust_notes = "The two halves become one Crusher entity with two bodies (no partner lookup by actor id). The hard-coded corridor box is map data. Switch: data-only config of the generic switch (flag id) plus a dialog hook."
+rust_notes = "`bt_game_content::interactables::wall_crusher` and `wall_crusher::switch`: 14 of 14. Oracle specs wall_crusher.toml, wall_crusher_switch.toml (adapter content_interactables_switch_sets); the getters and the kind registrations are checked by content_kind_registration and the registration entries, the branches the oracle world cannot run (spawns, searches, corridor edges) by unit tests (switch_sets_tests.rs)."
 asm_only = []
 open_questions = "The map id of the corridor is not checked in code (GI by directory and flag name)."
 asm_review_note = "func_808008F0 is not the squash check (that is func_80800800). It clamps the caught player's Z between the two closing wall halves. All functions are now known."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8155,10 +8155,10 @@ summary = "GI flight-pad unlock: a floor switch (flag 0x16B) that plays cutscene
 confidence = "medium"
 evidence = "_chswitch_entrypoint_7(FLAG_16B_UNK)/9/10; _glcutDll_entrypoint_6(0x100, 0x42) on message 7 (0x100 = MAP_100_GI_OUTSIDE); _glcutDll_entrypoint_19(0x42); func_801084B0(0x234) + _chappearfx_entrypoint_1; _capod_entrypoint_13 cutscene camera pod; finds 0x42F via su/baddie/find. Two ActorInfos."
 merge_with = []
-rust_notes = "Switch = generic Switch component configured with a flag; flight pad = visibility rule (flag || cutscene). Both are data-driven once ch/swit is ported."
+rust_notes = "`bt_game_content::interactables::flight_pad_switch`: 7 of 7. Oracle specs flight_pad_switch.toml (adapter content_interactables_switch_sets); the getters and the kind registrations are checked by content_kind_registration and the registration entries, the branches the oracle world cannot run (spawns, searches, corridor edges) by unit tests (switch_sets_tests.rs)."
 asm_only = []
 open_questions = "Actor 0x234 is assumed to be the flight pad (name of the TU); not checked against the actor table."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8256,10 +8256,10 @@ summary = "Three GI actors: a breakable grille (indexed via gc/cubesearch, flag 
 confidence = "medium"
 evidence = "_gccubesearch_entrypoint_10(1000, …) index; func_800DA544(0x1C0+idx) (FLAG_1C0_UNK block); _chskeletonexplode_entrypoint_7 + particles on 0x40; _chswitch_entrypoint_7(FLAG_1D9_UNK)/9/10; func_80101180(0x3FA, 7); _chdoormake_entrypoint_0(-90 deg, flag 0x1D9). Three ActorInfos."
 merge_with = []
-rust_notes = "Breakable = generic Breakable component (flag per instance); door/switch = configured shared components."
+rust_notes = "`bt_game_content::interactables::link_grills`: 8 of 8. Oracle specs link_grills.toml, link_grills_switch.toml, link_grills_grate.toml (adapter content_interactables_switch_sets); the getters and the kind registrations are checked by content_kind_registration and the registration entries, the branches the oracle world cannot run (spawns, searches, corridor edges) by unit tests (switch_sets_tests.rs)."
 asm_only = []
 open_questions = "What 'link' refers to is unclear; map not checked."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -13497,10 +13497,10 @@ summary = "A perspex (glass) box that shatters when it receives message 7: it sp
 confidence = "medium"
 evidence = "func_80800000: message 7 -> func_800BABB8 (core2/1E93440 particle emitter) with D_80800090, _subaddieaudioquick_entrypoint_2, func_800FC6B0(0x18) (core2/1ED4E30 music), func_800FFAB0 (despawn). Sender: perspexboxswit.c func_80800000 calls func_80101180(0x4C0,7,0). No map id or flag in the TU."
 merge_with = ["overlays/ch/perspexboxswit.c"]
-rust_notes = "Trivial actor kind; shares one module with its switch. The broadcast 'message 7 to all actors of kind 0x4C0' should become a typed event (BreakPerspexBoxes) or a direct link between switch and box."
+rust_notes = "`bt_game_content::interactables::perspex_box`: 2 of 2. Oracle specs perspex_box.toml (adapter content_interactables_switch_sets); the getters and the kind registrations are checked by content_kind_registration and the registration entries, the branches the oracle world cannot run (spawns, searches, corridor edges) by unit tests (switch_sets_tests.rs)."
 asm_only = []
 open_questions = "World unknown: no map ids; the switch flag 0x43A is unnamed (FLAG_43A_UNK). What the box contains is not visible."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -13520,10 +13520,10 @@ summary = "The switch that opens the perspex boxes: a generic chswitch (flag 0x4
 confidence = "medium"
 evidence = "func_80800080: _chswitch_entrypoint_7(this,0x43A), _chswitch_entrypoint_8(this,0x201) - 0x201 = ALLOW_BK|ALLOW_BANJO (bits 0 and 9 per include/core2/1ECE0B0.h), _chswitch_entrypoint_9, func_80104E78 (core2/1EDDC40 floor tint). func_80800000: message 7 -> func_80101180(0x4C0,7,0) (core2/1EDA900 broadcast) and _capod_entrypoint_13(..,0xE,0x10)."
 merge_with = ["overlays/ch/perspexbox.c"]
-rust_notes = "A configuration of the generic switch (ch/swit.c): in Rust a Switch { flag, allowed_forms, on_press } value rather than its own actor kind."
+rust_notes = "`bt_game_content::interactables::perspex_box`: 3 of 3. Oracle specs perspex_box_switch.toml (adapter content_interactables_switch_sets); the getters and the kind registrations are checked by content_kind_registration and the registration entries, the branches the oracle world cannot run (spawns, searches, corridor edges) by unit tests (switch_sets_tests.rs)."
 asm_only = []
 open_questions = "World unknown (flag 0x43A unnamed, no map check)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -16157,10 +16157,10 @@ summary = "A Witchyworld switch that, when pressed, plays a camera pod and spawn
 confidence = "medium"
 evidence = "diff against overlays/ch/castleshockpadswit.c: only _chswitch_entrypoint_7 flag (0x365 vs 0xA2) and _capod_entrypoint_13 id (0x8B vs 6) differ. Marker 0x4E8, spawn func_80108528(0x210), _chappearfx_entrypoint_1, _subaddiefade_entrypoint_2."
 merge_with = ["overlays/ch/castleshockpadswit.c"]
-rust_notes = "One ShockPadSwitch type with {flag, pod_id} data; both overlays become two constants."
+rust_notes = "`bt_game_content::interactables::shock_pad_switch`: 3 of 3. Oracle specs shock_pad_switch_witchyworld.toml (adapter content_interactables_switch_sets); the getters and the kind registrations are checked by content_kind_registration and the registration entries, the branches the oracle world cannot run (spawns, searches, corridor edges) by unit tests (switch_sets_tests.rs)."
 asm_only = []
 open_questions = "World from the TU name only; flag 0x365 location in WW not identified."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

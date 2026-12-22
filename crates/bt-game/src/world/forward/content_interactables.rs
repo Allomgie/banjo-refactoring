@@ -1605,6 +1605,36 @@ mod fire_torch_services {
     }
 }
 
+mod flight_pad_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::interactables::flight_pad_switch::*;
+    use bt_game_content::interactables::switch::SwitchServices;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::subsystems::effects::appear_fx::AppearFlags;
+    use bt_game_core::subsystems::effects::appear_fx::AppearKind;
+    use bt_game_core::world::manager::MapId;
+    impl bt_game_content::interactables::flight_pad_switch::FlightPadServices for crate::world::World {
+        fn start_cutscene(&mut self, cutscene_map: MapId, cutscene: i32) {
+            not_ported!("_glcutDll_entrypoint_6", "content_interactables")
+        }
+        fn cutscene_runs(&mut self, cutscene: i32) -> bool {
+            not_ported!("_glcutDll_entrypoint_19", "content_interactables")
+        }
+        fn defer_message(&mut self, actor: ActorIndex, argument: u32) {
+            not_ported!("func 80108B04", "content_interactables")
+        }
+        fn appear_effect(
+            &mut self,
+            target: ActorIndex,
+            flags: AppearFlags,
+            kind: AppearKind,
+            size_scale: f32,
+        ) {
+            not_ported!("_chappearfx_entrypoint_1", "content_interactables")
+        }
+    }
+}
+
 mod footwear_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
@@ -1730,6 +1760,38 @@ mod round_doors_services {
     {
         fn unlock_frontend_entry(&mut self, entry: i32) {
             not_ported!("_gcfrontend_entrypoint_9", "content_interactables")
+        }
+    }
+}
+
+mod link_grills_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::link_grills::*;
+    use bt_game_content::interactables::switch::SwitchServices;
+    use bt_game_content::state::ContentWorld;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::actors::framework::world::SoundScriptRef;
+    impl bt_game_content::interactables::link_grills::LinkGrillsServices for crate::world::World {
+        fn count_props_with_id_below(&mut self, id: i32, limit: u32) -> i32 {
+            not_ported!("_gccubesearch_entrypoint_10", "content_interactables")
+        }
+        fn explode_skeleton_at(&mut self, actor: ActorIndex, position: &Vec3) {
+            not_ported!("_chskeletonexplode_entrypoint_7", "content_interactables")
+        }
+        fn play_one_shot(&mut self, actor: ActorIndex, position: &Vec3, sound: SoundScriptRef) {
+            not_ported!("_subaddieaudioquick_entrypoint_2", "content_interactables")
+        }
+        fn create_from_script(
+            &mut self,
+            position: &Vec3,
+            point: Option<&Vec3>,
+            scale: f32,
+            count: i32,
+            script: ParticleScriptRef,
+        ) {
+            not_ported!("func 800BBCB8", "content_interactables")
         }
     }
 }
@@ -2157,6 +2219,77 @@ mod onion_platform_services {
         }
         fn standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
             not_ported!("func 80101870", "content_interactables")
+        }
+    }
+}
+
+mod perspex_box_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::perspex_box::*;
+    use bt_game_content::state::ContentWorld;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::actors::framework::world::SoundScriptRef;
+    use bt_render::particles::manager::EmitterId;
+    impl bt_game_content::interactables::perspex_box::PerspexBoxServices for crate::world::World {
+        fn run_particle_script(
+            &mut self,
+            emitter: EmitterId,
+            position: Option<&Vec3>,
+            point: Option<&Vec3>,
+            scale: f32,
+            script: ParticleScriptRef,
+        ) -> EmitterId {
+            not_ported!("func 800BABB8", "content_interactables")
+        }
+        fn play_one_shot(&mut self, actor: ActorIndex, position: &Vec3, sound: SoundScriptRef) {
+            not_ported!("_subaddieaudioquick_entrypoint_2", "content_interactables")
+        }
+        fn start_track_if_free(&mut self, track: i32) {
+            not_ported!("func 800FC6B0", "content_interactables")
+        }
+    }
+}
+
+mod perspex_box_switch_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::interactables::perspex_box::*;
+    use bt_game_content::interactables::switch::SwitchServices;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    impl bt_game_content::interactables::perspex_box::PerspexBoxSwitchServices for crate::world::World {
+        fn probe_floor(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80104E78", "content_interactables")
+        }
+    }
+}
+
+mod shock_pad_switch_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::interactables::shock_pad_switch::*;
+    use bt_game_content::interactables::switch::SwitchServices;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::marker::FoundProp;
+    use bt_game_core::subsystems::effects::appear_fx::AppearFlags;
+    use bt_game_core::subsystems::effects::appear_fx::AppearKind;
+    impl bt_game_content::interactables::shock_pad_switch::ShockPadSwitchServices
+        for crate::world::World
+    {
+        fn props_of_id_and_selector(&mut self, id: i32, selector: i32) -> Vec<FoundProp> {
+            not_ported!("_subaddiemarker_entrypoint_1", "content_interactables")
+        }
+        fn defer_message(&mut self, actor: ActorIndex, argument: u32) {
+            not_ported!("func 80108B04", "content_interactables")
+        }
+        fn appear_effect(
+            &mut self,
+            target: ActorIndex,
+            flags: AppearFlags,
+            kind: AppearKind,
+            size_scale: f32,
+        ) {
+            not_ported!("_chappearfx_entrypoint_1", "content_interactables")
         }
     }
 }
@@ -2822,6 +2955,100 @@ mod tnt_services {
             scale: &Vec3,
         ) {
             not_ported!("func 800E2AA4", "content_interactables")
+        }
+    }
+}
+
+mod wall_crusher_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::switch::SwitchServices;
+    use bt_game_content::interactables::wall_crusher::*;
+    use bt_game_content::state::ContentWorld;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::audio::SoundDesc;
+    use bt_game_core::actors::player::InterruptId;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::subsystems::camera::shakes::ShakeAxis;
+    use bt_game_core::subsystems::camera::shakes::ShakeRef;
+    use bt_render::gfx::display_list::DisplayList;
+    impl bt_game_content::interactables::wall_crusher::WallCrusherServices for crate::world::World {
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_interactables")
+        }
+        fn scaled_model_bounds(&mut self, actor: ActorIndex) -> Option<(Vec3, Vec3)> {
+            not_ported!("func 80104004", "content_interactables")
+        }
+        fn is_noticeable(&mut self, player: PlayerSlot) -> bool {
+            not_ported!("func 800F6478", "content_interactables")
+        }
+        fn player_position(&mut self, player: PlayerSlot) -> Vec3 {
+            not_ported!("func 800F5A00", "content_interactables")
+        }
+        fn health(&mut self, player: PlayerSlot) -> i32 {
+            not_ported!("func 800F5578", "content_interactables")
+        }
+        fn push_out_of_box(&mut self, player: PlayerSlot, min: &Vec3, max: &Vec3) {
+            not_ported!("func 800F4D18", "content_interactables")
+        }
+        fn fetch_data_block(&mut self, actor: ActorIndex, slot: usize) {
+            not_ported!("func 80100094", "content_interactables")
+        }
+        fn move_player_to(&mut self, player: PlayerSlot, target: &Vec3) {
+            not_ported!("func 800F8418", "content_interactables")
+        }
+        fn send_interrupt(&mut self, player: PlayerSlot, interrupt: InterruptId) {
+            not_ported!("func 800F7B9C", "content_interactables")
+        }
+        fn start_shake_at(
+            &mut self,
+            axis: ShakeAxis,
+            amplitude: f32,
+            decay: f32,
+            position: &Vec3,
+        ) -> ShakeRef {
+            not_ported!("func 800E1610", "content_interactables")
+        }
+        fn set_shake_range(&mut self, shake: ShakeRef, near: f32, far: f32) {
+            not_ported!("func 800E148C", "content_interactables")
+        }
+        fn player_or_camera_position_in_play(&mut self) -> Vec3 {
+            not_ported!("func 8010D640", "content_interactables")
+        }
+        fn start_rumble(&mut self, channel: usize, intensity: f32, duration: f32) {
+            not_ported!("func 80018820", "content_interactables")
+        }
+        fn play_one_shot(&mut self, actor: ActorIndex, position: Option<&Vec3>, sound: SoundDesc) {
+            not_ported!("_subaddieaudioquick_entrypoint_2", "content_interactables")
+        }
+        fn view_position(&mut self) -> Vec3 {
+            not_ported!("func 800E3980", "content_interactables")
+        }
+        fn standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_interactables")
+        }
+    }
+}
+
+mod wall_crusher_switch_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::switch::SwitchServices;
+    use bt_game_content::interactables::wall_crusher::switch::*;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    impl bt_game_content::interactables::wall_crusher::switch::WallCrusherSwitchServices
+        for crate::world::World
+    {
+        fn start_dialog(
+            &mut self,
+            owner: Option<MarkerId>,
+            dialog: u32,
+            options: u32,
+            camera_target: &Vec3,
+            argument: i16,
+        ) -> u32 {
+            not_ported!("_subaddiedialog_entrypoint_11", "content_interactables")
         }
     }
 }

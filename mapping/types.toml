@@ -38202,3 +38202,63 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The data block 1 of the battery (func_80100094(actor, 1), 12 bytes): the route's steering result (the obstacle's position, the block bits and the obstacle)."
+
+[[type]]
+name = "PerspexBoxData"
+module = "bt_game::interactables::perspex_box"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the perspex box and its switch (overlays/ch/perspexbox.c, perspexboxswit.c): the glass particle script D_80800090_chperspexbox and the smashing sound D_80800124_chperspexbox."
+
+[[type]]
+name = "LinkGrillsData"
+module = "bt_game::interactables::link_grills"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the Grunty Industries grille (overlays/ch/factory/linkgrill.c): the burst particle script D_80800200_chfactorylinkgrill and the breaking sound D_80800244_chfactorylinkgrill."
+
+[[type]]
+name = "WallCrusherData"
+module = "bt_game::interactables::wall_crusher"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the wall crusher (overlays/ch/factory/crusher.c): the sound of the walls meeting, D_80800AE0_chfactorycrusher."
+
+[[type]]
+name = "CrusherWalls"
+module = "bt_game::interactables::wall_crusher"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of a wall crusher half (actor local words 0 to 2, 4 to 7; word 3 unused): where the half is when the walls are open and closed, and the blend between the two."
+
+[[type]]
+name = "CrusherBox"
+module = "bt_game::interactables::wall_crusher"
+kind = "struct"
+size = 0x1C
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The data block 0 of a wall crusher half (overlays/ch/factory/crusher.c): the box of its model as offsets from its position, and whether the walls crushed the player (byte 0x18)."
+
+[[type]]
+name = "ShockPadSwitch"
+module = "bt_game::interactables::shock_pad_switch"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of the shock pad switches (overlays/ch/castleshockpadswit.c, witchy/shockpadswitch.c): the pad's position and yaw (words 0 to 3) and the switch library's part (words 4 to 7)."

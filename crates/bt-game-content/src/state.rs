@@ -30,6 +30,7 @@ use crate::interactables::footwear::FootwearData;
 use crate::interactables::heggy_split_up_cover::SplitUpCoverData;
 use crate::interactables::jade_snake_grove_gate::JadeSnakeGroveGateData;
 use crate::interactables::kickball_stadium_doors::KickballDoorsData;
+use crate::interactables::link_grills::LinkGrillsData;
 use crate::interactables::mumbo_pad::MumboPadData;
 use crate::interactables::mumbo_pad::spells::enlarge_platform::SwampPlatformData;
 use crate::interactables::mumbo_pad::spells::life_force::LifeForceData;
@@ -37,6 +38,7 @@ use crate::interactables::mumbo_pad::spells::oxygenate::SunlightData;
 use crate::interactables::mumbo_pad::statue::PadStatueData;
 use crate::interactables::mumbo_skull::decor::SkullDecorData;
 use crate::interactables::mumbo_skull::fake_wall::FakeWallData;
+use crate::interactables::perspex_box::PerspexBoxData;
 use crate::interactables::poster::PosterData;
 use crate::interactables::roof_breakables::RoofBreakablesData;
 use crate::interactables::spiral_mountain_egg_grate::EggGrateData;
@@ -46,6 +48,7 @@ use crate::interactables::targitzan_temple::TempleDoorsContent;
 use crate::interactables::tnt::detonator::DetonatorData;
 use crate::interactables::tnt::targets::TntTargetsData;
 use crate::interactables::ufo_exterior_door::UfoExteriorDoorData;
+use crate::interactables::wall_crusher::WallCrusherData;
 
 /// Everything the overlays of the content keep outside actors.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -158,6 +161,12 @@ pub struct Interactables {
     pub area51_gate: Area51GateData,
     /// The batteries' ROM content.
     pub battery: crate::interactables::battery::BatteryData,
+    /// The perspex box's ROM content.
+    pub perspex_box: PerspexBoxData,
+    /// The link grills' ROM content.
+    pub link_grills: LinkGrillsData,
+    /// The wall crusher's ROM content.
+    pub wall_crusher: WallCrusherData,
 }
 
 /// The state of `actors::enemies`.

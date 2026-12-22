@@ -25,20 +25,25 @@ pub mod deflector;
 pub mod dino_switches;
 pub mod dirt_pile;
 pub mod door;
+pub mod drawbridge_switches;
 pub mod electric_fence;
 pub mod exploding_chain_links;
 pub mod fire_torch;
+pub mod flight_pad_switch;
 pub mod footwear;
 pub mod heggy_split_up_cover;
 pub mod jade_snake_grove_gate;
 pub mod kickball_stadium_doors;
+pub mod link_grills;
 pub mod loggo_breakable;
 pub mod move_pads;
 pub mod mumbo_pad;
 pub mod mumbo_skull;
 pub mod onion_platform;
+pub mod perspex_box;
 pub mod poster;
 pub mod roof_breakables;
+pub mod shock_pad_switch;
 pub mod signpost;
 pub mod slab_door;
 pub mod spiral_mountain_egg_grate;
@@ -52,6 +57,7 @@ pub mod targitzan_temple;
 pub mod tnt;
 pub mod tnt_demolition;
 pub mod ufo_exterior_door;
+pub mod wall_crusher;
 pub mod warp_pad;
 pub mod warp_silo;
 pub mod wasp_statue;
@@ -85,16 +91,23 @@ use crash_mat::{CrashMatServices, crash_mat_kinds};
 use crates::{CratesServices, crates_kinds};
 use deflector::{DeflectorServices, deflector_kinds};
 use dino_switches::{DinoSwitchesWorld, dino_switches_kinds};
+use drawbridge_switches::drawbridge_switches_kinds;
 use electric_fence::{ElectricFenceServices, electric_fence_kinds};
 use fire_torch::{FireTorchBounds, fire_torch_kinds};
+use flight_pad_switch::{FlightPadWorld, flight_pad_kinds};
 use footwear::{FootwearServices, footwear_kinds};
+use link_grills::{LinkGrillsWorld, link_grills_kinds};
 use move_pads::{MovePadsBounds, move_pads_kinds};
 use mumbo_pad::{MumboPadFamilyWorld, mumbo_pad_kinds};
 use onion_platform::{OnionPlatformBounds, onion_platform_kinds};
+use perspex_box::{PerspexBoxWorld, perspex_box_kinds};
+use shock_pad_switch::{ShockPadSwitchWorld, shock_pad_switch_kinds};
 use signpost::{SignpostServices, signpost_kinds};
 use split_up_pads::{SplitUpPadsBounds, split_up_pads_kinds};
 use superstash::{SuperstashBounds, superstash_kinds};
 use swappy::{SwappyBounds, swappy_kinds};
+use wall_crusher::switch::WallCrusherSwitchWorld;
+use wall_crusher::{WallCrusherWorld, wall_crusher_kinds};
 
 use crate::actor_ids::{SLAB_DOOR, SLAB_SWITCH};
 use jade_snake_grove_gate::{JadeSnakeGroveGateServices, jade_snake_grove_gate_kinds};
@@ -143,6 +156,12 @@ pub trait InteractablesWorld:
     + WarpPadBounds
     + WarpSiloBounds
     + WaspStatueWorld
+    + FlightPadWorld
+    + LinkGrillsWorld
+    + PerspexBoxWorld
+    + ShockPadSwitchWorld
+    + WallCrusherSwitchWorld
+    + WallCrusherWorld
 {
 }
 
@@ -178,7 +197,13 @@ impl<
         + SwappyBounds
         + WarpPadBounds
         + WarpSiloBounds
-        + WaspStatueWorld,
+        + WaspStatueWorld
+        + FlightPadWorld
+        + LinkGrillsWorld
+        + PerspexBoxWorld
+        + ShockPadSwitchWorld
+        + WallCrusherSwitchWorld
+        + WallCrusherWorld,
 > InteractablesWorld for W
 {
 }
@@ -229,5 +254,11 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(electric_fence_kinds::<W>());
     kinds.extend(area51_gate_kinds::<W>());
     kinds.extend(battery_kinds::<W>());
+    kinds.extend(drawbridge_switches_kinds::<W>());
+    kinds.extend(perspex_box_kinds::<W>());
+    kinds.extend(shock_pad_switch_kinds::<W>());
+    kinds.extend(flight_pad_kinds::<W>());
+    kinds.extend(link_grills_kinds::<W>());
+    kinds.extend(wall_crusher_kinds::<W>());
     kinds
 }
