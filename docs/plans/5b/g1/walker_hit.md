@@ -1,8 +1,10 @@
-# Plan: `actors::enemies::ai::walker::{hit, input_control}` and the health core of `ai::common` (from `su/coaster/hit.c`, `su/coaster/player.c`; decomp `dd255b2`)
+# Plan: `actors::enemies::ai::walker::{hit, input_control}` and the health core of `ai::walker::common` (from `su/coaster/hit.c`, `su/coaster/player.c`; decomp `dd255b2`)
 
 > **Erratum (2026-12-19, wave-6 answers):** Bottles' revenge (6-3) is the only sender of messages 1, 2 and 0x97, so they are global `Message` constants (P1-01, Q-63-1, Q-63-3): `WOKEN` → `Message::POSSESSED` (1); `LEFT_BEHIND` → `Message::RELEASED` (2) (the message constants only; a state-change reason `WOKEN` stays). The provisional module constants are not declared; the first porter who needs one adds it to 4a's `impl Message` under the global name.
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-1 (2026-12-22):** the callees, messages, flag accessors and module paths are aligned with main (`main` at `3c78a01`); the record of every change, the items main lacks (M1–M7) and the open questions is `claude-workspace/wave5/coord/plancheck/PC_5b-1.md`. By the standing placement rule (author, 2026-12-19: shared code goes below a mapped kind, never into an unmapped module) `ai::common` is `ai::walker::common` and `enemies::burrowing` is `enemies::hillbilly::burrowing`; The author's provisional answers of 2026-12-22 (D-W5-55 to D-W5-61) are applied: one file per kind as the mapping has them, `HandlersRef` places 9 to 13, `impl KindState for Motion` and `BehaviourFlags::burning` in the core.
 
 Read `walker.md` §0 first (the pattern, the flag views, the demand, the
 group's questions) and its §4 and §8 (the part, the states, the reasons).
@@ -27,7 +29,7 @@ the damage filter is a pure function. `input_control::update` is a
 
 Unless a row says otherwise: no stop, no wrap, no draw. `walker::Cn`
 are rows of `walker.md`. A handler gets the walker's marker and the
-other marker; the actor is `Actors::of_marker`. "Player's marker": the
+other marker; the actor is `HitWorld::actor_of_marker`. "Player's marker": the
 marker's kind is 0; its slot is the marker's `actor_slot` field (4a
 group 3).
 
@@ -39,11 +41,11 @@ group 3).
 | C4 | `func_808001C8_sucoasterhit`; slot 2, C6 | `suspended` | `request_state(DIE, BEATEN)` | – | – |
 | C5 | `func_80800208_sucoasterhit`; C6 | – | `max_i32(1, damage)` only for counter 0 with a damage other than 0 or a player's marker | – | pure: (kind, damage, counter) → (treatment, damage). `STUNNING_KIND`: `STUN` and twice the damage (**wrap:** `wrapping_mul`). Counter 0, damage 0, not a player: damage 0. [D] the original's third parameter (the knock back) is not read |
 | C6 | `func_80800294_sucoasterhit` [asm_review]; slot 3 | health, state, `Motion`, yaw, target yaw; part: `stomp_cancelled`; the marker's `contact_shape` | §6.1 | **Wrap:** the health counter is stored as a byte after `max_i32(0, …)` (a negative damage raises it past 255). **Draw:** one in the knock back (C11). No stop: the division is behind the test for damage 0 | counters 0, 1, 2 with health 0, 1, 100; damage 0, 1, 2, 100, -1; the three kinds of attacker; reward 0 and not; §9 |
-| C7 | `func_80800870_sucoasterhit`; C8 | row: the cue; `loop_sound` | nothing for a cue without a sound. On: without a source `run_script(none, position, dizzy_sound)` gives it, then one `next_float_in(-0.05, 0.05)`, `set_sound`, `set_volume`, `set_pitch` (the draw plus the row's pitch, in this order); with a source: `run_script(source, position, none)`, `play`. Off: `finish` and the source is cleared | **Draw:** one when the source is made | a `run_script` that hands out no source: nothing more this frame |
+| C7 | `func_80800870_sucoasterhit`; C8 | row: the cue; `loop_sound` | nothing for a cue without a sound. On: without a source `run_sound_script(None, Some(position), Some(dizzy_sound))` (`SoundWorld`) gives it, then one `next_float_in(-0.05, 0.05)`, `set_sound`, `set_volume`, `set_pitch` (the draw plus the row's pitch, in this order); with a source: `run_sound_script(Some(source), Some(position), None)`, `play`. Off: `finish` and the source is cleared | **Draw:** one when the source is made | a `run_script` that hands out no source: nothing more this frame |
 | C8 | `sucoasterhit_entrypoint_1`; `walker::C4` (STUNNED), C13 | `stun_renewed` (read, then cleared), timer, position | renewed: the timer starts again. C7 (`Dizzy`, on while renewed or the timer is above 0). Over: `freeze_animation(false)`, `request_state(STROLL, RECOVERED)`, `true`. Else: x and z each moved by the stun's jitter with the sign from `FrameCounter::masked(1)` (read twice; opposite signs), `walker::C26`, C9, `false` | – | timer at 0 and just above |
 | C9 | `func_80800AEC_sucoasterhit`; C8 | part: `stun_cursor` (in and out) | `surface_points` (the slice's length is the original's fourth argument, `per_volume` its third; against group 1's C43); with points: `sphere_centre`, `move_slot_emitter(STUN_RING_SLOT)`, `run_script` once for the emitter and once per point (from the point towards the centre) | **Wrap:** the cursor into a byte. The kit's draws | count -1 (not drawn), 0, 5; result `count >= 0` |
 | C10 | `sucoasterhit_entrypoint_2`; `walker::C4` (ATTACK), C13 | row: `options.stomps()` | `start_shake_at` (4b-3, P2-163), `Rumble::request_constant` (direct, `EngineWorld::rumble_mut`), `joy::rumble`, `send_message(actor, STOMPED, 0)` | – | the option set and clear |
-| C11 | – (helper of C6) | yaw, target yaw | `is_egg`: `egg_previous_position`, `egg_last_move` (P2-161) of the egg's actor; a player's marker: `first_hit_sphere`, `velocity_of`, and below the speed bound `yaw_of`, `set_xz_direction`; else `prop_position_f32` and a zero velocity. `yaw_between_points`, `yaw_of_xz_vector` (the position's yaw when the velocity has none), one `next_float_in(-30, 30)`, `normalize_degrees`, `set_bounce_yaw`, `set_bounce_angle` (P2-09), `start_bounce(strength + 15, actor)`; the target yaw and then the yaw become the opposite heading | **Draw:** one | [D, asm] the decompilation passes the heading to both bounce setters; the mapping's note says the angle part is garbled: the porter reads the assembly of this block and reports |
+| C11 | – (helper of C6) | yaw, target yaw | `is_egg`: `eggs::common::previous_position`, `eggs::common::last_move` (P2-161) of the egg's actor; a player's marker: `first_hit_sphere`, `velocity_of`, and below the speed bound `yaw_of`, `set_xz_direction`; else `marker_position` (`HitWorld`) and a zero velocity. `yaw_between_points`, `yaw_of_xz_vector` (the position's yaw when the velocity has none), one `next_float_in(-30, 30)`, `normalize_degrees`, `set_bounce_yaw`, `set_bounce_angle` (P2-09), `start_bounce(row: strength + 15, actor)` (`HitWorld::start_bounce(row: usize, actor)`); the target yaw and then the yaw become the opposite heading | **Draw:** one | [D, asm] the decompilation passes the heading to both bounce setters; the mapping's note says the angle part is garbled: the porter reads the assembly of this block and reports |
 | C12 | `sucoasterplayer_entrypoint_0`; `walker::C3` | state; part: scale, target speed, `stomp_cancelled`; `lifecycle` | §6.2 | – | all 64 states; the speed comparisons of §9 |
 | C13 | `sucoasterplayer_entrypoint_1`; `walker::C25` (messages 1 and 2) | `player_driven`, state, territory group and volume, `collision_filter`; writes target yaw | AI: nothing in DIE or without a group or a volume; `refresh_territory_volume`: in IDLE one `chance(0.5)` and `request_state(IDLE or STROLL, WOKEN)`; else when `set_respawn_state(RELOCATING)` fails: `start_fade_out_and_delete`, `enter_state(LEAVE)`; then `AI_DRIVEN` set. Driven: `AI_DRIVEN` cleared; from NOTICE, TURN_BACK, ALERT, FLEE: `request_state(IDLE, DRIVEN)`; from WALK: STROLL. Both: the target yaw becomes the yaw | **Draw:** one, only on its path | [D] `refresh_territory_volume` is called without arguments in the C (the actor passes through) |
 | C14 | `sucoasterplayer_entrypoint_2`; C12 | `Motion`; part: target speed; yaw, target yaw | `delay_factor`, `approach`, `walker::play_footsteps`, `angle_difference_magnitude`, `turn_yaw(DRIVEN_TURN)`, and below the angle bound `move_actor(DRIVEN_STEPS)` | – | the bound on both sides; result always 1 (the adapter's) |
@@ -112,9 +114,9 @@ Declarations: `workers/p5/g5b1/src/ai/{hit,input_control,common}.rs`.
 | F16 | `common::hit_counts<W>(world, attacker: MarkerId, hit: HitMatch) -> bool` | an actor's hit counts; a player's when `can_attack(slot)` and `attack_counts(slot)` both hold (the second is asked only after the first; 4c names the two), or else when `hit_player_damage` (P2-116) is 0 | fixed (shared with the flyer) |
 | F17 | `common::lower_health<W>(world, actor, counter: i32, loss: i32)` | `health[counter] = max_i32(0, health − loss)` as a byte | fixed |
 | F18 | `common::settle_counters<W>(world, actor, counter: i32) -> Option<i32>` | `None` when counter 0 still holds. Else: a counter that still holds gives the one below; that counter, unless it is 2, is set to `REFILLED_COUNTER`; the reaction's counter is returned | fixed |
-| F19 | `common::show_hit<W>(world, actor, attacker: MarkerId, counter: i32)` | counter 2: `spawn_hit_sparks`, and `set_on_fire` for the fire egg's kind; counter 1: the sparks, and for the ice egg's kind `prop_position` and `freeze`; counter 0: nothing | fixed |
-| F20 | `common::drop_reward<W>(world, actor, marker: MarkerId, reward: i32)` | `main_player`, `yaw_of`, `begin_reward_spawn`, `markers::radius(marker)`, `DeferredCalls::push(spawn_bouncing's hook, [reward + 2, x, y + radius, z, yaw])` (the floats as their bits), `end_reward_spawn` | fixed |
-| F21 | `common::play_hit_sound<W>(world, actor, sound: SoundScriptRef)` | the channel pool's `play` (category 1, positional by territory bit 0, at the position) and `joy::rumble(actor, 1.0, 0.25)` | fixed |
+| F19 | `common::show_hit<W>(world, actor, attacker: MarkerId, counter: i32)` | counter 2: `spawn_hit_sparks`, and `set_on_fire` for the fire egg's kind; counter 1: the sparks, and for the ice egg's kind `marker_short_position` and `freeze_actor` (both `HitWorld`); counter 0: nothing | fixed |
+| F20 | `common::drop_reward<W>(world, actor, marker: MarkerId, reward: i32)` | `main_player`, `yaw_of`, `set_prop_filter`, `marker_radius(marker)`, `queue_reward_spawn(words: [u32; 5])` (`HitWorld`: the deferred push with the bouncing hook; the words [reward + 2, x, y + radius, z, yaw], the floats as their bits), `clear_prop_filter` | fixed |
+| F21 | `common::play_hit_sound<W>(world, actor, sound: SoundScriptRef)` | `HitWorld::play_in_channel(category 1, pan mode by territory bit 0, the position, sound)` and `joy::rumble(actor, 1.0, 0.25)` (`HitWorld::rumble`) | fixed |
 | F22 | `hit::knock_back<W>(world, actor, attacker: MarkerId, strength: i32)` (private) | C11 | (p) |
 | F23 | `hit::react<W, S>(world, marker, attacker, counter: i32)` (private) | C2, C3 or C4 by the counter; nothing for another | (p) |
 | F24 | `input_control::drive_idle`, `drive_stroll`, `drive_run`, `drive_attack`, `drive_alert`, `scaled_speed<W, S>(world: &W, actor, speed: i32) -> f32` | §6.2 | (p) |
@@ -177,7 +179,7 @@ sites.
 | the dizzy state | **stunned**; its ring of particles |
 | `sucoasterhit_entrypoint_2` | the **stomp** |
 | "player" (`su/coaster/player.c`) | **input control**; a walker is **driven** |
-| messages 1, 2 | the **activity messages** (`ai::walker::messages::{WOKEN, LEFT_BEHIND}`; provisional; sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)) |
+| messages 1, 2 | the **activity messages** (the catalogue's `Message::POSSESSED`, `Message::RELEASED`; sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)) |
 
 ## 9. For the specification and the adapter
 
@@ -222,6 +224,7 @@ sites.
 - **Q-5b1-13. C11's two bounce setters** get the same value in the
   decompilation (a heading as the bounce's speed). Planned as the C
   reads; the porter confirms from the assembly ([D, asm]) and reports.
+  **Answered (provisional, 2026-12-22):** as planned; the porter reports.
 - **Q-5b1-14. A handler without an other marker** (`None`): the
   original reads through the pointer. Planned: the port panics
   (`expect`), as 4a's plans do for a NULL read; the specification gives

@@ -1,8 +1,10 @@
-# Plan: `actors::enemies::{hillbilly, baddy_2d, burrowing}` (from `ch/hillbilly.c`, `ch/2dbaddy.c`; decomp `dd255b2`)
+# Plan: `actors::enemies::{hillbilly, baddy_2d, hillbilly::burrowing}` (from `ch/hillbilly.c`, `ch/2dbaddy.c`; decomp `dd255b2`)
 
 > **Erratum (2026-12-19, wave-6 answers):** Bottles' revenge (6-3) is the only sender of messages 1, 2 and 0x97, so they are global `Message` constants (P1-01, Q-63-1, Q-63-3): `WOKEN` → `Message::POSSESSED` (1); `LEFT_BEHIND` → `Message::RELEASED` (2) (the message constants only; a state-change reason `WOKEN` stays). The provisional module constants are not declared; the first porter who needs one adds it to 4a's `impl Message` under the global name.
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-1 (2026-12-22):** the callees, messages, flag accessors and module paths are aligned with main (`main` at `3c78a01`); the record of every change, the items main lacks (M1–M7) and the open questions is `claude-workspace/wave5/coord/plancheck/PC_5b-1.md`. By the standing placement rule (author, 2026-12-19: shared code goes below a mapped kind, never into an unmapped module) `ai::common` is `ai::walker::common` and `enemies::burrowing` is `enemies::hillbilly::burrowing`; The author's provisional answers of 2026-12-22 (D-W5-55 to D-W5-61) are applied: one file per kind as the mapping has them, `HandlersRef` places 9 to 13, `impl KindState for Motion` and `BehaviourFlags::burning` in the core.
 
 Read `walker.md` §0 first, and its §5 and §8 (the library's functions,
 states and reasons).
@@ -20,7 +22,7 @@ in their message hooks, and both can be driven.
 The two TUs are **copies that differ** (5-0 §6): the same skeleton
 (update with four own states, message hook, request handler, own
 `enter` function), other states and conditions. Two functions are the
-same statements and become one each in `enemies::burrowing` with both
+same statements and become one each in `enemies::hillbilly::burrowing` with both
 aliases; the rest stays two modules.
 
 Shape: each kind has a host state (`Hillbilly`, `Baddy2d`: the walker's
@@ -49,8 +51,8 @@ No stop, no wrap, no draw unless said. `h:` rows are the hillbilly's,
 | C10 | s `func_808004D0_chhillbilly`, `func_808004F4_ch2dbaddy` | state | only from IDLE, STROLL, CHASE: `refresh_territory_volume`; `walker::set_target_speed(RETREAT_SPEED)`; `walker::enter_state(RETREAT if it held, else LEAVE)` | `walker::C9`'s | identical bodies ([D] both pass a third argument to the speed setter that it does not read) |
 | C11 | h `func_80800540_chhillbilly`; message hook | §6.3 | §6.3 | – | every message of §6.3 and one other |
 | C12 | h `func_808006B4_chhillbilly`, `func_80800894_chhillbilly` | §6.4 | §6.4 | **Draw:** one in `set_target_yaw_randomly` (reason TOUCHED) | every reason 0 to 9 and 255; every state the walker requests |
-| C13 | h `func_80800944_chhillbilly`; RISE | `frame_flag`, hand | drawn this frame and `FrameCounter::masked(1) == 0`: `create_from_script(hand, a point below it, 1.0, 3, dust_particle)` | – | – |
-| C14 | h `func_808009D8_chhillbilly` | the marker's animation | `set_model_keeping_animation` or `set_model` (through `FrameworkWorld`) with the marker's animation; then `set_collision_scale` by the model (standing, burrowed; nothing for another) | – | the two models and one other |
+| C13 | h `func_80800944_chhillbilly`; RISE | `drawn_this_frame`, hand | drawn this frame and `FrameCounter::masked(1) == 0`: `create_from_script(hand, a point below it, 1.0, 3, dust_particle)` | – | – |
+| C14 | h `func_808009D8_chhillbilly` | the marker's animation | `model::set_model_keeping_animation` or `model::set_model` (main's free functions, bound `ResourceWorld`: services methods of the unit) with the marker's animation; then `set_collision_scale` by the model (standing, burrowed; nothing for another) | – | the two models and one other |
 | C15 | b `func_8080000C_ch2dbaddy`; first update | hideout, model, `visible` | `walker::start::<W, Baddy2d>`; when true: `set_collision_scale`, `set_scale`, C22, `float_to_short` into the hideout, `visible` cleared, `set_collidable(false)` | **Stop:** the hideout's conversion, after the model is stored. **Draw:** C22's | – |
 | C16 | b `func_808000A0_ch2dbaddy`; update hook | `suspended`, state, `Motion::speed`, `was_collidable`, target yaw | `walker::update`; nothing more while suspended; by state (§6.2) | the walker's | all 64 states; the sink's safe time on both sides |
 | C17 | b `func_808002A8_ch2dbaddy`; message hook | §6.3 | §6.3 | – | – |
@@ -144,8 +146,8 @@ hook turns it into the reply.
 
 | Kind | update | draw | remove | handlers | first update | message |
 |---|---|---|---|---|---|---|
-| hillbilly | own | own | `common::on_remove` | `walker::hit::hit_handlers::<W, Hillbilly>` | own | own |
-| 2D baddy | own | `common::draw` | `common::on_remove` | `…::<W, Baddy2d>` | own | own |
+| hillbilly | own | own | `common::on_remove` | `walker::hit::hit_handlers::<W, Hillbilly>` at `handlers::HILLBILLY_HIT` (10) | own | own |
+| 2D baddy | own | `common::draw` | `common::on_remove` | `…::<W, Baddy2d>` at `handlers::BADDY_2D_HIT` (11) | own | own |
 
 Both name a respawn table (data) at +0x44; the standard alternative
 update and spawn.
@@ -234,7 +236,7 @@ Other states: nothing.
 | member data +0, +6 (hillbilly) | **hand**, **hideout**; (2D baddy) **hideout**, **model** |
 | states 19 to 22 | T3 |
 | `unk64_20`, `unk64_16` in the 2D baddy | **was collidable**, group 3's **visible** |
-| marker +0x2A bit 5 | **part dropped** (provisional) |
+| marker +0x2A bit 5 | **part dropped**: a private view over main's `MarkerPacked::marker_bit_13` (D-W5-9) |
 | models 0x789, 0x78A | **standing**, **burrowed** |
 
 ## 9. For the specification and the adapter
@@ -248,7 +250,7 @@ Other states: nothing.
 - **Thresholds:** C5's reach; C16's safe time; C13's frame parity.
 - **Stops (O9):** C2, C3, C15.
 - **Stubs:** the walker's functions run under `allow` with their own
-  stubs; `set_model` and its twin are `FrameworkWorld` stubs;
+  stubs; `set_model` and its twin are stubs of the services trait;
   `button_frames` a drawn count; `look_for_target`'s inner stubs decide
   its result.
 - **Unit tests:** the descriptors' slots; `is_near` on the bound.

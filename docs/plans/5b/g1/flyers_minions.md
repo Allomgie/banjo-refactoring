@@ -1,14 +1,17 @@
-# Plan: `actors::enemies::flyers` and `actors::bosses::hag1::minions::{fly, ground, spawner}` (from `ch/lilterry.c`, `ch/zubba.c`, `ch/fire/imp.c`, `ch/digger/fly.c`, `ch/digger/ground.c`, `ch/digger/groundgen.c`; decomp `dd255b2`)
+# Plan: `actors::enemies::{lil_terry, zubba, fire_imp}` and `actors::bosses::hag1::minions::{fly, ground, spawner}` (from `ch/lilterry.c`, `ch/zubba.c`, `ch/fire/imp.c`, `ch/digger/fly.c`, `ch/digger/ground.c`, `ch/digger/groundgen.c`; decomp `dd255b2`)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-1 (2026-12-22):** the callees, messages, flag accessors and module paths are aligned with main (`main` at `3c78a01`); the record of every change, the items main lacks (M1–M7) and the open questions is `claude-workspace/wave5/coord/plancheck/PC_5b-1.md`. By the standing placement rule (author, 2026-12-19: shared code goes below a mapped kind, never into an unmapped module) `ai::common` is `ai::walker::common` and `enemies::burrowing` is `enemies::hillbilly::burrowing`; The author's provisional answers of 2026-12-22 (D-W5-55 to D-W5-61) are applied: one file per kind as the mapping has them, `HandlersRef` places 9 to 13, `impl KindState for Motion` and `BehaviourFlags::burning` in the core.
 
 Read `walker.md` §0 first; `flyer.md` §5 and `walker.md` §5 for the
 library's functions; `walkers.md` C16 for the ground ring.
 
 ## 1. Summary
 
-Three members of the flyer (Lil Terry, the Zubba, the fire imp) in one
-file, `actors::enemies::flyers` (5-0's N-8; Q-5b1-10), and Hag 1's
+Three members of the flyer (Lil Terry, the Zubba, the fire imp), each
+in a file of its own, `actors::enemies::{lil_terry, zubba, fire_imp}` as
+the mapping has them (D-W5-58; 5-0's N-8 had one shared file), and Hag 1's
 minions: a flying one (two descriptors on the flyer), a walking one that
 gets its walker only when it has landed, and the spawner that throws
 walking minions in an arc to a point it chooses.
@@ -25,7 +28,7 @@ No stop, no wrap, no draw unless said.
 
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
-| C1 | `chlilterry_entrypoint_0`, `chzubba_entrypoint_0`, `chfireimp_entrypoint_0`, `chdiggerfly_entrypoint_0`, `_1`, `chdiggerground_entrypoint_0`, `chdiggergroundgen_entrypoint_0` | – | – | – | the descriptors' hooks (§6.1) |
+| C1 | `chlilterry_entrypoint_0`, `chzubba_entrypoint_0`, `chfireimp_entrypoint_0`, `chdiggerfly_entrypoint_0`, `chdiggerfly_entrypoint_1`, `chdiggerground_entrypoint_0`, `chdiggergroundgen_entrypoint_0` | – | – | – | the descriptors' hooks (§6.1) |
 | C2 | `func_8080000C_chlilterry`; first update | collision scale | `flyer::start::<W, Flyer>`, `set_collision_scale` | `flyer::C2`'s | [D] no result declared |
 | C3 | `func_8080000C_chzubba` | as C2 | as C2 with the Zubba's scale | as C2 | – |
 | C4 | `func_80800040_chzubba`; update hook | state | `flyer::update`; `audio::update_loop_sound_in_range(actor, position, on, None, buzz)` with "on" in HOVER to HOME_IN | the flyer's | states 0, 1, 9, 10 |
@@ -34,16 +37,16 @@ No stop, no wrap, no draw unless said.
 | C7 | `func_80800018_chdiggerfly` | scale, collision scale | `flyer::start::<W, Flyer>`, `Actor::set_scale(scale × its factor)`, `set_collision_scale` | as C2 | – |
 | C8 | `func_8080000C_chdiggerground`; update hook | `landed`; block 0 present | only when landed: without block 0: C10 and `send_message(actor, ACTIVATED, 0)`; then `walker::update` | the walker's | landed and not; block present and not |
 | C9 | `func_80800070_chdiggerground`; first update | `ids.placement()`; writes `landed` | a placed minion (placement other than 0): `start_animation(CARRIED)`, C10, `landed` set; always `set_collision_scale` | C10's | placement 0 and 5 |
-| C10 | `func_808000C4_chdiggerground`; C8, C9 | `ids.placement()`; writes `notice_delay`, `alert` | `util::assign_territory`; `walker::start::<W, Walker>`; when true: one `chance`, `walker::enter_state(STROLL or IDLE)`; a spawned minion (placement 0): `notice_delay` from `seconds_to_frames`; `alert` set; `set_collidable(true)` | **Draw:** one. `walker::C1`'s stop | – |
+| C10 | `func_808000C4_chdiggerground`; C8, C9 | `ids.placement()`; writes `notice_delay`, `alert` | `kit::util::assign_territory_here`; `walker::start::<W, Walker>`; when true: one `chance`, `walker::enter_state(STROLL or IDLE)`; a spawned minion (placement 0): `notice_delay` from `seconds_to_frames`; `alert` set; `set_collidable(true)` | **Draw:** one. `walker::C1`'s stop | – |
 | C11 | `func_80800168_chdiggerground`; message hook | block 0 present | 0 without block 0; `STOMPED`: C13; then `walker::on_message` | – | [D] the result with a block is the walker's (Q-5b1-16) |
 | C12 | `func_808001C8_chdiggerground`; draw hook | block 0 present | without block 0 `set_standard_draw`, else `common::draw` | – | both paths draw the same; kept as two calls (the log names the callee) |
 | C13 | `func_80800214_chdiggerground` | position, yaw, scale | `common::emit_ground_ring` with eight points, `GROUND_RING`, particle scale 1 | – | – |
 | C14 | `func_8080000C_chdiggergroundgen`; first update | spawner: minion | `TrackedActor::clear` | – | [D] no result declared |
 | C15 | `func_80800034_chdiggergroundgen`; update hook | state; spawner | WAIT: `TrackedActor::actor`; none: C17. THROW: C19 | – | all 64 states |
 | C16 | `func_808000AC_chdiggergroundgen`; message hook | spawner | `AFTER_LOOP`: C18. `ACTIVATED`: `TrackedActor::rebind`. Reply 1 for these, 0 for any other | – | – |
-| C17 | `func_80800118_chdiggergroundgen` [asm_review]; C15 | position, territory group, `collision_filter`; writes landing, timer | `yaw_to_player`; a loop: `next_unit` (the heading), `angle_difference_magnitude` (too near the player's heading: again), `next_float_in` (the distance), `add_assign_xz_direction`, `zone_volume_at(point, group, 0)` until it is not -1; then `floor_below` from above to below the point (the landing's height is the cast's end point, hit or not); the landing; `defer_message(actor, 0)`; `start_animation(THROW)`; the timer | **Draws:** one or two per round. The loop does not end outside every volume (as the original; the specification gives a volume) | the heading on both sides of the bound; a first point outside the zone |
-| C18 | `func_808002C4_chdiggergroundgen`; C16 | landing; the minion's scale and yaw | `FrameworkWorld::spawn_at_actor(GROUND_MINION, actor)`; one `next_float_in` into `set_scale` of the minion; its yaw from `yaw_between_points(position, landing)`; `TrackedActor::track(minion's marker)`; `audio::play_one_shot(throw_sound)` | **Draw:** one | a failed spawn reads through NULL in the original: the port panics (the specification's stub always hands out an actor) |
-| C19 | `func_8080035C_chdiggergroundgen`; C15 | timer; the minion's position, scale; landing | `TrackedActor::actor` (none: panic, as above); `step_timer`; `remap_clamped` (the throw's progress), `lerp` into the minion's position, the arc from `sin_radians`; `show_carried_shadow`; when the timer ran out: `spawn_dust_cloud` at the minion, `play_positional` (the landing sound), the minion's `landed` set, `start_animation(WAIT)` | – | the frame the timer runs out; [D] no result declared |
+| C17 | `func_80800118_chdiggergroundgen` [asm_review]; C15 | position, territory group, `collision_filter`; writes landing, timer | `yaw_to_player`; a loop: `next_unit` (the heading), `angle_difference_magnitude` (too near the player's heading: again), `next_float_in` (the distance), `add_assign_xz_direction`, `territory_volume_at(point, group, 0)` until it is not -1; then `map_segment_hit` from above to below the point (the landing's height is the cast's end point, hit or not); the landing; `defer_message(actor, 0)`; `start_animation(THROW)`; the timer | **Draws:** one or two per round. The loop does not end outside every volume (as the original; the specification gives a volume) | the heading on both sides of the bound; a first point outside the zone |
+| C18 | `func_808002C4_chdiggergroundgen`; C16 | landing; the minion's scale and yaw | `spawn::spawn_at_actor(world, GROUND_MINION, actor)` (main's free function, bound `ActorWorld`: called directly); one `next_float_in` into `set_scale` of the minion; its yaw from `yaw_between_points(position, landing)`; `TrackedActor::track(minion's marker)`; `audio::play_one_shot(throw_sound)` | **Draw:** one | a failed spawn reads through NULL in the original: the port panics (the specification's stub always hands out an actor) |
+| C19 | `func_8080035C_chdiggergroundgen`; C15 | timer; the minion's position, scale; landing | `TrackedActor::actor` (none: panic, as above); `step_timer`; `remap_clamped` (the throw's progress), `lerp` into the minion's position, the arc from `sin_radians`; `main_player_push_out_of_cylinder`; when the timer ran out: `spawn_debris` at the minion, `play_positional_sound_muffled_underwater` (the landing sound), the minion's `landed` set, `start_animation(WAIT)` | – | the frame the timer runs out; [D] no result declared |
 
 Exceptions: none. **R-other, C19:** the spawner writes the ground
 minion's `landed`; the view is `minions::ground`'s and
@@ -96,14 +99,14 @@ private. Fixed unless (p).
 
 | Id | Original | Rust item | Kind | Row |
 |---|---|---|---|---|
-| F1 | `chlilterry_entrypoint_0` | `flyers::lil_terry_info<W>() -> ActorInfo<W>` | ported | C1 |
-| F2 | `func_8080000C_chlilterry` | `flyers::lil_terry_first_update<W>(world, actor)` | ported | C2 |
-| F3 | `chzubba_entrypoint_0` | `flyers::zubba_info` | ported | C1 |
-| F4 | `func_8080000C_chzubba` | `flyers::zubba_first_update` | ported | C3 |
-| F5 | `func_80800040_chzubba` | `flyers::zubba_update` | ported | C4 |
-| F6 | `chfireimp_entrypoint_0` | `flyers::fire_imp_info` | ported | C1 |
-| F7 | `func_8080000C_chfireimp` | `flyers::fire_imp_first_update` | ported | C5 |
-| F8 | `func_8080005C_chfireimp` | `flyers::fire_imp_update` | ported | C6 |
+| F1 | `chlilterry_entrypoint_0` | `lil_terry::info<W>() -> ActorInfo<W>` | ported | C1 |
+| F2 | `func_8080000C_chlilterry` | `lil_terry::first_update<W>(world, actor)` | ported | C2 |
+| F3 | `chzubba_entrypoint_0` | `zubba::info` | ported | C1 |
+| F4 | `func_8080000C_chzubba` | `zubba::first_update` | ported | C3 |
+| F5 | `func_80800040_chzubba` | `zubba::update` | ported | C4 |
+| F6 | `chfireimp_entrypoint_0` | `fire_imp::info` | ported | C1 |
+| F7 | `func_8080000C_chfireimp` | `fire_imp::first_update` | ported | C5 |
+| F8 | `func_8080005C_chfireimp` | `fire_imp::update` | ported | C6 |
 | F9 | `chdiggerfly_entrypoint_0`, `_1` | `minions::fly::info` with two aliases (two descriptors, one set of hooks) | merged | C1 |
 | F10 | `func_80800018_chdiggerfly` | `minions::fly::first_update` | ported | C7 |
 | F11 | `chdiggerground_entrypoint_0` | `minions::ground::info` | ported | C1 |
@@ -129,10 +132,10 @@ private. Fixed unless (p).
 
 | Kind | update | draw | remove | handlers | first update | message |
 |---|---|---|---|---|---|---|
-| Lil Terry, fly minion (two) | `flyer::update::<W, Flyer>` | `common::draw` | `common::on_remove` | `flyer::hit_handlers::<W, Flyer>` | own | `flyer::on_message::<W, Flyer>` |
+| Lil Terry, fly minion (two) | `flyer::update::<W, Flyer>` | `common::draw` | `common::on_remove` | `flyer::hit_handlers::<W, Flyer>` at `handlers::FLYER_HIT` (12) | own | `flyer::on_message::<W, Flyer>` |
 | Zubba | own | as above | as above | as above | own | as above |
-| fire imp | own | as above | as above | `…::<W, FireImp>` | own | `flyer::on_message::<W, FireImp>` |
-| ground minion | own | own | `common::on_remove` | `walker::hit::hit_handlers::<W, Walker>` | own | own |
+| fire imp | own | as above | as above | `…::<W, FireImp>` at `handlers::FIRE_IMP_HIT` (13) | own | `flyer::on_message::<W, FireImp>` |
+| ground minion | own | own | `common::on_remove` | `walker::hit::hit_handlers::<W, Walker>` at `handlers::WALKER_HIT` (9) | own | own |
 | spawner | own | the standard "draws nothing" | none | none of its own | own | own |
 
 The standard alternative update and spawn in all; the spawner's
@@ -140,7 +143,7 @@ The standard alternative update and spawn in all; the spawner's
 
 ### 6.2 Files
 
-`enemies/flyers.rs` (three kinds, items prefixed);
+`enemies/lil_terry.rs`, `enemies/zubba.rs`, `enemies/fire_imp.rs` (D-W5-58);
 `bosses/hag1/minions/{fly,ground,spawner}.rs`. `choose_landing` (33
 lines) is the longest function; no cut needed.
 
@@ -176,8 +179,8 @@ lines) is the longest function; no cut needed.
 - **Thresholds:** C6's range and timer; C17's heading bound; C19's last
   frame.
 - **Stubs:** `spawn_at_actor` hands out an actor object (C18);
-  `zone_volume_at` -1 once and then a volume (C17 in a file of its own,
-  with the seed fixed so that the loop is short); `floor_below` hit and
+  `territory_volume_at` -1 once and then a volume (C17 in a file of its own,
+  with the seed fixed so that the loop is short); `map_segment_hit` hit and
   miss.
 - **Adapter derives:** the spawner's block size from its state; the
   results of C2, C14, C19 (none in the port).
@@ -214,6 +217,6 @@ Q-5b1-16 (the ground minion's message result). For this unit also:
 - [x] O4 cited (T3); R-other named (C19).
 - [x] Declarations compile (scratch crate).
 - [ ] Not checked: the assembly of C17 (asm-reviewed in the mapping;
-      the present C decompiles it); `show_carried_shadow`'s and
-      `spawn_dust_cloud`'s owners and names (demand); whether
+      the present C decompiles it); `main_player_push_out_of_cylinder`'s and
+      `spawn_debris`'s owners and names (demand); whether
       `ActorInfo::data_blocks` exists as 5-0 plans it (unit K0).

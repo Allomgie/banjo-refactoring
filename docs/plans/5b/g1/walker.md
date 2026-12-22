@@ -1,8 +1,10 @@
-# Plan: `actors::enemies::ai::{walker, walker::params, common}` (from `su/coaster.c`, `su/coaster/data.c`; decomp `dd255b2`)
+# Plan: `actors::enemies::ai::{walker, walker::params, walker::common}` (from `su/coaster.c`, `su/coaster/data.c`; decomp `dd255b2`)
 
 > **Erratum (2026-12-19, wave-6 answers):** Bottles' revenge (6-3) is the only sender of messages 1, 2 and 0x97, so they are global `Message` constants (P1-01, Q-63-1, Q-63-3): `WOKEN` → `Message::POSSESSED` (1); `LEFT_BEHIND` → `Message::RELEASED` (2) (the message constants only; a state-change reason `WOKEN` stays). The provisional module constants are not declared; the first porter who needs one adds it to 4a's `impl Message` under the global name.
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-1 (2026-12-22):** the callees, messages, flag accessors and module paths are aligned with main (`main` at `3c78a01`); the record of every change, the items main lacks (M1–M7) and the open questions is `claude-workspace/wave5/coord/plancheck/PC_5b-1.md`. By the standing placement rule (author, 2026-12-19: shared code goes below a mapped kind, never into an unmapped module) `ai::common` is `ai::walker::common` and `enemies::burrowing` is `enemies::hillbilly::burrowing`; The author's provisional answers of 2026-12-22 (D-W5-55 to D-W5-61) are applied: one file per kind as the mapping has them, `HandlersRef` places 9 to 13, `impl KindState for Motion` and `BehaviourFlags::burning` in the core.
 
 > **PROGRESS NOTE (group planner 5b-1; a resumed run starts here)**
 >
@@ -15,12 +17,12 @@
 >
 > | Unit (plan) | Rust modules | From | Functions | Lines of C |
 > |---|---|---|---:|---:|
-> | `walker.md` (this plan) | `ai::walker`, `ai::walker::params`, `ai::common` | `su/coaster.c`, `su/coaster/data.c` | 46 | 1,633 |
+> | `walker.md` (this plan) | `ai::walker`, `ai::walker::params`, `ai::walker::common` | `su/coaster.c`, `su/coaster/data.c` | 46 | 1,633 |
 > | `walker_hit.md` | `ai::walker::hit`, `ai::walker::input_control` | `su/coaster/hit.c`, `player.c` | 15 | 633 |
 > | `flyer.md` | `ai::flyer` | `su/coaster/fly.c`, `flydata.c` | 32 | 1,426 |
-> | `walkers.md` | `enemies::walkers` (Bigfoot, pirate, warrior), `enemies::goblin`, `enemies::fairground_worker`, `enemies::tdl_dinosaur` | `ch/bigfoot.c`, `ch/lagoon/pirate.c`, `ch/warriorbaddy.c`, `ch/factory/goblin.c`, `ch/fair/groundworker.c`, `ch/dino/coaster.c` | 23 | 611 |
-> | `hillbilly.md` | `enemies::hillbilly`, `enemies::baddy_2d`, `enemies::burrowing` | `ch/hillbilly.c`, `ch/2dbaddy.c` | 28 | 923 |
-> | `flyers_minions.md` | `enemies::flyers` (Lil Terry, Zubba, fire imp), `bosses::hag1::minions::{fly, ground, spawner}` | `ch/lilterry.c`, `ch/zubba.c`, `ch/fire/imp.c`, `ch/digger/{fly,ground,groundgen}.c` | 25 | 619 |
+> | `walkers.md` | `enemies::{bigfoot, pirate, warrior}` (D-W5-58), `enemies::goblin`, `enemies::fairground_worker`, `enemies::tdl_dinosaur` | `ch/bigfoot.c`, `ch/lagoon/pirate.c`, `ch/warriorbaddy.c`, `ch/factory/goblin.c`, `ch/fair/groundworker.c`, `ch/dino/coaster.c` | 23 | 611 |
+> | `hillbilly.md` | `enemies::hillbilly`, `enemies::baddy_2d`, `enemies::hillbilly::burrowing` | `ch/hillbilly.c`, `ch/2dbaddy.c` | 28 | 923 |
+> | `flyers_minions.md` | `enemies::{lil_terry, zubba, fire_imp}` (D-W5-58), `bosses::hag1::minions::{fly, ground, spawner}` | `ch/lilterry.c`, `ch/zubba.c`, `ch/fire/imp.c`, `ch/digger/{fly,ground,groundgen}.c` | 25 | 619 |
 >
 >   Order of porting: this unit, then `walker_hit.md` (the two call each
 >   other: the porter of this unit declares the three entry points of the
@@ -30,7 +32,7 @@
 >   `BUMPED_ACTOR` 0x2, `ROUTE_BLOCKED` 0x4; C10's test of 0x4 and the
 >   flyer's C13 read so), P2-158 (the 0x4D handlers checked: they do not
 >   write `Motion`), P2-159 (`Motion::vertical`), P2-160 (5-0's R-motion),
->   P2-161 (`egg_previous_position`, `egg_last_move`), P2-163
+>   P2-161 (`eggs::common::previous_position`, `eggs::common::last_move`), P2-163
 >   (`start_shake_at(axis, amplitude, decay, position)`), P2-116
 >   (`hit_player_damage`), P2-09 (`set_bounce_angle`), P1-17 (the
 >   accessors' home). The porter confirms in `oracle_build/us` that the
@@ -126,65 +128,94 @@ hold the library's hooks or the member's hooks that call them.
   `flyer::hit_handlers::<W, S>()` return `MarkerHandlers<W>`; each member
   kind lists the table of its host state with its entry. The hook's third
   parameter is 4d's `HitMatch` (4d §5.2.3 row 4), not 4a's `HitKind`.
+  On main (plan check 2026-12-22) a descriptor's +0x2C is
+  `handlers: Option<HandlersRef>`, a place in `bt_game_content::handlers`
+  that `bt_game` fills with the table (the switch library's
+  `SWITCH_TOGGLE` … are the pattern). A table generic over `S` is one
+  table per host state, so each pair (table, host state) needs a place
+  of its own. Allocated (D-W5-59): 9 `WALKER_HIT` (`Walker`; also 5b-4's
+  ground minion and 5b-8's warrior), 10 `HILLBILLY_HIT`, 11
+  `BADDY_2D_HIT`, 12 `FLYER_HIT` (`Flyer`), 13 `FIRE_IMP_HIT`; each
+  member unit adds its constant to `bt_game_content::handlers`.
 
 ### 0.2 Flag views and fields this group names or needs (R-bit, L1)
 
-"Provisional" names are from what the code does (Q-F8's way); Q-5b1-7
-lists them for the author. The owner column says whose `impl` gets the
-view; the walker's porter adds those marked "this unit".
+Aligned with main at the plan check (2026-12-22, `PC_5b-1.md` §4). Main
+names a bit of a kind's own meaning by its storage (D-W5-9, D-W5-8): the
+walker's module wraps such an accessor in a **private** view named by
+its meaning (the names in the C rows below, `alert`, `suspended`,
+`notice_delay`, `leash_from_placement`, `contact_shape`, `part_dropped`,
+are those private views). "Missing" items are listed in `PC_5b-1.md` §5
+and are added by this unit (the first user) in the core's `flags.rs`.
 
-| Where | Bits | View | Owner | Decided on by |
+| Where | Bits | Main's accessor (the private view over it) | Owner | Decided on by |
 |---|---|---|---|---|
-| lifecycle +0x64 | 24 | `alert()`, `set_alert(bool)` (provisional) | this unit | the flyer (after a swoop: patrol or return); written by the walker's messages 3, 4, 0x2B, its death, the ground minion |
-| | 20 | `kind_latch()`, `set_kind_latch(bool)`: a bit each kind uses for one purpose of its own; a kind wraps it in a private named view | this unit; Q-5b1-6 | the ground minion ("has landed"), the 2D baddy ("was collidable"), the dinosaur ("slope taken") |
-| | 30, 29, 31, 16 | `chases`, `player_driven`, `blocks_routes`, `visible` | 4a group 3 | used |
-| ids +0x6C | 8..0 | `notice_delay() -> u32`, `set_notice_delay(u32)`: frames until the walker may notice the target again; the setter keeps nine bits (**wrap**) | this unit | `look_for_target`, the hit handlers, two members |
-| | 31..21, 20..9 | `placement()`, `actor_id()` | 4a group 2, stage F | used |
-| territory +0x70 | 15..10, 31..25, 9..4 | `kind_state`, the territory group and volume | 4a groups 2, 3 | used |
-| behaviour +0x74 | 24 | `burning()` (provisional; the setter is `effects::fire`'s, 4d) | this unit names the view | the walker's update, states 6, 11, 18; the hillbilly |
-| | 15..7 | `placement_value()` (4a group 2; 5-0's "variant") | 4a group 2 | `set_leash` |
-| | 3..0 | `set_draw_mode(i32)` | 4a group 3 | used (values 1 and 2) |
-| presentation +0x78 | 2 | `suspended()` (provisional): the walker, the flyer, their handlers and two members do nothing while it is set; deletion clears it (stage F's `clear_deletion_bit`) | this unit; Q-5b1-7 | `walker::update`, `flyer::update`, the three handlers of the walker |
-| | 5 | `leash_from_placement()` (provisional) | this unit; Q-5b1-5 | `set_leash`, the warrior |
-| | 3 | `bounces()` | stage F | the flyer's `look_for_target` |
-| activity +0x7C | 12 | `frame_flag()` ("drawn this frame") | stage F | the hillbilly, the fairground worker |
-| components +0x94 | 16 | `set_shadow_at_spawn(bool)` | 4a group 2 | the fairground worker (setter only) |
-| actor +0x14 | bit 19 | `collision_filter` (4a group 2's field); constant `AI_DRIVEN` (provisional) | this unit | set and cleared by the walker and the flyer; read by the casts |
-| actor +0x58 | – | `timer` (5-0 T25) | K0 | used |
-| actor +0x5C | – | `health: [u8; 3]` (4a's name) | combat | the two hit handlers |
-| actor +0x5F | – | `loop_sound: Option<SourceId>` | 4a group 1 | `walker::hit` |
-| marker +0x18 | 4..1 | a four-bit field of the marker's flags, compared with 1 (provisional `contact_shape() -> u32`) | Q-5b1-7 | `walker::hit::on_hit` |
-| marker +0x28 | 13 | `MarkerPacked` bit the hillbilly sets when beaten and its draw reads (provisional `part_dropped()`, `set_part_dropped(bool)`) | Q-5b1-7 | the hillbilly |
+| lifecycle +0x64 | 24 | `LifecycleFlags::lifecycle_bit_24`, `set_lifecycle_bit_24` (private view `alert`) | on main (PS-1) | the flyer (after a swoop: patrol or return); written by the walker's messages 3, 4, 0x2B, its death, the ground minion |
+| | 25 | **missing**: a view of bit 25 (the flyer's `flying`; `flyer.md` §4) | this unit adds it (`PC_5b-1.md` M5) | the flyer |
+| | 20 | `kind_latch()`, `set_kind_latch(bool)`: a bit each kind uses for one purpose of its own; a kind wraps it in a private named view | on main (D-W5-8) | the ground minion ("has landed"), the 2D baddy ("was collidable"), the dinosaur ("slope taken") |
+| | 30, 29, 31, 16 | `chases`, `player_driven`, `blocks_routes`, `visible` | on main | used |
+| | 28..27 | `controller()`, `set_controller(usize)` | on main | input control |
+| ids +0x6C | 8..0 | `ActorIds::kind_value`, `set_kind_value` (nine bits) (private view `notice_delay`: frames until the walker may notice the target again; the setter keeps nine bits, **wrap**) | on main (PS-1) | `look_for_target`, the hit handlers, two members |
+| | 31..21, 20..9 | `placement()`, `actor_id()` | on main | used |
+| territory +0x70 | 15..10, 31..25, 9..4 | `kind_state`, the territory group and volume | on main | used |
+| behaviour +0x74 | 24 | **missing**: `BehaviourFlags::burning()`, `set_burning(bool)` (D-W5-61: a meaning, since the fire code sets, tests and clears it as burning; `clear_deletion_bit` clears it) | this unit adds it in the core | the walker's update, states 6, 11, 18; the hillbilly |
+| | 15..7 | `placement_value()` | on main | `set_leash` |
+| | 3..0 | `draw_mode()` on main; **missing**: its setter `set_draw_mode` | this unit adds it (`PC_5b-1.md` M6) | used (values 1 and 2) |
+| presentation +0x78 | 2 | `PresentationFlags::presentation_bit_2`, setter (private view `suspended`): the walker, the flyer, their handlers and two members do nothing while it is set; deletion clears it (`clear_deletion_bit`) | on main (PS-1); Q-5b1-7 | `walker::update`, `flyer::update`, the three handlers of the walker |
+| | 5 | `PresentationFlags::overlay_resident` (private view `leash_from_placement`; main's props loader sets it with `placement_value` for every actor placed from a node prop) | on main; Q-5b1-5 | `set_leash`, the warrior |
+| | 3 | `bounces()` | on main | the flyer's `look_for_target` |
+| activity +0x7C | 12 | `drawn_this_frame()` | on main | the hillbilly, the fairground worker |
+| components +0x94 | 16 | `set_shadow_at_spawn(bool)` | on main | the fairground worker (setter only) |
+| actor +0x14 | bit 19 | `collision_filter: u32` (field); constant `AI_DRIVEN` (provisional, private to `ai::walker::common`) | this unit | set and cleared by the walker and the flyer; read by the casts |
+| actor +0x58 | – | `timer` | on main | used |
+| actor +0x5C | – | `health: [u8; 3]` | on main | the two hit handlers |
+| actor +0x5F | – | `loop_sound: Option<SourceId>` | on main | `walker::hit` |
+| marker +0x18 | 4..1 of the flags | `Marker::contact_kind() -> u32`, `set_contact_kind` (private view `contact_shape`) | on main (PS-1) | `walker::hit::on_hit` |
+| marker +0x28 | 13 | `MarkerPacked::marker_bit_13`, `set_marker_bit_13` (private view `part_dropped`) | on main (PS-1) | the hillbilly |
 
-### 0.3 Demand on the earlier plans (R-up)
+### 0.3 Demand on the earlier plans (R-up), as main has it
 
-Stand-ins with provisional names are in `workers/p5/g5b1/src/stand_ins.rs`.
-"Named" callees (4a's kit and framework functions, 4c's and 4d's
-methods) are used under the names of their plans (`scripts/callees.out`
-and the function tables of the 4a group plans); only what no plan names
-is listed.
+Aligned with main at the plan check (2026-12-22). The left column is
+what this group calls; the right column is main's item (name, owner,
+signature). Under rule 19a a callee whose item is bound inside
+`ActorWorld` is called directly; any other is a method of the unit's
+narrow services trait with the item's exact name and signature, and
+where an existing trait (`HitWorld`, `SoundWorld`, `PlayerWorld`,
+`EffectsWorld` …) already has the callee, the method keeps that trait's
+name and signature.
 
-| Module (owner) | Original | Provisional item | Used by |
-|---|---|---|---|
-| `subsystems::physics` (4b root) | – | **`Motion`** (`anchor: Vec3` +0x18, `speed: f32` +0x24, `velocity: Vec3` +0x28, `vertical: f32` +0x34 (4b-2's name, P2-159); `impl KindState`): the local block of every actor the move steps move (Q-5b1-2; a kind that snaps to the floor keeps it as its local block: 5-0's R-motion, P2-160) | all units |
-| | `func_8010B990` | `PhysicsWorld::move_actor(actor, motion: &mut Motion, steps: MoveSteps) -> MoveResult` with `MoveSteps(u32)`, `MoveResult(u32)` and its bits `BUMPED_ACTOR` (0x2), `ROUTE_BLOCKED` (0x4) (P2-157: row `r`'s bit is `1 << r`), `LANDED` (0x8), `HIT_WALL` (0x20) | walker, flyer, input control |
-| | `func_8010BA80` | `move_actor_or_stay(actor, motion, steps, undo_on: MoveResult) -> MoveResult` | walker |
-| | `func_8010AA54` | `last_wall_normal() -> Vec3` | walker |
-| | `func_8010D6E0`, `func_8010D690` | `push_players_out_of(actor, centre: &Vec3, height: f32, radius: f32)`, `push_players_out_of_actor(actor)` | walker, flyer |
-| `physics::bounce` (4d L9) | `_chbounce_entrypoint_3`, `_2`, `_5` | `set_bounce_yaw(f32)`, `set_bounce_angle(f32)` (4a's name, P2-09), `start_bounce(strength: i32, actor)` | walker hit |
-| `combat::hit_table` (4d L9) | `_glhittableDll_entrypoint_7`, `_10` | `CombatWorld::hit_knock_back(hit) -> i32`, `hit_reward(hit) -> i32` (beside 4d's `hit_health_counter`, `hit_player_damage` (P2-116; was `hit_needs_player`), `hit_damage`) | both hit handlers |
-| `combat` (4d L9) | `func_8010A430` | `drops_reward(actor) -> bool` (O13; it draws a chance by the level) | both hit handlers |
-| `combat::freeze` (4d L9) | `_chfreezy_entrypoint_1` | `freeze(actor, point: &ShortVec3)`; the row type of the ice-chunk lists (12 bytes) that message 0x38 answers with; `Message::ICE_CHUNKS` (0x38), `Message::LOOK_ANGLES` (0x94) | both libraries, three members |
-| `effects` (4d) | `func_80109600`, `func_8010965C`, `_chflamer_entrypoint_1`, `func_800B4470` | `EffectsWorld::spawn_hit_sparks(actor, attacker)`, `spawn_custom_hit_sparks(actor)`, `set_on_fire(actor, source)`, `spawn_dust_cloud(…)` | hit handlers, the spawner |
-| `world::spatial` (mapped there; assembly only) | `func_800EB860`, `func_800EB874` | `begin_reward_spawn(actor)`, `end_reward_spawn()`: the handler context around the deferred reward (the first argument is always `func_80108EF4`) | both hit handlers |
-| `actors::player::api` (4c) | `func_800F5D70`, `func_800F70EC`, `func_800F6C1C`, `func_800F6478`, `func_800F5C94`, `func_8009032C`, `func_8008FB10` | `velocity_of(slot)`, `can_attack(slot)` and `attack_counts(slot)` (two calls, the second only after the first), `is_noticeable(slot)`, `movement_class_of(slot)`, `teach_ability(ability)`, `show_carried_shadow(…)`: 4c's names where its plan has them (4c's rows name the callees' callees) | walker, hits, dinosaur, spawner |
-| `abilities::eggs::common` (4c) | `_suegg_entrypoint_18`, `_19` | `egg_previous_position(egg)`, `egg_last_move(egg)` (P2-161: the position before the last step; the last step's move) | hit handlers |
-| `subsystems::camera` (4b) | `func_800E1610` | `CameraWorld::start_shake_at(axis, amplitude, decay, position)` (4b-3's name and parameters, P2-163) | `walker::hit::stomp` |
-| `dialog::camera` (4d) | `_gcdialogcamera_entrypoint_3`, `_5` | 4d's methods | the dinosaur |
-| `bt_audio::sfx` by the mapping (`core2/1EDDC40.c`) | `func_80105230` | `play_footsteps(actor, frames: Option<&[f32]>) -> bool` | walker |
-| stage F, `messages.rs` | – | a variant of `ReplyRef` that names a list of the content (Q-5b1-8); the message constants of §8 | both libraries |
-| unit K0, `bt_game_core::actors::framework` (re-exported by `bt_game_content::kind`, P1-17) | – | `block_part::<W, S, P>(world, actor, slot) -> &P`, `block_part_mut` (the data-block twins of `local_part_mut`; Q-5b1-4) | both libraries |
-| `kit::route` (4a group 3) | – | `SteerOptions` gets no bit for 0x1000: the walker passes `Some(&anchor)` instead (Q-g3-13); the callers' option words of this group are 0x2, 0x102, 0x802, 0x4000, 0x4802, 0x5802 | noted for the 4a plan check |
+| Original | Main's item | Used by |
+|---|---|---|
+| the local block | `bt_game_core::subsystems::physics::steps::Motion` (`anchor`, `speed`, `velocity`, `vertical`); **missing**: `impl KindState for Motion {}`, which this unit adds in the core (`steps.rs`; D-W5-60: no kind-local copy type) | all units |
+| `func_8010B990` | `PhysicsWorld::move_actor(actor, &mut Motion, MoveSteps) -> MoveResult` (`steps.rs`), `MoveResult::{BUMPED_ACTOR, ROUTE_BLOCKED, LANDED, HIT_WALL}` | walker, flyer, input control |
+| `func_8010BA80` | `move_actor_or_stay(actor, &mut Motion, MoveSteps, undo_on: MoveResult) -> MoveResult` | walker |
+| `func_8010AA54` | `last_wall_normal() -> Vec3` | walker |
+| `func_8010D6E0`, `func_8010D690` | `physics::push_out::push_players_out_of_sphere(world, actor, centre, lift, radius)`, `push_players_out_of_actor_sphere(world, actor)` | walker, flyer |
+| `_chbounce_entrypoint_3`, `_2`, `_5` | `HitWorld::set_bounce_yaw(f32)`, `set_bounce_angle(f32)`, `start_bounce(row: usize, actor)` | walker hit |
+| `_glhittableDll_entrypoint_7`, `_10` and the others | `CombatWorld::hit_knock_back`, `hit_reward`, `hit_health_counter`, `hit_player_damage`, `hit_damage` (each over `HitMatch`) | both hit handlers |
+| `func_8010A430` | `CombatWorld::drops_reward(actor) -> bool` | both hit handlers |
+| `_chfreezy_entrypoint_1` | `HitWorld::freeze_actor(actor, point: &ShortVec3)` | both libraries, three members |
+| message 0x38's reply | `subsystems::combat::freeze::chunks::{IceChunks, IceChunkRow, IceChunksRef}`, `ReplyRef::IceChunks(IceChunksRef)`; `IceChunksWorld::ice_chunks(list)` resolves a list (`bt_game` numbers the lists) | both libraries, three members |
+| `func_80109600`, `func_8010965C`, `_chflamer_entrypoint_1`, `func_800B4470` | `HitWorld::spawn_hit_sparks(actor, Option<MarkerId>)`, `effects::spawn_custom_hit_sparks` (free function), `HitWorld::set_on_fire(victim, Option<MarkerId>)` (also `EffectsWorld`), `EffectsWorld::spawn_debris(DebrisBurst)` | hit handlers, the spawner |
+| `func_800EB860`, `func_800EB874` | `HitWorld::set_prop_filter(filter, argument)`, `clear_prop_filter()` | both hit handlers |
+| `_chbaddiesetup_entrypoint_5` with the bouncing hook | `HitWorld::queue_reward_spawn(words: [u32; 5])` | both hit handlers |
+| `func_800EC708`, `func_800EC398`, `func_800EC370`, `func_80106790` | `HitWorld::marker_radius`, `marker_position`, `marker_short_position`, `actor_of_marker` | hit handlers |
+| `func_800F5D70` | `PartyWorld::velocity_of(player) -> Vec3` | hits, flyer |
+| `func_800F70EC`, `func_800F6C1C` | `HitWorld::can_attack(player)`, `attack_counts(player)` | hits |
+| `func_800F6478`, `func_800F5C94` | `PlayerWorld::is_noticeable(player)`, `LifecycleWorld::movement_class(player) -> MovementClass` | walker |
+| `func_8009032C` | `PlayerWorld::main_player_learn_ability(AbilityId)` | dinosaur |
+| `func_8008FB10` | `player::api::main_player::main_player_push_out_of_cylinder(world, centre, top, bottom, radius) -> bool` (main's reading; the plan's "carried shadow" was a guess) | ground minion |
+| `func_800F5BF0` | `PlayerWorld::add_aim_offset(player, &mut Vec3) -> f32` | flyer (Q-5b1-15) |
+| `_suegg_entrypoint_18`, `_19` | `abilities::eggs::common::previous_position`, `last_move` (free functions over `EggActorBounds`) | hit handlers, flyer |
+| `func_800E1610` | `camera::shakes::start_shake_at(world, axis, amplitude, decay, &Vec3) -> ShakeRef` (as `TntServices::start_shake_at`) | `walker::hit::stomp` |
+| `_gcdialogcamera_entrypoint_3`, `_5` | `dialog::camera::set_shot_scaled(world, &[f32; 4], scale)`, `set_shot_direction(world, &Vec3)` (as `SignpostServices::set_shot_scaled`) | the dinosaur |
+| `func_80105230` | `bt_audio::sfx::footsteps::play_footsteps` (lower crate; a services method of the unit) | walker |
+| `func_800C4104`, `func_800C4350` | `SoundWorld::play_positional_sound_muffled_underwater(sound, pitch, volume, &Vec3, near, far)`, `SoundWorld::run_sound_script(Option<SourceId>, Option<&Vec3>, Option<SoundScriptRef>) -> Option<SourceId>` | walker, hit, minions |
+| `func_800BEF00`, `func_800CC338` | `map_segment_hit` (spatial map query), `territory_volume_at` (zones) | flyer, spawner, walker |
+| – | **missing**: `block_part::<W, S, P>(world, actor, slot) -> &P`, `block_part_mut` in `bt_game_core::actors::framework`, re-exported by `bt_game_content::kind` (Q-5b1-4, answered; `PC_5b-1.md` M1) | both libraries |
+| – | `kit::route::SteerOptions` has `AVOID_PLAYER` 0x1, `AVOID_ACTORS` 0x2, `IGNORE_VOLUMES` 0x100, `FIND_OBSTACLE` 0x800, `SWAP_HEADINGS` 0x4000; no bit for 0x1000: the walker passes `Some(&anchor)` instead (Q-g3-13); the callers' words 0x2, 0x102, 0x802, 0x4000, 0x4802, 0x5802 are expressions of these | walker |
+| messages | the catalogue (`messages.rs`): `POSSESSED` 1, `RELEASED` 2, `STAND_DOWN` 3, `STAND_TO` 4, `RESOURCES_ACQUIRED` 0x29, `RESOURCES_RELEASED` 0x2A, `BURNING` 0x2B, `DIALOG_ENDED` 0x2E, `ICE_CHUNKS` 0x38, `AFTER_LOOP` 0x3D, `FELL_OUT` 0x4D, `HIT_REPLY` 0x50, `DIALOG_AIM_YOURSELF` 0x52, `RESPAWN_STATE` 0x8F, `LOOK_ANGLES` 0x94, `ACTIVATED` 0x95; **missing**: 0x42 `STATE_REQUEST`, 0x9A `BEAT`, 0xB6 `STOMPED` (added to the catalogue in numeric order by this unit, D-W5-35; `PC_5b-1.md` M3) | all units |
+| the handler tables | `HandlersRef` places 9 to 13 in `bt_game_content::handlers` (D-W5-59, §0.1); each member unit adds its constant | every member |
 
 ### 0.4 Open questions of the group
 
@@ -229,6 +260,7 @@ is listed.
   always `true`, the members keep their test (planned, as 5-0); (b) no
   result, the members lose a dead branch, the adapter supplies the 1.
   Recommended: (b). Assumed: (a).
+  **Answered (provisional, D-W5-55, 2026-12-22):** (a): `walker::start` and `flyer::start` keep `-> bool` (always `true`), as 5-0's F3 row fixes it; the members keep their test.
 - **Q-5b1-4 (against 5-0 §3.6).** `block_part` and `block_part_mut` as
   further fixed accessors of `kind` (the walker's part is in a data
   block; 5-0 has the accessor for the local block only). Recommended:
@@ -246,6 +278,7 @@ is listed.
   placement's value). Two readers with two meanings of one bit: the 4a
   plan check or the author says which holds. Assumed:
   `leash_from_placement()`, read as it is.
+  **Answered (provisional, D-W5-56, 2026-12-22):** the walker reads main's `PresentationFlags::overlay_resident` through its private view `leash_from_placement`; no core rename now (a neutral `presentation_bit_5` is a later PS step if a second kind needs it).
 - **Q-5b1-6 (against 5-0 §4.2). Lifecycle bit 20 is a kind's own bit**
   with three meanings in three members of this group alone. Recommended:
   one neutral view of the framework (`kind_latch`) and a named private
@@ -261,6 +294,7 @@ is listed.
   of §8; the states `AWAY` (16) and `FROZEN` (17), which no code of the
   group enters (16 is a row of two members' respawn tables; 17 has no
   writer found); the flyer's `VANISH` (14) and `AWAY` (16) likewise.
+  **Answered (provisional, D-W5-57, 2026-12-22):** the remaining names are accepted as this plan names them (`AI_DRIVEN`, `STUNNING_KIND`, `FIRE_EGG_KIND`, `ICE_EGG_KIND`, the states `AWAY`, `FROZEN`, the flyer's `VANISH`, `AWAY`, the messages `STATE_REQUEST`, `BEAT`, `STOMPED`); `alert`, `suspended`, `notice_delay`, `contact_shape`, `part_dropped` are private views over main's neutral accessors (D-W5-9, §0.2); `burning` is the core's `BehaviourFlags::burning` (D-W5-61).
 - **Q-5b1-8 (against stage F's `ReplyRef`). Message 0x38 answers with a
   list of the content's ROM rows** in the pointer register and its count
   as the result; `ReplyRef` has only `Marker`. Options: (a)
@@ -291,6 +325,7 @@ is listed.
   `actors::enemies::burrowing` is new (the two functions the hillbilly
   and the 2D baddy share word for word); `ai::common` is new. Recommended:
   accept. Assumed: so.
+  **Answered (provisional, D-W5-58, 2026-12-22):** (a): one file per kind as main's mapping has them (`enemies::{bigfoot, pirate, warrior}`, `enemies::{lil_terry, zubba, fire_imp}`), no mapping edit; the shared code is `ai::walker::common` and `enemies::hillbilly::burrowing` (the standing placement rule; PC-5b1-1).
 
 ## 1. Summary
 
@@ -307,7 +342,7 @@ Shape: `Walker` (0x1C bytes, block 0) with a flag word of named views;
 `enter_state` is the one place that sets a state up; `request_state` asks
 the actor's own message hook first. The tables are `WalkerData` in
 `Content::enemies.walker`. What the walker and the flyer have word for
-word alike is `ai::common`.
+word alike is `ai::walker::common`.
 
 ## 2. Contract (ids C…)
 
@@ -335,17 +370,17 @@ it again after a call that can reach the actor (a send, `request_state`,
 | C13 | `sucoaster_entrypoint_10`; C12, members, input control | by state (§6.3): timer, target yaw, `Motion::speed`, part flags and block, `ids.notice_delay`, `lifecycle` | `play_animation(state)`, `steers_next_step` set, then per state | **Draws:** STROLL and WALK one `next_float_in`; BURNING one `chance`. **Stop:** C9's (the timer of IDLE, the flag of TURN_BACK and BURNING are stored before it; the timer of STROLL and WALK after it) | every state 0 to 63; result always 1 (not returned; the adapter supplies it) |
 | C14 | `sucoaster_entrypoint_11` [asm_review]; C4, C13, input control | part: scale, target speed | `entry_duration(state)`; only with a target speed other than 0: `set_duration` | – | the factor's floor (the band below and above it); target speed 0: `entry_duration` is still called |
 | C15 | `sucoaster_entrypoint_12`; no caller in 5b-1 | part: steer, leash | `is_turn_frame` unless `steers_next_step`; `steer(result, {yaw, yaw}, leash, 0x102, None)` | – | result as `bool` (O13) |
-| C16 | `func_808015F8_sucoaster`; C17, C18 | part: `target_volume` (in and out); territory group and volume | C40, `player_position_of`, `zone_volume_at(point, group, volume or the remembered one)` | **Wrap:** the result plus one into a byte | remembered volume 0 (the actor's own is used) and set; [D] the target is not tested for none here |
+| C16 | `func_808015F8_sucoaster`; C17, C18 | part: `target_volume` (in and out); territory group and volume | C40, `player_position_of`, `territory_volume_at(point, group, volume or the remembered one)` | **Wrap:** the result plus one into a byte | remembered volume 0 (the actor's own is used) and set; [D] the target is not tested for none here |
 | C17 | `sucoaster_entrypoint_13`; C4, hillbilly, 2D baddy | `ids.notice_delay` down to 0 first | `in_cutscene`, `in_cycle`, C40, C27, C36 (→ C12 FLEE: `Fled`); stops at 0 while the delay runs; C16, `may_chase`: C12 (CHASE if the state is ATTACK, else or on refusal NOTICE): `Noticed` | – | each early exit |
 | C18 | `sucoaster_entrypoint_14`; C4 | part: `chase_pause` | C36; else C27, C16, `may_chase` (all true: the chase goes on, `false`); otherwise `chase_pause = seconds_to_frames(next_float_in(5, 8))` and `true` | **Draw:** one when the chase is over. **Wrap:** byte | – |
 | C19 | `sucoaster_entrypoint_15`; C4 | timer, `chase_pause`, `ids.notice_delay` | C36 → C12 FLEE; else from CHASE: C12 WALK and the timer from `next_float_in(2, 4)`; else C12 STROLL; then the pause as C18, the delay (2 s), `turn_randomly_unless_blocked` | **Draws:** in this order | – |
 | C20 | `sucoaster_entrypoint_16`; C4, input control | row | nothing for a cue without a sound; `has_passed(cue.time / 256)`, then C21 | – | `true` when the time was passed, also when C21 played nothing |
-| C21 | `sucoaster_entrypoint_17` [asm_review]; C3, C20; exported | row | `player_or_camera_position_in_play`, `distance_squared`; `next_float_in(-0.05, 0.05)`; `play_positional` | **Draw:** one, only inside the range | the range's square on both sides; the pitch is the row's plus the draw, in this order |
+| C21 | `sucoaster_entrypoint_17` [asm_review]; C3, C20; exported | row | `player_or_camera_position_in_play`, `distance_squared`; `next_float_in(-0.05, 0.05)`; `play_positional_sound_muffled_underwater` | **Draw:** one, only inside the range | the range's square on both sides; the pitch is the row's plus the draw, in this order |
 | C22 | `sucoaster_entrypoint_18`; C10, input control | – | `play_footsteps(actor, None)` | – | – |
 | C23 | `sucoaster_entrypoint_19`, `func_8080215C_sucoasterfly`; many | block 1 | `set_look_pause(1)` when the expression exists | – | merged |
 | C24 | `sucoaster_entrypoint_20`, `sucoasterfly_entrypoint_6`; the draw hook | – | `set_standard_draw` | – | [D] no parameters declared; merged |
 | C25 | `sucoaster_entrypoint_21` [asm_review]; the message hook; 6 members forward | §6.4 | §6.4 | **Wrap:** 0x2B's frames into a byte | every message of §6.4 and one other (0) |
-| C26 | `sucoaster_entrypoint_22`; C3, stunned, dinosaur | part: scale; row: push radius and height | `in_cycle`, `is_returning` (pushes unless in the cycle and not returning), `push_players_out_of` | – | – |
+| C26 | `sucoaster_entrypoint_22`; C3, stunned, dinosaur | part: scale; row: push radius and height | `in_cycle`, `is_returning` (pushes unless in the cycle and not returning), `push_players_out_of_sphere` | – | – |
 | C27 | `func_8080202C_sucoaster` | `sight_limited` | C40, `is_noticeable`, `player_position_of`, `is_point_in_sphere` | – | the sight range on both sides |
 | C28 | `func_808020B8_sucoaster` | row: turn | `turn_yaw` with the three numbers times the scale | – | – |
 | C29 | `func_80802130_sucoaster`; C1 | `presentation.leash_from_placement`, `placement_value`; writes leash, `leash_fixed` | – | **Stop:** scale times length is converted before the leash is stored. **Wrap:** 16 bits | placement value at its "unset" value and beside it |
@@ -355,7 +390,7 @@ it again after a call that can reach the actor (a send, `request_state`,
 | C33 | `func_80802384_sucoaster` | part | `next_float_in(-20, 20)`; `steer(result, {y, y}, leash, AVOID_ACTORS, None)` | **Draw:** one | – |
 | C34 | `func_80802400_sucoaster`; C4 (CHASE) | row: attack range; part: scale; `Motion::speed` | C40, `first_hit_sphere`, `delta`, then a loop of `approach` and `delay_factor` until the speed is 0, `distance_squared_xz` | the loop does not end for a `delay_factor` of 0 or less (as the original; the specification keeps it positive) | the range on both sides |
 | C35 | `func_80802550_sucoaster` | – | C27; C36 | – | – |
-| C36 | `func_80802594_sucoaster` | row: feared | C40; `has_transformation_in`; `movement_class_of`; `attack_on(target, marker)` | – | class 3; attacks 0xF and 0x19 (4c's `AttackKind` constants) |
+| C36 | `func_80802594_sucoaster` | row: feared | C40; `has_transformation_in`; `movement_class`; `attack_on(target, marker)` | – | class 3; attacks 0xF and 0x19 (4c's `AttackKind` constants) |
 | C37 | `func_8080264C_sucoaster` | yaw | C40; `yaw_to_player_of`; the actor's yaw without a target | – | – |
 | C38 | `func_80802690_sucoaster`; message 0x29 | row: expression model | only without block 1 and with `override_capacity(model's low byte) != 0`: C41 with the walker's three numbers | – | – |
 | C39 | `func_80802728_sucoaster`, `func_80802128_sucoasterfly` | block 1 | `release_expression(EXPRESSION_SLOT)` when it exists | – | merged |
@@ -363,7 +398,7 @@ it again after a call that can reach the actor (a send, `request_state`,
 | C41 | – (helper) | – | `acquire_expression`, `set_look_limits`, `set_range` | – | – |
 | C42 | `sucoasterdata_entrypoint_0`; C1 | `WalkerData::kinds` | – | – | an id equal to row 0's and an unknown id both give kind 0 |
 | C43 | `sucoasterdata_entrypoint_1`; many | – | – | – | kind 0 to 8 (Q-5b1-9); the port panics beyond |
-| C44 | `sucoasterdata_entrypoint_2`, `_3`, `_4` | – | – | – | 0 for a kind above 8 |
+| C44 | `sucoasterdata_entrypoint_2`, `sucoasterdata_entrypoint_3`, `sucoasterdata_entrypoint_4` | – | – | – | 0 for a kind above 8 |
 | C45 | `sucoasterdata_entrypoint_5`; C25 (0x38) | – | – | – | `None` and count 0 for the kinds without a list and for kind 3 with another actor id |
 
 Exceptions:
@@ -383,7 +418,7 @@ Exceptions:
 |---|---|---|
 | the 0x1C bytes at the start of data block 0 | game state | `Walker` (T1) |
 | `D_808003C0`, `D_8080041C_sucoasterdata` (nine rows of 0x5C bytes) | initialised data | `WalkerData::kinds: Vec<WalkerKindRow>`, loaded by `bt_game`'s loader (R-1.10) |
-| `D_808006FC` to `D_80800990_sucoasterdata` (nine lists of 12-byte rows) | initialised data | `WalkerData::ice_chunks: Vec<IceChunks>`, in the original's order |
+| `D_808006FC` to `D_80800990_sucoasterdata` (nine lists of 12-byte rows) | initialised data | the rows go to `bt_game`'s loader, which numbers the lists (Q-5b1-8's answer; main's `IceChunksWorld::ice_chunks` resolves a reference); `WalkerData::ice_chunks: Vec<IceChunksRef>` holds the nine references in the original's order (as main's walking beehive holds its `IceChunksRef`) |
 | the literals of `sucoasterdata_entrypoint_2` to `_4` (27 speeds in three `switch`es) | literals of the code | three private `const` arrays of `[i32; 9]` in `params.rs` |
 | `D_exp_sucoaster_entrypoint_2`, `_11`, `_17` (the overlay's export table) | mechanism (overlay linkage) | nothing |
 
@@ -432,8 +467,8 @@ Declarations: `workers/p5/g5b1/src/ai/{walker,params,common}.rs`
   `push_height: i16` (+0x54, +0x56), `attack_query_base: i16` (+0x58).
   The halfwords +0x48 and +0x5A have no reader and are not fields (O10).
 - **T14 `IceChunks { rows }`, `IceChunksRef { list: usize, count: i32 }`**
-  [O14]; both are 4d L9's types (`subsystems::combat::freeze`,
-  `freeze_chunks.md`), declared here as stand-ins until L9 is ported;
+  [O14]; both are on main (`bt_game_core::subsystems::combat::freeze::chunks`,
+  with the row type `IceChunkRow`); this unit declares neither;
   message 0x38 answers with `ReplyRef::IceChunks(IceChunksRef)`
   (Q-5b1-8, P3-20). **T15 `WalkerData { kinds,
   ice_chunks }`**.
@@ -510,23 +545,33 @@ stands for `<W: WalkerWorld, S: WalkerHost>`, every function takes
 46 originals: 42 ported (one split), 4 merged into `common` with the
 flyer's twins. Helpers (all (p)): `track_target_on_turn_frame`,
 `start_wandering(…, low: i32, high: i32)`, `start_running(…, factor:
-f32)`, `answer_attack_query(…, argument: i32) -> i32`,
+f32)`, `answer_hit_reply(…, argument: i32) -> i32`,
 `answer_ice_chunks(…) -> i32`, `common::answer_look_angles(…) -> i32`,
 `WalkerKindRow::cue(&self, cue: WalkerCue) -> &CueSound`.
 
-**The bundle.** `WalkerWorld` (blanket; `ai/mod.rs`; the scratch crate's
-`AiWorld` stands for it): `ActorWorld + EngineWorld + ContentWorld +
-PhysicsWorld + PlayerWorld + CombatWorld + EffectsWorld + CameraWorld +
-SoundWorld + SpatialWorld + CutsceneWorld + FrameworkWorld`, 4a group
-3's `SteerWorld` and `JoyWorld`, group 1's `AnimationWorld` and
-`ResourceWorld`, and 4c's trait of the eggs. One bundle for the three
-modules of the walker (they call each other).
+**The bound (rule 19a; plan check 2026-12-22).** The list below is what
+the code reaches, not a bound. `ai::walker::common` declares
+`AiServices: ActorWorld + ContentWorld` (one method per callee that the
+shared functions of walker and flyer reach outside `ActorWorld`, each
+with the exact name and signature of main's item in §0.3, or of the
+existing trait that has it); `ai::walker` declares `WalkerServices:
+AiServices` with the walker's and the hit's further callees, and the
+bundle `WalkerWorld: WalkerServices` with a blanket impl. Members extend
+`WalkerServices` with a narrow trait of their own. Reached: `ActorWorld
++ EngineWorld + ContentWorld + PhysicsWorld + PlayerWorld + CombatWorld
++ HitWorld + EffectsWorld + CameraWorld + SoundWorld + SpatialWorld +
+CutsceneWorld + FrameworkWorld`, 4a group 3's `SteerWorld` and
+`JoyWorld`, group 1's `AnimationWorld` and `ResourceWorld`, and 4c's
+egg bounds. One services trait for the three modules of the walker
+(they call each other).
 
 ## 6. The cut
 
 ### 6.1 Files
 
-`ai/mod.rs` (the bundle), `ai/common.rs` (what walker and flyer share:
+`ai.rs` (only the two `pub mod` lines: `ai` is no mapped module, so it
+holds no code, standing rule of 2026-12-19), `ai/walker/common.rs`
+(`AiServices` and what walker and flyer share:
 F2, F23, F24, F39, the expression helper, the look-angles answer, the
 health core of `walker_hit.md`, the ground ring of `walkers.md`),
 `ai/walker.rs` in four parts (the part and its flags; the hooks `start`,
@@ -574,10 +619,10 @@ yaw unless `player_driven`; FLEE the flee yaw. LEAVE: `set_collidable
 
 A `match` on the message; result 1 unless said. 1 and 2:
 `input_control::on_activity_message` unless suspended (sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)).
-0x4D is `ai::walker::messages::FELL_OUT` (P1-03). 3 / 4: `chases`
+0x4D is the catalogue's `Message::FELL_OUT`. 3 / 4: `chases`
 and `alert` cleared / set. `BURNING` (0x2B): both set when the argument
-is 0, cleared otherwise, and then the cry delay. `ATTACK_QUERY` (0x50):
-`answer_attack_query` (0 unless in ATTACK with `stomp_cancelled`).
+is 0, cleared otherwise, and then the cry delay. `HIT_REPLY` (0x50, the catalogue's `Message::HIT_REPLY`: "coasters answer it"):
+`answer_hit_reply` (0 unless in ATTACK with `stomp_cancelled`).
 0x4D: 0 when `set_respawn_state(WAITING)` fails (P2-158, checked: the
 call writes the respawn record, the actor's bits, health, position and
 yaw and the floor record (4a g2 C33, C34a), not the `Motion` block).
@@ -617,7 +662,7 @@ count. 0x9A: unless in DIE: C13 (DIE) and `reset_activity_radius(true)`.
 | node / target | the **target** (a player's slot) |
 | states 1 to 18 | `START`, `IDLE`, `STROLL`, `WALK`, `NOTICE`, `TURN_BACK`, `ALERT`, `CHASE`, `ATTACK`, `FLEE`, `FLINCH`, `DIE`, `DEAD`, `LEAVE`, `STUNNED`, `AWAY`, `FROZEN`, `BURNING` |
 | the request's third argument 0 to 9 | `ChangeReason::{OWN, BLOCKED, TURNED_BACK, TOUCHED, STRUCK, BEATEN, DRIVEN, WOKEN, RESPAWNED, RECOVERED}` |
-| messages (constants in `impl Message`, all provisional but the four that exist; 1, 2 and 0x4D are module constants `ai::walker::messages::{WOKEN, LEFT_BEHIND, FELL_OUT}` (P1-03), 1 and 2 sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)) | 1 `WOKEN`, 2 `LEFT_BEHIND`, 3 `STAND_DOWN`, 4 `STAND_TO`, 0x29 `RESOURCES_ACQUIRED`, 0x2A `RESOURCES_RELEASED`, 0x2B `BURNING`, 0x38 `ICE_CHUNKS`, 0x42 `STATE_REQUEST`, 0x4D `FELL_OUT`, 0x50 `ATTACK_QUERY`, 0x94 `LOOK_ANGLES`, 0x9A `BEAT`, 0xB6 `STOMPED`; existing: 0x8F `RESPAWN_STATE`, 0x95 `ACTIVATED`, 0x3D `AFTER_LOOP` |
+| messages (the catalogue's constants in `impl Message`, `messages.rs`, aligned at the plan check 2026-12-22; the three missing ones are added there in numeric order by this unit, D-W5-35) | 1 `POSSESSED`, 2 `RELEASED` (sender: Bottles' revenge, 6-3), 3 `STAND_DOWN`, 4 `STAND_TO`, 0x29 `RESOURCES_ACQUIRED`, 0x2A `RESOURCES_RELEASED`, 0x2B `BURNING`, 0x38 `ICE_CHUNKS`, 0x3D `AFTER_LOOP`, 0x4D `FELL_OUT`, 0x50 `HIT_REPLY`, 0x8F `RESPAWN_STATE`, 0x94 `LOOK_ANGLES`, 0x95 `ACTIVATED` (all on main); new: 0x42 `STATE_REQUEST`, 0x9A `BEAT`, 0xB6 `STOMPED` |
 | `func_80107C00` | group 2's `delay_factor` (used here as a speed factor: the name is theirs) |
 
 ## 9. For the specification and the adapter
@@ -689,11 +734,13 @@ Q-5b1-1 to Q-5b1-10 (§0.4). For this unit also:
 - **Q-5b1-11. `update_burning`'s test `!block & 0x1B`** (§6.2): ported as
   written (true only for a block byte of 0), reported as category G.
   Blocks nothing.
+  **Answered (provisional, 2026-12-22):** as planned; the porter reports.
 - **Q-5b1-12. The asm-reviewed functions** (`sucoaster_entrypoint_11`,
   `_17`, `_21`) are planned from the present C, which now decompiles
   them; the mapping's notes describe an older partial. If the porter's
   oracle run shows the C wrong, the assembly decides and the deviation is
   reported with the case.
+  **Answered (provisional, 2026-12-22):** as planned; the porter reports.
 
 ## 12. Checks
 
