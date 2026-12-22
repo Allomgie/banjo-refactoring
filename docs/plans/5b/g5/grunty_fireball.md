@@ -2,10 +2,15 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5b-5 (2026-12-22):** names aligned to main at `3c78a01` (record `claude-workspace/wave5/coord/plancheck/PC_5b-5.md` §4): `PlayerWorld::{player_position_of, is_present}`, the light calls as services methods (`LightServices`' names), the flag views (`kind_value`, `kind_latch`), the narrow services (§5), the two ids into `bt_game_content::actor_ids`. `DROP_TO` (0x9B) is not yet in the catalogue on main (M5); `impl KindState for Motion` comes with 5b-1 U1 (M1). Ported with or after 5b-4's `hag1` unit, which declares `hag1::messages::CAST` (Q-PC5-5, D-W5-68); PC_5b-5 §7.
+
 Read with `klungo.md` §0. Grunty herself is 5b-4's (`hag1`); her
 messages are 5b-4's names (Q-5b4-1, P1-03): 0x0A is the module constant
 `hag1::messages::CAST` (0x0A has no global name, P1-01), 0x9B the global
-`DROP_TO`. The bare `CAST` below means `hag1::messages::CAST`.
+`DROP_TO` (not yet in the catalogue on main: the first ported user, this
+unit or 5b-4's `hag1`, adds `Message::DROP_TO`; PC_5b-5 M5). The bare
+`CAST` below means `hag1::messages::CAST`, declared by 5b-4's `hag1`
+unit; this unit is ported with or after it (Q-PC5-5, D-W5-68).
 
 ## 1. Summary
 
@@ -54,9 +59,9 @@ Exceptions: O7 merges on C2, C6, C7; [D] on C6, C7, C8 (Q-5b5-5).
 | Original | Class | Becomes |
 |---|---|---|
 | local block (both) | game state | `Motion` (R-motion; moved by the steps) with the views of T1 |
-| `speed`'s word (+0x24) | game state | the light id: an O3 view by bit pattern; 4b names the view (P2-08; Q-5b5-17) |
+| `speed`'s word (+0x24) | game state | the light id: an O3 view by bit pattern (P2-08; Q-5b5-17); main has no named view of the word, so the module keeps a private one over `Motion::speed` (`f32::to_bits` / `from_bits`; Q-PC5-4, D-W5-67) |
 | big: anchor words (+0x18..+0x20) | game state | `homing_radius`, `drop_to`, `fall_speed` (O3) |
-| big: ids 8..0, lifecycle bit 20 | game state | the target slot (`kind_value`), "stopped homing" (`kind_latch`) |
+| big: ids 8..0, lifecycle bit 20 | game state | the target slot (main's `ActorIds::kind_value`), "stopped homing" (main's `LifecycleFlags::kind_latch`) |
 | the sounds, scripts, colours, radii | initialised data | `FireballData` per kind (K6) |
 
 ## 4. Types
@@ -68,8 +73,15 @@ Declarations: `workers/p5/g5b5/src/grunty_fireball.rs` (compiled):
 
 ## 5. Functions (ids F…)
 
-`<W>` is `FireballWorld` (`BossWorld` + `LightingWorld` + `PhysicsWorld`
-+ `KindValue` + 5-0's `kind_latch`).
+`<W>` is the narrow `FireballServices: ActorWorld + ContentWorld` (5-0
+§3.5, amendment 2026-12-20; rule 19a for direct calls); what it reaches
+is the stand-ins' list `BossWorld` + `LightingWorld` + `PhysicsWorld` +
+`KindValue` + 5-0's `kind_latch` (the last two are main's flag
+accessors, not world traits; the light calls are services methods named
+as `subsystems::effects::lights::LightServices` names them). The ids
+0x4F2 and 0x4F6 (spawned by Grunty) are constants in
+`bt_game_content::actor_ids` (5-0 §4.3), added by whichever of this unit
+and 5b-4's `hag1` unit comes first (D-W5-68).
 
 | Id | Original | Rust item | Kind | Row |
 |---|---|---|---|---|
@@ -134,6 +146,23 @@ cover both aliases of the merged functions.
   against T2; no change planned here.
   **Answered (2026-12-12, P4-03):** no change here; 5b-4 checked its
   sender against T2 and the layouts agree (`hag1/attacks.md` §6.4).
+
+Questions of the plan check 5b-5 (`PC_5b-5.md` §6):
+
+- **Q-PC5-4. The bit-pattern view of `Motion::speed`'s word** (the
+  light id, §3): Q-5b5-17's answer said 4b names it; main has none.
+  Recommendation: a private O3 view in this module.
+  **Answered (provisional, D-W5-67, 2026-12-22):** a private view over
+  `Motion::speed` (`f32::to_bits` / `from_bits`); no core item.
+- **Q-PC5-5. Names shared with 5b-4**: the fireballs import
+  `hag1::messages::CAST` (0x0A, declared by the sender's module, P1-01)
+  and share `DROP_TO`, `PARTY_DEFEATED` and the ids 0x4F2/0x4F6 (5b-4's
+  `attacks.md` names the ids as module constants). Recommendation: port
+  this unit with or after 5b-4's `hag1` unit; the ids go to
+  `actor_ids` in whichever unit comes first.
+  **Answered (provisional, D-W5-68, 2026-12-22):** this unit is ported
+  with or after 5b-4's `hag1` unit; the ids 0x4F2/0x4F6 go to
+  `bt_game_content::actor_ids` in whichever unit comes first (5-0 §4.3).
 
 ## 12. Checks
 

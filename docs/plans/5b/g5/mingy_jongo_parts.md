@@ -2,6 +2,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5b-5 (2026-12-22):** names aligned to main at `3c78a01` (record `claude-workspace/wave5/coord/plancheck/PC_5b-5.md` §4): the light calls as services methods (`LightServices`' names), `CollectiblesWorld::is_spawned` for "jiggy collected", the flag views (`kind_latch_2`, `visible`, `fading`, `kind_value`), the narrow services (§5). `VISIBILITY_QUERY` (0x1C) is not yet in the catalogue on main (M5); `impl KindState for Motion` comes with 5b-1 U1 (M1). Port with or right after `mingy_jongo.md` (the kinds read the boss's block, R-other). PC_5b-5 §7.
+
 Read with `klungo.md` §0 and `mingy_jongo.md`.
 
 ## 1. Summary
@@ -27,10 +29,10 @@ marker as its partner, +0x3C):
 |---|---|---|---|---|---|
 | C1 | s `chevilmumbo_entrypoint_1` | – | – | – | descriptor (update C3, alt. `follow_path`, draw C7, remove C4, handlers, first update C5, spawn, message C6) |
 | C2 | s `func_8080300C`; C3, C6 | light (ids 8..0) | a light → `fade_out_light(light, 1.4, 3)` stored back (nine bits); `create_from_script(12)`; a one-shot; collidable off; delete | – | the stored id is truncated (Q-5b5-15) |
-| C3 | s `func_808030AC`; update | motion, rotation, light, timer | the boss (`of_marker(partner)`); `update_loop_sound`; roll += 500·dt; state 1: the light's radii (scale·400, ·1000), colour, position; jiggy 0x47 not collected → target := boss `target` + 100 up; target yaw, pitch; turn := share · difference; yaw += turn; pitch += share · its difference; not fading (`fading()`, presentation 17..16, zero) → turned += \|turn\|, > 720 → `start_fade_out_and_delete`; homing time > 0 → −= dt, else share × 0.5; velocity := `set_direction(pitch, yaw, speed)`; `move_actor(0x400007)` hit wall → C2; speed −= 200·dt; timer > 0 → −= dt, else delete | – | – |
+| C3 | s `func_808030AC`; update | motion, rotation, light, timer | the boss (`of_marker(partner)`); `update_loop_sound`; roll += 500·dt; state 1: the light's radii (scale·400, ·1000), colour, position; jiggy 0x47 not collected (`CollectiblesWorld::is_spawned`, `func_800D0A9C`) → target := boss `target` + 100 up; target yaw, pitch; turn := share · difference; yaw += turn; pitch += share · its difference; not fading (`fading()`, presentation 17..16, zero) → turned += \|turn\|, > 720 → `start_fade_out_and_delete`; homing time > 0 → −= dt, else share × 0.5; velocity := `set_direction(pitch, yaw, speed)`; `move_actor(0x400007)` hit wall → C2; speed −= 200·dt; timer > 0 → −= dt, else delete | – | – |
 | C4 | s `func_80803358`; on remove | light | a light → `reset_to_defaults(light)` | – | – |
 | C5 | s `func_80803388`; first update | scale, light, motion, timer, rotation | the boss; scale 0.4; light := `allocate` (into nine bits); speed 1000; timer 2.5; homing time 0.5 (boss health < 5) or 0.25; share ≈0.8 or ≈0.4; yaw and pitch to the boss's target + 100 up | – | **the light id truncated to nine bits** (Q-5b5-15); the C's `if` with an empty else around the speed is dead (one store) |
-| C6 | s `func_808034C8`; message | – | `SHOT` → C2; `VISIBILITY_QUERY` → the boss's `retry_flag` → 2, else 1; `PRE_DRAW` → a bone pose (identity), `standard_pre_draw`, `set_bone_matrix_variant`, rotation (roll, 0, 0) as a quaternion on bone 0x2A; reply 1; others 0 | – | – |
+| C6 | s `func_808034C8`; message | – | `SHOT` → C2; `VISIBILITY_QUERY` (0x1C; not yet in the catalogue on main, M5) → the boss's `retry_flag` → 2, else 1; `PRE_DRAW` → a bone pose (identity), `standard_pre_draw`, `set_bone_matrix_variant`, rotation (roll, 0, 0) as a quaternion on bone 0x2A; reply 1; others 0 | – | – |
 | C7 | s `func_808035A8`; draw | pitch | pitch negated; draw distance; render mode 2; `draw(position, rotation, scale, model 0x69E)`; the standard draw; pitch restored | **Draw:** two models | **[D]**: `set_draw_distance_of` called without its argument |
 | C8 | p `chevilmumbo_entrypoint_2` | – | – | – | descriptor |
 | C9 | p `func_8080362C`; C10, C12 | state, bits 19, 16, flags, position, timer | `play_animation(state)`; 4: lifecycle 19 := 1; 2: visible, 19 := 1; 3: flag 0xA33 cleared, position := origin; 1: flag 0xA32 cleared, position := raised, not visible; timer 0 | – | – |
@@ -59,9 +61,9 @@ Exceptions: [D] on C7, C12 (Q-5b5-5).
 | Original | Class | Becomes |
 |---|---|---|
 | spell local block | game state | `Motion` with the views `roll`, `turned`, `homing_time`, `turn_share` (T1, R-motion) |
-| spell ids 8..0 | game state | the light (Q-5b5-15) |
+| spell ids 8..0 | game state | the light (Q-5b5-15), through main's `ActorIds::kind_value()` / `set_kind_value` |
 | prop local words 0..2 | game state | `ArenaPropLocal { raised_at }` |
-| prop lifecycle 19, 16 | game state | the move's one-shot pending (D1: `kind_latch_2()`, P1-17), `visible` |
+| prop lifecycle 19, 16 | game state | the move's one-shot pending (main's `LifecycleFlags::kind_latch_2()`, D1), `visible` |
 | flash local words 4, 5 | game state | `FlashLocal { timer, brightness }` |
 | the light colour, scripts, sounds, the ROM point | initialised data | the module's `MingyData` (K6) |
 
@@ -74,8 +76,14 @@ with `state::{GROWING 2, FLICKERING 3, FADING 4, DONE 5}`.
 
 ## 5. Functions (ids F…)
 
-`<W>` is `MingyPartsWorld` (`BossWorld` + `LightingWorld` +
-`PhysicsWorld` + `MingyViews` + `KindValue`). F*n* ↔ C*n*; all fixed.
+`<W>` is the narrow `MingyServices: ActorWorld + ContentWorld` of
+`mingy_jongo.md` §5 (or one trait per module; 5-0 §3.5, amendment
+2026-12-20); what it reaches is the stand-ins' list `BossWorld` +
+`LightingWorld` + `PhysicsWorld` + `MingyViews` + `KindValue`
+(`KindValue` is main's `ActorIds::kind_value`, `MingyViews` private views;
+the light calls are services methods named as
+`subsystems::effects::lights::LightServices` names them). F*n* ↔ C*n*;
+all fixed.
 
 | Id | Original | Rust item |
 |---|---|---|

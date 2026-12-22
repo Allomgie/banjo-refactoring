@@ -1,6 +1,8 @@
-# Plan: `actors::bosses::klungo::{doors, forcefield, leave, phial, spiral}` (from `ch/klungo/doors.c`, `forcefield.c`, `leave.c`, `phial.c`, `spiral.c`; decomp `dd255b2`)
+# Plan: `actors::bosses::klungo::{doors, forcefield, leave, phial, spiral}` (from `ch/klungo/doors.c`, `ch/klungo/forcefield.c`, `ch/klungo/leave.c`, `ch/klungo/phial.c`, `ch/klungo/spiral.c`; decomp `dd255b2`)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-5 (2026-12-22):** heading and descriptor rows give the TU paths and the second entry points in full (tool check); names aligned to main at `3c78a01` (record `claude-workspace/wave5/coord/plancheck/PC_5b-5.md` §4): `door::messages::{OPEN, CLOSE}`, `Message::DIALOG_FRAME_SHOT` (0x57), `drawn_this_frame`, `in_map_bounds`, `markers::set_draw_layer`, `draw::set_target_classes`, `markers::bounds`, `cutscene_runs`, the narrow services (§5). Ported as two units (D-W5-66; §5 marks each function): **U4** doors, forcefield, leave and phial (28 functions) after 5b-1 U1 (`impl KindState for Motion`); **U5** the spiral (9 functions) after 5c-5's `dialog_shot` unit, with the change of `kit::talk::start_dialog` to `Option<&Vec3>` as its first task (D-W5-67; PC_5b-5 M2, M7). The check's questions are §11 Q-PC5-1, -3, -7, answered provisionally.
 
 Read with `klungo.md` §0 (the group's shared part).
 
@@ -12,7 +14,7 @@ The five small kinds around Klungo's fights, one submodule each of
 - **doors** (0x41F left, 0x420 right): the arena doors, made through
   5a-1's door library by a ROM row per map (sliding or, locked, fading);
   a locked door hums by its alpha and sparks when struck. Klungo closes
-  and opens them (`CLOSE`, `OPEN`).
+  and opens them (`door::messages::{CLOSE, OPEN}`).
 - **forcefield** (0x421): the bubble Klungo raises before a volley
   (`klungo.md` §6.6); the mapping's open question "bubble or barrier"
   is answered so. A spinning sprite with a point light and a hum that
@@ -34,12 +36,12 @@ forcefield, `l` leave, `p` phial (`t` its trail), `s` spiral.
 
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
-| C1 | d `chklungodoors_entrypoint_0`, `_1` | – | – | – | the two descriptors |
-| C2 | d `func_80800018`; first update | local row, scale, marker kind, active | the row of `current_map`; `set_scale(row)`; target class 0; the right door: locked → `set_active(true)`, `make_fading(0xA82A, the row's flag)`, else `make_sliding(0, 90, distance, 0x122, flag)`; the left door the same with no flag; made → `set_move_time(0.7)`, `set_open_delay` (2.0 right, 0.25 left), `use_sound_preset(row)`; locked → the marker's kind := 0x331, `set_active(true)`, `set_collidable(made == Closed)` | **stop** with no row: panics "klungo door: no row for this map" (O9, P1-12, a glitch candidate; Q-5b5-10) | – |
+| C1 | d `chklungodoors_entrypoint_0`, `chklungodoors_entrypoint_1` | – | – | – | the two descriptors |
+| C2 | d `func_80800018`; first update | local row, scale, marker kind, active | the row of `current_map`; `set_scale(row)`; draw layer 0 (`markers::set_draw_layer`); the right door: locked → `set_active(true)`, `make_fading(0xA82A, the row's flag)`, else `make_sliding(0, 90, distance, 0x122, flag)`; the left door the same with no flag; made → `set_move_time(0.7)`, `set_open_delay` (2.0 right, 0.25 left), `use_sound_preset(row)`; locked → the marker's kind := 0x331, `set_active(true)`, `set_collidable(made == Closed)` | **stop** with no row: panics "klungo door: no row for this map" (O9, P1-12, a glitch candidate; Q-5b5-10) | – |
 | C3 | d `func_80800234`; update | spark timer | 5a-1's `update`; locked: `update_loop_sound(alpha > 0, hum)`, `set_loop_pitch(remap_clamped(alpha, 0, 255, 0.7, 1.4))`; state 1 and the timer expired → collidable on | – | – |
-| C4 | d `func_80800300`; message | spark timer | `ACTIVATED` → `set_model(row model by the door, the marker's model field +0x16)`; `OPEN`/`CLOSE` → locked: collidable off; `STRUCK` → `marker_bounds(argument)`'s point, `electric_zap`, timer 0.2, collidable off, reply 1; all but `STRUCK` then 5a-1's `on_message` | – | the argument of `STRUCK` is the striker's marker |
+| C4 | d `func_80800300`; message | spark timer | `ACTIVATED` → `set_model(row model by the door, the marker's model field +0x16)`; `door::messages::OPEN`/`CLOSE` → locked: collidable off; `STRUCK` → `markers::bounds(argument)`'s point (`func_800EC75C`), `electric_zap`, timer 0.2, collidable off, reply 1; all but `STRUCK` then 5a-1's `on_message` | – | the argument of `STRUCK` is the striker's marker |
 | C5 | f `chklungoforcefield_entrypoint_0` | – | – | – | descriptor |
-| C6 | f `func_8080000C`; first update | local | spin speed := `next_float_in(30, 45)` times ±1 (`chance(0.5)` first); light: allocate, position, colour; frame animator: create, frame count 255, duration 1, keys (3); `start_fade_in`; target classes 0x40 | – | the RNG order |
+| C6 | f `func_8080000C`; first update | local | spin speed := `next_float_in(30, 45)` times ±1 (`chance(0.5)` first); light: allocate, position, colour; frame animator: create, frame count 255, duration 1, keys (3); `start_fade_in`; target classes 0x40 (`draw::set_target_classes`) | – | the RNG order |
 | C7 | f `func_808000F0`; update | spin | spin += speed·dt; `update_loop_sound(true)`; `set_loop_volume((i32) remap(alpha, 0, 255, 8000, 32767))`; light → `set_radii_pair(r, 2r)`, r = remap(alpha → 300..800) | – | the volume's conversion (truncation) |
 | C8 | f `func_808001D4`; on remove | light, sprite | light → `reset_to_defaults`, none; sprite → `destroy`, none | – | – |
 | C9 | f `func_80800228`; message | light | `klungo::messages::PHASE_OVER` (0x2C, Klungo's module constant, P1-01) → light → light := `fade_out_light(light, 2.4, 2)`; `start_fade_out_and_delete`; reply 1; else 0 | – | **[D]**: an extra argument (the actor) and the duration as bits (Q-5b5-5) |
@@ -47,28 +49,28 @@ forcefield, `l` leave, `p` phial (`t` its trail), `s` spiral.
 | C11 | l `chklungoleave_entrypoint_0` | – | – | – | descriptor |
 | C12 | l `func_8080000C`; first update | – | `set_path_speed(300)`, `set_snap_to_floor` | – | **[D]**: no return; 300 passed as bits |
 | C13 | l `func_80800038`; update | – | `follow_path`; C15 | – | **[D]**: `follow_path` is called without its argument (the actor in the register) |
-| C14 | l `func_80800060`; message | – | `ACTIVATED` → cutscene 0x5B (`glcutDll_entrypoint_19`) → `start_dialog(marker, 0x162E, 0x44, position, 0xAB)`, `main_enter_pod_with_node_camera(marker, 0, 6, 0x2911)`; else delete; reply 1; others 0 | – | – |
+| C14 | l `func_80800060`; message | – | `ACTIVATED` → `cutscene_runs(0x5B)` (`_glcutDll_entrypoint_19`) → `start_dialog(marker, 0x162E, 0x44, position, 0xAB)`, `main_enter_pod_with_node_camera(marker, 0, 6, 0x2911)`; else delete; reply 1; others 0 | – | – |
 | C15 | l `func_808000F0` | – | `play_footsteps(frames)` | – | – |
-| C16 | p `chklungophial_entrypoint_0`, `_1` | – | – | – | the two descriptors |
+| C16 | p `chklungophial_entrypoint_0`, `chklungophial_entrypoint_1` | – | – | – | the two descriptors |
 | C17 | p `func_80800018`; first update | velocity, spin speeds, block 0 | `predicted_anchor_position(main, timer, 5)`; velocity := (target − position) / `flight_time`; velocity y += 400 · `flight_time`; the two spin speeds (±, random ranges; four RNG draws in order); origin := position; cue 0.15; light: allocate, colour, radii (250, 600), position; no trail (`first_of_id(0x423)`) → `defer_spawn(0x423, origin 0, 0.0, 0x32)` | – | `flight_time` 0 gives infinities (as the C) |
-| C18 | p `func_80800204`; update | rotation, velocity, light | cue timer expired → the cue; state 1: yaw and pitch += dt·speeds (normalised), velocity y −= 800·dt, `move_actor(0x400007)` hit wall → C20(true); `chance(0.6)` and a trail → `drawn_point_or_position(4)`, C26(0); outside the scene's bounds → delete, free the light; a light → its position | – | – |
+| C18 | p `func_80800204`; update | rotation, velocity, light | cue timer expired → the cue; state 1: yaw and pitch += dt·speeds (normalised), velocity y −= 800·dt, `move_actor(0x400007)` hit wall → C20(true); `chance(0.6)` and a trail → `drawn_point_or_position(4)`, C26(0); outside the map's bounds (not `in_map_bounds`, G3) → delete, free the light; a light → its position | – | – |
 | C19 | p `func_8080038C`; message | – | `SHOT` → C20(false), reply 1; else 0 | – | – |
 | C20 | p `func_808003C8` | block 0 | `model_centre`; the splash from the origin's yaw; `create_from_script` (10); two one-shots; by impact: C21 → a decal particle with its rotation (`(i16)` of the angles), the splash script, a one-shot, six trail sprites at random points with growing delays; else a puff (2); light → `fade_out_light(1.5, 2)`; delete; collidable off | – | the angle conversions; the RNG order |
 | C21 | p `func_808006B4`; C20 | – | `segment_hit` from −6·dt to +3·dt along the velocity (the actor's collision filter); `yaw_and_tilt_of_vector` → `Some`; a vertical normal → `Some` (zero rotation); else `None` | – | `Option<(point, rotation)>` (O6) |
 | C22 | t `func_80800820`; first update | – | – | – | empty |
 | C23 | t `func_80800828`; update | block 0 | per sprite: delay expired → hold expired → frame += 15·dt; frame > 11 → **`swap_remove`**, the same index again; else height += rise·dt; state 2 and none left → delete | – | `step_timer_or_expire` per timer |
 | C24 | t `func_80800980`; message | – | `DISMISS` → `start_animation(2)`, reply 1; else 0 | – | – |
-| C25 | t `func_808009BC`; draw | `frame_flag` | `frame_flag` := 1; sprites → asset 0x9CF, combine mode 1, batch, keep small; per sprite with delay exactly 0: scale, roll, `draw_batched_billboard(frame truncated, 255)`; end batch | **Draw:** the batch | the frame's conversion |
+| C25 | t `func_808009BC`; draw | `drawn_this_frame` | `set_drawn_this_frame(true)`; sprites → asset 0x9CF, combine mode 1, batch, keep small; per sprite with delay exactly 0: scale, roll, `draw_batched_billboard(frame truncated, 255)`; end batch | **Draw:** the batch | the frame's conversion |
 | C26 | t `func_80800AEC`; C18, C20 | block 0 | full (50) → `false`; else a record zeroed, position, hold (0.55..1.25), frame 0, delay, scale (0.85..1.15), rise (40..80), roll (0..359) | – | the RNG order |
 | C27 | s `chklungospiral_entrypoint_0` | – | – | – | descriptor |
 | C28 | s `func_8080000C`; first update | territory | `props_of_id_and_selector(0x154, 0x33)` → `assign_territory_at` (first prop); `set_path_speed(300)`; `set_snap_to_floor` | – | no prop: see §7 |
 | C29 | s `func_80800060`; update | state | 1: `player_in_territory` → `play_animation(2)`, C33(15, 48); 2: C35; 3: `follow_path`, `play_footsteps`, at the end: C34, delete, flag 0x3C; the expression update | – | – |
-| C30 | s `func_8080015C`; message | – | `SHOT_END` 15 → C32(3, 1), `start_dialog(marker, 0x1638, 0xE, no target, 0xAB)`, reply 4; other shots 3; `DIALOG_ENDED` → C33(22, 48), animation 3; `DIALOG_SHOT` → C31; `RESOURCES_ACQUIRED`/`_RELEASED` → the expression (slot 1, 0xAB); `PRE_DRAW` → `standard_pre_draw`, `set_part_selector(3, 0)` | – | no camera target: `kit::talk` d11 takes `Option<&Vec3>`, `None` here (P2-24; Q-5b5-11) |
+| C30 | s `func_8080015C`; message | – | `SHOT_END` 15 → C32(3, 1), `start_dialog(marker, 0x1638, 0xE, no target, 0xAB)`, reply 4; other shots 3; `DIALOG_ENDED` → C33(22, 48), animation 3; `DIALOG_FRAME_SHOT` → C31; `RESOURCES_ACQUIRED`/`_RELEASED` → the expression (slot 1, 0xAB); `PRE_DRAW` → `standard_pre_draw`, `set_part_selector(3, 0)` | – | no camera target: `kit::talk` d11 takes `Option<&Vec3>`, `None` here (P2-24; Q-5b5-11; missing on main, PC_5b-5 M2) |
 | C31 | s `func_808002A0` | phase | 5c-5's `answer_dialog_shot` | – | wrapper (Q-5b5-2) |
 | C32 | s `func_808002FC` | phase | 5c-5's `frame_for_dialog` (owner 0xC, the framing, scale, position, rotation) | – | wrapper |
 | C33 | s `func_808003AC` | phase | 5c-5's `start_node_shot` with `speaker: None` (F-S3 as widened by P1-04) | – | wrapper; **[D]** `capod_2` with an extra argument |
 | C34 | s `func_80800430` | phase | 5c-5's `end_shot` | – | wrapper; the result is unread by C29 |
-| C35 | s `func_80800480`; C29 | – | `frame_flag` set: the first-passed times → rumble (0.8, 0.3), shake (5, 0.7), the stomp; else passed 0.7 → rumble (1.0, 0.4), shake (10, 0.8), the stomp | – | – |
+| C35 | s `func_80800480`; C29 | – | `drawn_this_frame` set: the first-passed times → rumble (0.8, 0.3), shake (5, 0.7), the stomp; else passed 0.7 → rumble (1.0, 0.4), shake (10, 0.8), the stomp | – | – |
 
 Exceptions: O9 on C2; O6 on C21; [D] on C9, C12, C13, C33 (Q-5b5-5).
 
@@ -109,12 +111,29 @@ Declarations: `workers/p5/g5b5/src/klungo_parts.rs` (compiled).
 
 ## 5. Functions (ids F…)
 
-`<W>` is `KlungoPartsWorld` (`BossWorld` + `LightingWorld` +
-`PhysicsWorld` + `DialogCameraWorld`). Fixed unless (p).
+`<W>` is narrow per module (5-0 §3.5, amendment 2026-12-20): the doors
+take `KlungoDoorsServices: DoorWorld` and register through
+`door::DoorKindsWorld`, as main's door members do
+(`JadeSnakeGroveGateServices`, `RoundDoorsServices`); the forcefield,
+leave, phial and spiral take `KlungoPartsServices: ActorWorld +
+ContentWorld` (or one trait per module). What they reach is the
+stand-ins' list `BossWorld` + `LightingWorld` + `PhysicsWorld` +
+`DialogCameraWorld`; the light calls are services methods named as
+`subsystems::effects::lights::LightServices` names them. Fixed unless
+(p).
+
+**Two units (D-W5-66).** U4 is F1–F28 (`ch/klungo/doors.c`,
+`ch/klungo/forcefield.c`, `ch/klungo/leave.c`, `ch/klungo/phial.c`: 28
+functions); U5 is F29–F37 (`ch/klungo/spiral.c`: 9 functions). The split
+follows the TUs, so the tool counts each unit alone with `--tu`:
+`rest_fns.py --tu ch/klungo/doors.c ch/klungo/forcefield.c
+ch/klungo/leave.c ch/klungo/phial.c` (U4: 28, 5.4 KiB) and
+`rest_fns.py --tu ch/klungo/spiral.c` (U5: 9, 1.3 KiB); run on this
+plan, the tool counts both (37).
 
 | Id | Original | Rust item | Kind | Row |
 |---|---|---|---|---|
-| F1, F2 | `chklungodoors_entrypoint_0`, `_1` | `doors::left_info`, `right_info` | ported | C1 |
+| F1, F2 | `chklungodoors_entrypoint_0`, `chklungodoors_entrypoint_1` | `doors::left_info`, `right_info` | ported | C1 |
 | F3 | `func_80800018_chklungodoors` | `doors::first_update` (helper `make_door`, p) | ported | C2 |
 | F4 | `func_80800234_chklungodoors` | `doors::update` | ported | C3 |
 | F5 | `func_80800300_chklungodoors` | `doors::on_message` | ported | C4 |
@@ -129,7 +148,7 @@ Declarations: `workers/p5/g5b5/src/klungo_parts.rs` (compiled).
 | F14 | `func_80800038_chklungoleave` | `leave::update` | ported | C13 |
 | F15 | `func_80800060_chklungoleave` | `leave::on_message` | ported | C14 |
 | F16 | `func_808000F0_chklungoleave` | `leave::footsteps` | ported | C15 |
-| F17, F18 | `chklungophial_entrypoint_0`, `_1` | `phial::phial_info`, `trail_info` | ported | C16 |
+| F17, F18 | `chklungophial_entrypoint_0`, `chklungophial_entrypoint_1` | `phial::phial_info`, `trail_info` | ported | C16 |
 | F19 | `func_80800018_chklungophial` | `phial::first_update` | ported | C17 |
 | F20 | `func_80800204_chklungophial` | `phial::update` | ported | C18 |
 | F21 | `func_8080038C_chklungophial` | `phial::on_message` | ported | C19 |
@@ -151,7 +170,10 @@ Declarations: `workers/p5/g5b5/src/klungo_parts.rs` (compiled).
 | F37 | `func_80800480_chklungospiral` | `spiral::stomp_effects` | ported | C35 |
 
 37 originals: 33 ported, 4 thin wrappers over 5c-5's `dialog_shot`
-(merged code, aliases kept); none deferred or dropped.
+(merged code, aliases kept); none deferred or dropped. 5c-5's
+`dialog_shot` is not on main (plan check 5b-5): the spiral (U5) is
+ported after 5c-5's unit, at the path that unit gives it (Q-PC5-3,
+D-W5-66).
 
 ## 6. The cut
 
@@ -227,6 +249,24 @@ The phial's trail is in `phial.rs` (one TU, two kinds).
   **Answered (2026-12-12, P2-26):** as planned: `in_scene_bounds` goes
   into 4b's block as (P) (wave-4 change, part A's work item); 4b's name
   wins.
+
+Questions of the plan check 5b-5 (`PC_5b-5.md` §6; Q-PC5-1 on 0x2C is in
+`klungo.md` §11 and covers the forcefield's C9 too):
+
+- **Q-PC5-3. The spiral's four wrappers (F33–F36) need 5c-5's
+  `dialog_shot`, which is not on main**; its planned home
+  `actors::npc::dialog_shot` lies directly under a family prefix, so
+  5c-5's check may move it. Recommendation: port the spiral as its own
+  unit after 5c-5's unit; the other four modules now.
+  **Answered (provisional, D-W5-66, 2026-12-22):** this plan is ported
+  as U4 (doors, forcefield, leave, phial; 28) now and U5 (the spiral; 9)
+  after 5c-5's `dialog_shot` unit, at the path that unit gives; no
+  stand-in traits.
+- **Q-PC5-7. Who changes `kit::talk::start_dialog` to take
+  `Option<&Vec3>`** (G2, Q-5b5-11; main takes `&Vec3`).
+  Recommendation: U5's first task (about 8 calling files).
+  **Answered (provisional, D-W5-67, 2026-12-22):** the change is U5's
+  first task.
 
 ## 12. Checks
 
