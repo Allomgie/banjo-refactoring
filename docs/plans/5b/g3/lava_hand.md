@@ -4,6 +4,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5b-3 (2026-12-22):** the callees, messages, flag accessors, bounds and module paths are aligned with main (the checkout of 2026-12-22); the record of every change (old → new), the items main lacks (M1–M6) and the questions PC-5b3-1 to PC-5b3-5 (answered provisionally by D-W5-62 to D-W5-64, 2026-12-22) is `claude-workspace/wave5/coord/plancheck/PC_5b-3.md`. The plan's own questions keep their history: where an Answered line names a (P) item that main now has under another name, main's name in the plan's tables wins. Bounds follow rule 19a as `anemone.md` §0.1 states it; the shared `lob` helper is `actors::enemies::gargoyle::lob`.
+
 Read `anemone.md` §0 first (the group's pattern, flag views, messages).
 
 ## 1. Summary
@@ -34,7 +36,7 @@ the flame child's, `s:` the snake's.
 
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
-| C1 | `chlavahand_entrypoint_0`, `_1`, `chwallsnakebaddy_entrypoint_0` | – | – | – | the descriptors (§6.1) |
+| C1 | `chlavahand_entrypoint_0`, `chlavahand_entrypoint_1`, `chwallsnakebaddy_entrypoint_0` | – | – | – | the descriptors (§6.1) |
 | C2 | h `func_80800000`; first update | lifecycle 24, 16; `target_yaw` | `set_alert(true)`, not visible; the full scale := scale | – | – |
 | C3 | h `func_80800024`; C4 (WAIT) | shadow mode, model, state | shadow mode 1; the side of the main player (`yaw_offset_to_point` from `player_position_of(main_player)`): −90..0 → `set_model(left model, the marker's animation)`, SWIPE_LEFT; 0..90 → the right model, SWIPE_RIGHT; else no change; `set_collidable(true)` | – | outside ±90: the state stays WAIT (planned as the C) |
 | C4 | h `func_80800124`; update | state, timer, scale, local radii, loop sound | §6.2; then C5 | C6's | all 64 states |
@@ -90,7 +92,7 @@ Declarations: `workers/p5/g5b3/src/lava_hand.rs` (compiled).
 ## 5. Functions (ids F…)
 
 `<W>` is `LavaHandWorld`, `WallSnakeWorld` (K3; the hand's adds
-`LightingWorld`, the snake's `DeferredWorld`). Fixed unless (p).
+main's `LightServices` for the light list, the snake's `DeferredWorld`). Fixed unless (p).
 
 | Id | Original | Rust item | Kind | Row |
 |---|---|---|---|---|
@@ -139,7 +141,7 @@ Declarations: `workers/p5/g5b3/src/lava_hand.rs` (compiled).
   one over the first marks, shrinks over the last, full between. The
   roar: `update_loop_sound` while within the roar range, its pitch by
   the distance (`remap_clamped`), its volume by the sine of the
-  animation. At 0.2 and 0.52 `play_packed_positional` with a drawn
+  animation. At 0.2 and 0.52 `play_packed_positional_sound` with a drawn
   pitch (**Draw:** one each); else stopped → timer := 1 (driven) or 2,
   WAIT, `stop_loop_sound`. The radii := scale × 150, × 300.
 - BURN (F13 `burn`): a chance of 0.1 → F6 (**Draw**); the roar on, its
@@ -187,10 +189,10 @@ point 4 on odd frames (`frames`) one smoke particle with the colour.
 |---|---|---|
 | `AFTER_LOOP` (0x3D) | two flames `spawn_at_point(FLAME_ID, position, 0)`: the first gets the first flame model, the hand and the flame become partners, the flame keeps the hand's marker number; the second gets the second model, its partner the hand, the number, and the hand's radius (each `None` panics, "lava hand: first flame spawn failed" and "lava hand: second flame spawn failed": P1-11, §0.1 of `anemone.md`, §9's DEVIATIONS row) | – (0) |
 | `SHOT` (0x40) | SWIPE_LEFT → BURN_LEFT, SWIPE_RIGHT → BURN_RIGHT; shadow mode 2; `set_collidable(false)` | F16 |
-| `ai::walker::messages::WOKEN` (0x01, 5b-1's module constant (P); sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)) | WAIT | – (0) |
-| `ai::walker::messages::LEFT_BEHIND` (0x02, as above (P4-09)) | timer := 2, WAIT | – (0) |
+| `Message::POSSESSED` (0x01, on main's catalogue; sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); Q-63-1) | WAIT | – (0) |
+| `Message::RELEASED` (0x02, on main's catalogue; as above) | timer := 2, WAIT | – (0) |
 | `ACTIVATED` (0x95) | `defer_message(0)` (the flames come in `AFTER_LOOP`); radius := placement × 10 × 1.2 (truncated) | – (0) |
-| `oil_drum::messages::OFFSET_QUERY` (0x97, 5b-2's module constant, P1-03) | `set_vector`: forward and up by 200 / scale | `set_vector`: forward 150 |
+| `Message::ATTACH_POINT` (0x97, global by Q-63-3; **missing** in the catalogue: the first porter adds it, `PC_5b-3.md` M1) | `set_vector`: forward and up by 200 / scale | `set_vector`: forward 150 |
 
 Every handled message replies 1.
 

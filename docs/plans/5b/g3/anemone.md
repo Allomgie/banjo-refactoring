@@ -4,6 +4,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5b-3 (2026-12-22):** the callees, messages, flag accessors, bounds and module paths are aligned with main (the checkout of 2026-12-22); the record of every change (old → new), the items main lacks (M1–M6) and the questions PC-5b3-1 to PC-5b3-5 (answered provisionally by D-W5-62 to D-W5-64, 2026-12-22) is `claude-workspace/wave5/coord/plancheck/PC_5b-3.md`. The plan's own questions keep their history: where an Answered line names a (P) item that main now has under another name, main's name in the plan's tables wins. Bounds follow rule 19a as `anemone.md` §0.1 states it; the shared `lob` helper is `actors::enemies::gargoyle::lob`.
+
 > **PROGRESS NOTE (group planner 5b-3; a resumed run starts here)**
 >
 > - **State (2026-11-21, done).** All eight unit plans are written with
@@ -101,15 +103,22 @@ Q-5b3-4).
   §0.4); a number with more than one meaning is a module constant of the
   defining module (P1-01); "reply 1" is handled, the `default` arm
   replies 0.
-- **Bundles** (K3): every module's `<Module>World` extends the group's
-  base bundle `StationaryWorld` (`LocalsWorld`, `FrameworkWorld`,
-  `SoundWorld`, `CombatWorld`, `EffectsWorld`, `PlayerWorld`,
-  `CameraWorld`, `ContentWorld`) by the services it reaches; declared
-  with `crate::bundle!` in `workers/p5/g5b3/src/group.rs`.
+- **Bounds** (rule 19a, 5-0 §3.5's Amendment (2026-12-20); plan check
+  5b-3): every module declares a narrow `<Kind>Services: ActorWorld`
+  (`+ ContentWorld` where it reads its data) and the bundle
+  `<Kind>World` with a blanket impl, in its own module. A callee whose
+  port item's bound fits inside `ActorWorld` is called directly; any
+  other callee is a services method with the port item's exact name and
+  signature (an existing trait's name wins, e.g. `LightServices`,
+  `DeflectWorld`). There is no group base trait: its only home would be
+  `actors::enemies` itself, which the placement rule forbids (the
+  former `StationaryWorld` and `workers/p5/g5b3/src/group.rs` go).
 - **Data** (K6): `<Kind>Data` in `Content::enemies` (the group's part:
   `Enemies` in the crate's `lib.rs`); code literals are named constants.
 - **`lob`** (Q-5b3-4): the lobbed shot that the gargoyle's fireball and
-  the eyeball plant's seed share, `actors::enemies::lob`:
+  the eyeball plant's seed share, `actors::enemies::gargoyle::lob` (below
+  its first user by the standing placement rule; P2-03's
+  `actors::enemies::lob` is not a mapped module: PC-5b3-1, D-W5-64):
   `launch(world, projectile, target, &LobArc)` (flight time from the
   distance, 4c's `predicted_anchor_position`, the distance again, the
   arc's height by `remap_clamped`, the velocity from the angles) and
@@ -123,47 +132,47 @@ Q-5b3-4).
 
 | Where | Bits | View | Owner | Readers / writers in the group |
 |---|---|---|---|---|
-| lifecycle +0x64 | 29; 28..27 | `player_driven()`; the driver's controller | kit::joy (4a g3) | the driven kinds (§0.1); the dart gun reads the controller |
-| | 25 | stage F's neutral accessor with a setter (P1-17; the name is 4a's, by position; wave-4 change) | 4a (Q-5b3-8) | the eel sets it |
-| | 24 | `alert()`, `set_alert(bool)` | 5b-1 | the gargoyle, the dart gun, the lava hand (first updates) |
-| | 20 | `kind_latch()` (5-0; private views) | 5-0 | the glove `has_risen`, the foot `intro_running`, the snake `burst_pending`, the eel `swimming`, the piranha `passive`, the quicksand `target_known`, the plant `holds_jiggy` |
-| | 19 | `kind_latch_2()` (D1 of 5b-2; stage F's neutral accessor, P1-17) | 4a | the snake `smoking`, the eel `bright`, Chompa `left_step`, the quicksand `spat_to_point`, the plant `camera_held` |
-| | 16 | `visible` | 4a g3 | the lava hand, the piranha, Chompa, the quicksand |
-| presentation +0x78 | 2 | `suspended()` | 5b-1 | the gargoyle, the eyeball plant (and others, per plan) |
-| | 15..14 | the shadow mode | 4a g1 | the lava hand |
-| | 23..20 | 5-0's neutral accessor | 5-0 | the quicksand's relocation tries |
-| behaviour +0x74 | 15..7 | the **variant** (`placement_value()`, 5-0 N22) | 4a g2 | the eyeball plant (holder 50, successor order) |
-| | 30 | 5-0's neutral accessor | 5-0 | Chompa `talking`, the quicksand `relocating` |
-| | 5 | `marker_fixed` (stage F) | F | the plant clears the jiggy's |
-| activity +0x7C | 31..16 | `radius()` | stage F | the lava hand and its flame |
-| | 12 | `frame_flag()` (drawn this frame) | stage F | the snake, the flame, Chompa, the plant |
-| components +0x94 | 16 | stage F's neutral accessor with a setter (P1-17; the name is 4a's, by position; wave-4 change) | 4a (Q-5b3-7) | the TNT box sets it |
-| ids +0x6C | 8..0 | the nine-bit neutral accessor (**wraps**) | 5-0 | the anemone's and octopus's last hit part |
+| lifecycle +0x64 | 29; 28..27 | `LifecycleFlags::player_driven`; `LifecycleFlags::controller` (the driver's) | on main | the driven kinds (§0.1); the dart gun reads the controller |
+| | 25 | `LifecycleFlags::lifecycle_bit_25`, `set_lifecycle_bit_25` (D-W5-9 form; not on main yet: 5b-1's flyer unit adds it, `PC_5b-1.md` M5) | 5b-1 U3 | the eel sets it |
+| | 24 | `LifecycleFlags::lifecycle_bit_24`, `set_lifecycle_bit_24` (each kind's private view `alert`, as 5b-1's walker) | on main (PS-1) | the gargoyle, the dart gun, the lava hand (first updates) |
+| | 20 | `LifecycleFlags::kind_latch` (D-W5-8; private views) | on main | the glove `has_risen`, the foot `intro_running`, the snake `burst_pending`, the eel `swimming`, the piranha `passive`, the quicksand `target_known`, the plant `holds_jiggy` |
+| | 19 | `LifecycleFlags::kind_latch_2` (D-W5-8; private views) | on main | the snake `smoking`, the eel `bright`, Chompa `left_step`, the quicksand `spat_to_point`, the plant `camera_held` |
+| | 16 | `LifecycleFlags::visible` | on main | the lava hand, the piranha, Chompa, the quicksand |
+| presentation +0x78 | 2 | `PresentationFlags::presentation_bit_2` (each kind's private view `suspended`, as 5b-1's walker) | on main (PS-1) | the gargoyle, the eyeball plant (and others, per plan) |
+| | 15..14 | `PresentationFlags::shadow_mode` | on main | the lava hand |
+| | 23..20 | `PresentationFlags::kind_index`, `set_kind_index` (D-W5-9) | on main | the quicksand's relocation tries |
+| behaviour +0x74 | 15..7 | the **variant** (`BehaviourFlags::placement_value`, 5-0 N22) | on main | the eyeball plant (holder 50, successor order) |
+| | 30 | `BehaviourFlags::talk_latched`, `set_talk_latched` (D-W5-8; private views) | on main | Chompa `talking`, the quicksand `relocating` |
+| | 5 | `BehaviourFlags::marker_fixed` | on main | the plant clears the jiggy's |
+| activity +0x7C | 31..16 | `ActivityFlags::radius` | on main | the lava hand and its flame |
+| | 12 | `ActivityFlags::drawn_this_frame` | on main | the snake, the flame, Chompa, the plant |
+| components +0x94 | 16 | `ComponentFlags::set_has_draw_offset` (main's setter of bit 16; the same bit is `shadow_at_spawn`; the draw is its one reader; D-W5-64) | on main | the TNT box sets it |
+| ids +0x6C | 8..0 | `ActorIds::kind_value`, `set_kind_value` (nine bits, **wraps**) | on main | the anemone's and octopus's last hit part |
 | actor +0x14 | – | `collision_filter` | 4a g2 | the fireball keeps its light there: an O3 view over `collision_filter` on the fireball only (P2-08 (a); Q-5b3-3) |
 | actor +0x3C | – | the partner (Q-5-5) | 5-0 | the lava hand and its flames |
 | actor +0x58, +0x5F, +0x9B | – | `timer` (T25), `loop_sound`, the alpha | 5-0, 4a g1 | every kind; the plant's alpha |
-| marker +0x18 | 4..1 (of the halfword) | `struck_part` (4b g2 N8) | 4b g2 / stage F | the dart gun |
-| marker +0x24 | 31..22 | the marker's kind (0 a player) | stage F | the dart |
-| marker +0x28 | 13 | 5-0's neutral accessor (Q-5a2-8's demand) | 5-0 | the dart gun `aiming` |
+| marker +0x18 | 4..1 (of the halfword) | `Marker::contact_kind` (D-W5-9; private view `struck_part`, 4b g2 N8) | on main | the dart gun |
+| marker +0x24 | 31..22 | `MarkerPacked::kind` (0 a player) | on main | the dart |
+| marker +0x28 | 13 | `MarkerPacked::marker_bit_13`, `set_marker_bit_13` (private view `aiming`) | on main | the dart gun `aiming` |
 
 ### 0.3 Demand of the group (R-up)
 
 | Item | Original | Owner | Planned as | Units |
 |---|---|---|---|---|
-| G1 | the kinds' custom-hit tables by reference | 4a g3 (T7 registry) | `CustomHitsRef` values for the anemone and the octopus, one per kind, into 4a's block as (P) (P2-24); the kinds' `custom_hits()` give the tables (Q-5b3-2) | anemone |
-| G2 | components bit 16's setter | 4a's flag table (P1-17; wave-4 change) | the neutral accessor by position, (P) `set_component_option_16(bool)` until 4a names it (Q-5b3-7) | boxing_glove (TNT box) |
-| G3 | lifecycle bit 25's setter | 4a's flag table (P1-17; wave-4 change) | the neutral accessor by position, (P) `set_lifecycle_option_25(bool)` until 4a names it (Q-5b3-8) | electric_eel |
-| G4 | `_gccubesearch_entrypoint_13`, `_gspropctrl_entrypoint_12` | 4d L7, 4a g2 | `nearest_prop_position_xz`, `NodeParameter::high()` as planned (P2-31; wave-4 change) (Q-5b3-10) | gargoyle (dart gun) |
-| G5 | `func_800B2768`, `func_800AE080` | `bt_assets` / `bt_render` model owners (4a g1) | `morph_of(model)`, `bone_matrices(handle)`, into 4a's blocks as (P) (P2-24; wave-4 change) (Q-5b3-11) | chompa |
-| G6 | `func_800D10D4`, `func_800F6720` | 5a-5, 4c | 5a-5's `spawn_collectible_now` (F9; round 2's D6); 4c `player_watchable` in P2-28's block (P2-17) (Q-5b3-12) | eyeball_plant |
-| G7 | `func_800E3AA4` (ported: `bt_render::camera::current::yaw_relative_to`) | 4b-3 (camera) | `CameraYawWorld::camera_relative_yaw(yaw) -> i32` | gargoyle (dart gun) |
-| G8 | marker +0x28 bit 13 | 5-0 | the neutral accessor 5a-2 asked for (Q-5a2-8) | gargoyle (dart gun) |
-| D1 | lifecycle bit 19 | 4a's flag table (P1-17) | 5b-2's D1: `kind_latch_2()` | five kinds (§0.2) |
+| G1 | the kinds' custom-hit tables by reference | 4a g3 (T7 registry) | `CustomHitsRef` values for the anemone and the octopus, one per kind, in `bt_game_content::handlers`: `ANEMONE` = `CustomHitsRef` 2, `OCTOPUS` = `CustomHitsRef` 3 (D-W5-62; main has only `MODEL` = 1) (P2-24); the kinds' `custom_hits()` give the tables (Q-5b3-2) | anemone |
+| G2 | components bit 16's setter | 4a's flag table (P1-17; wave-4 change) | on main: `ComponentFlags::set_has_draw_offset` (Q-5b3-7's (P) `set_component_option_16` goes; D-W5-64) | boxing_glove (TNT box) |
+| G3 | lifecycle bit 25's setter | 4a's flag table (P1-17; wave-4 change) | `LifecycleFlags::set_lifecycle_bit_25` (D-W5-9 form), added by 5b-1's flyer unit (`PC_5b-1.md` M5); Q-5b3-8's (P) `set_lifecycle_option_25` goes | electric_eel |
+| G4 | `_gccubesearch_entrypoint_13`, `_gspropctrl_entrypoint_12` | 4d L7, 4a g2 | on main: `world::spatial::prop_search::nearest_prop_position_by_id_flat(world, id, reference) -> Option<Vec3>` (P2-31's `nearest_prop_position_xz`) and `NodeParameter::high()`, `low()` (Q-5b3-10) | gargoyle (dart gun) |
+| G5 | `func_800B2768`, `func_800AE080` | `bt_assets` / `bt_render` model owners (4a g1) | `func_800B2768` on main: `ModelWorld::model_section(model, Section::AtOffset40)` (P2-24's `morph_of`); `func_800AE080` has no port item on main: a services method `bone_list(id) -> BoneListRef` as `ChunkIceEnv` names it (rule 19a; D-W5-64) (Q-5b3-11) | chompa |
+| G6 | `func_800D10D4`, `func_800F6720` | 5a-5, 4c | on main: `CollectiblesWorld::spawn_collectible_now(item: CollectibleRef, position, mode, parent) -> Option<MarkerId>`; `func_800F6720` is `player::api::state::in_first_person_family(world, player)` (P2-17's `player_watchable`) (Q-5b3-12) | eyeball_plant |
+| G7 | `func_800E3AA4` (ported: `bt_render::camera::current::yaw_relative_to`) | 4b-3 (camera) | `yaw_relative_to(view, angle) -> i32` as a services method of the dart gun with the port item's name and signature (rule 19a; the plan's `CameraYawWorld::camera_relative_yaw`) | gargoyle (dart gun) |
+| G8 | marker +0x28 bit 13 | 5-0 | on main: `MarkerPacked::marker_bit_13` (Q-5a2-8) | gargoyle (dart gun) |
+| D1 | lifecycle bit 19 | 4a's flag table (P1-17) | on main: `LifecycleFlags::kind_latch_2` (D-W5-8) | five kinds (§0.2) |
 
 The units' other services are existing items of their owners, reached
 through stand-in traits in the declarations (no new demand): 4d L9's
 `keep_out_of_sphere`/`_cylinder` (`DeflectWorld`), 4a's light list
-(`LightingWorld`), 4a g1's `expression`, 4b's move steps
+(main's `subsystems::effects::lights::LightServices`, the existing trait of its calls), 4a g1's `expression`, 4b's move steps
 (`PhysicsWorld`), `ProgressWorld`, `MusicWorld`, 4a g2's deferred calls
 (`DeferredWorld`), 4c's main-player API (`api_main_player.md`'s names),
 4d's warp, pod camera, director and intro text, `kit::talk`, `kit::link`
@@ -173,21 +182,21 @@ through stand-in traits in the declarations (no new demand): 4d L9's
 
 | Id | Name | Owner | Readers |
 |---|---|---|---|
-| 0x01, 0x02 | 5b-1's module constants `ai::walker::messages::{WOKEN, LEFT_BEHIND}` (P) | 5b-1 | the gargoyle, the lava hand, the pufferfish; sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09) |
+| 0x01, 0x02 | `Message::POSSESSED`, `Message::RELEASED` (Q-63-1) | on main | the gargoyle, the lava hand, the pufferfish; sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09) |
 | 0x0B | `SHOT_END` | 5a-1 | (named in the shared table; see the plans) |
 | 0x0F | `SKELETON_EXPLODED` | 4d L5 | the gargoyle, the plant, the seed |
-| 0x1C | `VISIBILITY_QUERY` (global; P1-03 accepts it) | this group | the octopus (Q-5b3-1) |
+| 0x1C | `Message::VISIBILITY_QUERY` (global; P1-03 accepts it; **missing** in the catalogue: the octopus's unit adds it in numeric order, D-W5-35; `PC_5b-3.md` M2) | this group | the octopus (Q-5b3-1) |
 | 0x1F | `PRE_DRAW` (Q-5b2-2) | 4a g1 | the octopus, Chompa, the plant, the seed |
 | 0x29, 0x2A | `RESOURCES_ACQUIRED`, `RESOURCES_RELEASED` | 4a | the octopus |
 | 0x2E | `DIALOG_ENDED` | 4a g3 | Chompa, the plant |
 | 0x32 | `PLAYER_NOTICE` | 4a g3 | Chompa (the drone walk's arrival) |
-| 0x38 | `ICE_CHUNKS` | 5b-1 | the plant (replies 7) |
+| 0x38 | `ICE_CHUNKS` | on main | the plant (replies 7) |
 | 0x3D | `AFTER_LOOP` | 4a g2 | every shooter and spawner |
 | 0x3E, 0x3F, 0x40 | `TOUCHED`, `STRUCK`, `SHOT` | 4a g3 (Q-5b2-2) | most kinds |
 | 0x49 | `MAP_LOADED` (P1-02: 4a g2 N47's name, sent after the automatic spawns with the cutscene id as argument; not `CUTSCENE_STEP`) | 4a g2 (W4) | Chompa |
 | 0x8F, 0x95 | `RESPAWN_STATE`, `ACTIVATED` | existing | – |
-| 0x97 | 5b-2's module constant `oil_drum::messages::OFFSET_QUERY` (P) (P1-03: until one sender is shown) | 5b-2 (Q-5b2-1) | the gargoyle, the lava hand, the wall snake, the eel |
-| 0x9C | `POSE_BONES` (global; P1-03 accepts it) | this group | the anemone (Q-5b3-1) |
+| 0x97 | `Message::ATTACH_POINT` (global, Q-63-3; **missing** in the catalogue: the first porter who needs it adds it, `PC_5b-3.md` M1) | its first user | the gargoyle, the lava hand, the wall snake, the eel |
+| 0x9C | `Message::POSE` (main's catalogue name for P1-03's `POSE_BONES`) | on main | the anemone (Q-5b3-1) |
 
 ### 0.5 The group's questions
 
@@ -228,6 +237,14 @@ through stand-in traits in the declarations (no new demand): 4d L9's
   **Answered (2026-12-12, P2-03):** (a) `actors::enemies::lob` as
   planned (R-lib: a shared order of calls, two stateless functions, two
   kinds).
+- **PC-5b3-1 (plan check 5b-3). Where `lob` lives:** P2-03's
+  `actors::enemies::lob` is not a mapped module and fails
+  `check_mapping tree`; the standing placement rule (author, 2026-12-19)
+  puts shared code below a mapped kind. Applied as
+  `actors::enemies::gargoyle::lob`, created by the gargoyle unit.
+  **Answered (provisional, D-W5-64, 2026-12-22):** as applied:
+  `actors::enemies::gargoyle::lob` (`gargoyle/lob.rs`), created by the
+  gargoyle unit; the eyeball plant imports it.
 
 The units' own questions continue the numbers: Q-5b3-5 (anemone), -6
 (lava_hand), -7 (boxing_glove), -8 (electric_eel), -9 (piranha), -10
@@ -261,16 +278,16 @@ No stop, no wrap, no draw unless said. `a:` rows are the anemone's,
 |---|---|---|---|---|---|
 | C1 | `chanemone_entrypoint_0`, `choctopus_entrypoint_0` | – | – | – | the descriptors (§6.1) |
 | C2 | a `func_8080000C`; update | state, timer, collidable | C5; the keep-out mask (§6.2); `keep_out_of_cylinder` and `keep_out_of_sphere` (not CLOSED), else the small sphere; `update_loop_sound_in_range(…, OPEN, Some(range))`; the states (§6.2) | C5's | all 64 states |
-| C3 | a `func_80800260`; first update | scale, `target_yaw`, `target_pitch`, local | `set_scale(half)`; the head angles and targets 0; sway timer := `next_f32_in`; section := `section_of`; `probe_section_floor(section, false)` (result unread) | **Draw:** one | – |
+| C3 | a `func_80800260`; first update | scale, `target_yaw`, `target_pitch`, local | `set_scale(half)`; the head angles and targets 0; sway timer := `next_float_in`; section := `section_of`; `probe_section_floor(section, false)` (result unread) | **Draw:** one | – |
 | C4 | a `func_808002E8`; message | – | §6.3 | – | default reply 0 |
 | C5 | a `func_808003A8`; C2 | `target_yaw`, `target_pitch`, local head angles, sway timer | §6.2 (the head) | **Draw:** three when the sway timer runs out | the aim point adds the scale to the height (**quirk, kept**: the C adds, it does not multiply) |
-| C6 | a `func_808005A0`; C4 (`STRUCK`) | state, timer | the last hit part is the head (part 1): OPEN or OPENING → `play_one_shot` (struck), `play_animation(CLOSING)`, `subaddieDll_entrypoint_4(true)`, `set_collidable(false)`; CLOSED → timer := the closed time | – | the argument is unread (not ported) |
+| C6 | a `func_808005A0`; C4 (`STRUCK`) | state, timer | the last hit part is the head (part 1): OPEN or OPENING → `play_one_shot` (struck), `play_animation(CLOSING)`, `kit::util::reset_activity_radius(true)`, `set_collidable(false)`; CLOSED → timer := the closed time | – | the argument is unread (not ported) |
 | C7 | a `func_80800648`; the collision's custom hit test | ids 8..0 (the last hit part) | §6.4 | – | **a `HitTestHook<W>`** (4a g3 T8) |
 | C8 | a `chanemone_entrypoint_1`; the custom-hits lookup | – | – | – | the kind's `CustomHits<W>` (only the hit test set) |
 | C9 | o `func_8080000C`; first update | scale, local | `set_scale(scale × 0.8)`; section := `section_of` | – | – |
 | C10 | o `func_80800054`; update | state, timer, duration | expression in block 1 → `expression` update (marker, 0); `follow_section(section, options 2)`; `update_loop_sound_in_range(…, IDLE, Some(range))`; the states (§6.2) | – | all 64 states |
 | C11 | o `func_80800210`; on remove | – | C18 | – | **merged into C18** (the hook passes its register argument through: [D]) |
-| C12 | o `func_80800230`; C13 (`PRE_DRAW`) | state, timer, placement value | `standard_pre_draw`; the fade (§6.2); `lerp_int_rgb(variant colour, water colour, fade / 255)`; `set_env_color(rgb, 255)` | – | **the fade's conversion to an integer** (truncation of the remap); variants 50..53 (others index outside the table: **panic**, O9) |
+| C12 | o `func_80800230`; C13 (`PRE_DRAW`) | state, timer, placement value | `standard_pre_draw`; the fade (§6.2); `lerp_int_rgb(variant colour, water colour, fade / 255)`; `set_env_colour(rgb, 255)` | – | **the fade's conversion to an integer** (truncation of the remap); variants 50..53 (others index outside the table: **panic**, O9) |
 | C13 | o `func_80800348`; message | – | §6.3 | – | default reply 0 |
 | C14 | o `func_80800428`; C13 (`SHOT`) | state, timer, ids 8..0 | §6.3 | – | the argument is unread (not ported) |
 | C15 | o `func_80800540`; the collision's custom hit test | ids 8..0 | §6.4 | – | **a `HitTestHook<W>`**; the mapping marks it `asm_review` (the porter checks the C against the assembly) |
@@ -368,7 +385,7 @@ OPEN. The states:
   the closed time.
 - CLOSED: `step_timer(timer)` ran out → OPENING.
 - OPENING: `play_one_shot_at(opening, 0.6)`; stopped → OPEN,
-  `subaddieDll_entrypoint_4(false)`, `set_collidable(true)`.
+  `kit::util::reset_activity_radius(false)`, `set_collidable(true)`.
 
 **The head** (F5). A present player: the aim point (position raised by
 scale + 200, pushed forward by the scale × 300 along the yaw); the
@@ -390,7 +407,7 @@ sound while IDLE. The states:
 - HIDDEN: ran out → `play_one_shot` (reappear), FADING_IN, duration
   the long one, timer := the fade-in time.
 - FADING_IN: `set_duration` by the timer (back to the long one); ran
-  out → IDLE, expression face 0, `subaddieDll_entrypoint_4(false)`.
+  out → IDLE, expression face 0, `kit::util::reset_activity_radius(false)`.
 
 **The fade** (F20, for F13): FADING_OUT from 255 to 0 as the timer
 runs down, HIDDEN 255, FADING_IN from 0 to 255, else 0; the remap
@@ -406,13 +423,13 @@ truncated to an integer.
 | `RESOURCES_ACQUIRED`, `_RELEASED` (0x29, 0x2A) | – (0) | F19, F18 |
 | `VISIBILITY_QUERY` (0x1C) | – (0) | reply 2 when IDLE, else 1 |
 | `ACTIVATED` (0x95) | `use_custom_hits(the anemone's ref)` | `use_custom_hits(the octopus's ref)` |
-| `POSE_BONES` (0x9C) | `bone_overrides_of(marker, 1)`; some → `add_bone_override(the bone, weight 1, rotation (head pitch, head yaw, 0))` | – (0) |
+| `Message::POSE` (0x9C) | `bone_overrides_of(marker, 1)`; some → `add_bone_override(the bone, weight 1, rotation (head pitch, head yaw, 0))` | – (0) |
 
 Every handled message replies 1 except the query.
 
 **F15 (shot).** The last hit part is the body part, or the querier is in
-mode 5 (`PING`, p): IDLE → `play_animation(FADING_OUT)`,
-`subaddieDll_entrypoint_4(true)`, timer := the fade-out time, expression
+mode 5 (`CollisionQuerier::PING`, p; `PC_5b-3.md` M6): IDLE → `play_animation(FADING_OUT)`,
+`kit::util::reset_activity_radius(true)`, timer := the fade-out time, expression
 face 2, `play_one_shot` (reappear), and when not pinged also
 `play_one_shot` (ping sound); HIDDEN → timer := the hidden time.
 
@@ -421,7 +438,7 @@ face 2, `play_one_shot` (reappear), and when not pinged also
 Both: the actor of the marker; by the querier's mode (4b
 `CollisionQuerier`):
 
-- **mode 2:** a point-in-sphere test, not stored. Anemone: the marker's
+- **mode 2** (`CollisionQuerier::MODE_2`, P2-26's `QUERIER_MODE_2` as an associated constant beside main's `CollisionQuerier::PLAYER`; `PC_5b-3.md` M6): a point-in-sphere test, not stored. Anemone: the marker's
   centre offset (`short_to_float`) plus the position, radius the model
   metric (+0x68) × 0.8 × scale + the radius. Octopus: `sphere_centre`'s
   centre, radius its value × 0.8 + the radius.
@@ -441,11 +458,11 @@ octopus first returns 0 when `misses_bounding_sphere(point, radius)`.
 
 - The head angles live in the local block, their targets in the actor's
   `target_yaw`/`target_pitch` (private O3 views); the C reads the same
-  words as floats and as an `int` register (`POSE_BONES`): one typed
+  words as floats and as an `int` register (`POSE`): one typed
   field each.
 - The hit-test hooks are `HitTestHook<W>` items in the kinds' own
   `CustomHits<W>`; `ACTIVATED` registers them by `CustomHitsRef`
-  (demand: §0.3).
+  (`ANEMONE` 2, `OCTOPUS` 3: D-W5-62; §0.3 G1).
 - The octopus's `play_animation` call passes a third argument the callee
   ignores (dropped).
 
@@ -456,7 +473,7 @@ octopus first returns 0 when `misses_bounding_sphere(point, radius)`.
 | actor 0x35F, 0x35E | **anemone**, **octopus** |
 | ids 8..0 as the hit test writes them | **last hit part** |
 | the octopus's colour lerp target | **water colour** |
-| querier mode 5 | `PING` (p: 4b lists mode 5 among the actor askers; the octopus's comment and sound tie it to the sub's sonar) |
+| querier mode 5 | `CollisionQuerier::PING` (`PC_5b-3.md` M6; p: 4b lists mode 5 among the actor askers; the octopus's comment and sound tie it to the sub's sonar) |
 
 ## 9. For the specification and the adapter
 
@@ -489,6 +506,12 @@ octopus first returns 0 when `misses_bounding_sphere(point, radius)`.
   **Answered (2026-12-12, P2-26):** as planned: the querier mode goes
   into 4b's block as (P) `QUERIER_MODE_2` (wave-4 change, part A's work
   item); 4b's name wins when it gives one.
+- **PC-5b3-2 (plan check 5b-3). The `CustomHitsRef` places** of the
+  anemone and the octopus: main's `kit::custom_hits` has only
+  `CustomHitsRef::MODEL` (1); P2-24 left the numbers open.
+  **Answered (provisional, D-W5-62, 2026-12-22):** `CustomHitsRef` 2
+  for the anemone (`ANEMONE`), 3 for the octopus (`OCTOPUS`), constants
+  in `bt_game_content::handlers`; the allocation list is in BRIEF_RULES.
 
 ## 12. Checks
 

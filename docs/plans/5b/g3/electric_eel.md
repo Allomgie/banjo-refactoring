@@ -4,6 +4,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5b-3 (2026-12-22):** the callees, messages, flag accessors, bounds and module paths are aligned with main (the checkout of 2026-12-22); the record of every change (old → new), the items main lacks (M1–M6) and the questions PC-5b3-1 to PC-5b3-5 (answered provisionally by D-W5-62 to D-W5-64, 2026-12-22) is `claude-workspace/wave5/coord/plancheck/PC_5b-3.md`. The plan's own questions keep their history: where an Answered line names a (P) item that main now has under another name, main's name in the plan's tables wins. Bounds follow rule 19a as `anemone.md` §0.1 states it; the shared `lob` helper is `actors::enemies::gargoyle::lob`.
+
 Read `anemone.md` §0 first (the group's pattern, flag views, messages).
 
 ## 1. Summary
@@ -47,7 +49,7 @@ pufferfish's. "Speed" is `Motion::speed`.
 | C10 | e `func_808002A0`; C7 | – | the yaw within 30 of the target yaw, or the anchor within 200 (`is_point_in_sphere`) | – | – |
 | C12 | e `func_80801200`; C3, C5, C7, C13 | latch, state, targets, collidable, lifecycle 19 | latch set; `play_animation(state)`; §6.4 | **Draw:** two (WANDER) | [D] K&R, no result |
 | C13 | e `func_80801330`; message | – | §6.5 | – | – |
-| C14 | p `func_80800000`; first update | `Motion` | `subaddieDll_entrypoint_1()` false → `mark_for_deletion`; else the base scale := scale | – | – |
+| C14 | p `func_80800000`; first update | `Motion` | `kit::util::assign_territory_here()` false → `mark_for_deletion`; else the base scale := scale | – | – |
 | C15 | p `func_80800040`; update | mode, `Motion`, target yaw | C18; `push_players_out_of_actor_sphere`; §6.2 | C21's draws | modes 3, 4: nothing |
 | C16 | p `func_80800274`; C15, C17, C18 | mode, timer, collidable | §6.4 | **Draw:** BURST's particles | the mode stored last |
 | C17 | p `func_808003C8`; message | – | §6.5 | – | – |
@@ -67,7 +69,7 @@ Exceptions: none of O6, O7, O9. (C11 is not used.)
 | eel data block 0 (0xE0) | game state | `EelBody { blend, yaw: Wave, pitch: Wave, light: Option<LightId> }` with `Wave { history: [f32; 9], delta: [f32; 9], bend: [f32; 9] }` |
 | eel `Motion::velocity` | game state | the spark point (model point 5; O3 view `spark_point`) |
 | eel `Motion::anchor` | game state | the home point (C9 clamps it) |
-| eel lifecycle 20, 19, 25 | game state | 20 `kind_latch` (set on every state change, cleared when dying: private `swimming`); 19 the flicker (`bright`, over `kind_latch_2`, D1 of 5b-2); 25: stage F's neutral accessor with a setter (P1-17; (P) `set_lifecycle_option_25` until 4a names it) |
+| eel lifecycle 20, 19, 25 | game state | 20 `kind_latch` (set on every state change, cleared when dying: private `swimming`); 19 the flicker (`bright`, over `kind_latch_2`, D1 of 5b-2); 25: `LifecycleFlags::set_lifecycle_bit_25` (D-W5-9 form; 5b-1's flyer unit adds it, `PC_5b-1.md` M5; Q-5b3-8's (P) name goes) |
 | puffer `Motion` slots: anchor x, y, z; velocity x, y; `vertical` | game state | O3 views `cruise_speed`, `roll_target`, `swim_timer`, `swim_period`, `rearm_timer`, `base_scale` |
 | puffer presentation 23..20 | game state | the swim mode (5-0's neutral accessor; `SwimMode`) |
 | the descriptors, respawn tables, sounds, scripts, the offset reply | initialised data | `ElectricEelData`, `PufferfishData` |
@@ -96,7 +98,7 @@ Declarations: `workers/p5/g5b3/src/swimmers.rs` (compiled).
 ## 5. Functions (ids F…)
 
 `<W>` is `ElectricEelWorld`, `PufferfishWorld` (K3; both add
-`PhysicsWorld`, `LightingWorld` for the eel). Fixed unless (p).
+`PhysicsWorld`, main's `LightServices` for the eel's light). Fixed unless (p).
 
 | Id | Original | Rust item | Kind | Row |
 |---|---|---|---|---|
@@ -231,14 +233,14 @@ then F22(1).
 
 | Message | Eel (F12) | Pufferfish (F19) |
 |---|---|---|
-| `oil_drum::messages::OFFSET_QUERY` (0x97, 5b-2's module constant, P1-03) | `set_vector(the offset)` | – (0) |
+| `Message::ATTACH_POINT` (0x97, global by Q-63-3; **missing** in the catalogue: the first porter adds it, `PC_5b-3.md` M1) | `set_vector(the offset)` | – (0) |
 | `PRE_DRAW` (0x1F) | part selector 3 := bright; env colour bright or dim; `standard_pre_draw` | – (0) |
 | `STRUCK` (0x3F) | the toucher's marker kind the stunning one → STUNNED, timer 10; else HIT | – (0) |
-| `TOUCHED` (0x3E) | the toucher a player (kind 0): the submarine → `send_interrupt(main, SHOCK_INTERRUPT)`; else `hit(main, SHOCK_HIT, own marker)` | the target yaw towards the territory volume (`yaw_towards`), Attack |
+| `TOUCHED` (0x3E) | the toucher a player (kind 0): the submarine → `main_player_send_interrupt(SHOCK_INTERRUPT)`; else `main_player_hit(SHOCK_HIT, HitSource::Marker(own marker))` | the target yaw towards the territory volume (`yaw_towards`), Attack |
 | `SHOT` (0x40) | the death sound; DYING | Hit |
 | `RESPAWN_STATE` (0x8F) | argument 4 → F2 | argument 1 or 4 → Wander, SWIM |
-| `ai::walker::messages::WOKEN` (0x01, 5b-1's module constant (P); sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)) | – (0) | Wander; not SWIM → DEFLATE; re-arm 2 |
-| `ai::walker::messages::LEFT_BEHIND` (0x02, as above (P4-09)) | – (0) | Wander; `set_respawn_state(1)` |
+| `Message::POSSESSED` (0x01, on main's catalogue; sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); Q-63-1) | – (0) | Wander; not SWIM → DEFLATE; re-arm 2 |
+| `Message::RELEASED` (0x02, on main's catalogue; as above) | – (0) | Wander; `set_respawn_state(1)` |
 
 Every handled message replies 1. The touchers are read through
 `argument_marker` (D4 of 5b-2).
@@ -251,12 +253,12 @@ volume; at its top or bottom the target pitch is forced down or up
 the yaw + 180) the player, the pitch clamped to ±25; the swim timer ran
 out → a new period (2..4 s), cruise speed (min..max), unless at the
 limit a pitch draw (±8.3), and for wander or attack a yaw offset (±35);
-outside its home leash (`subaddieDll_entrypoint_11`, the scale × 3 ×
+outside its home leash (`kit::util::stays_in_territory_after`, the scale × 3 ×
 the data's radius) → the target yaw towards the volume, a new period;
 the roll target from the yaw difference (±15); `turn_yaw_damped`,
 `turn_pitch_damped`; the roll eased (`turn_towards_damped`).
 
-**F25** (driven): the stick speed (`subaddiejoy_entrypoint_3` × 300); the
+**F25** (driven): the stick speed (`kit::joy::steer_by_stick` × 300); the
 target pitch towards the player, clamped to 30 up and down; the speed
 rises to the stick speed at once or decays by 2% (below 30 → 0); the
 cruise speed := the speed; the roll target; faster damped turns; the

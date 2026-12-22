@@ -1,8 +1,10 @@
-# Plan: `actors::enemies::{gargoyle, stone_dart_gun}` (from `ch/lava/gargoyle.c`, `ch/stonedartgunhead.c`; decomp `dd255b2`)
+# Plan: `actors::enemies::{gargoyle, stone_dart_gun, stone_dart_gun::dart}` (from `ch/lava/gargoyle.c`, `ch/stonedartgunhead.c`; decomp `dd255b2`)
 
 > **Erratum (2026-12-19, wave-6 answers):** Bottles' revenge (6-3) is the only sender of messages 1, 2 and 0x97, so they are global `Message` constants (P1-01, Q-63-1, Q-63-3): `WOKEN` → `Message::POSSESSED` (1); `LEFT_BEHIND` → `Message::RELEASED` (2); `OFFSET_QUERY` → `Message::ATTACH_POINT` (0x97) (the message constants only; a state-change reason `WOKEN` stays). The provisional module constants are not declared; the first porter who needs one adds it to 4a's `impl Message` under the global name.
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-3 (2026-12-22):** the callees, messages, flag accessors, bounds and module paths are aligned with main (the checkout of 2026-12-22); the record of every change (old → new), the items main lacks (M1–M6) and the questions PC-5b3-1 to PC-5b3-5 (answered provisionally by D-W5-62 to D-W5-64, 2026-12-22) is `claude-workspace/wave5/coord/plancheck/PC_5b-3.md`. The plan's own questions keep their history: where an Answered line names a (P) item that main now has under another name, main's name in the plan's tables wins. Bounds follow rule 19a as `anemone.md` §0.1 states it; the shared `lob` helper is `actors::enemies::gargoyle::lob`.
 
 Read `anemone.md` §0 first (the group's pattern, flag views, messages).
 
@@ -39,7 +41,7 @@ the fireball's, `h:` the gun head's, `d:` the dart's.
 
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
-| C1 | `chlavagargoyle_entrypoint_0`, `_2`, `chstonedartgunhead_entrypoint_0`, `_1` | – | – | – | the descriptors (§6.1) |
+| C1 | `chlavagargoyle_entrypoint_0`, `chlavagargoyle_entrypoint_2`, `chstonedartgunhead_entrypoint_0`, `chstonedartgunhead_entrypoint_1` | – | – | – | the descriptors (§6.1) |
 | C2 | g `func_80800000`; first update | lifecycle 24, timer, `target_yaw` | `set_alert(true)`; timer := `next_float_in(5, 8)`; `probe_floor_ahead`; `target_yaw` := yaw | **Draw:** one | – |
 | C3 | g `func_80800054`; update | state, timer, `target_yaw`, `target_pitch`, loop sound | §6.2 | **Draw:** SPIT's rest time (undriven only) | all 64 states |
 | C4 | g `func_80800394`; message | §6.3 | §6.3 | – | – |
@@ -49,10 +51,10 @@ the fireball's, `h:` the gun head's, `d:` the dart's.
 | C8 | b `func_80800A2C`; message | §6.3 | §6.3 | **Draw:** two (`ACTIVATED`) | unhandled messages reply 0 |
 | C9 | b `func_80800B8C`; C6, C8 | loop sound, light, marker | §6.2 (the burst) | **Draw:** the emitter's spawn, the scripts' | the third parameter is unread (§7) |
 | C10 | b `chlavagargoyle_entrypoint_1`; the emitter's last-bounce callback | – | `create_from_script(point, none, 1.0, 1, puff script)` | **Draw:** the script's | – |
-| C11 | h `func_80800000`; first update | local (§3), lifecycle 24, marker +0x28 bit 13 | 4d L7 `nearest_prop_position_xz(BASE_ID, position)` (P2-31: into 4d L7's block; Q-5b3-10); `distance_xz(position, base point)`; `first_prop_with_id_near(BASE_ID, base point)`; its parameter's `NodeParameter::high()` + 1 and `low()` (P2-31; Q-5b3-10); `set_alert(true)`; `aiming` := true | **Stop:** no base prop (the parameter read through the null prop; O9 case: a gun placed on a map without prop 0x122) | no base point: the point is (0,0,0), the reach is the distance to it |
+| C11 | h `func_80800000`; first update | local (§3), lifecycle 24, marker +0x28 bit 13 | `prop_search::nearest_prop_position_by_id_flat(BASE_ID, position)` (on main; P2-31's `nearest_prop_position_xz`; Q-5b3-10); `distance_xz(position, base point)`; `first_prop_with_id_near(BASE_ID, base point)`; its parameter's `NodeParameter::high()` + 1 and `low()` (P2-31; Q-5b3-10); `set_alert(true)`; `aiming` := true | **Stop:** no base prop (the parameter read through the null prop; O9 case: a gun placed on a map without prop 0x122) | no base point: the point is (0,0,0), the reach is the distance to it |
 | C12 | h `func_808000A8`; C20 (`AFTER_LOOP`) | the dart's rotation, `Motion`, position | `spawn_at_actor(DART_ID, gun)` (`None` panics "stone dart gun: dart spawn failed": P1-11, §0.1 of `anemone.md`, §9's DEVIATIONS row); yaw := the gun's; speed := the gun's speed factor × 0.125 × 30; y += 104 × the gun's scale; the sensed player position (4a g3 `position()`) + 60 up; pitch := `normalize_degrees_signed(pitch_between_points(dart, target))` clamped to ±10; `play_one_shot(gun, position, fire sound)` | – | – |
 | C13 | h `func_808001B4`; C18 (SPIN_UP, SPIN_DOWN) | yaw, local word 7 | yaw := `normalize_degrees(yaw + direction × spin speed)`; the whole-degree yaw changed → turn sound time := 0.2 | – | the per-frame step has no frame time (the C) |
-| C14 | h `func_80800224`; C18, C20 | state, timer, animation timer, local words 5, 6, the kit flag | leaving DAZED → `subaddieDll_entrypoint_4(false)`; `play_animation(state)`; per the new state §6.2 | – | – |
+| C14 | h `func_80800224`; C18, C20 | state, timer, animation timer, local words 5, 6, the kit flag | leaving DAZED → `kit::util::reset_activity_radius(false)`; `play_animation(state)`; per the new state §6.2 | – | – |
 | C15 | h `func_80800364`; update | §6.2 | §6.2 | C14's | all 64 states |
 | C16 | h `func_80800908`; C20 (`SHOT`) | – | §6.3 (the crumble) | **Draw:** four emitter spawns, four scripts | – |
 | C17 | h `func_80800AA4`; message | state | §6.3 | – | – |
@@ -102,15 +104,18 @@ Declarations: `workers/p5/g5b3/src/gargoyle.rs` (compiled).
   facing tolerance (15), the push column (340, 100), the spin limits (20,
   87, +7.444…, −1.74), the dazed time (20), the dart's reach (150, as
   its square), the crumble's layers (4, 115 apart, scale −0.19), the
-  rumble (`play_positional(0x413, …)`).
-- **T5 `CameraYawWorld`** (demand on `bt_render::camera`'s owner):
-  `camera_relative_yaw(yaw) -> i32` (`func_800E3AA4`, ported as
-  `camera::current::yaw_relative_to`).
+  rumble (`play_positional_sound_muffled_underwater(0x413, …)`).
+- **T5** (`func_800E3AA4`): on main as
+  `bt_render::camera::current::yaw_relative_to(view, angle) -> i32`; the
+  gun reaches it as a method of its services trait with that name and
+  signature (rule 19a; the former `CameraYawWorld::camera_relative_yaw`).
 
 ## 5. Functions (ids F…)
 
-`<W>` is `GargoyleWorld`, `StoneDartGunWorld` (K3; the gargoyle's adds
-`LightingWorld`, the gun's `CameraYawWorld` and 4d L7's `GridWorld`).
+`<W>` is `GargoyleWorld`, `StoneDartGunWorld` (rule 19a bundles over
+`GargoyleServices`, `StoneDartGunServices`; the gargoyle's reaches the
+light list through main's `LightServices`, the gun `yaw_relative_to` and
+the prop search as services methods).
 Fixed unless (p).
 
 | Id | Original | Rust item | Kind | Row |
@@ -173,7 +178,7 @@ position)` (4b g2 C12). Unless suspended (presentation 2), by state:
   same with `remap_clamped(t, 0.65, 1, 0.9, 0.8)`; between →
   `stop_loop_sound`. Then, in both branches, `has_passed(0.18)` and
   `in_range` → `defer_message(0)` (the fireball comes in `AFTER_LOOP`)
-  and `play_packed_positional` (the spit).
+  and `play_packed_positional_sound` (the spit).
 - DEAD and other states: nothing.
 
 Then F12 `turn_head`, every frame (suspended too):
@@ -207,7 +212,7 @@ position, the main player's position) − yaw), −75, 75))`; `head_yaw` :=
 **Burst** (F10): an emitter of 6 (`bt_render` `add`), its last-bounce
 callback F11; `run_script(emitter, at, at, scale, burst script)`;
 `spawn(6)`; `create_from_script(at, at, scale, 2, embers)`; two
-`play_packed_positional` at the position; `stop_loop_sound`;
+`play_packed_positional_sound` at the position; `stop_loop_sound`;
 `fade_out_light(light, 1.5, 5)` (4d); `mark_marker_for_deletion`.
 
 **Gun head** (F18). First 4b g2's `push_players_out_of_actor_column(
@@ -242,8 +247,8 @@ turn sound)`, its pitch `remap_unchecked(spin_speed, 0, 87, 0.7, 1.0)`,
 
 **Set state** (F17), after `play_animation`: FIRE → timer 0.75; AIM and
 RETRACT → the animation's timer := 0.856 (`set_timer`); SPIN_UP →
-`spin_direction` := −1 when `camera_relative_yaw(yaw) < 180` else 1,
-`spin_speed` := 20, timer := 1.16, `subaddieDll_entrypoint_4(true)`;
+`spin_direction` := −1 when `yaw_relative_to(yaw) < 180` else 1,
+`spin_speed` := 20, timer := 1.16, `kit::util::reset_activity_radius(true)`;
 DAZED → timer := 20.
 
 **Dart** (F24):
@@ -266,11 +271,11 @@ DAZED → timer := 20.
 | `SHOT` (0x40) | a point 400 behind (`set_xz_direction(yaw − 180, 400)` + position); `explode_skeleton(actor, point, 0x902, the marker's animation)`; `set_respawn_state(2)`; DEAD | F10 at the position | F19 with the argument as a marker (`argument_marker`, D4 of 5b-2) |
 | `TOUCHED` (0x3E) | – (0) | `start` := the main player's position; F10 at the position | – (0) |
 | `STRUCK` (0x3F) | – (0) | – (0) | the state outside 6..9 and the own marker's `struck_part` (4b g2 N8) is 1 → SPIN_UP |
-| `ai::walker::messages::WOKEN` (0x01, 5b-1's module constant (P); sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09)) | timer := 4, WAIT | – (0) | – (0) |
-| `ai::walker::messages::LEFT_BEHIND` (0x02, as above (P4-09)) | WAIT | – (0) | – (0) |
+| `Message::POSSESSED` (0x01, on main's catalogue; sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); Q-63-1) | timer := 4, WAIT | – (0) | – (0) |
+| `Message::RELEASED` (0x02, on main's catalogue; as above) | WAIT | – (0) | – (0) |
 | `ACTIVATED` (0x95) | – (0) | scale 0.5; `yaw_rate`, `pitch_rate` := `next_float_in(180, 360)` (**Draw** each); `start` := position; `elapsed` := 0; a light (`allocate`), flags 3, radii `scaled_model_radius × 10`, `× 15`, lit, at the position (Q-5b3-3) | – (0) |
-| `oil_drum::messages::OFFSET_QUERY` (0x97, 5b-2's module constant, P1-03) | `set_vector`: forward r and up 2r, r = `scaled_model_radius` | – (0) | – (0) |
-| `SKELETON_EXPLODED` (0x0F) | `set_skeleton_sound_set(of_marker(the reply pointer), 2)`; `create_from_script(position, debris_point, 1.0, 2, debris script)`; two `play_packed_positional` | – (0) | – (0) |
+| `Message::ATTACH_POINT` (0x97, global by Q-63-3; **missing** in the catalogue: the first porter adds it, `PC_5b-3.md` M1) | `set_vector`: forward r and up 2r, r = `scaled_model_radius` | – (0) | – (0) |
+| `SKELETON_EXPLODED` (0x0F) | `set_skeleton_sound_set(of_marker(the reply pointer), 2)`; `create_from_script(position, debris_point, 1.0, 2, debris script)`; two `play_packed_positional_sound` | – (0) | – (0) |
 
 **Crumble** (F19): the attacker's position (`prop_position_f32(
 attacker)`); a point 70 × scale above the position; four layers: an
@@ -278,7 +283,7 @@ emitter by `run_script(new, point, attacker's position, scale, first
 crumble script)`, its floor (`set_min_y(position.y − 5)`), `spawn(8)`,
 `create_from_script(point, attacker's position, scale, 1, second
 script)`; the point 115 higher, the scale 0.19 smaller.
-`play_positional(0x413, 0.7, 0x7D00, position, 1250, 2500)`;
+`play_positional_sound_muffled_underwater(0x413, 0.7, 0x7D00, position, 1250, 2500)`;
 `mark_for_deletion`.
 
 Every handled message replies 1. The gun's `STRUCK` replies 1 also when
@@ -305,6 +310,9 @@ it does nothing.
 - **The lob is shared** with the eyeball plant's seed (`lob::launch`,
   `lob::step`, §0.1): the same calls in the same order, only the
   constants differ (`FIREBALL_LOB`: speed 1100, range 300..3000).
+  This unit creates the helper as `actors::enemies::gargoyle::lob`
+  (`gargoyle/lob.rs`, PC-5b3-1, D-W5-64), so it ports before
+  the eyeball plant.
 
 ## 8. Names
 

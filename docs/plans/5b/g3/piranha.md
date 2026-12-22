@@ -2,6 +2,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5b-3 (2026-12-22):** the callees, messages, flag accessors, bounds and module paths are aligned with main (the checkout of 2026-12-22); the record of every change (old → new), the items main lacks (M1–M6) and the questions PC-5b3-1 to PC-5b3-5 (answered provisionally by D-W5-62 to D-W5-64, 2026-12-22) is `claude-workspace/wave5/coord/plancheck/PC_5b-3.md`. The plan's own questions keep their history: where an Answered line names a (P) item that main now has under another name, main's name in the plan's tables wins. Bounds follow rule 19a as `anemone.md` §0.1 states it; the shared `lob` helper is `actors::enemies::gargoyle::lob`.
+
 Read `anemone.md` §0 first (the group's pattern, flag views, messages).
 
 ## 1. Summary
@@ -31,7 +33,7 @@ No stop, no wrap unless said.
 
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
-| C1 | `chpiranha_entrypoint_0`, `_1`, `_2` | – | – | – | the three descriptors (§6.1) |
+| C1 | `chpiranha_entrypoint_0`, `chpiranha_entrypoint_1`, `chpiranha_entrypoint_2` | – | – | – | the three descriptors (§6.1) |
 | C2 | `func_80800000`; on remove | block 0, partner, flag 0x6A8 | `resize_local_data(0, 0)`; partner none; `replace_progress_flag(0x6A8, false)` | – | [D] K&R, no result |
 | C3 | `func_8080003C`; draw | block 0's drawn flag | per live fish: the rotation (yaw − 90), the position + offset, `set_render_mode(2)`, `set_env_alpha(255)`, the fish model (`model_of(marker)`) at 0.075; the drawn flag ORs `visible`; the first ten: the shadow asset present → at the floor height + 6, alpha 192, at 0.1, the flag again | – | the fish model none: the fish's model draw is skipped (the C passes null, which draws nothing; P2-19, the porter confirms in the assembly; Q-5b3-9) |
 | C4 | `func_80800218`; C5, C14, C15, C18 | lifecycle 16, state | leaving GUARD → visible; `start_animation(state)`; entering GUARD → not visible | – | – |
@@ -93,7 +95,7 @@ Declarations: `workers/p5/g5b3/src/piranha.rs` (compiled).
 
 | Id | Original | Rust item | Kind | Row |
 |---|---|---|---|---|
-| F1 | `chpiranha_entrypoint_0`, `_1`, `_2` | `piranha::info_wide`, `info_aggressive`, `info_plain` (and `entry_*`) | ported (three descriptors) | C1 |
+| F1 | `chpiranha_entrypoint_0`, `chpiranha_entrypoint_1`, `chpiranha_entrypoint_2` | `piranha::info_wide`, `info_aggressive`, `info_plain` (and `entry_*`) | ported (three descriptors) | C1 |
 | F2 | `func_80800000_chpiranha` | `piranha::on_remove` | ported | C2 |
 | F3 | `func_8080003C_chpiranha` | `piranha::draw` | ported | C3 |
 | F4 | `func_80800218_chpiranha` | `piranha::start_state` | ported | C4 |
@@ -181,12 +183,12 @@ time and is clamped to the top speed (F12); given angles →
 `ACTIVATED`: F11; F20; the floor height := the position's height; the
 school target := the guarded actor's position (a partner) or the
 position, raised by 250 (wide) or 100; position and anchor := it; a
-`floor_below` from 50 above to 500 below with the collision filter →
+`GeometryWorld::map_segment_hit` from 50 above to 500 below with the collision filter →
 the floor height := the ray's end as the call leaves it; the guard
 number := the partner's marker number or 0; drawn set; a partner →
 `replace_progress_flag(0x34, true)`; the state: wide → IDLE with a
 partner, else ROAM; others → GUARD with a partner, else ROAM; timer 0;
-passive := `in_cutscene` or flag 0x650. Reply 1.
+passive := `CutsceneWorld::ending_cutscene_runs` or flag 0x650. Reply 1.
 
 F20: `nearest_to_point` for 0x211, then 0x199 and 0x19A, each replacing
 the nearest when there was none, or it is closer, or the nearest lies
@@ -245,4 +247,4 @@ with a partner).
 - [x] F6 (190 lines) cut by F21 and the states.
 - [x] Declarations compile (scratch crate).
 - [ ] Not checked: C8's draw order (assembly); the floor ray's end
-      (`floor_below`'s output).
+      (`map_segment_hit`'s output).

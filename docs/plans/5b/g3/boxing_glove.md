@@ -2,6 +2,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5b-3 (2026-12-22):** the callees, messages, flag accessors, bounds and module paths are aligned with main (the checkout of 2026-12-22); the record of every change (old → new), the items main lacks (M1–M6) and the questions PC-5b3-1 to PC-5b3-5 (answered provisionally by D-W5-62 to D-W5-64, 2026-12-22) is `claude-workspace/wave5/coord/plancheck/PC_5b-3.md`. The plan's own questions keep their history: where an Answered line names a (P) item that main now has under another name, main's name in the plan's tables wins. Bounds follow rule 19a as `anemone.md` §0.1 states it; the shared `lob` helper is `actors::enemies::gargoyle::lob`.
+
 Read `anemone.md` §0 first (the group's pattern, flag views, messages).
 
 ## 1. Summary
@@ -36,20 +38,20 @@ foot, `t:` box, `k:` stick.
 
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
-| C1 | `chboxingglove_entrypoint_0`, `_1`, `chdinofoot_entrypoint_0`, `chtntbox_entrypoint_0`, `_1` | – | – | – | the descriptors (§6.1) |
+| C1 | `chboxingglove_entrypoint_0`, `chboxingglove_entrypoint_1`, `chdinofoot_entrypoint_0`, `chtntbox_entrypoint_0`, `chtntbox_entrypoint_1` | – | – | – | the descriptors (§6.1) |
 | C2 | g `func_80800018`; update | state, timer, latch | §6.2 | C7's | all 64 states |
 | C3 | g `func_80800168`; first update | timer, local home, visible, partner | timer 1; home := position.y; not visible; the base := `first_of_id(BASE_ID)`; partners both ways; C10 | – | no base: **panic** (the C dereferences; Q-5b2-12's case) |
 | C4 | b `func_808001CC`; the base's update | position.y, timer | RISE: `step_timer_or_expire`, y := home − the drop by the timer; SINK: the same, reversed; moving or a loop sound → `update_loop_sound(…, moving, hum)` | – | the result of `step_timer_or_expire` unread |
 | C5 | b `func_808002AC`; the base's first update | position.y, visible, home, timer | home := y; y := home − the drop; not visible; timer 1 | – | [D] K&R, no return (the slot's result is unread) |
 | C6 | g `func_808002E0`; C2 | state, timers, positions, visible, collidable, yaw | §6.3 (`enter_state`) | **Draw:** one (WAIT) | – |
 | C7 | g `func_808004F8`; C2, C6 | – | `progress_flag(DONE_FLAG)` → `mark_for_deletion(glove)`, `mark_marker_for_deletion(base)`, true | – | – |
-| C8 | g `func_80800544`; C6 | – | no recorded sphere holds the point (`func_800F0064`), and `floor_below` from home + 200 to home − 50 at the point with the glove's collision filter | – | – |
+| C8 | g `func_80800544`; C6 | – | no recorded sphere holds the point (`bt_core::math::geometry::is_point_in_circle_xz`, `func_800F0064`), and `GeometryWorld::map_segment_hit` from home + 200 to home − 50 at the point with the glove's collision filter | – | – |
 | C10 | g `func_80800630`; C3 | data block 0 | `actors_of_id(AVOIDED_ID, 4)`: each one's position and scale × 150 into the next sphere | – | fewer than four: the rest stay zero |
-| C11 | f `func_8080000C`; first update | state, timer, tint, scale | `in_cutscene` (glcut's) → CUTSCENE_WAIT, timer 1.4; `set_tint_components(the foot's tint)`; `set_scale(scale × 4)` | – | – |
+| C11 | f `func_8080000C`; first update | state, timer, tint, scale | `CutsceneWorld::ending_cutscene_runs` (glcut's) → CUTSCENE_WAIT, timer 1.4; `set_tint_components(the foot's tint)`; `set_scale(scale × 4)` | – | – |
 | C12 | f `func_80800084`; update | track point (local), state, timer, alpha | §6.2 | – | all 64 states; **the alpha's conversion** (curve × 255 truncated) |
 | C13 | f `func_808002A8`; message | latch | §6.3 | – | `SHOT_END` replies 3 |
 | C14 | f `func_80800310`; draw | alpha | alpha saved; full alpha; `set_standard_draw`; alpha restored | – | – |
-| C15 | f `func_8080035C`; C13 (`STRUCK`) | collidable | the toucher's marker kind 0 (a player): STOMP and the animation below 0.4 → `send_interrupt(main, FLATTEN)`, else `hit(main, kind 0xA, the foot's marker)`; `set_collidable(false)` either way | – | the argument as a marker (D4 of 5b-2: missing → panic) |
+| C15 | f `func_8080035C`; C13 (`STRUCK`) | collidable | the toucher's marker kind 0 (a player): STOMP and the animation below 0.4 → `send_interrupt(main, FLATTEN)`, else `hit_from_marker(main, 0xA, the foot's marker)` (`func_800F79DC`); `set_collidable(false)` either way | – | the argument as a marker (D4 of 5b-2: missing → panic) |
 | C16 | f `func_80800408`; C18 | – | noticeable and the player's z within the lane | – | – |
 | C17 | f `func_80800480`; C12 | flag 0xC5, latch, state, timer | the main player absent or not noticeable → true. Flag unset: the player's z below the intro line → flag set, latch, INTRO, timer 21.5, `main_enter_pod_with_node_camera(marker, 0, 1, 0x10)`, `set_theme_phase(1)`; true. Else false | – | – |
 | C18 | f `func_8080055C`; C12 (TRACK) | position x/z, yaw | C16 → x/z := the track point's, yaw := `normalize_degrees(yaw_to_player + 180)`; true | – | – |
@@ -79,7 +81,7 @@ Exceptions: O6 at C20 (unread result not returned); none of O7, O9.
 | glove, base +0x3C | game state | `partner` (Q-5-5) |
 | foot local words 0..2 | game state | `FootLocal { track: Vec3 }` (R-local) |
 | foot lifecycle 20 | game state | `intro_running` (private view over `kind_latch`) |
-| box components bit 16 | game state | stage F's neutral accessor with a setter (P1-17; (P) `set_component_option_16` until 4a names it); Q-5b3-7 |
+| box components bit 16 | game state | main's `ComponentFlags::set_has_draw_offset` (Q-5b3-7's (P) name goes; D-W5-64) |
 | box activity 31..16 | game state | `radius()` (stage F) |
 | stick local block | game state | `Motion`: anchor the target, velocity the throw (R-motion) |
 | the descriptors, sounds, the curve, particle scripts, light colour, flame and spark tables | initialised data | `BoxingGloveData`, `StompingPlainsFootData`, `TntBoxData` |
@@ -187,7 +189,7 @@ keeps F34 only if those three are parameters, else two bodies).
 - CUTSCENE_STOMP: F21; stopped → CUTSCENE_WAIT, timer 1.4.
 
 Then the alpha from the curve over the animation timer
-(`set_alpha_and_stop_fade`), and the shadow (`chbadshad`'s entry 1,
+(`set_alpha_and_stop_fade`), and the shadow (`shadow::place_shadow`, `chbadshad`'s entry 1,
 size 8.5).
 
 **Box** (F25):
@@ -202,7 +204,7 @@ size 8.5).
 
 | State | F7 |
 |---|---|
-| WAIT | timer := `next_f32_in(2, 3)`; `play_animation`; the base `start_animation`; the base not visible |
+| WAIT | timer := `next_float_in(2, 3)`; `play_animation`; the base `start_animation`; the base not visible |
 | RISE | risen before: the target := `predicted_position(main, 1.5)`; not F9 → the player's position; not F9 → **return** (no change). Glove and base x/z := the target. Never risen: risen := true. Both timers 1.5; `play_animation`; base `start_animation`; the base visible |
 | PUNCH | `play_one_shot` (punch); `play_animation`; base `start_animation`; `set_collidable(true)`; visible; the yaw towards the player (`yaw_towards_point`; none: unchanged) |
 | SINK | both timers 1.5; `play_animation`; base `start_animation`; `set_collidable(false)`; not visible; F8 |
@@ -224,7 +226,7 @@ range and the drop under the stick's gravity; the velocity
 **F31 (stick update).** The spin (pitch and roll by rates × frame
 time); F32; `move_actor(motion, STICK_STEPS)` hit a wall (the result's
 `HIT_WALL` bit) → F34 at 80 above (flash scale 1), the shake at the
-stick, the hit `hit(main, 5, at the position)` when
+stick, the hit `main_player_hit(5, HitSource::Point(position))` (`func_80090494`) when
 `player_touches_actor(160)`, `mark_for_deletion`, done. Else outside
 `in_map_bounds` → `mark_for_deletion`. Else velocity.y −= gravity ×
 frame time.
@@ -283,6 +285,13 @@ frame time.
   for components bit 16 in 4a's flag table, named by position (wave-4
   change, part A's work item); `set_component_option_16` (P) until 4a
   names it.
+- **PC-5b3-5 (plan check 5b-3). Components bit 16 on main** has two
+  views of the same bit: `has_draw_offset` (the draw reads it) and
+  `shadow_at_spawn` (no reader, Q-g2-8). Applied as
+  `set_has_draw_offset`, the reading of its only reader.
+  **Answered (provisional, D-W5-64, 2026-12-22):** as applied: the TNT
+  box calls `ComponentFlags::set_has_draw_offset(true)`;
+  `set_component_option_16` goes.
 
 ## 12. Checks
 

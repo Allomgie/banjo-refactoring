@@ -2,6 +2,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5b-3 (2026-12-22):** the callees, messages, flag accessors, bounds and module paths are aligned with main (the checkout of 2026-12-22); the record of every change (old → new), the items main lacks (M1–M6) and the questions PC-5b3-1 to PC-5b3-5 (answered provisionally by D-W5-62 to D-W5-64, 2026-12-22) is `claude-workspace/wave5/coord/plancheck/PC_5b-3.md`. The plan's own questions keep their history: where an Answered line names a (P) item that main now has under another name, main's name in the plan's tables wins. Bounds follow rule 19a as `anemone.md` §0.1 states it; the shared `lob` helper is `actors::enemies::gargoyle::lob`.
+
 Read `anemone.md` §0 first (the group's pattern, flag views, messages).
 
 `ch/lakemonster.c` holds three kinds: Chompa (descriptor
@@ -57,17 +59,17 @@ quicksand baddy's.
 | C10 | c `func_80800838`; C19 (`PRE_DRAW`) | the vertex buffer's bit 0 (+0x14) | C9; `standard_pre_draw`; the buffer's bit := 1; the marker's skeleton has bone matrices → `transform_flagged_vertices(morph, vertices, section, 1, matrices)` | – | demand Q-5b3-11 |
 | C11 | c `func_808008E8`; C14, C15 | block 0 (roar cooldown) | cooldown ≤ 0 → `play_one_shot(mouth point, roar)`, 2.5; else cooldown −= dt | – | – |
 | C12 | c `func_80800968`; C14, C15 | block 0 (snap cooldown) | cooldown ≤ 0 → `play_one_shot(mouth point, snap)`, 1.5 (C15 counts it down) | – | – |
-| C13 | c `func_808009CC`; C14, C15 | – | 4c `send_interrupt_with_words(main, 0x95, 0x116, 0xA)`; 4d `warp(0x123, 1)` (`gcgoto_entrypoint_1`); `set_progress_flag(0x6E8)` | – | – |
+| C13 | c `func_808009CC`; C14, C15 | – | 4c `send_interrupt_with_words(main, 0x95, 0x116, 0xA)`; 4d `TransitWorld::warp_to(0x123, 1)` (`gcgoto_entrypoint_1`); `set_progress_flag(0x6E8)` | – | – |
 | C14 | c `func_80800A14`; C15 (FIRST_SWALLOW, CUTSCENE) | block 0 | §6.2 (the bite) | C8's, C5's; **Draw:** the frame test | – |
 | C15 | c `func_80800C88`; update | §6.2 | §6.2 | callees' | all 64 states |
 | C16 | c `func_808013E8`; C18 | – | 4c: `main_player_reset_drone_walk`, `_retarget_walk(lake point)`, `_set_drone_byte_04(0)`, `_set_drone_byte_05(1)`, `_set_drone_on_arrival(forward_player_notice, own marker)`, `main_player_walk_to(lake point, 0.75)` | – | the C passes the actor as a word array and reads word 0 (the marker) |
-| C17 | c `func_80801448`; C18 | behaviour 30 | `kit::talk`'s `say(marker, text, options with bits 2..0 set, position, portrait 0xB3)`; `talking` := true | – | – |
+| C17 | c `func_80801448`; C18 | behaviour 30 | `kit::talk::start_dialog(marker, text, options with bits 2..0 set, position, portrait 0xB3)`; `talking` := true | – | – |
 | C18 | c `func_80801494`; C2, C15, C19 | block 0, lifecycle 16, state | §6.3 | – | the exit and entry actions of 8 states |
 | C19 | c `func_808016B0`; message | – | §6.5 | – | – |
 | C20 | q `func_80800000`; first update | block 1, local, timer, offsets, lifecycle 16 | §6.2 (first update) | **Draw:** one | – |
 | C21 | q `func_80800140`; update | §6.2 | §6.2 | callees'; **Draw:** C22's chance | all 64 states |
 | C22 | q `func_80800CC0`; C20, C21 | – | `floor_height_or_default(position, 500, −500, 0)` + the height offset | – | – |
-| C23 | q `func_80800CFC`; C21 | lifecycle 20 | the target known; squared distance ≤ 4e6; height difference ≤ 500 (`abs`); no `segment_hits_geometry(from, to, mask 0)` | – | – |
+| C23 | q `func_80800CFC`; C21 | lifecycle 20 | the target known; squared distance ≤ 4e6; height difference ≤ 500 (`abs`); no `CollisionWorld::segment_hit(from, to, normal, 0)` hit | – | – |
 | C24 | q `func_80800DBC`; C21 | timer | `player_in_territory`; `standing_on(main)` none; the main player's state has trait 0x100000 (`func_800F6E00`); stable; `actors_of_id(0x1EF, 20)`: another of the same territory group nearer the player → false; last `!step_timer_or_expire(timer)` | – | the timer steps only when all tests passed |
 | C25 | q `chquicksandbaddy_entrypoint_0`; C21, the emitters' callback | – | `next_unit() < 0.75`, C27 (the map has a colour) and the frame test → an emitter of 1, `run_script(…, 2.0, puff script)`, the colour, `spawn(1)` | **Draw:** one (and the emitter's) | – |
 | C26 | q `func_80800FC8`; C21 | – | C27 → an emitter of `count`; `run_script(emitter, point, point, 1, sand script)`; count ≥ 2 → `set_sphere_radius_range(50, 100)`; the colour; `set_min_y(ground)`; last-bounce callback C25; `spawn(count)` | **Draw:** the emitter's | ground through `i32`, `i16` (kept) |
@@ -82,11 +84,11 @@ Exceptions: O9 at C9 and C14 (the absent block, §6.4); none of O6, O7.
 |---|---|---|
 | Chompa local words 4..6 (+0x28) | game state | `ChompaLocal { unused: [f32; 4], mouth: Vec3 }` (R-local) |
 | Chompa data block 0 (0x40 bytes, allocated on leaving LURK, freed on entering it) | game state | `Option<ChompaBlock>` in slot 0 (O4): `previous_mouth: Vec3`, `mouth_velocity: Vec3`, `step_timer`, `throat_yaw`, `throat_pitch`, `roar_cooldown`, `snap_cooldown: f32`, `jaw_weights: [f32; 4]`, `cleared: u8` (+0x3C, written only), `swallowing`, `splash_frames`, `mouth_known: u8` |
-| Chompa lifecycle 16, 19; behaviour 30 | game state | visible (§0.2); private views `left_step` (D1's lifecycle-19 accessor), `talking` (5-0's neutral behaviour-30 accessor) |
+| Chompa lifecycle 16, 19; behaviour 30 | game state | visible (§0.2); private views `left_step` (over `kind_latch_2`), `talking` (over main's `BehaviourFlags::talk_latched`) |
 | quicksand local words 0..2, 3, 4, 5, 7 | game state | `QuicksandLocal { target: Vec3, probe_timer: f32, look_timer: f32, deep_hold: i32, unused: f32, home_height: f32 }` (R-local); word 4 is also the swallow's previous time (O3 view `previous_time`) |
 | quicksand data block 1 (0x24) | game state | `LandingPoints([Vec3; 3])` in slot 1, allocated when any prop 0x510 exists |
 | quicksand `target_yaw` (+0x54), `target_pitch` (+0x50) | game state | the height offset above the floor (O3 view `height_offset`); `target_pitch` cleared on the spit only |
-| quicksand lifecycle 16, 19, 20; behaviour 30; presentation 23..20 | game state | visible; private views `spat_to_point` (19), `target_known` (20, 5-0's `kind_latch`), `relocating` (30), `relocate_tries` (5-0's presentation 23..20 accessor; four bits, never past 8) |
+| quicksand lifecycle 16, 19, 20; behaviour 30; presentation 23..20 | game state | visible; private views `spat_to_point` (19), `target_known` (20, 5-0's `kind_latch`), `relocating` (30, over `talk_latched`), `relocate_tries` (`PresentationFlags::kind_index`; four bits, never past 8) |
 | `D_80802204` (Chompa), `D_808013D8` (quicksand) | initialised data | the descriptors |
 | Chompa: animation table, nine sounds, lake point, splash and spray scripts, the jaw-point table, the bite's mark lists, the spit's point | initialised data | `ChompaData {…}` |
 | quicksand: animation table (read by state, §6.2), grab, spit, emerge sounds and times, the swallow timeline (10 rows), puff and sand scripts, two colour words (alpha) | initialised data | `QuicksandData {…}`; the timeline as `[SwallowEvent { time, value }; 10]` |
@@ -214,14 +216,14 @@ lists of the data; `first_passed`): the first list → `play_one_shot(
 mouth, chomp)`, `step_timer` := 0.85; else the second → F11, F5; else
 the third → F12; else not within the fourth → `has_passed(0.965)` →
 `play_one_shot(mouth, gulp)`, `request_constant(0, 2.0, 0.25)` (rumble);
-in the cutscene → `send_to_actor_id(0x501, 0xBC, 0)`; else swallowing,
+in the cutscene → `send_to_actor_id(0x501, Message::SWALLOWED, 0)` (0xBC; D-W5-63: the first unit that needs it adds it to the catalogue; main's credits `chompas_lunch` names it privately `REMOVE_MESSAGE`); else swallowing,
 `_set_model_banjo_alone(0)`. Else stopped outside the cutscene → F13.
 Then the timer in (0.24, 0.31) and the frame test (mask 0xF) → F5.
 
 **Quicksand first update** (F21): `props_with_id(0x510, 3)` (4b-1
 `GridWorld`); any → block 1 (`resize_local_data(1, 0x24)`), the props'
 positions as floats (`gspropctrl_entrypoint_11`), the rest cleared. Then
-`subaddieDll_entrypoint_1` (4a: the route at the position) zero →
+`kit::util::assign_territory_here` (4a: the route at the position) zero →
 `mark_marker_for_deletion`, return. `home_height` := y; timer := 0.2;
 `probe_timer` := 0; `height_offset` := y − F23 (with the offset 0);
 `look_timer` := `next_float_in(20, 30)` (**Draw**); visible := false.
@@ -232,7 +234,7 @@ positions as floats (`gspropctrl_entrypoint_11`), the rest cleared. Then
   look_timer)` → yaw towards the camera's position, LOOK. F25 →
   `deep_hold` := the main player's current state (4c
   `bs_getCurrentState`) nonzero; `send_interrupt(main, 0x34)` accepted →
-  position := P; `play_one_shot(grab)`; `subaddieDll_entrypoint_4(true)`;
+  position := P; `play_one_shot(grab)`; `kit::util::reset_activity_radius(true)`;
   position := the main player's; y := the player's floor height (4c
   `PlayerCollision::floor_height`) + offset; health 1 → SWALLOW, timer 0,
   `previous_time` 0; else HOLD, timer 0.5. Else `home_height < P.y` →
@@ -262,7 +264,7 @@ positions as floats (`gspropctrl_entrypoint_11`), the rest cleared. Then
   50, scale × 150)`; `play_one_shot_at_any(emerge sound, its times)`; at
   0.6, 0.69, 0.78, 0.87 (the first that passed) a packed sound with a
   falling pitch; stopped → `look_timer` := `next_float_in(20, 30)`,
-  LURK, `subaddieDll_entrypoint_4(false)`, timer 0.2.
+  LURK, `kit::util::reset_activity_radius(false)`, timer 0.2.
 - SWALLOW (F31 `swallow`): `previous_time` := timer; `count_up(timer)`;
   the first timeline row with previous ≤ time < timer: −1 →
   `send_interrupt(main, 0x26)`; −2 → `start_track(0xB)`; else a packed
@@ -376,6 +378,21 @@ hook.
   **Answered (2026-12-12, P2-24):** as planned: `morph_of` and
   `bone_matrices` go into the owners' blocks as (P) (wave-4 change, part
   A's work item); an owner's name wins where its plan has one.
+- **PC-5b3-3 (plan check 5b-3). Message 0xBC** (Chompa tells the
+  credits' lunch, actor 0x501, that it is swallowed) is not in the
+  catalogue; main's `chompas_lunch` keeps a private `REMOVE_MESSAGE`.
+  P2-18 names messages by their senders.
+  **Answered (provisional, D-W5-63, 2026-12-22):** `Message::SWALLOWED`
+  (0xBC) in the catalogue; the first unit that needs it adds it.
+- **PC-5b3-4 (plan check 5b-3). The bone list of a handle** has no port
+  item on main (no `doc(alias)`); two local traits name it
+  (`ChunkIceEnv::bone_list`, `ExploderServices::instance_bones`).
+  Applied as a services method `bone_list(id) -> BoneListRef` (rule 19a:
+  the existing name wins); the section getter is main's
+  `ModelWorld::model_section(model, Section::AtOffset40)`.
+  **Answered (provisional, D-W5-64, 2026-12-22):** as applied: the bone
+  list is a method `bone_list(id) -> BoneListRef` of Chompa's services
+  trait (rule 19a); no core item now.
 
 ## 12. Checks
 

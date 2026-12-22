@@ -2,6 +2,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5b-3 (2026-12-22):** the callees, messages, flag accessors, bounds and module paths are aligned with main (the checkout of 2026-12-22); the record of every change (old → new), the items main lacks (M1–M6) and the questions PC-5b3-1 to PC-5b3-5 (answered provisionally by D-W5-62 to D-W5-64, 2026-12-22) is `claude-workspace/wave5/coord/plancheck/PC_5b-3.md`. The plan's own questions keep their history: where an Answered line names a (P) item that main now has under another name, main's name in the plan's tables wins. Bounds follow rule 19a as `anemone.md` §0.1 states it; the shared `lob` helper is `actors::enemies::gargoyle::lob`.
+
 Read `anemone.md` §0 first (the group's pattern, flag views, messages,
 the shared `lob` helper of §0.1).
 
@@ -34,16 +36,16 @@ seed's.
 
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
-| C1 | `chfantasyeyeball_entrypoint_0`, `_1` | – | – | – | the descriptors (§6.1) |
+| C1 | `chfantasyeyeball_entrypoint_0`, `chfantasyeyeball_entrypoint_1` | – | – | – | the descriptors (§6.1) |
 | C2 | p `func_80800000`; first update | local, lifecycle 19, 20, block 0 | `collected_state(JIGGY, 1)` (`func_800D0B68`; P1-24's name, 5-0's `spawned_state` was swapped) nonzero → `mark_for_deletion`, return; `holds_jiggy` := variant 50 and the state zero; C7 into the intro view, then into the takeover view; `camera_held` := false; the link cleared; wobble 0 | **Draw:** C7's | – |
 | C3 | p `func_808000D8`; update | §6.2 | §6.2 | callees'; **Draw:** SPIT's pitch | all 64 states |
 | C4 | p `func_80800950`; C3, C5, C6 | §6.3 | §6.3; `play_animation(state)` | – | – |
 | C5 | p `func_80800B68`; message | §6.4 | §6.4 | – | – |
 | C6 | p `func_80800F78`; C4 (DEAD with a successor) | lifecycle 20 of both | own `holds_jiggy` := false; the successor's := true; C4(successor, TAKE_OVER); `TrackedActor::copy_to(own link, successor's link)` | – | the C passes the actors as byte pointers |
-| C7 | p `func_808010B0`; C2 | – | yaw from `next_unit() × 360`, elevation `next_unit() × 20 + 20`; up to 12 yaws 30 apart: `set_direction(elevation, yaw, 2500)` + position; `floor_below(position, point, hit, 0)` none → stop | **Draw:** two | after 12 hits the yaw is start + 360 (the C) |
+| C7 | p `func_808010B0`; C2 | – | yaw from `next_unit() × 360`, elevation `next_unit() × 20 + 20`; up to 12 yaws 30 apart: `set_direction(elevation, yaw, 2500)` + position; `GeometryWorld::map_segment_hit(position, point, normal, 0)` none → stop | **Draw:** two | after 12 hits the yaw is start + 360 (the C) |
 | C8 | p `func_808011D0`; C3 | camera | `set_direction(pitch, yaw, 2000 + 500 × blend)` + position; the target 224 × scale above; `look_rotation`; the camera view's `set_position_and_rotation` | – | – |
-| C9 | p `func_80801290`; C4 | timer, lifecycle 19 | `subaddieDll_entrypoint_4(true)`; timer := 2.708; `camera_held`; unless told to skip: `send_interrupt(main, 0x6B)`, 4b `set_main_camera_mode(1)`, `set_control_lock(main, 2)` | – | the second parameter is unread (the C) |
-| C10 | p `func_80801314`; C3 | lifecycle 19 | `set_control_lock(main, 0)`; `subaddieDll_entrypoint_4(false)`; `send_interrupt(main, 0x6C)`; `set_main_camera_mode(2)`; `camera_held` := false | – | – |
+| C9 | p `func_80801290`; C4 | timer, lifecycle 19 | `kit::util::reset_activity_radius(true)`; timer := 2.708; `camera_held`; unless told to skip: `send_interrupt(main, 0x6B)`, 4b `set_main_camera_mode(1)`, `set_control_lock(main, 2)` | – | the second parameter is unread (the C) |
+| C10 | p `func_80801314`; C3 | lifecycle 19 | `set_control_lock(main, 0)`; `kit::util::reset_activity_radius(false)`; `send_interrupt(main, 0x6C)`; `set_main_camera_mode(2)`; `camera_held` := false | – | – |
 | C11 | p `func_80801378`; C3 | the jiggy's position | the jiggy not collected (`collected_state` zero, P1-24) and drawn: the linked actor some → its position := the eye point − 48 in y; 4b `push_main_player_out_of_actor_sphere(jiggy)` | – | – |
 | C12 | p `func_808013F8`; C3 | `target_yaw`, `target_pitch`, the bone overrides | §6.2 (the eye) | – | – |
 | C13 | p `func_808016B4`; C4 | – | `actors_of_id(PLANT_ID, 10)`: the count of state below WILT, × 0.5 | – | ten at most (the C's buffer) |
@@ -52,7 +54,7 @@ seed's.
 | C16 | p `func_80800FEC`; C4 (WILT) | local word 7 | `actors_of_id(PLANT_ID, 15)`: of the others below WILT, the lowest variant (below 255; the first wins ties) → its marker, true; none → none, false | – | – |
 | C17 | s `func_8080182C`; the seed's update | `Motion`, rotation | §6.2 (the seed) | C19's; **Draw:** the trail's asset | – |
 | C18 | s `func_80801A50`; message | – | §6.4 | – | – |
-| C19 | s `func_80801BC4`; C17, C18 | – | eight times: `run_script(new, position, at or position, 1, debris script)`, `set_asset(0x9DF + i)`, `spawn(3)`; `explode_skeleton_at(seed, at or position)`; `play_packed_positional` | **Draw:** the emitters' | – |
+| C19 | s `func_80801BC4`; C17, C18 | – | eight times: `run_script(new, position, at or position, 1, debris script)`, `set_asset(0x9DF + i)`, `spawn(3)`; `explode_skeleton_at(seed, at or position)`; `play_packed_positional_sound` | **Draw:** the emitters' | – |
 
 Exceptions: O9 at C3 (TAKE_OVER, HAND_OVER: the fade through an absent
 link, §6.2); none of O6, O7.
@@ -199,12 +201,12 @@ rates × dt.
 ### 6.3 Entering a state (F4)
 
 - WAKE: intro not seen → F10(skip: false); flag 0x6D4 clear → set it,
-  `kit::talk` `say(marker, 0x141A, 0xF, position, 0x22)`.
+  `kit::talk::start_dialog(marker, 0x141A, 0xF, position, 0x22)`.
 - WATCH: `spit_cooldown` := F14.
 - WILT, WILT_AWAKE: a holder and 0x6D5 clear → set, say 0x141B; a
   packed sound; a holder → F7, F10(false) (the time 2.708).
-- HAND_OVER(_AWAKE): `play_packed` (non-positional).
-- TAKE_OVER: `play_packed`; `subaddieDll_entrypoint_4(true)`; F10(skip:
+- HAND_OVER(_AWAKE): `play_packed_sound` (non-positional).
+- TAKE_OVER: `play_packed_sound`; `kit::util::reset_activity_radius(true)`; F10(skip:
   true), timer 2.708 (the 1.5 the C passes is unread).
 - DEAD(_AWAKE): a holder: a successor → F6(own, `of_marker(successor)`);
   else 0x6BD clear → set, say 0x141C. `camera_held` := false;
@@ -219,7 +221,7 @@ Then `play_animation(state)`.
 | `STRUCK` (0x3F) | SLEEP, WAKE, CLOSE, TAKE_OVER → WILT; WATCH, SPIT → WILT_AWAKE; the jiggy not collected (`collected_state` zero, P1-24) → `start_track_if_free(0xE)` | the argument marker has an actor → F20(its position), else F20(none) |
 | `SHOT` (0x40) | the wobble at or below 0 and not suspended → a packed sound; wobble := 2 | – (0) |
 | `ICE_CHUNKS` (0x38) | `set_pointer(the ice list)`; reply **7** | – (0) |
-| `AFTER_LOOP` (0x3D) | by the argument: 0 → the jiggy neither collected nor spawned (`collected_state` zero and not `is_spawned`, P1-24) → `of_marker(spawn_collectible_now(0x4C, 1, position, 3, none))` (5a-5's name, F9; P2-17, round 2's D6; Q-5b3-12), `TrackedActor::track`, its `marker_fixed` (behaviour 5) := false, `set_collidable(false)`; 1 → the seed: `spawn_at_point(SEED_ID, eye point, 0)` (`None` panics "eyeball plant: seed spawn failed": P1-11, §0.1 of `anemone.md`, §9's DEVIATIONS row), `lob::launch(target: the main player + 40 up, speed 1200, arc 500..5000 → 100..600)`; 2 → a seed at the eye point (`None` panics "eyeball plant: burst seed spawn failed": P1-11, `fantasy/eyeball.c`:451, §9's DEVIATIONS row), scale 3, `explode_skeleton_at(seed, its position)`; other → 0 | – (0) |
+| `AFTER_LOOP` (0x3D) | by the argument: 0 → the jiggy neither collected nor spawned (`collected_state` zero and not `is_spawned`, P1-24) → `of_marker(spawn_collectible_now(CollectibleRef { index: 0x4C, category: CollectibleCategory(1) }, Some(position), 3, None))` (main's item form of the original's two numbers; the porter confirms their order) (5a-5's name, F9; P2-17, round 2's D6; Q-5b3-12), `TrackedActor::track`, its `marker_fixed` (behaviour 5) := false, `set_collidable(false)`; 1 → the seed: `spawn_at_point(SEED_ID, eye point, 0)` (`None` panics "eyeball plant: seed spawn failed": P1-11, §0.1 of `anemone.md`, §9's DEVIATIONS row), `lob::launch(target: the main player + 40 up, speed 1200, arc 500..5000 → 100..600)`; 2 → a seed at the eye point (`None` panics "eyeball plant: burst seed spawn failed": P1-11, `fantasy/eyeball.c`:451, §9's DEVIATIONS row), scale 3, `explode_skeleton_at(seed, its position)`; other → 0 | – (0) |
 | `SKELETON_EXPLODED` (0x0F) | `of_marker(reply pointer)`: `set_skeleton_section(3, 2)`, `set_skeleton_sound_set(6)` | as the plant, then `mark_marker_for_deletion` |
 | `PRE_DRAW` (0x1F) | `standard_pre_draw`; `set_part_selector(3, 1)` | the same |
 | `DIALOG_ENDED` (0x2E) | dialog 0x141A, 0x141B or 0x141C → `camera_held` := false | – (0) |
