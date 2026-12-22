@@ -61,6 +61,243 @@ mod area51_gate_services {
     }
 }
 
+mod battery_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_core::math::vec3::distance;
+    use bt_game_content::interactables::battery::*;
+    use bt_game_content::kind::block;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::audio::SoundDesc;
+    use bt_game_core::actors::framework::kit::route::Headings;
+    use bt_game_core::actors::framework::kit::route::SteerBlock;
+    use bt_game_core::actors::framework::kit::route::SteerOptions;
+    use bt_game_core::actors::framework::kit::route::SteerResult;
+    use bt_game_core::actors::framework::kit::stun_fx::StunFx;
+    use bt_game_core::actors::framework::respawn::RespawnState;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::actors::player::abilities::taxi_pack::PassengerRef;
+    use bt_game_core::actors::player::abilities::taxi_pack::TaxiEvents;
+    use bt_game_core::actors::player::abilities::taxi_pack::TaxiState;
+    use bt_game_core::subsystems::physics::steps::Motion;
+    use bt_game_core::subsystems::physics::steps::MoveResult;
+    use bt_game_core::subsystems::physics::steps::MoveSteps;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_game_core::world::manager::MapId;
+    use bt_game_core::world::spatial::ZoneVolume;
+    impl bt_game_content::interactables::battery::BatteryServices for crate::world::World {
+        fn nearest_prop_position_by_id(&mut self, id: i32, reference: &Vec3) -> Option<Vec3> {
+            not_ported!("_gccubesearch_entrypoint_12", "content_interactables")
+        }
+        fn taxi_state(&mut self, slot: usize) -> TaxiState {
+            not_ported!("func 800CB3E0", "content_interactables")
+        }
+        fn taxi_start_drop(&mut self, actor: ActorIndex, motion: &mut Motion, animation: i32) {
+            not_ported!("_subaddietaxi_entrypoint_10", "content_interactables")
+        }
+        fn taxi_start_flight(&mut self, actor: ActorIndex, target: &Vec3, animation: i32) {
+            not_ported!("_subaddietaxi_entrypoint_0", "content_interactables")
+        }
+        fn taxi_fly(&mut self, actor: ActorIndex, slot: usize) -> bool {
+            not_ported!("_subaddietaxi_entrypoint_1", "content_interactables")
+        }
+        fn taxi_drop(&mut self, actor: ActorIndex, motion: &mut Motion, slot: usize) -> bool {
+            not_ported!("_subaddietaxi_entrypoint_11", "content_interactables")
+        }
+        fn taxi_can_pick_up(&mut self, actor: ActorIndex, slot: usize) -> bool {
+            not_ported!("_subaddietaxi_entrypoint_2", "content_interactables")
+        }
+        fn taxi_restore(&mut self, actor: ActorIndex, slot: usize) -> bool {
+            not_ported!("_subaddietaxi_entrypoint_5", "content_interactables")
+        }
+        fn taxi_store_position(&mut self, actor: ActorIndex, slot: usize) {
+            not_ported!("_subaddietaxi_entrypoint_9", "content_interactables")
+        }
+        fn taxi_claim(
+            &mut self,
+            actor: ActorIndex,
+            slot: usize,
+            passenger: PassengerRef,
+            events: TaxiEvents,
+        ) -> bool {
+            not_ported!("_subaddietaxi_entrypoint_13", "content_interactables")
+        }
+        fn queue_spawn_passenger(&mut self, words: &[u32; 6]) {
+            not_ported!(
+                "_chbaddiesetup_entrypoint_6,_subaddietaxi_entrypoint_16",
+                "content_interactables"
+            )
+        }
+        fn current_map(&mut self) -> MapId {
+            not_ported!("func 800EA05C", "content_interactables")
+        }
+        fn progress_flag(&mut self, flag: GameFlag) -> bool {
+            not_ported!("func 800DA298", "content_interactables")
+        }
+        fn set_progress_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA544", "content_interactables")
+        }
+        fn scaled_model_radius(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80103EAC", "content_interactables")
+        }
+        fn scaled_model_height(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80103EF4", "content_interactables")
+        }
+        fn drawn_point(&mut self, actor: ActorIndex, point: i32) -> Option<Vec3> {
+            not_ported!("_subaddieskeleton_entrypoint_2", "content_interactables")
+        }
+        fn next_int_in(&mut self, low: i32, high: i32) -> i32 {
+            not_ported!("func 800DC128", "content_interactables")
+        }
+        fn next_float_in(&mut self, low: f32, high: f32) -> f32 {
+            not_ported!("func 800DC178", "content_interactables")
+        }
+        fn step_timer(&mut self, timer: &mut f32) -> bool {
+            not_ported!("func 800D90A4", "content_interactables")
+        }
+        fn animation_timer(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80101F24", "content_interactables")
+        }
+        fn play_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80102424", "content_interactables")
+        }
+        fn update_stun_fx(&mut self, actor: ActorIndex, bone: Option<i32>, state: &mut StunFx) {
+            not_ported!("_subaddiefx_entrypoint_0", "content_interactables")
+        }
+        fn stop_stun_fx(&mut self, state: &mut StunFx) {
+            not_ported!("_subaddiefx_entrypoint_1", "content_interactables")
+        }
+        fn play_one_shot_at(
+            &mut self,
+            actor: ActorIndex,
+            position: Option<&Vec3>,
+            sound: SoundDesc,
+            time: f32,
+        ) -> bool {
+            not_ported!("_subaddieaudioquick_entrypoint_3", "content_interactables")
+        }
+        fn update_loop_sound(
+            &mut self,
+            actor: ActorIndex,
+            position: &Vec3,
+            enable: bool,
+            sound: SoundDesc,
+        ) -> bool {
+            not_ported!("_subaddieaudioloop_entrypoint_4", "content_interactables")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_interactables")
+        }
+        fn push_out_of_cylinder(
+            &mut self,
+            player: PlayerSlot,
+            centre: &Vec3,
+            top: f32,
+            bottom: f32,
+            radius: f32,
+        ) -> bool {
+            not_ported!("func 800F4EC8", "content_interactables")
+        }
+        fn yaw_to_player_of(&mut self, actor: ActorIndex, player: PlayerSlot) -> f32 {
+            not_ported!("func 8010CD50", "content_interactables")
+        }
+        fn territory_volume(&mut self, group: i32, volume: i32) -> ZoneVolume {
+            not_ported!("func 800CC63C", "content_interactables")
+        }
+        fn player_in_territory(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 8010C500", "content_interactables")
+        }
+        fn noticeable_player_within_cylinder(
+            &mut self,
+            centre: &Vec3,
+            radius: i32,
+            top: i32,
+            bottom: i32,
+        ) -> bool {
+            not_ported!("func 8010C9FC", "content_interactables")
+        }
+        fn is_turn_frame(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("_subaddierouteDll_entrypoint_4", "content_interactables")
+        }
+        fn turn_randomly_unless_blocked(
+            &mut self,
+            actor: ActorIndex,
+            block: SteerBlock,
+            mask: u32,
+            chance: f32,
+            min_offset: i32,
+            max_offset: i32,
+        ) -> bool {
+            not_ported!("_subaddierouteDll_entrypoint_6", "content_interactables")
+        }
+        fn steer(
+            &mut self,
+            actor: ActorIndex,
+            result: &mut SteerResult,
+            headings: Headings,
+            distance: f32,
+            options: SteerOptions,
+        ) -> bool {
+            not_ported!("_subaddierouteDll_entrypoint_7", "content_interactables")
+        }
+        fn turn_after_step(
+            &mut self,
+            actor: ActorIndex,
+            result: &SteerResult,
+            block: SteerBlock,
+            limit: f32,
+            speed: f32,
+            acceleration: f32,
+        ) {
+            not_ported!("_subaddierouteDll_entrypoint_5", "content_interactables")
+        }
+        fn acquire_route(&mut self, actor: ActorIndex) {
+            not_ported!("_subaddierouteDll_entrypoint_1", "content_interactables")
+        }
+        fn assign_territory_here(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("_subaddieDll_entrypoint_1", "content_interactables")
+        }
+        fn move_actor_scaled(
+            &mut self,
+            actor: ActorIndex,
+            motion: &mut Motion,
+            steps: MoveSteps,
+            speed_scale: f32,
+        ) -> MoveResult {
+            not_ported!("func 8010C3A8", "content_interactables")
+        }
+        fn move_actor_or_stay(
+            &mut self,
+            actor: ActorIndex,
+            motion: &mut Motion,
+            steps: MoveSteps,
+            undo_on: MoveResult,
+        ) -> MoveResult {
+            not_ported!("func 8010BA80", "content_interactables")
+        }
+        fn button_frames(&mut self, actor: ActorIndex, button: i32) -> i32 {
+            not_ported!("_subaddiejoy_entrypoint_6", "content_interactables")
+        }
+        fn steer_by_stick(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("_subaddiejoy_entrypoint_3", "content_interactables")
+        }
+        fn hit_from_point(&mut self, player: PlayerSlot, kind: i32, point: &Vec3) -> bool {
+            not_ported!("func 800F7A2C", "content_interactables")
+        }
+        fn set_respawn_state(&mut self, actor: ActorIndex, state: RespawnState) -> bool {
+            not_ported!("func 80107070", "content_interactables")
+        }
+        fn standard_pre_draw(&mut self, actor: ActorIndex) {
+            not_ported!("func 801015D0", "content_interactables")
+        }
+        fn set_part_selector(&mut self, index: i32, value: i32) {
+            not_ported!("func 800DF744", "content_interactables")
+        }
+    }
+}
+
 mod beehive_services {
     #![allow(unused_imports, unused_variables)]
     use bt_audio::sfx::SourceId;

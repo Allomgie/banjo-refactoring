@@ -122,9 +122,9 @@ impl TaxiState {
 
 /// T2. What a passenger's handler table holds (`bt_game` maps a [`PassengerRef`] to it).
 pub struct PassengerHandlers<W> {
-    /// Word 0 (C10): the passenger's pick-up, given the slot and two points; answers 2 for a
-    /// passenger that has a jingle.
-    pub pick: fn(&mut W, i32, &Vec3, &Vec3) -> i32,
+    /// Word 0 (C10): the passenger's pick-up, given the slot, the point of the player and the point
+    /// the passenger writes (its socket: PC-5a4-3); answers 2 for a passenger that has a jingle.
+    pub pick: fn(&mut W, i32, &Vec3, &mut Vec3) -> i32,
     /// Word 1 (C4): puts the passenger back, given the slot, the point, the yaw and the slot's
     /// extra field.
     pub place: fn(&mut W, i32, &Vec3, f32, i16),
@@ -520,7 +520,7 @@ pub fn pick_passenger<W: PlayersState + PassengersWorld + MusicWorld>(
     world: &mut W,
     slot: usize,
     a: &Vec3,
-    b: &Vec3,
+    b: &mut Vec3,
 ) -> i32 {
     let passenger = world.players().taxi_pack.passenger(slot);
     let handlers = world.passenger_handlers(passenger);

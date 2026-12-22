@@ -5,6 +5,7 @@
 //! `docs/TU_MAP_OVERLAYS.md`.
 
 pub mod area51_gate;
+pub mod battery;
 pub mod beehive;
 pub mod bill_drill_boulder;
 pub mod bill_drill_plate;
@@ -71,6 +72,7 @@ pub(crate) const fn kind_data(overlay: u16, symbol_address: u32) -> KindDataRef 
 const OVERLAY_BASE: u32 = 0x8080_0000;
 
 use area51_gate::{Area51GateServices, area51_gate_kinds};
+use battery::{BatteryWorld, battery_kinds};
 use beehive::{BeehiveServices, beehive_kinds};
 use bill_drill_boulder::{BillDrillServices, bill_drill_kinds};
 use bob_panel::{BobPanelServices, bob_panel_kinds};
@@ -112,6 +114,7 @@ pub trait InteractablesWorld:
     Area51GateServices
     + BillDrillServices
     + BobPanelServices
+    + BatteryWorld
     + BreakablesWorld
     + BubbleElevatorBounds
     + CannonBounds
@@ -147,6 +150,7 @@ impl<
     W: Area51GateServices
         + BillDrillServices
         + BobPanelServices
+        + BatteryWorld
         + BreakablesWorld
         + BubbleElevatorBounds
         + CannonBounds
@@ -224,5 +228,6 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(wasp_statue_kinds::<W>());
     kinds.extend(electric_fence_kinds::<W>());
     kinds.extend(area51_gate_kinds::<W>());
+    kinds.extend(battery_kinds::<W>());
     kinds
 }

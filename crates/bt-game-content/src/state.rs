@@ -156,6 +156,8 @@ pub struct Interactables {
     pub electric_fence: ElectricFenceData,
     /// Area 51's gate's ROM content.
     pub area51_gate: Area51GateData,
+    /// The batteries' ROM content.
+    pub battery: crate::interactables::battery::BatteryData,
 }
 
 /// The state of `actors::enemies`.

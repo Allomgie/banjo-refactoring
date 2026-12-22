@@ -7980,11 +7980,11 @@ summary = "Grunty Industries batteries and battery doors: the battery is a carri
 confidence = "high"
 evidence = "func_80800480 maps MAP_101_GI_INSIDE / MAP_106_GI_FLOOR_2 / MAP_109_GI_FLOOR_3_BOILER_PLANT / MAP_10B_GI_FLOOR_4 to FLAG_1B0..1B3_PROGRESS_GI_BATTERY_FLOOR_1..4 (maps.h, gameflags.h); func_80800580 gives each map's delivery point and yaw. Carry via _subaddietaxi_entrypoint_0/2/10/13/16 and route via _subaddierouteDll; func_800F7A2C(player,5,...) attaches it to the player. Door: _chdoormake_entrypoint_1/3/5/6/8/9, _chdoor_entrypoint_0/1, hint dialogs 0x1352/0x1353 with flag 0x343. func_8080000C uses _gccubesearch_entrypoint_12(…,0x28C,…) to snap to a marker."
 merge_with = []
-rust_notes = "Split by actor kind: the battery (entrypoint_0) and the door (entrypoint_1/2). The map->flag/position tables become one const table keyed by MapId shared by both. Battery state (unk70_10 1..13) -> enum; carry glue becomes calls into the player's carry ability (actors::player::abilities)."
+rust_notes = "The battery's 22 functions are ported in `bt_game_content::interactables::battery` (22 of 26: the four battery-door functions func_8080150C, func_80801728, func_80801804 and chfactorybattery_entrypoint_2 are 5a-1's `battery_door`); the TU stays in_progress until they are. The map to flag and socket tables are consts keyed by the map (`floor_flag`, `socket`); the ROM content (three light colours, two sounds, the speed curve) is `BatteryData` in `Interactables`. The carry glue is the narrow `BatteryServices` over the taxi pack. Oracle spec `verification/specs/bt_game_content/interactables/battery.toml`."
 asm_only = []
 open_questions = "Why there are two door actor infos (entrypoint_1 and _2) is not clear; both share the same callbacks or one is a variant. func_80800558 lacks its return statement (matching artefact) - take the value from func_800DA298."
 asm_review_note = "func_80800AB8 is the battery update (sparking, taxi ride/delivery, fleeing along the route, possessed state 8, touch shock). State 8 is entered on message 1 and message 2 triggers a respawn, which is the possession protocol of ch/evilspirit.c."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 

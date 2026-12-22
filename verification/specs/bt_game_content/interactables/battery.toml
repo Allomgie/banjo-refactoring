@@ -1,0 +1,656 @@
+# Harness specification for bt_game_content::interactables::battery (docs/VERIFICATION.md §4; wave 5, unit 5a-4 U1, plan 5a/g4/battery.md):
+# the carriable batteries of Grunty Industries, overlays/ch/factory/battery.c (overlay chfactorybattery, 22 of the TU's 26 functions: the
+# four battery-door functions are 5a-1's). The actor is the object the input points to (layout Battery, 0x9C bytes): the marker (+0x00), the
+# position (+0x04), the kind (+0x10, KindBattery only: the callback kind_a.info of the send), the local block (+0x18: the motion's anchor,
+# speed (+0x24), velocity and vertical speed), scale (+0x38), rotation (+0x44), the light's id (+0x50, the integer in the float's word), the
+# aim (+0x54), the timer (+0x58), the loop sound's source (+0x5F), the flag words (+0x64 lifecycle, +0x6C ids, +0x70 state, +0x74 variant,
+# +0x78 presentation, +0x7C activity) and the handles of the data blocks (+0x82, +0x84). The blocks are the objects of the handle table
+# (state word handles, D_8007BF10): handle 2 is block 0 (the stun effect, 8 bytes), handle 3 block 1 (the route's result, 12 bytes); the
+# kit's block functions (func_80100094, func_80100074 and the handle lookup func_8001B798) run for real and only the allocation of a
+# handle (func_8001B668) is a stub. Every other callee outside the TU is a stub whose calls (callee, arguments, order) are compared, except
+# the maths and the actor setters that run for real (vector copies, the scale and collision scale, the deletion mark, the collidable
+# flag, the curve, the lerp, the yaw maths, the damped turn, the kit's message send). The own helpers of the TU a function calls run for
+# real, and so do the stubs they call: the stub list of a function is the closure over its helpers.
+#
+# The stubs have no effect on the actor (the original's replaced function would change it), on both sides alike: func_80102424 does not
+# set the state, the timer stub does not step the timer. The test steers the state and the answers of the stubs to the branches.
+#
+# The ROM data (D_80801B3C to D_80801B88: the three light colours, the two sounds' first word and the speed curve) are [[rom]] words.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::interactables::battery"
+tu = "overlays/ch/factory/battery.c"
+overlays = ["chfactorybattery"]
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+# ---- layouts ----
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "prop", range = [0.0, 0.0] },
+  { offset = 0x4, type = "u32", name = "points", range = [0.0, 0.0] },
+  { offset = 0x8, type = "u32", name = "handlers", range = [0.0, 0.0] },
+  { offset = 0xC, type = "u32", name = "custom_hits", range = [0.0, 0.0] },
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 0xFFFF] },
+  { offset = 0x20, type = "i16", name = "centre_y", special = [0, 1, -1, 32767, -32768] },
+]
+
+[[layout]]
+name = "Volume"
+size = 0x18
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "centre", range = [-500.0, 500.0], special = [0.0, -0.0] },
+]
+
+[[layout]]
+name = "StunBlock"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "u32", name = "angles", special = [0, 1, 3] },
+  { offset = 0x4, type = "i16", name = "first_phase", special = [0, 1, -1] },
+  { offset = 0x6, type = "i16", name = "second_phase", special = [0, 1, -1] },
+]
+
+[[layout]]
+name = "SteerResult"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "i16", name = "x", special = [0, 1, -1] },
+  { offset = 0x2, type = "i16", name = "y", special = [0, 1, -1] },
+  { offset = 0x4, type = "i16", name = "z", special = [0, 1, -1] },
+  { offset = 0x6, type = "u16", name = "block", range = [0.0, 511.0], special = [0, 1, 0x1FF, 0x100] },
+]
+
+[[layout]]
+name = "Block"
+size = 0x20
+fields = [
+  { offset = 0x0, type = "u32", name = "word_0" },
+  { offset = 0x4, type = "u16", name = "half_4" },
+  { offset = 0x6, type = "u16", name = "half_6", range = [0.0, 511.0], special = [0, 1, 0x1FF, 0x100] },
+  { offset = 0x8, type = "u32", name = "obstacle", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "Block" },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "ActorInfoA"
+size = 0x50
+fields = [
+  { offset = 0x8, type = "u32", name = "anim_table", range = [0.0, 0.0] },
+  { offset = 0x40, type = "callback", name = "on_message", callee = "a.on_message" },
+]
+
+
+[[layout]]
+name = "Battery"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x10, type = "u32", name = "kind", range = [0.0, 0.0] },
+  { offset = 0x18, type = "f32[3]", name = "anchor", range = [-500.0, 500.0] },
+  { offset = 0x24, type = "f32", name = "speed", range = [-1000.0, 1000.0], special = [0.0, 800.0] },
+  { offset = 0x28, type = "f32[3]", name = "velocity", range = [-100.0, 100.0] },
+  { offset = 0x34, type = "f32", name = "vertical", range = [-100.0, 100.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 2.0], special = [0.0, 0.45, 1.0] },
+  { offset = 0x3C, type = "u32", name = "partner", range = [0.0, 0.0] },
+  { offset = 0x40, type = "u32", name = "link", range = [0.0, 0.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x50, type = "u32", name = "light", range = [0.0, 12.0], special = [0, 1] },
+  { offset = 0x54, type = "f32", name = "aim", range = [-360.0, 720.0], special = [0.0, 90.0, 180.0, 270.0, 360.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 8.0], special = [0.0, 1.0, 2.0, 6.0] },
+  { offset = 0x5F, type = "u8", name = "loop_sound", special = [0, 1, 255] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x100000, 0x1000000, 0x1100000, 0x8000000, 0x10000000, 0x18000000, 0xFFFFFFFF] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 0x2A00000, 0xB800000, 0xC600000, 0xCA00000, 0x2A00003, 0x1, 0x3, 0x6, 0x8] },
+  { offset = 0x70, type = "u32", name = "state", special = [0, 0x400, 0x800, 0x1000, 0x1400, 0x1800, 0x1C00, 0x2000, 0x2400, 0x2800, 0x3400, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "variant", special = [0, 0x80, 0xFF80, 0x10000000] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0x20, 0x100000, 0x300000, 0xF00000, 0xFFFFFFFF] },
+  { offset = 0x7C, type = "u32", name = "activity" },
+  { offset = 0x82, type = "i16", name = "handle_0", range = [0.0, 0.0], special = [0, 2] },
+  { offset = 0x84, type = "i16", name = "handle_1", range = [0.0, 0.0], special = [0, 3] },
+]
+
+
+[[layout]]
+name = "KindBattery"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-500.0, 500.0], special = [0.0, -0.0, 1.0] },
+  { offset = 0x10, type = "callback", name = "kind", callee = "kind_a.info" },
+  { offset = 0x18, type = "f32[3]", name = "anchor", range = [-500.0, 500.0] },
+  { offset = 0x24, type = "f32", name = "speed", range = [-1000.0, 1000.0], special = [0.0, 800.0] },
+  { offset = 0x28, type = "f32[3]", name = "velocity", range = [-100.0, 100.0] },
+  { offset = 0x34, type = "f32", name = "vertical", range = [-100.0, 100.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.0, 2.0], special = [0.0, 0.45, 1.0] },
+  { offset = 0x3C, type = "u32", name = "partner", range = [0.0, 0.0] },
+  { offset = 0x40, type = "u32", name = "link", range = [0.0, 0.0] },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x50, type = "u32", name = "light", range = [0.0, 12.0], special = [0, 1] },
+  { offset = 0x54, type = "f32", name = "aim", range = [-360.0, 720.0], special = [0.0, 90.0, 180.0, 270.0, 360.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 8.0], special = [0.0, 1.0, 2.0, 6.0] },
+  { offset = 0x5F, type = "u8", name = "loop_sound", special = [0, 1, 255] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0x100000, 0x1000000, 0x1100000, 0x8000000, 0x10000000, 0x18000000, 0xFFFFFFFF] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 0x2A00000, 0xB800000, 0xC600000, 0xCA00000, 0x2A00003, 0x1, 0x3, 0x6, 0x8] },
+  { offset = 0x70, type = "u32", name = "state", special = [0, 0x400, 0x800, 0x1000, 0x1400, 0x1800, 0x1C00, 0x2000, 0x2400, 0x2800, 0x3400, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "variant", special = [0, 0x80, 0xFF80, 0x10000000] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 0x20, 0x100000, 0x300000, 0xF00000, 0xFFFFFFFF] },
+  { offset = 0x7C, type = "u32", name = "activity" },
+  { offset = 0x82, type = "i16", name = "handle_0", range = [0.0, 0.0], special = [0, 2] },
+  { offset = 0x84, type = "i16", name = "handle_1", range = [0.0, 0.0], special = [0, 3] },
+]
+
+
+# ---- state ----
+
+# The heap's table of handles: a block per handle (the kit's func_8001B798 reads it).
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 12
+
+# ---- ROM ----
+
+
+[[rom]]
+name = "80801B3C_0"
+global = "D_80801B3C_chfactorybattery+0"
+type = "i32"
+
+
+[[rom]]
+name = "80801B3C_1"
+global = "D_80801B3C_chfactorybattery+4"
+type = "i32"
+
+
+[[rom]]
+name = "80801B3C_2"
+global = "D_80801B3C_chfactorybattery+8"
+type = "i32"
+
+
+[[rom]]
+name = "80801B48_0"
+global = "D_80801B48_chfactorybattery+0"
+type = "i32"
+
+
+[[rom]]
+name = "80801B48_1"
+global = "D_80801B48_chfactorybattery+4"
+type = "i32"
+
+
+[[rom]]
+name = "80801B48_2"
+global = "D_80801B48_chfactorybattery+8"
+type = "i32"
+
+
+[[rom]]
+name = "80801B54_0"
+global = "D_80801B54_chfactorybattery+0"
+type = "i32"
+
+
+[[rom]]
+name = "80801B54_1"
+global = "D_80801B54_chfactorybattery+4"
+type = "i32"
+
+
+[[rom]]
+name = "80801B54_2"
+global = "D_80801B54_chfactorybattery+8"
+type = "i32"
+
+
+[[rom]]
+name = "SOUND_STEP"
+global = "D_80801B60_chfactorybattery+2"
+type = "u16"
+
+
+[[rom]]
+name = "SOUND_SPARK"
+global = "D_80801B78_chfactorybattery+2"
+type = "u16"
+
+
+[[rom]]
+name = "CURVE_0"
+global = "D_80801B88_chfactorybattery+0"
+type = "f32"
+
+
+[[rom]]
+name = "CURVE_1"
+global = "D_80801B88_chfactorybattery+4"
+type = "f32"
+
+
+[[rom]]
+name = "CURVE_2"
+global = "D_80801B88_chfactorybattery+8"
+type = "f32"
+
+
+[[rom]]
+name = "CURVE_3"
+global = "D_80801B88_chfactorybattery+12"
+type = "f32"
+
+
+[[rom]]
+name = "CURVE_4"
+global = "D_80801B88_chfactorybattery+16"
+type = "f32"
+
+
+[[rom]]
+name = "CURVE_5"
+global = "D_80801B88_chfactorybattery+20"
+type = "f32"
+
+
+[[rom]]
+name = "CURVE_6"
+global = "D_80801B88_chfactorybattery+24"
+type = "f32"
+
+
+[[rom]]
+name = "CURVE_7"
+global = "D_80801B88_chfactorybattery+28"
+type = "f32"
+
+
+# ---- functions ----
+
+
+[[function]]
+original = "chfactorybattery_entrypoint_0"
+rust = "passenger_handlers"
+returns = "ptr"
+allow = []
+notes = "The passenger handler table (the address of its symbol D_80801B34_chfactorybattery): the adapter returns it when the port's table holds the pick-up and the placement of the module."
+
+[[function]]
+original = "chfactorybattery_entrypoint_1"
+rust = "battery_info"
+returns = "ptr"
+allow = []
+notes = "The battery's descriptor (the address of its symbol D_80801BA8_chfactorybattery): the adapter returns the address the port's registration names, when the hooks are the module's."
+
+[[function]]
+original = "func_8080000C_chfactorybattery"
+rust = "snap_to_placement"
+allow = ["func_800EE7F8"]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_12", args = [{ out = "f32[3]", range = [-3000.0, 3000.0] }, "i32", "f32[3]", "ptr"], returns = "i32", value = 1 },
+]
+inputs = [
+  { name = "actor", type = "Battery*" },
+]
+notes = "Snaps the battery to the nearest node prop of its kind (the search result is the position the stub writes; the original's result is not read)."
+
+[[function]]
+original = "func_80800050_chfactorybattery"
+rust = "on_taxi_event"
+allow = ["func_8080130C_chfactorybattery", "func_80800480_chfactorybattery", "func_80800678_chfactorybattery", "func_80800580_chfactorybattery", "func_80102FDC", "func_80100094", "func_8001B798", "func_80100074", "func_800FFECC", "func_8010A570", "func_8010A610", "func_8010A5B0", "rare_memset", "func_800EFA4C"]
+stubs = [
+  { callee = "func_800CB3E0", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_subaddietaxi_entrypoint_10", args = ["ptr", "i32", "i32"] },
+  { callee = "_subaddietaxi_entrypoint_0", args = ["ptr", "i32", "f32[3]", "i32"] },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddiefx_entrypoint_1", args = ["ptr", { inout = "StunBlock*" }] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "_subaddierouteDll_entrypoint_3", args = ["ptr", "ptr", "f32[3]"] },
+  { callee = "func_800F7A2C", args = ["i32", "i32", "f32[3]"] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", values = [2, 3] },
+]
+inputs = [
+  { name = "actor", type = "Battery*" },
+  { name = "slot", type = "i32", range = [0.0, 8.0], special = [0, 1, 3, 4, 5, 6, 7] },
+]
+notes = "The slot's reaction to the taxi pack's event."
+
+[[function]]
+original = "func_8080019C_chfactorybattery"
+rust = "place_passenger"
+allow = []
+stubs = [
+  { callee = "_chbaddiesetup_entrypoint_6", args = ["ptr", "i32", "i32", "i32", "i32", "i32", "i32"] },
+]
+inputs = [
+  { name = "slot", type = "u32", special = [0, 3, 6, 0xFFFFFFFF] },
+  { name = "point", type = "f32[3]", range = [-3000.0, 3000.0] },
+  { name = "yaw", type = "i32", special = [0, 0x43340000, 0x43870000, 0x3F800000, -1, 0x7FC00000] },
+  { name = "extra", type = "i32", range = [-32768.0, 32767.0], special = [0, 1, -1, 32767, -32768] },
+]
+notes = "Queues the spawn of the passenger: the original's six words are the slot, the point's three floats as words, the yaw's bits and the extra field."
+
+[[function]]
+original = "func_808001F8_chfactorybattery"
+rust = "activate"
+returns = "i32"
+allow = ["func_80800678_chfactorybattery", "func_80800558_chfactorybattery", "func_80800444_chfactorybattery", "func_80800480_chfactorybattery", "func_8080130C_chfactorybattery", "func_808006E4_chfactorybattery", "func_8080000C_chfactorybattery", "func_80102FDC", "func_8010A3E8", "func_800FFAB0", "func_8010A5B0", "func_80100094", "func_8001B798", "func_80100074", "func_800FFECC", "func_8010A570", "func_8010A610", "rare_memset", "func_800EE7F8"]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_12", args = [{ out = "f32[3]", range = [-3000.0, 3000.0] }, "i32", "f32[3]", "ptr"], returns = "i32", value = 1 },
+  { callee = "_subaddietaxi_entrypoint_13", args = ["ptr", "i32", "ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80103EAC", args = ["ptr"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddiefx_entrypoint_1", args = ["ptr", { inout = "StunBlock*" }] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "_subaddierouteDll_entrypoint_3", args = ["ptr", "ptr", "f32[3]"] },
+  { callee = "_subaddierouteDll_entrypoint_1", args = ["ptr"] },
+  { callee = "_subaddieDll_entrypoint_1", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7A2C", args = ["i32", "i32", "f32[3]"] },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800C8F64", args = ["i32", "i32"] },
+  { callee = "func_800C8D4C", args = ["i32", "f32[2]"] },
+  { callee = "func_800C8FE0", args = ["i32", "i32"] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", values = [2, 3] },
+]
+inputs = [
+  { name = "actor", type = "Battery*" },
+]
+notes = "The activation: scales the battery, finds out its slot, claims it or deletes the actor; the result is whether the battery stays."
+
+[[function]]
+original = "func_808003C0_chfactorybattery"
+rust = "pick_passenger"
+returns = "i32"
+allow = ["func_80800444_chfactorybattery", "func_80800480_chfactorybattery", "func_808004E8_chfactorybattery", "func_80800580_chfactorybattery", "func_800EEAD4", "sqrtf", "func_800EFA4C"]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+]
+inputs = [
+  { name = "slot", type = "i32", range = [0.0, 8.0] },
+  { name = "target", type = "f32[3]", range = [-3000.0, 3000.0] },
+  { name = "out", type = "f32[3]", range = [-3000.0, 3000.0] },
+]
+notes = "The handler's pick-up: whether the battery is brought to the socket of its floor (2 within 1000 units of the target, else 1)."
+
+[[function]]
+original = "func_80800444_chfactorybattery"
+rust = "floor_done"
+returns = "i32"
+allow = ["func_80800480_chfactorybattery"]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+]
+notes = "Whether the floor's flag is set."
+
+[[function]]
+original = "func_80800480_chfactorybattery"
+rust = "floor_flag"
+returns = "i32"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+]
+notes = "The flag of the floor the world is on (0 off the four floors)."
+
+[[function]]
+original = "func_808004E8_chfactorybattery"
+rust = "on_battery_floor"
+returns = "i32"
+allow = []
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+]
+notes = "Whether the world is on one of the four floors (the map is asked up to four times)."
+
+[[function]]
+original = "func_80800558_chfactorybattery"
+rust = "slot_delivered"
+returns = "i32"
+allow = ["func_80800678_chfactorybattery"]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+]
+inputs = [
+  { name = "actor", type = "Battery*" },
+]
+notes = "Whether the battery's slot has been delivered already (the original's result is the flag's)."
+
+[[function]]
+original = "func_80800580_chfactorybattery"
+rust = "socket"
+returns = "f32"
+allow = ["func_800EFA4C"]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "out", type = "f32[3]", range = [-3000.0, 3000.0] },
+]
+notes = "The socket's yaw, and its point written to out (not written off the four floors; the yaw is then 0)."
+
+[[function]]
+original = "func_80800678_chfactorybattery"
+rust = "taxi_slot"
+returns = "i32"
+allow = []
+stubs = [
+]
+inputs = [
+  { name = "actor", type = "Battery*" },
+]
+notes = "The battery's slot: 3 to 6 by its placement, the ids' own slot without one, else 0."
+
+[[function]]
+original = "func_808006E4_chfactorybattery"
+rust = "make_light"
+allow = []
+stubs = [
+  { callee = "func_80103EAC", args = ["ptr"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800C8F64", args = ["i32", "i32"] },
+  { callee = "func_800C8D4C", args = ["i32", "f32[2]"] },
+  { callee = "func_800C8FE0", args = ["i32", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "Battery*" },
+]
+notes = "Makes the battery's light."
+
+[[function]]
+original = "func_80800760_chfactorybattery"
+rust = "update_light"
+allow = ["func_800F3214"]
+stubs = [
+  { callee = "_subaddieskeleton_entrypoint_2", args = ["ptr", "i32", { out = "f32[3]", range = [-500.0, 500.0] }], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 4 },
+  { callee = "func_800C8FE0", args = ["i32", "i32"] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8E84", args = ["i32", "i32[3]"] },
+]
+inputs = [
+  { name = "actor", type = "Battery*" },
+]
+notes = "Keeps the light at the model's bone and colours it."
+
+[[function]]
+original = "func_808008C8_chfactorybattery"
+rust = "update_spark_part"
+allow = []
+stubs = [
+  { callee = "func_800DC128", args = ["i32", "i32"], returns = "i32", value = "random", per_call = 8 },
+]
+inputs = [
+  { name = "actor", type = "Battery*" },
+]
+notes = "The spark part of the model by state."
+
+[[function]]
+original = "func_80800948_chfactorybattery"
+rust = "update_sounds"
+allow = []
+stubs = [
+  { callee = "_subaddieaudioquick_entrypoint_3", args = ["ptr", "f32[3]", "ptr", "i32"] },
+  { callee = "_subaddieaudioloop_entrypoint_4", args = ["ptr", "f32[3]", "i32", "ptr"] },
+]
+inputs = [
+  { name = "actor", type = "Battery*" },
+]
+notes = "The step sound and the spark's loop."
+
+[[function]]
+original = "func_808009C8_chfactorybattery"
+rust = "push_player_out"
+allow = []
+stubs = [
+  { callee = "func_80103EAC", args = ["ptr"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_80103EF4", args = ["ptr"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F4EC8", args = ["i32", "f32[3]", "f32", "f32", "f32"] },
+]
+inputs = [
+  { name = "actor", type = "Battery*" },
+]
+notes = "Pushes the main player out of the battery's cylinder."
+
+[[function]]
+original = "func_80800AB8_chfactorybattery"
+rust = "update"
+b10 = "Diverges for a drawn float just above the smallest normal one (about 1.2e-38): a difference or product of the actor's floats in the steering and the stick's arithmetic is subnormal, the console flushes it to zero, the port keeps it and its conversion to an integer stops (2 of 1500 cases with the values on, 0 with them off). Latent: the battery's position, speed and angles are whole-ish values of the world."
+allow = ["func_8080130C_chfactorybattery", "func_80800480_chfactorybattery", "func_80800678_chfactorybattery", "func_808009C8_chfactorybattery", "func_80800948_chfactorybattery", "func_808008C8_chfactorybattery", "func_80800760_chfactorybattery", "func_80100094", "func_8001B798", "func_80100074", "func_800FFECC", "func_800F3780", "func_800F1DF4", "func_8001395C", "func_80102CCC", "func_80102BAC", "func_8010108C", "func_80100368", "func_80081D34", "func_80081D80", "func_800819B4", "func_800F20BC", "func_800F1FF0", "func_800F1DCC", "func_800F13C4", "func_800F10B4", "func_800EEDE8", "func_800F2094", "func_80102D78", "func_800136D0", "func_80013728", "func_800D8FF8", "func_800DC0C0", "func_80102924", "func_80102950", "func_8001211C", "func_80013788", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_800137F4", "func_80013818", "func_800138BC", "func_800139F8", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_80013C48", "func_80018BB4", "func_80018C50", "func_800191F8", "func_80019224", "func_800192FC", "func_800193C4", "func_80019480", "func_8001953C", "func_80019750", "func_8001980C", "func_800198D4", "func_80019924", "func_80019994", "func_80019A10", "func_80019AA0", "func_80019BB8", "func_80019CD4", "func_80019D78", "func_800D8F40", "func_800D8F50", "func_800D8F84", "func_800D8FA0", "func_800D8FEC", "func_800DC090", "func_800DC1AC", "func_800DC214", "func_800DC264", "func_800DC298", "func_800DC2D4", "func_800DC310", "func_800DC324", "func_800DC330", "func_800DC354", "func_800EE010", "func_800EE040", "func_800EE0F0", "func_800EE0F8", "func_800EE100", "func_800EE108", "func_800EE530", "func_800EE55C", "func_800EE5AC", "func_800EE5D8", "func_800EE670", "func_800EE718", "func_800EE748", "func_800EE780", "func_800EE7B4", "func_800EE7F8", "func_800EE814", "func_800EE830", "func_800EE84C", "func_800EE88C", "func_800EE8CC", "func_800EE8E8", "func_800EE904", "func_800EE940", "func_800EE97C", "func_800EE9EC", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EEC30", "func_800EEC70", "func_800EECE0", "func_800EED58", "func_800EEDA0", "func_800EEEA8", "func_800EEF24", "func_800EEF94", "func_800EEFD4", "func_800EEFFC", "func_800EF030", "func_800EF04C", "func_800EF080", "func_800EF0B4", "func_800EF11C", "func_800EF174", "func_800EF1B8", "func_800EF214", "func_800EF2A0", "func_800EF334", "func_800EF368", "func_800EF3DC", "func_800EF410", "func_800EF49C", "func_800EF4E4", "func_800EF5A0", "func_800EF6A8", "func_800EF7B0", "func_800EF8BC", "func_800EF934", "func_800EF9A8", "func_800EFA20", "func_800EFA4C", "func_800EFA6C", "func_800EFA88", "func_800EFA98", "func_800EFB24", "func_800EFB58", "func_800EFB8C", "func_800EFBFC", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800EFD3C", "func_800EFD4C", "func_800EFD60", "func_800EFDE8", "func_800EFE50", "func_800EFED0", "func_800EFFB4", "func_800F101C", "func_800F1074", "func_800F1198", "func_800F11E4", "func_800F1214", "func_800F122C", "func_800F1274", "func_800F12D4", "func_800F130C", "func_800F1344", "func_800F13F0", "func_800F1418", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14D4", "func_800F14FC", "func_800F1574", "func_800F15C4", "func_800F15F8", "func_800F1660", "func_800F16AC", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F18FC", "func_800F1988", "func_800F1A88", "func_800F1AFC", "func_800F1B78", "func_800F1C98", "func_800F1CF0", "func_800F1E28", "func_800F1E6C", "func_800F1EA4", "func_800F1F0C", "func_800F1F38", "func_800F2108", "func_800F212C", "func_800F214C", "func_800F2168", "func_800F219C", "func_800F21C4", "func_800F2290", "func_800F22B4", "func_800F22EC", "func_800F2320", "func_800F2388", "func_800F23AC", "func_800F23D0", "func_800F2454", "func_800F24D0", "func_800F254C", "func_800F26B0", "func_800F2704", "func_800F274C", "func_800F27D4", "func_800F293C", "func_800F2C1C", "func_800F2D34", "func_800F2E60", "func_800F2E7C", "func_800F2EA0", "func_800F2EBC", "func_800F2EE0", "func_800F2EFC", "func_800F2F20", "func_800F2F3C", "func_800F2F60", "func_800F2FD0", "mlAbsF", "mlMtxGet", "mlMtxPop", "mlMtxRotRoll", "mlMtxRotYaw", "mlMtxRotatePYR", "mlMtxScale", "mlMtxSet", "mlMtxTranslate", "sqrtf", "func_8010A570", "func_8010A610", "func_8010A5B0", "rare_memset", "func_800F3214"]
+stubs = [
+  { callee = "_subaddietaxi_entrypoint_1", args = ["ptr", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_subaddietaxi_entrypoint_11", args = ["ptr", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_subaddietaxi_entrypoint_5", args = ["ptr", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_subaddietaxi_entrypoint_9", args = ["ptr", "i32"] },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80103EAC", args = ["ptr"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_80103EF4", args = ["ptr"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "_subaddieskeleton_entrypoint_2", args = ["ptr", "i32", { out = "f32[3]", range = [-500.0, 500.0] }], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DC128", args = ["i32", "i32"], returns = "i32", value = "random", per_call = 8 },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 4 },
+  { callee = "func_800D90A4", args = ["ptr"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_80101F24", args = ["ptr"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddiefx_entrypoint_0", args = ["ptr", "i32", { inout = "StunBlock*" }] },
+  { callee = "_subaddiefx_entrypoint_1", args = ["ptr", { inout = "StunBlock*" }] },
+  { callee = "_subaddieaudioquick_entrypoint_3", args = ["ptr", "f32[3]", "ptr", "i32"] },
+  { callee = "_subaddieaudioloop_entrypoint_4", args = ["ptr", "f32[3]", "i32", "ptr"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F4EC8", args = ["i32", "f32[3]", "f32", "f32", "f32"] },
+  { callee = "func_8010CD50", args = ["ptr", "i32"], returns = "f32", value = "random", per_call = 4 },
+  { callee = "func_800CC63C", args = ["i32", "i32"], returns = "ptr", object = "Volume*" },
+  { callee = "func_8010C500", args = ["ptr"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_8010C9FC", args = ["f32[3]", "i32", "i32", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_subaddierouteDll_entrypoint_4", args = ["ptr"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_subaddierouteDll_entrypoint_6", args = ["ptr", "ptr", "i32", "i32", "f32", "i32", "i32"] },
+  { callee = "_subaddierouteDll_entrypoint_7", args = ["ptr", { inout = "SteerResult*" }, "f32", "f32", "f32", "i32"] },
+  { callee = "_subaddierouteDll_entrypoint_5", args = ["ptr", "SteerResult*", "i32", "f32", "f32", "f32"] },
+  { callee = "_subaddierouteDll_entrypoint_3", args = ["ptr", "ptr", "f32[3]"] },
+  { callee = "func_8010C3A8", args = ["ptr", "i32", "f32"] },
+  { callee = "func_8010BA80", args = ["ptr", "i32", "i32"] },
+  { callee = "_subaddiejoy_entrypoint_6", args = ["ptr", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_subaddiejoy_entrypoint_3", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "func_800F7A2C", args = ["i32", "i32", "f32[3]"] },
+  { callee = "func_800C8FE0", args = ["i32", "i32"] },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8E84", args = ["i32", "i32[3]"] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", values = [2, 3] },
+  { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
+  { callee = "a.on_message", callback = true, args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "KindBattery*" },
+]
+notes = "The battery's frame."
+
+[[function]]
+original = "func_80801040_chfactorybattery"
+rust = "on_message"
+returns = "i32"
+allow = ["func_8080130C_chfactorybattery", "func_80800480_chfactorybattery", "func_80800678_chfactorybattery", "func_80800050_chfactorybattery", "func_80800580_chfactorybattery", "func_808001F8_chfactorybattery", "func_80800558_chfactorybattery", "func_80800444_chfactorybattery", "func_808006E4_chfactorybattery", "func_8080000C_chfactorybattery", "func_8010A40C", "func_80100094", "func_8001B798", "func_80100074", "func_800FFECC", "func_8010A570", "func_8010A610", "func_8010A5B0", "rare_memset", "func_80102FDC", "func_800EFA4C", "func_8010A3E8", "func_800FFAB0", "func_800EE7F8"]
+stubs = [
+  { callee = "_gccubesearch_entrypoint_12", args = [{ out = "f32[3]", range = [-3000.0, 3000.0] }, "i32", "f32[3]", "ptr"], returns = "i32", value = 1 },
+  { callee = "func_800CB3E0", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_subaddietaxi_entrypoint_10", args = ["ptr", "i32", "i32"] },
+  { callee = "_subaddietaxi_entrypoint_0", args = ["ptr", "i32", "f32[3]", "i32"] },
+  { callee = "_subaddietaxi_entrypoint_2", args = ["ptr", "i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "_subaddietaxi_entrypoint_13", args = ["ptr", "i32", "ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80103EAC", args = ["ptr"], returns = "f32", value = "random", per_call = 8 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddiefx_entrypoint_1", args = ["ptr", { inout = "StunBlock*" }] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "_subaddierouteDll_entrypoint_3", args = ["ptr", "ptr", "f32[3]"] },
+  { callee = "_subaddierouteDll_entrypoint_1", args = ["ptr"] },
+  { callee = "_subaddieDll_entrypoint_1", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7A2C", args = ["i32", "i32", "f32[3]"] },
+  { callee = "func_80107070", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800C8F64", args = ["i32", "i32"] },
+  { callee = "func_800C8D4C", args = ["i32", "f32[2]"] },
+  { callee = "func_800C8FE0", args = ["i32", "i32"] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", values = [2, 3] },
+]
+inputs = [
+  { name = "actor", type = "Battery*" },
+  { name = "event", type = "i32", range = [0.0, 200.0], special = [0x3E, 0x40, 1, 2, 0x1F, 0x44, 0x29, 0x95, 0x4D, 0, 3, 0x7F] },
+  { name = "argument", type = "i32", range = [-2.0, 12.0], special = [-1, 0, 1, 3, 4, 5, 6, 7] },
+]
+notes = "The message hook."
+
+[[function]]
+original = "func_8080130C_chfactorybattery"
+rust = "enter_state"
+allow = ["func_80800480_chfactorybattery", "func_80800678_chfactorybattery", "func_80100094", "func_8001B798", "func_80100074", "func_800FFECC", "func_8010A570", "func_8010A610", "func_8010A5B0", "rare_memset"]
+stubs = [
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "_subaddiefx_entrypoint_1", args = ["ptr", { inout = "StunBlock*" }] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "_subaddierouteDll_entrypoint_3", args = ["ptr", "ptr", "f32[3]"] },
+  { callee = "func_800F7A2C", args = ["i32", "i32", "f32[3]"] },
+  { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", values = [2, 3] },
+]
+inputs = [
+  { name = "actor", type = "Battery*" },
+  { name = "state", type = "i32", range = [0.0, 14.0], special = [1, 5, 6, 7, 8, 9, 10, 13, 2, 3, 4, 0, 11, 12] },
+]
+notes = "Enters a state: the state's own set-up, then its animation."
+
+[[function]]
+original = "func_808014C0_chfactorybattery"
+rust = "on_remove"
+allow = ["func_80100094", "func_8001B798", "func_80100074", "func_800FFECC"]
+stubs = [
+  { callee = "_subaddiefx_entrypoint_1", args = ["ptr", { inout = "StunBlock*" }] },
+]
+inputs = [
+  { name = "actor", type = "Battery*" },
+]
+notes = "The removal: the stun effect stops when the battery has one."

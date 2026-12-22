@@ -38160,3 +38160,45 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The ROM content of the Area 51 gate (overlays/ch/area51gate.c): the blow-up sound D_808002D8_charea51gate."
+
+# 5a-4 U1 battery (overlays/ch/factory/battery.c)
+
+[[type]]
+name = "BatteryData"
+module = "bt_game::interactables::battery"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the batteries (overlays/ch/factory/battery.c): the three light colours D_80801B3C (stunned), D_80801B48 and D_80801B54 (the spark's dark and bright ends), the step sound D_80801B60 and the spark's loop sound D_80801B78 (their ids), and the wanderer's speed curve D_80801B88 (four points)."
+
+[[type]]
+name = "BatteryLocal"
+module = "bt_game::interactables::battery"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of the battery (the actor's actorData words): its motion (the anchor, the speed in word 3, the velocity and the vertical speed)."
+
+[[type]]
+name = "BatteryStun"
+module = "bt_game::interactables::battery"
+kind = "struct"
+size = 0x8
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The data block 0 of the battery (func_80100094(actor, 0), 8 bytes): the stun effect's state."
+
+[[type]]
+name = "BatteryRoute"
+module = "bt_game::interactables::battery"
+kind = "struct"
+size = 0xC
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The data block 1 of the battery (func_80100094(actor, 1), 12 bytes): the route's steering result (the obstacle's position, the block bits and the obstacle)."

@@ -59,6 +59,7 @@ pub fn bundles_hold() {
         ::bt_game_content::collectibles::CollectiblesKindsWorld,
         ::bt_game_content::collectibles::empty_honeycomb::EmptyHoneycombServices,
         ::bt_game_content::interactables::InteractablesWorld,
+        ::bt_game_content::interactables::battery::BatteryWorld,
         ::bt_game_content::interactables::breakables::BreakablesWorld,
         ::bt_game_content::interactables::bubble_elevator::BubbleElevatorBounds,
         ::bt_game_content::interactables::cannon::CannonBounds,
