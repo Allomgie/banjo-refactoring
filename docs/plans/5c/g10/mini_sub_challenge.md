@@ -1,6 +1,20 @@
-# Plan: `subsystems::minigame::mini_sub_challenge` (from `ch/minisubgame.c`, decomp `dd255b2`)
+# Plan: `bt_game_content::subsystems::minigame::mini_sub_challenge` (from `ch/minisubgame.c`, decomp `dd255b2`)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5c-10 (2026-12-22):** aligned to main `ecbb66a` and to the
+> checked 5c-6 API (PC_5c-6 §8, D-W5-83). `chompas_belly.md` §0.8 maps every
+> callee to its main item and its reach (rule 19a); where a row here says
+> another word, §0.8 wins. The bound is one narrow
+> `MiniSubChallengeServices: ActorWorld + ContentWorld + SubGameServices +
+> MinigameWorld + ScorePopupServices` plus a method per S row it reaches.
+> Two callees were misread: `func_800F7A2C` is `requests::hit_from_point`
+> (C10's push of a player, kind 7) and `func_8009055C` sends interrupt 0x85
+> with a word (C8, the former "state flag"); C7's point is the main player's
+> position. The spawn point's mesh effects are `set_layer_effect_enabled`.
+> Progress flag 0 is `GameFlag::FLAG_0` (D-W5-82, added by the first
+> lander). Missing items and questions:
+> `claude-workspace/wave5/coord/plancheck/PC_5c-10.md` §5, §6.
 
 Group 5c-10; the group's conventions, flag views, messages and questions
 are in `chompas_belly.md` §0.
@@ -25,18 +39,18 @@ so.
 
 | Id | Original | Reads / writes | Calls, in order | Raw values | Domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|
-| C1 | `chminisubgame_entrypoint_0`, `_1` | – | – | descriptors: host (first C2, update C3, on-remove C4, message C5), mine (update C9, message C10) | – | registry rows | – |
-| C2 | `80800018` (host first update) | block, point count | `props_of_id(0x1C0, 60)` into a local list (the C's global scratch `B_80801590`: a local); count; each prop's position into the block; `sub_game_start(game, NONE)`; `sub_game_hide_timer(0)` | – | 0, 60 props | the prop handles | the scratch list |
-| C3 | `808000C8` (host update) | state, block, locals | **2**: `set_counter_value(0xFC, score, 0)`; `timer_expired(0)` → C3a; else falls into 1. **1**: mines < 15 and **random** `chance(0.2)` → slot := C7 (its draws); **random** roll `next_unit`: < 0.1666666 → kind 2, < 0.5 → 1, else 0 (the initial value); slot ≠ −1 → `defer_message(actor, pair(kind, slot))`. **5**: `collected_state(jiggy)` and `step_timer_or_expire(wait)` → `set_main_player_control_lock(2)`, `frame_players(5, 1, 0)`, `say(0xCEB, 0x46)`, state 3. **C3a** (time up): result := `submit_record(HIGHER, 0x88, score)`; `set_mesh_effects(0, 0x5AA, 1)`; lock 2; `frame_players(5, 1, 0)`; `send_to_all(MINE, TOUCHED)`; the ladder: replay → by result 1, 0, −1: 0x104A (track 0x16), 0x104B, 0x104C (0x17); not collected and score ≥ 60 → 0x1030, options 0x44, 0x16; else options 6: not collected → score 0: 0x1034, 1: 0x1046, else 0x1032 (0x17); collected → result 1: 0x1031 (0x16), else score ≠ 0 ? 0x1033 : 0x1034 (0x17); `set_music(0, track)`; `start_track_if_free(track)`; `say(dialog, options, None, 0x22)`; state 3 | the pair: kind in the high half, slot in the low half (both `i16`) | states; counts 14, 15; the ladder's every arm | – | – |
-| C4 | `80800430` (host on-remove) | block | `sub_game_hide_timer(0)`; open → `sub_game_close` | – | – | – | – |
-| C5 | `80800484` (host message hook; 140 lines) | state, block, locals, partner | **`ACTIVATED`**: jiggy collected and not spawned → state 5, wait 0.5; else `set_main_player_control_lock(2)`, **set** flag 0 (mines harmless while it explains); replay → `frame_players`, `say(0x1049, 6)`; flag 0x6E5 → `frame_players`, `say(0x102D, 6)`; else `sub_game_run_shot(5, 0x20)`, `say(collected ? 0x102D : 0x102C, 6)`. **`AFTER_LOOP`** → C6(pair). **`DIALOG_ENDED`** → C8. **`DIALOG_CHOICE`**: 0x1032 → score; 0x102C → 60; 0x1033, 0x104C: answer 0 → score, else as the default; default `record(0x88)`. **`DIALOG_STEP`**: `defer_message(pair(answer − 1, −1))` with `sub_game_run_shot(9, 0xA0)` first for answer 3; partner → send `TOUCHED`, partner := none. **`POD_NODE_REACHED`** 9 and a partner → `main_pod_look_at(its position)`; reply 3. **`SHOT_END`** 1 → lock 0, close, state 5, wait 0.5, reply 4; else 3. **`DIALOG_SHOT`** → `sub_game_show_intro`. **`PLAYER_DIED`**: not replay → 0; else mesh effects off, `send_to_all(MINE, TOUCHED)`, `say(0xCEB, 0x46)`, state 3. Handled 1, default 0 | the halves | each message and arm | – | – |
-| C6 | `80800484` (`AFTER_LOOP`'s arm: spawn a mine) | block, the new mine, partner | slot < 0 → at the host, else at the point, cell := used, mines += 1; `spawn_at_point(MINE, point, 0)`; mine partner := host; slot ≥ 0 → the mine's yaw := `yaw_towards(host, camera point)` (`func_800E3980`'s point, measured from the host); mine `kind_value` := kind; mine slot := slot; record := the kind's row: `set_model`, radius := **random** `next_float_in`, `timer` := **random** `next_float_in`, life := `timer`, base y := y, phase 0, `target_pitch` := amplitude (an integer field to float); slot < 0 → host partner := the mine; slot ≥ 0 or kind 2 → `start_fade_in`. Returns 1 | **stop point** (spawn) | slots −1, 0..59; kinds 0..2 | the kind's row index | – |
-| C7 | `80800AAC` (pick a free point) | cells | up to point-count tries: **random** `random_int_in(0, count)`; the point farther than 1200 from the main player's view point (`func_8008FE68`, 4c `view_point`): a cooling cell becomes free (the try goes on); a free cell → answer the index; after the tries −1 | – | 0 props; every cell state | – | – |
-| C8 | `80800BA8` (host dialog ended) | state, block, flags | 0x102C, 0x102D, 0x1049 → `frame_players`; flag 0x6E5 or replay → next 0xCEC, else 0x102E (0x46). 0x102E: answer 1 → 0x102F (0x46), `sub_game_run_shot(0xD, 0x20)`; else 0xCEC. 0x102F: partner → send `TOUCHED`, none; next 0xCEC; `frame_players`. 0xCEC: close; mines 0, score 0; `reset_counter(0xFC, 0)`; `set_music(0xC)`; `set_main_player_state_flag(0x85, 1)` (`func_8009055C`); lock 0; state 2; `start_timer(0, 60, 60)`; `enable_timer(0, true)`; `unlock_replay_entry(0x6A)`; set flag 0x6E5; clear flag 0; mesh effects off. 0x1030: `spawn_collectible(jiggy, None, 1, 0)`; `sub_game_run_shot(1, 0)`. 0x1031..0x1034, 0x104A..0x104C → 0xCEB (0x46). 0xCEB: replay → answer 1 `restart_replay_entry`, else `leave_replay_entry`; else answer 1 → map 0x181 entrance 1, else 0x1A9 entrance 0x1B; `set_main_player_state_flag(0x85, 0)`; lock 0; state 4; `go_to`. Then a next dialog → `say(next, options, None, 0x22)` | – | each dialog; answers | – | – |
-| C9 | `80800EC8` (mine update) | mine, its locals | **3**: slot ≥ 0 → yaw towards the camera's point, `turn_yaw(0.1, 4, 180)`; flag 0 clear → `play_animation(1)`. **1**: `timer` < 5 → `play_animation(2)`; falls into 2. **2**: the target (`player_or_camera_point`, `func_8010D600`); `target_yaw` := yaw to it; `turn_yaw`; phase += (240 + (`timer` / life) × −120) × dt; y := base y + `sin_degrees(phase)` × `target_pitch`; `step_timer(timer)` or `noticeable(position, radius as i32)` → C10(self, `TOUCHED`) | **stop point**: `radius as i32` (O9) | states; the timer past 5 | – | – |
-| C10 | `80801058` (mine message hook) | mine, host locals | **`SHOT`**: player := `owner_of(egg)`; points := `kind_value` + 1; host score += points; `show_score(points, player, position, 1)`; the egg's marker has an actor → `QUIET`; falls into **`TOUCHED`**: the host's actor if not given; `set_collidable(false)`; flag 0 clear → each player within `radius as i32` → `send_interrupt_at(player, 7, position)`; C12; slot ≥ 0 → C11(host, slot); `mark_for_deletion`; 1. `RESOURCES_*` → 1; others 0 | **stop point**: `radius as i32` | flag 0; slot −1 | – | – |
-| C11 | `80800A64` (free a point) | host locals, cells | mines −= 1; cell := cooling | – | – | – | – |
-| C12 | `80801248`, `808011DC` (the explosion) | – | no cutscene running and (flag 0 or the timer not expired) → `camera_shake`, `play_script_at(position, boom)`; three bursts (C12a: `new_emitter` at the position, the sprite of the kind's row (kind × 3 + n), count) with counts 2, 6, 4; two particle scripts | – | – | – | – |
+| C1 | `chminisubgame_entrypoint_0`, `chminisubgame_entrypoint_1` | – | – | descriptors: host (first C2, update C3, on-remove C4, message C5), mine (update C9, message C10) | – | registry rows | – |
+| C2 | `func_80800018_chminisubgame` (host first update) | block, point count | `props_with_id(0x1C0, 60)` into a local list (the C's global scratch `B_80801590`: a local); count; each prop's position into the block; `sub_game::start(game, NONE)`; `sub_game::hide_timer(0)` | – | 0, 60 props | the prop handles | the scratch list |
+| C3 | `func_808000C8_chminisubgame` (host update) | state, block, locals | **2**: `set_counter(0xFC, score, 0)`; `timer_expired(0)` → C3a; else falls into 1. **1**: mines < 15 and **random** `chance(0.2)` → slot := C7 (its draws); **random** roll `next_unit`: < 0.1666666 → kind 2, < 0.5 → 1, else 0 (the initial value); slot ≠ −1 → `defer_message(actor, pair(kind, slot))`. **5**: `collected_state(jiggy)` and `step_timer_or_expire(wait)` → `set_main_player_control_lock(2)`, `sub_game::frame_players(5, 1, 0)`, `start_dialog(0xCEB, 0x46)`, state 3. **C3a** (time up): result := `submit_record(RecordOrder::HIGHER_IS_BETTER, RecordId(0x88), score)`; `set_layer_effect_enabled(0, 0x5AA, 1)`; lock 2; `sub_game::frame_players(5, 1, 0)`; `send_to_all(MINE, TOUCHED)`; the ladder: replay → by result 1, 0, −1: 0x104A (track 0x16), 0x104B, 0x104C (0x17); not collected and score ≥ 60 → 0x1030, options 0x44, 0x16; else options 6: not collected → score 0: 0x1034, 1: 0x1046, else 0x1032 (0x17); collected → result 1: 0x1031 (0x16), else score ≠ 0 ? 0x1033 : 0x1034 (0x17); `set_theme_phase(0, track)`; `start_track_if_free(track)`; `start_dialog(dialog, options, None, 0x22)`; state 3 | the pair: kind in the high half, slot in the low half (both `i16`) | states; counts 14, 15; the ladder's every arm | – | – |
+| C4 | `func_80800430_chminisubgame` (host on-remove) | block | `sub_game::hide_timer(0)`; open → `sub_game::close` | – | – | – | – |
+| C5 | `func_80800484_chminisubgame` (host message hook; 140 lines) | state, block, locals, partner | **`ACTIVATED`**: jiggy collected and not spawned → state 5, wait 0.5; else `set_main_player_control_lock(2)`, **set** flag 0 (mines harmless while it explains); replay → `sub_game::frame_players`, `start_dialog(0x1049, 6)`; flag 0x6E5 → `sub_game::frame_players`, `start_dialog(0x102D, 6)`; else `sub_game::run_shot(5, 0x20)`, `start_dialog(collected ? 0x102D : 0x102C, 6)`. **`AFTER_LOOP`** → C6(pair). **`DIALOG_ENDED`** → C8. **`DIALOG_CHOICE`**: 0x1032 → score; 0x102C → 60; 0x1033, 0x104C: answer 0 → score, else as the default; default `record(RecordId(0x88))`. **`DIALOG_STEP`**: `defer_message(pair(answer − 1, −1))` with `sub_game::run_shot(9, 0xA0)` first for answer 3; partner → send `TOUCHED`, partner := none. **`POD_NODE_REACHED`** 9 and a partner → `main_set_node_camera_look_point(its position)`; reply 3. **`SHOT_END`** 1 → lock 0, close, state 5, wait 0.5, reply 4; else 3. **`DIALOG_FRAME_SHOT`** → `sub_game::show_intro`. **`PLAYER_DIED`**: not replay → 0; else mesh effects off, `send_to_all(MINE, TOUCHED)`, `start_dialog(0xCEB, 0x46)`, state 3. Handled 1, default 0 | the halves | each message and arm | – | – |
+| C6 | `func_80800484_chminisubgame` (`AFTER_LOOP`'s arm: spawn a mine) | block, the new mine, partner | slot < 0 → at the host, else at the point, cell := used, mines += 1; `spawn_at_point(MINE, point, 0)`; mine partner := host; slot ≥ 0 → the mine's yaw := `yaw_towards(host, camera point)` (`func_800E3980`'s point, measured from the host); mine `kind_value` := kind; mine slot := slot; record := the kind's row: `set_model`, radius := **random** `next_float_in`, `timer` := **random** `next_float_in`, life := `timer`, base y := y, phase 0, `target_pitch` := amplitude (an integer field to float); slot < 0 → host partner := the mine; slot ≥ 0 or kind 2 → `start_fade_in`. Returns 1 | **stop point** (spawn) | slots −1, 0..59; kinds 0..2 | the kind's row index | – |
+| C7 | `func_80800AAC_chminisubgame` (pick a free point) | cells | up to point-count tries: **random** `next_int_in(0, count)`; the point farther than 1200 from the main player's position (`func_8008FE68`, `main_player::player_position`): a cooling cell becomes free (the try goes on); a free cell → answer the index; after the tries −1 | – | 0 props; every cell state | – | – |
+| C8 | `func_80800BA8_chminisubgame` (host dialog ended) | state, block, flags | 0x102C, 0x102D, 0x1049 → `sub_game::frame_players`; flag 0x6E5 or replay → next 0xCEC, else 0x102E (0x46). 0x102E: answer 1 → 0x102F (0x46), `sub_game::run_shot(0xD, 0x20)`; else 0xCEC. 0x102F: partner → send `TOUCHED`, none; next 0xCEC; `sub_game::frame_players`. 0xCEC: close; mines 0, score 0; `set_now(0xFC, 0)`; `set_theme_phase(0xC)`; `main_player_send_interrupt_with_word(INTERRUPT_85, 1)` (`func_8009055C`); lock 0; state 2; `start_timer(0, 60, 60)`; `enable_timer(0, true)`; `unlock_frontend_entry(0x6A)`; set flag 0x6E5; clear flag 0; mesh effects off. 0x1030: `spawn_collectible(jiggy, None, 1, 0)`; `sub_game::run_shot(1, 0)`. 0x1031..0x1034, 0x104A..0x104C → 0xCEB (0x46). 0xCEB: replay → answer 1 `restart_replay_entry`, else `leave_replay_entry`; else answer 1 → map 0x181 entrance 1, else 0x1A9 entrance 0x1B; `main_player_send_interrupt_with_word(INTERRUPT_85, 0)`; lock 0; state 4; `warp_to`. Then a next dialog → `start_dialog(next, options, None, 0x22)` | – | each dialog; answers | – | – |
+| C9 | `func_80800EC8_chminisubgame` (mine update) | mine, its locals | **3**: slot ≥ 0 → yaw towards the camera's point, `turn_yaw(0.1, 4, 180)`; flag 0 clear → `play_animation(1)`. **1**: `timer` < 5 → `play_animation(2)`; falls into 2. **2**: the target (`player_or_camera_position`, `func_8010D600`); `target_yaw` := yaw to it; `turn_yaw`; phase += (240 + (`timer` / life) × −120) × dt; y := base y + `sin_degrees(phase)` × `target_pitch`; `step_timer(timer)` or `noticeable_player_within(position, radius as i32)` → C10(self, `TOUCHED`) | **stop point**: `radius as i32` (O9) | states; the timer past 5 | – | – |
+| C10 | `func_80801058_chminisubgame` (mine message hook) | mine, host locals | **`SHOT`**: player := `owner_of(egg)`; points := `kind_value` + 1; host score += points; `score_popup::queue(points, player, position, 1)`; the egg's marker has an actor → `QUIET_BLAST`; falls into **`TOUCHED`**: the host's actor if not given; `set_collidable(false)`; flag 0 clear → each player within `radius as i32` → `hit_from_point(player, 7, position)`; C12; slot ≥ 0 → C11(host, slot); `mark_for_deletion`; 1. `RESOURCES_*` → 1; others 0 | **stop point**: `radius as i32` | flag 0; slot −1 | – | – |
+| C11 | `func_80800A64_chminisubgame` (free a point) | host locals, cells | mines −= 1; cell := cooling | – | – | – | – |
+| C12 | `func_80801248_chminisubgame`, `func_808011DC_chminisubgame` (the explosion) | – | no cutscene running and (flag 0 or the timer not expired) → `start_shake_at`, `play_sound_script(position, boom)`; three bursts (C12a: `add_emitter` at the position, the sprite of the kind's row (kind × 3 + n), count) with counts 2, 6, 4; two particle scripts | – | – | – | – |
 
 Exceptions to O6/O7: none. O9: C6 (spawn), C9 and C10 (the radius).
 
@@ -70,17 +84,17 @@ States: host `IDLE 1`, `PLAYING 2`, `TALKING 3`, `LEAVING 4`,
 |---|---|---|---|---|---|
 | F1 | `chminisubgame_entrypoint_0` | `host_info` | ported | C1 | fixed |
 | F2 | `chminisubgame_entrypoint_1` | `mine_info` | ported | C1 | fixed |
-| F3 | `80800018` | `first_update` | ported | C2 | fixed |
-| F4 | `808000C8` | `update`; helper `time_up` (C3a) | ported, helper | C3 | fixed / preferred |
-| F5 | `80800430` | `on_remove` | ported | C4 | fixed |
-| F6 | `80800484` | `on_message`; helper `spawn_mine(world, host, order: MineOrder) -> i32` (C6) | ported, helper | C5, C6 | fixed / preferred |
-| F7 | `80800A64` | `free_point(world, host, slot: i32)` | ported | C11 | fixed |
-| F8 | `80800AAC` | `pick_point(world, host) -> i32` (−1: none) | ported | C7 | fixed |
-| F9 | `80800BA8` | `dialog_ended(world, host, dialog: i32, answer: i32)` | ported | C8 | fixed |
-| F10 | `80800EC8` | `mine::update` | ported | C9 | fixed |
-| F11 | `80801058` | `mine::on_message` | ported | C10 | fixed |
-| F12 | `808011DC` | `mine::burst(world, mine, sprite: u8, count: i32)` | ported | C12 | fixed |
-| F13 | `80801248` | `mine::explode(world, mine)` | ported | C12 | fixed |
+| F3 | `func_80800018_chminisubgame` | `first_update` | ported | C2 | fixed |
+| F4 | `func_808000C8_chminisubgame` | `update`; helper `time_up` (C3a) | ported, helper | C3 | fixed / preferred |
+| F5 | `func_80800430_chminisubgame` | `on_remove` | ported | C4 | fixed |
+| F6 | `func_80800484_chminisubgame` | `on_message`; helper `spawn_mine(world, host, order: MineOrder) -> i32` (C6) | ported, helper | C5, C6 | fixed / preferred |
+| F7 | `func_80800A64_chminisubgame` | `free_point(world, host, slot: i32)` | ported | C11 | fixed |
+| F8 | `func_80800AAC_chminisubgame` | `pick_point(world, host) -> i32` (−1: none) | ported | C7 | fixed |
+| F9 | `func_80800BA8_chminisubgame` | `dialog_ended(world, host, dialog: i32, answer: i32)` | ported | C8 | fixed |
+| F10 | `func_80800EC8_chminisubgame` | `mine::update` | ported | C9 | fixed |
+| F11 | `func_80801058_chminisubgame` | `mine::on_message` | ported | C10 | fixed |
+| F12 | `func_808011DC_chminisubgame` | `mine::burst(world, mine, sprite: u8, count: i32)` | ported | C12 | fixed |
+| F13 | `func_80801248_chminisubgame` | `mine::explode(world, mine)` | ported | C12 | fixed |
 
 ## 6. The cut
 
@@ -101,9 +115,9 @@ One file (about 480 lines of Rust expected); the mine in a private
 
 N1 `HOST` 0x4AD, `MINE` 0x4AE, `MINE_POINT` 0x1C0, `JIGGY` `(0x1F, 1)`,
 `RECORD` 0x88, `JIGGY_SCORE` 60, `MAX_MINES` 15, `MIN_DISTANCE` 1200.
-N2 flags `ROUND_FLAG` (the local alias of `subsystems::progress::FLAG_0`, Q-5c10-11, P1-06), `RULES_HEARD` (0x6E5). N3 texts
+N2 flags `ROUND_FLAG` (the local alias of `GameFlag::FLAG_0`, Q-5c10-11, P1-06, D-W5-82), `RULES_HEARD` (0x6E5). N3 texts
 0x102C..0x1034, 0x1046, 0x1049..0x104C, 0xCEB, 0xCEC; the counter 0xFC;
-replay entry 0x6A; the maps 0x181 and 0x1A9; the state flag 0x85; the
+replay entry 0x6A; the maps 0x181 and 0x1A9; the interrupt `INTERRUPT_85` (`InterruptId(0x85)`, not on main: a module constant); the
 voice 0x22.
 
 ## 9. For the specification and the adapter

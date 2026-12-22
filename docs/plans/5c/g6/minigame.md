@@ -109,7 +109,8 @@ U3), and their functions are called directly (plan check 5c-6).
   here and extended: the core methods the content calls for the global
   state; not U2's and U3's, plan check 5c-6), `MinigameServices`,
   `RoundServices`, `RecordId`, `RecordOrder`,
-  `RecordResult`, `Tournament`, `RoundRules`, `RoundOutcome`, `RoundLine`.
+  `RecordResult`, `Tournament`, `RoundRules`, `RoundOutcome`, `RoundLine`,
+  `ResultDialog` (D-W5-98).
 - U2: `SubGame`, `SubGameStep`, `SubGameOptions`. U3: `Scoreboard`,
   `ScoreCard`, `CardKind`, `Ranking`, `Scored`, `ScoreOrder` (U5 sorts
   with it).
@@ -195,6 +196,7 @@ pub trait MinigameState { fn minigames(&self) -> &Minigames; fn minigames_mut(&m
 pub enum RoundLine { Jiggy, Record, EqualsRecord, BelowRecord, TargetMissed, Replay }   // T-M9 (5-0 T20)
 pub struct RoundOutcome { pub earns_jiggy: bool, pub is_record: bool, pub line: RoundLine } // T-M10
 pub struct RoundRules { pub jiggy: CollectibleRef, pub record: RecordId, pub target: i32 }  // T-M11
+pub struct ResultDialog { pub dialog: DialogId, pub options: i32 }                      // T-M13 (D-W5-98); derives Clone, Copy, Default (D-W5-99)
 pub trait MinigameWorld { /* §5 */ }                                                    // T-M12 (5-0 T19)
 ```
 
@@ -209,10 +211,15 @@ pub trait MinigameWorld { /* §5 */ }                                           
   `FIRST_TOURNAMENT_ENTRY` and `END_TOURNAMENT_ENTRY` are this module's.
 - `RoundLine`'s variants are this plan's (5-0's stand-in guessed three of
   them otherwise; the type's name and users are 5-0's).
+- `ResultDialog` (**D-W5-98**, 2026-12-22; Q-PC10-1): the dialog a round's
+  result says and its options, the answer of the kinds' `round_result`
+  (5c-9's T-H1, moved here). Users: Chompa's belly and Twinkly packing
+  (5c-10), `balloon_burst` and `hoop_hurry` (5c-9), which import it. If a
+  user lands before U1, that user adds it (D-W5-78).
 - Catalogue entries (`types.toml`, fragment): `Records` (origin
   `D_8012B260`), `Tournament` (origin and alias `Struct_80127780`), `RecordId`,
   `RecordOrder`, `RecordResult`, `RecordSlot`, `Minigames`, `RoundRules`,
-  `RoundOutcome`, `RoundLine` (no origin: N-14's four functions).
+  `RoundOutcome`, `RoundLine`, `ResultDialog` (no origin: N-14's four functions).
 
 ## 5. Functions (ids F-M…)
 
@@ -341,7 +348,7 @@ the item).
   done with it).
 - `minigame/tournament.rs`: T-M6, F-M9 to F-M28 (the tournament's block
   and the selection in the progress flags).
-- `minigame/round.rs`: T-M9 to T-M11, F-M29, and the shell helpers
+- `minigame/round.rs`: T-M9 to T-M11, T-M13, F-M29, and the shell helpers
   F-M31 to F-M35 (P1-05; re-exported at the module's root, where the
   users call them as `minigame::demonstration_step` and so on).
 - No function is longer than 30 lines. The loop over the fourteen entries
