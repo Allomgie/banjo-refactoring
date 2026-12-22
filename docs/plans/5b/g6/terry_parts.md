@@ -1,4 +1,6 @@
-# Plan: `terry::{aftermath, arena_bits}` (from `ch/dino/boss.c` and `ch/bigterrysbits.c`, decomp `dd255b2`)
+# Plan: `actors::bosses::terry::{aftermath, arena_bits}` (from `ch/dino/boss.c` and `ch/bigterrysbits.c`, decomp `dd255b2`)
+
+> **Plan check 5b-6 (2026-12-22):** module path, the contract's callee names, §5's bounds and §6.1's handlers aligned with main 7459abb; every change old → new in `wave5/coord/plancheck/PC_5b-6.md` §4. `bigterrysbits.c` is a module of its own (all nine functions); `dino/boss.c` gives this plan its last five (the aftermath), Terry's plan the other 34.
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
@@ -20,20 +22,20 @@ doors of 5a-1's library that Terry opens and closes by message, and a
 |---|---|---|---|---|---|
 | **A** | **aftermath** | | | | |
 | C1 | `chdinoboss_entrypoint_1` | – | – | – | the descriptor (§6.1) |
-| C2 | `func_808025E8`; first update | – | the map; the director's step (`_glcutDll_entrypoint_19`); the flag; Terry found (`kit::find`) → `defer_message`; else delete | – | maps 0x112, 0x115, other |
-| C3 | `func_80802684`; update | timer | the countdown (`func_800D9078`) → `defer_message` | – | **[D]** the C passes the countdown more arguments than it takes; the extra ones are not read (O5) |
-| C4 | `func_808026D0`; message hook | `AftermathLocal.shot` | `SHOT_END` 0x1D → `main_release_pod`, the shot 0x25 (flags 0x2820), `shot` 0x25, reply 4; 0x25 → the cutscene restarted with its music kept (`_glcutDll_entrypoint_24`: maps 0x115, 0x113, cutscene 0x33), `shot` -1, reply 2; 4 → the cutscene ends (`_17`), `shot` -1, reply 2; any other shot reply 2; `AFTER_LOOP` → C5 with the argument; `MAP_LOADED` (0x49, P1-02; not `CUTSCENE_STEP`) with 0x33: map 0x112 → timer 0.8, `shot` 0x1D, line 0x17FB, the shot 0x1D; map 0x115 → `shot` 4, the shot 4; reply 1 | – | each message, shot and map; others 0 |
-| C5 | `func_80802864`; deferred hook | – | the reward (0x234) at a point (`spawn_at_point`; the C writes through the result unchecked: `None` panics "terry aftermath: reward spawn failed", a guard never hit, P1-11 as for Q-5b2-12, §9), scale, the director's step, the appear effect (`appear_effect`), delete | – | – |
+| C2 | `func_808025E8`; first update | – | the map (`current_map`); the director's test `director::cutscene_runs` (`_glcutDll_entrypoint_19`; a test, not a step); the flag; Terry found (`kit::find::first_of_id`) → `defer_message`; else delete | – | maps 0x112, 0x115, other |
+| C3 | `func_80802684`; update | timer | the countdown (`step_timer`, `func_800D9078`) → `defer_message` | – | **[D]** the C passes the countdown more arguments than it takes; the extra ones are not read (O5) |
+| C4 | `func_808026D0`; message hook | `AftermathLocal.shot` | `SHOT_END` 0x1D → `main_release_pod`, the shot 0x25 (`main_enter_pod_with_node_camera`, flags 0x2820), `shot` 0x25, reply 4; 0x25 → the cutscene restarted with its music kept (`director::start_cutscene_keeping_music`, `_glcutDll_entrypoint_24`: maps 0x115, 0x113, cutscene 0x33), `shot` -1, reply 2; 4 → the cutscene ends (`director::end_cutscene`, `_17`), `shot` -1, reply 2; any other shot reply 2; `AFTER_LOOP` → C5 with the argument; `MAP_LOADED` (0x49, P1-02; not `CUTSCENE_STEP`) with 0x33: map 0x112 → timer 0.8, `shot` 0x1D, line 0x17FB (`kit::talk::start_dialog` without a camera target: M3), the shot 0x1D; map 0x115 → `shot` 4, the shot 4; reply 1 | – | each message, shot and map; others 0 |
+| C5 | `func_80802864`; deferred hook | – | the reward (0x234) at a point (`spawn_at_point`; the C writes through the result unchecked: `None` panics "terry aftermath: reward spawn failed", a guard never hit, P1-11 as for Q-5b2-12, §9), scale, the director's test (`director::cutscene_runs`), the appear effect (`appear_effect`), delete | – | – |
 | **B** | **arena_bits** | | | | |
 | C6 | `chbigterrysbits_entrypoint_0` | – | – | – | the entry door's descriptor |
 | C7 | `chbigterrysbits_entrypoint_1` | – | – | – | the breakable's descriptor |
 | C8 | `chbigterrysbits_entrypoint_2` | – | – | – | the exit door's descriptor |
-| C9 | `func_80800024`; entry door first update | – | replay or flag, Banjo (transformation mask 1) as main player, the director → `start_animation`; `set_target_class`; `door::make_sliding`, `set_move_time`, `set_open_delay`, `use_sound_preset`; the director again → `send_message` | – | each branch |
-| C10 | `func_80800130`; breakable first update | – | in a cutscene (`_glcutDll_entrypoint_20`) → delete | – | [D] `s32` without `return` (O6: none) |
-| C11 | `func_80800160`; breakable update | – | `kit::util` `_6` (the hit test) → C13 | – | – |
-| C12 | `func_808001A8`; breakable message | – | `STRUCK`, `SHOT`: `kit::util` `_5`; `set_active`; `start_animation`; C13 | – | others 0 |
-| C13 | `func_8080022C`; C11, C12 | – | flag 0x173 set, the break's effects | – | – |
-| C14 | `func_8080029C`; exit door first update | – | flag and replay; the director → delete; `start_animation`; `set_target_class`; `door::make_sliding`, `set_move_time`, `set_open_delay` | – | each branch |
+| C9 | `func_80800024`; entry door first update | – | replay (`in_replay_mode`) or flag, Banjo (transformation mask 1, `has_transformation_in`) as main player, the director (`ending_cutscene_runs`) → `start_animation`; `markers::set_draw_layer` (`func_8010A800`; was `set_target_class`); `door::make_sliding`, `set_move_time`, `set_open_delay`, `use_sound_preset`; the director again → `send_message` | – | each branch |
+| C10 | `func_80800130`; breakable first update | – | in a cutscene (`director::ending_cutscene_runs`, `_glcutDll_entrypoint_20`) → delete | – | [D] `s32` without `return` (O6: none) |
+| C11 | `func_80800160`; breakable update | – | `kit::util::shake_if_drilled` (`_6`) → C13 | – | – |
+| C12 | `func_808001A8`; breakable message | – | `STRUCK`, `SHOT`: `kit::util::is_drilled_by` (`_5`); `set_active`; `start_animation`; C13 | – | others 0 |
+| C13 | `func_8080022C`; C11, C12 | – | flag 0x173 set, the break's effects (`explode`, `kit::audio::play_one_shot`) | – | – |
+| C14 | `func_8080029C`; exit door first update | – | flag and replay; the director → delete; `start_animation`; `markers::set_draw_layer` (was `set_target_class`); `door::make_sliding`, `set_move_time`, `set_open_delay` | – | each branch |
 
 Exceptions: O5 at C3; O6 at C10. No O7 exception.
 
@@ -54,7 +56,10 @@ Declarations: `workers/p5/g5b6/src/terry/{aftermath, arena_bits}.rs`
 
 ## 5. Functions (ids F…)
 
-`<W>` is `TerryWorld`. Fixed unless (p).
+`<W>` is `AftermathWorld` (`AftermathServices`) for F1–F5 and
+`ArenaBitsWorld` (`ArenaBitsServices: DoorWorld + ManagerWorld`, main's
+door-member pattern as `battery_door`) for F6–F14 (`dragon_brothers.md`
+§0.1). Fixed unless (p).
 
 | Id | Original | Rust item | Kind | Row |
 |---|---|---|---|---|
@@ -83,11 +88,12 @@ Declarations: `workers/p5/g5b6/src/terry/{aftermath, arena_bits}.rs`
 |---|---|---|---|---|---|---|---|
 | aftermath 0x3D8 | F3 | `follow_path` | `draw_nothing` | – | F2 | std | F4 |
 | entry door 0x461 | 5a-1's door update | `follow_path` | `set_standard_draw` | – | F9 | std | 5a-1's door message |
-| breakable 0x365 | F11 | `follow_path` | `set_standard_draw` | `damageable_handlers` | F10 | std | F12 |
+| breakable 0x365 | F11 | `follow_path` | `set_standard_draw` | `Some(HandlersRef::DAMAGEABLE)` | F10 | std | F12 |
 | exit door 0x469 | as the entry door | | | | F14 | | |
 
-The doors' update and message are 5a-1's (`_chdoor_entrypoint_0`,
-`_1`); the kinds give only their first update (5a-1's door pattern).
+The doors' update and message are main's `door::update` and
+`door::on_message` (`chdoor_entrypoint_0`, `_1`); the kinds give only
+their first update (main's door-member pattern).
 
 ## 7. Idioms
 

@@ -1,4 +1,6 @@
-# Plan: `dragon_brothers::{arena_pod, fireball, egg_shot, platform}` (the dragon's parts; from `ch/dragonbrothers.c`, decomp `dd255b2`)
+# Plan: `actors::bosses::dragon_brothers::{arena_pod, fireball, egg_shot, platform}` (from `ch/dragonbrothers.c`, decomp `dd255b2`; the dragon's parts)
+
+> **Plan check 5b-6 (2026-12-22):** heading, the contract's callee names, §5's bound and §6.1's handlers aligned with main 7459abb; every change old → new in `wave5/coord/plancheck/PC_5b-6.md` §4.
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
@@ -22,34 +24,34 @@ follows the dragon's `platform_command` between two heights.
 |---|---|---|---|---|---|
 | **A** | **arena_pod** | | | | |
 | C1 | `chdragonbrothers_entrypoint_1` | – | – | – | the descriptor (§6.1) |
-| C2 | `func_80803574`; first update | `PodLocal.home`, partner, variant, position | home := position; map and flag (the brother beaten) → delete; the dragon (`kit::find` 0x377) as partner; the position on the circle (`set_xz_direction_keep_y`) | – | indexes 0..3; the beaten flag both ways |
+| C2 | `func_80803574`; first update | `PodLocal.home`, partner, variant, position | home := position; map and flag (the brother beaten) → delete; the dragon (`kit::find::first_of_id` 0x377) as partner; the position on the circle (`set_xz_direction_keep_y`) | – | indexes 0..3; the beaten flag both ways |
 | C3 | `func_808036E4`; on remove | – | – | – | empty (ported: the descriptor names it) |
 | C4 | `func_808036EC`; C6, C7 | S, timer | `set_collidable` / `set_uncollidable` by S, `play_animation` | – | S 2, 4, 5, 8, 9 and others |
 | C5 | `func_808037B0`; C7 | presentation 23..20, the dragon's `last_egg_type` | the dragon (partner); C5 of the dragon (`pods_open`); egg type := id − first egg id; the sound; C4 | – | egg ids of the six eggs; pods closed |
 | C6 | `func_808038AC`; update | position y, `PodLocal.speed`, collision bits | §6.2 | – | each S 1..9 and command; `_ => {}` |
-| C7 | `func_80803DC4`; message hook | – | `AFTER_LOOP`: the egg shot (0x37A) spawned ahead (`spawn_at_actor`; the C writes through the result unchecked: `None` panics "dragon pod: egg shot spawn failed", a guard never hit, P1-11 as for Q-5b2-12, §9), its variant = the pod's, egg type copied, the egg's speed (`add`); `TOUCHED`: an egg (`is_egg`) → its owner gets `send_to_marker`, C5 | – | replies as the C (1 handled, 0 else) |
+| C7 | `func_80803DC4`; message hook | – | `AFTER_LOOP`: the egg shot (0x37A) spawned ahead (`spawn_at_actor`; the C writes through the result unchecked: `None` panics "dragon pod: egg shot spawn failed", a guard never hit, P1-11 as for Q-5b2-12, §9), its variant = the pod's, egg type copied, the egg's speed (`add`); `TOUCHED`: an egg (`eggs::common::is_egg`) → its owner gets `send_to_marker`, C5 | – | replies as the C (1 handled, 0 else) |
 | C8 | `func_80803EFC`; draw | – | mesh group by lifecycle bit 20, the standard draw | – | – |
 | **B** | **fireball** | | | | |
 | C9 | `chdragonbrothers_entrypoint_2` | – | – | – | the descriptor |
-| C10 | `func_80803F4C`; first update | `Motion.velocity`, `spin`, bit 19, brother, partner | the dragon's block; aim at the player's position (`func_800F1828`, `func_800EEBF0`), the map's brother, model (ice: kept animation), three random spins | – | ice and fire |
+| C10 | `func_80803F4C`; first update | `Motion.velocity`, `spin`, bit 19, brother, partner | the dragon's block; aim at the player's position (`pitch_between_points`, `set_direction_from_angles`), the map's brother, model (ice: kept animation), three random spins | – | ice and fire |
 | C11 | `func_808040A0`; on remove | – | – | – | empty |
-| C12 | `func_808040A8`; update | position, rotation, `Motion` | S 1: frame time; the segment from the position to the next (`segment_hit`); hit → exploder at the point (`explode_at`), shake, sound, fade, S 2; else position += velocity × dt, rotation += spin (**unscaled**: the C's quirk, O1); the trail (two scripts by brother) and the flight sound | – | S 1, 2; hit and no hit |
+| C12 | `func_808040A8`; update | position, rotation, `Motion` | S 1: frame time; the segment from the position to the next (`segment_hit`); hit → exploder at the point (`explode`, `_chexploder_entrypoint_3`, the point as `Option<&Vec3>`), shake, sound, fade, S 2; else position += velocity × dt, rotation += spin (**unscaled**: the C's quirk, O1); the trail (two scripts by brother) and the flight sound | – | S 1, 2; hit and no hit |
 | C13 | `func_80804318`; draw | – | as C8 | – | – |
-| C14 | `func_80804350`; message hook | – | `SKELETON_EXPLODED` and `EXPLODED`: the exploder of the reply pointer (`set_exploder_*`, three settings), the smoke; `TOUCHED` by a player → `send_interrupt(main, KNOCK_BACK)` | – | each message |
+| C14 | `func_80804350`; message hook | – | `SKELETON_EXPLODED` and `EXPLODED`: the exploder of the reply pointer (`MessageReplies::pointer`; `set_exploder_section`, `set_exploder_impact_sound`, `set_exploder_dust`), the smoke; `TOUCHED` by a player → `send_interrupt(main, KNOCK_BACK)` | – | each message |
 | **C** | **egg_shot** | | | | |
 | C15 | `chdragonbrothers_entrypoint_3` | – | – | – | the descriptor |
-| C16 | `func_8080449C`; first update | `Motion.velocity`, timer, marker bit 10, partner, brother, marker model, `spin`, `EggShot`, bit 20, scale; the dragon's `eggs_in_flight` | velocity from the rotation (2500); timer 0.5; uncollidable; marker +0x28 bit 10; the dragon (`kit::find`); the map's brother; the sprite model by egg type (ROM table); three random spins; the frame count (`frame_count` of the marker's sprite asset); bit 20; scale 1.5; `eggs_in_flight` + 1 (R-other) | – | – |
-| C17 | `func_80804610`; C20 | `frame_position`, cube prop frame | `fmod(dt × 30 + position, count)`; the frame (5 bits) := truncation mod count | – | wrap at the count |
-| C18 | `func_808046CC`; C20 | `trail_timer`, `age` | by egg type 1, 3, 5, 7, 4: the egg's effect (`fx/egg` 1, 2, 3, 5, 6) with the age's remap and a random draw; the frame parity | – | each type and one other |
+| C16 | `func_8080449C`; first update | `Motion.velocity`, timer, marker bit 10, partner, brother, marker model, `spin`, `EggShot`, bit 20, scale; the dragon's `eggs_in_flight` | velocity from the rotation (2500); timer 0.5; uncollidable; marker +0x28 bit 10; the dragon (`kit::find::first_of_id`); the map's brother; the sprite model by egg type (ROM table) into `Marker::model`; three random spins; the frame count (`frame_count` of the sprite asset, `markers::model_asset`); bit 20; scale 1.5; `eggs_in_flight` + 1 (R-other) | – | – |
+| C17 | `func_80804610`; C20 | `frame_position`, cube prop frame (`CubePropFlags::set_frame`) | `fmod(dt × 30 + position, count)`; the frame (5 bits) := truncation mod count | – | wrap at the count |
+| C18 | `func_808046CC`; C20 | `trail_timer`, `age` | by egg type 1, 3, 5, 7, 4: the egg's effect (`fx/egg` 1, 2, 3, 5, 6: `spawn_egg_trail_slot12`, `spawn_egg_trail_slot11`, `spawn_fire_egg_flame`, `spawn_egg_smoke`, `spawn_golden_egg_trail`) with the age's remap and a random draw; the frame parity | – | each type and one other |
 | C19 | `func_808048A4`; on remove | – | – | – | empty |
 | C20 | `func_80804AA4`; update | position, `Motion`, timer, `spin` | S 1: frame time; C21 → C22, delete; else the segment test (`segment_hit`) → C22, delete; else gravity −25 on velocity y, position += velocity × dt, **`spin` := position, rotation += `spin`** (the C's quirk, O1), C17, C18, the loop sound; the timer ran out → the dragon's `eggs_at_pod` − 1 by variant (R-other), fade | – | hit, wall, flight, timeout |
-| C21 | `func_808048AC`; C20 | – | `kit::custom_hits` (`_subaddiecustomhits_entrypoint_2`, radius 90) on the dragon: hit in S 7..13 → sound, `send_to_marker(dragon, egg_shot::messages::EGG_HIT, own marker)`, delete, true | – | each S; [D] K&R `s32` |
-| C22 | `func_808049D4`; C20 | – | particles (`run_particle_script`), the pooled sound, the egg burst (`fx/egg` 0) | – | – |
+| C21 | `func_808048AC`; C20 | – | `kit::custom_hits::sphere_hits_model` (`_subaddiecustomhits_entrypoint_2`, radius 90) on the dragon's marker (no new `CustomHitsRef`): hit in S 7..13 → sound, `send_to_marker(dragon, egg_shot::messages::EGG_HIT, own marker)`, delete, true | – | each S; [D] K&R `s32` |
+| C22 | `func_808049D4`; C20 | – | particles (`run_particle_script`), the pooled sound, the egg burst (`spawn_egg_burst`, `fx/egg` 0) | – | – |
 | C23 | `func_80804C6C`; message hook | – | – | – | reply 0 to all |
-| C24 | `func_80804C90`; draw | – | the sprite draw (`kit::draw25d`, `_subaddiedraw25d_entrypoint_2`) after `func_800E24D8` | – | – |
+| C24 | `func_80804C90`; draw | – | the sprite draw (`kit::draw_2_5d::draw_billboard`, `_subaddiedraw25d_entrypoint_2`) after `set_keep_small` (`func_800E24D8`) | – | – |
 | **D** | **platform** | | | | |
 | C25 | `chdragonbrothers_entrypoint_4` | – | – | – | the descriptor |
-| C26 | `func_80804CD0`; first update | position, brother, partner | the start height; the map's brother; the dragon (`kit::find`); active | – | – |
+| C26 | `func_80804CD0`; first update | position, brother, partner | the start height; the map's brother; the dragon (`kit::find::first_of_id`); active | – | – |
 | C27 | `func_80804DB0`; on remove | – | – | – | empty |
 | C28 | `func_80804DB8`; C29 | S | the sound at S 1, 2, 4; `start_animation` | – | each S |
 | C29 | `func_80804E1C`; update | position y | the dragon's `platform_command`: raise / lower at 150 per second between −500 and −200, the loop sound, C28 at the ends; the command changed to its settled value (R-other) | – | each S 1..4 and command 0..3 |
@@ -61,7 +63,7 @@ No O6/O7 exception. The quirks of C12 and C20 are kept (O1).
 | Original | Class | Becomes |
 |---|---|---|
 | pod local words 0..3 | game state | `PodLocal` (R-local) |
-| fireball, egg shot local words | game state | `Motion` with the O3 view `spin` (5b-3) |
+| fireball, egg shot local words | game state | `Motion` with the O3 view `spin` (5b-3); `impl KindState for Motion` from 5b-1's walker unit (D-W5-60) |
 | egg shot data block 0 (0x14) | game state | `EggShot` |
 | the four descriptors, the egg models (`D_808058F0`), scripts, sounds | initialised data | the descriptors; `PodData`, `FireballData`, `EggShotData` |
 
@@ -76,7 +78,7 @@ Constants (p): `POD_ID` 0x378, `FIREBALL_ID` 0x379, `EGG_SHOT_ID` 0x37A,
 
 ## 5. Functions (ids F…)
 
-`<W>` is `DragonWorld`. Fixed unless (p).
+`<W>` is `DragonPartsWorld` (`DragonPartsServices: DragonBrothersServices`, `dragon_brothers.md` §0.1). Fixed unless (p).
 
 | Id | Original | Rust item | Kind | Row |
 |---|---|---|---|---|
@@ -118,14 +120,14 @@ Constants (p): `POD_ID` 0x378, `FIREBALL_ID` 0x379, `EGG_SHOT_ID` 0x37A,
 
 | Kind | update | alt. | draw | remove | handlers | first update | spawn | message | blocks |
 |---|---|---|---|---|---|---|---|---|---|
-| pod 0x378 | F6 | `follow_path` | F8 | F3 | `damageable_handlers` | F2 | std | F7 | – |
-| fireball 0x379 | F12 | `follow_path` | F13 | F11 | `contact_only_handlers` | F10 | std | F14 | – |
+| pod 0x378 | F6 | `follow_path` | F8 | F3 | `Some(HandlersRef::DAMAGEABLE)` | F2 | std | F7 | – |
+| fireball 0x379 | F12 | `follow_path` | F13 | F11 | `Some(HandlersRef::CONTACT_ONLY)` | F10 | std | F14 | – |
 | egg shot 0x37A | F20 | `follow_path` | F24 | F19 | – | F16 | std | F23 | block 0 `EggShot` |
 | platform 0x37B | F29 | `follow_path` | `set_standard_draw` | F27 | – | F26 | std | – | – |
 
 The empty on-remove hooks are the TU's own functions (kept: the
-descriptors name them; 4a's `do_nothing` behaves the same, the porter
-may merge them, `merged` then).
+descriptors name them; main's `do_nothing` (`fn(ActorIndex)`) behaves
+the same, the porter may merge them, `merged` then).
 
 ### 6.2 The pod's update (F6, 171 lines: split)
 

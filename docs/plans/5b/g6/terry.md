@@ -1,4 +1,6 @@
-# Plan: `actors::bosses::terry` (Terry the Terrydactyl; from `ch/dino/boss.c`, decomp `dd255b2`)
+# Plan: `actors::bosses::terry` (from `ch/dino/boss.c`, decomp `dd255b2`; Terry the Terrydactyl)
+
+> **Plan check 5b-6 (2026-12-22):** heading, C13–C18/F13–F18 written out, the contract's callee names, §3's health, §5's bound and §6.1's handlers aligned with main 7459abb; every change old → new in `wave5/coord/plancheck/PC_5b-6.md` §4. `PARTY_DEFEATED` is M2.
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
@@ -23,34 +25,34 @@ letterbox. The nest's doors (0x461, 0x469) get `OPEN` / `CLOSE`.
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
 | C1 | `chdinoboss_entrypoint_0` | – | – | – | the descriptor (§6.1) |
-| C2 | `func_80800018`; first update | block, scale, home, health, handlers | block 0; scale; home := position; flag 1 cleared; `set_ignored_hit_sources`; handlers off; the director's test; `play_animation`; replay or flags (0xE5, 0x172) → C31 + talk + C8, or health and C30 (S 1); intro text; the route (`props_with_id` 0x154, the count) and the home's yaw | – | replay on and off; each flag |
+| C2 | `func_80800018`; first update | block, scale, home, health, handlers | block 0; scale; home := position; flag 1 cleared; `set_ignored_hit_sources`; handlers off (`handlers::set_handlers_enabled`); the director's test (`director::ending_cutscene_runs`); `play_animation`; replay or flags (0xE5, 0x172) → C31 + talk + C8, or health and C30 (S 1); intro text (`show_map_intro_text`); the route (`props_with_id` 0x154, the count) and the home's yaw | – | replay on and off; each flag |
 | C3 | `func_80800220`; update | many | §6.2 | C24's | each S 1..26, `_ => {}` |
-| C4 | `func_80800C50`; message hook | – | `STRUCK` → C6; `SHOT` → C7; `SHOT_END` 11 → C32, cutscene 0x33 in map 0x112 (reply 4); 40 → C31 (1, 0x30), line 0x17B3, S 3 (4); others 3; `DIALOG_ENDED` → C9; `terry::messages::TALK_REQUEST` (0x31, Terry's module constant, P1-03) → C31 (0x1B), line 0x17DF; `AFTER_LOOP` → C19; `PLAYER_DIED` (replay) → line 0xCEB; `PARTY_DEFEATED` → music 0, S 25 | – | each; default 0 |
-| C5 | `func_80800E2C`; C2, C9 | – | `flags_as_integer(0x175, 4)`; the set bits counted | – | 0..4 |
+| C4 | `func_80800C50`; message hook | – | `STRUCK` → C6; `SHOT` → C7; `SHOT_END` 11 → C32, cutscene 0x33 in map 0x112 (reply 4); 40 → C31 (1, 0x30), line 0x17B3, S 3 (4); others 3; `DIALOG_ENDED` → C9; `terry::messages::TALK_REQUEST` (0x31, Terry's module constant, P1-03) → C31 (0x1B), line 0x17DF; `AFTER_LOOP` → C19; `PLAYER_DIED` (replay) → line 0xCEB; `PARTY_DEFEATED` (M2) → music 0 (`set_theme_phase`), S 25 | – | each; default 0 |
+| C5 | `func_80800E2C`; C2, C9 | – | `ProgressWorld::progress_counter(0x175, 4)` (`func_800DA564`); the set bits counted | – | 0..4 |
 | C6 | `func_80800E88`; C4 | `hits` | flag 0xE5 clear and S 10: hits + 1; 3 → handlers off; S ≠ 22 → S 22 | – | the argument unread (O5) |
 | C7 | `func_80800F28`; C4 | – | flag 0xE5 clear → S 23, C31 (0x2A, 0x438) | – | [D] `s32` without `return` (O6: none); argument unread (O5) |
 | C8 | `func_80800F70`; many | many | §6.3 | – | each S of §6.3 |
-| C9 | `func_80801408`; C4 | – | by text: 0x17B3, 0x1801 → S; 0x17B4, 0x17B5, 0x17FC, 0x17B6, 0x17B7 → the jiggy, shots, the front end; 0x120B, 0x17DF; 0xCEB → the replay's exit | – | each text and one other |
-| C10 | `func_808015AC`; C8 (S 6) | orbit | the bone point's angles and distance (`func_800F18FC`, wraps) | – | – |
+| C9 | `func_80801408`; C4 | – | by text: 0x17B3, 0x1801 → S; 0x17B4, 0x17B5, 0x17FC, 0x17B6, 0x17B7 → the jiggy (`spawn_collectible`), shots, the front end (`SessionWorld::restart_replay_entry`); 0x120B, 0x17DF; 0xCEB → the replay's exit (`leave_replay_entry`) | – | each text and one other |
+| C10 | `func_808015AC`; C8 (S 6) | orbit | the bone point's angles and distance (`angle::pitch_and_yaw_between_points`, wraps) | – | – |
 | C11 | `func_80801660`; many | `TerryLocal` | the orbit's centre from the offsets (`set_direction`) | – | – |
-| C12 | `func_808016C0`; update | – | sounds by the animation's time; the shake (`start_shake`) and rumble at the landing | – | – |
-| C13–C18 | `func_808017A0`, `_17D0`, `_1800`, `_1830`, `_1860`, `_18D0`; update | – | one or two `kit::audio` one-shots each (`_3`, `_4`) | – | – |
-| C19 | `func_80801900`; C4 | – | not when lifecycle bit 20 or S out of the volley: C20; the bone point (`kit::skeleton` `_1`); the ball spawned (`spawn_at_point`; the C writes through the result unchecked: `None` panics "terry: goo ball spawn failed", a guard never hit, P1-11 as for Q-5b2-12, §9), random scale, velocity towards C20's point (`set_length`) | **Draws** one | – |
+| C12 | `func_808016C0`; update | – | sounds by the animation's time; the shake (`start_shake`) and rumble (`request_constant`) at the landing | – | – |
+| C13–C18 | `func_808017A0`, `func_808017D0`, `func_80801800`, `func_80801830`, `func_80801860`, `func_808018D0`; update | – | one or two `kit::audio` one-shots each (`play_one_shot_at`, `play_one_shot_at_any`) | – | – |
+| C19 | `func_80801900`; C4 | – | not when lifecycle bit 20 or S out of the volley: C20; the bone point (`kit::skeleton::model_point`); the ball spawned (`spawn_at_point`; the C writes through the result unchecked: `None` panics "terry: goo ball spawn failed", a guard never hit, P1-11 as for Q-5b2-12, §9), random scale, velocity towards C20's point (`set_length`) | **Draws** one | – |
 | C20 | `func_80801A44`; C19 | – | the predicted position of the main player (`predicted_position`, the actor's `+0x14` time), the ray down (`segment_hit`) or the player's position | – | O6: result |
 | C21 | `func_80801AE4`; C8 (S 11) | `order` | the route's order shuffled (`next_int_in`), skipping the point nearest the player | **Draws** per point | counts 0..6 |
 | C22 | `func_80801C28`; C3, C8 | – | the volley size by health bands (the code's thresholds) | – | each band |
 | C23 | `func_80801C84`; C12 | – | health / 30 remapped | – | – |
-| C24 | `func_80801CDC`; many | – | `show_counter(0xC8, health)` | – | – |
+| C24 | `func_80801CDC`; many | – | `ui::show_counter(HudItem 0xC8, health, 0)` | – | – |
 | C25 | `func_80801D08`; update | `target_yaw` | mode 0 home, 1 route point, 2 player: `yaw_towards`, then `turn_yaw` | – | modes 0..2 |
-| C26 | `func_80801DC8`; update | local | by camera mode 0..3: the orbit point around the main player (`player_position`, `set_direction`, `rotate_y`, `add_assign`), C29 | – | each mode |
-| C27 | `func_80801E90`; C28 | – | the main player's camera pose (`camera_pose`) | – | O6: the two out-parameters are the result |
-| C28 | `func_80801ECC`; C26, C29 | – | for each of the 8 slots present: `set_camera_pose` | – | slots 0..7 |
-| C29 | `func_80801F44`; C30 | – | for each of the 8 slots present: `set_mode` | – | – |
+| C26 | `func_80801DC8`; update | local | by camera mode 0..3: the orbit point around the main player (`main_player::player_position`, `set_direction`, `rotate_y`, `add_assign`), C29 | – | each mode |
+| C27 | `func_80801E90`; C28 | – | the main player's camera pose (`player_control::player_camera`, `controller::camera_pose`) | – | O6: the two out-parameters are the result |
+| C28 | `func_80801ECC`; C26, C29 | – | for each of the 8 slots present (`is_present`): `controller::set_camera_pose` of `player_camera(slot)` | – | slots 0..7 |
+| C29 | `func_80801F44`; C30 | – | for each of the 8 slots present: `controller::set_mode` of `player_camera(slot)` | – | – |
 | C30 | `func_80801FAC`; C8 | `camera` | §6.4 | **Draws** one (`chance`) | modes 0..3; locked on / off |
 | C31 | `func_8080232C`; C26 | `camera.blend_*` | the blend timer (`step_timer`), the remap, the lerp of position and target, look rotation, C28 | – | blend running and done |
 | C32 | `func_8080248C`; many | `said.shot_running` | a running shot ended (`main_release_pod`); the shot started (`main_enter_pod_with_node_camera`) | – | – |
 | C33 | `func_80802500`; many | `said.shot_running` | running → `main_release_pod` | – | – |
-| C34 | `func_80802540`; update | – | `push_out_of_sphere` of the main player at three bones (`kit::skeleton` `_0`) | – | – |
+| C34 | `func_80802540`; update | – | `push_out_of_sphere` of the main player at three bones (`kit::skeleton::bone_position`) | – | – |
 
 Exceptions: O6 at C7, C20, C27; O5 at C6, C7. No O7 exception.
 
@@ -60,7 +62,7 @@ Exceptions: O6 at C7, C20, C27; O5 at C6, C7. No O7 exception.
 |---|---|---|
 | data block 0 (0x178) | game state | `Terry` (T1) with `TerryCamera` (T3) and `Said` (T2) |
 | local words 0..2 | game state | `TerryLocal` (R-local) |
-| actor +0x5E | game state | the health: a private view `health` over 4a's neutral accessor by position (P1-17; Q-5b6-2, Q-5b6-10) |
+| actor +0x5E | game state | the health: a private view `health` over main's `Actor::health[2]` (`health: [u8; 3]` at +0x5C; Q-5b6-2, Q-5b6-10) |
 | `timer` +0x58 | game state | T25 |
 | the descriptor, animations, sounds, the HUD and volley tables | initialised data | the descriptor; `TerryData` |
 
@@ -82,7 +84,7 @@ Declarations: `workers/p5/g5b6/src/terry/mod.rs` (compiled).
 
 ## 5. Functions (ids F…)
 
-`<W>` is `TerryWorld`. Fixed unless (p).
+`<W>` is `TerryWorld` (`TerryServices`, `dragon_brothers.md` §0.1). Fixed unless (p).
 
 | Id | Original | Rust item | Kind | Row |
 |---|---|---|---|---|
@@ -98,7 +100,7 @@ Declarations: `workers/p5/g5b6/src/terry/mod.rs` (compiled).
 | F10 | `func_808015AC` | `start_orbit` | ported | C10 |
 | F11 | `func_80801660` | `set_orbit_offset(world, actor, pitch, yaw)` | ported | C11 |
 | F12 | `func_808016C0` | `landing_effects` | ported | C12 |
-| F13–F18 | `func_808017A0` … `func_808018D0` | `play_sound_1` … `play_sound_6` (p: the porter names them by their sound) | ported | C13–C18 |
+| F13–F18 | `func_808017A0`, `func_808017D0`, `func_80801800`, `func_80801830`, `func_80801860`, `func_808018D0` | `play_sound_1` … `play_sound_6` (p: the porter names them by their sound) | ported | C13–C18 |
 | F19 | `func_80801900` | `spit_goo_ball` | ported | C19 |
 | F20 | `func_80801A44` | `aim_point -> Vec3` | ported (O6) | C20 |
 | F21 | `func_80801AE4` | `shuffle_route` | ported | C21 |
@@ -124,7 +126,7 @@ Declarations: `workers/p5/g5b6/src/terry/mod.rs` (compiled).
 
 | update | alt. | draw | remove | handlers | first update | spawn | message | blocks |
 |---|---|---|---|---|---|---|---|---|
-| F3 | `follow_path` | `set_standard_draw` | – | `damageable_handlers` | F2 | std | F4 | block 0 `Terry` |
+| F3 | `follow_path` | `set_standard_draw` | – | `Some(HandlersRef::DAMAGEABLE)` | F2 | std | F4 | block 0 `Terry` |
 
 ### 6.2 The update (F3, 373 lines: split)
 
@@ -158,8 +160,9 @@ the mode changed → `leave_camera_mode` (save the main camera's pose,
 C29 back to the player's mode, the interrupt) and `enter_camera_mode`
 (by mode: the side angle (random `chance`), the fixed position, C28,
 C29); then `follow_cutscene` (the cutscene started or ended: the
-letterbox opening or closing, `_glcutDll_entrypoint_6` / `_17`, the
-map); the blend's reset.
+letterbox opening or closing (`letterbox::start_opening`,
+`start_closing`), `director::start_cutscene` / `end_cutscene`
+(`_glcutDll_entrypoint_6` / `_17`), the map); the blend's reset.
 
 ## 7. Idioms
 
@@ -192,7 +195,7 @@ map); the blend's reset.
   and the mode of every present player's camera, not only the main
   player's; 4b-3 lists `terry` as a user of `set_mode` and
   `set_camera_pose` once each. Planned with the slot loop over
-  `camera_of(slot)`; recorded so 4b-3 counts the multi-player use.
+  `camera_of(slot)` (plan check: main's `player_control::player_camera(world, slot) -> Option<CameraRef>`); recorded so 4b-3 counts the multi-player use.
   **Answered (2026-12-12, P2-26):** as planned; 4b counts Terry's
   multi-player camera use in its block (part A's work item).
 - **Q-5b6-10 (L1, Q-5b6-2).** The health in actor byte +0x5E: planned
