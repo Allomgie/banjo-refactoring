@@ -11,6 +11,7 @@ pub mod beehive;
 pub mod bill_drill_boulder;
 pub mod bill_drill_plate;
 pub mod bob_panel;
+pub mod bottles_plant_grill;
 pub mod bounce;
 pub mod breakables;
 pub mod bubble_elevator;
@@ -26,6 +27,7 @@ pub mod colosseum_portcullis;
 pub mod cracked_arch_wall;
 pub mod crash_mat;
 pub mod crates;
+pub mod davy_jones_locker_doors;
 pub mod deflector;
 pub mod dino_switches;
 pub mod dirt_pile;
@@ -42,6 +44,7 @@ pub mod gold_snakehead;
 pub mod grill_door;
 pub mod heggy_split_up_cover;
 pub mod ice_cube;
+pub mod ice_key_vault_door;
 pub mod jade_snake_grove_gate;
 pub mod kickball_stadium_doors;
 pub mod lagoon_inn_blocked_wall;
@@ -49,10 +52,13 @@ pub mod lift_doors;
 pub mod link_grills;
 pub mod lobby_door;
 pub mod loggo_breakable;
+pub mod madame_grunty_tent_door;
 pub mod main_entrance;
+pub mod mermaid_statue_puzzle;
 pub mod move_pads;
 pub mod mumbo_pad;
 pub mod mumbo_skull;
+pub mod old_king_coal_door;
 pub mod onion_platform;
 pub mod perspex_box;
 pub mod pine_grove_door;
@@ -63,6 +69,7 @@ pub mod roof_doors;
 pub mod shock_pad_switch;
 pub mod signpost;
 pub mod slab_door;
+pub mod small_trex_door;
 pub mod spiral_mountain_egg_grate;
 pub mod split_up_pads;
 pub mod superstash;
@@ -75,6 +82,7 @@ pub mod tnt;
 pub mod tnt_demolition;
 pub mod trash_can_lid;
 pub mod ufo_exterior_door;
+pub mod van_door;
 pub mod wall_crusher;
 pub mod warp_pad;
 pub mod warp_silo;
@@ -145,6 +153,7 @@ use wall_crusher::{WallCrusherWorld, wall_crusher_kinds};
 
 use crate::actor_ids::{SLAB_DOOR, SLAB_SWITCH};
 use ggm_lobby_door::ggm_lobby_door_kinds;
+use ice_key_vault_door::{PuzzleDoorsServices, puzzle_doors_kinds};
 use jade_snake_grove_gate::{JadeSnakeGroveGateServices, jade_snake_grove_gate_kinds};
 use kickball_stadium_doors::RoundDoorsServices;
 use lift_doors::{LiftDoorsWorld, lift_doors_kinds};
@@ -229,6 +238,7 @@ pub trait InteractablesWorld:
     + PineGroveDoorServices
     + TrashCanLidWorld
     + WaterfallGrillWorld
+    + PuzzleDoorsServices
 {
 }
 
@@ -293,7 +303,8 @@ impl<
         + CauldronKeepEntryServices
         + PineGroveDoorServices
         + TrashCanLidWorld
-        + WaterfallGrillWorld,
+        + WaterfallGrillWorld
+        + PuzzleDoorsServices,
 > InteractablesWorld for W
 {
 }
@@ -372,5 +383,6 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(pine_grove_door_kinds::<W>());
     kinds.extend(trash_can_lid_kinds::<W>());
     kinds.extend(cauldron_keep_entry_door_kinds::<W>());
+    kinds.extend(puzzle_doors_kinds::<W>());
     kinds
 }

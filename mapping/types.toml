@@ -38606,3 +38606,85 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The data block 1 of the Cauldron Keep entrance door (func_80100094(actor, 1), 24 bytes): the box of the door's model, scaled, in which its sparks crackle (low corner, high corner; the high corner's depth is 40 units above the low one's)."
+
+# Wave 5 unit 5a-1 ice_key_vault_door: the puzzle doors' types.
+
+[[type]]
+name = "IceKeyVault"
+module = "bt_game::interactables::ice_key_vault_door"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The vault door's typed state (overlays/ch/icekeydoor.c): the lock's point (actor words 0x18), its yaw (0x24) and the key's path id as a float (0x34)."
+
+[[type]]
+name = "IceKeyVaultData"
+module = "bt_game::interactables::ice_key_vault_door"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the vault door (overlays/ch/icekeydoor.c): the loop sound D_80800920_chicekeydoor and the key's trail D_80800978_chicekeydoor."
+
+[[type]]
+name = "VanDoor"
+module = "bt_game::interactables::van_door"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The van door's typed state (overlays/ch/vandoor.c): the closed (0x18) and the open (0x28) position."
+
+[[type]]
+name = "VanDoorData"
+module = "bt_game::interactables::van_door"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the van doors (overlays/ch/vandoor.c): the loop sound D_80800688_chvandoor."
+
+[[type]]
+name = "SmallTrexDoor"
+module = "bt_game::interactables::small_trex_door"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The small T. rex door's typed state (overlays/ch/smalltrexdoor.c): the hold timer (actor word 0x34)."
+
+[[type]]
+name = "MermaidStatue"
+module = "bt_game::interactables::mermaid_statue_puzzle"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The mermaid statue's typed state (overlays/ch/mermaidstatue.c): its section (actor word 0x30)."
+
+[[type]]
+name = "MermaidPuzzleData"
+module = "bt_game::interactables::mermaid_statue_puzzle"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the mermaid statues (overlays/ch/mermaidstatue.c): the three orders, D_80800330_chmermaidstatue."
+
+[[type]]
+name = "LockerDoorsData"
+module = "bt_game::interactables::davy_jones_locker_doors"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the lockers' doors (overlays/ch/lagoon/lockerdoorhits.c): the burst D_808003A0, the crash D_808003CC, the models D_808003E4, the places D_808003F8 and the nameplates D_80800430 (all _chlagoonlockerdoorhits)."

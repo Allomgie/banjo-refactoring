@@ -5542,10 +5542,10 @@ summary = "The door to Old King Coal's arena: a chdoormake door that opens when 
 confidence = "medium"
 evidence = "FLAG_179_RETRY_BOSS_OLD_KING_COAL, _glcutDll_entrypoint_20, _chdoormake_entrypoint_3/5/8 (shared door helper overlays/ch/doormake.c), func_8010108C(self, 8) message."
 merge_with = ["overlays/ch/boiler/boss.c"]
-rust_notes = "Just a configuration of the generic door (Door::new(angle 90, speed 4, sfx 12, flag 0x179)); in Rust a data entry for the generic door kind, not its own code."
+rust_notes = "Ported in `bt_game_content::interactables::old_king_coal_door` (2 of 2 functions: the first update on the door library and the getter); the services are `PuzzleDoorsServices` (module `ice_key_vault_door`). Compared against the original in the runner (specs `old_king_coal_door.toml`, adapter `content_interactables_puzzle_doors`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -5712,10 +5712,10 @@ summary = "A grille in Bottles' house, made with the shared door maker, that ope
 confidence = "medium"
 evidence = "_chdoormake_entrypoint_3/5/6/8/9/12 (overlays/ch/doormake.c), _glcutDll_entrypoint_19(0x65), flags FLAG_1A5 and FLAG_03B_PROGRESS_FINISHED_TOWER_OF_TRAGEDY."
 merge_with = ["overlays/ch/bottles/family.c"]
-rust_notes = "Configuration of the generic door kind; no own state machine."
+rust_notes = "Ported in `bt_game_content::interactables::bottles_plant_grill` (2 of 2 functions: the first update on the door library and the getter); the services are `PuzzleDoorsServices` (module `ice_key_vault_door`). Compared against the original in the runner (specs `bottles_plant_grill.toml`, adapter `content_interactables_puzzle_doors`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -10333,10 +10333,10 @@ summary = "Ice Key vault door (Stop 'n' Swop). If the player has the Ice Key (it
 confidence = "medium"
 evidence = "Item 0x53 via func_800D1A04/func_800D1804/func_800D1824. Flag FLAG_3E2 is set when open. Spline path: _gccubesearch_entrypoint_0(0x299/0x511) plus _glsplinefind_entrypoint_3 and func_800C7A68 (spline eval 1EA1270), the same marker ids Heggy uses for her path. Camera: capod_entrypoint_13(...,0x1F,...) and player look-at via func_8008F8B0..F990. It spawns actor 0x513."
 merge_with = []
-rust_notes = "State enum 1..8. The key is a child actor drawn in the door's draw (func_8080057C attaches it to bone 4). In Rust it is better as an owned sub-entity."
+rust_notes = "Ported in `bt_game_content::interactables::ice_key_vault_door` (5 of 5 functions: the update, the message hook, the draw, the key's flight and the descriptor getter; the vault's state is `IceKeyVault`, the ROM content `IceKeyVaultData`; the key is a second actor found by the door's partner marker); the services are `PuzzleDoorsServices` (module `ice_key_vault_door`). Compared against the original in the runner (specs `ice_key_vault_door.toml`, `ice_key_vault_door_message.toml`, `ice_key_vault_door_fly.toml`, adapter `content_interactables_puzzle_doors`)."
 asm_only = []
 open_questions = "Which world or map is the vault in? Nothing in the TU checks a map id. FLAG_3E2 has no name. It is presumably 'ice vault opened'."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -11408,10 +11408,10 @@ summary = "Davy Jones' Locker puzzle in JRL: a set of locker doors, one of which
 confidence = "high"
 evidence = "Flags FLAG_3A4_RANDOMISER_JRL_DAVY_LOCKER_1, FLAG_39F_RANDOMISER_JRL_LOCKER_NAMEPLATES_1, FLAG_3A8_RANDOMISER_JRL_TO_HIDE_DAVY_JONES_LOCKER_DOOR (gameflags.h); map-model part toggles func_800BF744 (core2/1E97EF0 map_model); RNG func_800DC090; positions are table offsets around (8500,-8000,-8200)."
 merge_with = []
-rust_notes = "The random choice is persisted in game flags so it survives reloads; keep that (do not re-roll per visit). func_800BF744 calls become a scene API 'set map-model part visible'."
+rust_notes = "Ported in `bt_game_content::interactables::davy_jones_locker_doors` (5 of 5 functions: first update, message hook, `show_right_locker`, `set_lockers_up` and the getter; the tables are `LockerDoorsData`); the services are `PuzzleDoorsServices` (module `ice_key_vault_door`). Compared against the original in the runner (specs `davy_jones_locker_doors.toml`, adapter `content_interactables_puzzle_doors`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -12154,10 +12154,10 @@ summary = "Madame Grunty, the fortune teller in Witchyworld: when the player com
 confidence = "medium"
 evidence = "Reward table D_80800AF0 {reward, ability flag, count, weight} with func_800C6E38 ability gating and func_800DC178 roll; dialogs 0x109F-0x10CB; inventory func_800D175C (core2/1EAAD80), cheat func_800D3EF4 (core2/1EAD6C0), music func_800FC660; messages to type 0x3D4; door _chdoormake_entrypoint_3(…,0x2812,0xA02)."
 merge_with = ["overlays/ch/doormake.c"]
-rust_notes = "Weighted table -> const array of structs; the reward match -> enum Fortune. Player lock/move uses the player api."
+rust_notes = "Part of the TU (5a-1): the tent door's two functions (`func_80800A30_chmadamegrunty`, `chmadamegrunty_entrypoint_1`) are ported in `bt_game_content::interactables::madame_grunty_tent_door` over the door library (bound `DoorWorld`); the rest is unit 5c-5's. Compared against the original in the runner (spec `madame_grunty_tent_door.toml`, adapter `content_interactables_puzzle_doors`)."
 asm_only = []
 open_questions = "World from game knowledge (no map id checked). Entry 0 calls func_800D3EF4(6) — which cheat effect index 6 is needs the cheat table."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -12270,10 +12270,10 @@ summary = "Mermaid statue sequence puzzle in Jolly Roger's Lagoon: six statues m
 confidence = "high"
 evidence = "Flag names in gameflags.h: FLAG_18D_PROGRESS_JRL_MERMAID_PUZZLE_COMPLETE, FLAG2_6AE_RANDOMISER_JRL_MERMAID_PUZZLE_SET, FLAG2_6AF_RANDOMISER_JRL_MERMAID_PUZZLE_1, FLAG2_6B1_JRL_MERMAID_PUZZLE_CURRENT_PLAYER_INPUT_1; order table D_80800330[4][6]; func_800BF744 map-model part (core2/1E97EF0); music func_800FC660(0xE/0xF/0x10)."
 merge_with = ["overlays/ch/doormake.c"]
-rust_notes = "Progress lives in game flags (survives reload) -> keep it there. Door is a WorldDoor config row."
+rust_notes = "Ported in `bt_game_content::interactables::mermaid_statue_puzzle` (9 of 9 functions: the statue's first update, update, draw and message hook, `puzzle_order`, `statue_hit`, the door's first update and the two getters; the order table is `MermaidPuzzleData`); the services are `PuzzleDoorsServices` (module `ice_key_vault_door`). Compared against the original in the runner (specs `mermaid_statue_puzzle.toml`, `mermaid_statue_puzzle_last.toml`, `mermaid_statue_puzzle_done.toml`, adapter `content_interactables_puzzle_doors`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -14407,10 +14407,10 @@ summary = "A Terrydactyland door built on the generic door framework that opens 
 confidence = "high"
 evidence = "func_800F5410(player)==0x12 TRANSFORM_12_TREXSMALL; func_800F52B8(player)==0x18 (current state, the roar); ch/doormake entrypoints 2/5/6/8 and ch/door entrypoints 0/1."
 merge_with = ["overlays/ch/door.c", "overlays/ch/doormake.c"]
-rust_notes = "A DoorBehaviour impl on top of the generic door (chdoor) with an 'open condition' closure; no own state machine needed."
+rust_notes = "Ported in `bt_game_content::interactables::small_trex_door` (4 of 4 functions: first update, update, message hook and the getter, over the door library); the services are `PuzzleDoorsServices` (module `ice_key_vault_door`). Compared against the original in the runner (specs `small_trex_door.toml`, `small_trex_door_other.toml`, adapter `content_interactables_puzzle_doors`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15717,10 +15717,10 @@ summary = "Witchyworld van door: a door (index from the marker, flag 0xA08+index
 confidence = "high"
 evidence = "FLAG_200_JINJO_WW_VAN_DOOR exists in gameflags.h; the door flag is cleared on init unless the player is in the Van form (func_800F64A4(player, 0x8000) transformation mask). Message 0x19 (van horn, sent by the player) within 500 units broadcasts message 7 to actor kind 0x3CC with the same index (func_80101180); doors sort themselves by distance to the van (func_8010D290(0x10000) finds the van player) and close with message 8 when the van is >1500 units away. Map check 0xE7 = MAP_E7_WW_INFERNO calls _subaddieDll_entrypoint_0."
 merge_with = []
-rust_notes = "Group broadcast by marker index -> a door group id in the level data; the static sort buffer B_80800690 -> local Vec. States 1..4 (closed, opening, open, closing) -> enum."
+rust_notes = "Ported in `bt_game_content::interactables::van_door` (6 of 6 functions: first update, update, message hook, `van_door_enter_state`, `van_left_nearest_door` and the getter; the loop sound is `VanDoorData`); the services are `PuzzleDoorsServices` (module `ice_key_vault_door`). Compared against the original in the runner (specs `van_door.toml`, `van_door_other.toml`, adapter `content_interactables_puzzle_doors`)."
 asm_only = []
 open_questions = "Which Van-form mask bit 0x8000/0x10000 is exactly (AllowedTransformation encoding in core2/1ECE0B0.h shifts past 32 bits)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

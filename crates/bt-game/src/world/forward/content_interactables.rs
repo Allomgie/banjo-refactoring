@@ -2260,6 +2260,83 @@ mod ice_cube_services {
     }
 }
 
+mod puzzle_doors_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_content::interactables::ice_key_vault_door::*;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::subsystems::paths::PathId;
+    use bt_game_core::world::manager::ManagerWorld;
+    use bt_render::gfx::display_list::DisplayList;
+    use bt_render::particles::manager::EmitterId;
+    impl bt_game_content::interactables::ice_key_vault_door::PuzzleDoorsServices
+        for crate::world::World
+    {
+        fn item_count(&mut self, item: i32) -> i32 {
+            not_ported!("func 800D1A04", "content_interactables")
+        }
+        fn add_to_counter(&mut self, counter: i32, amount: i32) {
+            not_ported!(
+                "func 800D175C,func 800D1804,func 800D1824,func 800D1844",
+                "content_interactables"
+            )
+        }
+        fn defer_message(&mut self, actor: ActorIndex, argument: u32) {
+            not_ported!("func 80108B04", "content_interactables")
+        }
+        fn standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_interactables")
+        }
+        fn create_from_script(
+            &mut self,
+            position: &Vec3,
+            point: Option<&Vec3>,
+            scale: f32,
+            count: i32,
+            script: ParticleScriptRef,
+        ) -> EmitterId {
+            not_ported!("func 800BBCB8", "content_interactables")
+        }
+        fn run_particle_script(
+            &mut self,
+            emitter: EmitterId,
+            position: Option<&Vec3>,
+            point: Option<&Vec3>,
+            scale: f32,
+            script: ParticleScriptRef,
+        ) -> EmitterId {
+            not_ported!("func 800BABB8", "content_interactables")
+        }
+        fn set_model(&mut self, actor: ActorIndex, model: u16, animation: u16) -> u16 {
+            not_ported!("func 80103140", "content_interactables")
+        }
+        fn set_map_part(&mut self, part: i32, value: i32) {
+            not_ported!("func 800BF744", "content_interactables")
+        }
+        fn sync_marker_rotation(&mut self, actor: ActorIndex) {
+            not_ported!("func 80103014", "content_interactables")
+        }
+        fn leave_cube_grid(&mut self, actor: ActorIndex) {
+            not_ported!("_subaddieDll_entrypoint_0", "content_interactables")
+        }
+        fn first_player_outside_transformations(&mut self, mask: u32) -> Option<PlayerSlot> {
+            not_ported!("func 8010D290", "content_interactables")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_interactables")
+        }
+        fn find_path_at_point(&mut self, position: &Vec3) -> PathId {
+            not_ported!("_glsplinefind_entrypoint_3", "content_interactables")
+        }
+        fn path_position(&mut self, path: PathId, t: f32) -> Vec3 {
+            not_ported!("func 800C7A68,func 800D7520", "content_interactables")
+        }
+    }
+}
+
 mod jade_snake_grove_gate_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;

@@ -26,14 +26,17 @@ use crate::interactables::code_chamber_door::CodeChamberDoorData;
 use crate::interactables::colosseum_portcullis::PortcullisData;
 use crate::interactables::cracked_arch_wall::CrackedArchWallData;
 use crate::interactables::crates::CrateData;
+use crate::interactables::davy_jones_locker_doors::LockerDoorsData;
 use crate::interactables::dirt_pile::DirtPiles;
 use crate::interactables::electric_fence::ElectricFenceData;
 use crate::interactables::exploding_chain_links::ChainLinksData;
 use crate::interactables::footwear::FootwearData;
 use crate::interactables::heggy_split_up_cover::SplitUpCoverData;
+use crate::interactables::ice_key_vault_door::IceKeyVaultData;
 use crate::interactables::jade_snake_grove_gate::JadeSnakeGroveGateData;
 use crate::interactables::kickball_stadium_doors::KickballDoorsData;
 use crate::interactables::link_grills::LinkGrillsData;
+use crate::interactables::mermaid_statue_puzzle::MermaidPuzzleData;
 use crate::interactables::mumbo_pad::MumboPadData;
 use crate::interactables::mumbo_pad::spells::enlarge_platform::SwampPlatformData;
 use crate::interactables::mumbo_pad::spells::life_force::LifeForceData;
@@ -51,6 +54,7 @@ use crate::interactables::targitzan_temple::TempleDoorsContent;
 use crate::interactables::tnt::detonator::DetonatorData;
 use crate::interactables::tnt::targets::TntTargetsData;
 use crate::interactables::ufo_exterior_door::UfoExteriorDoorData;
+use crate::interactables::van_door::VanDoorData;
 use crate::interactables::wall_crusher::WallCrusherData;
 use crate::interactables::world_entry_doors::WorldEntryDoorsData;
 
@@ -118,6 +122,14 @@ pub struct Interactables {
     /// The entrances' ROM content (`ch/lava/entrydoor.c`, `ch/mine/entrygrille.c`,
     /// `ch/terryteeth.c`, `ch/factory/entrydoors.c`, `ch/worlddoors.c`).
     pub world_entry_doors: WorldEntryDoorsData,
+    /// The vault door's ROM content (`chicekeydoor`).
+    pub vault_door: IceKeyVaultData,
+    /// The van doors' ROM content (`chvandoor`).
+    pub van_door: VanDoorData,
+    /// The mermaid statue puzzle's ROM content (`chmermaidstatue`).
+    pub mermaid_puzzle: MermaidPuzzleData,
+    /// The lockers' doors' ROM content (`chlagoonlockerdoorhits`).
+    pub locker_doors: LockerDoorsData,
     /// The Cauldron Keep energy bars' ROM content.
     pub cauldron_energy_bars: EnergyBarsData,
     /// The Canary Mary cage's ROM content.
