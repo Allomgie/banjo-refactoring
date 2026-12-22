@@ -14,6 +14,7 @@ pub mod bounce;
 pub mod breakables;
 pub mod bubble_elevator;
 pub mod cannon;
+pub mod cauldron_energy_bars;
 pub mod cave_of_horrors_doors;
 pub mod climb_base;
 pub mod code_chamber_door;
@@ -61,6 +62,7 @@ pub mod wall_crusher;
 pub mod warp_pad;
 pub mod warp_silo;
 pub mod wasp_statue;
+pub mod world_entry_doors;
 
 use bt_game_core::actors::framework::{KindDataRef, KindEntry, OverlayRef, kind::ActorId};
 
@@ -86,6 +88,7 @@ use bounce::bounce_kinds;
 use breakables::{BreakablesWorld, breakables_kinds};
 use bubble_elevator::{BubbleElevatorBounds, bubble_elevator_kinds};
 use cannon::{CannonBounds, cannon_kinds};
+use cauldron_energy_bars::cauldron_energy_bars_kinds;
 use climb_base::{ClimbBaseServices, climb_base_kinds};
 use crash_mat::{CrashMatServices, crash_mat_kinds};
 use crates::{CratesServices, crates_kinds};
@@ -119,6 +122,7 @@ use tnt::{TntServices, tnt_kinds};
 use warp_pad::{WarpPadBounds, warp_pad_kinds};
 use warp_silo::{WarpSiloBounds, warp_silo_kinds};
 use wasp_statue::{WaspStatueWorld, wasp_statue_kinds};
+use world_entry_doors::{WorldEntryServices, world_entry_doors_kinds};
 
 /// What the interactables reach, all kinds together: the union of the kinds'
 /// bundles (T27). `bt_game`'s world satisfies it; an adapter implements the
@@ -162,6 +166,7 @@ pub trait InteractablesWorld:
     + ShockPadSwitchWorld
     + WallCrusherSwitchWorld
     + WallCrusherWorld
+    + WorldEntryServices
 {
 }
 
@@ -203,7 +208,8 @@ impl<
         + PerspexBoxWorld
         + ShockPadSwitchWorld
         + WallCrusherSwitchWorld
-        + WallCrusherWorld,
+        + WallCrusherWorld
+        + WorldEntryServices,
 > InteractablesWorld for W
 {
 }
@@ -260,5 +266,7 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(flight_pad_kinds::<W>());
     kinds.extend(link_grills_kinds::<W>());
     kinds.extend(wall_crusher_kinds::<W>());
+    kinds.extend(world_entry_doors_kinds::<W>());
+    kinds.extend(cauldron_energy_bars_kinds::<W>());
     kinds
 }

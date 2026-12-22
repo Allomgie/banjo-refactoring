@@ -53,6 +53,8 @@ impl Cheat {
     pub const HONEYKING: Self = Self(9);
     /// Infinite eggs and feathers (F165).
     pub const NESTKING: Self = Self(10);
+    /// Opens every world's entrance (cheat 11).
+    pub const OPEN_ALL_WORLDS: Self = Self(0xB);
 }
 
 /// Up-calls into `subsystems::cheats` (4b's F36 with the methods

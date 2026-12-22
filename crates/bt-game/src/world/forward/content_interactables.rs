@@ -3519,3 +3519,106 @@ mod wasp_statue_services {
         }
     }
 }
+
+mod world_entry_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_content::interactables::world_entry_doors::*;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::world::ManagerWorld;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::subsystems::cheats::Cheat;
+    use bt_game_core::subsystems::effects::exploder::kind::DustKind;
+    use bt_game_core::subsystems::effects::exploder::kind::ExploderOptions;
+    use bt_game_core::subsystems::progress::world_unlocks::WorldIndex;
+    use bt_render::gfx::display_list::DisplayList;
+    use bt_render::particles::manager::EmitterId;
+    impl bt_game_content::interactables::world_entry_doors::WorldEntryServices for crate::world::World {
+        fn entrance_may_open(&mut self, world: WorldIndex) -> bool {
+            not_ported!("_sujiggy_entrypoint_20", "content_interactables")
+        }
+        fn door_style(&mut self, world: WorldIndex) -> u8 {
+            not_ported!("_sujiggy_entrypoint_22", "content_interactables")
+        }
+        fn door_target(&mut self, world: WorldIndex) -> u16 {
+            not_ported!("_sujiggy_entrypoint_23", "content_interactables")
+        }
+        fn cheat_active(&mut self, cheat: Cheat) -> bool {
+            not_ported!("func 800D3E40", "content_interactables")
+        }
+        fn set_model(&mut self, actor: ActorIndex, model: u16, animation: u16) -> u16 {
+            not_ported!("func 80103140", "content_interactables")
+        }
+        fn run_particle_script(
+            &mut self,
+            emitter: EmitterId,
+            position: Option<&Vec3>,
+            point: Option<&Vec3>,
+            scale: f32,
+            script: ParticleScriptRef,
+        ) -> EmitterId {
+            not_ported!("func 800BABB8", "content_interactables")
+        }
+        fn create_from_script(
+            &mut self,
+            position: &Vec3,
+            point: Option<&Vec3>,
+            scale: f32,
+            count: i32,
+            script: ParticleScriptRef,
+        ) -> EmitterId {
+            not_ported!("func 800BBCB8", "content_interactables")
+        }
+        fn explode(
+            &mut self,
+            source: ActorIndex,
+            position: Option<&Vec3>,
+            options: ExploderOptions,
+        ) {
+            not_ported!("_chexploder_entrypoint_3", "content_interactables")
+        }
+        fn exploder_of_message(&mut self) -> ActorIndex {
+            not_ported!("func 80101080,func 80106790", "content_interactables")
+        }
+        fn set_exploder_impact_sound(&mut self, exploder: ActorIndex, sound: i32) {
+            not_ported!("_chexploder_entrypoint_13", "content_interactables")
+        }
+        fn set_exploder_dust(&mut self, exploder: ActorIndex, kind: DustKind, scale: f32) {
+            not_ported!("_chexploder_entrypoint_15", "content_interactables")
+        }
+        fn electric_zap(&mut self, actor: ActorIndex, position: &Vec3) {
+            not_ported!("_chelectricfence_entrypoint_1", "content_interactables")
+        }
+        fn marker_bounds(&mut self, marker: MarkerId) -> (f32, Vec3) {
+            not_ported!("func 800EC75C", "content_interactables")
+        }
+        fn main_node_camera_progress(&mut self) -> f32 {
+            not_ported!("_capod_entrypoint_18", "content_interactables")
+        }
+        fn scaled_model_radius(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80103EAC", "content_interactables")
+        }
+        fn model_asset(&mut self, id: u16) -> u32 {
+            not_ported!("func 800D674C", "content_interactables")
+        }
+        fn draw_model_at(
+            &mut self,
+            list: &mut DisplayList,
+            position: &Vec3,
+            rotation: &Vec3,
+            scale: f32,
+            extra: i32,
+            asset: u32,
+        ) {
+            not_ported!("func 800DE498", "content_interactables")
+        }
+        fn standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_interactables")
+        }
+        fn tint_active_scissor(&mut self, list: &mut DisplayList, alpha: i32, colour: [i32; 3]) {
+            not_ported!("func 800B99CC", "content_interactables")
+        }
+    }
+}

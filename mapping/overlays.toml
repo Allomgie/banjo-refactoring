@@ -6082,10 +6082,10 @@ summary = "The electric energy barriers that block the way to Cauldron Keep and 
 confidence = "high"
 evidence = "Flags FLAG_39A_PROGRESS_OPENED_WORLD_CK, FLAG_39B_PROGRESS_OPENED_WORLD_HAG_1_BATTLE; _sujiggy_entrypoint_20(8/9); cheat func_800D3E40(0xB) with _glcutDll_entrypoint_19(0x82/0x83); _chelectricfence_entrypoint_1 (shock); actor param 0x32 selects CK vs Hag 1."
 merge_with = ["overlays/ch/cauldronentrydoor.c"]
-rust_notes = "Same 'world gate' pattern as the bubble elevator (jiggy check + open-worlds cheat + cutscene check): factor into one WorldGate helper."
+rust_notes = "`bt_game_content::interactables::cauldron_energy_bars`: 4 of 4: `energy_bars_first_update`, `energy_bars_update`, `energy_bars_on_message` and the getter `energy_bars_info`. The narrow `WorldEntryServices` (door library bundle plus one method per callee outside the kit's bound) is the unit's services trait; the ROM content is `WorldEntryDoorsData` / `EnergyBarsData` in `Interactables`. Oracle specs cauldron_energy_bars.toml (adapter content_interactables_world_entry_doors)."
 asm_only = []
 open_questions = "Placement map not checked in code; assumed Cauldron Keep exterior (MAP_15D)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8132,10 +8132,10 @@ summary = "Grunty Industries world-entrance doors on Isle o' Hags (two mirrored 
 confidence = "medium"
 evidence = "_sujiggy_entrypoint_20(5) (world 5 openable: cutscene 0x7F unseen, enough worlds unlocked, flag 0x397 clear) -> sets FLAG_397_PROGRESS_OPENED_WORLD_GI; func_800D3E40(11) = cheat-active check (core2/1EAD6C0 cheats); _glcutDll_entrypoint_19(0x7F) world-open cutscene; door helpers _chdoormake_entrypoint_0/5/8 and _chdoor_entrypoint_1; message 7 sent to actor 0x48B via func_80101180; two ActorInfos (D_808002B0, D_808003A0). No map id is checked in the TU."
 merge_with = []
-rust_notes = "Door behaviour is data on top of a shared Door component (ch/doormake); this TU only supplies open angle, open flag and a sound override (func_80103140 0x971/0x972). Lock actor: tiny enum {Waiting, Opening(timer)}."
+rust_notes = "`bt_game_content::interactables::world_entry_doors::grunty_industries`: 7 of 7: the two doors (`gi_door_first_update`, `gi_door_on_message`, `gi_door_info`) and the lock (`gi_lock_first_update`, `gi_lock_update`, `gi_lock_on_message`, `gi_lock_info`). The narrow `WorldEntryServices` (door library bundle plus one method per callee outside the kit's bound) is the unit's services trait; the ROM content is `WorldEntryDoorsData` / `EnergyBarsData` in `Interactables`. Oracle specs gi_doors.toml, gi_doors_run.toml (adapter content_interactables_world_entry_doors)."
 asm_only = []
 open_questions = "World assignment is inferred from the world-opening logic (sujiggy world 5 / flag 0x397); the 'ch/factory' prefix would suggest GI itself. Whether the generic world-entrance doors of the other worlds share a module depends on how their TUs are classified."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -11362,10 +11362,10 @@ summary = "World-entrance gate of Jolly Roger's Lagoon on Isle o' Hags. On init 
 confidence = "high"
 evidence = "func_800DA544(0x395)=FLAG_395_PROGRESS_OPENED_WORLD_JRL after _sujiggy_entrypoint_20(3); cheat check func_800D3E40(0xB) (core2/1EAD6C0 cheat_codes) and cutscene check _glcutDll_entrypoint_19(0x7D); _chdoormake_entrypoint_0/5 and _chdoor_entrypoint_0 drive the door; sfx via func_800C3F48 (core2/1E9A960)."
 merge_with = ["overlays/ch/lava/entrydoor.c", "overlays/ch/mayaentrydoor.c", "overlays/ch/mine/entrygrille.c", "overlays/ch/doormake.c", "overlays/ch/door.c"]
-rust_notes = "One shared WorldEntryDoor kind with a per-world table {world index, opened flag, cutscene id, door style}; the five entrance TUs (JRL gate, HFP door, MT door, GGM grille, ...) become rows of that table. Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine."
+rust_notes = "`bt_game_content::interactables::world_entry_doors`: 3 of 3: `jrl_gate_first_update`, `creaking_gate_update` (shared with Witchyworld's gates) and the getter `jrl_gate_info`. The narrow `WorldEntryServices` (door library bundle plus one method per callee outside the kit's bound) is the unit's services trait; the ROM content is `WorldEntryDoorsData` / `EnergyBarsData` in `Interactables`. Oracle specs jrl_gate.toml, jrl_gate_run.toml (adapter content_interactables_world_entry_doors)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -11740,10 +11740,10 @@ summary = "World-entrance door of Hailfire Peaks on Isle o' Hags. It removes its
 confidence = "high"
 evidence = "FLAG_398_PROGRESS_OPENED_WORLD_HFP; _sujiggy_entrypoint_20(6); cheat 0xB + cutscene 0x80 check; _chexploder_entrypoint_3/13/15."
 merge_with = ["overlays/ch/lagoon/entrygate.c", "overlays/ch/mayaentrydoor.c", "overlays/ch/mine/entrygrille.c"]
-rust_notes = "Row of the WorldEntryDoor table, style 'explode'."
+rust_notes = "`bt_game_content::interactables::world_entry_doors::barrier`: 3 of 3 (Hailfire Peaks' barrier over the shared `barrier_first_update` / `barrier_on_message` and `BarrierParams`). The narrow `WorldEntryServices` (door library bundle plus one method per callee outside the kit's bound) is the unit's services trait; the ROM content is `WorldEntryDoorsData` / `EnergyBarsData` in `Interactables`. Oracle specs hfp_barrier.toml (adapter content_interactables_world_entry_doors)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -12219,10 +12219,10 @@ summary = "World-entrance door of Mayahem Temple on Isle o' Hags: sets FLAG_392_
 confidence = "high"
 evidence = "FLAG_392_PROGRESS_OPENED_WORLD_MT; _sujiggy_entrypoint_20(0); cheat 0xB, cutscenes 0x67/0x7A; _chdoormake_entrypoint_3/5/8."
 merge_with = ["overlays/ch/lagoon/entrygate.c", "overlays/ch/lava/entrydoor.c", "overlays/ch/mine/entrygrille.c"]
-rust_notes = "Row of the WorldEntryDoor table. Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine."
+rust_notes = "`bt_game_content::interactables::world_entry_doors`: 2 of 2: `mt_door_first_update` and the getter `mt_door_info`. The narrow `WorldEntryServices` (door library bundle plus one method per callee outside the kit's bound) is the unit's services trait; the ROM content is `WorldEntryDoorsData` / `EnergyBarsData` in `Interactables`. Oracle specs mt_door.toml (adapter content_interactables_world_entry_doors)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -12298,10 +12298,10 @@ summary = "World-entrance grille of Glitter Gulch Mine on Isle o' Hags: removed 
 confidence = "high"
 evidence = "FLAG_393_PROGRESS_OPENED_WORLD_GGM; _sujiggy_entrypoint_20(1); cheat 0xB + cutscene 0x7B; _chexploder_entrypoint_3/13/15. Same code shape as ch/lava/entrydoor.c."
 merge_with = ["overlays/ch/lava/entrydoor.c", "overlays/ch/lagoon/entrygate.c", "overlays/ch/mayaentrydoor.c"]
-rust_notes = "Row of the WorldEntryDoor table, style 'explode'."
+rust_notes = "`bt_game_content::interactables::world_entry_doors::barrier`: 3 of 3 (Glitter Gulch Mine's barrier over the shared `barrier_first_update` / `barrier_on_message` and `BarrierParams`). The narrow `WorldEntryServices` (door library bundle plus one method per callee outside the kit's bound) is the unit's services trait; the ROM content is `WorldEntryDoorsData` / `EnergyBarsData` in `Interactables`. Oracle specs ggm_barrier.toml (adapter content_interactables_world_entry_doors)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15164,10 +15164,10 @@ summary = "The rock 'teeth' barrier in front of the Terrydactyland entrance in I
 confidence = "high"
 evidence = "FLAG_396_PROGRESS_OPENED_WORLD_TDL set in init (if _sujiggy_entrypoint_20(4) says the world is open) and on destruction; func_800D3E40(0xB), _glcutDll_entrypoint_19(0x7E); message 7 -> chexploder; 0x90 -> chexploder debris, particles func_800BABB8, sound func_800C4AF0."
 merge_with = []
-rust_notes = "One WorldEntrance config (world = TDL, barrier explodes) next to the other world_entrances::* kinds."
+rust_notes = "`bt_game_content::interactables::world_entry_doors::barrier`: 3 of 3 (Terrydactyland's barrier over the shared `barrier_first_update` / `barrier_on_message` and `BarrierParams`). The narrow `WorldEntryServices` (door library bundle plus one method per callee outside the kit's bound) is the unit's services trait; the ROM content is `WorldEntryDoorsData` / `EnergyBarsData` in `Interactables`. Oracle specs tdl_barrier.toml (adapter content_interactables_world_entry_doors)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -16134,10 +16134,10 @@ summary = "The two gates of the Witchyworld entrance on Isle o' Hags: doormake-b
 confidence = "high"
 evidence = "FLAG_394_PROGRESS_OPENED_WORLD_WW set when _sujiggy_entrypoint_20(2) reports the world as paid; cheat check func_800D3E40(0xB) (1EAD6C0) with _glcutDll_entrypoint_19(0x7C); _chdoormake_entrypoint_0/5, _chdoor_entrypoint_0/1; sounds func_800C3F48(0x66509D6D/0x66509CA1) and func_80103140(0x96C/0x96D). Header ch/witchyentrygates.h."
 merge_with = ["overlays/ch/factory/entrydoors.c"]
-rust_notes = "Data-only DoorSpec per world entrance (flag, swing angle, sounds) -> table in world_entrances; factory/entrydoors.c is the same pattern for GI."
+rust_notes = "`bt_game_content::interactables::world_entry_doors::witchyworld`: 4 of 4: `ww_gate_first_update`, `ww_gate_on_message`, the creaking update `creaking_gate_update` (in the parent module, shared with Jolly Roger's gate) and the getter `ww_gate_info`. The narrow `WorldEntryServices` (door library bundle plus one method per callee outside the kit's bound) is the unit's services trait; the ROM content is `WorldEntryDoorsData` / `EnergyBarsData` in `Interactables`. Oracle specs ww_gates.toml, ww_gates_run.toml (adapter content_interactables_world_entry_doors)."
 asm_only = []
 open_questions = "merge_with factory/entrydoors.c assumes a shared world_entrances module with one leaf per world; the batch that mapped it used world_entrances::grunty_industries."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -16203,10 +16203,10 @@ summary = "The world-unlock cutscene actor: spawned with message 0x49 and a worl
 confidence = "medium"
 evidence = "_sujiggy_entrypoint_22/23 (su/jiggy: world index -> prop id / entrance actor kind), _gccubesearch_entrypoint_9(0x4DC/0x4DD) and _gspropctrl_entrypoint_8/11/12/13 for the start/end props, _capod_entrypoint_13/18 camera, func_800E15CC/func_800E13F0/func_800E1720 (1EBAA10, screen/rumble effect), func_80018820 rumble (core1), func_80101180(entrance,7,...), _glcutDll_entrypoint_17() at the end."
 merge_with = ["overlays/su/jiggy.c"]
-rust_notes = "Cutscene actor with 6 timed states -> enum + timer; world index 0..9 -> World enum. The entrance actor ids come from a su/jiggy table."
+rust_notes = "`bt_game_content::interactables::world_entry_doors::opening`: 8 of 8: the controller's six hooks and helpers (`emit_trail`, `find_flight_path`, `opening_enter_state`, `opening_update`, `opening_on_message`, `opening_on_remove`, `opening_draw`) and the getter `opening_info`. The narrow `WorldEntryServices` (door library bundle plus one method per callee outside the kit's bound) is the unit's services trait; the ROM content is `WorldEntryDoorsData` / `EnergyBarsData` in `Interactables`. Oracle specs world_opening.toml (adapter content_interactables_world_entry_doors)."
 asm_only = []
 open_questions = "Exact visual (giant jiggy vs. light beam) is inferred; 1EBAA10 functions (func_800E15CC/E13F0/E1720) were not checked in detail. su/jiggy.c was merged with the Jiggywiggy challenge by another batch, so this could instead live under the jiggywiggy_temple environment."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

@@ -18,6 +18,7 @@ use crate::interactables::beehive::walking::WalkingBeehiveData;
 use crate::interactables::bill_drill_boulder::BoulderData;
 use crate::interactables::bill_drill_plate::BillDrillPlateData;
 use crate::interactables::breakables::hfp_stone_building::StoneBuildingData;
+use crate::interactables::cauldron_energy_bars::EnergyBarsData;
 use crate::interactables::cave_of_horrors_doors::CaveOfHorrorsDoorsData;
 use crate::interactables::climb_base::ClimbBaseData;
 use crate::interactables::code_chamber_door::CodeChamberDoorData;
@@ -49,6 +50,7 @@ use crate::interactables::tnt::detonator::DetonatorData;
 use crate::interactables::tnt::targets::TntTargetsData;
 use crate::interactables::ufo_exterior_door::UfoExteriorDoorData;
 use crate::interactables::wall_crusher::WallCrusherData;
+use crate::interactables::world_entry_doors::WorldEntryDoorsData;
 
 /// Everything the overlays of the content keep outside actors.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -111,6 +113,11 @@ pub struct Interactables {
     /// The walking beehive's ROM content (`chbadbeehive`: `D_80800AEC_chbadbeehive` and the
     /// symbols of [`WalkingBeehiveData`]).
     pub walking_beehive: WalkingBeehiveData,
+    /// The entrances' ROM content (`ch/lava/entrydoor.c`, `ch/mine/entrygrille.c`,
+    /// `ch/terryteeth.c`, `ch/factory/entrydoors.c`, `ch/worlddoors.c`).
+    pub world_entry_doors: WorldEntryDoorsData,
+    /// The Cauldron Keep energy bars' ROM content.
+    pub cauldron_energy_bars: EnergyBarsData,
     /// The door library's tables (`interactables::door`).
     pub door: crate::interactables::door::DoorData,
     /// The bubble elevator's ROM content.

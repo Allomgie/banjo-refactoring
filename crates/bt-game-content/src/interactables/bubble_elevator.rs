@@ -73,7 +73,6 @@ const CANARY_MARY_IN_CCL: GameFlag = GameFlag(0x504);
 /// The world whose opening the bubble waits for, the cheat that opens it and the cutscene that
 /// stops the cheat.
 const WORLD: WorldIndex = WorldIndex(7);
-const OPEN_WORLDS_CHEAT: Cheat = Cheat(0xB);
 const CHEAT_STOPPING_CUTSCENE: i32 = 0x81;
 
 /// The states of the bubble.
@@ -372,7 +371,7 @@ pub fn first_update<W: BubbleElevatorBounds>(world: &mut W, actor: ActorIndex) {
     if world.entrance_may_open(WORLD) {
         world.set_flag(WORLD_OPEN);
     }
-    let mut cheat_opens = world.cheat_active(OPEN_WORLDS_CHEAT);
+    let mut cheat_opens = world.cheat_active(Cheat::OPEN_ALL_WORLDS);
     if cheat_opens {
         cheat_opens = !world.cutscene_runs(CHEAT_STOPPING_CUTSCENE);
     }

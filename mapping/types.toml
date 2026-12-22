@@ -38262,3 +38262,115 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The local block of the shock pad switches (overlays/ch/castleshockpadswit.c, witchy/shockpadswitch.c): the pad's position and yaw (words 0 to 3) and the switch library's part (words 4 to 7)."
+
+# 5a-1 world_entry_doors and cauldron_energy_bars (overlays/ch/lagoon/entrygate.c, mayaentrydoor.c, witchy/entrygates.c, factory/entrydoors.c, lava/entrydoor.c, mine/entrygrille.c, terryteeth.c, worlddoors.c, cauldronenergybars.c)
+
+[[type]]
+name = "WorldEntryDoorsData"
+module = "bt_game::interactables::world_entry_doors"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the world entrances: the three barriers' bursts (Hailfire Peaks D_80800150_chlavaentrydoor with D_80800190_chlavaentrydoor, Glitter Gulch Mine D_80800140_chmineentrygrille with D_80800180_chmineentrygrille, Terrydactyland D_80800150_chterryteeth with D_80800190_chterryteeth), the lock's burst (D_808002F8_chfactoryentrydoors with D_80800390_chfactoryentrydoors) and the opening sequence's tables."
+
+[[type]]
+name = "BurstScripts"
+module = "bt_game::interactables::world_entry_doors"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What a barrier or the lock makes when it breaks: a particle script (the debris) and a sound script (the crash), both ROM content."
+
+[[type]]
+name = "GateParams"
+module = "bt_game::interactables::world_entry_doors"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What an entrance's first update asks for: its world, the progress flag that says it is open and the cutscene of the world's opening."
+
+[[type]]
+name = "GateCreak"
+module = "bt_game::interactables::world_entry_doors"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of the creaking gates (Jolly Roger's and Witchyworld's): the seconds the creak waits, in word 7 (+0x34)."
+
+[[type]]
+name = "GiEntryLock"
+module = "bt_game::interactables::world_entry_doors::grunty_industries"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of Grunty Industries' lock: the seconds the doors are told to open in (the message's argument as a float), in word 7 (+0x34)."
+
+[[type]]
+name = "Barrier"
+module = "bt_game::interactables::world_entry_doors::barrier"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Which of the three blown-up barriers (Hailfire Peaks, Glitter Gulch Mine, Terrydactyland) a descriptor is; the index of its burst in the content's table."
+
+[[type]]
+name = "BarrierParams"
+module = "bt_game::interactables::world_entry_doors::barrier"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What a barrier asks for: which barrier it is, its gate (world, flag, cutscene) and whether the message that blows it up (rather than the exploder's report) sets its flag."
+
+[[type]]
+name = "OpeningData"
+module = "bt_game::interactables::world_entry_doors::opening"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the opening sequence's controller (overlays/ch/worlddoors.c): the jiggy's trail script D_80800990_chworlddoors, the hum D_808009D8_chworlddoors, the loop sound D_808009E8_chworlddoors and the flash colour D_808009F8_chworlddoors (three words)."
+
+[[type]]
+name = "WorldOpening"
+module = "bt_game::interactables::world_entry_doors::opening"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of the opening sequence's controller: the flight's start (words 0 to 2), the shake word (word 3: the handle plus one, or the handle), the flight's end (words 4 to 6) and the hum's source (the first byte of word 7)."
+
+[[type]]
+name = "EnergyBarsData"
+module = "bt_game::interactables::cauldron_energy_bars"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the Cauldron Keep energy bars (overlays/ch/cauldronenergybars.c): the loop sound D_808002C0_chcauldronenergybars."
+
+[[type]]
+name = "EnergyBars"
+module = "bt_game::interactables::cauldron_energy_bars"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of the energy bars: the seconds until they shock again (word 4, +0x28) and the seconds their fade takes (word 7, +0x34)."
