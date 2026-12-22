@@ -2,6 +2,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5c-6 (2026-12-22):** aligned to main `29b3c97` (the zoombox's and the session's names in §5; `MinigameWorld` is main's trait, extended by U1). Record: `claude-workspace/wave5/coord/plancheck/PC_5c-6.md`.
+
 The group's progress note, cut and open questions are in `minigame.md`.
 
 ## 1. Summary
@@ -133,9 +135,13 @@ the board stores it [O6]. The partner's word is the game select's own
 state (R-other needs its type, which lies in `bt_game`): hence
 `info_panel`.
 
-**Bundle:** `BoardWorld: ActorWorld + ContentWorld + MinigameWorld +
-GameSelectWorld + DialogWorld + SessionWorld + CutsceneWorld +
-EngineWorld + FrameworkWorld`. The tournament is the core's
+**Bundle → narrow trait (erratum above; plan check 5c-6):**
+`BoardServices: ActorWorld + ContentWorld + MinigameWorld +
+GameSelectWorld`, bundle `BoardWorld`, one method per callee below
+whose bound lies outside these (the list it replaces: `ActorWorld +
+ContentWorld + MinigameWorld + GameSelectWorld + DialogWorld +
+SessionWorld + CutsceneWorld + EngineWorld + FrameworkWorld`;
+`MinigameWorld` is main's trait, extended by U1). The tournament is the core's
 (`subsystems::minigame`, U1) and is reached through its service trait
 (5-0 §3.5): the board calls eight of the tournament's functions, and
 `MinigameWorld` has a method for each (declared in U1's trait, compiled):
@@ -147,17 +153,16 @@ it is), `add_tournament_points` (`func_800AA220`),
 `tournament_in_last_round` (`func_800AA240`). `sort_scores` of U3 touches
 no world and is called directly.
 
-**Demand (R-up):** `DialogWorld`/`Zoombox` (4d L3): entry points 12, 16,
-17, 18, 34 (provisional `entry_12` …; Q-5c6-9) and 27 (`set_tint`); in
-4d's plan: `new_zoombox`, `free_zoombox`, `update_zoombox`,
-`draw_zoombox`, `Zoombox::byte_170`, `set_option_01`, `set_option_02`,
-`set_string`, `place`. `SessionWorld`: `joined_player_count`
-(`_gcstatusDll_entrypoint_10`), `first_replay_entry(group)`
-(`_gcfrontend_entrypoint_5`). `CutsceneWorld` (or the module that owns
-`func_800C9F48`): a message to a marker after a delay (the board's
-message 0x22 arrives through it; the owner confirms the function's
-meaning). `EngineWorld`: the pad's hold frames (`func_80016B30`, ported),
-the frame counter.
+**Main's names (plan check 5c-6, 2026-12-22, main `29b3c97`).** The
+zoombox is on main whole (`bt_game_core::subsystems::dialog::zoombox`;
+Q-5c6-9's provisional names give way to main's, old → new):
+
+- entry 5 `new_zoombox(world, y, portrait, voice_mode, right_side, listener) -> Box<Zoombox>`, 0 `free_zoombox(world, Option<Box<Zoombox>>)`, 2 `draw_zoombox`, 4 `update_zoombox` (`W: ZoomboxWorld + ZoomboxListenerWorld`; the board's box has no listener), 34 `entry_34` → `dismiss_zoombox(world, &mut Zoombox) -> bool`.
+- The record's methods: 3 `byte_170` → `Zoombox::status() -> ZoomboxStatus` (the byte at +0x170 is main's field `status`), 8 `set_string(Option<TextRef>) -> bool`, 9 `set_option_01` → `request_slide_in`, 11 `set_option_02` → `request_open`, 12 `entry_12` → `request_close`, 16 `entry_16` → `withdraw_slide_out`, 17 → `withdraw_open`, 18 → `withdraw_close`, 26 `place(x, scale, open_extent, medium_font)`, 27 `set_tint` → `set_color(rgb: [i16; 3])`.
+- `_gcstatusDll_entrypoint_10` → `session::SessionWorld::joined_player_count(&mut self) -> i32`; `_gcfrontend_entrypoint_5` → `SessionWorld::first_replay_entry(&mut self, group: i32) -> ReplayEntry`.
+- `func_800C9F48` → `subsystems::cutscene::send_message_later(world, …)` (`W: EngineWorld + FrameworkWorld + MarkerQuery`); it sends `cutscene.rs`'s private message 0x22 (`DELAYED_MESSAGE`), which is the board's 0x22: U5 makes it the public catalogue constant `Message::DELAYED_MESSAGE` (`actors::framework::messages`) and `cutscene.rs` uses it (Q-PC6-5, D-W5-84).
+- `func_80016B30` → `bt_input::controller`'s `hold_frames(&self, pad: usize, button: Button) -> i32`; the frame counter → `bt_core::time`.
+- Not on main: the game select (`ch/gameselect.c`'s other 194 functions, `bt_game::session::game_select`, wave 6): `GameSelectWorld` stays the up-call trait of this module, implemented by `bt_game` with `not_ported!` until wave 6 (missing item, PC_5c-6 §5).
 
 ## 6. The cut
 
@@ -199,7 +204,7 @@ then F-T7 to F-T12.
 | `RankData.zoom`, `.slot`, +0x20, `.unk24`, +0x26 | `panels`, `lines`, `caption`, `leaders`, `fanfare_played` |
 | `unk6C_0`, `unk64_19`, `unk64_20` | `panel_count`, `awards_given`, `points_shown` (private views over `kind_value`, `kind_latch_2`, `kind_latch`; Q-5c6-7) |
 | `RankEntry.id`, `.score`, `.rank` | the line's numbers: player, score, award (`LineKey`) |
-| messages 0x22, 0x23 | `Message` constants `OPEN_PANEL` (sent to the board with a panel's index) and `BOARD_DONE` (to the game select; its owner's name holds if it has one) |
+| messages 0x22, 0x23 | 0x22: the catalogue's `Message::DELAYED_MESSAGE` (sent to the board through `cutscene::send_message_later` with a panel's index; was `OPEN_PANEL`); 0x23: the module constant `tournament::messages::BOARD_DONE` (to the game select) (Q-PC6-5, D-W5-84) |
 | states 1 to 6 | `OPENING`, `ROUND_SCORES`, `CLOSING`, `REOPENING`, `POINTS`, `LEAVING` |
 | the functions | §5 |
 
@@ -257,7 +262,10 @@ tournament's **points**, an **award** (the points a place earns).
 
 Q-5c6-6 (the board and the game select), Q-5c6-7 (the actor's own
 bits), Q-5c6-9 (the zoombox's provisional names), Q-5c6-11 (the two
-messages) of `minigame.md`.
+messages) of `minigame.md`. The plan check's Q-PC6-5 (0x22, 0x23; in
+`minigame.md` §11): **Answered (provisional, D-W5-84, 2026-12-22):**
+0x22 is the public catalogue constant `Message::DELAYED_MESSAGE`, used
+by U5; 0x23 is a module constant of `tournament`.
 
 ## 12. Checks
 

@@ -4,6 +4,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5c-6 (2026-12-22):** aligned to main `29b3c97`; the controllers call `rank`, `set_up`, `add_card`, `show_popup`, `update` and `draw` directly over this unit's narrow `ScoreboardServices` (no `MinigameWorld` methods); main's items in §5. Record: `claude-workspace/wave5/coord/plancheck/PC_5c-6.md`.
+
 The group's progress note, cut and open questions are in `minigame.md`.
 
 ## 1. Summary
@@ -19,14 +21,14 @@ The shape: `Scoreboard` is a plain struct inside the controller's state
 (Q-5c6-1), 0x51C bytes as the original, with one `ScoreCard` struct per
 card and one `PlayerCards` per player. Five entry points touch only the
 board and are methods; the five that need the world are free functions
-over `W: ScoreboardBounds` with the board as `&mut Scoreboard`, reached
-through `MinigameWorld`. The two sorts become one function over pairs.
+over `W: ScoreboardServices` with the board as `&mut Scoreboard`, called
+directly by the controllers (plan check 5c-6). The two sorts become one function over pairs.
 
 ## 2. Contract (ids C…)
 
 | Id | Original (callers) | Reads / writes | Calls, in order | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|---|
-| C1 | `sumultiscore_entrypoint_0`, `_1` (C3; the board of U5) | the two arrays in place | – | none | – | none | 0 to 4 elements | two arrays zipped into pairs and back | a stable sort either way: equal keys keep their order |
+| C1 | `sumultiscore_entrypoint_0`, `sumultiscore_entrypoint_1` (C3; the board of U5) | the two arrays in place | – | none | – | none | 0 to 4 elements | two arrays zipped into pairs and back | a stable sort either way: equal keys keep their order |
 | C2 | `func_80800140_sumultiscore` (C3) | three arrays | – | none | – | none | 2 to 4 sorted scores | – | – |
 | C3 | `sumultiscore_entrypoint_2` (the two kickballs, the dodgems) | r the scores; w ranks and ties by player | C1; `func_800AA200(0 or 1)`; C2; `func_800D3948`; yes: `_gcstatusDll_entrypoint_11`, then `func_800AA20C(i, scores[i])` for each player | none | ascending is tested for 0 | none | count 2 to 4 (Q-5c6-8); scores any | the two out arrays from `Ranking::places`, the return from `winner` (`None` is 0, else the player plus one) | entries of the out arrays from `count` on stay as they were |
 | C4 | `sumultiscore_entrypoint_3` (4 controllers) | w player count, anchors, card count, then C5's | `_gcstatusDll_entrypoint_11`; per player ascending: `func_800A940C(i)`, `func_800A8A04(pane, …)`; then C5 (popup, anchor 5, layer 0) | none | twelve halfword stores of sums | each sum is stored as its low 16 bits (`as u16`); the sums are 32-bit (`wrapping_add`) | 1 to 4 players; any pane rectangle | four out-parameters of the pane's stub | – |
@@ -39,7 +41,7 @@ through `MinigameWorld`. The two sorts become one function over pairs.
 | C11 | `func_80800D64_sumultiscore` (kind 3) | w picture, score | `func_800F53D0`, `_badeathmatch_entrypoint_6`, `func_800F53D0`, `_badeathmatch_entrypoint_9` | none | the selection indexes the egg pictures without a test | 16 bits | selection 0 to 7 | – | – |
 | C12 | `func_80800DD0_sumultiscore` (kind 4) | r/w hold, layer, alpha | hold not 0: `func_800D8FF8`, the step; then `func_800F1418` for the alpha | none | – | the alpha falls by 0x20 as a byte | alpha's band around 0x20 and 0xDF | – | – |
 | C13 | `func_80800D54_sumultiscore`, `func_80800E84_sumultiscore` (kinds 2 and 5) | – | – | none | – | – | – | – | empty |
-| C14 | `sumultiscore_entrypoint_7`, `_8`, `_9`, `_10`, `_11` | r/w one card found through `card_of_kind` | – | none | player and kind index without a test; `_9` stores the low 16 bits; `_9` also sets `hold` to 1.0 when the kind is 4; `_10` writes the result card's byte | `_7` adds in 32 bits, then stores 16 | player 0 to 3, kind 0 to 8 | – | – |
+| C14 | `sumultiscore_entrypoint_7`, `sumultiscore_entrypoint_8`, `sumultiscore_entrypoint_9`, `sumultiscore_entrypoint_10`, `sumultiscore_entrypoint_11` | r/w one card found through `card_of_kind` | – | none | player and kind index without a test; `_9` stores the low 16 bits; `_9` also sets `hold` to 1.0 when the kind is 4; `_10` writes the result card's byte | `_7` adds in 32 bits, then stores 16 | player 0 to 3, kind 0 to 8 | – | – |
 | C15 | `sumultiscore_entrypoint_12` (4 controllers; layers 1 and 2) | r every card | per player, per card of the layer: C16; then the font's reset, font 3, white, begin; per player, per card of the layer: C17; the font's end | C17's | the layer is compared with the card's byte as an integer | – | layer 0 to 2 | – | – |
 | C16 | `func_80801160_sumultiscore` | r card, anchors | `_fxdialog_entrypoint_1(x, y)`, `_2(scale)`, `_4(gfx, picture, frame, 0.0, 0.0, alpha, 0)` | none | the anchor indexes without a test | the sums are 32-bit | anchor 0 to 5 | – | – |
 | C17 | `func_808011E0_sumultiscore` | r card, anchors | for kind 5: `func_8001210C(8)` only when highlighted; `func_800B8C98(0)`, `func_800B8C8C(alpha)`, `func_800B80D0`, the label's string; then for every kind `func_800B8C98(3)`, `func_800B8C8C`, `func_800B80D0`, the score's string | the alpha times a constant is converted; cannot stop (a byte) | – | the label's alpha is halved by a shift when not highlighted or in the blink's off phase | – | the two strings as pointees | – |
@@ -104,7 +106,7 @@ pub struct ScoreboardData { pub egg_pictures: [i32; 8] }                // T-B10
 |---|---|---|---|---|---|
 | F-B1 | `sumultiscore_entrypoint_0`, `_1` | `sort_scores(entries: &mut [Scored], order: ScoreOrder)` | merged: the two differ in the comparison's direction | C1 | fixed |
 | F-B2 | `func_80800140_sumultiscore` | `places_of_sorted(sorted: &[i32]) -> [Place; MAX_PLAYERS]` (private) | ported [O6] | C2 | fixed |
-| F-B3 | `sumultiscore_entrypoint_2` | `rank<W: ScoreboardBounds>(world, scores: &[i32; MAX_PLAYERS], count: usize, ascending: bool) -> Ranking` | ported [O6: the two out arrays and the return in one value] | C3 | fixed |
+| F-B3 | `sumultiscore_entrypoint_2` | `rank<W: ScoreboardServices>(world, scores: &[i32; MAX_PLAYERS], count: usize, ascending: bool) -> Ranking` | ported [O6: the two out arrays and the return in one value] | C3 | fixed |
 | F-B4 | `sumultiscore_entrypoint_3` | `set_up<W>(world, board: &mut Scoreboard)` | ported | C4 | fixed |
 | F-B5 | `sumultiscore_entrypoint_4` | `add_card<W>(world, board, kind: CardKind, anchor: u8, layer: u8)` | ported | C5 | fixed |
 | F-B6 | `func_80801340_sumultiscore` | `use_character_picture<W>(world, card: &mut ScoreCard, player: i32)` (private) | ported | C6 | fixed |
@@ -137,27 +139,33 @@ kind outside the board. `set_score` also starts the timed picture's hold
 F-B23 panics as the other methods for a player or kind outside the
 board (P1-05: the board's owner writes its fields).
 
-`MinigameWorld`'s methods (U1): `rank_scores`, `scoreboard_set_up`,
-`scoreboard_add_card`, `scoreboard_show_popup`, `scoreboard_update`,
-`scoreboard_draw`, each with the function's parameters. A controller
-calls `Scoreboard`'s five methods and `sort_scores` directly (they touch
-no world).
+**How a controller calls them (plan check 5c-6).** Directly, as
+`scoreboard::rank(world, &scores, count, ascending)`, `set_up`, `add_card`,
+`show_popup`, `update`, `draw`: the controller's services trait takes
+`ScoreboardServices` as a supertrait (as the sub game, U2 §5); R-local:
+the controller copies `Scoreboard` out of its block and stores it back.
+There are no `MinigameWorld` methods `rank_scores` or `scoreboard_*`.
+A controller calls `Scoreboard`'s methods and `sort_scores` directly
+(they touch no world).
 
-**Bundle:** `ScoreboardBounds: MinigameState + SessionWorld + CameraWorld
-+ GfxWorld + PlayerWorld + VitalsWorld + UiWorld + SpriteWorld +
-EngineWorld`.
+**Bundle → narrow trait:** `ScoreboardServices: MinigameState` (the egg
+pictures are `Minigames::data.scoreboard`; `rank` calls U1's
+`set_tournament_ascending` and `set_tournament_score` directly), one
+method per callee below whose bound lies outside it. The list it
+replaces: `MinigameState + SessionWorld + CameraWorld + GfxWorld +
+PlayerWorld + VitalsWorld + UiWorld + SpriteWorld + EngineWorld`.
 
-**Demand (R-up):** `SessionWorld`: `multiplayer_active`, `player_count`
-(4b names `_gcstatusDll_entrypoint_11`), `character_of(player)`
-(`_gcstatusDll_entrypoint_13`); `CameraWorld::pane_of_player`
-(`func_800A940C`; 4d lists the original for L1); `GfxWorld::pane_rect`
-(`func_800A8A04`, ported in `bt_render`); `PlayerWorld`: the selected egg
-and an egg's count of a player (`_badeathmatch_entrypoint_6`, `_9`, with
-`func_800F53D0`: 4c's `Players::get`; R-outside asks for a method by
-slot), the health of a slot (`func_800F5578`, 4c: `VitalsWorld`);
-`UiWorld`: the three `_fxdialog` methods (4d names them);
-`SpriteWorld`: the bitmap font's seven functions (ported in `bt_render`;
-4a's R-lower names the trait).
+**Main's names (plan check 5c-6, 2026-12-22, main `29b3c97`).** Every
+callee is on main (paths below `bt_game_core` unless a crate is named):
+
+- `func_800D3948` `multiplayer_active` → `session::SessionWorld::in_multiplayer`; `_gcstatusDll_entrypoint_11` → `SessionWorld::player_count(&mut self) -> i32`; `_gcstatusDll_entrypoint_13` → `SessionWorld::character_of(&mut self, player: i32) -> i32`.
+- `func_800A940C` `CameraWorld::pane_of_player` → `subsystems::camera::views::ViewSlots::pane(&self, slot: usize) -> i32`.
+- `func_800A8A04` `GfxWorld::pane_rect` → `bt_render::gfx::split_screen`'s `pane_rect(&self, pool: &ViewportPool, pane: usize) -> ScreenRect` (the four out-parameters are the rectangle's fields).
+- `_badeathmatch_entrypoint_6` → `actors::player::abilities::deathmatch_ammo`'s `shown_egg(&self) -> EggKind`; `_badeathmatch_entrypoint_9` → `deathmatch_count(world, …)` (`W: DeathmatchBounds`); `func_800F53D0` → `actors::player::party::roster`'s `Players::get(slot) -> Option<&Player<W>>`.
+- `func_800F5578` → `actors::player::vitals::health(world, player: PlayerSlot) -> i32`.
+- `_fxdialog_entrypoint_1`, `_2`, `_4` → `subsystems::ui::screen_draw`: `DialogPictures::set_origin(x, y)`, `DialogPictures::set_scale(scale)`, `draw_dialog_sprite(world, …)` (`W: DialogPictureBounds`).
+- `func_800D8FF8` → `bt_core::time`'s `delta(&self) -> f32`; `func_8001210C` → `bt_core::time`'s `masked(&self, mask: i32) -> i32`; `func_800F1418` → `bt_core::math::scalar::min_i32`.
+- The bitmap font (`func_800B8C98`, `func_800B8C8C`, `func_800B80D0` and the rest of C15/C17) → `bt_render::sprite::bitmap_font`: `set_font`, `set_alpha`, `set_color_command(&self, list: &mut DisplayList)`, and the reset, begin, end and print of the same module.
 
 ## 6. The cut
 
@@ -256,7 +264,10 @@ its **anchor** (one of six places of a pane), the **popup**, a draw
 ## 11. Open questions
 
 Q-5c6-1 (the board's home), Q-5c6-8 (the narrowed domains), Q-5c6-9
-(`HEALTH`, `TIMED_PICTURE`) of `minigame.md`.
+(`HEALTH`, `TIMED_PICTURE`) of `minigame.md`. The plan check's Q-PC6-7
+(the direct API; in `minigame.md` §11): **Answered (provisional,
+D-W5-83, 2026-12-22):** confirmed as applied: the controllers call §5's
+functions directly over `ScoreboardServices`.
 
 ## 12. Checks
 

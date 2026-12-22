@@ -6,6 +6,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5c-6 (2026-12-22):** aligned to main `29b3c97` (the callees' and the messages' main names in §5 and §6; `drop::release` and `podium::buzz` are public, PC_5c-6 §8). Record: `claude-workspace/wave5/coord/plancheck/PC_5c-6.md`.
+
 The group's progress note, cut and open questions are in `minigame.md`;
 the shared types and vocabulary in `tower_of_tragedy.md` (U6); the
 contestants' rows and the host's functions in U7 and U8.
@@ -201,26 +203,31 @@ handlers, spawn, message. Exit door: update, `func_80101870`'s draw,
 on remove, spawn, message. Remote display: update, draw, on remove,
 first update, spawn, message.
 
-**Demand (R-up):** `LightingWorld` (5-0): the seven light functions,
-ported in `bt_render` (`allocate`, `reset_to_defaults`, `set_position`,
-`set_radii`, `set_color`, `set_flags`, `set_lit`); 4a group 1: the eye
-blinks' entry points 1 to 4 (`_chblink_`: group 1 has entry point 0 as
-`EyeBlink::restart`; the others are its unit's), the expression's entry
-points 7, 8, 10, 12, `kit::find`'s entry point 11, the shadow's entry
-point 1, the loop sound's two, the playing row's animation id (as U8);
-`PlayerWorld`: `push_control_mask`, `pop_control_mask` (`func_800F4CEC`,
-`func_800F4CC0`; 4c: `ControlMaskStack`), `send_interrupt`, `place`,
-`set_rotation`, `is_present`; `SessionWorld`: `multiplayer_active`,
-`replay_active`, `player_count`; `CameraWorld`: `node_kind`
-(`func_800A5854`), `start_fixed_camera`, `start_node_camera` (4d: the
-first two arguments are words there; the display passes its marker and
-0), the shake's starter and ender; `PhysicsWorld` for `func_8010C908`
-(the owner names it); `TimerWorld` for `func_800CEA38`; `MusicWorld::
-stop_track` (`func_800FC74C`); `ViewWorld`, `GfxWorld` for the draw's
-eight functions (ported in `bt_render::camera` and `::gfx::frame`);
-`ModelRenderWorld` for `func_800DE498`, `func_800DF500`, `func_800DF744`
-(ported); the rumble (`func_800187B4`, ported); `ProgressWorld::
-widescreen_enabled` (4d).
+**Bound (erratum above; plan check 5c-6):** the six kinds share U7's
+`HostServices` (one family for the module, K3), with one method per
+callee below whose bound lies outside `ActorWorld`.
+
+**Main's names (plan check 5c-6, 2026-12-22, main `29b3c97`).** Every
+callee is on main (paths below `bt_game_core` unless a crate is named):
+
+- The lights: `bt_render::lighting::light_list`'s `allocate(defaults) -> LightId`, `reset_to_defaults`, `set_position`, `set_radii(&[f32; 2])`, `set_color(&[u32; 3])`, `set_flags`, `set_lit` (as planned).
+- The eye blinks (`_chblink_entrypoint_1` to `_4`) → `actors::framework::eye_blink`: `EyeBlink::new(rng, eye_set)`, `update(rng, tables, time)`, `free(self)`, `apply_eye_blink(world, blink, tables)` (the blink is owned by the contestant, no handle: `Blinks` holds `EyeBlink` values).
+- The expression (`_suexpression_entrypoint_7`, `_8`, `_10`, `_12`) → `actors::framework::expression`: `acquire_expression(tables, slot, model)`, `release_expression(slot)`, `update_expression(world, actor, target)`, `set_look_limits(yaw_limit, pitch_limit)`.
+- `_subaddiefind_entrypoint_11` → `actors::framework::kit::find::actor_by_instance(framework, id, instance) -> Option<ActorIndex>`.
+- `_chbadshad_entrypoint_1` (the plan's "shadow's entry point 1") → `actors::framework::shadow::place_shadow(world, owner, position, scale)`.
+- The loop sound (`_subaddieaudioloop_entrypoint_2`, `_4`) → `kit::audio::{stop_loop_sound, update_loop_sound}`; `_subaddieaudioquick_entrypoint_3`, `_4` → `kit::audio::{play_one_shot_at, play_one_shot_at_any}`; `_subaddieskeleton_entrypoint_0`, `_2` → `kit::skeleton::{bone_position, drawn_point}`.
+- `func_800F4CEC`, `func_800F4CC0` → `actors::player::state_machine::control_mask`'s `ControlMaskStack::{push(mask), pop()}`; `func_800F7B9C` → `state_machine::send_interrupt`; `place`, `set_rotation`, `is_present` as U2 names them (`actors::player::lifecycle::place`, `Player::set_rotation`, `api::queries::is_present`).
+- `SessionWorld`: `in_multiplayer`, `in_replay_mode`, `player_count` (erratum above).
+- The camera: `func_800A5854` `node_kind` → `subsystems::camera::nodes`' `kind_of(node) -> u8`; `start_fixed_camera`, `start_node_camera` → `subsystems::camera::pod`'s free functions (`W: PodWorld`, the camera first); the shake: `func_800E15CC` → `subsystems::camera::shakes::start_shake` and `func_800E1720` → `Shakes::stop(shake: ShakeRef)`.
+- `func_8010C908` → `subsystems::physics::push_out::push_players_out_of_actor_scaled` (`W: PhysicsEnv`).
+- `func_800CEA38` → `subsystems::timers::set_timer_sounds_when_gated(world, slot, on: u8)`.
+- `func_800FC74C` → `MusicWorld::stop_track(track)` (`actors::framework::world`).
+- The model's draw: `func_800DE498` → `bt_render::model::draw::draw`; `func_800DF500`, `func_800DF744` → `bt_render::model::settings`' `set_extra_scale(x, y, z)`, `set_part_selector(index, value)`; the draw's eight functions in `bt_render::camera` and `::gfx::frame` as planned.
+- `func_800187B4` → `bt_input::controller`'s `request` (the rumble).
+- `_glglobalsettings_entrypoint_3` → `subsystems::progress::global_settings::widescreen_enabled(world) -> bool` (`W: ProgressWorld`); `ProgressWorld::widescreen_enabled` also exists.
+- `_chlightfader_entrypoint_1` → `subsystems::effects::lights::fader::fade_out_light`.
+- The messages: 0x3D `DEFERRED_SETUP` → main's `Message::AFTER_LOOP` (the deferred send's message); 0x99 `ANIMATION_TABLE` → main's `Message::ANIMATION_TABLE`, its reply `ReplyRef::AnimationTable(AnimationTableRef)`; 1, 2 → `Message::POSSESSED`, `Message::RELEASED` (on main); 0x97 `ATTACH_POINT` is **not on main** (D-W5-70: the first unit that needs it adds it; PC_5c-6 M4); 7 `OPEN` (the exit door's) is `interactables::door`'s module constant on main, not a catalogue constant: the exit door's own module constant, as the door's; 0x1F `PRE_DRAW`, 0x29/0x2A `RESOURCES_ACQUIRED`/`RESOURCES_RELEASED`, 0x95 `ACTIVATED` as the catalogue names them.
+- Game flag 0x440 `QUIZ_EXIT_OPEN`: not on main, new as planned.
 
 ## 6. The cut
 
@@ -234,14 +241,14 @@ message; arms of more than a call are helpers:
 
 | Message | Arm |
 |---|---|
-| 0x3D (the framework's deferred message of the first update) | `spawn_stage`: the drop unless one exists (placed below the contestant, its landing point the contestant's place), then either "out": the drop lies landed and the contestant is removed, or the podium |
-| 0x99 | the animation table as the reply |
+| `AFTER_LOOP` (0x3D, the framework's deferred message of the first update) | `spawn_stage`: the drop unless one exists (placed below the contestant, its landing point the contestant's place), then either "out": the drop lies landed and the contestant is removed, or the podium |
+| `ANIMATION_TABLE` (0x99) | the animation table as the reply (`ReplyRef::AnimationTable`) |
 | `ACTIVATED` | `set_up` |
 | `QUIZ_LISTEN`, `QUIZ_BUZZED`, `QUIZ_RIGHT`, `QUIZ_WRONG`, `QUIZ_SECOND_CHANCE`, `QUIZ_VERDICT`, `QUIZ_DROP_LANDED`, `QUIZ_RESUME`, `QUIZ_RELEASE_PLAYER`, `QUIZ_CHEER`, `QUIZ_REST` | one `enter` each, on the condition of §7 |
-| 1, 2 (the second player takes a baddy over and lets it go: ARCHITECTURE §4.18) | the quiz's `set_player` |
-| 0x97 | a point above the head as the reply vector |
+| `POSSESSED`, `RELEASED` (1, 2; the second player takes a baddy over and lets it go: ARCHITECTURE §4.18) | the quiz's `set_player` |
+| `ATTACH_POINT` (0x97) | a point above the head as the reply vector |
 | pre-draw (0x1F) | `pre_draw`: the model's parts by contestant (rows of pairs, literals of the code: a `const` table of the file), the blinks, the squash |
-| talk starts, talk ends (0x29, 0x2A) | `start_talking`: the expression's animation by contestant (a `const` table); five contestants talk, the others answer 0 |
+| `RESOURCES_ACQUIRED`, `RESOURCES_RELEASED` (0x29, 0x2A; the plan's "talk starts, talk ends") | `start_talking`: the expression's animation by contestant (a `const` table); five contestants talk, the others answer 0 |
 
 **Repeated blocks:**
 
@@ -303,7 +310,7 @@ animation, the shadow, the state's events.
 | light: +0x34 | `light` |
 | remote display: `actorData[3]`, `[7]`, +0x50, +0x54, `unk79_4`, `D_80800664` | `distance`, `spin`, the zoom's timer (`target_pitch`), the zoom's progress (`target_yaw`), `Zoom`, `picture_rotation.z` |
 | the states | the constants of §4 |
-| messages | U8's `Message` constants; 0x3D, 0x97, 0x99, 1, 2, 7 under their owners' names (Q-5c6-11): provisionally `DEFERRED_SETUP`, `HEAD_OFFSET`, `ANIMATION_TABLE`, `TAKEN_OVER`, `LET_GO`, `OPEN` |
+| messages | U8's `Message` constants; 0x3D, 0x97, 0x99, 1, 2, 7 under their owners' names (Q-5c6-11). Plan check 5c-6, main's names: `Message::AFTER_LOOP` (0x3D, was `DEFERRED_SETUP`), `Message::ATTACH_POINT` (0x97, not yet on main, D-W5-70), `Message::ANIMATION_TABLE` (0x99), `Message::POSSESSED` (1), `Message::RELEASED` (2), `OPEN` (7, a module constant as `interactables::door`'s) |
 | game flag 0x440 | `QUIZ_EXIT_OPEN` |
 | tracks 0x1D, 0x1E; the model 0x9A1 | constants of the file: `SPIN_OUT_JINGLE`, `SPIN_IN_JINGLE`, `CURTAIN_MODEL` (P: named after its use, the model drawn while the picture spins) |
 | the functions | §5 |

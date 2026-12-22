@@ -4,6 +4,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5c-6 (2026-12-22):** aligned to main `29b3c97`: U6 renames main's 0x6B6 to `GameFlag::QUIZ_RUNNING` and moves 0x441 to `GameFlag::QUIZ_WON` (D-W5-84), `suquiz_entrypoint_27` is the body of main's up-call `MinigameWorld::resume_quiz`, the callees' main items are in §5. Record: `claude-workspace/wave5/coord/plancheck/PC_5c-6.md`.
+
 The group's progress note, cut and open questions are in `minigame.md`.
 This is the first of four plans of the Tower of Tragedy: the quiz's
 state (this one, U6), the host's parts (U7, `tower_of_tragedy_host.md`),
@@ -44,11 +46,11 @@ allocated (a read or write through NULL): the port panics (`expect`).
 | C6 | `suquiz_entrypoint_4` (20 calls of the kinds) | – | `func_800DA564(0x442, 3)` | none | counter 2, 3, 4 → 1, 2, 3; others 0 | none | counter 0 to 7 | – | – |
 | C7 | `suquiz_entrypoint_2` (the host) | w flag, the block | with a block: `func_800DA524(0x6B6)`, `heap_free` | none | – | – | – | the free | – |
 | C8 | `suquiz_entrypoint_3` (the host) | – | `func_800DA298(0x441)`; no: `func_800DA298(0x6E3)`; yes: `func_800DA524(0x6E3)`, `func_800DA524(0x6EB)`; no: `func_800DA564(0x442, 3)` | none | counter 4 → 6; 5 to 7 → 0 | none | – | – | – |
-| C9 | `suquiz_entrypoint_5`, `_6`, `_7`, `_15`, `_16`; `_10` (C15), `_11` (C16) | r buzzed; phase; scripted right; clock; players | the flag; C16: the flag, then C15 with the flag again | none | without the flag: no, -1, 6, 0, yes, 0, no; `_6` and `_15` answer the signed byte, `_7` the unsigned byte, `_10` the signed byte of the contestant | none | contestant 0 to 6 | – | `_15`'s parameter is not read |
+| C9 | `suquiz_entrypoint_5`, `suquiz_entrypoint_6`, `suquiz_entrypoint_7`, `suquiz_entrypoint_15`, `suquiz_entrypoint_16`; `suquiz_entrypoint_10` (C15), `suquiz_entrypoint_11` (C16) | r buzzed; phase; scripted right; clock; players | the flag; C16: the flag, then C15 with the flag again | none | without the flag: no, -1, 6, 0, yes, 0, no; `_6` and `_15` answer the signed byte, `_7` the unsigned byte, `_10` the signed byte of the contestant | none | contestant 0 to 6 | – | `_15`'s parameter is not read |
 | C10 | `suquiz_entrypoint_8` (the host, the display) | r the phase times | C6's | none | – | none | phase 0 to 5 | the table by symbol | – |
-| C11 | `suquiz_entrypoint_9` (the kinds), `_17` | – | for 1 `func_800DA298(0x582)`, for 0 `func_800DA298(0x583)`; `_17`: `func_800DA298(0x6E3)` | none | other contestants: no, without a call | none | 0 to 6 | – | – |
+| C11 | `suquiz_entrypoint_9` (the kinds), `suquiz_entrypoint_17` | – | for 1 `func_800DA298(0x582)`, for 0 `func_800DA298(0x583)`; `_17`: `func_800DA298(0x6E3)` | none | other contestants: no, without a call | none | 0 to 6 | – | – |
 | C12 | `suquiz_entrypoint_12` (the host) [D: declared without a result; the caller tests it] | r the rounds' table | C6's, `func_800DC298(chance)` | none | – | none | – | – | – |
-| C13 | `suquiz_entrypoint_13`, `_14` (the display), `_22` (the host), `_26` (the display) | r/w the camera's two vectors; r scene node | – | none | – | none | – | – | – |
+| C13 | `suquiz_entrypoint_13`, `suquiz_entrypoint_14` (the display), `suquiz_entrypoint_22` (the host), `suquiz_entrypoint_26` (the display) | r/w the camera's two vectors; r scene node | – | none | – | none | – | – | – |
 | C14 | `suquiz_entrypoint_18` (the host) | – | 0: `func_800DA524(0x441)`, `func_800DA7A8(0x442, 0, 3)`; 1 to 3: the same with the step, then `_gcfrontend_entrypoint_9` (three entries); 4: `func_800DA544(0x441)`, the counter 4, `_gcfrontend_entrypoint_9` | none | other steps: nothing | none | 0 to 5 | – | – |
 | C19 | `suquiz_entrypoint_19` (the host) | w scripted, buzzed, barred, delay, scripted right, elapsed, phase | first the phase's resets; then for the phases 0, 1, 2, 4: `func_800D3948`; per contestant of the mode ascending, unless barred: C11 (a flag for 0 and 1), C16 (the flag, C15's flag), C1 (the counter for 0 and 1), C2, `func_800DC0C0`; at the first whose draw is at most its chance: C6's, `func_800DC178(earliest, limit less a constant)` (C6's again between the two operands), C2, `func_800DC0C0`, and the loop ends | none | the phase is stored as its low byte; phases 3 and 5 only store | none | phase 0 to 5 | the random stream's state | – |
 | C20 | `suquiz_entrypoint_20` (the host) | – | 1: `func_800DA544(0x582)`; 0: `func_800DA544(0x583)` | none | others: nothing | – | 0 to 6 | – | – |
@@ -69,7 +71,7 @@ of 3.0e9.
 | Symbol | Class | Becomes |
 |---|---|---|
 | `D_80127614` (a pointer in core2's bss; the block of 0x38 bytes on the heap) | game state | `TowerOfTragedy::quiz: Option<Box<Quiz>>` (D-20) |
-| game flags 0x6B6, 0x441, 0x442 (three bits), 0x582, 0x583, 0x6E3, 0x6EB | state of `subsystems::progress` | `GameFlag` constants (5-0 T8): `QUIZ_RUNNING`, `QUIZ_WON`, `QUIZ_PROGRESS`, `SECOND_SISTER_OUT`, `FIRST_SISTER_OUT`, `QUESTION_SCENE_PENDING`, `QUESTION_SCENE_ENDED` (the names of `gameflags.h` hold where it has them) |
+| game flags 0x6B6, 0x441, 0x442 (three bits), 0x582, 0x583, 0x6E3, 0x6EB | state of `subsystems::progress` | `GameFlag` constants (5-0 T8). `QUIZ_RUNNING` (0x6B6), `QUIZ_WON` (0x441), `QUIZ_PROGRESS` (0x442), `SECOND_SISTER_OUT`, `FIRST_SISTER_OUT`, `QUESTION_SCENE_PENDING`, `QUESTION_SCENE_ENDED` (the names of `gameflags.h` hold where it has them). **Plan check 5c-6 (Q-PC6-1, -2, D-W5-84):** 0x6B6 is on main as `GameFlag::HEALTH_DISPLAY_SUPPRESSED`: U6 renames it to `QUIZ_RUNNING` and replaces the three private constants (`ui.rs` `HEALTH_DISPLAY_SUPPRESSED`, `PAUSE_BY_ANY_PAD`; `auto_spawn.rs` `QUIZ_FLAG`) by it; 0x441 is on main as `world::transit::map_exits::CAULDRON_KEEP_REDIRECT`: U6 moves it to `GameFlag::QUIZ_WON` and `map_exits` uses it; 0x6E3 has only a private name on main (`ui.rs` `PAUSE_BY_ANY_PAD_WITHDRAWN`), the others are new |
 | `D_80800F70_suquiz` with `D_80800F74_suquiz` (read as pairs with a stride of eight bytes) | initialised data | `QuizData::rounds: [RoundRow; 4]` |
 | `D_80800F90_suquiz` / `D_80800F94_suquiz` | initialised data | `QuizData::phase_times` |
 | `D_80801050_suquiz` / `D_80801054_suquiz` | initialised data | `QuizData::chances` |
@@ -177,7 +179,7 @@ first.
 | F-Q28 | `suquiz_entrypoint_24` | `start_question_scene(world, scene_map: MapId, node: u32)` | ported | C24 | fixed |
 | F-Q29 | `suquiz_entrypoint_25` | `end_question_scene(world)` | ported | C25 | fixed |
 | F-Q30 | `suquiz_entrypoint_26` | `scene_node(world: &W) -> i16` | ported | C13 | fixed |
-| F-Q31 | `suquiz_entrypoint_27` | `spawn_remote_display(world)` | ported | C27 | fixed |
+| F-Q31 | `suquiz_entrypoint_27` | `spawn_remote_display(world)` (plan check 5c-6: the body of main's up-call `MinigameWorld::resume_quiz`, which `actors::framework::auto_spawn::resume_quiz` calls; main's name stays, Q-PC6-3, D-W5-84) | ported | C27 | fixed |
 | F-Q32 | `suquiz_entrypoint_28` | `speak(world, voice: Voice, contestant: Contestant)` | ported; the unread third parameter is not ported | C28 | fixed |
 | F-Q33 | – | `Quiz::scripted`, `buzzed`, `barred` -> `Option<Contestant>`; `Contestant::all(multiplayer: bool)` (the range of a mode, ascending) | views | – | fixed |
 
@@ -185,24 +187,30 @@ first.
 answers `QuizPhase::NOT_RUNNING` without the flag; `player_of` answers 0
 without the flag and the pad or -1 with it; `clock_expired` answers
 `true` without the flag. `spawn_remote_display` is called by the core
-(`su/autobaddies`, 4a group 2): an up-call of the core into the content,
-which `bt_game` wires (4d §5.2's rule for the core's twenty calls into
-wave 5).
+(`su/autobaddies`, 4a group 2: main's `auto_spawn::resume_quiz` calls
+`MinigameWorld::resume_quiz`, which exists on main): an up-call of the
+core into the content, which `bt_game` wires (its forwarding stub's
+`not_ported!` for `_suquiz_entrypoint_27` becomes the call of this
+function).
 
-**Bundle:** `QuizWorld: ActorWorld + ContentWorld + ProgressWorld +
-SessionWorld + CutsceneWorld + UiWorld + EngineWorld + SoundWorld +
-FrameworkWorld`.
+**Bundle → narrow trait (erratum above; plan check 5c-6):**
+`QuizServices: ActorWorld + ContentWorld`, bundle `QuizWorld`, one
+method per callee below whose bound lies outside `ActorWorld`; the
+Tower of Tragedy's kinds (U7 to U9) take it as a supertrait of their own
+services traits. The list it replaces: `ActorWorld + ContentWorld +
+ProgressWorld + SessionWorld + CutsceneWorld + UiWorld + EngineWorld +
+SoundWorld + FrameworkWorld`.
 
-**Demand (R-up):** `ProgressWorld::progress_counter(first, bits)`,
-`set_progress_counter` (`func_800DA564`, `func_800DA7A8`: 5a-1 lists
-both), `clear_progress_flag` (4b); `SessionWorld`: `multiplayer_active`,
-`player_count`, `time_limit` (`_gcstatusDll_entrypoint_17`),
-`unlock_replay_entry` (`_gcfrontend_entrypoint_9`, 5a-1's name);
-`UiWorld::show_counter` (4b); `EngineWorld`: the unclamped frame delta
-(`func_800D9004`, ported), the pad's six hold counters (`func_80015E80`,
-ported), the random numbers (`rng_mut`); `SoundWorld::play_packed`;
-`CutsceneWorld::in_cutscene`, `start_cutscene`, `end_cutscene`;
-`spawn_at_point` through `FrameworkWorld`.
+**Main's names (plan check 5c-6, 2026-12-22, main `29b3c97`).** Every
+callee is on main (paths below `bt_game_core` unless a crate is named):
+
+- `func_800DA298`, `func_800DA544`, `func_800DA524`, `func_800DA564`, `func_800DA7A8` → `ProgressWorld::{progress_flag, set_progress_flag, clear_progress_flag, progress_counter(first, bits), set_progress_counter(first, value, bits)}` (the methods over `subsystems::progress`'s `get`, `set`, `clear`, `counter`, `set_counter`).
+- `func_800D3948` `multiplayer_active` → `session::SessionWorld::in_multiplayer`; `_gcstatusDll_entrypoint_11` → `player_count`; `_gcstatusDll_entrypoint_17` → `time_limit`; `_gcfrontend_entrypoint_9` `unlock_replay_entry` → `SessionWorld::unlock_frontend_entry(entry: i32)`.
+- `func_800D2498` → `subsystems::ui::show_counter(world, item: HudItem, value: u32, extra: u32)`; `HudItem(0x117)` has no constant on main (this unit adds `QUIZ_ROUND_CLOCK`, §8).
+- `func_800D9004` → `bt_core::time`'s `unclamped_delta()`; `func_80015E80` → `bt_input::controller`'s `face_and_c_hold_frames(pad) -> [i32; 6]`; `func_800DC0C0`, `func_800DC128`, `func_800DC178`, `func_800DC298` → `bt_core::math::rng`'s `next_unit`, `next_int_in(lo, hi)`, `next_float_in(lo, hi)`, `chance(chance) -> bool`.
+- `func_800C3F48` → `bt_audio::sfx`'s `play_packed(packed)`.
+- `func_800DB9B0` → `subsystems::cutscene::in_cutscene(world) -> bool`; `_glcutDll_entrypoint_6`, `_17` → `subsystems::cutscene::director::{start_cutscene(world, cutscene_map: MapId, cutscene: i32), end_cutscene(world)}`.
+- `func_80108474` → `actors::framework::spawn::spawn_at_point` (`W: ActorWorld`).
 
 ## 6. The cut
 
@@ -211,6 +219,13 @@ the enums, `Quiz`, the data structs, `TowerOfTragedy`, `QuizWorld`, the
 family's list of kinds for the registry (K7; the minigames' first group
 declares `MinigamesWorld`). `tower_of_tragedy/quiz.rs`: the 33
 functions, in the original's order.
+
+Local hunks outside the module (D-W5-84): `subsystems/progress.rs`
+(`HEALTH_DISPLAY_SUPPRESSED` → `QUIZ_RUNNING`, the new `QUIZ_WON`),
+`subsystems/ui.rs` and `actors/framework/auto_spawn.rs` (their private
+0x6B6 constants replaced by `GameFlag::QUIZ_RUNNING`),
+`world/transit/map_exits.rs` (`CAULDRON_KEEP_REDIRECT` replaced by
+`GameFlag::QUIZ_WON`).
 
 - `begin_phase` (70 lines of C) is cut into the phase's resets (a
   `match` on the phase) and a private `draw_scripted_buzzer(world, phase)
@@ -310,7 +325,12 @@ lets buzz), a **round**, a **phase**, the **second chance**, a question's
 ## 11. Open questions
 
 Q-5c6-8 (contestant 0 to 6), Q-5c6-9 (the sisters' names) of
-`minigame.md`. No other.
+`minigame.md`. The plan check's Q-PC6-1 (0x6B6), Q-PC6-2 (0x441) and
+Q-PC6-3 (`resume_quiz`), also in `minigame.md` §11:
+**Answered (provisional, D-W5-84, 2026-12-22):** U6 renames 0x6B6 to
+`GameFlag::QUIZ_RUNNING` and replaces the three private constants; U6
+moves 0x441 to `GameFlag::QUIZ_WON`, `map_exits` uses it; main's
+`MinigameWorld::resume_quiz` stays, its body is `spawn_remote_display`.
 
 ## 12. Checks
 

@@ -6,6 +6,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5c-6 (2026-12-22):** the nine plans are aligned to main at `29b3c97` (record `claude-workspace/wave5/coord/plancheck/PC_5c-6.md`; §4 there lists each change old → new). For the group as a whole: (1) **the sub game and the scoreboard are libraries the users call directly** (the users' state holds `SubGame` and `Scoreboard`; Klungo, Weldar's head and the cable car plan direct calls, D-W5-29, -66, -74): their free functions are bounded by the narrow `SubGameServices` and `ScoreboardServices` (U2, U3), which a user's own services trait takes as a supertrait; `MinigameWorld` keeps no `sub_game_*`, `scoreboard_*` or `rank_scores` method. (2) **`MinigameWorld` exists on main** (`actors::framework::world::MinigameWorld`, the core's up-calls `resume_quiz`, `jiggy_challenge_hook`, `pot_o_gold_lamp_touched`): U1 moves it to `subsystems::minigame` and re-exports it from `framework::world` (as `CollectiblesWorld`), and adds its methods there; `mole_training_option_event` is main's `OptionMenuServices` method (4d L4), not this trait's. (3) The bundles of wave-4 traits are read as narrow services traits (`MinigameServices`, `RoundServices`, `SubGameServices`, `ScoreboardServices`, and one per kind family of U4 to U9). (4) The callees' main items are listed in each plan's "Main's names (plan check 5c-6)" paragraph. The check's questions Q-PC6-1 to Q-PC6-9 are in §11, answered provisionally (D-W5-83 to D-W5-86).
+
 > **PROGRESS NOTE of group 5c-6 (keep current; a resumed run starts here)**
 >
 > - **State (2026-11-16):** all nine plans are written; the declarations of
@@ -30,6 +32,16 @@
 >   with its `Answered` line in §11; the views of Q-5c6-7 name their
 >   accessors (`tournament.md`, `tower_of_tragedy_parts.md`,
 >   `tower_of_tragedy_show.md`); Q-5c6-12 resolved to (a). Open: none.
+> - **Plan check 5c-6 (2026-12-22, against main `29b3c97`):** tool fixes
+>   (full original names in the contract tables; the headings of U7 and
+>   U8 name the module path), alignment to main (the note above; each
+>   plan's "Main's names (plan check 5c-6)"), missing items and the
+>   check's questions Q-PC6-1 to Q-PC6-9 (answered provisionally,
+>   D-W5-83 to -86, in §11 here) in
+>   `claude-workspace/wave5/coord/plancheck/PC_5c-6.md` (§5, §6); the
+>   library API the other groups call is that record's §8. The porting
+>   order below holds; U2 (the sub game) is the one 5a-4's cable car, 5b-5's
+>   Klungo and 5b-7's Weldar head wait for.
 > - **Cut into units** (222 functions, 6,099 lines by `groups.py`; one plan
 >   per unit in this directory):
 >
@@ -86,14 +98,17 @@ and the module's state, state trait and service trait.
 The shape: one state struct `Minigames` behind `MinigameState` (4b's
 pattern); the records' and the tournament's functions are free functions
 over `W: MinigameBounds` or methods of `Tournament` where they touch only
-it; `MinigameWorld` is the service trait the content calls, one method per
-function it calls in this module and its two leaves. The sub game's and
-the scoreboard's blocks are plain structs the controllers own (U2, U3).
+it; `MinigameWorld` is the service trait the content calls for the
+module's global state (records, tournament, the popup). The sub game's
+and the scoreboard's blocks are plain structs the controllers own (U2,
+U3), and their functions are called directly (plan check 5c-6).
 
 **What the group's units share** (declared once, used by the others):
 
-- U1: `Minigames`, `MinigameState`, `MinigameWorld` (every core method
-  the content calls, U2's and U3's included), `RecordId`, `RecordOrder`,
+- U1: `Minigames`, `MinigameState`, `MinigameWorld` (main's trait, moved
+  here and extended: the core methods the content calls for the global
+  state; not U2's and U3's, plan check 5c-6), `MinigameServices`,
+  `RoundServices`, `RecordId`, `RecordOrder`,
   `RecordResult`, `Tournament`, `RoundRules`, `RoundOutcome`, `RoundLine`.
 - U2: `SubGame`, `SubGameStep`, `SubGameOptions`. U3: `Scoreboard`,
   `ScoreCard`, `CardKind`, `Ranking`, `Scored`, `ScoreOrder` (U5 sorts
@@ -128,7 +143,7 @@ the scoreboard's blocks are plain structs the controllers own (U2, U3).
 | C9 | `func_800A9FA0` (C14, C15) | – | C8 for 0x40 upward until the n-th yes | none | answers 0x4E when fewer are selected | none | n from -1 to 14 | – | – |
 | C10 | `func_800AA054` (the game select) | – | C7 with 1 | none | – | – | as C7 | – | – |
 | C11 | `func_800AA074` (the game select, `gc/frontend.c`) | – | C7 with 0, for 0x40 to 0x4D ascending | none | – | – | – | – | – |
-| C12 | `func_800AA00C`, `AA0B8`, `AA0C4`, `AA16C`, `AA180`, `AA194`, `AA200`, `AA20C`, `AA220` | r/w `D_80127780` | – | none | `AA200` and `AA20C` store their argument's low bits; `AA0B8` and `AA194` answer the byte as it is; the player indexes without a test | `AA220` adds in 16 bits (`wrapping_add` on `i16`) | player 0 to 3 (Q-5c6-8); values any | the block's bytes one to one | – |
+| C12 | `func_800AA00C`, `func_800AA0B8`, `func_800AA0C4`, `func_800AA16C`, `func_800AA180`, `func_800AA194`, `func_800AA200`, `func_800AA20C`, `func_800AA220` | r/w `D_80127780` | – | none | `AA200` and `AA20C` store their argument's low bits; `AA0B8` and `AA194` answer the byte as it is; the player indexes without a test | `AA220` adds in 16 bits (`wrapping_add` on `i16`) | player 0 to 3 (Q-5c6-8); values any | the block's bytes one to one | – |
 | C13 | `func_800AA0D0` (the board, the game select, C16) | – | C8 for 0x40 to 0x4D ascending, all fourteen | none | – | none | – | – | – |
 | C14 | `func_800AA120` (the game select) | r round | C9 with the round plus one | none | – | the sum is 32-bit | – | – | – |
 | C15 | `func_800AA148` (the board, C17) | r round | C9 with the round | none | – | – | – | – | – |
@@ -188,8 +203,9 @@ pub trait MinigameWorld { /* §5 */ }                                           
   original's -1 (the two "entry of the round" functions pass it on to the
   search as a number, so it is no `Option`).
 - An entry of the tournament is a `ReplayEntry` (the session's number of a
-  replay entry, 0x40 to 0x4D here): the type is `session::replay`'s (not in
-  a plan yet; the stand-in is `ReplayEntry(pub i32)`, demand on `bt_game`).
+  replay entry, 0x40 to 0x4D here): **main's
+  `bt_game_core::session::ReplayEntry(pub i32)`** (plan check 5c-6; the
+  plan's stand-in is not declared).
   `FIRST_TOURNAMENT_ENTRY` and `END_TOURNAMENT_ENTRY` are this module's.
 - `RoundLine`'s variants are this plan's (5-0's stand-in guessed three of
   them otherwise; the type's name and users are 5-0's).
@@ -209,7 +225,7 @@ pub trait MinigameWorld { /* §5 */ }                                           
 | F-M5 | `func_800D2140` | `records::SAVE_SIZE: usize` (a constant with the alias) | ported | C5 | fixed |
 | F-M6 | `func_800D2148` | `records::load(records: &mut Records, saved: &[u8])` | ported | C5 | fixed |
 | F-M7 | `func_800D2188` | `records::save(records: &Records) -> [u8; SAVE_SIZE]` | ported [O6] | C5 | fixed |
-| F-M8 | `func_800D21B0` | `records::replay_table(minigames: &mut Minigames) -> &mut Records` | ported [O6: the two out-parameters are the table and its constant size] | C6 | fixed |
+| F-M8 | `func_800D21B0` | `records::replay_table(minigames: &mut Minigames) -> &mut Records`, with `Records::bytes_mut(&mut self) -> &mut [u8]` for the save's provider (Q-PC6-9, D-W5-84) | ported [O6: the two out-parameters are the table and its constant size] | C6 | fixed |
 | F-M9 | `func_800A9F60` | `tournament::set_selected<W>(world, entry: ReplayEntry, selected: bool)` | ported | C7 | fixed |
 | F-M10 | `func_800A9F80`, `func_800AA274` | `tournament::is_selected<W>(world, entry) -> bool` | merged (the second is a call of the first) | C8 | fixed |
 | F-M11 | `func_800A9FA0` | `tournament::nth_selected<W>(world, n: i32) -> ReplayEntry` | ported | C9 | fixed |
@@ -241,7 +257,11 @@ pub trait MinigameWorld { /* §5 */ }                                           
 28 originals: 27 ported, 1 merged (F-M10). F-M30 to F-M35 (P1-05) add
 the shell's shared helpers whose originals are the users' (their rows
 and contracts stay in the 5c-9 and 5c-10 plans that read them; the
-functions live here, with every alias). One-line contracts:
+functions live here, with every alias). **Mapping (Q-PC6-8, D-W5-86):**
+U1 retargets the nine originals of F-M31 to F-M35 in the mapping to
+`subsystems::minigame`, so `check_mapping` accepts their aliases here
+and the tool stops counting them for 5c-9 and 5c-10 (a mapping edit,
+for the author). One-line contracts:
 `records::submit` stores the value when the record is 0 or the value is
 better by the order, sets the flag "a record in the replay" then, and says
 which of the three it was; it panics on an order that is neither constant
@@ -251,11 +271,24 @@ methods panic on a player outside 0 to 3. `finish_round`: the jingle is
 the winner's when the jiggy is earned or a record is set; `line` is
 `Replay` only when neither holds and the replay runs.
 
-**The service trait** (the content's and the session's door; no
-`doc(alias)`, each method one stub):
+**The service trait** (the content's door into the module's global state;
+no `doc(alias)`, each method one stub). **Plan check 5c-6:** main already
+has `MinigameWorld: Sized` in `actors::framework::world` (the core's
+up-calls of 4a/4b: `resume_quiz` = `_suquiz_entrypoint_27`,
+`jiggy_challenge_hook`, `pot_o_gold_lamp_touched`; `bt_game` forwards it).
+U1 moves the trait to `subsystems/minigame.rs` with those three methods
+unchanged and re-exports it from `framework::world`
+(`pub use crate::subsystems::minigame::MinigameWorld;`, as
+`CollectiblesWorld`), then adds the methods below; it runs
+`gen_world_forwarding.py` and its `--check` (rule 18). The sub game's and
+the scoreboard's functions are **not** methods here: they act on the
+caller's own block and are called directly (U2, U3 §5);
+`mole_training_option_event` is main's `OptionMenuServices` method
+(`subsystems::ui::option_menu`, 4d L4) and is not declared again.
 
 ```rust
-pub trait MinigameWorld {
+pub trait MinigameWorld: Sized {
+    // main's three (unchanged): resume_quiz, jiggy_challenge_hook, pot_o_gold_lamp_touched
     fn submit_record(&mut self, order: RecordOrder, record: RecordId, value: i32) -> RecordResult; // func_800D2054
     fn record(&mut self, record: RecordId) -> i16;                                                 // func_800D211C
     fn set_tournament_score(&mut self, player: i32, score: i32);                                   // func_800AA20C
@@ -263,29 +296,40 @@ pub trait MinigameWorld {
     //   _points, _round_score, _ascending, _in_last_round, add_tournament_points
     fn set_tournament_ascending(&mut self, value: u32);                                            // func_800AA200 (F-M30, P1-05)
     fn show_score(&mut self, points: i32, viewer: i32, position: &Vec3, options: i32);             // _chscorepoints_entrypoint_2 (U4)
-    fn mole_training_option_event(&mut self, at: OptionMenuAt, context: Option<MarkerId>, index: i32, event: OptionEvent);
-        // _chmole_training_entrypoint_0 as 4d L4's handler (P2-166, Q-4dL4-7); 5c-1 implements it
-    // the sub game (U2): sub_game_start, _show_intro, _close, _frame_players, _run_shot,
-    //   _run_shot_per_player, _run_group_shot, _players_ready, _place_player, _hide_timer
-    // the scoreboard (U3): rank_scores, scoreboard_set_up, _add_card, _show_popup, _update, _draw
 }
 ```
 
-The full list with signatures is in `minigame.rs` of the scratch crate and
-in U2's and U3's §5. The session's calls (the game select, the save, the
-snapshot) reach the records' and the tournament's other functions
-directly: `bt_game` lies above the core.
+The full list with signatures is in `minigame.rs` of the scratch crate.
+The session's calls (the game select, the save, the snapshot) reach the
+records' and the tournament's other functions directly: `bt_game` lies
+above the core. **The save's callers on main (plan check 5c-6):**
+`subsystems::progress::save_data::SaveProviders` (`minigames_save_len`,
+`minigames_save_read(&[u8])`, `minigames_save_write(&mut [u8])`,
+`minigames_global_bytes() -> &mut [u8]`) and
+`bt_game::session::game_init`'s `reset_records`: F-M2, F-M5 to F-M8 are
+what `bt_game` forwards these to; `Records` keeps a byte view
+`Records::bytes_mut(&mut self) -> &mut [u8]` (its 16-bit words in the
+save's order), which `minigames_global_bytes` answers (Q-PC6-9, D-W5-84).
 
-**Bundles:** `MinigameBounds: MinigameState + SessionWorld + ProgressWorld`;
-`RoundBounds: MinigameBounds + CollectiblesWorld + MusicWorld`.
+**Bundles** (read as narrow services traits, erratum above):
+`MinigameServices: MinigameState` (the module's own callees, the form of
+main's `collectibles::CollectibleServices`) for `MinigameBounds`
+(`SessionWorld` + `ProgressWorld` methods it reaches), and
+`RoundServices: MinigameServices` for `RoundBounds` (adds
+`CollectiblesWorld::is_spawned`, `MusicWorld::start_track_if_free` and
+the theme's phase).
 
-**Demand (R-up), none in an earlier plan as a method:**
-`SessionWorld::replay_active` (`func_800D395C`; 4a group 2 and 5-0 use it
-unnamed), `SessionWorld::start_replay_entry(entry, mode)`
+**Demand (R-up).** On main since the plan (plan check 5c-6):
+`SessionWorld::in_replay_mode` (`func_800D395C`),
+`SessionWorld::start_replay_entry(entry: ReplayEntry, mode: i32)`
 (`_gcfrontend_entrypoint_7`), `ProgressWorld::store_progress_flag(flag,
-on)` (`func_800DA3B8`; 5a-1 lists the same demand under this name),
-`MusicWorld` for `func_800FDC28` and `func_800FC6B0`
-(`start_track_if_free` in 5a-1's list), the type `ReplayEntry`.
+value: i32)` (`func_800DA3B8`), `progress_flag`, `set_progress_flag`
+(`func_800DA298`, `func_800DA544`), `MusicWorld::start_track_if_free`
+(`func_800FC6B0`), `CollectiblesWorld::is_spawned(CollectibleRef)`
+(`func_800D0A9C`), the type `session::ReplayEntry`. Not a method on main:
+`func_800FDC28` is `bt_audio::music::theme`'s `set_theme_phase`; it is a
+method of `RoundServices` (`set_theme_phase(phase: i32)`, its doc naming
+the item).
 
 ## 6. The cut
 
@@ -328,7 +372,7 @@ on)` (`func_800DA3B8`; 5a-1 lists the same demand under this name),
 | `D_80127780`, `Struct_80127780`: `round`, `unk_2`, `unk_3`, `score`, `round_score` | `Tournament`: `round`, `ascending`, `started`, `points`, `round_scores` |
 | "mode" of `func_800D2054` | the record's **order** |
 | "minigame" 0x40 to 0x4D | an **entry** of the tournament (a replay entry) |
-| flag 0xD54 | `GameFlag` constant `REPLAY_RECORD_SET` (5-0 T8; the name from `gameflags.h` if it has one) |
+| flag 0xD54 | main's `GameFlag::GLOBAL_FLAGS_CHANGED` (`FLAG5_D54_IF_GLOBALFLAGS_CHANGED`; plan check 5c-6: was the new name `REPLAY_RECORD_SET`) |
 | the functions | §5 |
 
 Vocabulary (5-0 N19, N20): a **record**, the **tournament**, a **round**,
@@ -505,6 +549,55 @@ for both).
   `strings.rs`) has no command walker (checked 2026-12-13), so (a): the
   private helper `questions::text_command` (`tower_of_tragedy_host.md`
   F-H54).
+
+The plan check's questions (PC_5c-6 §6, 2026-12-22), each answered
+provisionally by the coordinator; the plans follow the answers:
+
+- **Q-PC6-1 (U6). Flag 0x6B6's name.** Main names it
+  `GameFlag::HEALTH_DISPLAY_SUPPRESSED` (one reader's meaning) and has
+  three private constants for it (`ui.rs` two, `auto_spawn.rs`
+  `QUIZ_FLAG`); the quiz is its only setter. Recommended: U6 renames it.
+  **Answered (provisional, D-W5-84, 2026-12-22):** U6 renames 0x6B6 to `GameFlag::QUIZ_RUNNING` (the only setter's
+  meaning) and replaces the three private constants by it (local hunks
+  in `progress.rs`, `ui.rs`, `auto_spawn.rs`).
+- **Q-PC6-2 (U6). Flag 0x441's name.** Main has it as
+  `world::transit::map_exits::CAULDRON_KEEP_REDIRECT`; the quiz sets it
+  when won. Recommended: one public constant in `progress`.
+  **Answered (provisional, D-W5-84, 2026-12-22):** U6 moves 0x441 to `GameFlag::QUIZ_WON`; `map_exits` uses it.
+- **Q-PC6-3 (U6). `_suquiz_entrypoint_27`'s name.** Main's up-call is
+  `MinigameWorld::resume_quiz`; the function spawns the remote display.
+  Recommended: keep main's name.
+  **Answered (provisional, D-W5-84, 2026-12-22):** keep `MinigameWorld::resume_quiz`; the content function is
+  `spawn_remote_display`, which `bt_game`'s forwarding calls.
+- **Q-PC6-4 (U7). The heap menu's address (PC_5c-6 M2).** Main's menu
+  functions reach a menu only through `OptionMenuAt` (`Block`,
+  `PauseMenu`); `KindState` has no `option_menu()`. Recommended: P1-15's
+  form. **Answered (provisional, D-W5-85, 2026-12-22):** `OptionMenuAt::KindState { owner }` and
+  `KindState::option_menu(&mut self) -> Option<&mut OptionMenu>`,
+  resolved by `bt_game`'s `option_menu(at)`; U7 adds both.
+- **Q-PC6-5 (U5). Messages 0x22 and 0x23.** 0x22 is sent by
+  `cutscene::send_message_later` (private `DELAYED_MESSAGE`); 0x23 has
+  no constant. **Answered (provisional, D-W5-84, 2026-12-22):** 0x22 becomes the public catalogue constant
+  `Message::DELAYED_MESSAGE` (U5 makes `cutscene.rs`'s private one
+  public in the catalogue and uses it); 0x23 is a module constant of
+  `tournament` (`tournament::messages::BOARD_DONE`).
+- **Q-PC6-6 (U8). `TextId`.** Not on main; a dialog's number is
+  `subsystems::dialog::DialogId(pub u32)`. **Answered (provisional, D-W5-84, 2026-12-22):** `DialogId` for dialog
+  numbers, no `TextId` (the other groups' plans follow).
+- **Q-PC6-7 (all). The library API.** The sub game and the scoreboard
+  called directly over narrow `SubGameServices` / `ScoreboardServices`;
+  `MinigameWorld` keeps only the global-state methods and moves to
+  `subsystems::minigame`. **Answered (provisional, D-W5-83, 2026-12-22):** confirmed as applied; the checkers of
+  5c-7 to 5c-10 align their calls to PC_5c-6 §8.
+- **Q-PC6-8 (U1). The mapping of F-M31 to F-M35.** Nine originals of
+  5c-9's and 5c-10's TUs are ported here with their aliases but mapped
+  to those groups' modules. **Answered (provisional, D-W5-86, 2026-12-22):** U1 retargets the nine in the mapping
+  to `subsystems::minigame`; 5c-9 and 5c-10 stop counting them (a
+  mapping edit, for the author as D-W5-69).
+- **Q-PC6-9 (U1). The records' byte view.** Main's
+  `SaveProviders::minigames_global_bytes()` answers `&mut [u8]`; F-M8
+  answers `&mut Records`. **Answered (provisional, D-W5-84, 2026-12-22):** `Records` keeps a `bytes_mut()` byte
+  view for the save (F-M8).
 
 ## 12. Checks
 

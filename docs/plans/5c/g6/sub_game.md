@@ -4,6 +4,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5c-6 (2026-12-22):** aligned to main `29b3c97` and to the users' checked plans (5b-5 `klungo.md`, 5b-7 `weldar_parts.md` U2b, 5a-4 `cable_car.md`): the users call the functions of §5 **directly**, with this unit's narrow `SubGameServices` as a supertrait of their own services trait; there are no `MinigameWorld::sub_game_*` methods. The callees' main items: "Main's names (plan check 5c-6)" in §5. Record: `claude-workspace/wave5/coord/plancheck/PC_5c-6.md` (§8 is the API the users call).
+
 The group's progress note, cut and open questions are in `minigame.md`.
 
 ## 1. Summary
@@ -19,8 +21,10 @@ TUs of eight groups use it (5-0 §5.2).
 The shape: `SubGame` is a plain `Copy` struct (5-0 T16, 4a §4.6): the
 host's state embeds it, copies it out, hands it to a function beside the
 world and stores it back. Three functions touch only the block and are
-methods; the others are free functions over `W: SubGameBounds`, reached by
-the content through `MinigameWorld` (one method each, U1).
+methods; the others are free functions over `W: SubGameServices`, which
+the hosts call directly (plan check 5c-6: the host's own block is read
+back after the call, so the sub game runs for real in the host's oracle
+case; D-W5-29, -66, -74).
 
 ## 2. Contract (ids C…)
 
@@ -42,7 +46,7 @@ slot follow its answer directly.
 | C10 | `func_8080078C_susubgame` (C6) | – | `func_800A93E4(player)`, `func_80110024`, `func_800F5A00`, `func_800F5DC8`, `_ncpod_entrypoint_23(pod, 1, position)`, `_24(pod, 1, rotation)`, `_gcdialogcamera_entrypoint_7(player)`, `_22(pod, 1, scale)` | none | the first parameter (the camera) is not read | none | – | three out-parameters of stubs | – |
 | C11 | `func_80800814_susubgame` (C6 to C9) | w cutscene; r shot set, marker | views: `func_800A93E4`, `_ncpod_entrypoint_16(camera, marker, shot set, flags \| 0x800)`; the cutscene bit is set unless the flags have 0x800; if set: `func_800EA05C`, `_glcutDll_entrypoint_6(map, 0x79)` | none | – | none | – | – | – |
 | C12 | `susubgame_entrypoint_12` (C1, 8 hosts with a table of their own) | w view | – | none | – | none | any four floats | – | – |
-| C13 | `func_808008DC_susubgame` (the loops) | – | `func_800D3948`; yes: `func_800F6438(slot)`, and if it says yes `func_800A9420(slot)` (4c-3's `view_is_bound(player)`, P2-162); no: `func_800F54E4` (the slot takes part if it is the main player's) | none | – | none | slots 0 to 7 | – | – |
+| C13 | `func_808008DC_susubgame` (the loops) | – | `func_800D3948`; yes: `func_800F6438(slot)`, and if it says yes `func_800A9420(slot)` (main: `views::view_is_shown`); no: `func_800F54E4` (the slot takes part if it is the main player's) | none | – | none | slots 0 to 7 | – | – |
 | C14 | `susubgame_entrypoint_9` (5 hosts) | – | views with `func_800F6F00(slot)`; stops at the first that is not ready | none | – | none | – | – | – |
 | C15 | `susubgame_entrypoint_10` (balloon burst, Hoop Hurry, twinkly packing) | r actor marker | `func_800DA9E4(flag, 1)`, `func_800F54E4`, `_subaddiemarker_entrypoint_0(actor, prop, …, 1)`; none found: answers no. Flag was clear: `func_800F608C(player, way)`, `func_800F497C`, `func_800F49A8(player, 1)`, `func_800F49D4(player, the kit's report function, marker)`, `func_800F4A58(player, point, 200.0)`; else: `func_800F608C`, `func_800F8294(player, point)`, `func_800F832C(player, (0, the prop's yaw, 0))`, `func_800F497C` | none | answers whether the player walks (the flag was clear) | none | way 1 or 2; a prop id; a flag | – | – |
 | C16 | `susubgame_entrypoint_11` (9 hosts, always slot 0) | – | `func_800CEAA8(slot)`; yes: `func_800CE88C(slot, 0)` | none | – | none | slot 0 | – | – |
@@ -92,7 +96,7 @@ pub struct SubGameData { pub default_view: [f32; 4] }   // T-S4
 
 | Id | Original | Rust item | Kind | Contract | |
 |---|---|---|---|---|---|
-| F-S1 | `susubgame_entrypoint_0` | `start<W: SubGameBounds>(world, game: &mut SubGame, options: SubGameOptions)` | ported | C1 | fixed |
+| F-S1 | `susubgame_entrypoint_0` | `start<W: SubGameServices>(world, game: &mut SubGame, options: SubGameOptions)` | ported | C1 | fixed |
 | F-S2 | `susubgame_entrypoint_1` | `SubGame::set_shot_set(&mut self, shot_set: i32)` | ported | C2 | fixed |
 | F-S3 | `susubgame_entrypoint_2` | `SubGame::step(&self) -> SubGameStep` (with `is_open`) | ported | C3 | fixed |
 | F-S4 | `susubgame_entrypoint_3` | `show_intro<W>(world, game, host: ActorIndex, text: i32, argument: i32) -> i32` | ported | C4 | fixed |
@@ -104,7 +108,7 @@ pub struct SubGameData { pub default_view: [f32; 4] }   // T-S4
 | F-S10 | `susubgame_entrypoint_9` | `all_players_ready<W>(world) -> bool` | ported | C14 | fixed |
 | F-S11 | `susubgame_entrypoint_10` | `place_player_at_start<W>(world, host, way: i32, start_prop: i32, first_time: GameFlag) -> bool` | ported | C15 | fixed |
 | F-S12 | `susubgame_entrypoint_11` | `hide_timer<W>(world, timer: TimerSlot)` | ported | C16 | fixed |
-| F-S13 | `func_8080078C_susubgame` | `set_player_end<W>(world, camera: CameraRef, player: PlayerSlot)` (private; the pod through 4d L1's `pod_mut`, P2-165) | ported; the unread first parameter is not ported | C10 | fixed |
+| F-S13 | `func_8080078C_susubgame` | `set_player_end<W>(world, camera: CameraRef, player: PlayerSlot)` (private; the pod through main's `pod::pod_mut` and `pod::*(world, camera, …)`, plan check 5c-6) | ported; the unread first parameter is not ported | C10 | fixed |
 | F-S14 | `func_80800814_susubgame` | `open_pods<W>(world, game, host, flags: u32)` (private) | ported | C11 | fixed |
 | F-S15 | `func_808008DC_susubgame` | `takes_part<W>(world, slot: i32) -> bool` (private) | ported | C13 | fixed |
 | F-S16 | `susubgame_entrypoint_12` | `SubGame::set_view(&mut self, view: &[f32; 4])` | ported | C12 | fixed |
@@ -119,37 +123,62 @@ when the map has no such prop or when the player was put there at once.
 `show_intro`'s result stays an `i32` [O13: it is handed on as a message's
 reply].
 
-`MinigameWorld`'s methods for these (U1 §5): `sub_game_start`,
-`sub_game_show_intro`, `sub_game_close`, `sub_game_frame_players`,
-`sub_game_run_shot`, `sub_game_run_shot_per_player`,
-`sub_game_run_group_shot`, `sub_game_players_ready`,
-`sub_game_place_player`, `sub_game_hide_timer`, each with the function's
-parameters after the world. A host calls `SubGame`'s three methods on its
-own state directly.
+**How a host calls them (plan check 5c-6).** Directly, as
+`sub_game::start(world, &mut game, SubGameOptions::NONE)` and so on: the
+host's services trait takes `SubGameServices` as a supertrait (rule 19's
+"an existing services trait where the family needs one"; the form of
+`LightServices` in the battery and the fire torch). R-local: the host
+copies `SubGame` out of its block, calls, and stores it back (it is
+`Copy`; no sub-game function reaches the host's block otherwise). A host
+calls `SubGame`'s three methods on its own state directly. There are no
+`MinigameWorld::sub_game_*` methods (the 5-0 stand-ins' names
+`sub_game_start` … `sub_game_hide_timer` are the functions of §5).
 
-**Bundle:** `SubGameBounds: ActorWorld + MinigameState + SessionWorld +
-CameraWorld + PlayerWorld + PartyWorld + StateMachineWorld + DialogWorld +
-CutsceneWorld + ManagerWorld + ProgressWorld + SpatialWorld + TimerWorld`
-(the stand-ins of the scratch crate fold some of these).
+**Main's first user, the code chamber (plan check 5c-6).** 4d L4's
+`subsystems::cheats::code_chamber` is on main with a stand-in: its block
+holds `CodeChamber::subgame: CodeChamberSubGameBlock(pub [u32; 6])` ("to
+be replaced by 5c-6's `SubGame`") and reaches entry points 0, 12, 5 and 4
+through four `ChamberServices` up-calls, `subgame_init`,
+`subgame_configure`, `subgame_enter`, `subgame_resume` (each
+`(&mut self, actor: ActorIndex)`; `bt_game` forwards them as
+`not_ported!`). This unit replaces the stand-in type by `SubGame` (the
+adapter's 0x18 bytes are the same) and the four up-calls by direct calls
+of `start`, `SubGame::set_view`, `frame_players` and `close` on
+`chamber.subgame` (the chamber is core, as this module: rule 19a), then
+drops the four methods and regenerates the forwarding (rule 18). The
+plan's `Embeds<SubGame>` (P2-166) is not needed for it: the chamber is
+not a kind's state but block 0 of `CodeChamber`; `Embeds` exists on main
+(`actors::framework::local::Embeds<P>: KindState`) for the kinds that
+want it.
 
-**Demand (R-up)**, one method per callee (provisional names in
-`scratch/src/demand.rs`): `CameraWorld`: `view_camera`
-(`func_800A93E4`), `view_is_bound(player)` (`func_800A9420`; 4c-3's name, P2-162),
-`pod_mut(world, camera)` (`func_80110024`), the pod's entry points 12,
-16, 17, 20, 21, 22, 23, 24, 32 (`nc/pod`; 4d L1's names since P2-165:
-`set_pod_camera_kind`, `enter_pod`, `leave_pod`, `start_node_camera`,
-`set_dialog_shot`, `set_dialog_participant_box`, `_position`,
-`_rotation`, `start_fixed_camera`); `DialogWorld`:
-`dialog_camera_takes` (`_gcdialogcamera_entrypoint_0`),
-`dialog_view_scale` (`_7`); `PlayerWorld`: `is_ready` (`func_800F6F00`),
-`rotation_of` (`func_800F5DC8`), and the four walk functions for a slot
-(`func_800F497C`, `F49A8`, `F49D4`, `F4A58`: 4c lists them as the drone's
-entry points); `TimerWorld::timer_running`, `enable_timer` (5a-1 lists
-both; `enable_timer` is 5a-1's name, P4-01); `SessionWorld::multiplayer_active`. In plans already:
-`main_player`, `is_present`, `player_position_of`, `place`,
-`set_rotation`, `force_state` (4c), `yaw_to_player_of`,
-`marker::props_of_id` (4a group 3), `replace_progress_flag` (4b),
-`start_cutscene`, `end_cutscene` (4d), `current_map` (4b).
+**Bundle → narrow trait:** `SubGameServices: ActorWorld + MinigameState`
+(the default view is `Minigames::data.sub_game`), one method per callee
+below that is not reached directly, with the main item's name and
+signature. The list it replaces: `ActorWorld + MinigameState +
+SessionWorld + CameraWorld + PlayerWorld + PartyWorld + StateMachineWorld
++ DialogWorld + CutsceneWorld + ManagerWorld + ProgressWorld +
+SpatialWorld + TimerWorld`.
+
+**Main's names (plan check 5c-6, 2026-12-22, main `29b3c97`).** Every
+callee is on main; old → new where the plan's provisional name differs
+(all paths below `bt_game_core`):
+
+- `func_800A93E4` `view_camera` → `subsystems::camera::views::ViewSlots::camera(&self, slot: usize) -> Option<CameraRef>`.
+- `func_800A9420` `view_is_bound(player)` → `views::view_is_shown(world, slot: usize) -> bool` (`W: CameraState + GfxWorld`).
+- `func_80110024` `pod_mut(world, camera)`: on main as planned, `subsystems::camera::pod::pod_mut(world, camera: CameraRef) -> &mut Pod` (`W: CameraState`; the alias `func_80110024` sits on `controller::has_pod(world, camera) -> bool`, the test of the same lookup); the pod's functions take `(world, camera: CameraRef, …)` with `W: PodWorld` (`subsystems::camera::pod`): entry 12 `set_pod_camera_kind(kind: PodCameraKind)`, 16 `enter_pod`, 17 `leave_pod(keep_view) -> CameraStep`, 20 `start_node_camera`, 21 `set_dialog_shot(shot, variant)`, 22 `set_dialog_participant_box`, 23 `set_dialog_participant_position`, 24 `set_dialog_participant_rotation`, 32 `start_fixed_camera` (names unchanged).
+- `_gcdialogcamera_entrypoint_0` `dialog_camera_takes` → `subsystems::dialog::camera::dialog_camera_takes(world, shot: Shot) -> bool`: main takes a `Shot`, built from the plan's (text, argument) pair (F-S4's call site builds it).
+- `_gcdialogcamera_entrypoint_7` `dialog_view_scale` → `dialog::camera::framing_for_player(world, player: PlayerSlot) -> [f32; 4]`.
+- `func_800F6F00` `is_ready` → `actors::player::api::state::resting_for_sub_game` (`W: PlayersState + BySlotServices`).
+- `func_800F5DC8` `rotation_of` → `actors::player::api::queries::ideal_rotation_of(world, player) -> Vec3`.
+- `func_800F497C`, `func_800F49A8`, `func_800F49D4`, `func_800F4A58` → the methods of `actors::player::state_machine::drone::Drone<W>`: `reset_walk`, `set_pass_through(u8)`, `set_on_arrival(hook, argument)`, `walk_to` (`W: DroneBounds + PlayerPositionWorld`).
+- `func_800CE88C` `enable_timer` → `subsystems::timers::enable_timer(world, slot: TimerSlot, enable: bool)`; `func_800CEAA8` → `timers::timer_running(world, slot) -> bool`.
+- `func_800D3948` `multiplayer_active` → `session::SessionWorld::in_multiplayer`.
+- `main_player` → `actors::player::party::roster`'s `Players::main()` (`func_800F54E4`); `is_present` → `api::queries::is_present(world, player) -> i32` (`func_800F6438`); `player_position_of` → `Player::position()` (`func_800F5A00`); `place` → `actors::player::lifecycle::place(world, player, position)` (`func_800F8294`); `set_rotation` → `Player::set_rotation(&Vec3)` (`func_800F832C`); `force_state` → `state_machine::requests::force_state(world, player, way)` (`func_800F608C`).
+- `yaw_to_player_of` (`actors::framework::player_sense`), `kit::marker::props_of_id`, `ProgressWorld::replace_progress_flag`, `subsystems::cutscene::director::{start_cutscene, end_cutscene}`, `current_map`: as the plan names them.
+
+Each of these whose bound does not lie inside `SubGameServices`'s
+supertraits is a method of `SubGameServices` under the item's name and
+signature (rule 19); the rest are called directly (rule 19a).
 
 ## 6. The cut
 
@@ -206,7 +235,7 @@ state holds the block; N16's controller where it has no body).
   equal to the main player's). Mixed participation, and C14 stopping in
   the middle, are **unit tests**.
   With the runner's I23 (P1-01): the slot loops' stubs (`func_800F6438`,
-  `view_is_bound`, `func_800F6F00`) take `per_call = 8`, one drawn answer
+  `view_is_shown`, `func_800F6F00`) take `per_call = 8`, one drawn answer
   per call in the loops' order, so mixed participation and C14's stop in
   the middle are generated cases as well; the unit tests stay.
 - C15: the kit's `props_of_id` runs under `allow` or is a stub that hands
@@ -240,6 +269,9 @@ state holds the block; N16's controller where it has no body).
 
 None of its own. Q-5c6-2 (the signatures against 5-0's stand-ins) and
 Q-5c6-9 (the pod's provisional names; L1's since P2-165) of `minigame.md` apply.
+The plan check's Q-PC6-7 (the direct API; in `minigame.md` §11):
+**Answered (provisional, D-W5-83, 2026-12-22):** confirmed as applied:
+the hosts call §5's functions directly over `SubGameServices`.
 
 ## 12. Checks
 

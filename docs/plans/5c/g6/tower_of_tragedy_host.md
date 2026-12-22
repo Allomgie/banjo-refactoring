@@ -1,6 +1,8 @@
-# Plan: `tower_of_tragedy`, the host's parts (from `ch/quiz.c`: 52 of its first 54 functions; decomp `dd255b2`)
+# Plan: `bt_game_content::subsystems::minigame::tower_of_tragedy`, the host's parts (from `ch/quiz.c`: 52 of its first 54 functions; decomp `dd255b2`)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5c-6 (2026-12-22):** aligned to main `29b3c97` (the option menu's, the camera's and the pod's names in §5); U7 adds `OptionMenuAt::KindState` and `KindState::option_menu` for the heap menu (PC_5c-6 M2, D-W5-85). Record: `claude-workspace/wave5/coord/plancheck/PC_5c-6.md`.
 
 The group's progress note, cut and open questions are in `minigame.md`;
 the Tower of Tragedy's shared types and vocabulary are in
@@ -39,7 +41,7 @@ host's `func_80100094(actor, 0)`, in the port an accessor's short borrow
 | Id | Original (callers) | Reads / writes | Calls, in order | Stop points | Raw values | Wraps | Argument domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|---|---|
 | C1 | `func_80800000_chquiz` (the contestant) | r the row | for contestant 2: `func_8009EA2C` (a dragon: another model, a literal of the code) | none | the contestant indexes without a test | none | 0 to 6 | the table by symbol | – |
-| C2 | `func_80800070`, `8008C`, `800A8`, `800C4`, `800E0` (the contestant, the podium) | r the row | – | none | as C1 | none | 0 to 6 | `800C4`'s pointer as a table reference [O14] | – |
+| C2 | `func_80800070_chquiz`, `func_8080008C_chquiz`, `func_808000A8_chquiz`, `func_808000C4_chquiz`, `func_808000E0_chquiz` (the contestant, the podium) | r the row | – | none | as C1 | none | 0 to 6 | `800C4`'s pointer as a table reference [O14] | – |
 | C3 | `func_808000FC_chquiz` (C7) | w `menu` | `_gcnewoption_entrypoint_2` twice (the size: dropped), `heap_alloc`, `_5(menu, the menu's hook, 0, question, marker)`, `_40`, `_8(3)`, `_9(3)`, `_10(2)`, `_32(portrait)`, `_14(0, 0, 0, 0.0)`, `_28`, `_25(0)`, `_26(0)`, `_11` | none | – | – | question: a text id | the menu as a heap object | – |
 | C4 | `func_80800218_chquiz` (U8's menu event 0) | r `answer_order` | `_gcnewoption_entrypoint_30(menu, texts)`; per option `_12(menu, i, order[i] + 10)` | none | – | the value is stored as 16 bits | – | the texts' row by symbol | – |
 | C5 | `func_80800298_chquiz` (update), `func_808002F0_chquiz` (draw) | r `menu`, `menu_shown` | with a menu that is shown: `_gcnewoption_entrypoint_0(menu)`; `_1(menu, gfx)` | none | – | – | – | – | – |
@@ -49,7 +51,7 @@ host's `func_80100094(actor, 0)`, in the port an accessor's short borrow
 | C10 | `func_80800944_chquiz`, `func_808009D8_chquiz` (C12) | r/w the two bit sets | C14's (no call) | none | a question of neither catalogue: no, nothing | the bit's index is the question less the catalogue's first | questions of both catalogues and outside | – | – |
 | C12 | `func_80800A70_chquiz` (U8) | w `answer_order`, the bit sets, `struck_answer`, `question` | C15 (three draws); the quiz's `draw_special_question` (the counter, a draw); then `func_800DC128(first, last + 1)` until a question is not asked; after as many asked draws as the catalogue has questions less one: C13 | none | the countdown goes on below zero | the countdown wraps only after 2^31 draws | – | the random stream | – |
 | C13 | `func_80800C24_chquiz` (C12, U8's first update) | w the bit sets | – | none | clears 30 and 17 bytes: the eighteenth byte of the special set (its last question's bit) stays (G) | – | – | – | – |
-| C14 | `func_80800B90_chquiz` (C10, U8), `80800B6C`, `80800BD4`, `80800C00`, `80800E38` | r/w `question`, `struck_answer`, `answer_order` | – | none | `E38` indexes without a test | – | option 0 to 2 | – | – |
+| C14 | `func_80800B90_chquiz` (C10, U8), `func_80800B6C_chquiz`, `func_80800BD4_chquiz`, `func_80800C00_chquiz`, `func_80800E38_chquiz` | r/w `question`, `struck_answer`, `answer_order` | – | none | `E38` indexes without a test | – | option 0 to 2 | – | – |
 | C15 | `func_80800DA8_chquiz` (C12) | w `answer_order` | `func_800DC128(0, 3)` three times | none | – | – | – | – | – |
 | C16 | `func_80800C8C_chquiz` (C17a) | – | – | none | reads at least one character; ends at a comma or the text's end | the number wraps as 32 bits and is answered as 16 | digits | – | – |
 | C17a | `func_80800CE8_chquiz` (U8's update) | r `question` | `_gldbstring_entrypoint_0(0, question)`, `_gldbstring_entrypoint_2(question)` | none | walks the asset's commands to the first 0x8E; no test for the asset's end | – | the special questions' assets | the asset from the developer's ROM (I9, `ids`) | – |
@@ -65,7 +67,7 @@ host's `func_80100094(actor, 0)`, in the port an accessor's short borrow
 | C26 | `func_80801544_chquiz` (U8) | – | – | none | answers its argument | – | – | – | – |
 | C27 | `func_8080154C_chquiz` (U8) | r scores | `func_800D3948`; yes: `_gcstatusDll_entrypoint_17`; a time limit: the quiz's `clock_expired`; else `_gcstatusDll_entrypoint_18` and the four players' scores (all four are compared); no: `clock_expired` | none | – | – | – | – | – |
 | C28 | `func_80801600_chquiz` (U8) | r/w clock, previous clock | with the clock running: `func_800D9004`; not expired: `func_800F13C4` twice and, when the clock passed a whole second, `func_800C3FC0`; expired: `func_800C3FC0`; `func_800D2498(0x116, clock, 0)` | the clock is converted for the display after its stores: stops for 2^31 or more | – | – | clock around 0, around a whole second | – | – |
-| C29 | `func_808016F8`, `80801710`, `8080171C`, `80801724`, `80801758`, `80801784` | r/w clock, running, scores, winner | – | none | the running byte is the argument's low byte and is answered as it is; `1784` indexes without a test | – | contestant 0 to 6 | – | – |
+| C29 | `func_808016F8_chquiz`, `func_80801710_chquiz`, `func_8080171C_chquiz`, `func_80801724_chquiz`, `func_80801758_chquiz`, `func_80801784_chquiz` | r/w clock, running, scores, winner | – | none | the running byte is the argument's low byte and is answered as it is; `1784` indexes without a test | – | contestant 0 to 6 | – | – |
 | C30 | `func_80801760_chquiz` (U8) | w a score | – | none | the event's row of the points' table | the sum is 32-bit (`wrapping_add`) | six events; contestant 0 to 6 (the quiz's `buzzed`, which a zeroed quiz makes 0) | the points' table by symbol (its base lies 0x63 bytes before the first row) | – |
 | C31 | `func_80801794_chquiz` (U8's update) | r scores, winner | `func_800D3948`; multiplayer: four `func_800D2498` (the players' counters); else `func_800DA298(0x582)` and, if clear, a counter; `func_800DA298(0x583)` and a counter; a counter for the player; the quiz's `round` and, in the final round, a fourth counter | none | the multiplayer branch switches on a truth value against 3 to 6: no case can match (dead code, G) | – | – | – | – |
 | C32 | `func_80801930_chquiz` (U8) | r scores | the quiz's `is_out` per contestant 0 to 2 (a flag for 0 and 1); then for the contestants after the first lowest: `is_out` again | none | with all three out: one contestant, -1 | – | – | the out array from `Tied::who` | – |
@@ -133,7 +135,12 @@ pub struct Tied<const N: usize> { pub who: [i32; N], pub count: i32 }           
 ```
 
 - `impl KindState for Host` overrides `option_menu()` with the menu at
-  +0x94 (P1-15).
+  +0x94 (P1-15). **Plan check 5c-6: not on main** (`KindState` has only
+  `timed_fade`/`set_timed_fade`; PC_5c-6 M2): U7 adds
+  `KindState::option_menu(&mut self) -> Option<&mut OptionMenu>` (default
+  `None`) and `OptionMenuAt::KindState { owner: ActorIndex }`, which
+  `bt_game`'s `option_menu(at)` resolves through the owner's state
+  (Q-PC6-4, D-W5-85).
 - `Host::default()` must be the zeroed block (R-zero), and a zeroed
   `struck_answer` is option 0, not "none": the field is the word
   (`struck_answer: i32`), read through `Host::struck() -> Option<i32>`
@@ -220,46 +227,29 @@ show stores the value in the actor's nine bits as it comes].
 `camera::update` answers whether the move's timer has ended.
 `right_option` answers 3 when no option shows the right answer.
 
-**Bundle:** `HostWorld: QuizWorld + CameraWorld + GfxWorld + PlayerWorld
-+ PartyWorld + LightingWorld + EffectsWorld` and what U8 and U9 add
-(one bundle for the module, K3).
+**Bundle → narrow trait (erratum above; plan check 5c-6):**
+`HostServices: QuizServices` (U6), bundle `HostWorld`, one method per
+callee below whose bound lies outside `ActorWorld`; U8 and U9 add their
+callees to the same trait (one family for the module, K3). The list it
+replaces: `QuizWorld + CameraWorld + GfxWorld + PlayerWorld + PartyWorld
++ LightingWorld + EffectsWorld`.
 
-**Demand (R-up):** `UiWorld` / `OptionMenu` (4d L4): the menu made by
-entry point 5 into memory the caller allocates (planned as
-`new_option_menu(owner, argument, strings) -> Box<OptionMenu>`, L4's
-`OptionMenu::new` since P1-15, below: 4d plans entry point 4, which
-makes the menu in an actor's block; the quiz uses 5 and 7 with the heap)
-and its release (entry point 7); the record's entry points 13, 25, 26,
-28, 29, 30, 37, 40, 41, 43, 44, 45, 46, 47 (provisional names in
-`demand.rs`; Q-5c6-9); in 4d's plan: 0, 1, 8 to 12, 14, 32, and the
-menu's hook (`message_option_owner`, entry point 35: the value the quiz
-passes as the menu's hook). `CameraWorld` (4d L1): `player_of_pane`
-(`func_800A9478`), `pod_of` (L1's `pod_mut`, below), `apply_camera` (`func_8010FD88`),
-`camera_pose` (`func_8010FFB0`), the node's three functions
-(`func_800A5800`, `_cadbfunc_entrypoint_0`, `_2`), the pod's entry
-points 8, 9, 10, 12, 13, 15, 16, 17, 18, 20. In plans: `camera_of`,
-`main_player`, `is_dragon_kazooie` (4c), `current_pane` (4c names the
-method of `GfxWorld`), `show_counter` (4b). Lower crates: `bt_assets::
-text::strings::{acquire, release}` (ported), `bt_audio::sfx::
-play_with_pitch_and_volume` (ported), `bt_core::time` and
-`bt_core::math` (direct).
+**Main's names (plan check 5c-6, 2026-12-22, main `29b3c97`).** Paths
+below `bt_game_core` unless a crate is named. The option menu
+(`gcnewoption`, `subsystems::ui::option_menu`):
 
-**Since 2026-11-18** the owners' names (`demand.rs`): the option menu is
-4d L4's (P1-15, P2-109, P3-16): entry point 5 is `OptionMenu::new`
-(world-free; the quiz boxes it into `Host::menu`), 0, 1, 7, 30, 32 and
-41 are the free functions `update_option_menu`, `draw_option_menu`,
-`free_option_menu`, `pick_random_portraits`, `set_title_portrait`,
-`select_option` with `at`, the record's other entry points L4's methods
-(`set_visible_count`, `set_option_count`, `set_option_text`,
-`set_option_colour`, `set_title_cycle`, `set_frozen`, `set_visible`,
-`wave_out`, `set_selection_lit`, `close`, `set_box_layout`,
-`set_option_box_lit`, `set_title_later`, `selected`, `set_controller`,
-`title_opened`), the hook `OptionHandler::MessageOwner`. The pod is 4d
-L1's (P2-165): `pod_mut(world, camera)` for `func_80110024`, the `Pod`
-methods `set_pose`, `set_field_of_view`, `field_of_view`, `camera_kind`
-(entry points 8, 9, 10, 13), and `set_pod_camera_kind`,
-`set_pod_letterbox`, `enter_pod`, `leave_pod`, `pod_owner`,
-`start_node_camera` (12, 15, 16, 17, 18, 20).
+- entry 5 `OptionMenu::new` → the free function `reset_option_menu(world, at: OptionMenuAt, handler: OptionHandler, inner: Option<OptionHandler>, strings_id: i16, context: Option<MarkerId>)` over a menu the world already holds (`OptionMenu` derives `Default`; entry 4 `create_option_menu` is the block form); entries 0, 1, 7, 30, 32, 41, 44 → `update_option_menu`, `draw_option_menu`, `free_option_menu`, `pick_random_portraits`, `set_title_portrait`, `select_option(world, at, index)`, `set_title_later(world, at, on)` (`W: OptionMenuBounds`; 44 is a free function with `at`, not a method).
+- The record's methods as planned: 8 `set_visible_count`, 9 `set_option_count`, 10 `set_mode`, 11 `start`, 12 `set_option_text(index, text)`, 13 `set_option_colour(index, [i16; 3])`, 14 `set_title_cycle`, 25 `set_frozen`, 26 `set_visible`, 28 `wave_out`, 29 `set_selection_lit`, 37 `close(cancelled) -> bool`, 40 `set_box_layout`, 43 `set_option_box_lit(index, on) -> bool`, 45 `selected() -> i16`, 46 `set_controller(i8)`, 47 `title_opened() -> bool`; entry 35 is `message_option_owner`, `OptionHandler::MessageOwner`.
+- **Missing on main, added by U7 (PC_5c-6 M2, Q-PC6-4, D-W5-85):** every free function reaches the menu through `OptionMenuServices::option_menu(at: OptionMenuAt) -> &mut OptionMenu`, and `OptionMenuAt` has only `Block { owner, block }` and `PauseMenu`. U7 adds `OptionMenuAt::KindState { owner: ActorIndex }` and `KindState::option_menu(&mut self) -> Option<&mut OptionMenu>`; `bt_game`'s `option_menu(at)` resolves the new variant through the owner's state, so the host passes `OptionMenuAt::KindState { owner: actor }` to `reset_option_menu`, `update_option_menu`, `draw_option_menu`, `free_option_menu` and the other free functions.
+
+The camera (`subsystems::camera`):
+
+- `func_800A9478` `player_of_pane` → `views::player_of_pane` (`W: CameraState + GfxWorld + PlayerWorld`); `func_800F5EF8` `camera_of` → `player_control::player_camera(world, player) -> Option<CameraRef>`.
+- `pod_of` / `pod_mut` → `pod::pod_mut(world, camera) -> &mut Pod` (`pod::pod` for reading); the `Pod` methods 8 `set_pose(position, rotation)`, 9 `set_field_of_view`, 10 `field_of_view`, 13 `camera_kind`; the free functions 12 `set_pod_camera_kind`, 15 `set_pod_letterbox(world, camera, on: u8, gradual: bool)`, 16 `enter_pod`, 17 `leave_pod(world, camera, keep_view) -> CameraStep`, 18 `pod_owner -> i16`, 20 `start_node_camera` (`W: PodWorld`).
+- `func_8010FD88` `apply_camera` → `controller::update_camera_now(world, camera)`; `func_8010FFB0` → `controller::camera_pose(world, camera) -> (Vec3, Vec3)`.
+- The node's functions: `func_800A5800` → `nodes`' `select(node) -> NodeDataRef`; `_cadbfunc_entrypoint_0`, `_2` → `node_db::node_position(world) -> Option<Vec3>`, `node_db::node_rotation(world) -> Option<Vec3>`.
+
+The rest: `main_player` → `actors::player::party::roster`'s `Players::main()`; `func_8009EA2C` → `actors::player::lifecycle::handover::is_dragon_kazooie(world) -> bool` (`W: ProgressWorld`); `func_800A89F8` `current_pane` → `bt_render::gfx::split_screen`'s `current() -> Option<usize>`; `show_counter` → `subsystems::ui::show_counter(world, item: HudItem, value: u32, extra: u32)` (the `HudItem` constants of §8 are new on main); `bt_assets::text::strings::{acquire, release}`, `bt_audio::sfx`'s `play_with_pitch_and_volume`, `bt_core::time`, `bt_core::math`: as planned.
 
 ## 6. The cut
 
@@ -412,7 +402,13 @@ Q-5c6-8 (domains), Q-5c6-9 (the option menu's and the pod's provisional
 names), Q-5c6-12 (the text asset's walker) of `minigame.md`. Against 4d
 (R-up, no question to the author): the option menu on the heap (entry
 points 5 and 7) beside 4d's `create_option_menu` for a block (settled: L4's
-`OptionMenu::new` in `Host::menu`, addressed by `OptionMenuAt`, P1-15).
+`OptionMenu::new` in `Host::menu`, addressed by `OptionMenuAt`, P1-15;
+plan check 5c-6: main has `reset_option_menu` and no such `OptionMenuAt`,
+PC_5c-6 M2). The plan check's Q-PC6-4 (in `minigame.md` §11):
+**Answered (provisional, D-W5-85, 2026-12-22):**
+`OptionMenuAt::KindState { owner }` and `KindState::option_menu(&mut
+self) -> Option<&mut OptionMenu>` (P1-15's form), resolved by
+`bt_game`'s `option_menu(at)`; U7 adds both.
 
 ## 12. Checks
 

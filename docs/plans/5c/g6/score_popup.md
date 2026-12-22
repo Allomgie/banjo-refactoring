@@ -4,6 +4,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5c-6 (2026-12-22):** aligned to main `29b3c97` (main's items in §5); `queue` is the API the other minigame groups reach through `MinigameWorld::show_score` (record `claude-workspace/wave5/coord/plancheck/PC_5c-6.md` §8).
+
 The group's progress note, cut and open questions are in `minigame.md`.
 
 ## 1. Summary
@@ -97,17 +99,25 @@ with `queue`. Content of this crate that wants a popup may call `queue`
 directly (5-0 §3.5: content calls content); the other minigame groups
 plan against `show_score`.
 
-**Bundle:** `ScorePopupWorld: ActorWorld + ContentWorld + FrameworkWorld
-+ DeferredWorld + MusicWorld + SessionWorld + CameraWorld + GfxWorld +
-SpriteWorld + ViewWorld + EngineWorld`.
+**Bundle → narrow trait (erratum above; plan check 5c-6):**
+`ScorePopupServices: ActorWorld + ContentWorld`, bundle
+`ScorePopupWorld`, one method per callee below whose bound lies outside
+`ActorWorld`. The list it replaces: `ActorWorld + ContentWorld +
+FrameworkWorld + DeferredWorld + MusicWorld + SessionWorld + CameraWorld
++ GfxWorld + SpriteWorld + ViewWorld + EngineWorld`.
 
-**Demand (R-up):** `SessionWorld::player_colour(player) -> i32`
-(`func_800D3DA4`: the number the gradient's asset is computed from; the
-owner names it); `CameraWorld::pane_of_player` (`func_800A940C`);
-`ViewWorld` for `func_800C4C34` (ported: `project_to_screen`). In plans:
-`spawn_at_point` (4a group 2), `DeferredCalls::push` (4a group 2),
-`Actor::start_fade_out_and_delete`, `Actor::alpha` (4a group 1),
-`start_animation`, `MusicWorld::start_track`.
+**Main's names (plan check 5c-6, 2026-12-22, main `29b3c97`).** Every
+callee is on main (paths below `bt_game_core` unless a crate is named):
+
+- `func_800D3DA4` `player_colour` → `session::SessionWorld::player_controller` (erratum above).
+- `func_800A940C` `CameraWorld::pane_of_player` → `subsystems::camera::views::ViewSlots::pane(slot) -> i32`; `func_800A89F8` → `bt_render::gfx::split_screen`'s `current(&self) -> Option<usize>`.
+- `func_800C4C34` → `bt_render::camera::lens::project_to_screen`.
+- `func_80108474` → `actors::framework::spawn::spawn_at_point` (`W: ActorWorld`); `_chbaddiesetup_entrypoint_6` → `actors::framework::deferred::DeferredCalls::push(hook, words)`.
+- `func_80100074`, `func_80100094` → `actors::framework::array`'s `resize_local_data(slot, size) -> Option<&mut [u8]>` and `local_data(slot) -> Option<&[u8]>` (F-P2 keeps `ScoreText` as the block's typed state, as planned; the two are what the block's size and pointer are on main).
+- `_subaddiefade_entrypoint_0`, `_3` → `actors::framework::kit::fade`'s `alpha(&self) -> u8` and `start_fade_out_and_delete(&mut self)`; `func_80101FDC` → `actors::framework::animation::playback::start_animation(world, actor, index)`.
+- `func_800FC660` → `MusicWorld::start_track(track: i32)` (`actors::framework::world`).
+- The font (`func_800B8C50`, `func_800B8C8C`, `func_800B8C98`, `func_800B8CE0`, `func_800B7F14`, `func_800B8E28`, `func_800B811C`) → `bt_render::sprite::bitmap_font`: `reset`, `set_alpha`, `set_font`, `set_gradient_asset(asset_id)`, `begin`, `draw_string`, `end(list)`.
+- `func_800D9078` → `bt_core::time`'s `step_timer(&self, timer: &mut f32) -> bool`; `func_800D8FF8` → `delta()`; `func_800F12D4` → `bt_core::math::scalar::remap_cosine_eased`; `func_80013970` → `bt_core::math::trig::sin_degrees`; the string helpers (`func_800E73D4`, `func_800E6DB4`, `func_800E7188`) → `bt_core::util` (`append_int`; a `Vec<u8>` clears and measures itself).
 
 ## 6. The cut
 

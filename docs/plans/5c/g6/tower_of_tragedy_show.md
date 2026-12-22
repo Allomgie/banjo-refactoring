@@ -1,8 +1,10 @@
-# Plan: `tower_of_tragedy`, the host kind and the show (from `ch/quiz.c`: `func_808005C0`, `func_8080085C` and the 13 functions from `func_80803B54`; decomp `dd255b2`)
+# Plan: `bt_game_content::subsystems::minigame::tower_of_tragedy`, the host kind and the show (from `ch/quiz.c`: `func_808005C0`, `func_8080085C` and the 13 functions from `func_80803B54`; decomp `dd255b2`)
 
 > **Erratum (2026-12-19, 6-0 N15, Q-6-12):** session methods renamed by wave 6's interface plan; the porter uses the fixed names: `replay_active` → `in_replay_mode`.
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5c-6 (2026-12-22):** aligned to main `29b3c97` (the session's, the dialog's, the camera's and the catalogue's names in §5; the lines are main's `DialogId`, D-W5-84). Record: `claude-workspace/wave5/coord/plancheck/PC_5c-6.md`.
 
 The group's progress note, cut and open questions are in `minigame.md`;
 the shared types and vocabulary in `tower_of_tragedy.md` (U6); the
@@ -86,14 +88,15 @@ pub struct ShowState(pub i32);     // T-W1 [O2]; 56 constants, in the scratch fi
 impl ShowState { pub fn next(self) -> ShowState; pub fn is_answering(self) -> bool; }
 pub struct ShowData { pub button_sound_times: [f32; 4], pub defeat_flash_times: [f32; 6],
                       pub flash_radii: [f32; 2], pub flash_colour: [u32; 3], pub exit_walk_goal: Vec3 } // T-W2
-pub struct LineRange { pub first: TextId, pub end: TextId }    // T-W3: a run of lines one of which is drawn
+pub struct LineRange { pub first: DialogId, pub end: DialogId }    // T-W3: a run of lines one of which is drawn
 ```
 
 - `ShowState` is a newtype: "the state plus one" is entered from two
   messages, a state without a case is stored, and the stored word is
   compared as a number [O2]. `MULTIPLAYER_OVER` is stored without being
   entered.
-- The texts are literals of the code: `TextId` constants and
+- The texts are literals of the code: `DialogId` constants (main's
+  `subsystems::dialog::DialogId`; Q-PC6-6, D-W5-84) and
   `LineRange`s in a private module `lines` of the kind's file, named by
   what the host says (the table of §8).
 - `D_80807598_chquiz` is copied into a local of C8a that nothing reads:
@@ -110,7 +113,7 @@ pub struct LineRange { pub first: TextId, pub end: TextId }    // T-W3: a run of
 | F-W4 | `func_80805878_chquiz` | `on_remove<W>(world, actor)` | C4 | fixed |
 | F-W5 | `func_808058F0_chquiz` | `on_message<W>(world, actor, message, argument) -> i32`; helpers of §6 | C12 | fixed (the cut: preferred) |
 | F-W6 | `func_808064F4_chquiz` | `draw<W>(world, actor, gfx)` | C5 | fixed |
-| F-W7 | `func_80803B54_chquiz` | `say<W>(world, actor, text: TextId, options: i32) -> bool` (private); `say_one_of(world, actor, lines: LineRange, options: i32)` beside it | C6 | fixed |
+| F-W7 | `func_80803B54_chquiz` | `say<W>(world, actor, text: DialogId, options: i32) -> bool` (private); `say_one_of(world, actor, lines: LineRange, options: i32)` beside it | C6 | fixed |
 | F-W8 | `func_80803B88_chquiz` | `flash_at<W>(world, position: &Vec3)` (private) | C7 | fixed |
 | F-W9 | `func_80803BFC_chquiz` | `update_animation_effects<W>(world, actor)`; helper `update_defeat_effects(world, actor)` | C8, C8a | fixed |
 | F-W10 | `func_808040D4_chquiz` | `answer_right<W>(world, actor)` (private) | C9 | fixed |
@@ -128,28 +131,26 @@ update F-W3, alternative update the paths' standard value, draw F-W6,
 on remove F-W4, first update F-W2, spawn the standard value, message
 F-W5, the combat's standard handlers, data block 0 as `Host`.
 
-**Bundle:** U7's `HostWorld` with what this unit adds: `TalkWorld` (the
-kit's talk), `MusicWorld`, `TransitWorld`, `SceneWorld`,
-`MinigameWorld` (the tournament's score), `ModelRenderWorld`, the
+**Bundle → narrow trait (erratum above; plan check 5c-6):** U7's
+`HostServices` with what this unit's callees add (one method per callee
+whose bound lies outside `ActorWorld`); the list it replaces: U7's
+`HostWorld` + `TalkWorld`, `MusicWorld`, `TransitWorld`, `SceneWorld`,
+`MinigameWorld` (the tournament's score), `ModelRenderWorld` and the
 kit's bounds for the animation, the skeleton, the one-shot sounds and
 the expression.
 
-**Demand (R-up):** `SessionWorld`: `replay_active`,
-`current_replay_entry` (`func_800D3D04`), `leave_replay_entry`,
-`restart_replay_entry` (`_gcfrontend_entrypoint_10`, `_11`),
-`score_limit`, `time_limit`; `TransitWorld` for `_gcgoto_entrypoint_2`
-(4d: `world::transit::goto`); `SceneWorld` for `func_800EB854` (which
-pass draws the actor: the owner names it); `PlayerWorld`: the main
-player's walk (5a-1 lists `walk_main_player_to` for the same four
-originals); 4a group 1: the animation id of the row the state number
-plays (C8 and the pre-draw compare it with literals; if 4a has no
-reader, `ActorInfo::animations` with the state number). In plans:
-`kit::talk` (`_subaddiedialog_entrypoint_11`), `play_animation`,
-`is_stopped`, `first_passed`, `timer`, `send_to_actor_id`,
-`set_target_classes`, `model_of`, `standard_pre_draw`, the standard
-draw, `show_intro_text`, `fade_out_light`, `set_control_lock`,
-`set_node_camera_value` (`_capod_entrypoint_17`), `MusicWorld::
-start_track`, `MinigameWorld::set_tournament_score`.
+**Main's names (plan check 5c-6, 2026-12-22, main `29b3c97`).** Every
+callee is on main (paths below `bt_game_core`):
+
+- `SessionWorld` (`session`): `func_800D395C` `replay_active` → `in_replay_mode`; `func_800D3D04` → `current_replay_entry() -> ReplayEntry`; `_gcfrontend_entrypoint_10`, `_11` → `leave_replay_entry()`, `restart_replay_entry()`; `_gcstatusDll_entrypoint_17`, `_18` → `time_limit() -> i32`, `score_limit() -> i32`; `_gcstatusDll_entrypoint_11` → `player_count`.
+- `_gcgoto_entrypoint_2` → `world::transit::goto::warp_with_transition` (`W: GotoServices`).
+- `func_800EB854` → `world::scene::draw_lists`' `current_draw_layer(&self) -> i32`.
+- The main player's walk (`func_8008F8B0`, `func_8008F8D8`, `func_8008F904`, `func_8008F990`; was 5a-1's `walk_main_player_to`) → `actors::player::api::main_player::{main_player_reset_drone_walk, main_player_set_drone_byte_04, main_player_set_drone_on_arrival, main_player_walk_to}`.
+- `_subaddiedialog_entrypoint_11` → `actors::framework::kit::talk::start_dialog(world, owner: Option<MarkerId>, dialog: u32, options: u32, camera_target: &Vec3, argument: i16) -> u32` (`W: DialogWorld`); F-W7's `say` passes the line's `DialogId.0` as the `u32` (the lines are `subsystems::dialog::DialogId(pub u32)` values; Q-PC6-6, D-W5-84: no `DialogId`).
+- `_capod_entrypoint_17` `set_node_camera_value` → `subsystems::camera::pod::main_node_camera_passed(world, mark: f32) -> bool`.
+- `show_intro_text` → `subsystems::ui::intro_text::show_intro_text` (`chintrotext_entrypoint_1`, `W: IntroTextBounds`); `fade_out_light` → `subsystems::effects::lights::fader::fade_out_light`; `set_control_lock` → the player's `set_control_lock(ControlLock)` (`actors::player::lifecycle`).
+- The framework: `actors::framework::animation::playback::{play_animation, is_stopped, first_passed}` and the timer, `messages::send_to_actor_id` (`W: ActorWorld`), `markers`' `set_target_classes(layers: DrawLayerMask)` (or `draw::set_target_classes(framework, actor, classes)`), `model::model_of(world, marker) -> Option<AssetRef>`, `model_draw::standard_pre_draw(world, actor)`; `MusicWorld::start_track`; `MinigameWorld::set_tournament_score` (U1).
+- The messages of the table above on main's catalogue (`actors::framework::messages`): `ACTIVATED` (0x95), `DIALOG_CHOICE` (0x30, "asks for a number"), `DIALOG_STEP` (0x2F), `DIALOG_ENDED` (0x2E), `SHOT_END` (0x0B), `OPTION_EVENT` (0x20), `PRE_DRAW` (0x1F), `RESOURCES_ACQUIRED` / `RESOURCES_RELEASED` (0x29, 0x2A: the plan's "talk starts, talk ends"), `PLAYER_NOTICE` (0x32). The quiz's own (0x82 to 0x8C, 0x6C, 0x3B) are not in the catalogue: §8's constants, home per Q-5c6-11.
 
 ## 6. The cut
 
@@ -167,7 +168,7 @@ family function and then stores the state, with the three exceptions of
 |---|---|---|
 | `enter_opening` | 1 to 6 | a line, a camera preset |
 | `enter_round_intro` | 7 to 10 | the intro's line (`say_round_intro`), the scores' reset, the preset, the progress, the intro text. The three arms stay separate: they call the animation and the preset in different orders [O7] |
-| `say_round_intro(world, actor, heard: GameFlag, first_time: TextId, again: TextId)` | (7, 8, 10) | the flag-gated line: three identical blocks [O7: the flag's read, its set and the line keep their order] |
+| `say_round_intro(world, actor, heard: GameFlag, first_time: DialogId, again: DialogId)` | (7, 8, 10) | the flag-gated line: three identical blocks [O7: the flag's read, its set and the line keep their order] |
 | `enter_next_question(world, actor) -> Option<ShowState>` | 11 | answers the state to enter instead (the round is over; a general question goes straight to `QUESTION`) |
 | `enter_question` | 13, 14 | the menu's mode, the phase, the clock, the sends |
 | `enter_answering` | 15, 16 | the two arms differ in the menu's mode, the phase and the confirm time: one function with the three as a row of constants |
@@ -186,7 +187,7 @@ family function and then stores the state, with the three exceptions of
 | `ACTIVATED` (0x95) | `on_activated(world, actor)` | opens the camera, then enters by the quiz's `resume` (and, for the opening, by the replay's entry or the mode) |
 | the dialog asks for a number (0x30) | `dialog_number(world, actor, text, which: i16) -> i32` | the lowest score, the score limit, the time limit or the picked contestant's score, by the text |
 | a step of the dialog, `DIALOG_STEP` (0x2F; not 4a g3's `DIALOG_CUE`, P4-06) | `on_dialog_cue(world, actor, cue: i16) -> i32` | 1: `BUTTON`; 2 to 5: four presets; 6: `HOST_DEFEATED`; 7 to 13: a light and a cheer for a contestant (a row of seven pairs, literals); else 0 |
-| a line has ended (0x2E) | `on_line_ended(world, actor, text, answer: i16)` with `state_after_line(text: TextId) -> Option<ShowState>` | the lines with one fixed successor are `state_after_line`'s `match` over the ranges of `lines`; the others have an arm: the opening's lines (the state plus one; one takes the camera back first), the round intros and the two multiplayer starts (start the quiz's clock, then `NEXT_QUESTION`), the tie's two steps, the replay's questions (by the answer), the multiplayer winner's two steps, the farewell |
+| a line has ended (0x2E) | `on_line_ended(world, actor, text, answer: i16)` with `state_after_line(text: DialogId) -> Option<ShowState>` | the lines with one fixed successor are `state_after_line`'s `match` over the ranges of `lines`; the others have an arm: the opening's lines (the state plus one; one takes the camera back first), the round intros and the two multiplayer starts (start the quiz's clock, then `NEXT_QUESTION`), the tie's two steps, the replay's questions (by the answer), the multiplayer winner's two steps, the farewell |
 | a shot has ended (0x0B) | inline | takes the camera back; two shots lead on; answers 4 |
 | the menu (0x20) | F-W14 | – |
 | a contestant buzzed (0x83) | inline | from `QUESTION` or `SECOND_CHANCE` into the answering state; answers 0 otherwise (the contestant reads the answer) |
@@ -331,7 +332,10 @@ text `ROUND_TITLE` (0x1A89).
 ## 11. Open questions
 
 Q-5c6-7 (the nine bits, lifecycle bits 16 and 20), Q-5c6-11 (the
-messages' names) of `minigame.md`.
+messages' names) of `minigame.md`. The plan check's Q-PC6-6 (`TextId`; in
+`minigame.md` §11): **Answered (provisional, D-W5-84, 2026-12-22):**
+`DialogId` for dialog numbers, no `TextId`; the show's lines are
+`DialogId` constants.
 
 ## 12. Checks
 
@@ -342,7 +346,7 @@ messages' names) of `minigame.md`.
 - [x] The state, the messages, the texts cite O2; the picked contestant
       is raw [O5].
 - [x] No `&mut` output.
-- [x] No duplicate type (`TextId`, `Message`, `AnimationIndex` are the
+- [x] No duplicate type (`DialogId` (main's, D-W5-84), `Message`, `AnimationIndex` are the
       earlier plans').
 - [x] The three long functions have their helpers (§6); at most five
       parameters.
