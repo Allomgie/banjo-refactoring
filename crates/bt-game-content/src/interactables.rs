@@ -14,6 +14,7 @@ pub mod bob_panel;
 pub mod bounce;
 pub mod breakables;
 pub mod bubble_elevator;
+pub mod canary_mary_cage;
 pub mod cannon;
 pub mod cauldron_energy_bars;
 pub mod cave_of_horrors_doors;
@@ -35,9 +36,12 @@ pub mod fire_torch;
 pub mod flight_pad_switch;
 pub mod footwear;
 pub mod ggm_lobby_door;
+pub mod gold_snakehead;
 pub mod heggy_split_up_cover;
+pub mod ice_cube;
 pub mod jade_snake_grove_gate;
 pub mod kickball_stadium_doors;
+pub mod lagoon_inn_blocked_wall;
 pub mod lift_doors;
 pub mod link_grills;
 pub mod lobby_door;
@@ -49,6 +53,7 @@ pub mod mumbo_skull;
 pub mod onion_platform;
 pub mod perspex_box;
 pub mod poster;
+pub mod roar_grill;
 pub mod roof_breakables;
 pub mod roof_doors;
 pub mod shock_pad_switch;
@@ -97,6 +102,7 @@ use bob_panel::{BobPanelServices, bob_panel_kinds};
 use bounce::bounce_kinds;
 use breakables::{BreakablesWorld, breakables_kinds};
 use bubble_elevator::{BubbleElevatorBounds, bubble_elevator_kinds};
+use canary_mary_cage::{CanaryMaryCageServices, canary_mary_cage_kinds};
 use cannon::{CannonBounds, cannon_kinds};
 use cauldron_energy_bars::cauldron_energy_bars_kinds;
 use climb_base::{ClimbBaseServices, climb_base_kinds};
@@ -110,11 +116,15 @@ use electric_fence::{ElectricFenceServices, electric_fence_kinds};
 use fire_torch::{FireTorchBounds, fire_torch_kinds};
 use flight_pad_switch::{FlightPadWorld, flight_pad_kinds};
 use footwear::{FootwearServices, footwear_kinds};
+use gold_snakehead::{GoldSnakeheadServices, gold_snakehead_kinds};
+use ice_cube::{IceCubeServices, ice_cube_kinds};
+use lagoon_inn_blocked_wall::{LagoonInnBlockedWallServices, lagoon_inn_blocked_wall_kinds};
 use link_grills::{LinkGrillsWorld, link_grills_kinds};
 use move_pads::{MovePadsBounds, move_pads_kinds};
 use mumbo_pad::{MumboPadFamilyWorld, mumbo_pad_kinds};
 use onion_platform::{OnionPlatformBounds, onion_platform_kinds};
 use perspex_box::{PerspexBoxWorld, perspex_box_kinds};
+use roar_grill::{RoarGrillServices, roar_grill_kinds};
 use shock_pad_switch::{ShockPadSwitchWorld, shock_pad_switch_kinds};
 use signpost::{SignpostServices, signpost_kinds};
 use split_up_pads::{SplitUpPadsBounds, split_up_pads_kinds};
@@ -171,6 +181,11 @@ pub trait InteractablesWorld:
     + TempleDoorsServices
     + TntServices
     + BeehiveServices
+    + CanaryMaryCageServices
+    + GoldSnakeheadServices
+    + IceCubeServices
+    + LagoonInnBlockedWallServices
+    + RoarGrillServices
     + CratesServices
     + SplitUpPadsBounds
     + SuperstashBounds
@@ -225,6 +240,11 @@ impl<
         + TempleDoorsServices
         + TntServices
         + BeehiveServices
+        + CanaryMaryCageServices
+        + GoldSnakeheadServices
+        + IceCubeServices
+        + LagoonInnBlockedWallServices
+        + RoarGrillServices
         + CratesServices
         + SplitUpPadsBounds
         + SuperstashBounds
@@ -317,5 +337,10 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(washer_door_kinds::<W>());
     kinds.extend(weldar_door_kinds::<W>());
     kinds.extend(dumbwaiter_lift_kinds::<W>());
+    kinds.extend(canary_mary_cage_kinds::<W>());
+    kinds.extend(gold_snakehead_kinds::<W>());
+    kinds.extend(ice_cube_kinds::<W>());
+    kinds.extend(lagoon_inn_blocked_wall_kinds::<W>());
+    kinds.extend(roar_grill_kinds::<W>());
     kinds
 }

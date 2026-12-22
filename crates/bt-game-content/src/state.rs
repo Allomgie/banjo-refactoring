@@ -118,6 +118,16 @@ pub struct Interactables {
     pub world_entry_doors: WorldEntryDoorsData,
     /// The Cauldron Keep energy bars' ROM content.
     pub cauldron_energy_bars: EnergyBarsData,
+    /// The Canary Mary cage's ROM content.
+    pub canary_mary_cage: crate::interactables::canary_mary_cage::CageData,
+    /// The golden snake heads' ROM content.
+    pub gold_snakehead: crate::interactables::gold_snakehead::SnakeheadData,
+    /// The ice cubes' ROM content.
+    pub ice_cube: crate::interactables::ice_cube::IceCubeData,
+    /// The Lagoon Inn's blocked wall and its rubble's ROM content.
+    pub lagoon_inn_blocked_wall: crate::interactables::lagoon_inn_blocked_wall::BlockedWallData,
+    /// The roar grill's ROM content.
+    pub roar_grill: crate::interactables::roar_grill::RoarGrillData,
     /// The door library's tables (`interactables::door`).
     pub door: crate::interactables::door::DoorData,
     /// The bubble elevator's ROM content.

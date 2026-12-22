@@ -4272,10 +4272,10 @@ summary = "Breakable secret wall connected to Jolly's (Jolly Roger's Lagoon): wh
 confidence = "high"
 evidence = "func_800DA544(0x3A9) = FLAG_3A9_PHYSICAL_JRL_SecretWallDestroyed; func_800EA05C() == 0xED (MAP_ED_JRL_JOLLYS); _glcutDll_entrypoint_6(0x1A7 MAP_1A7_JRL_JOLLY_ROGERS_LAGOON, 0x32); _chexploder_entrypoint_3 explosion; func_800BBCB8 debris, sound 0x488 via func_80101180; _capod_entrypoint_13(actor, 0, 0x1C, 0x910)."
 merge_with = []
-rust_notes = "Small state enum (Idle, ExplodeTimer, WarpTimer); message handlers 0x40/0x49/0x5/0x90 map to the actor message enum. Same 'explode on message 0x40 and set flag' pattern as ch/TalTorpWall - a shared BreakableWall helper with per-instance flag/effects would cover both."
+rust_notes = "`bt_game_content::interactables::lagoon_inn_blocked_wall`: 7 of 7: the wall's `update`, `first_update`, `on_message`, the rubble's `rubble_broken`, `rubble_on_message` and the two getters. The narrow `LagoonInnBlockedWallServices` is the module's services trait (rule 19a); the ROM content is `BlockedWallData`` in `Interactables`. Oracle: spec `verification/specs/bt_game_content/interactables/lagoon_inn_blocked_wall.toml`, adapter `port_tests/src/content_interactables_lagoon_inn_blocked_wall.rs`, helpers `content_interactables_scene_world` and `content_interactables_scene_cases` (no SPEC)."
 asm_only = []
 open_questions = "Which attack sends message 0x40 (grenade egg vs. talon torpedo); the role of message 0x49 (cutscene trigger via _glcutDll_entrypoint_19(0x32))."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -6004,11 +6004,11 @@ summary = "Canary Mary's cage in Glitter Gulch Mine's Canary Cave: breaks open w
 confidence = "high"
 evidence = "Flags FLAG0_001_STATE_CANARY_MARY_CAGE_BROKEN, FLAG_066_PROGRESS_GGM_CANARY_MARY_FREED_1, FLAG_507_PROGRESS_GGM_CANARY_MARY_FREED_READY_TO_RACE; _chexploder_entrypoint_4/6/9, su/baddie/link; ActorInfo D_80800674 in the TU (update 0x8080018C, message 0x80800410); map MAP_DB_GGM_CANARY_CAVE."
 merge_with = []
-rust_notes = "Breakable = exploder component + flag write; state set helper becomes an enter() hook."
+rust_notes = "`bt_game_content::interactables::canary_mary_cage`: 7 of 7: `set_state`, `update`, `first_update`, `on_removal`, `broken`, `on_message` and the getter `info`. The narrow `CanaryMaryCageServices` is the module's services trait (rule 19a); the ROM content is `CageData`` in `Interactables`. Oracle: spec `verification/specs/bt_game_content/interactables/canary_mary_cage.toml`, adapter `port_tests/src/content_interactables_canary_mary_cage.rs`, helpers `content_interactables_scene_world` and `content_interactables_scene_cases` (no SPEC)."
 asm_only = []
 open_questions = "func_80800000_chcanarymarycage is asm-only (0x18C bytes); it is the 'set state' function called with 2/3/4 from update, init and the message handler (likely func_80102424 plus per-state side effects)."
 asm_review_note = "func_80800000 is confirmed as the set-state function. State 3 walks nearby players (420 units) to a cutscene spot; state 4 sets FLAG0_001 and turns collision off."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -7039,10 +7039,10 @@ summary = "A TDL grill/gate that opens when the T-Rex roars a fixed sequence of 
 confidence = "medium"
 evidence = "Message handler compares msg 0x1D/0x1E against D_80800250[actorData[4]] and advances or resets the index; on completion func_800FC63C(0x10,-1) (jingle, 1ED4E30); message 0xB with arg 0x4C sets flag 0xA22 and despawns. Opens with _chdoormake_entrypoint_3/8 and runs _chdoor_entrypoint_0 (generic door). Camera pod shot _capod_entrypoint_13(..,0x4C,0x810). Marker target class func_8010A800 (1EE4020)."
 merge_with = []
-rust_notes = "Roar sequence table -> const [RoarKind; N]; the index stored as f32 in actorData[4] becomes a usize. Door behaviour comes from interactables::door (composition, not copy)."
+rust_notes = "`bt_game_content::interactables::roar_grill`: 4 of 4: `first_update`, `update`, `on_message` and the getter `info` (the private `open`, `next_roar` and `hear_roar` are the original's inlined parts). The narrow `RoarGrillServices` is the module's services trait (rule 19a); the ROM content is `RoarGrillData` (`D_80800250_chdinoroargrill`)` in `Interactables`. Oracle: spec `verification/specs/bt_game_content/interactables/roar_grill.toml`, adapter `port_tests/src/content_interactables_roar_grill.rs`, helpers `content_interactables_scene_world` and `content_interactables_scene_cases` (no SPEC)."
 asm_only = []
 open_questions = "Which messages 0x1D/0x1E are (small vs big roar) and which TDL spot this grill is at are not confirmed in code (no map id checked)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -9808,10 +9808,10 @@ summary = "Mayahem Temple golden snake heads and the doors they open: six snake-
 confidence = "medium"
 evidence = "FLAG_59C_PHYSICAL_MT_TreasureChamberOpen_Top, flag 0x18B, func_800DA564/func_800DA7A8(6, n, 3) = 3-bit counter at flag 6, func_80101180(0x10E, 7, 0) when the counter reaches 6, _subaddiefind_entrypoint_2/3(0x10D) pairing, _gccubesearch_entrypoint_1(0x1EA) + _gspropctrl_entrypoint_11 mirror plane, _chdoormake_entrypoint_3(..., 0x41, 0x18B) and (..., 0x60, 0x59C), _glcutDll_entrypoint_19(0xD). Three ActorInfo descriptors (entrypoint_0..2)."
 merge_with = []
-rust_notes = "Hit counter stored in game flags should become a typed counter in progress. The doors are instances of the shared door kind (doormake) with data {flag, angle, distance, sfx, cutscene}; only the snake head has its own behaviour."
+rust_notes = "`bt_game_content::interactables::gold_snakehead`: 10 of 10: the head's `head_first_update`, `head_update`, `head_draw`, `head_hit`, `head_on_message`, the gate's and top door's `first_update` and the three getters. The narrow `GoldSnakeheadServices` is the module's services trait (rule 19a); the ROM content is `SnakeheadData` (`D_808004F0_chgoldsnakehead`)` in `Interactables`. Oracle: spec `verification/specs/bt_game_content/interactables/gold_snakehead.toml`, adapter `port_tests/src/content_interactables_gold_snakehead.rs`, helpers `content_interactables_scene_world` and `content_interactables_scene_cases` (no SPEC)."
 asm_only = []
 open_questions = "Which door/actor is 0x10E (the message 7 receiver) and what flag 0x18B is (unnamed). Whether the two doors should move to a shared interactables::doors data table instead."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -12928,10 +12928,10 @@ summary = "Ice cubes in Hailfire Peaks that encase another actor or prop (found 
 confidence = "medium"
 evidence = "func_80800018 checks FLAG_1C5 (FTT) and FLAG_378_PHYSICAL_HFP_KilledMildred; func_808006C4 sets 0x378 for variant 0 and plays dialog 0x12D3. Capture: func_80800508 uses _subaddiefind_entrypoint_0 (kind 0x1F4) or _gccubesearch_entrypoint_6 + _subaddiefind_entrypoint_12, then disables the target (func_8010A570/A624, func_80103110) and links it via su/baddie/link; release re-enables it and calls _chbounce_entrypoint_5. Effects: func_800BBCB8 (core2/1E93440), func_801094E0 (core2/1EE27C0)."
 merge_with = []
-rust_notes = "Container pattern: a Captured(ActorId) link plus a release() that restores the target's flags; the per-variant capture table becomes a const array of (kind_or_prop_id, bounce_type). Mildred is a named variant with dialog and a progress flag; keep her as data, not a separate type. ch/mricecube (George) is the matching husband but shares no code."
+rust_notes = "`bt_game_content::interactables::ice_cube`: 14 of 14: `first_update`, `update`, `on_message`, `draw`, `find_actor`, `find_by_prop`, `capture`, `approach`, `hold_point`, `release`, `shatter`, `creak` and the two getters. The narrow `IceCubeServices` is the module's services trait (rule 19a); the ROM content is `IceCubeData`` in `Interactables`. Oracle: spec `verification/specs/bt_game_content/interactables/ice_cube.toml`, adapter `port_tests/src/content_interactables_ice_cube.rs`, helpers `content_interactables_scene_world` and `content_interactables_scene_cases` (no SPEC)."
 asm_only = []
 open_questions = "Whether the non-zero variants are used outside Hailfire Peaks is not checked (no map id in the TU). The role could also be enemies::mildred if Mildred is treated as a mini-boss."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

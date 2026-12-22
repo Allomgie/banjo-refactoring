@@ -1078,6 +1078,88 @@ mod bubble_elevator_services {
     }
 }
 
+mod canary_mary_cage_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::ShortVec3;
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::breakables::BreakServices;
+    use bt_game_content::interactables::canary_mary_cage::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::actors::player::state_machine::WalkPace;
+    use bt_game_core::actors::player::state_machine::drone::ArrivalHook;
+    use bt_game_core::subsystems::effects::exploder::kind::ExploderOptions;
+    impl bt_game_content::interactables::canary_mary_cage::CanaryMaryCageServices
+        for crate::world::World
+    {
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_interactables")
+        }
+        fn fetch_data_block(&mut self, actor: ActorIndex, slot: usize) {
+            not_ported!("func 80100094", "content_interactables")
+        }
+        fn reset_drone_walk(&mut self, player: PlayerSlot) {
+            not_ported!("func 800F497C", "content_interactables")
+        }
+        fn set_drone_byte_04(&mut self, player: PlayerSlot, value: u8) {
+            not_ported!("func 800F49A8", "content_interactables")
+        }
+        fn set_drone_byte_05(&mut self, player: PlayerSlot, value: u8) {
+            not_ported!("func 800F4A00", "content_interactables")
+        }
+        fn set_drone_on_arrival(
+            &mut self,
+            player: PlayerSlot,
+            hook: Option<ArrivalHook<Self>>,
+            argument: i32,
+        ) {
+            not_ported!("func 800F49D4", "content_interactables")
+        }
+        fn walk_to(&mut self, player: PlayerSlot, target: &Vec3, pace: WalkPace) {
+            not_ported!("func 800F4AC0", "content_interactables")
+        }
+        fn main_player_push_out_of_cylinder(
+            &mut self,
+            centre: &Vec3,
+            top: f32,
+            bottom: f32,
+            radius: f32,
+        ) -> bool {
+            not_ported!("func 8008FB10", "content_interactables")
+        }
+        fn main_player_push_out_of_centred_box(
+            &mut self,
+            centre: &Vec3,
+            half_x: f32,
+            half_y: f32,
+            half_z: f32,
+        ) -> bool {
+            not_ported!("func 8008FAC8", "content_interactables")
+        }
+        fn main_player_busy(&mut self) -> bool {
+            not_ported!("func 80090270", "content_interactables")
+        }
+        fn in_cutscene(&mut self) -> bool {
+            not_ported!("func 800DB9B0", "content_interactables")
+        }
+        fn explode_at(
+            &mut self,
+            source: ActorIndex,
+            position: &ShortVec3,
+            options: ExploderOptions,
+        ) {
+            not_ported!("chexploder_entrypoint_4", "content_interactables")
+        }
+        fn standard_pre_draw(&mut self, actor: ActorIndex) {
+            not_ported!("func 801015D0", "content_interactables")
+        }
+        fn draw_with_message_list(&mut self, actor: ActorIndex) {
+            not_ported!("func 801018A4", "content_interactables")
+        }
+    }
+}
+
 mod cannon_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
@@ -1974,6 +2056,179 @@ mod footwear_services {
     }
 }
 
+mod gold_snakehead_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::breakables::BreakServices;
+    use bt_game_content::interactables::door::DoorOptions;
+    use bt_game_content::interactables::door::DoorStart;
+    use bt_game_content::interactables::gold_snakehead::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::props::node::NodePropRef;
+    use bt_game_core::subsystems::progress::GameFlag;
+    impl bt_game_content::interactables::gold_snakehead::GoldSnakeheadServices for crate::world::World {
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_interactables")
+        }
+        fn start_track_at(&mut self, track: i32, volume: i32) {
+            not_ported!("func 800FC63C", "content_interactables")
+        }
+        fn progress_counter(&mut self, first: GameFlag, bits: i32) -> i32 {
+            not_ported!("func 800DA564", "content_interactables")
+        }
+        fn set_progress_counter(&mut self, first: GameFlag, value: i32, bits: i32) {
+            not_ported!("func 800DA7A8", "content_interactables")
+        }
+        fn first_prop_with_id_near(&mut self, id: i32, position: &Vec3) -> Option<NodePropRef> {
+            not_ported!("_gccubesearch_entrypoint_1", "content_interactables")
+        }
+        fn prop_position(&mut self, prop: NodePropRef) -> Vec3 {
+            not_ported!("_gspropctrl_entrypoint_11", "content_interactables")
+        }
+        fn frame_delta(&mut self) -> f32 {
+            not_ported!("func 800D8FF8", "content_interactables")
+        }
+        fn cutscene_runs(&mut self, cutscene: i32) -> bool {
+            not_ported!("_glcutDll_entrypoint_19", "content_interactables")
+        }
+        fn make_sliding(
+            &mut self,
+            actor: ActorIndex,
+            yaw: f32,
+            pitch: f32,
+            distance: f32,
+            options: DoorOptions,
+            flag: Option<GameFlag>,
+        ) -> DoorStart {
+            not_ported!("_chdoormake_entrypoint_3", "content_interactables")
+        }
+        fn set_open_delay(&mut self, actor: ActorIndex, seconds: f32) {
+            not_ported!("_chdoormake_entrypoint_6", "content_interactables")
+        }
+        fn use_sound_preset(&mut self, actor: ActorIndex, preset: usize) {
+            not_ported!("_chdoormake_entrypoint_8", "content_interactables")
+        }
+        fn set_event(&mut self, actor: ActorIndex, index: usize, shot: u8, shot_options: u16) {
+            not_ported!("_chdoormake_entrypoint_9", "content_interactables")
+        }
+        fn set_event_cutscene(&mut self, actor: ActorIndex, index: usize, cutscene: u8) {
+            not_ported!("_chdoormake_entrypoint_12", "content_interactables")
+        }
+    }
+}
+
+mod ice_cube_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::breakables::BreakServices;
+    use bt_game_content::interactables::ice_cube::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::talk::ApproachRules;
+    use bt_game_core::actors::framework::kit::talk::DialogRole;
+    use bt_game_core::actors::framework::kit::talk::FormDialog;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::props::node::NodePropRef;
+    use bt_game_core::actors::framework::world::SoundScriptRef;
+    use bt_game_core::subsystems::dialog::DialogHooks;
+    use bt_game_core::subsystems::dialog::DialogId;
+    impl bt_game_content::interactables::ice_cube::IceCubeServices for crate::world::World {
+        fn play_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80102424", "content_interactables")
+        }
+        fn is_stopped(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80101DDC", "content_interactables")
+        }
+        fn fetch_data_block(&mut self, actor: ActorIndex, slot: usize) {
+            not_ported!("func 80100094", "content_interactables")
+        }
+        fn shake_if_drilled(&mut self, actor: ActorIndex, amount: i32) -> bool {
+            not_ported!("_subaddieDll_entrypoint_6", "content_interactables")
+        }
+        fn is_drilled_by(&mut self, actor: ActorIndex, other: MarkerId) -> bool {
+            not_ported!("_subaddieDll_entrypoint_5", "content_interactables")
+        }
+        fn reset_activity_radius(&mut self, actor: ActorIndex, everywhere: bool) {
+            not_ported!("_subaddieDll_entrypoint_4", "content_interactables")
+        }
+        fn role_of_dialog(
+            &mut self,
+            actor: ActorIndex,
+            dialog: i32,
+            texts: &[FormDialog],
+        ) -> DialogRole {
+            not_ported!("_subaddiedialog_entrypoint_9", "content_interactables")
+        }
+        fn approach_by_form(
+            &mut self,
+            actor: ActorIndex,
+            point: &Vec3,
+            rules: &ApproachRules,
+            texts: &[FormDialog],
+        ) -> Option<u32> {
+            not_ported!("_subaddiedialog_entrypoint_8", "content_interactables")
+        }
+        fn start_dialog(
+            &mut self,
+            dialog: DialogId,
+            options: u32,
+            camera_target: Option<&Vec3>,
+            owner: Option<MarkerId>,
+            hooks: DialogHooks<Self>,
+            argument: i16,
+        ) -> u32
+        where
+            Self: Sized,
+        {
+            not_ported!(
+                "_subaddiedialog_entrypoint_11,func 800C0534",
+                "content_interactables"
+            )
+        }
+        fn set_shot_scaled(&mut self, framing: &[f32; 4], scale: f32) {
+            not_ported!("_gcdialogcamera_entrypoint_3", "content_interactables")
+        }
+        fn start_bounce(&mut self, row: usize, actor: ActorIndex) -> Option<ActorIndex> {
+            not_ported!("_chbounce_entrypoint_5", "content_interactables")
+        }
+        fn current_view_sees_sphere(&mut self, centre: &Vec3, radius: f32) -> bool {
+            not_ported!("func 800E3E8C", "content_interactables")
+        }
+        fn scaled_draw_radius(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80103FB8", "content_interactables")
+        }
+        fn bone_position(&mut self, actor: ActorIndex, bone: i32) -> Option<Vec3> {
+            not_ported!("_subaddieskeleton_entrypoint_0", "content_interactables")
+        }
+        fn nearest_prop_with_ids_nearby(
+            &mut self,
+            ids: &[i32],
+            position: &Vec3,
+        ) -> Option<NodePropRef> {
+            not_ported!("_gccubesearch_entrypoint_6", "content_interactables")
+        }
+        fn prop_position(&mut self, prop: NodePropRef) -> Vec3 {
+            not_ported!("_gspropctrl_entrypoint_11", "content_interactables")
+        }
+        fn prop_placement(&mut self, prop: NodePropRef) -> u32 {
+            not_ported!("IceCubeServices::prop_placement", "content_interactables")
+        }
+        fn play_one_shot_at(
+            &mut self,
+            actor: ActorIndex,
+            position: Option<&Vec3>,
+            sound: SoundScriptRef,
+            time: f32,
+        ) -> bool {
+            not_ported!("_subaddieaudioquick_entrypoint_3", "content_interactables")
+        }
+        fn spawn_hit_flash(&mut self, position: &Vec3, scale: f32) {
+            not_ported!("func 801094E0", "content_interactables")
+        }
+    }
+}
+
 mod jade_snake_grove_gate_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
@@ -2008,6 +2263,43 @@ mod round_doors_services {
     {
         fn unlock_frontend_entry(&mut self, entry: i32) {
             not_ported!("_gcfrontend_entrypoint_9", "content_interactables")
+        }
+    }
+}
+
+mod lagoon_inn_blocked_wall_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::interactables::breakables::BreakServices;
+    use bt_game_content::interactables::lagoon_inn_blocked_wall::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::player::ControlLock;
+    use bt_game_core::subsystems::effects::DebrisColumn;
+    use bt_game_core::world::manager::MapId;
+    impl bt_game_content::interactables::lagoon_inn_blocked_wall::LagoonInnBlockedWallServices
+        for crate::world::World
+    {
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_interactables")
+        }
+        fn step_timer(&mut self, timer: &mut f32) -> bool {
+            not_ported!("func 800D9078", "content_interactables")
+        }
+        fn set_control_lock(
+            &mut self,
+            player: bt_game_core::actors::player::PlayerSlot,
+            lock: ControlLock,
+        ) {
+            not_ported!("func 800F82D4", "content_interactables")
+        }
+        fn start_cutscene(&mut self, cutscene_map: MapId, cutscene: i32) {
+            not_ported!("_glcutDll_entrypoint_6", "content_interactables")
+        }
+        fn cutscene_runs(&mut self, cutscene: i32) -> bool {
+            not_ported!("_glcutDll_entrypoint_19", "content_interactables")
+        }
+        fn spawn_debris_column_at(&mut self, actor: ActorIndex, column: DebrisColumn) {
+            not_ported!("func 80109704", "content_interactables")
         }
     }
 }
@@ -2585,6 +2877,42 @@ mod perspex_box_switch_services {
     impl bt_game_content::interactables::perspex_box::PerspexBoxSwitchServices for crate::world::World {
         fn probe_floor(&mut self, actor: ActorIndex) -> bool {
             not_ported!("func 80104E78", "content_interactables")
+        }
+    }
+}
+
+mod roar_grill_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::interactables::breakables::BreakServices;
+    use bt_game_content::interactables::door::DoorOptions;
+    use bt_game_content::interactables::door::DoorStart;
+    use bt_game_content::interactables::roar_grill::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::subsystems::progress::GameFlag;
+    impl bt_game_content::interactables::roar_grill::RoarGrillServices for crate::world::World {
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_interactables")
+        }
+        fn start_track_at(&mut self, track: i32, volume: i32) {
+            not_ported!("func 800FC63C", "content_interactables")
+        }
+        fn make_sliding(
+            &mut self,
+            actor: ActorIndex,
+            yaw: f32,
+            pitch: f32,
+            distance: f32,
+            options: DoorOptions,
+            flag: Option<GameFlag>,
+        ) -> DoorStart {
+            not_ported!("_chdoormake_entrypoint_3", "content_interactables")
+        }
+        fn use_sound_preset(&mut self, actor: ActorIndex, preset: usize) {
+            not_ported!("_chdoormake_entrypoint_8", "content_interactables")
+        }
+        fn door_update(&mut self, actor: ActorIndex) {
+            not_ported!("_chdoor_entrypoint_0", "content_interactables")
         }
     }
 }
