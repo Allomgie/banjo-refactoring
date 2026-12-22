@@ -4,6 +4,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5c-9 (2026-12-22):** §2 names every original in full (tool 31 = plan 31; 29 once 5c-6 U1 has moved F8 and F10 to `subsystems::minigame` in the mapping, D-W5-86). Names, messages and flags are main's; the mini-game API is PC_5c-6 §8 (D-W5-83, -84). New §2.1: main's item and the reach (rule 19a) for every callee; where a row's word differs, §2.1 wins. Interrupts: 0x5D `InterruptId::CODE_5D`, 0x5F `UNLIMITED_EGGS`, 0x69 `CODE_69`. Lands after 5c-6 U1, U2, U3 and U4. Details: `wave5/coord/plancheck/PC_5c-9.md`.
+
 > **Progress note (group planner 5c-9, updated 2026-11-22).**
 > - Cut into 6 units (§0.1). All six written: `balloon_burst`,
 >   `hoop_hurry`, `zubbas_nest`, `clinker`, `ordnance_storage`,
@@ -57,8 +59,8 @@ functions are helpers of the shell (owner 5c-6): §0.5.
   handlers getter `func_80108ED0`. An empty hook of the overlay (clinker,
   ordnance storage, saucer target) is a `Some` of an empty function of the
   module: the framework tests the slot for NULL (VERIFICATION I19).
-- **Hooks** (K3, K5): `fn name<W: <Bundle>>(world: &mut W, actor:
-  ActorIndex, …)`; one bundle per module with a blanket impl (K4). Block
+- **Hooks** (K3, K5): `fn name<W: <Family>Services>(world: &mut W, actor:
+  ActorIndex, …)`; one narrow services trait per module (erratum 2026-12-20). Block
   fields are read into Rust locals, the calls made, the stores written
   back; a store before a stop point stays before it. `SubGame` and
   `Scoreboard` (5c-6, `Copy`) are copied out of the block, passed `&mut`
@@ -96,19 +98,19 @@ functions are helpers of the shell (owner 5c-6): §0.5.
 | | 19 | `kind_latch_2()` (4a's neutral accessor, P1-17, W-3) | 4a | balloon (multiplayer; stored, not read in the TU), saucer (leaving by a warp) |
 | ids +0x6C | 8..0 | `kind_value()` (P3-19) | 5-0 | the controllers' timer slot (balloon, hoop) copied into their targets; the zubba's type |
 | territory +0x70 | 15..10 | the state number | 5-0 | every kind |
-| | 0 | `positional_sounds` (5b-8's reading) | 4a g1 | balloon, hoop (passed to the pooled sound) |
-| behaviour +0x74 | 30 | `kind_behaviour_bit()` (4a's accessor, P1-17) | 4a | zubba (bounce side), saucer (a dialog runs) |
-| | 29 | `behaviour_bit_29()` (4a's neutral accessor, P1-17, W-3; 5c-3's Q-5c3-8 the same); the saucer's private view | 4a | saucer (the course point's smoothing has started) |
-| | 20 | `behaviour_bit_20()` (4a's neutral accessor, P1-17, W-3); views per kind | 4a | zubbas' demonstration zubba (cleared); saucer (set outside the first-person view) |
-| | 18 | `behaviour_bit_18()` (4a's neutral accessor, P1-17, W-3); `entry_checked` is the ordnance trigger's view | 4a | ordnance storage's trigger |
+| | 0 | `sounds_are_positional` (5b-8's reading) | 4a g1 | balloon, hoop (passed to the pooled sound) |
+| behaviour +0x74 | 30 | `talk_latched()` (4a's accessor, P1-17) | 4a | zubba (bounce side), saucer (a dialog runs) |
+| | 29 | `kind_behaviour_bit_29()` (4a's neutral accessor, P1-17, W-3; 5c-3's Q-5c3-8 the same); the saucer's private view | 4a | saucer (the course point's smoothing has started) |
+| | 20 | `has_blob_shadow()` (main's name: the actor has the framework's shadow) | 4a | zubbas' demonstration zubba (cleared); saucer (set outside the first-person view) |
+| | 18 | `BehaviourFlags::kind_latch()` (4a's neutral accessor, P1-17, W-3); `entry_checked` is the ordnance trigger's view | 4a | ordnance storage's trigger |
 | | 15..7 | `placement_value()` (the variant) | 4a g2 | balloon and hoop (round seconds, the target shown) |
-| presentation +0x78 | 23..20 | `kind_presentation_field()` (D3 placeholder) | 5-0 | saucer target (tier) |
+| presentation +0x78 | 23..20 | `kind_index()` (D3 placeholder) | 5-0 | saucer target (tier) |
 | actor +0x3C | – | `partner` (Q-5-5) | 5-0 | every controller and its targets |
 | actor +0x50, +0x54 | – | `target_pitch`, `target_yaw` as floats | 5-0 | balloon (spin, rise speed), hoop (spin) |
 | actor +0x58 | – | `timer` (T25) | 5-0 | controllers (spawn period), balloon (pop), saucer (the finish's wait), saucer target (lifetime) |
 | actor +0x5F | – | the loop sound's source | 4a g1 | ordnance walker, saucer (engine) |
-| activity +0x7C | 12 | `frame_flag` | 4a | saucer (riders and the cabin point in the draw) |
-| marker +0x18 | 0 | `has_actor` | 4a C4 | the shooting egg (balloon, hoop, saucer target: `QUIET`) |
+| activity +0x7C | 12 | `drawn_this_frame` | 4a | saucer (riders and the cabin point in the draw) |
+| marker +0x18 | 0 | `has_actor` | 4a C4 | the shooting egg (balloon, hoop, saucer target: `QUIET_BLAST`) |
 | marker +0x28 | 9 | `set_collidable(bool)` | 4a g3 | every target |
 
 ### 0.4 Messages the group reads or sends (P1-03's table, P1-01's rule)
@@ -119,10 +121,10 @@ it, its receivers import it); the rest are global names of stage F's
 
 | Id | Name | Owner | Notes |
 |---|---|---|---|
-| 0x05 | mod: `ordnance_storage::messages::EXPLODED` (walker to controller), `…::DETONATE` (controller to walker) (P) | this group | **Q-5c9-2**; the global 0x05 is 4d T1's `TARGET_DETONATE`, a different sender |
+| 0x05 | mod: `ordnance_storage::messages::WALKER_EXPLODED` (walker to controller; D-W5-99); controller to walker: the catalogue's `Message::TARGET_DETONATE` (plan check 5c-9: the same meaning, "go off", D-W5-73; Q-PC9-2) | this group; 4d T1 | **Q-5c9-2**; Q-PC9-2 |
 | 0x0A | mod: `ordnance_storage::messages::WARN` (P) (the walker's flash) | this group | **Q-5c9-2**; 0x0A has no global name |
 | 0x0B | `SHOT_END` | 5a-1 | zubbas, clinker and ordnance triggers, saucer (replies 3 or 4) |
-| 0x0D | mod: the saucer's own constant `saucer_of_peril::messages::DIALOG_CUE` (P) (a dialog's node-shot cue, the meaning of Canary Mary's constant of that name; not 5c-5's `RELEASE_HELD` or 5b-6's `FRAME_SUBJECT`) | this group | saucer; **Q-5c9-2** |
+| 0x0D | `RELEASE_HELD` (catalogue; plan check 5c-9: the registry sends it to the parent of a spawned collectible with the packed item, the saucer's jiggy and page; as D-W5-97 for Canary Mary; replaces the module constant `DIALOG_CUE`, Q-PC9-1) | stage F | saucer; **Q-5c9-2**; Q-PC9-1 |
 | 0x0E | `POD_NODE_REACHED` (P), global (P1-03; not 5c-5's `SHOT_STEP`) | 4d L1 (the pod) | balloon (replies 3) |
 | 0x1F | `PRE_DRAW` | 4a g1 | balloon, zubba |
 | 0x29, 0x2A | `RESOURCES_ACQUIRED`, `RESOURCES_RELEASED` | 4a | balloon (shared animation) |
@@ -133,14 +135,14 @@ it, its receivers import it); the rest are global names of stage F's
 | 0x45 | mod: `zubbas_nest::zubba::messages::GAME_OVER` (P) | this group | the nest to its zubbas; **Q-5c9-2** |
 | 0x49 | `MAP_LOADED` (P1-02) | 4a g2 (N47) | clinker, ordnance storage |
 | 0x4F | `DISMISS` (4d L9, W4) where the receiver fades or ends: hoop (fade out), the controllers to their partner ("go away"); mod elsewhere: `clinker::messages::TARGET_HIT` (P) (clinker target to controller), `ordnance_storage::messages::WALKER_STRUCK` (P) (walker to controller) | 4d L9; this group | **Q-5c9-2** |
-| 0x52 | `DIALOG_CAMERA` | 5a-5 | saucer |
+| 0x52 | `DIALOG_AIM_YOURSELF` | 5a-5 | saucer |
 | 0x56 | mod: `saucer_of_peril::messages::SHOT_MESSAGE_56` (P) (from the pod, the argument the shot's node as for `SHOT_END`) | this group | **Q-5c9-2** |
 | 0x59 | `AFTER_LOOP_ALTERNATE` (4a g2, W4; the saucer's own `defer_alternate_message` sends it; replies 3 or 4) | 4a g2 | **Q-5c9-2** (P1-03) |
-| 0x57 | `DIALOG_SHOT` (5c-5, provisional) | 5c-5 | balloon, hoop, zubbas: the shell's `show_intro` (low half the text, high half unsigned) |
+| 0x57 | `DIALOG_FRAME_SHOT` (catalogue) | `gc/dialog/camera.c` | balloon, hoop, zubbas: the shell's `show_intro` (low half the text, high half unsigned) |
 | 0x77 | `FIRST_PERSON_RAISED` (4d S5, P2-18) | 4d S5 | clinker and ordnance triggers |
 | 0x95 | `ACTIVATED` | 4a | every controller |
 | 0x96 | `PLAYER_DIED` (4d S5, W4; P1-03) | 4d S5 | zubbas, clinker, ordnance storage |
-| 0x98 | `QUIET` (4c g6) | 4c | to the egg that hit (balloon, hoop, saucer target) when its marker has an actor |
+| 0x98 | `QUIET_BLAST` (4c g6) | 4c | to the egg that hit (balloon, hoop, saucer target) when its marker has an actor |
 | 0x9F | `PARTY_DEFEATED` (global; confirmed by round 2's D4: `ba/sudie.c` broadcasts it on game over when no other party member is left) | `ba/sudie.c` | clinker, ordnance storage |
 
 ### 0.5 Shared helpers of the shell (5-0 N-14; Q-5c9-1)
@@ -164,19 +166,19 @@ F-M31..F-M33, with Chompa's third alias on F-H2); the scratch crate's
 ```rust
 // subsystems::minigame (5c-6 F-M31..F-M33; Q-5c9-1, P1-05)
 /// T-H1. A round result's dialog and its options (the C's out-param, O6).
-pub struct ResultDialog { pub dialog: TextId, pub options: i32 }
-bundle! { ShellHelperWorld: ActorWorld, ProgressWorld, CoreWorldPlus, TimerWorld, MinigameWorld, SoundWorld, … }
+// pub struct ResultDialog { dialog: DialogId, options: i32 }: core `subsystems::minigame::round` (D-W5-98)
+// bound: 5c-6's (PC_5c-6 §8; the bundle `ShellHelperWorld` is gone, erratum 2026-12-20)
 #[doc(alias = "func_80800704_chballoonburst")] #[doc(alias = "func_80800C9C_chhoopswoop")]
-pub fn demonstration_step<W: ShellHelperWorld>(world: &mut W, actor: ActorIndex, dialog: i32, answer: i32);
+pub fn demonstration_step<W>(world: &mut W, actor: ActorIndex, dialog: i32, answer: i32);
 #[doc(alias = "func_808008F0_chballoonburst")] #[doc(alias = "func_80800620_chhoopswoop")]
-pub fn end_round_on_remove<W: ShellHelperWorld>(world: &mut W, actor: ActorIndex, game: &mut SubGame);
-pub fn rank_multiplayer_round<W: ShellHelperWorld>(world: &mut W, board: &mut Scoreboard, card: CardKind) -> Option<i32>;
+pub fn end_round_on_remove<W>(world: &mut W, actor: ActorIndex, game: &mut SubGame);
+pub fn rank_multiplayer_round<W>(world: &mut W, board: &mut Scoreboard, card: CardKind) -> Option<i32>;
 ```
 
 | Id | Contract |
 |---|---|
 | F-H1 | answer 1: `defer_message(actor, 1)`, set flag 3; 2: `defer_message(actor, 2)`, set flag 2; 3: set flag 1, `partner` := none; others: nothing. The dialog is not read. |
-| F-H2 | the kind's timer (`kind_value`) running → `enable_timer(slot, false)` (`func_800CE88C`, P4-01); the game open (`SubGame::step` ≠ `CLOSED`) → `sub_game_close`. |
+| F-H2 | the kind's timer (`kind_value`) running → `enable_timer(slot, false)` (`func_800CE88C`, P4-01); the game open (`SubGame::step` ≠ `CLOSED`) → `sub_game::close`. |
 | F-H3 | per player (`player_count` read each pass): score := `board.score(i, card)`, the best so far, `set_tournament_score(i, score)`; per player with the best: `board.flash(i, card, 3.0)`; insertion sort descending (the C's order); the jingle 0x16 (`start_track`); the two first equal → `None`; else the first player whose `board.score(k, card)` equals the first (the board re-read per step, no bound) → `Some(k)`. **Domain**: two to four players; with one player the C compares an uninitialised second score [port: outside the domain]. |
 
 ### 0.6 Demand of the group (R-up)
@@ -184,12 +186,12 @@ pub fn rank_multiplayer_round<W: ShellHelperWorld>(world: &mut W, board: &mut Sc
 | Item | Original | Owner | Planned as | Units |
 |---|---|---|---|---|
 | D1 | F-H1, F-H2, F-H3 | 5c-6 | §0.5; 5c-6 adds them (P1-05) | balloon, hoop |
-| D2 | `_capod_entrypoint_19` | 4d L1 (`ca/pod`; not in 4d's F3 list) | `main_pod_look_at(&mut self, point: &Vec3)` (**Q-5c9-4**, P2-32: L1 names it so; wave-4 change: work item W-16) | balloon |
-| D3 | `_capod_entrypoint_6`, `_gcdialogcamera_entrypoint_6` | 4d L1, L3 (in no owner's plan) | the siblings' names: `main_start_node_camera(track, node, flags)` (5c-5, 5c-1 stand-ins), `focus_on_marker(marker)` (5c-4 heggy C7) (**Q-5c9-4**, P2-32; wave-4 change: work item W-16) | saucer |
-| D4 | behaviour bits 18, 20 and 29 | 4a's flag table (P1-17) | neutral `behaviour_bit_18()` / `set_…` with the ordnance trigger's view `entry_checked`, `behaviour_bit_20()`, `behaviour_bit_29()` (**Q-5c9-3**; wave-4 change: work item W-3) | ordnance, zubbas, saucer |
+| D2 | `_capod_entrypoint_19` | 4d L1 (`ca/pod`; not in 4d's F3 list) | `main_set_node_camera_look_point(&mut self, point: &Vec3)` (**Q-5c9-4**, P2-32: L1 names it so; wave-4 change: work item W-16) | balloon |
+| D3 | `_capod_entrypoint_6`, `_gcdialogcamera_entrypoint_6` | 4d L1, L3 (in no owner's plan) | the siblings' names: `main_start_node_camera(track, node, flags)` (5c-5, 5c-1 stand-ins), `dialog::camera::aim_at(marker)` (5c-4 heggy C7) (**Q-5c9-4**, P2-32; wave-4 change: work item W-16) | saucer |
+| D4 | behaviour bits 18, 20 and 29 | 4a's flag table (P1-17) | neutral `BehaviourFlags::kind_latch()` / `set_…` with the ordnance trigger's view `entry_checked`, `has_blob_shadow()`, `kind_behaviour_bit_29()` (**Q-5c9-3**; wave-4 change: work item W-3) | ordnance, zubbas, saucer |
 | D5 | the core block's +0x434 (`D_801275C8`) | 4d (interface row 12) | the saucer's score as T3 `score`, a fourth part in `Content::minigames` (**Q-5c9-5**, P2-05, `saucer_of_peril.md`) | saucer |
 | D6 | `func_800F49D4` for a player slot with `None`, `enter_first_person` | 4c `Drone::set_on_arrival`, 5a-1's demand | as 5a-1 plans them (no new question) | clinker, ordnance |
-| D7 | `_subaddieDll_entrypoint_0` | 4a g3 `kit::util` (in no plan) | neutral `kit_util_entry_0(actor)` (P) in 4a's block; 4a's name wins (**Q-5c9-8**, P2-24; wave-4 change: work item W-6) | saucer |
+| D7 | `_subaddieDll_entrypoint_0` | 4a g3 `kit::util` (in no plan) | neutral `kit::util::leave_cube_grid(actor)` (P) in 4a's block; 4a's name wins (**Q-5c9-8**, P2-24; wave-4 change: work item W-6) | saucer |
 
 The other callees are named in their owners' plans: 4a g1 (`set_model`,
 `set_model_keeping_animation`, `acquire_shared`, `release_shared`,
@@ -197,12 +199,12 @@ The other callees are named in their owners' plans: 4a g1 (`set_model`,
 `start_fade_in`, `start_fade_out`, `start_fade_out_and_delete`,
 `add_alpha`), 4a g2 (`spawn_at_point`, `spawn_at_actor`,
 `spawn_at_short`, `defer_message`, `mark_for_deletion`), 4a g3
-(`set_collidable`, `set_target_class`, `count_of_id`, `first_of_id`,
+(`set_collidable`, `set_draw_layer`, `count_of_id`, `first_of_id`,
 `owner_of`, `lock_players_with`, `release_players`,
 `place_players_at_props`, `reset_activity_radius`, `steer`,
 `props_of_id`, `props_of_id_and_selector`), 4b (`show_counter`,
-`set_counter_value`, `reset_counter`, timers, `snap_player_camera`,
-`spawn_intro_text`, `set_map_part`), 4c (`send_interrupt`,
+`set_counter`, `set_counter_now`, timers, `place_player_camera_behind`,
+`show_map_intro_text`, `set_map_part`), 4c (`send_interrupt`,
 `send_interrupt_with_value`, `_with_word`, `set_control_lock`,
 `push_control_mask`, `pop_control_mask`, `set_main_player_control_lock`),
 4d (pods, `go_to`, the spline follower `new_spline_follower_block` and
@@ -247,37 +249,144 @@ wrap or a random draw unless it says so.
 
 | Id | Original | Reads / writes | Calls, in order | Raw values | Domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|
-| C1 | `chballoonburst_entrypoint_0`, `_1`, `_2` | – | – | the descriptors: single player (update C3, `follow_path`, empty draw, on-remove C9, first update C2, spawn hook, message C4); multiplayer (C14, `follow_path`, draw C15, on-remove C9, first C13, spawn hook, message C16); balloon (C21, `follow_path`, `draw_with_message_setup`, handlers getter, first C20, spawn hook, message C22) | – | the registry's rows | – |
-| C2 | `80800024` (first update) | `kind_value`, block | clear flags 0, 3, 2, 1; `kind_value` := 0; `multiplayer` := false; `sub_game_start(game, NONE)`; `sub_game_hide_timer(0)` | – | – | – | – |
-| C3 | `80800098` (update) | state, block, `timer` | **3**: `set_counter_value(0xC1, score, 0)`; `count_down_repeating(timer, next_float_in(0.5, 1.0))` → `defer_message(actor, −1)`; `timer_expired(kind_value)` → result := C11, `set_control_lock_at(main, 2, None)`, `send_interrupt_with_value(main, 0x5F, 0.0)`, state 4. **4**: `sub_game_players_ready` → `sub_game_frame_players(game, 5, 1, 0)`, state 5, `say(marker, result.dialog, result.options, None, 0x22)`. 1, 2, 5, 6, others: nothing | **random**: one draw per frame in state 3 (the argument is drawn before the test) | states 1..6, others; timer expired or not | – | – |
-| C4 | `808001FC` (message hook) | block | `DIALOG_ENDED` → C5(high, low); `DIALOG_STEP` → F-H1(high, low); `DIALOG_CHOICE` → C6(high, low), its result; `AFTER_LOOP` → C12(argument); `POD_NODE_REACHED` (0x0E): argument 4 and a partner → `main_pod_look_at(partner's position)`; reply 3 (any argument); `PLAYER_NOTICE` → `say(marker, replay ? 0x1118 : 0x10BE, 0x46, None, 0x22)`, `set_control_lock(main, 2)`; `DIALOG_SHOT` → `sub_game_show_intro(game, low half, high half unsigned)`, its result; `ACTIVATED` → C7. Handled 1, others 0 | the halves as `i16`; the high half of `DIALOG_SHOT` unsigned | each message; argument 4 or not | – | – |
-| C5 | `808003C4` (dialog ended) | block, state | 0x10BE / 0x1118: answer > 0 → set flag 0, `say(0x10BF, 0x44)`, `defer_message(actor, 0)`; else `snap_player_camera(main)`, `frame_players(5, 1, 0)`, `say(0xCEC, 7)`; then `unlock_replay_entry(0x68)`. 0x10BF: `frame_players`, `say(0xCEC, 7)`. 0x10C0, 0x10F8, 0x10F9, 0x10FA: `say(0xCEB, 0x46)`. 0xCEB: `set_control_lock(main, 0)`, state 6; replay → answer > 0 `restart_replay_entry` else `leave_replay_entry`, return; else answer > 0 → `go_to(0xE4, 1)`, else `pop_control_mask(main)`, `sub_game_close`; then `send_interrupt_with_word(main, 0x5D, 0)`. 0xCEC: `sub_game_close`, C10. 0x10D2: `sub_game_close`, `set_control_lock(main, 0)`, `start_cutscene(0xE1, 0x22)`. Others: nothing | every `say` with no position and voice 0x22 | the dialogs listed, others; answers ≤ 0, > 0; replay or not | – | – |
-| C6 | `8080066C` (dialog number) | `placement_value` | 0x10BE: answer 0 → `placement_value`, else 50; 0x10C0, 0x10F9 → `record(0x80)`; 0x1118: answer 0 → `placement_value`, else `record(0x80)`; others 0 | the record's `i16` widened to `u32` sign-extended (the C) | dialogs, answers 0 and not | – | – |
-| C7 | `80800790` (activated) | state, block | `set_map_part(1, 1)`, `(2, 0)`; `push_control_mask(main, 0x77)`. State 1: `sub_game_place_player(actor, 2, 0x320, flag 0x1AE)` → `spawn_intro_text(1)`, `sub_game_run_shot(game, 0, 0x20, None)`; else `frame_players(5, 1, 0)`, `say(0xCEC, 5)`, `set_control_lock(main, 2)`; then `send_interrupt_with_word(main, 0x5D, 1)`, state 2. Other states: `set_control_lock_at(main, 2, None)`, `frame_players(5, 1, 0)`, `say(0xCEB, 0x46)` | `actor` taken as `void *` in the C [D: the same pointer] | state 1, others; placed or not | – | – |
-| C8 | `80800704` | – | F-H1 (§0.5) | the first argument K&R-typed as a word [D] | answers 1..3, others | – | the dialog half |
-| C9 | `808008F0` (on remove, both controllers) | block | F-H2 with the block's `sub_game` (thin hook `on_remove`, no alias) | – | – | – | – |
-| C10 | `80800970` (start the round) | state, flags | `release_players`; state 3; `reset_counter(0xC1, 0)`; `start_timer(kind_value, placement_value as f32, placement_value)`; `enable_timer(kind_value, true)` (P4-01); clear flags 0, 3, 2, 1; `set_music(0xC)`; per player (count read per pass): `send_interrupt(i, 0x69)`, `send_interrupt_with_value(i, 0x5F, −1.0)` | K&R: the second argument (0 or 1, see C18) is not read [D] | – | – | – |
-| C11 | `80800A7C` (round result) | score | `finish_round(&ROUND, score)` (jiggy `(0x19, 1)`, record 0x80, target 50); the line's dialog: `Jiggy` 0x10D2, `Record` 0x10C0, `EqualsRecord` 0x10FA, `BelowRecord` 0x10F9, `TargetMissed` 0x10F8, `Replay` 0xCEB; options `line.dialog_options()` | the options through a pointer in the C: returned (O6) | each line | – | – |
-| C12 | `80800BE8` (spawn a balloon; 69 lines) | block, partner, the new balloon | point (helper `spawn_point`): flag 0 → the partner's position, or the fixed point (1400, 350, −1400) without one; else **random** x, y, z in that order (±1800, 100..200, ±1800); `spawn_at_point(BALLOON, point, yaw)` with **random** yaw 0..360 truncated; **random** colour roll: < 0.1666 → 0, < 0.5 → 1, else 2; the argument ≠ −1 → that colour; the balloon's points less one := 2 − colour; `kind_latch` := not multiplayer; by colour: `play_animation(4, 3, 2)`, `set_model_keeping_animation(model, 0)`, rise speed 350, 300, 250; partner := the controller; `kind_value` := the controller's; `kind_latch_2` := multiplayer. Flag 0: rise speed 50; `sub_game_run_shot(game, 4, 0xA0, None)`; a forced colour and a partner → C29 on the partner's balloon; partner := the new balloon | **stop point**: the spawn converts the point (4a g2 C4); everything after it stays after it (O9). The spawn re-reads the caller's actor (4a g2 F7 [D]): the port keeps `actor` (an index). A colour outside 0..2 leaves the animation and model unset | demonstration or not; forced −1, 0, 1, 2; roll bands at 0.1666, 0.5; partner or not | – | – |
-| C13 | `80800EDC` (multiplayer first update) | block | `kind_value` := 5; `multiplayer` := true; `place_players_at_props(0xA)`; `scoreboard_set_up(board)`; `scoreboard_add_card(board, BALLOONS, 0, 1)` | – | – | – | – |
-| C14 | `80800F4C` (multiplayer update) | block, state, `timer` | `scoreboard_update(board)`; **1**: no screen effect and flag 0x6AD clear → `say(0xCEC, 7)`, state 2, return; **3**: `count_of_id(BALLOON)` < 8 → `count_down_repeating(timer, next_float_in(0.5, 1.0) / player_count)` → `defer_message(actor, −1)`; `timer_expired(kind_value)` → C20; **4**: players ready → `frame_players(5, 1, 0)`, `say(result.dialog, result.options)`, state 5 | **random**: one draw per frame while fewer than 8 balloons; the division by the player count as `f32` | states; counts 7, 8 | – | – |
-| C15 | `808010D8` (multiplayer draw) | block | `scoreboard_draw(board, list, 1)` | declared `s32` without a return [D: a hook, void] | – | – | – |
-| C16 | `8080110C` (multiplayer message hook) | – | `DIALOG_ENDED` → C17(high, low); `DIALOG_CHOICE` → C18, its result; `AFTER_LOOP` → C12(−1) (the argument is not read); `ACTIVATED` → C19. Handled 1, others 0 | – | each message | – | – |
-| C17 | `808011A8` (multiplayer dialog ended) | state | 0xCEC → C10 (with the unread second argument 1); 0x10CF, 0x10D0 → per player `send_interrupt_with_word(i, 0x5D, 1)`, `release_players`, state 6, `leave_replay_entry`; others nothing | K&R | – | – | – |
-| C18 | `80801254` (multiplayer dialog number) | winner | 0x10CF → winner + 1; others 0 | – | – | – | – |
-| C19 | `80801290` (multiplayer activated) | state | `set_map_part(1, 1)`, `(2, 0)`; `set_mesh_effects_enabled_except(0, 0, 0)`; state 1 → `lock_players_with(2, 0)`; per player `send_interrupt_with_word(i, 0x5D, 1)`, `push_control_mask(i, 0x77)` | declared `int` without a return; no caller reads it [D] | state 1, others | – | – |
-| C20 | `80801338` (multiplayer results) | block, state | F-H3(board, `BALLOONS`) → `Some(k)`: winner := k, dialog 0x10CF; `None`: 0x10D0; `lock_players_with(0, 0)`; result := (dialog, 6); state 4 | as F-H3 | as F-H3 | – | – |
-| C21 | `808015D4` (balloon's update) | rotation, position, state, `timer`, scale | `timer_expired(kind_value)` → `set_collidable(false)`; yaw := `normalize_degrees(yaw + spin × dt)`; y < 2800 → y += dt × rise; else at the top; `alpha` = 255 → `set_target_class(0)`; state 4, 3, 2: flag 3, 2, 1 read; 5: scale := `remap_clamped(timer, 0, 1.4, 0.2, 1.0)`, `set_scale`, `step_timer_or_expire(timer)` → `set_collidable(false)`, `mark_for_deletion`, return. Not popping and (not flag 0 and at the top, or flag 0 and its flag) → C29 | flag 0 is read once at the start | states 2..5, others; y below, at 2800 | – | – |
-| C22 | `808017A4` (balloon's message hook) | the controller's block | `SHOT` in states 2..5: the shooter := `owner_of(egg marker)`; points := local + 1; the controller (partner's actor): multiplayer → `board.add_score(shooter, BALLOONS, points)`, else score += points; `show_score(points, shooter, position, 1)`; C23; `set_collidable(false)`; `mark_for_deletion`; the egg's marker has an actor → `send_message(egg, QUIET, 0)`. `RESOURCES_ACQUIRED` / `RELEASED`: latch → `acquire_shared(4)` / `release_shared(4)`. `PRE_DRAW`: latch → `apply_shared(actor, 4, argument)`, else `standard_pre_draw`. Handled 1 (`SHOT` in other states too), others 0 | the argument is a pointer in the C (the egg's marker; the draw's model) | states 1..6 for `SHOT`; latch or not | – | – |
-| C23 | `80801948` (burst effects) | latch | `play_pooled_sound(1, positional_sounds, position, burst sound)`; latch → C25(0x771, 2), C25(0x772, 3), C25(0x773, 4), C26, C24; else C25 three times with 2 | – | latch or not | – | – |
-| C24 | `80801A10` | – | `run_particle_script(position, position, scale, 8, burst sparkle)` | K&R with the actor as a word | – | – | – |
-| C25 | `80801A50` (pieces) | – | `new_emitter(count)` (`func_800B53A4`), `set_asset_type_from(emitter, sprite)`, `func_800BABB8(emitter, position, position, scale, burst pieces)`, `spawn(emitter, count)` | the scale passed as a word read from +0x38 (the same bits) | – | – | – |
-| C26 | `80801ABC` | – | `run_particle_script(position, None, scale, 1, burst puff)` | – | – | – | – |
-| C27 | `80801AFC` (appear) | latch | latch → `run_particle_script(position, None, scale, 0xE, appear puff)`; `play_pooled_sound(4, positional_sounds, position, rise sound)` | declared `int`, no caller reads [D] | – | – | – |
-| C28 | `8080154C` (balloon's first update) | `target_pitch` | **random** `chance(0.5)` → sign, then **random** spin `next_float_in(100, 200) × sign`; `start_fade_in`; `set_target_class(2)`; C27 | two draws, the chance first | sign ±1 | – | – |
-| C29 | `80801B6C` (start the pop) | state, `timer` | state ≠ 5 → `timer` := 1.4, `play_animation(5)`, `play_pooled_sound(5, positional_sounds, position, pop sound)` | – | state 5 or not | – | – |
+| C1 | `chballoonburst_entrypoint_0`, `chballoonburst_entrypoint_1`, `chballoonburst_entrypoint_2` | – | – | the descriptors: single player (update C3, `follow_path`, empty draw, on-remove C9, first update C2, spawn hook, message C4); multiplayer (C14, `follow_path`, draw C15, on-remove C9, first C13, spawn hook, message C16); balloon (C21, `follow_path`, `draw_with_message_setup`, handlers getter, first C20, spawn hook, message C22) | – | the registry's rows | – |
+| C2 | `func_80800024_chballoonburst` (first update) | `kind_value`, block | clear flags 0, 3, 2, 1; `kind_value` := 0; `multiplayer` := false; `sub_game::start(game, NONE)`; `sub_game::hide_timer(0)` | – | – | – | – |
+| C3 | `func_80800098_chballoonburst` (update) | state, block, `timer` | **3**: `set_counter(0xC1, score, 0)`; `count_down_repeating(timer, next_float_in(0.5, 1.0))` → `defer_message(actor, −1)`; `timer_expired(kind_value)` → result := C11, `set_control_lock_at(main, 2, None)`, `send_interrupt_with_value(main, 0x5F, 0.0)`, state 4. **4**: `sub_game::all_players_ready` → `sub_game::frame_players(game, 5, 1, 0)`, state 5, `say(marker, result.dialog, result.options, None, 0x22)`. 1, 2, 5, 6, others: nothing | **random**: one draw per frame in state 3 (the argument is drawn before the test) | states 1..6, others; timer expired or not | – | – |
+| C4 | `func_808001FC_chballoonburst` (message hook) | block | `DIALOG_ENDED` → C5(high, low); `DIALOG_STEP` → F-H1(high, low); `DIALOG_CHOICE` → C6(high, low), its result; `AFTER_LOOP` → C12(argument); `POD_NODE_REACHED` (0x0E): argument 4 and a partner → `main_set_node_camera_look_point(partner's position)`; reply 3 (any argument); `PLAYER_NOTICE` → `say(marker, replay ? 0x1118 : 0x10BE, 0x46, None, 0x22)`, `set_control_lock(main, 2)`; `DIALOG_FRAME_SHOT` → `sub_game::show_intro(game, low half, high half unsigned)`, its result; `ACTIVATED` → C7. Handled 1, others 0 | the halves as `i16`; the high half of `DIALOG_FRAME_SHOT` unsigned | each message; argument 4 or not | – | – |
+| C5 | `func_808003C4_chballoonburst` (dialog ended) | block, state | 0x10BE / 0x1118: answer > 0 → set flag 0, `say(0x10BF, 0x44)`, `defer_message(actor, 0)`; else `place_player_camera_behind(main)`, `frame_players(5, 1, 0)`, `say(0xCEC, 7)`; then `unlock_frontend_entry(0x68)`. 0x10BF: `frame_players`, `say(0xCEC, 7)`. 0x10C0, 0x10F8, 0x10F9, 0x10FA: `say(0xCEB, 0x46)`. 0xCEB: `set_control_lock(main, 0)`, state 6; replay → answer > 0 `restart_replay_entry` else `leave_replay_entry`, return; else answer > 0 → `warp_to(0xE4, 1)`, else `pop_control_mask(main)`, `sub_game::close`; then `send_interrupt_with_word(main, 0x5D, 0)`. 0xCEC: `sub_game::close`, C10. 0x10D2: `sub_game::close`, `set_control_lock(main, 0)`, `start_cutscene(0xE1, 0x22)`. Others: nothing | every `say` with no position and voice 0x22 | the dialogs listed, others; answers ≤ 0, > 0; replay or not | – | – |
+| C6 | `func_8080066C_chballoonburst` (dialog number) | `placement_value` | 0x10BE: answer 0 → `placement_value`, else 50; 0x10C0, 0x10F9 → `record(RecordId(0x80))`; 0x1118: answer 0 → `placement_value`, else `record(RecordId(0x80))`; others 0 | the record's `i16` widened to `u32` sign-extended (the C) | dialogs, answers 0 and not | – | – |
+| C7 | `func_80800790_chballoonburst` (activated) | state, block | `set_map_part(1, 1)`, `(2, 0)`; `push_control_mask(main, 0x77)`. State 1: `sub_game::place_player_at_start(actor, 2, 0x320, flag 0x1AE)` → `show_map_intro_text(1)`, `sub_game::run_shot(game, 0, 0x20, None)`; else `frame_players(5, 1, 0)`, `say(0xCEC, 5)`, `set_control_lock(main, 2)`; then `send_interrupt_with_word(main, 0x5D, 1)`, state 2. Other states: `set_control_lock_at(main, 2, None)`, `frame_players(5, 1, 0)`, `say(0xCEB, 0x46)` | `actor` taken as `void *` in the C [D: the same pointer] | state 1, others; placed or not | – | – |
+| C8 | `func_80800704_chballoonburst` | – | F-H1 (§0.5) | the first argument K&R-typed as a word [D] | answers 1..3, others | – | the dialog half |
+| C9 | `func_808008F0_chballoonburst` (on remove, both controllers) | block | F-H2 with the block's `sub_game` (thin hook `on_remove`, no alias) | – | – | – | – |
+| C10 | `func_80800970_chballoonburst` (start the round) | state, flags | `release_players`; state 3; `set_counter_now(0xC1, 0)`; `start_timer(kind_value, placement_value as f32, placement_value)`; `enable_timer(kind_value, true)` (P4-01); clear flags 0, 3, 2, 1; `set_theme_phase(0xC)`; per player (count read per pass): `send_interrupt(i, 0x69)`, `send_interrupt_with_value(i, 0x5F, −1.0)` | K&R: the second argument (0 or 1, see C18) is not read [D] | – | – | – |
+| C11 | `func_80800A7C_chballoonburst` (round result) | score | `finish_round(&ROUND, score)` (jiggy `(0x19, 1)`, record 0x80, target 50); the line's dialog: `Jiggy` 0x10D2, `Record` 0x10C0, `EqualsRecord` 0x10FA, `BelowRecord` 0x10F9, `TargetMissed` 0x10F8, `Replay` 0xCEB; options `line.dialog_options()` | the options through a pointer in the C: returned (O6) | each line | – | – |
+| C12 | `func_80800BE8_chballoonburst` (spawn a balloon; 69 lines) | block, partner, the new balloon | point (helper `spawn_point`): flag 0 → the partner's position, or the fixed point (1400, 350, −1400) without one; else **random** x, y, z in that order (±1800, 100..200, ±1800); `spawn_at_point(BALLOON, point, yaw)` with **random** yaw 0..360 truncated; **random** colour roll: < 0.1666 → 0, < 0.5 → 1, else 2; the argument ≠ −1 → that colour; the balloon's points less one := 2 − colour; `kind_latch` := not multiplayer; by colour: `play_animation(4, 3, 2)`, `set_model_keeping_animation(model, 0)`, rise speed 350, 300, 250; partner := the controller; `kind_value` := the controller's; `kind_latch_2` := multiplayer. Flag 0: rise speed 50; `sub_game::run_shot(game, 4, 0xA0, None)`; a forced colour and a partner → C29 on the partner's balloon; partner := the new balloon | **stop point**: the spawn converts the point (4a g2 C4); everything after it stays after it (O9). The spawn re-reads the caller's actor (4a g2 F7 [D]): the port keeps `actor` (an index). A colour outside 0..2 leaves the animation and model unset | demonstration or not; forced −1, 0, 1, 2; roll bands at 0.1666, 0.5; partner or not | – | – |
+| C13 | `func_80800EDC_chballoonburst` (multiplayer first update) | block | `kind_value` := 5; `multiplayer` := true; `place_players_at_props(0xA)`; `scoreboard::set_up(board)`; `scoreboard::add_card(board, BALLOONS, 0, 1)` | – | – | – | – |
+| C14 | `func_80800F4C_chballoonburst` (multiplayer update) | block, state, `timer` | `scoreboard::update(board)`; **1**: no screen effect and flag 0x6AD (`ui::intro_text::SHOWING_FLAG`) clear → `say(0xCEC, 7)`, state 2, return; **3**: `count_of_id(BALLOON)` < 8 → `count_down_repeating(timer, next_float_in(0.5, 1.0) / player_count)` → `defer_message(actor, −1)`; `timer_expired(kind_value)` → C20; **4**: players ready → `frame_players(5, 1, 0)`, `say(result.dialog, result.options)`, state 5 | **random**: one draw per frame while fewer than 8 balloons; the division by the player count as `f32` | states; counts 7, 8 | – | – |
+| C15 | `func_808010D8_chballoonburst` (multiplayer draw) | block | `scoreboard::draw(board, list, 1)` | declared `s32` without a return [D: a hook, void] | – | – | – |
+| C16 | `func_8080110C_chballoonburst` (multiplayer message hook) | – | `DIALOG_ENDED` → C17(high, low); `DIALOG_CHOICE` → C18, its result; `AFTER_LOOP` → C12(−1) (the argument is not read); `ACTIVATED` → C19. Handled 1, others 0 | – | each message | – | – |
+| C17 | `func_808011A8_chballoonburst` (multiplayer dialog ended) | state | 0xCEC → C10 (with the unread second argument 1); 0x10CF, 0x10D0 → per player `send_interrupt_with_word(i, 0x5D, 1)`, `release_players`, state 6, `leave_replay_entry`; others nothing | K&R | – | – | – |
+| C18 | `func_80801254_chballoonburst` (multiplayer dialog number) | winner | 0x10CF → winner + 1; others 0 | – | – | – | – |
+| C19 | `func_80801290_chballoonburst` (multiplayer activated) | state | `set_map_part(1, 1)`, `(2, 0)`; `set_mesh_effects_enabled_except(0, 0, 0)`; state 1 → `lock_players_with(2, 0)`; per player `send_interrupt_with_word(i, 0x5D, 1)`, `push_control_mask(i, 0x77)` | declared `int` without a return; no caller reads it [D] | state 1, others | – | – |
+| C20 | `func_80801338_chballoonburst` (multiplayer results) | block, state | F-H3(board, `BALLOONS`) → `Some(k)`: winner := k, dialog 0x10CF; `None`: 0x10D0; `lock_players_with(0, 0)`; result := (dialog, 6); state 4 | as F-H3 | as F-H3 | – | – |
+| C21 | `func_808015D4_chballoonburst` (balloon's update) | rotation, position, state, `timer`, scale | `timer_expired(kind_value)` → `set_collidable(false)`; yaw := `normalize_degrees(yaw + spin × dt)`; y < 2800 → y += dt × rise; else at the top; `alpha` = 255 → `set_draw_layer(0)`; state 4, 3, 2: flag 3, 2, 1 read; 5: scale := `remap_clamped(timer, 0, 1.4, 0.2, 1.0)`, `set_scale`, `step_timer_or_expire(timer)` → `set_collidable(false)`, `mark_for_deletion`, return. Not popping and (not flag 0 and at the top, or flag 0 and its flag) → C29 | flag 0 is read once at the start | states 2..5, others; y below, at 2800 | – | – |
+| C22 | `func_808017A4_chballoonburst` (balloon's message hook) | the controller's block | `SHOT` in states 2..5: the shooter := `owner_of(egg marker)`; points := local + 1; the controller (partner's actor): multiplayer → `board.add_score(shooter, BALLOONS, points)`, else score += points; `score_popup::queue(points, shooter, position, 1)`; C23; `set_collidable(false)`; `mark_for_deletion`; the egg's marker has an actor → `send_message(egg, QUIET, 0)`. `RESOURCES_ACQUIRED` / `RELEASED`: latch → `acquire_shared(4)` / `release_shared(4)`. `PRE_DRAW`: latch → `apply_shared(actor, 4, argument)`, else `standard_pre_draw`. Handled 1 (`SHOT` in other states too), others 0 | the argument is a pointer in the C (the egg's marker; the draw's model) | states 1..6 for `SHOT`; latch or not | – | – |
+| C23 | `func_80801948_chballoonburst` (burst effects) | latch | `play_pooled_sound(1, sounds_are_positional, position, burst sound)`; latch → C25(0x771, 2), C25(0x772, 3), C25(0x773, 4), C26, C24; else C25 three times with 2 | – | latch or not | – | – |
+| C24 | `func_80801A10_chballoonburst` | – | `run_particle_script(position, position, scale, 8, burst sparkle)` | K&R with the actor as a word | – | – | – |
+| C25 | `func_80801A50_chballoonburst` (pieces) | – | `add_emitter(count)` (`func_800B53A4`), `set_asset_type_from(emitter, sprite)`, `func_800BABB8(emitter, position, position, scale, burst pieces)`, `spawn(emitter, count)` | the scale passed as a word read from +0x38 (the same bits) | – | – | – |
+| C26 | `func_80801ABC_chballoonburst` | – | `run_particle_script(position, None, scale, 1, burst puff)` | – | – | – | – |
+| C27 | `func_80801AFC_chballoonburst` (appear) | latch | latch → `run_particle_script(position, None, scale, 0xE, appear puff)`; `play_pooled_sound(4, sounds_are_positional, position, rise sound)` | declared `int`, no caller reads [D] | – | – | – |
+| C28 | `func_8080154C_chballoonburst` (balloon's first update) | `target_pitch` | **random** `chance(0.5)` → sign, then **random** spin `next_float_in(100, 200) × sign`; `start_fade_in`; `set_draw_layer(2)`; C27 | two draws, the chance first | sign ±1 | – | – |
+| C29 | `func_80801B6C_chballoonburst` (start the pop) | state, `timer` | state ≠ 5 → `timer` := 1.4, `play_animation(5)`, `play_pooled_sound(5, sounds_are_positional, position, pop sound)` | – | state 5 or not | – | – |
 
 Exceptions to O6/O7: none. O9: C12.
+
+### 2.1 Main's items for the callees (plan check 5c-9)
+
+Paths are below `bt_game_core` (`kit`, `animation`, `spawn`, `messages`
+and the like below `actors::framework`; `main_player` below
+`actors::player::api`) unless a crate is named. "direct": called as it
+is, if the unit's bound carries the callee's; "services": one method of
+`BalloonBurstServices`, the doc line naming the port item. The trait's supertraits from
+5c-6: `RoundServices`, `SubGameServices`, `ScoreboardServices`; what they
+declare (`set_theme_phase`) is not declared again. Rows are the calling
+C rows; the original's own functions are left out.
+
+| Callee | Main's item | Reach | Rows |
+|---|---|---|---|
+| `_capod_entrypoint_19` | `camera::pod::main_set_node_camera_look_point(world, &Vec3)` | direct | C4 |
+| `_chintrotext_entrypoint_2` | `ui::intro_text::show_map_intro_text(world, even_excluded: bool) -> bool` | direct | C7 |
+| `_chscorepoints_entrypoint_2` | content `subsystems::minigame::score_popup::queue(world, points, viewer, &position, options)` (5c-6 U4) | direct | C22 |
+| `_gcfrontend_entrypoint_10` | `SessionWorld::leave_replay_entry()` | direct | C5, C17 |
+| `_gcfrontend_entrypoint_11` | `SessionWorld::restart_replay_entry()` | direct | C5 |
+| `_gcfrontend_entrypoint_9` | `SessionWorld::unlock_frontend_entry(entry)` | direct | C5 |
+| `_gcgoto_entrypoint_1` | `transit::goto::warp_to(world, MapId, exit)` | direct | C5 |
+| `_gcstatusDll_entrypoint_11` | `SessionWorld::player_count() -> i32` | direct | C10, C14, C17, C19, C20 |
+| `_glcutDll_entrypoint_6` | `cutscene::director::start_cutscene(world, MapId, i32)` | direct | C5 |
+| `_plcamera_entrypoint_8` | `camera::player_camera::place_player_camera_behind(world, PlayerSlot)` | direct | C5 |
+| `_subaddiedialog_entrypoint_11` | `kit::talk::start_dialog(world, owner: Option<MarkerId>, dialog: u32, options: u32, camera_target: &Vec3, argument: i16) -> u32` | direct | C3, C4, C5, C7, C14 |
+| `_subaddiefade_entrypoint_0` | `Actor::alpha` (`kit::fade`) | direct | C21 |
+| `_subaddiefade_entrypoint_2` | `Actor::start_fade_in` (`kit::fade`) | direct | C28 |
+| `_subaddiefind_entrypoint_9` | `kit::find::count_of_id` | direct | C14 |
+| `_subaddiemulti_entrypoint_1` | `kit::multi::lock_players_with` | direct | C19, C20 |
+| `_subaddiemulti_entrypoint_2` | `kit::multi::release_players` | direct | C10, C17 |
+| `_subaddiemulti_entrypoint_3` | `kit::multi::place_players_at_props` | direct | C13 |
+| `_subaddiemulti_entrypoint_5` | `kit::multi::owner_of` | direct | C22 |
+| `_sumultiscore_entrypoint_11` | `Scoreboard::flash(player, kind, seconds)` (5c-6 U3) | direct | C20 |
+| `_sumultiscore_entrypoint_12` | `scoreboard::draw(world, board, gfx, layer)` (5c-6 U3) | direct | C15 |
+| `_sumultiscore_entrypoint_3` | `scoreboard::set_up` (5c-6 U3) | direct | C13 |
+| `_sumultiscore_entrypoint_4` | `scoreboard::add_card(world, board, kind, anchor: u8, layer: u8)` (5c-6 U3) | direct | C13 |
+| `_sumultiscore_entrypoint_6` | `scoreboard::update` (5c-6 U3) | direct | C14 |
+| `_sumultiscore_entrypoint_7` | `Scoreboard::add_score(player, kind, points)` (5c-6 U3) | direct | C22 |
+| `_sumultiscore_entrypoint_8` | `Scoreboard::score(player, kind) -> i16` (5c-6 U3) | direct | C20 |
+| `_susubgame_entrypoint_0` | `sub_game::start(world, &mut game, SubGameOptions::NONE)` (5c-6 U2) | direct | C2 |
+| `_susubgame_entrypoint_10` | `sub_game::place_player_at_start(world, host, way, start_prop, first_time: GameFlag) -> bool` (5c-6 U2) | direct | C7 |
+| `_susubgame_entrypoint_11` | `sub_game::hide_timer(world, timer: TimerSlot)` (5c-6 U2) | direct | C2 |
+| `_susubgame_entrypoint_2` | `SubGame::step()` (5c-6 U2) | direct | C9 |
+| `_susubgame_entrypoint_3` | `sub_game::show_intro(world, game, host, text, argument) -> i32` (5c-6 U2) | direct | C4 |
+| `_susubgame_entrypoint_4` | `sub_game::close(world, game) -> bool` (5c-6 U2) | direct | C5, C9 |
+| `_susubgame_entrypoint_5` | `sub_game::frame_players(world, game, host, shot, argument, flags)` (5c-6 U2) | direct | C3, C5, C7, C14 |
+| `_susubgame_entrypoint_6` | `sub_game::run_shot(world, game, host, shot, flags, target: Option<MarkerId>)` (5c-6 U2) | direct | C7, C12 |
+| `_susubgame_entrypoint_9` | `sub_game::all_players_ready(world)` (5c-6 U2) | direct | C3, C14 |
+| `func_800136E4` | `bt_core::math::trig::normalize_degrees` | direct | C21 |
+| `func_800AA20C` | `MinigameWorld::set_tournament_score(player, score)` (5c-6 U1) | direct | C20 |
+| `func_800B53A4` | `ParticleWorld::add_emitter(capacity)` | direct | C25 |
+| `func_800BA22C` | `ParticleWorld::spawn_particles(emitter, count)` | direct | C25 |
+| `func_800BA670` | no world path; `set_emitter_asset_type_from(emitter, sprite: u16)` (D-W5-93) | services (rule 19a) | C25 |
+| `func_800BABB8` | `ParticleWorld::run_particle_script` | direct | C25 |
+| `func_800BBCB8` | `ParticleWorld::create_from_script` | direct | C24, C26, C27 |
+| `func_800BF544` | `scene::map_layers::set_layer_mesh_effects_enabled_except(world, MapLayer, enabled, kinds)` | direct | C19 |
+| `func_800BF744` | `SceneWorld::set_map_part(part, value)` | direct | C7, C19 |
+| `func_800C954C` | `ScreenEffectWorld::main_transition_active` | direct | C14 |
+| `func_800CE88C` | `TimerWorld::enable_timer(slot, enable)` | direct | C9, C10 |
+| `func_800CE8D8` | `TimerWorld::start_timer(slot, time: f32, display: i16)` | direct | C10 |
+| `func_800CEAA8` | `TimerWorld::timer_running(slot)` | direct | C9 |
+| `func_800CEAD0` | `TimerWorld::timer_expired(slot)` | direct | C3, C14, C21 |
+| `func_800D0A9C` | `collectibles::registry::is_spawned` | direct | C11 |
+| `func_800D2054` | `MinigameWorld::submit_record(RecordOrder, RecordId, i32) -> RecordResult` (5c-6 U1) | direct | C11 |
+| `func_800D211C` | `MinigameWorld::record(RecordId) -> i16` (5c-6 U1) | direct | C6 |
+| `func_800D24E8` | `UiWorld::set_counter(item, value: i32, extra: i32) -> bool` | direct | C3 |
+| `func_800D2770` | `UiWorld::set_counter_now(item, value)` | direct | C10 |
+| `func_800D395C` | `SessionWorld::in_replay_mode` | direct | C4, C5, C11 |
+| `func_800D8FF8` | `EngineWorld::frame_time().delta()` | direct | C21 |
+| `func_800D90A4` | `FrameTime::step_timer_or_expire` | direct | C21 |
+| `func_800D9154` | `FrameTime::count_down_repeating` | direct | C3, C14 |
+| `func_800DA298` | `ProgressWorld::progress_flag` | direct | C12, C14, C21 |
+| `func_800DA524` | `ProgressWorld::clear_progress_flag` | direct | C2, C10 |
+| `func_800DA544` | `ProgressWorld::set_progress_flag` | direct | C5, C8 |
+| `func_800DC0C0` | `Rng::next_unit` | direct | C12 |
+| `func_800DC178` | `Rng::next_float_in` | direct | C3, C12, C14, C28 |
+| `func_800DC298` | `Rng::chance` | direct | C28 |
+| `func_800EE7F8` | `bt_core::math::vec3::copy` | direct | C12 |
+| `func_800EFA4C` | `bt_core::math::vec3::set` | direct | C12 |
+| `func_800F10B4` | `bt_core::math::scalar::remap_clamped` | direct | C21 |
+| `func_800F4CC0` | `PartyWorld::pop_control_mask(player)` | direct | C5 |
+| `func_800F4CEC` | `PartyWorld::push_control_mask(player, ControlMask)` | direct | C7, C19 |
+| `func_800F54E4` | `PartyWorld::main_player()` | direct | C3, C4, C5, C7 |
+| `func_800F7B9C` | `StateMachineWorld::send_interrupt(player, InterruptId) -> InterruptReply` | direct | C10 |
+| `func_800F7C0C` | `StateMachineWorld::send_interrupt_with_value` | direct | C3, C10 |
+| `func_800F7C58` | `StateMachineWorld::send_interrupt_with_word` | direct | C5, C7, C17, C19 |
+| `func_800F82D4` | `PlayerWorld::set_control_lock(player, ControlLock)` | direct | C4, C5, C7 |
+| `func_800F8300` | `PlayerWorld::set_control_lock_at(player, lock, Option<&Vec3>)` | direct | C3, C7 |
+| `func_800FC6B0` | `MusicWorld::start_track_if_free` | direct | C11, C20 |
+| `func_800FDC28` | `set_theme_phase(phase: u32)` (5c-6's `MinigameServices` method) | services (rule 19a) | C10, C11 |
+| `func_800FFAB0` | `Framework::mark_for_deletion(actor)` | direct | C21, C22 |
+| `func_80100094` | the kind's local block (`KindState`, 5-0) | direct | C2, C3, C4, C5, C7, C9, C11, C12, C13, C14, C15, C18, C20, C22 |
+| `func_8010114C` | `messages::send_to_marker` | direct | C22 |
+| `func_801015D0` | `model_draw::standard_pre_draw` | direct | C22 |
+| `func_80101FDC` | `animation::playback::start_animation` | direct | C3, C5, C7, C10, C14, C17, C20 |
+| `func_80102424` | `animation::playback::play_animation` | direct | C12, C29 |
+| `func_80102FDC` | `Actor::set_scale` | direct | C21 |
+| `func_801032B0` | `model::set_model_keeping_animation` | direct | C12 |
+| `func_80106790` | `Actors::of_marker` | direct | C4, C12, C22 |
+| `func_80108528` | `spawn::spawn_at_point` | direct | C12 |
+| `func_80108B04` | `spawn::defer_message` | direct | C3, C5, C8, C14 |
+| `func_8010A570` | `markers::set_collidable(world, actor, on)` | direct | C21, C22 |
+| `func_8010A800` | `markers::set_draw_layer(framework, actor, DrawLayer)` | direct | C21, C28 |
+| `func_8010D930` | `bt_audio` `ChannelPool::play`; no world path: `play_pooled_sound(pool, positional, position, sound)` (the eggs' services name) | services (rule 19a) | C23, C27, C29 |
+| `func_8010DC50` | `animation::shared::acquire_shared` | direct | C22 |
+| `func_8010DCB4` | `animation::shared::release_shared` | direct | C22 |
+| `func_8010DD20` | `animation::shared::apply_shared` | direct | C22 |
 
 ## 3. State (ids T)
 
@@ -297,15 +406,15 @@ pub struct BalloonBurstGame {
     pub sub_game: SubGame,          // +0x18 (5c-6)
     pub board: Scoreboard,          // +0x30 (5c-6, Q-5c6-1 (a))
 }
-/// T3. C11's result (O6): the shell's `ResultDialog` (§0.5 T-H1, Q-5c9-1).
-pub struct ResultDialog { pub dialog: TextId, pub options: i32 }
+/// T3. C11's result (O6): imported, not declared here (D-W5-98):
+use bt_game_core::subsystems::minigame::round::ResultDialog;
 /// T4. The controllers' states: WAITING 1, INTRO 2, PLAYING 3, TIME_UP 4, RESULT 5, DONE 6.
 /// T5. The balloon's local block (R-local).
 pub struct BalloonLocal { pub unread: [u32; 4], pub points_less_one: i32 }
 /// T6. The balloon's states: ONE_POINT 2, TWO_POINTS 3, THREE_POINTS 4, POPPING 5.
 ```
 
-Catalogue: `BalloonBurstData`, `BalloonBurstGame`, `ResultDialog`,
+Catalogue: `BalloonBurstData`, `BalloonBurstGame`,
 `BalloonLocal`, `states`, `balloon::states`, `names`.
 
 ## 5. Functions (ids F)
@@ -345,7 +454,7 @@ Catalogue: `BalloonBurstData`, `BalloonBurstGame`, `ResultDialog`,
 | F31 | `80801B6C` | `balloon::start_pop` | ported | C29 | preferred |
 
 31 originals, 31 entry points (F8 and F10 on the shell's helpers, which
-carry Hoop Hurry's aliases too). Bundle `BalloonBurstWorld` over
+carry Hoop Hurry's aliases too). Bundle `BalloonBurstWorld` (now the narrow trait `BalloonBurstServices`, §2.1; the list is what the code reaches) over
 `ActorWorld`, `LocalsWorld`, `ContentWorld`, `ProgressWorld`,
 `PlayerWorld`, `TalkWorld`, `TimerWorld`, `SceneWorld`, `SessionWorld`,
 `CollectiblesWorld`, `SoundWorld`, `RenderWorld`, `FrameworkWorld`,
@@ -373,7 +482,7 @@ F31). No function over 80 lines; F13 (69 lines) gets the point helper
 N1 `BALLOON` (actor 0x350), `JIGGY` (`CollectibleRef(0x19, 1)`),
 `RECORD` (0x80), `TARGET` (50), `ROUND` (`RoundRules`). N2 flags:
 `DEMONSTRATION` (0) and its steps 1 to 3, `FIRST_VISIT` (0x1AE),
-`RULES_SEEN` (0x6AD). N3 `EXIT_MAP` (map 0xE4, entrance 1), the cutscene
+`ui::intro_text::SHOWING_FLAG` (0x6AD; no module constant). N3 `EXIT_MAP` (map 0xE4, entrance 1), the cutscene
 (0xE1, 0x22), replay entry 0x68. N4 texts: `INTRO` 0x10BE,
 `INTRO_REPLAY` 0x1118, `DEMONSTRATION` 0x10BF, `READY` 0xCEC, `PLAY_AGAIN`
 0xCEB, `JIGGY_WON` 0x10D2, `NEW_RECORD` 0x10C0, `MISSED` 0x10F8,
