@@ -4,6 +4,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5b-2 (2026-12-22):** aligned to main as checked out in worker w7 (the names below are main's) and to 5b-1's checked API; the changes (old → new), the items main lacks (M1…) and the open points (PC-5b2-…) are in `claude-workspace/wave5/coord/plancheck/PC_5b-2.md`.
+
 Read `minjo.md` §0 first (the group's pattern, flag views, messages).
 
 ## 1. Summary
@@ -31,7 +33,7 @@ the projectile's.
 
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
-| C1 | `chonearmbandit_entrypoint_0`, `_1` | – | – | – | the descriptors (§6.1) |
+| C1 | `chonearmbandit_entrypoint_0`, `chonearmbandit_entrypoint_1` | – | – | – | the descriptors (§6.1) |
 | C2 | o `func_80800018`; first update | speed | speed := the hop speed; C3 | – | [D] C3 is called without its argument (the actor passes in the register) |
 | C3 | o `func_80800040`; C2 | block 1 | `SteerResult::reset` (block 1), `acquire_route` | – | – |
 | C4 | o `func_8080007C`; update | §6.2 | §6.2 | C8's, C10's | all 64 states |
@@ -41,17 +43,17 @@ the projectile's.
 | C8 | o `func_808006F8`; C5 (`STRUCK`) | state | not suspended and not STRUCK → C7(STRUCK) | – | – |
 | C9 | o `func_80800740`; C10, FACE | target yaw, yaw, block 1 | driven: the stick (both options), `turn_yaw`, nothing more. Else the main player's predicted point (`predicted_position`); CHASE, HOP, FLEE: on a turn frame target yaw := wrap(`yaw_towards(point)` + offset), `steer(block 1, …)` (no anchor); other states: target yaw directly; then the yaw eased (`bt_core`'s angle ease) with the clamps | – | – |
 | C10 | o `func_808008E0`; CHASE, HOP, FLEE | speed | speed := the hop curve × scale × the hop speed (driven: × the stick); C9(offset); `move_actor(DRIVEN_STEPS or HOP_STEPS)`; speed restored | – | – |
-| C11 | o `func_80800A14`; HOP | `frame_flag` | `has_passed(time)` and drawn: dust at bone 5's drawn point (`drawn_point`) | – | – |
+| C11 | o `func_80800A14`; HOP | `drawn_this_frame` | `has_passed(time)` and drawn: dust at bone 5's drawn point (`drawn_point`) | – | – |
 | C12 | o `func_80800AB8`; C5 (`AFTER_LOOP`) | – | the arm bone's drawn point (or a point above the actor); `spawn_at_point(PROJECTILE_ID, …)`; **the bandit looked up again** (K5); the aim's yaw clamped to the fire cone, the pitch clamped; `copy_lighting_options(projectile, bandit)` | – | a refused spawn panics "one-armed bandit: projectile spawn failed" (P1-11's answer to Q-5b2-12: the standard constructor never returns null; the porter confirms 0x35B's descriptor names it; §9's DEVIATIONS row) |
-| C13 | o `func_80800D00`; C5 (`EXPLODED`) | – | the exploder's settings; its tint from the bandit's; `play_one_shot`; `rumble`; `alert` cleared; C14's slot: not spawned → `spawn_collectible(TICKET, slot, …)`; else `drops_reward` → the bouncing reward deferred (two ids, a drawn angle); `set_respawn_state(3)` else `mark_for_deletion` | **Draw:** the reward angle | – |
-| C14 | o `func_80800E78`; C13 | variant | slot := `placement_value` − the first variant; `is_spawned(TICKET, slot)` (`func_800D0A9C`; P1-24's name, 5-0's `is_collected` was swapped) | – | a variant below the first gives a negative slot (O5; planned as the C) |
+| C13 | o `func_80800D00`; C5 (`EXPLODED`) | – | the exploder's settings; its tint from the bandit's; `play_one_shot`; `rumble`; `alert` cleared; C14's slot: not spawned → `CollectiblesWorld::spawn_collectible(CollectibleRef::new(slot, TICKET), Some(&position), …)`; else `drops_reward` → the bouncing reward deferred (`HitWorld::queue_reward_spawn`: the first word, the centre, a drawn angle; PC-5b2-6); `set_respawn_state(3)` else `mark_for_deletion` | **Draw:** the reward angle | – |
+| C14 | o `func_80800E78`; C13 | variant | slot := `placement_value` − the first variant; `CollectiblesWorld::is_spawned(CollectibleRef::new(slot, TICKET))` (`func_800D0A9C`) | – | a variant below the first gives a negative slot (O5; planned as the C; main's `CollectibleRef::index` is `u32`, so the slot goes in as its bits: PC-5b2-5) |
 | C15 | p `func_80800EBC`; update | `timer`, `fading`, target yaw | the timer ran out (the reporting step), not drawn and not fading: `set_collidable(false)`, `start_fade_out_and_delete`, `fading` set; target yaw += dt × spin; every other frame C21; FLY: C22 | – | – |
-| C16 | p `func_80800F80`; first update | spin, `timer`, speed | spin := ±`next_f32_in` (a drawn sign and size); `timer` := the life; speed := the flight speed | **Draw:** two | – |
+| C16 | p `func_80800F80`; first update | spin, `timer`, speed | spin := ±`next_float_in` (a drawn sign and size; `Rng`); `timer` := the life; speed := the flight speed | **Draw:** two | – |
 | C17 | p `func_80801008`; message | – | `SHOT` → C19, the burst sound, `mark_for_deletion`; reply 1; other 0 | – | – |
-| C18 | p `func_80801040`; draw | – | the model draw with its pre-draw hook (`prepare_model_override`) | – | – |
+| C18 | p `func_80801040`; draw | – | the model draw with its pre-draw hook (`prepare_model_override`); the plan did not name the sound script the draw plays at the projectile's position: `SoundWorld::play_sound_script(Some(&position), Some(script))` (`func_800C4AF0`, a datum of the kind's data; the plan check) | – | – |
 | C19 | p `func_808010AC`; C17, C22 | – | the burst particles at the position | – | – |
 | C21 | p `func_80801114`; C15 | – | one trail particle at the position at the scale | – | [D] the scale passes as an `s32 *` |
-| C22 | p `func_80801154`; C15 | `fading` | `move_actor(fading ? the plain word : the word with the wall-hit row)`; the result has `HIT_WALL` or row 4 → the hit flash (`func_801096C8`, 4a), C19, true; else false | – | **row 4 never answers** (P2-157); the mask keeps both bits as a named constant (Q-5b2-17) |
+| C22 | p `func_80801154`; C15 | `fading` | `move_actor(fading ? the plain word : the word with the wall-hit row)`; the result has `HIT_WALL` or row 4 → the hit flash (`EffectsWorld::spawn_hit_flash_only`, `func_801096C8`; a services method), C19, true; else false | – | **row 4 never answers** (P2-157); the mask keeps both bits as a named constant (Q-5b2-17) |
 
 (C20 is not assigned.)
 
@@ -67,7 +69,7 @@ Exceptions: none of O6, O7, O9. O13: C22's result is read only as
 | projectile `velocity.x` | game state | the **spin** (O3 view) |
 | projectile lifecycle 20 | game state | `fading` (private view over `kind_latch`) |
 | `D_808012BC` and the projectile's descriptor; tables | initialised data | the descriptors' data |
-| `D_808011F0`, `D_8080134C`, `D_80801354`, `D_80801280` (ice), `D_808013E8` (trail), the hop curve, the burst and death data | initialised data | `OneArmedBanditData::{hop_sound, fire_sound, fire_voice, ice_chunks, trail, hop_curve, burst, death_sound, …}` |
+| `D_808011F0`, `D_8080134C`, `D_80801354`, `D_80801280` (ice), `D_808013E8` (trail), the hop curve, the burst and death data | initialised data | `OneArmedBanditData::{hop_sound, fire_sound, fire_voice, ice_chunks: IceChunksRef, trail, hop_curve, burst, death_sound, …}` |
 
 ## 4. Types
 
@@ -161,17 +163,17 @@ within the wake distance; "van" is `transformation() == VAN`.
 | `SHOT` | `explode_at(the argument's position, 4)` (D4) |
 | `AFTER_LOOP` | not `in_cycle` → F12 |
 | `EXPLODED` | F13 |
-| `LEFT_BEHIND` (0x02; sender: Bottles' revenge, P4-09, §0.4 of `minjo.md`) | state above 0 and not refreshed → `set_respawn_state(1)` |
+| `RELEASED` (0x02; sender: Bottles' revenge, §0.4 of `minjo.md`) | state above 0 and not refreshed → `set_respawn_state(1)` |
 | `ACTIVATED` | `acquire_route` |
-| `ICE_CHUNKS` | the pointer reply; reply its count |
+| `ICE_CHUNKS` | `set_pointer(Some(ReplyRef::IceChunks(OneArmedBanditData::ice_chunks)))`; reply its count |
 
 The projectile's hook: §2 C17.
 
 ## 7. Idioms
 
-- F9's yaw ease is `bt_core`'s; the clamps are the code's constants.
+- F9's yaw ease is `bt_core::math::angle::turn_towards_damped`; the clamps are the code's constants.
 - The projectile's `fading` latch keeps the fade from starting twice.
-- The ticket's slot and the bouncing reward are deferred as 5b-1 does.
+- The bouncing reward is deferred through `HitWorld::queue_reward_spawn` as 5b-1 does.
 
 ## 8. Names
 

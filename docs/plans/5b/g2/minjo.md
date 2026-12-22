@@ -4,6 +4,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5b-2 (2026-12-22):** aligned to main as checked out in worker w7 (the names below are main's) and to 5b-1's checked API; the changes (old → new), the items main lacks (M1…) and the open points (PC-5b2-…) are in `claude-workspace/wave5/coord/plancheck/PC_5b-2.md`.
+
 > **PROGRESS NOTE (group planner 5b-2; a resumed run starts here)**
 >
 > - **State (2026-11-21): done.** All seven plans are written; the
@@ -68,8 +70,11 @@ fall back on `kit::joy` when a player drives them. There is **no library**
 projectile) after 5-0's K2, with private hooks named by the original's
 aliases.
 
+- **Files.** Each module is the mapping's target below
+  `crates/bt-game-content/src/actors/enemies/` (`actors/enemies.rs` exists on main);
+  code shared by two kinds goes below a mapped kind (standing placement rule, 2026-12-19).
 - **The local block** (+0x18, 0x20 bytes) of every kind that moves is
-  `Motion` (R-motion). It is read with `local_mut::<W, Motion>`, copied
+  `Motion` (R-motion; `impl KindState for Motion` is in the core, D-W5-60, added by 5b-1's walker unit). It is read with `local_mut::<W, Motion>`, copied
   out around a move and stored back (K5). A kind that keeps its own
   values in `Motion`'s slots gets **private O3 views** over them
   (`fn target_speed(&Motion) -> f32`, `fn set_target_speed(&mut Motion,
@@ -79,10 +84,19 @@ aliases.
   (`PlayerSense::position`), the returners their home.
 - **Data block 0** holds the kind's `SteerResult` (0xC bytes, 4a g3)
   and the kind's words behind it, as one struct per kind (`Minjo`,
-  `CrystalBaddie`, …). "The block copy" is the steering step's
+  `CrystalBaddie`, …), each `impl KindState`, held in the actor's `KindBlock` and read with `block`/`block_mut::<W, T>` (`actors::framework::local`, 5-0 §3; main's walking beehive is the
+  precedent). "The block copy" is the steering step's
   `SteerBlock` copied into the kind's word on a turn frame and passed to
   `turn_after_step` on every frame: typed `SteerBlock` (the C widens the
   halfword into a word; nothing reads the upper half).
+- **The route's result** is reset with `SteerResult::reset()` (`kit::route`; main's form takes no position: the original's third argument is not read).
+- **The exploder of `EXPLODED` and `SKELETON_EXPLODED`** ("the message's pointer" in the rows):
+  `MessageReplies::pointer`'s `ReplyRef::Marker`, then `ActorArray::of_marker`; both lie inside `ActorWorld`, so they
+  are called directly (rule 19a). Main's `BreakServices::exploder_of_message` is the same pair kept as a services
+  method before rule 19a.
+- **Specifications (§9 of each plan).** A "Stubs" line is read with rule 19a: a callee whose port item's bound lies
+  inside `ActorWorld` (the route kit's `is_turn_frame`, the player sense, `set_collidable`, the messages, …) runs for
+  real and the case holds the state it reads; only the services methods are stubs.
 - **The steer block** (the repeated sequence): on a turn frame
   (`kit::route::is_turn_frame`) the target yaw to the anchor
   (`yaw_towards`), `steer(…)` and the block copy; every frame
@@ -99,8 +113,8 @@ aliases.
   with `StickYawOptions` 0 (nothing is written).
 - **Descriptors** (§6.1 of each plan): 5-0's slots. The standard values:
   spawn `construct_from_argument` (`func_80107C2C`), alternative update
-  `PathWorld::follow_path` (`func_80105834`), handlers
-  `damageable_handlers` (`func_80108ED0`), draw `set_standard_draw`
+  `subsystems::paths::follower::follow_path::<W>` (`func_80105834`; bound `PathsEnv`, as main's `slab_door`), handlers
+  `Some(HandlersRef::DAMAGEABLE)` (place 3, `damageable_handlers`, `func_80108ED0`; the group needs no place of its own), draw `set_standard_draw`
   (`func_80101870`) or `draw_with_message_setup` (`func_801018A4`).
 - **Messages** are `Message` constants with the sender's names (P2-18);
   a number with more than one meaning is a module constant
@@ -108,32 +122,38 @@ aliases.
   (P1-01); §0.4 lists the ones the group reads. A hook's reply is `i32`;
   "reply 1" means handled, the `default` arm replies 0.
 - **Bundles** (K3): each module declares `pub trait <Module>World` with
-  a blanket impl over the service traits it reaches (K4).
+  a blanket impl over the service traits it reaches (K4). Read with the erratum (rule 19a): the bound is a narrow
+  `<Module>Services: ActorWorld + ContentWorld` with one method per callee whose port item's bound lies outside
+  `ActorWorld`, and `<Module>World` is its bundle (main's `BeehiveServices` of the walking beehive is the nearest
+  precedent). A callee an existing trait already has keeps that trait's name and signature
+  (`HitWorld::queue_reward_spawn`, `HitWorld::play_in_channel`, `BreakServices::next_float_in`, `SessionWorld::in_replay_mode`, …).
 - **Data** (K6): each module's ROM tables are `<Module>Data` in
-  `Content::enemies`; code literals are named constants (no values in
-  the plans).
+  `Content::enemies` (the `Enemies` struct is empty on main: each unit adds its fields); code literals are named
+  constants (no values in the plans). Each kind's `entry<W>() -> KindEntry<W>` names its data with
+  `KindEntry { data: kind_data(overlay, address) }` (D-W5-42; main's helper is `crate::interactables::kind_data`,
+  crate-visible, as the walking beehive uses it).
 
 ### 0.2 Flag views and fields this group names or needs (R-bit, L1)
 
 | Where | Bits | View | Owner | Readers / writers in the group |
 |---|---|---|---|---|
 | lifecycle +0x64 | 29 | `player_driven()` | kit::joy (4a g3) | every kind |
-| | 24 | `alert()`, `set_alert(bool)` | 5b-1 | cleared by the shovel, the crystal (shot), the robot walker (death), the bandit (death) |
-| | 20 | `kind_latch()` (5-0; private views) | 5-0 | the caveman ("flag set once"), the robot controller ("refreshed"); cleared by the byte write `&= ~0x10` |
-| | 19 | `kind_latch_2()`, `set_kind_latch_2(bool)` (stage F's neutral accessor, P1-17; wave-4 change: 4a's flag table) | 4a (Q-5b2-3) | the caveman, the biggafoot ("dialog said once"), the toxic cloud ("air timer running"), each through a private view |
+| | 24 | `LifecycleFlags::lifecycle_bit_24`/`set_lifecycle_bit_24` (D-W5-9), read through each kind's private view `alert` (as 5b-1's walker) | main | cleared by the shovel, the crystal (shot), the robot walker (death), the bandit (death) |
+| | 20 | `LifecycleFlags::kind_latch` (private views) | main (D-W5-8) | the caveman ("flag set once"), the robot controller ("refreshed"); cleared by the byte write `&= ~0x10` |
+| | 19 | `LifecycleFlags::kind_latch_2`/`set_kind_latch_2` | main (D-W5-8) | the caveman, the biggafoot ("dialog said once"), the toxic cloud ("air timer running"), each through a private view |
 | | 31, 30 | `blocks_routes`, `chases` | 4a g3 | cleared by the minjo's death |
 | | 16 | `visible` | 4a g3 | the flower, the seaweed |
 | behaviour +0x74 | 15..7 | `placement_value()` (the variant) | 4a g2 | the drums (cap), the robot (controller's number), the bandit (slot), the caveman (flag number) |
-| | 24 | `burning()` | 5b-1 | the robot walker's draw |
-| | 17 | stage F's neutral accessor of behaviour bit 17 (P1-17; the name is 4a's, by position) | 4a (Q-5b2-11) | the caveman clears it on defeat, its only use: a private view `set_undefeated(bool)` (P) over the accessor |
-| presentation +0x78 | 2 | `suspended()` | 5b-1 | the minjo, the drums, the bandit, the robot walker, the toxic cloud |
-| | 5 | stage F keeps the bit's value and names a neutral view (P1-18; the name comes from the 4a plan check with Q-5b1-5) | 4a (Q-5b2-4) | the toxic cloud (placed clouds start visible; skipped by the nearest-cloud search), the robot walker (placed or spawned), each through a private view `placed` |
-| territory +0x70 | 16 | stage F's neutral accessor of territory bit 16 (P1-17; the name is 4a's, by position) | 4a (Q-5b2-10) | the nuts clear it on death and when left behind, with `alert` and `blocks_routes` (4a g2's "presence bits"): a private view `set_present(bool)` (P) over the accessor |
-| activity +0x7C | 12 | `frame_flag()` ("drawn this frame") | stage F | the toxic cloud, the bandit |
+| | 24 | `BehaviourFlags::burning` (D-W5-61; added by 5b-1's walker unit) | core | the robot walker's draw |
+| | 17 | `BehaviourFlags::in_snapshot`/`set_in_snapshot` (main: the snapshot decides on it; a framework decider's bit keeps its name, D-W5-8) | main | the caveman clears it on defeat, its only use (the beaten caveman leaves the snapshot); no private view |
+| presentation +0x78 | 2 | `PresentationFlags::presentation_bit_2` (D-W5-9), read through each kind's private view `suspended` | main | the minjo, the drums, the bandit, the robot walker, the toxic cloud |
+| | 5 | `PresentationFlags::overlay_resident` (main's name; D-W5-56: read through a private view) | main | the toxic cloud (placed clouds start visible; skipped by the nearest-cloud search), the robot walker (placed or spawned), each through a private view `placed` |
+| territory +0x70 | 16 | `TerritoryFlags::territory_bit_16`/`set_territory_bit_16` (D-W5-9 neutral form; missing on main, `respawn.rs` writes the bit raw) | the shovel unit adds it (D-W5-70) | the nuts clear it on death and when left behind, with `alert` and `blocks_routes` (4a g2's "presence bits"): a private view `set_present(bool)` (P) over the accessor |
+| activity +0x7C | 12 | `ActivityFlags::drawn_this_frame` | main | the toxic cloud, the bandit |
 | territory +0x70 | 15..10 | the state number | 5-0 | every kind |
 | | 31..25, 9..4 | the territory group and volume | 4a g2/g3 | the minjo's death clears the group's top bits |
 | | 0 | the actor's sounds are 3D (4a g1) | 4a g1 | – |
-| ids +0x6C | 8..0 | the nine-bit field (5-0's neutral accessor, P3-19) | 5-0 | the biggafoot (a stomp counter), the drums (the block copy, **wraps** to nine bits: Q-5b2-15) |
+| ids +0x6C | 8..0 | `ActorIds::kind_value`/`set_kind_value` (D-W5-9) | main | the biggafoot (a stomp counter), the drums (the block copy, **wraps** to nine bits: Q-5b2-15) |
 | actor +0x3C | – | the **partner** (Q-5-5) | 5-0 | the biggafoot and its projectile; the robot's three kinds |
 | actor +0x58 | – | `timer` (T25) | 5-0 | every kind |
 | actor +0x5F | – | `loop_sound: Option<SourceId>` | 4a g1 | the minjo, the robot walker, the drums |
@@ -154,25 +174,24 @@ The `Motion` views (O3, private to each module):
 
 | Item | Original | Owner | Planned as | Units |
 |---|---|---|---|---|
-| D1 | lifecycle bit 19's neutral accessor | 4a's flag table (P1-17; wave-4 change, part A's work item) | `kind_latch_2()`/`set_kind_latch_2(bool)`; the kinds wrap it in private views | caveman, biggafoot, toxic cloud |
-| D2 | `func_800D1254` (`core2/1EA9160.c`, the collectible registry; called every frame with a moving point) | 5a-5 (`CollectiblesWorld`) | `CollectiblesWorld::place_collectible(category: i32, slot: i32, position: &Vec3)` (provisional) | robot |
-| D3 | `func_8010C3A8` result | 4b-2 F29 | as planned there (returns `MoveResult`) | all movers |
-| D4 | the contact messages' argument as the other marker | 4a g3 (Q-g3-12 (a)) | `argument_marker(i32) -> Option<MarkerId>`; missing → panic (Q-5b1-14) | all hooks that read 0x3E/0x3F/0x40 |
+| D1 | lifecycle bit 19's neutral accessor | on main | `LifecycleFlags::kind_latch_2`/`set_kind_latch_2`; the kinds wrap it in private views | caveman, biggafoot, toxic cloud |
+| D2 | `func_800D1254` (`core2/1EA9160.c`, the collectible registry; called every frame with a moving point) | on main (`CollectiblesWorld`) | `CollectiblesWorld::move_collectible(item: CollectibleRef, position: &Vec3)` (the item is `CollectibleRef::new(index, category)`) | robot |
+| D3 | `func_8010C3A8` result | on main | `physics::steps::move_actor_scaled(world, actor, &mut Motion, steps, speed_scale) -> MoveResult` | all movers |
+| D4 | the contact messages' argument as the other marker | on main | `deferred::word_marker(argument as u32) -> Option<MarkerId>`; a missing marker panics with `.expect` (Q-5b1-14; as main's beehives) | all hooks that read 0x3E/0x3F/0x40 |
 
 The units' other services are existing functions of their owners,
 reached through stand-in traits in the declarations (no new demand):
 
 | Trait (declarations) | Items | Owner | Unit |
 |---|---|---|---|
-| `RobotServices` | `electric_zap` (`chelectricfence`) | 4d | robot |
-| `TannoyWorld` (P1-07: the bundle `SoundWorld + CutsceneWorld`) | `tannoy::announce(world)` | 5d-1 | robot |
-| `WaterWorld` | `enter_water(kind)`, `leave_water()` (the player's air timer; 4c's signatures, P2-28) | 4c | toxic cloud |
-| `DeflectWorld` (with `KeepOutMask`) | `keep_out_of_cylinder` | 4d (l9) | still seaweed |
+| `RobotServices` | `electric_zap(actor, position: &Vec3)` (`subsystems::effects::electric_sparks::electric_zap`, bound `ElectricSparkBounds`; as main's `ElectricFenceServices::electric_zap`) | 4d (on main) | robot |
+| `TannoyWorld` (P1-07: the bundle `SoundWorld + CutsceneWorld`) | `tannoy::announce(world)` (on main, D-W5-20; the bundle names `TannoyWorld` as main's `WallCrusherSwitchWorld` does) | on main | robot |
+| `WaterWorld` | `enter_water(water: WaterType)`, `leave_water()` (`actors::player::vitals::air`, bound `AirBounds`: services methods) | 4c (on main) | toxic cloud |
+| `DeflectWorld` (with `KeepOutMask`) | `physics::deflect::keep_out_of_cylinder(world, centre, y_max, y_min, radius, mask) -> KeepOutMask` | 4d (on main) | still seaweed |
 
-The unnamed bits the units found, territory bit 16 (Q-5b2-10, the nuts)
-and behaviour bit 17 (Q-5b2-11, the caveman), are stage F's neutral
-accessors by position (P1-17, in 4a's flag table; wave-4 change, part A's
-work item); the kinds wrap them in the private views of §0.2.
+The unnamed bits the units found: behaviour bit 17 (Q-5b2-11, the caveman)
+is main's `in_snapshot`; territory bit 16 (Q-5b2-10, the nuts) has no view on
+main: the shovel unit adds the neutral accessor (D-W5-70); §0.2.
 
 ### 0.4 Messages the group reads (P2-18: the sender's names; P1-01, P1-03)
 
@@ -180,24 +199,24 @@ work item); the kinds wrap them in the private views of §0.2.
 
 | Id | Name | Owner | Notes |
 |---|---|---|---|
-| 0x01, 0x02 | `ai::walker::messages::{WOKEN, LEFT_BEHIND}` (P), mod | 5b-1 | territory wake and leave; sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09) |
-| 0x0A | `biggafoot::messages::PROJECTILE_LANDED` (P), mod | this group (the biggafoot's projectile is the sender) | 0x0A has no global name (P1-03) |
+| 0x01, 0x02 | `POSSESSED`, `RELEASED`, global (catalogue) | 6-3 | territory wake and leave; sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); the erratum of 2026-12-19 |
+| 0x0A | `biggafoot::messages::PROJECTILE_LANDED` (P), mod | this group (the biggafoot's projectile is the sender) | 0x0A has no global name (P1-03); main keeps 0x0A's other meanings as module constants too (`mumbo_pad::MUMBO_CAST`, `jiggy::bits`' `SHOW_PIECES`) |
 | 0x0B | `SHOT_END`, global | 5a-1 | the biggafoot |
-| 0x0E | `POD_NODE_REACHED` (P), global | this group (P1-03: one name for the pod's node step) | the biggafoot |
+| 0x0E | `POD_NODE_REACHED`, global (catalogue) | the pod | the biggafoot |
 | 0x0F, 0x90 | `SKELETON_EXPLODED`, `EXPLODED`, global | 4d L5 | the shovel; the crystal, seaweed, bandit, flower, robot |
 | 0x1F | `PRE_DRAW`, global | 4a g1 (W4) | 4d L5's `POSE` is not used (P1-03) |
-| 0x29, 0x2A | `RESOURCES_ACQUIRED`, `RESOURCES_RELEASED`, global | 5b-1 | the robot controller |
-| 0x2E | `DIALOG_ENDED`, global | 5b-1 | the biggafoot, the robot controller |
+| 0x29, 0x2A | `RESOURCES_ACQUIRED`, `RESOURCES_RELEASED`, global | catalogue | the robot controller |
+| 0x2E | `DIALOG_ENDED`, global | catalogue | the biggafoot, the robot controller |
 | 0x30 | `DIALOG_CHOICE`, global | 4a g3 (W4) | the caveman's count reply (P1-03; not `COUNT_QUERY`, §10) |
-| 0x38 | `ICE_CHUNKS`, global | 5b-1 | every kind with an ice list |
+| 0x38 | `ICE_CHUNKS`, global | catalogue | every kind with an ice list; the reply is `set_pointer(Some(ReplyRef::IceChunks(…)))` with the kind's `<Module>Data::ice_chunks: IceChunksRef` (main's walking beehive) |
 | 0x3D | `AFTER_LOOP`, global | 4a g2 (W4) | the deferred message's arrival |
 | 0x3E, 0x3F, 0x40 | `TOUCHED`, `STRUCK`, `SHOT`, global | 4a g3 (W4) | 5a-1's `TOUCHED`/`HIT` for 0x3F/0x40 rename (P1-03) |
-| 0x4D | `ai::walker::messages::FELL_OUT`, mod | 5b-1 | the minjo (0x4D is not `Message::DISMISS`, P1-03) |
-| 0x52 | `DIALOG_CAMERA`, global | 5b-1 | the biggafoot, the caveman |
-| 0x8E | `LAUNCHED`, global | existing | the nuts |
-| 0x8F, 0x93, 0x95 | `RESPAWN_STATE`, `REMOVING_ALL`, `ACTIVATED`, global | existing | – |
-| 0x94 | `LOOK_ANGLES`, global | 5b-1 | the shovel |
-| 0x97 | `oil_drum::messages::OFFSET_QUERY` (P), mod | this group (the receiver's module: the sender is not known) | the drums, the toxic cloud and the flower import it; 5d-2's `POINT_QUERY` stays its own until one sender is shown (P1-03) |
+| 0x4D | `FELL_OUT`, global (catalogue) | the steps | the minjo (0x4D is not `Message::DISMISS`, P1-03) |
+| 0x52 | `DIALOG_AIM_YOURSELF`, global (catalogue; the dialog camera asks whether the actor aims it itself) | `gc/dialog/camera.c` | the biggafoot, the caveman |
+| 0x8E | `nuts_and_bolts::messages::LAUNCHED`, mod | not in main's catalogue: the shovel unit declares it in the receiver's module (P1-03; D-W5-70) | the nuts |
+| 0x8F, 0x93, 0x95 | `RESPAWN_STATE`, `REMOVING_ALL`, `ACTIVATED`, global | catalogue | – |
+| 0x94 | `LOOK_ANGLES`, global | catalogue | the shovel |
+| 0x97 | `ATTACH_POINT`, global (6-3, Q-63-3: Bottles' revenge is the sender; the erratum of 2026-12-19) | **not in main's catalogue**: the first integrated unit of 5b-2 or 5b-3 adds it (D-W5-70) | the drums, the toxic cloud and the flower |
 
 ### 0.5 The group's questions
 
@@ -245,15 +264,15 @@ the crystal's. "Data" is data block 0 (`Minjo`, `CrystalBaddie`).
 | C19 | c `func_808002E0`; message | §6.3 | §6.3 | – | – |
 | C20 | c `func_80800384`; on remove | – | nothing | – | – |
 | C21 | c `func_8080038C`; draw | – | `ModelSettings::set_part_selector(3, 1)`, `set_standard_draw` | – | [D] the C returns no value from an `s32` function; the hook returns nothing |
-| C22 | c `func_808003C4`; C18 | state, target speed, speed | `play_animation(state)`; CHASE: target := `next_f32_in` (the chase speed range), speed 0 | **Draw:** one on CHASE | every state |
+| C22 | c `func_808003C4`; C18 | state, target speed, speed | `play_animation(state)`; CHASE: target := `next_float_in` (the chase speed range), speed 0 | **Draw:** one on CHASE | every state |
 | C23 | c `func_80800424`; C18 | `timer` | `timer` > 0: false; else turn frame and the player within the sight distance and `may_chase` and `player_in_territory` | – | – |
 | C24 | c `func_808004B4`; C18 | – | `play_footsteps(actor, None)` | – | – |
 | C25 | c `func_808004D4`; C19 (`SHOT`) | `alert` | `kit::joy::rumble(1.0, the rumble time)`; `explode_at` the argument's position, option 4; `alert` cleared | – | [D] the position is read through the argument (D4; the words are the marker's) |
-| C26 | c `func_8080052C`; C19 (`EXPLODED`) | the exploder | the exploder (the message's pointer, `actor_of`); its radius, max bounces, sections 2 and 3, dust; particles at the exploder's centre (four, `ParticleScriptRef`); `play_one_shot` (shatter sound); `set_respawn_state(3)` else `mark_for_deletion` | – | – |
+| C26 | c `func_8080052C`; C19 (`EXPLODED`) | the exploder | the exploder (`MessageReplies::pointer`'s `ReplyRef::Marker`, then `ActorArray::of_marker`: both inside `ActorWorld`, called directly, rule 19a); its radius, max bounces, sections 2 and 3, dust; particles at the exploder's centre (four, `ParticleScriptRef`); `play_one_shot` (shatter sound); `set_respawn_state(3)` else `mark_for_deletion` | – | – |
 
 Exceptions: **O7, C3/C4:** the spread's conversions are evaluated in the
 argument order of the emitter's call (the porter keeps it; a stop between
-them). **O6:** none (no out-parameter is kept: `yaw_to` of `bt_core`
+them). **O6:** none (no out-parameter is kept: `bt_core::math::angle::yaw_towards_point`
 returns its yaw).
 
 ## 3. State
@@ -265,7 +284,7 @@ returns its yaw).
 | the local block | game state | `Motion` with the O3 views of §0.2 |
 | `D_80801288`, `D_80800664` (descriptors), the animation tables, the respawn tables `D_808011E0`, `D_80800610` | initialised data | the descriptor's data from the ROM |
 | `D_808012D0`, `D_808012DC`, `D_808012E8`, `D_808012F8`, `D_80801308`, `D_80801324` (minjo sounds) | initialised data | `MinjoData::{attack_sound, wander_sound, death_sound, chase_sound, fidget_sound, fidget_unwatched_sound}` |
-| `D_80801348` (curve), `D_80801370` (speed duration), `D_8080137C` (footstep times), `D_80801384` (dialog arguments), `D_8080124C` (ice chunks), the two burst offsets | initialised data | `MinjoData::{speed_curve, speed_duration, turn_steps, colour_dialog_arguments, ice_chunks, burst_offset, puff_offset}` |
+| `D_80801348` (curve), `D_80801370` (speed duration), `D_8080137C` (footstep times), `D_80801384` (dialog arguments), `D_8080124C` (ice chunks), the two burst offsets | initialised data | `MinjoData::{speed_curve, speed_duration, turn_steps, colour_dialog_arguments, ice_chunks: IceChunksRef, burst_offset, puff_offset}` |
 | `D_808006AC`, `D_808006BC`, `D_808006CC` (crystal) | initialised data | `CrystalBaddieData::{notice_sound, shatter_sound, shatter_particle}` |
 
 ## 4. Types
@@ -347,8 +366,8 @@ Both: the standard spawn; a respawn table (data).
 **Minjo** (F8, 200 lines; cut by state into the `match` with F17).
 Suspended: F16 only. The burst timer: running → step it, the marker's
 kind := attack; else the calm kind. Step `timer`; the player's position
-(a local), the target yaw from the position to it (`bt_core`'s
-`yaw_to`), the yaw difference; with an animation the speed scale from
+(a local), the target yaw from the position to it
+(`bt_core::math::angle::yaw_towards_point`), the yaw difference; with an animation the speed scale from
 the speed curve (`curve_lookup::evaluate`) at the animation's timer,
 else 1.0. Then the states:
 
@@ -397,10 +416,10 @@ GIVE_UP: stopped → F24(IDLE), `timer` := the cooldown.
 | `ACTIVATED` | `acquire_route`; `set_model` with the colour's model | `acquire_route` |
 | `SHOT` | F15 (death sound), F12(DEAD) | F27 |
 | `EXPLODED` | – (0) | F28 |
-| `WOKEN` (0x01; sender: Bottles' revenge, P4-09, §0.4 of `minjo.md`) | F12(CHASE) | – (0) |
-| `LEFT_BEHIND` (0x02; sender: Bottles' revenge, P4-09, §0.4 of `minjo.md`) | `refresh_territory_volume` → F12(RETURN); else `set_respawn_state(1)` else `start_fade_out_and_delete` | not refreshed → `set_respawn_state(1)` |
+| `POSSESSED` (0x01; sender: Bottles' revenge, §0.4) | F12(CHASE) | – (0) |
+| `RELEASED` (0x02; sender: Bottles' revenge, §0.4) | `refresh_territory_volume` → F12(RETURN); else `set_respawn_state(1)` else `start_fade_out_and_delete` | not refreshed → `set_respawn_state(1)` |
 | `PRE_DRAW` | `standard_pre_draw`, part selector (3, 2) | – (0) |
-| `ICE_CHUNKS` | the pointer reply (`set_pointer`, the list); reply its count | – (0) |
+| `ICE_CHUNKS` | `set_pointer(Some(ReplyRef::IceChunks(MinjoData::ice_chunks)))`; reply its count | – (0) |
 | `FELL_OUT` | `set_respawn_state(3)`; refused → reply 0 | – (0) |
 
 Every other message replies 0; the listed ones 1 unless said.
@@ -435,7 +454,7 @@ Other states: the animation only.
 | states | T3 (FIDGET_UNWATCHED: chosen when the player faces away) |
 | marker +0x24's kind values | `MARKER_KIND_ATTACK`, `MARKER_KIND_CALM` |
 | `Broad51CrystalFlags::alerted` (decomp) | `player_driven` (bit 29; the decomp's name is wrong) |
-| `CrystS::flag` (decomp) | `alert` (bit 24) |
+| `CrystS::flag` (decomp) | `alert` (bit 24; private view over `lifecycle_bit_24`) |
 
 ## 9. For the specification and the adapter
 
@@ -443,7 +462,7 @@ Other states: the animation only.
   kind field, lifecycle 29/24/31/30, presentation 2.
 - **Cases:** every state, driven and not; the burst timer on and off;
   the cooldown on the bound; every level for C5 (with one unknown); the
-  first-time flag set and clear; `LEFT_BEHIND` with each of the three
+  first-time flag set and clear; `RELEASED` with each of the three
   outcomes; `FELL_OUT` refused.
 - **Draws:** C4, C6, C8 IDLE, the give-up draws, C22. The adapter's
   random stub orders them.

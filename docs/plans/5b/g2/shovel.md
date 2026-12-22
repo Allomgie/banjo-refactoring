@@ -4,6 +4,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5b-2 (2026-12-22):** aligned to main as checked out in worker w7 (the names below are main's) and to 5b-1's checked API; the changes (old → new), the items main lacks (M1…) and the open points (PC-5b2-…) are in `claude-workspace/wave5/coord/plancheck/PC_5b-2.md`.
+
 Read `minjo.md` §0 first (the group's pattern, flag views, messages).
 
 ## 1. Summary
@@ -20,7 +22,7 @@ Two chasers that do not walk.
   and rests. A launched one is fired out of a point by message 0x8E. It
   flies with gravity and bounces off walls. When it comes to rest it
   wakes and chases the main player off-route. When struck it is stunned
-  for a few seconds (`kit::fx`'s stun stars). When shot it fades and may
+  for a few seconds (`kit::stun_fx`'s stun stars). When shot it fades and may
   drop a reward: a placed one by the level's draw, a launched one only
   when it is the last of the three kinds alive.
 
@@ -32,8 +34,8 @@ flag (T2).
 
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
-| C1 | `chnewshovel_entrypoint_0`, `chnutsnbolts_entrypoint_0` to `_2` | – | – | – | the descriptors (§6.1) |
-| C2 | s `func_8080000C`; first update | data | `SteerResult::reset` at the position; C9(STILL) | – | – |
+| C1 | `chnewshovel_entrypoint_0`, `chnutsnbolts_entrypoint_0`, `chnutsnbolts_entrypoint_1`, `chnutsnbolts_entrypoint_2` | – | – | – | the descriptors (§6.1) |
+| C2 | s `func_8080000C`; first update | data | `SteerResult::reset()` (main's form takes no position); C9(STILL) | – | – |
 | C3 | s `func_8080004C`; update | all | §6.2 | – | all 64 states |
 | C4 | s `func_80800310`; on remove | expression | `release_expression(slot 1)` | – | – |
 | C5 | s `func_80800330`; message | §6.3 | §6.3 | – | – |
@@ -46,13 +48,13 @@ flag (T2).
 | C12 | s `func_80800B5C`; C3 | – | `home_of`: none → false; else the distance² to home below the home reach² | – | – |
 | C13 | s `func_80800BC0`; C3, C14 | latch | not driven: false; button 0 or 1 or shoulder 0 pressed this frame (`button_frames`, `shoulder_frames` == 1) → latch := 1; returns the latch | – | – |
 | C14 | s `func_80800C58`; C3 | – | driven: C13; else the distance² to the anchor within the leap reach² | – | – |
-| C15 | s `func_80800CC4`; C6, C9 | – | one draw of a half chance picks one of two sound variants for the next one-shot (`bt_audio`'s next-sound override); `play_one_shot` (thud) | **Draw:** one | – |
-| C16 | s `func_80800D18`; C6, C9 | `frame_flag` | drawn this frame: the floor colour under the actor (`bt_core`'s colour from the floor record), alpha full; three particles from the position to a point below it (the dust script, scale), the colour | – | – |
-| C17 | s `func_80800DC8`; C5 | – | the pointer reply (ice list); reply 2 | – | – |
-| C18 | n `func_80800024`; first update | data, speed | `SteerResult::reset` at the position; C21(IDLE); target speed and speed 0 | – | – |
+| C15 | s `func_80800CC4`; C6, C9 | – | one draw of a half chance picks one of two sound variants for the next one-shot (`SoundWorld::set_default_sound`, `func_800C4B7C`, D-W5-19); `play_one_shot` (thud) | **Draw:** one | – |
+| C16 | s `func_80800D18`; C6, C9 | `drawn_this_frame` | drawn this frame: the floor colour under the actor (`bt_core`'s colour from the floor record), alpha full; three particles from the position to a point below it (the dust script, scale), the colour | – | – |
+| C17 | s `func_80800DC8`; C5 | – | `set_pointer(Some(ReplyRef::IceChunks(ShovelData::ice_chunks)))`; reply 2 | – | – |
+| C18 | n `func_80800024`; first update | data, speed | `SteerResult::reset()`; C21(IDLE); target speed and speed 0 | – | – |
 | C19 | n `func_80800080`; update | all | §6.2 | **Draw:** CHASE's give-up chance; C22's | all 64 states |
 | C20 | n `func_808005D0`; message | §6.3 | §6.3 | – | – |
-| C21 | n `func_8080092C`; C18, C19, C20, C22 | §6.4 | §6.4 | **Draw:** CHASE's target speed, STUNNED's time | every state; 10 (from `LEFT_BEHIND`) sets the animation only |
+| C21 | n `func_8080092C`; C18, C19, C20, C22 | §6.4 | §6.4 | **Draw:** CHASE's target speed, STUNNED's time | every state; 10 (from `RELEASED`) sets the animation only |
 | C22 | n `func_80800A88`; C19 | driven, `timer`, launched | driven: C21(state), true; `timer` > 0: false; launched: C21(state), true; (forced, or a turn frame and a draw of the wake chance) and the player within the wake distance and in the territory: C21(state), true; else false | **Draw:** one when not forced on a turn frame | the state argument is an `f32 *` in the decomp ([D]: an `int`) |
 | C23 | n `func_808008FC`; on remove | fx state | `stop_stun_fx` | – | – |
 | C24 | n `func_80800B80`; WAKE | – | `play_one_shot_at_any` (step sound, its times); `play_one_shot_at` (wake sound, its time) | – | – |
@@ -68,10 +70,10 @@ Exceptions: none of O6, O7, O9. O13 at C8, C9 (results dropped).
 | shovel data block 0 (0x14) | game state | `Shovel { steer, phase: HopPhase, jump_latch: bool }` |
 | shovel data block 1 | game state | the expression (4a g1's slot) |
 | nuts data block 0 (0x20) | game state | `NutsAndBolts { stun: StunFx, steer, steer_block, launched: bool, stun_timer, target_speed }` |
-| territory bit 16 (nuts) | game state | cleared on the nuts' death and when left behind; no reader in the group; the private view `set_present(bool)` (P) over stage F's neutral accessor of the bit (P1-17, Q-5b2-10) |
+| territory bit 16 (nuts) | game state | cleared on the nuts' death and when left behind; no reader in the group; the private view `set_present(bool)` (P) over `TerritoryFlags::territory_bit_16`/`set_territory_bit_16`, which this unit adds to the core (D-W5-9 neutral form; D-W5-70; Q-5b2-10) |
 | `D_80800FB4` (shovel), `D_80800E28`, `D_80800E70`, `D_80800EB8` (nuts), animation and respawn tables | initialised data | the descriptors' data |
-| shovel `D_80800FFC`, `D_80801008`, `D_80801018`, `D_80801024`, `D_80801034`, `D_8080104C`, `D_80801064`, `D_80801074`, `D_808010B0` | initialised data | `ShovelData::{shot_sound, land_sound, land_times, walk_sound, short_curve, long_curve, thud_sound, dust_particle, ice_chunks}` |
-| nuts `D_80800CC0`, `D_80800F00`, `D_80800F14`, `D_80800F2C`, `D_80800F3C`, `D_80800F48`, `D_80800F58`, `D_80800E04`, `D_80800E10` | initialised data | `NutsAndBoltsData::{step_sound, bounce_sound, speed_curve, wake_sound, wake_steps, give_up_sound, give_up_steps, ice_chunks, ice_chunks_large}` |
+| shovel `D_80800FFC`, `D_80801008`, `D_80801018`, `D_80801024`, `D_80801034`, `D_8080104C`, `D_80801064`, `D_80801074`, `D_808010B0` | initialised data | `ShovelData::{shot_sound, land_sound, land_times, walk_sound, short_curve, long_curve, thud_sound, dust_particle, ice_chunks: IceChunksRef}` |
+| nuts `D_80800CC0`, `D_80800F00`, `D_80800F14`, `D_80800F2C`, `D_80800F3C`, `D_80800F48`, `D_80800F58`, `D_80800E04`, `D_80800E10` | initialised data | `NutsAndBoltsData::{step_sound, bounce_sound, speed_curve, wake_sound, wake_steps, give_up_sound, give_up_steps, ice_chunks: IceChunksRef, ice_chunks_large: IceChunksRef}` |
 
 ## 4. Types
 
@@ -80,8 +82,8 @@ Declarations: `workers/p5/g5b2/src/shovel.rs` (compiled).
 - **T1 `Shovel`** (0x14): `steer: SteerResult` (+0), `phase: HopPhase`
   (+0xC, a halfword), `jump_latch: bool` (+0x10, O1: a halfword the code
   writes 0 or 1).
-- **T2 `NutsAndBolts`** (0x20): `stun: StunFx` (+0, 8 bytes, 4a's
-  `kit::fx`), `steer: SteerResult` (+8), `steer_block: SteerBlock`
+- **T2 `NutsAndBolts`** (0x20): `stun: StunFx` (+0, 8 bytes, main's
+  `kit::stun_fx::StunFx`), `steer: SteerResult` (+8), `steer_block: SteerBlock`
   (+0x14), `launched: bool` (+0x16, O1), `stun_timer: f32` (+0x18),
   `target_speed: f32` (+0x1C).
 - **T3 `HopPhase(u16)`** [O2]: `STILL 0`, `SHORT 1`, `LANDED 2`, `LONG 3`.
@@ -123,7 +125,7 @@ private. Fixed unless (p).
 | F15 | `func_80800CC4_chnewshovel` | `shovel::play_thud` | ported | C15 |
 | F16 | `func_80800D18_chnewshovel` | `shovel::emit_dust` | ported | C16 |
 | F17 | `func_80800DC8_chnewshovel` | `shovel::reply_ice_chunks -> i32` | ported | C17 |
-| F18 | `chnutsnbolts_entrypoint_0`, `_1`, `_2` | `nuts_and_bolts::{nut_info, bolt_info, large_info}` (and `_entry`) (p: the names of the three kinds) | ported (3) | C1 |
+| F18 | `chnutsnbolts_entrypoint_0`, `chnutsnbolts_entrypoint_1`, `chnutsnbolts_entrypoint_2` | `nuts_and_bolts::{nut_info, bolt_info, large_info}` (and `_entry`) (p: the names of the three kinds) | ported (3) | C1 |
 | F19 | `func_80800024_chnutsnbolts` | `nuts_and_bolts::first_update` | ported | C18 |
 | F20 | `func_80800080_chnutsnbolts` | `nuts_and_bolts::update` | ported | C19 |
 | F21 | `func_808005D0_chnutsnbolts` | `nuts_and_bolts::on_message` | ported | C20 |
@@ -196,7 +198,7 @@ anchor. Not `in_cycle`, or `is_returning`:
   Then F26.
 - PAUSE: F26; the main player noticeable and F24(true, CHASE) false →
   F23(GIVE_UP).
-- GIVE_UP: F27; stopped → F23(IDLE), `timer` := `next_f32_in` (rest
+- GIVE_UP: F27; stopped → F23(IDLE), `timer` := `next_float_in` (rest
   time).
 - STUNNED: not launched → `update_stun_fx`; the stun timer's step
   crosses zero → `stop_stun_fx`, and F24(true, CHASE) false →
@@ -214,24 +216,25 @@ anchor. Not `in_cycle`, or `is_returning`:
 | `SHOT` | `explode_skeleton_at_short(the argument's position)`, `set_collidable(false)`, `play_one_shot` (shot), `rumble`, `alert` cleared | F30, F23(DEAD); reply 1 |
 | `SKELETON_EXPLODED` | `set_skeleton_section` on the skeleton (the message's pointer); `set_respawn_state(3)` else `mark_for_deletion` | – (0) |
 | `RESPAWN_STATE` | argument 0 → F8(IDLE) | – (0) |
-| `LEFT_BEHIND` (0x02; sender: Bottles' revenge, P4-09, §0.4 of `minjo.md`) | not refreshed → `set_respawn_state(1)` else fade-and-delete; refreshed → F8(RETURN) | not refreshed and `set_respawn_state(1)` refused → F23(LEFT), `start_fade_out_and_delete`, territory bit 16 (`set_present(false)`), `alert`, `blocks_routes` cleared |
+| `RELEASED` (0x02; sender: Bottles' revenge, §0.4 of `minjo.md`) | not refreshed → `set_respawn_state(1)` else fade-and-delete; refreshed → F8(RETURN) | not refreshed and `set_respawn_state(1)` refused → F23(LEFT), `start_fade_out_and_delete`, territory bit 16 (`set_present(false)`), `alert`, `blocks_routes` cleared |
 | `ICE_CHUNKS` | F17 | the large kind: the second list, reply 2; else the first, reply 1 |
 | `LOOK_ANGLES` | no expression → reply 0; else `look_angles` into a zeroed vector, `set_vector` | – (0) |
-| `WOKEN` (0x01; sender: Bottles' revenge, P4-09, §0.4 of `minjo.md`) | reply 1, nothing done | – (0) |
-| `LAUNCHED` (0x8E) | – (0) | the message's vector (`vector()`); velocity := from that point to the position, scaled to `next_f32_in` (launch speed); F23(FLY); `reset_activity_radius(true)`; launched set; `timer` 0 |
+| `POSSESSED` (0x01; sender: Bottles' revenge, §0.4 of `minjo.md`) | reply 1, nothing done | – (0) |
+| `nuts_and_bolts::messages::LAUNCHED` (0x8E; a module constant this unit declares, D-W5-70) | – (0) | the message's vector (`MessageReplies::vector`); velocity := from that point to the position, scaled to `next_float_in` (launch speed); F23(FLY); `reset_activity_radius(true)`; launched set; `timer` 0 |
 
 **F30** (`SHOT`'s reward): the model centre. Not launched: `drops_reward`
-→ `DeferredCalls::push(spawn_bouncing's hook, [the reward count, the
-centre's three words, the yaw's word])`, as 5b-1's `walker_hit.md` F20
-does. Launched: the cursor over the three kinds (`first_of_id`,
+→ `HitWorld::queue_reward_spawn([the first word, the centre's three
+words, the yaw's word])` (main's method for `_chbaddiesetup_entrypoint_5` with `_10` as the hook, as 5b-1's
+`walker_hit.md` F20 uses it; the first word is the plan's "reward count", which the hook reads as
+`SpawnAt::actor_id`: PC-5b2-6). Launched: the cursor over the three kinds (`first_of_id`,
 `next_of_id`). Another actor than this one in a state below DEAD means it
 is not the last. The last pushes the same deferred call.
 
 ### 6.4 The nuts' `enter_state` (F23)
 
 `play_animation(state)` first. FLY: `alert` cleared. IDLE: `alert` set.
-CHASE: target speed := `next_f32_in`, speed 0. STUNNED: the stun timer
-:= `next_f32_in`. DEAD:
+CHASE: target speed := `next_float_in`, speed 0. STUNNED: the stun timer
+:= `next_float_in`. DEAD:
 - the territory group and volume := 0, territory bit 16 := 0 (`set_present`), `alert`
   and `blocks_routes` := 0;
 - then `set_respawn_state(2)` refused → `set_collidable(false)`,
@@ -241,7 +244,7 @@ CHASE: target speed := `next_f32_in`, speed 0. STUNNED: the stun timer
 
 - The shovel's expression is reached through 4a g1's `expression()`
   (slot 1); the C's getter call becomes that accessor.
-- The deferred reward's words are the floats' bits (`f32::to_bits`), as
+- The deferred reward's words are the floats' bits (`deferred::float_word`), as
   5b-1 does.
 - The nuts' C passes `state` as `f32 *` (K&R); it is the state number.
 - The skeleton explosion's position comes through the message argument
@@ -265,7 +268,7 @@ CHASE: target speed := `next_f32_in`, speed 0. STUNNED: the stun timer
   group, volume, bit 16; presentation 2.
 - **Cases:** every phase and state, driven and not, launched and not;
   F30 with zero, one and several living nuts; the fly's out-of-map exit
-  and rest exit (both end the frame); `LEFT_BEHIND`'s three outcomes.
+  and rest exit (both end the frame); `RELEASED`'s three outcomes.
 - **Draws:** C15, C21, C22, the nuts' give-up draw.
 - **Stubs:** `move_actor`'s results drive the hops and the fly; the
   stub must report `LANDED` and `HIT_WALL`.
@@ -296,6 +299,13 @@ CHASE: target speed := `next_f32_in`, speed 0. STUNNED: the stun timer
   territory bit 16 in 4a's flag table (by position; wave-4 change, part
   A's work item); the nuts wrap it in the private view `set_present`
   (P); the private constant goes.
+  **Answered (provisional, D-W5-70, 2026-12-22):** main has no such accessor (PC-5b2-4 of the plan check):
+  this unit adds `TerritoryFlags::territory_bit_16`/`set_territory_bit_16` (D-W5-9 neutral form) to the core;
+  the nuts keep the private view `set_present`.
+- **PC-5b2-3 (plan check 5b-2). Message 0x8E.** The plan named it a global `LAUNCHED` "existing";
+  main's catalogue lacks it, and its sender is not known.
+  **Answered (provisional, D-W5-70, 2026-12-22):** `nuts_and_bolts::messages::LAUNCHED`, a module
+  constant of the receiver (P1-03) until a sender is shown; this unit declares it.
 
 ## 12. Checks
 

@@ -4,6 +4,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5b-2 (2026-12-22):** aligned to main as checked out in worker w7 (the names below are main's) and to 5b-1's checked API; the changes (old → new), the items main lacks (M1…) and the open points (PC-5b2-…) are in `claude-workspace/wave5/coord/plancheck/PC_5b-2.md`.
+
 Read `minjo.md` §0 first (the group's pattern, flag views, messages).
 
 ## 1. Summary
@@ -34,37 +36,37 @@ No stop, no wrap, no draw unless said. `h:`, `w:`, `c:` mark the kinds.
 
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
-| C1 | `chfactoryrobot_entrypoint_0`, `_1`, `_2` | – | – | – | the descriptors (§6.1) |
+| C1 | `chfactoryrobot_entrypoint_0`, `chfactoryrobot_entrypoint_1`, `chfactoryrobot_entrypoint_2` | – | – | – | the descriptors (§6.1) |
 | C2 | h `func_80800024`; first update | head local | the sweep's start state; the aim zeroed | – | – |
 | C3 | h `func_80800058`; update | §6.2 | §6.2 | – | all 64 states |
 | C4 | h `func_80800264`; C3 | `timer`, head local | the player seen (`noticeable_player_within`, `player_in_territory`): the alarm := its time, `reset_activity_radius`; the alarm sound's fade-in (`fade_in_loop_sound`) by the fade timer | – | – |
 | C5 | h `func_80800360`; message | §6.3 | §6.3 | – | – |
-| C6 | h `func_80800424`; C5 (`PRE_DRAW`) | head local | the head bone's pose from the aim (`bt_render` skeleton override); `standard_pre_draw` | – | – |
+| C6 | h `func_80800424`; C5 (`PRE_DRAW`) | head local | the head bone's pose from the aim (`bt_render` skeleton override); the model's bone matrices set from the instance's handle (`bt_render::model::settings::set_bone_matrices`, `func_800DF72C`; the handle lookup `func_800AE080` has no port item of its own: the services method `bone_list(id: BoneMatricesId) -> BoneListRef` as main's `ChunkIceEnv` names it, D-W5-64; the plan check); `standard_pre_draw` | – | – |
 | C7 | h `func_80800508`; C5 | partner | `target_instance(controller id, variant)` → the controller; the partners both ways; the territory copied; `record_home` | – | no controller: nothing |
-| C8 | h `func_808005D4`; C5 (`SHOT`) | – | the explosion: exploder settings, particles, `play_pooled_sound` | – | – |
+| C8 | h `func_808005D4`; C5 (`SHOT`) | – | the explosion: exploder settings, particles, `HitWorld::play_in_channel` (`func_8010D930`) | – | – |
 | C9 | h `func_808006DC`; C3 | head local | the aim's yaw and pitch towards the player, clamped (±80, ±60 by constants), damped toward the target | – | – |
-| C10 | w `func_808007C4`; first update | walker data, `Motion`, `alert`, `timer` | placed (the private view `placed` over stage F's neutral view of presentation bit 5, P1-18): state WANDER with the wander speed := `next_f32_in` stored as `i16`; spawned: state RISE, the anchor raised by the rise height, `alert` cleared, `timer` 1 | **Draw:** one when placed | the wander speed's conversion is `as i16` of a value 100..200 (no wrap) |
+| C10 | w `func_808007C4`; first update | walker data, `Motion`, `alert`, `timer` | placed (the private view `placed` over main's `PresentationFlags::overlay_resident`, presentation bit 5, D-W5-56): state WANDER with the wander speed := `next_float_in` stored as `i16`; spawned: state RISE, the anchor raised by the rise height, `alert` cleared, `timer` 1 | **Draw:** one when placed | the wander speed's conversion is `as i16` of a value 100..200 (no wrap) |
 | C11 | w `func_80800920`; update | §6.2 | §6.2 | **Draw:** C11's light colour (one per frame while the arc runs); C18's, C20's | all 64 states |
 | C12 | w `func_80800DC4`; on remove | the two sources, the light | `stop_source` on both; the light removed, its handle cleared | – | – |
 | C13 | w `func_80800E40`; message | §6.3 | §6.3 | – | – |
-| C14 | w `func_80800FFC`; draw | arc timer, frame index, the light, `burning` | arc running and not suspended: the frame index := `next_int_in(0, 4)`; part selector 3 := that index while the arc runs, else 0; the tint saved (`tint_as`); burning: white tint; else a live light: its colour as the tint; `set_standard_draw`; the tint restored when changed | **Draw:** one while the arc runs | – |
+| C14 | w `func_80800FFC`; draw | arc timer, frame index, the light, `burning` (`BehaviourFlags::burning`, D-W5-61) | arc running and not suspended: the frame index := `next_int_in(0, 4)`; part selector 3 := that index while the arc runs, else 0; the tint saved (`tint_as`); burning: white tint; else a live light: its colour as the tint; `set_standard_draw`; the tint restored when changed | **Draw:** one while the arc runs | – |
 | C15 | w `func_80801160`; C10, C11, C13, C16–C19 | §6.4 | §6.4 | as §6.4 | every state |
 | C16 | w `func_80801278`; WANDER to WAIT | `Motion`, walker data, `chases` | the movement and perception step (§6.2) | **Draw:** the chase's length | **[D] asm-only in the mapping; returns 1 on every path:** the callers' tests are always true (planned: no result, the callers' bodies run unconditionally; Q-5b2-13) |
 | C17 | w `func_8080183C`; C13 (`ACTIVATED`) | walker data | the two loop sources cleared; the light created (`LightId`), its colour; `acquire_route`; C30 (join) | – | – |
 | C18 | w `func_80801954`; the head bone overrides in C14's model | walker data | the head bone's yaw from the smoothed yaws | – | – |
 | C19 | w `func_80801A80`; WANDER | arc timer, chase flag, `timer` | arc running: false; driven: ran := `button_frames(0)` ≠ 0; else chasing: false, else ran := the timer's step; ran → C15(LOOK), arc timer 0, true | – | – |
 | C20 | w `func_80801B3C`; WAIT | `timer` | driven: `button_frames(0)` ≠ 0, else false; that or the timer's step → C15(WANDER); returns the button's answer | – | – |
-| C21 | w `func_80801BB0`; WANDER | arc timer, the light | arc running: true; driven and button 1 pressed: the light on, arc timer := `next_f32_in`, true; else false | **Draw:** one | – |
-| C22 | w `func_80801C50`; C13 (`ICE_CHUNKS`) | – | the pointer reply; reply 2 | – | – |
-| C23 | w `func_80801C7C`; RISE end | anchor, wander speed | `random_point_in_territory_above(group − 1, …, the ground height + the lift)` into the anchor; wander speed := `next_f32_in` as `i16` | **Draw:** one (and 4b's) | the territory group's −1 for group 0 is −1 (4b's domain) |
+| C21 | w `func_80801BB0`; WANDER | arc timer, the light | arc running: true; driven and button 1 pressed: the light on, arc timer := `next_float_in`, true; else false | **Draw:** one | – |
+| C22 | w `func_80801C50`; C13 (`ICE_CHUNKS`) | – | `set_pointer(Some(ReplyRef::IceChunks(RobotData::ice_chunks)))` (an `IceChunksRef`); reply 2 | – | – |
+| C23 | w `func_80801C7C`; RISE end | anchor, wander speed | `random_point_in_territory_above(group − 1, …, the ground height + the lift)` into the anchor; wander speed := `next_float_in` as `i16` | **Draw:** one (and 4b's) | the territory group's −1 for group 0 is −1 (4b's domain) |
 | C24 | c `func_80801D08`; first update | state, has reward | state 0 → state 1 (the territory word's field written directly); has reward := `current_map` is the reward room | – | – |
 | C25 | c `func_80801D7C`; update | §6.2 | §6.2 | **Draw:** C25's spawn pauses | all 64 states |
-| C26 | c `func_8080219C`; on remove | the texture animator | set: destroy it (`bt_render::frame_animator`), id := 0 | – | the id is a raw `u8` (O4: 0 means none, as the original tests) |
+| C26 | c `func_8080219C`; on remove | the texture animator | set: destroy it (`bt_render::sprite::frame_animator`), id := 0 | – | the id is a raw `u8` (O4: 0 means none, as the original tests) |
 | C27 | c `func_808021D4`; C28 (`PRE_DRAW`) | – | `standard_pre_draw`; the model's animated texture: both frames from the animator | – | – |
 | C28 | c `func_80802240`; message | §6.3 | §6.3 | – | – |
 | C29 | c `func_808025D4`; C28 (`ACTIVATED`), C30 | controller data | §6.5 | – | the capacity clamp 1..4 of the yaw's integer |
 | C30 | w `func_80802398`; C17 | list | suspended: false; `target_instance(controller id, variant)` false: false; the controller (partner) not set up (`kind_latch`): C29 on it, set up; the walker's marker appended; count + 1; true | – | **the list holds four:** a fifth member would write past it; the port panics "robot group full" (P1-11: a glitch candidate, §9's DEVIATIONS row). The ROM walk places no walker that joins a group (the only placed walkers, on map 0x162, have no controller), and the controller spawns only below its capacity (`P1-11_CHECKS.md` §2) |
-| C31 | w `func_80802470`; C13, C15 | list, remaining | placed (`placed`, P1-18): false; no partner: false; killed and the controller has a reward: remaining − 1, at 0 §6.5's finale; partner := none; the walker's marker swap-removed from the list: true; not found: false | – | – |
+| C31 | w `func_80802470`; C13, C15 | list, remaining | placed (`placed` over `overlay_resident`): false; no partner: false; killed and the controller has a reward: remaining − 1, at 0 §6.5's finale; partner := none; the walker's marker swap-removed from the list: true; not found: false | – | – |
 
 Exceptions: **O9:** none. **O6:** C10, C23 store `i16` conversions
 (the porter keeps the order).
@@ -117,7 +119,7 @@ CutsceneWorld`)). Fixed unless (p).
 
 | Id | Original | Rust item | Kind | Row |
 |---|---|---|---|---|
-| F1 | `chfactoryrobot_entrypoint_0`, `_1`, `_2` | `robot::{head_info, walker_info, controller_info}` (and `_entry`) | ported (3) | C1 |
+| F1 | `chfactoryrobot_entrypoint_0`, `chfactoryrobot_entrypoint_1`, `chfactoryrobot_entrypoint_2` | `robot::{head_info, walker_info, controller_info}` (and `_entry`) | ported (3) | C1 |
 | F2 | `func_80800024_chfactoryrobot` | `robot::head_first_update` | ported | C2 |
 | F3 | `func_80800058_chfactoryrobot` | `robot::head_update` | ported | C3 |
 | F4 | `func_80800264_chfactoryrobot` | `robot::head_watch` | ported | C4 |
@@ -178,7 +180,7 @@ F32 next:
 - step the arc cooldown; "arc done" := the arc timer's step;
 - while the arc runs:
   - cooldown 0, the player touches the zap sphere (`player_touches_sphere`)
-    and `interrupt_player(main, the zap)` answers 2 → cooldown := the
+    and `send_interrupt(main, the zap)` (`func_800F7B9C`, the player's state machine; an `InterruptReply`) answers 2 → cooldown := the
     driven or the AI time; zapped by driven := driven; arc timer := its
     time; `electric_zap(actor, the player's anchor)`;
   - every frame the light's position and a drawn colour;
@@ -186,10 +188,10 @@ F32 next:
 
 The states:
 - RISE: the position lerped from the rise point to the anchor by the
-  timer. At the end: `assign_territory`, `SteerResult::reset`,
+  timer. At the end: `kit::util::assign_territory_here`, `SteerResult::reset`,
   `acquire_route`, `record_home`, C15(WANDER), `alert` set.
 - WANDER: F16; the rise sound; stopped → C15(LOOK), `timer` :=
-  `next_f32_in`, F23.
+  `next_float_in`, F23.
 - LOOK: F16; F21; F19.
 - 4: F16; the rise sound; stopped → C15(WAIT), `timer` := the driven or
   the AI range.
@@ -197,7 +199,7 @@ The states:
 - IDLE: nothing.
 
 After the states: not driven, zapped by a driver, the arc idle and the
-anchor within the arc reach → the light on, arc timer := `next_f32_in`.
+anchor within the arc reach → the light on, arc timer := `next_float_in`.
 
 **F16** (the movement and perception step, from the assembly). It
 starts and stops the chase:
@@ -214,7 +216,7 @@ states:
   - `show_first_time_text`;
   - below capacity and no member within the spawn clearance (a cylinder
     around the controller; F33) → `defer_message` (spawns through
-    `AFTER_LOOP`), `start_animation(PAUSE)`, `timer` := `next_f32_in`.
+    `AFTER_LOOP`), `start_animation(PAUSE)`, `timer` := `next_float_in`.
 - PAUSE: the timer runs out → WAIT.
 - REWARD_WAIT: present, in the territory, and the main player's floor
   flags hold the reward plate bit →
@@ -222,14 +224,14 @@ states:
     `timer` 1;
   - `tannoy::announce`, `start_dialog`.
 - REWARD_RISE: the reward point moves up by `remap(timer)`
-  (`place_collectible`, D2); below the sound time the reward sound once
+  (`CollectiblesWorld::move_collectible`, D2); below the sound time the reward sound once
   (`set_up` as the once-flag); the timer runs out → WAVE.
 - REWARD_FALL: the point moves down; at the end DONE, the "finished"
   flag set.
 - WAVE_PAUSE: `show_counter(COUNTER_ID, remaining)`; the timer runs out
   → WAVE.
 - WAVE: `show_counter`; count below min(capacity, remaining) and not
-  just reset → `defer_message`, WAVE_PAUSE, `timer` := `next_f32_in`.
+  just reset → `defer_message`, WAVE_PAUSE, `timer` := `next_float_in`.
 
 Every frame: just reset := false.
 
@@ -244,7 +246,7 @@ Every frame: just reset := false.
 | `TOUCHED` | – | arc cooldown := the driven or AI time; zapped by driven := driven | – |
 | `EXPLODED` | – | section 3 := 0, impact sound; `set_respawn_state(3)` else delete | – |
 | `REMOVING_ALL` | – | F31(false) | – |
-| `LEFT_BEHIND` (0x02; sender: Bottles' revenge, P4-09, §0.4 of `minjo.md`) | – | not refreshed → `set_respawn_state(1)` | – |
+| `RELEASED` (0x02; sender: Bottles' revenge, §0.4 of `minjo.md`) | – | not refreshed → `set_respawn_state(1)` | – |
 | `ICE_CHUNKS` | – | F22 | – |
 | `AFTER_LOOP` | – | – | `spawn_at_point(WALKER_ID, position, 0)`; spawned: its variant := the controller's |
 | `DIALOG_ENDED` | – | – | `main_release_pod` |
@@ -255,7 +257,7 @@ Every frame: just reset := false.
 
 `play_animation(state)` first, then by the state:
 - DEAD: F31(true), `alert` cleared, the death particles,
-  `play_pooled_sound`, `explode` with its options;
+  `HitWorld::play_in_channel` (the pooled sound, `func_8010D930`), `explode` with its options;
 - the wander states: their timers and speeds (from the C).
 
 ### 6.5 The controller's reset and finale
@@ -275,7 +277,7 @@ flag set.
 **Finale (F31).** The last kill:
 - `main_enter_pod_with_node_camera` on the controller;
 - the controller to REWARD_FALL, `set_up` cleared, `timer` 1;
-- the jingle (4b's music call);
+- the jingle (`bt_audio::music::tracks`' `start_track_at`, `func_800FC660`: a services method);
 - `start_dialog` (the finale dialog).
 
 ## 7. Idioms
@@ -295,7 +297,7 @@ flag set.
 | +0x1C, +0x20 | **arc cooldown**, **arc timer** |
 | controller +0x10..+0x14 | **count**, **capacity**, **has reward**, **remaining**, **just reset** |
 | `FactoryRobotFlags1436::initialized` | the controller's **set up** (`kind_latch`) |
-| `unk78_5` (walker) | presentation bit 5: **placed** in this kind, a private view over stage F's neutral view (P1-18) |
+| `unk78_5` (walker) | presentation bit 5: **placed** in this kind, a private view over main's `overlay_resident` (D-W5-56) |
 | actors 0x3BD, 0x3BE, 0x3BF | **head**, **walker**, **controller** (p: the in-game name is not confirmed) |
 
 ## 9. For the specification and the adapter

@@ -1,8 +1,10 @@
-# Plan: `actors::enemies::{flower_baddie, seaweed_baddy, plant_baddies}` (from `ch/flowerbaddie.c`, `ch/seaweedbaddy.c`; decomp `dd255b2`)
+# Plan: `actors::enemies::{flower_baddie, flower_baddie::plant_baddies, seaweed_baddy}` (from `ch/flowerbaddie.c`, `ch/seaweedbaddy.c`; decomp `dd255b2`)
 
 > **Erratum (2026-12-19, wave-6 answers):** Bottles' revenge (6-3) is the only sender of messages 1, 2 and 0x97, so they are global `Message` constants (P1-01, Q-63-1, Q-63-3): `LEFT_BEHIND` → `Message::RELEASED` (2); `OFFSET_QUERY` → `Message::ATTACH_POINT` (0x97). The provisional module constants are not declared; the first porter who needs one adds it to 4a's `impl Message` under the global name.
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-2 (2026-12-22):** aligned to main as checked out in worker w7 (the names below are main's) and to 5b-1's checked API; the changes (old → new), the items main lacks (M1…) and the open points (PC-5b2-…) are in `claude-workspace/wave5/coord/plancheck/PC_5b-2.md`.
 
 Read `minjo.md` §0 first (the group's pattern, flag views, messages).
 
@@ -23,8 +25,9 @@ route and go back down when the player escapes.
 
 The two TUs are **copies that differ** (5-0 §6). The "notices the
 player" test and the "loses the player" test are the same statements in
-both. Each becomes one function in the new common module
-`enemies::plant_baddies` with both aliases (Q-5b2-7).
+both. Each becomes one function in the common module
+`enemies::flower_baddie::plant_baddies` (below the mapped kind `flower_baddie`: the standing placement rule of
+2026-12-19; Q-5b2-7, D-W5-69: P2-34's mapping fragment points the two seaweed functions there) with both aliases.
 
 ## 2. Contract (ids C…)
 
@@ -34,8 +37,8 @@ the seaweed's, `p:` shared. "Up" is the flower's private view over
 
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
-| C1 | `chflowerbaddie_entrypoint_0`, `chseaweedbaddy_entrypoint_0`, `_1` | – | – | – | the descriptors (§6.1) |
-| C2 | f `func_8080000C`; first update | data, speed, up | `SteerResult::reset` at the position; speed := the rise speed; up cleared (the byte write clears bit 20 only) | – | – |
+| C1 | `chflowerbaddie_entrypoint_0`, `chseaweedbaddy_entrypoint_0`, `chseaweedbaddy_entrypoint_1` | – | – | – | the descriptors (§6.1) |
+| C2 | f `func_8080000C`; first update | data, speed, up | `SteerResult::reset()` (main's form takes no position); speed := the rise speed; up cleared (the byte write clears bit 20 only) | – | – |
 | C3 | f `func_8080005C`; update | all | §6.2 | as C9's | all 64 states |
 | C4 | f `func_80800380`; message | §6.3 | §6.3 | – | the bone list is built in the code: a constant slice (T5) |
 | C5 | f `func_80800610`; draw | up | part selectors 3, 4 by up; 5, 6 fixed; `set_standard_draw` | – | [D] no return value from an `s32` function |
@@ -46,15 +49,15 @@ the seaweed's, `p:` shared. "Up" is the flower's private view over
 | C10 | f `func_808009F0`; C3 | target yaw, `Motion`, data | driven: the stick (`stick_strength_or_yaw`, both options), `turn_yaw_by(dt × turn rate)`, `move_actor_scaled(DRIVEN_STEPS, strength × speed)`; else on a turn frame target yaw := `yaw_towards(anchor)`, `steer` (the steer distance, `STEER_OPTIONS`), the block copy; `turn_yaw_by`; `move_actor_scaled(CHASE_STEPS, speed)`. Then C8 → `stop_loop_sound`, `play_animation(SINK)`, false; else true | – | the block copy is written and never read in the flower (kept: state) |
 | C11 | s `func_80800018`; update | all | §6.2 | – | all 64 states. **[D] asm-only in the mapping:** the decomp's `RF(3)` is a register it does not set; planned as the heading of block 1 (Q-5b2-8) |
 | C12 | s `func_8080043C`; the still seaweed's update | – | `keep_out_of_cylinder(position, scale × the height factor, scale × the second factor, 0, the mask)` in 4d's parameter order | – | the mask is `KeepOutMask` |
-| C13 | s `func_80800498`; first update | block 1, scale, spin | a draw of the swap chance → C20; `assign_territory`; `record_home`; `SteerResult::reset`; block copy cleared; home := position; `set_scale(scale × the size factor)`; spin 0; `set_timer(next_f32)` (the animation's phase) | **Draw:** one, C20's, one | – |
+| C13 | s `func_80800498`; first update | block 1, scale, spin | a draw of the swap chance → C20; `kit::util::assign_territory_here`; `record_home`; `SteerResult::reset`; block copy cleared; home := position; `set_scale(scale × the size factor)`; spin 0; `set_timer(next_unit)` (the animation's phase; `Rng::next_unit`) | **Draw:** one, C20's, one | – |
 | C14 | s `func_80800554`; message | §6.3 | §6.3 | – | – |
-| C15 | s `func_8080065C`; the still seaweed's first update | scale | `set_scale(scale × the size factor)`, `set_timer(next_f32)` | **Draw:** one | – |
+| C15 | s `func_8080065C`; the still seaweed's first update | scale | `set_scale(scale × the size factor)`, `set_timer(next_unit)` | **Draw:** one | – |
 | C16 | s `func_808006A8`; draw (both kinds) | – | part selectors 1 to 5 fixed; `set_standard_draw` | – | [D] as C5 |
 | C17 | s `func_80800710`; C11, C14, C18 | block 1, anchor, `timer` | HIDDEN: `reset_activity_radius(false)`; EMERGE: `(true)`; CHASE: the player's position into the anchor, heading := `yaw_to_player`; RETURN: anchor := home, `timer` := the pause; RETRACT: `timer` := the pause; then `play_animation(state)` (**after** the state's work, unlike the other kinds) | – | [D] the sense call gets a second argument it does not read |
 | C18 | s `func_808007E4`; C14 (`STRUCK`) | `suspended`, state | not suspended and not STRUCK → C17(STRUCK) | – | [D] the decomp types the actor as another kind's struct; the bits are presentation 2 and the state |
 | C19 | s `func_808009BC`; C13 | positions, yaws, variants | `actors_of_id_within(own id, up to 8, the swap distance)`; drop those more than the height limit above or below (swap-remove); none: nothing; else one `next_int_in(0, n)`: swap position, yaw and `placement_value` with it; `sync_marker_rotation(other)` | **Draw:** one | the list can hold the seaweed itself (a swap with itself changes nothing); the variant is swapped through an `f32` temporary (exact for nine bits) |
 | C20 | s `func_80800BCC`; C14 (`EXPLODED`) | the exploder | the exploder (the message's pointer); sections 1 to 5; `keep_exploder_bones` (the ROM list); speed range; max bounces; `model_centre`; particles there (four, at the scale); `play_one_shot`; `set_respawn_state(3)` else `mark_for_deletion` | – | [D] the speed range and the particle scale pass as float bits through integer parameters |
-| C21 | s `func_80800CE0`; C11 | spin | one of the two swish angles crossed between the old and new yaw (both wrapped) and spin above the swish threshold → `set_next_pitch(remap(spin, …))`, `play_one_shot` (swish) | – | the angles: `SeaweedBaddyData::swish_angles` |
+| C21 | s `func_80800CE0`; C11 | spin | one of the two swish angles crossed between the old and new yaw (both wrapped) and spin above the swish threshold → `SoundWorld::set_default_pitch(remap(spin, …))` (`func_800C4B64`, D-W5-19), `play_one_shot` (swish) | – | the angles: `SeaweedBaddyData::swish_angles` |
 
 Exceptions: none of O6, O7, O9 (no conversion stored in place; the yaw
 wrap is `bt_core`'s).
@@ -68,7 +71,7 @@ wrap is `bt_core`'s).
 | actor +0x50 (seaweed) | game state | the spin: an O3 view `spin` over the actor's `target_pitch` |
 | lifecycle bit 20 (flower) | game state | the private view `up` over `kind_latch` |
 | `D_80800C14`, `D_80800EB4`, `D_80800EFC`, the animation and respawn tables | initialised data | the descriptors' data |
-| flower sounds and scripts (`D_80800C5C`, `D_80800C80`, `D_80800C94`, `D_80800CC0`, `D_80800D28`, `D_80800CCC`, `D_80800CF0`, `D_80800D04`, `D_80800D18`), curves `D_80800C68`, `D_80800CA8`, ice `D_80800BCC` | initialised data | `FlowerBaddieData::{rise_sound, rise_loop_requested, chase_loop_requested, shot_sound, rise_loop, burst_common, burst_small, burst_medium, burst_large, rise_curve, chase_curve, ice_chunks}` |
+| flower sounds and scripts (`D_80800C5C`, `D_80800C80`, `D_80800C94`, `D_80800CC0`, `D_80800D28`, `D_80800CCC`, `D_80800CF0`, `D_80800D04`, `D_80800D18`), curves `D_80800C68`, `D_80800CA8`, ice `D_80800BCC` | initialised data | `FlowerBaddieData::{rise_sound, rise_loop_requested, chase_loop_requested, shot_sound, rise_loop, burst_common, burst_small, burst_medium, burst_large, rise_curve, chase_curve, ice_chunks: IceChunksRef}` |
 | seaweed `D_80800F44`, `D_80800F50`, `D_80800F5C`, `D_80800F90`, `D_80800F9C`, `D_80800FAC`, `D_80800FB4` | initialised data | `SeaweedBaddyData::{emerge_sound, recover_sound, burst_particle, burst_sound, kept_bones, swish_angles, swish_sound}` |
 
 ## 4. Types
@@ -92,7 +95,7 @@ Declarations: `workers/p5/g5b2/src/plants.rs` (compiled).
   `HEADING_TURN`, `STEER_DISTANCE`, `STEER_OPTIONS`, `CHASE_STEPS`,
   `DRIVEN_STEPS`, `HOME_REACH_SQUARED`, `PAUSE`, `SWAP_CHANCE`,
   `SWAP_DISTANCE`, `SWAP_HEIGHT`, `SIZE_FACTOR`, the swish numbers.
-  `plant_baddies::{SIGHT_RADIUS, SIGHT_HEIGHT, SIGHT_OFFSET,
+  `flower_baddie::plant_baddies::{SIGHT_RADIUS, SIGHT_HEIGHT, SIGHT_OFFSET,
   TERRITORY_HIGH, TERRITORY_LOW}`.
 
 ## 5. Functions (ids F…)
@@ -109,8 +112,8 @@ are private; F7 and F8 are `pub(crate)`. Fixed unless (p).
 | F4 | `func_80800380_chflowerbaddie` | `flower_baddie::on_message` | ported | C4 |
 | F5 | `func_80800610_chflowerbaddie` | `flower_baddie::draw` | ported | C5 |
 | F6 | `func_808006A0_chflowerbaddie` | `flower_baddie::emit_burst` | ported | C6 |
-| F7 | `func_808007F0_chflowerbaddie`, `func_8080082C_chseaweedbaddy` | `plant_baddies::notices_player<W>(world, actor) -> bool` | merged (two aliases) | C7 |
-| F8 | `func_808008D4_chflowerbaddie`, `func_80800910_chseaweedbaddy` | `plant_baddies::loses_player<W>(world, actor) -> bool` | merged (two aliases) | C8 |
+| F7 | `func_808007F0_chflowerbaddie`, `func_8080082C_chseaweedbaddy` | `flower_baddie::plant_baddies::notices_player<W>(world, actor) -> bool` | merged (two aliases) | C7 |
+| F8 | `func_808008D4_chflowerbaddie`, `func_80800910_chseaweedbaddy` | `flower_baddie::plant_baddies::loses_player<W>(world, actor) -> bool` | merged (two aliases) | C8 |
 | F9 | `func_80800980_chflowerbaddie` | `flower_baddie::play_rise_loop` (no sound parameter: [D] C9) | ported | C9 |
 | F10 | `func_808009F0_chflowerbaddie` | `flower_baddie::chase_step<W>(world, actor, speed: f32) -> bool` | ported | C10 |
 | F11 | `chseaweedbaddy_entrypoint_0` | `seaweed_baddy::info` (and `entry`) | ported | C1 |
@@ -180,7 +183,7 @@ spin acceleration × dt; yaw := wrap(yaw + spin × dt); F23(old yaw).
 
 **F24:** on a turn frame the target yaw := `yaw_towards(anchor)`,
 `steer(heading, target, …)`, the block copy; every frame the heading
-eased to the target yaw (`func_800F1FF0`, `bt_core`'s angle ease, with
+eased to the target yaw (`bt_core::math::angle::turn_towards_damped`, `func_800F1FF0`, with
 the rate × dt); the velocity from the
 heading at the move speed; `move_actor(CHASE_STEPS)`. The heading is
 block 1's field (Q-5b2-8). The seaweed never calls `turn_after_step`:
@@ -195,10 +198,10 @@ the block copy is written only.
 | `SHOT` | `explode_at(the argument's position, 4)`; `stop_loop_sound`; `play_one_shot` (shot sound) | `explode(actor, Some(position), 4)` |
 | `EXPLODED` | the exploder (the message's pointer): sections, `keep_exploder_bones(KEPT_BONES)`, speed, gravity, spin ranges; F6; `set_respawn_state(3)` else `mark_for_deletion` | F22 |
 | `ACTIVATED` | `acquire_route` | `acquire_route` |
-| `ICE_CHUNKS` | the pointer reply with the list; reply its count | – (0) |
-| `oil_drum::messages::OFFSET_QUERY` (0x97, a module constant, P1-03) | `set_vector` (straight up by the offset height) | – (0) |
+| `ICE_CHUNKS` | `set_pointer(Some(ReplyRef::IceChunks(FlowerBaddieData::ice_chunks)))`; reply its count | – (0) |
+| `ATTACH_POINT` (0x97, global, 6-3's name; not in main's catalogue yet: added by the first integrated unit of 5b-2 or 5b-3, D-W5-70) | `set_vector` (straight up by the offset height) | – (0) |
 | `RESPAWN_STATE` | – (0) | argument 0 → F19(HIDDEN); reply 1 |
-| `LEFT_BEHIND` (0x02; sender: Bottles' revenge, P4-09, §0.4 of `minjo.md`) | not refreshed → `set_respawn_state(1)` (result unread), up cleared | not refreshed → `set_respawn_state(1)` else `start_fade_out_and_delete`; refreshed → F19(RETURN) |
+| `RELEASED` (0x02; sender: Bottles' revenge, §0.4 of `minjo.md`) | not refreshed → `set_respawn_state(1)` (result unread), up cleared | not refreshed → `set_respawn_state(1)` else `start_fade_out_and_delete`; refreshed → F19(RETURN) |
 
 ## 7. Idioms
 
@@ -217,7 +220,7 @@ the block copy is written only.
 | block 1 +0xC | **heading** (where it moves; the yaw spins) |
 | the second seaweed descriptor | **still seaweed** (no handlers, no message hook, no data) |
 | `PlantActorFlags::joy_control`, `flag_64_29`, `WeedC::f` | `player_driven` |
-| `FlowerDisabled241::disabled`, `WeedB::b2` | `suspended` |
+| `FlowerDisabled241::disabled`, `WeedB::b2` | `suspended` (private view over `presentation_bit_2`) |
 
 ## 9. For the specification and the adapter
 
@@ -247,12 +250,21 @@ the block copy is written only.
   **Answered (2026-12-12, P2-34):** accepted: F7 and F8 move to
   `enemies::plant_baddies` in the mapping, in the coordinator's one
   fragment at the porting (P4-05).
+  **Answered (provisional, D-W5-69, 2026-12-22):** the shared pair stays at
+  `enemies::flower_baddie::plant_baddies` (the standing placement rule), and P2-34's one mapping fragment
+  points the two seaweed functions there (PC-5b2-1 of the plan check; the author confirms the fragment against
+  D-W5-58).
 - **Q-5b2-8. The seaweed's heading register.** The decomp's `RF(3)` in
   `func_80800018` is read before it is set. Planned as block 1's heading
   (+0xC, set by CHASE's entry). The porter confirms it against the
   assembly; if the register is something else, F24 follows the assembly.
   **Answered (2026-12-12, P2-10):** as planned [D]: the porter reads the
   assembly in `oracle_build/us` and ports what it shows.
+
+- **PC-5b2-2 (plan check 5b-2). Who adds `Message::ATTACH_POINT` (0x97).** Main's catalogue
+  lacks it; the erratum of 2026-12-19 names it global; 5b-3's users need it too.
+  **Answered (provisional, D-W5-70, 2026-12-22):** the first integrated unit of 5b-2 or 5b-3 adds it
+  (numeric order in the catalogue); the others import it. If this unit is the first, it adds the constant.
 
 ## 12. Checks
 
