@@ -32,6 +32,12 @@ use bt_core::math::vec3::{Vec3, copy, distance_squared};
 pub struct Message(pub i32);
 
 impl Message {
+    /// Message 1: Bottles' revenge possesses the receiver (`ch/evilspirit.c`, wave 6, 6-3, its
+    /// only sender); the battery and the walking beehive receive it.
+    pub const POSSESSED: Message = Message(1);
+    /// Message 2: Bottles' revenge releases the receiver. Same sender and receivers as
+    /// [`POSSESSED`](Self::POSSESSED).
+    pub const RELEASED: Message = Message(2);
     /// Sent to an actor to dismiss it (message 0x4F; wave 4d's unit `l9/combat` names it under its
     /// sender, P2-18; the receivers of wave 5 use it).
     pub const DISMISS: Message = Message(0x4F);
@@ -106,6 +112,10 @@ impl Message {
     /// Tells an actor it has been handed an item; the argument is the item
     /// (`func_80800224_subaddieitem`, step R-D, `g3/talk_control.md` C19).
     pub const ITEM_RECEIVED: Message = Message(0x2D);
+
+    /// A beehive tells its partner it is broken (`ch/beehive.c`, message 0x53; the receiver is
+    /// another actor of the level's script).
+    pub const HIVE_BROKEN: Message = Message(0x53);
 
     /// Asks an actor for the rows of the ice chunks it freezes into; the reply is their count, and
     /// the pointer register holds the list (`func_808017FC`'s unit, `ch/newfreezy.c`; 5b-1's
@@ -435,6 +445,9 @@ mod tests {
     #[test]
     fn the_message_ids_are_distinct_numbers_of_the_plans() {
         let ids = [
+            (Message::POSSESSED, 1),
+            (Message::RELEASED, 2),
+            (Message::HIVE_BROKEN, 0x53),
             (Message::REMOVING_ALL, 0x93),
             (Message::REAPPEAR, 0x76),
             (Message::ACTIVATED, 0x95),

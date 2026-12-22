@@ -4744,10 +4744,10 @@ summary = "Walking beehive: a breakable beehive with legs that wanders along rou
 confidence = "medium"
 evidence = "func_8080000C switches on D_8012762C (current level index 15..26) for a per-level speed, so it is used in many worlds. Uses su/baddie/routeDll (route wander), su/chase, su/baddie/joy, _chexploder_entrypoint_3/9/15 (drops), respawn func_80107070 (1EE06E0), sfx source 1E9A960 (buzz 0x447, the same sound id as ch/beehive.c)."
 merge_with = ["overlays/ch/beehive.c"]
-rust_notes = "State enum 1..3 (idle, flee, return-home). The per-level speed switch becomes a lookup table keyed by Level. A shared Beehive module can hold the static and walking kinds plus the common break/drop code."
+rust_notes = "bt_game_content::interactables::beehive::walking (5a-3 U4): all 9 functions ported (level speed, first update, buzz, update with the states resting/walking/returning, message hook, state change, wake test, empty removal hook and the descriptor getter). Oracle spec walking_beehive.toml (8 entries); services trait BeehiveServices; route block = data block 0 (RouteBlock)."
 asm_only = []
 open_questions = "The joystick mode (_subaddiejoy_entrypoint_9 when bit unk64 b is set) is not understood: it may be a player-controlled or demo mode. Whether this actor is really the legged beehive from the game is inferred from the behaviour, not from a string."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -5034,10 +5034,10 @@ summary = "Static breakable beehive. It buzzes (looping bee sound timed to its a
 confidence = "high"
 evidence = "Hit 0x40 -> func_808000CC: two audioquick sounds, particle func_800BBCB8, func_8010114C(parent, 0x53), _chexploder_entrypoint_3(actor, pos, 0x2C). Buzz uses sfx source 0x447 (the same as ch/bad/beehive.c). _subaddiesect_entrypoint_0/1/2 (overlays/su/baddie/sect.c) for section visibility. No map or level checks."
 merge_with = ["overlays/ch/bad/beehive.c"]
-rust_notes = "Shares the break/drop and buzz code with the walking beehive: one module, two kinds."
+rust_notes = "bt_game_content::interactables::beehive (5a-3 U4): all 6 functions ported (first update, update, buzz, hit, message hook and the descriptor getter as the kind's hook in its slot). Oracle spec beehive.toml (5 entries); services trait BeehiveServices (extends BreakServices), shared with the walking hive."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -6408,10 +6408,10 @@ summary = "Breakable crate. Its placement parameter selects the content: below 0
 confidence = "high"
 evidence = "func_80800380: flag = 0xA40 + 0x31 - (placement>>7) for placement < 0x32; chcrate_entrypoint_3 spawns func_80108474(table D_8080053C[n-0x32]) for 0x33-0x3B and func_800D1000(6,2,...) (core2/1EA9160.c collectible registry, category 6) for 0x39; break in func_80800104: _chexploder_entrypoint_12, func_800BBCB8 splinters, func_801096C8 hit sparks, two _subaddieaudioquick sounds, _chbaddiesetup_entrypoint_5 deferred spawn; message 0x40/0x90 handler; ActorInfo getters chcrate_entrypoint_0/1/2. No map id checks."
 merge_with = []
-rust_notes = "Content -> enum CrateContent{Flag(GameFlag), Actor(ActorId), Collectible(..)} decoded from placement data. The deferred spawn passes floats as s32 bit patterns through chbaddiesetup; use a typed closure/event. Shares a BreakableProp core with crackarwall.c/coderoomdoor.c."
+rust_notes = "bt_game_content::interactables::crates (5a-3 U4): all 9 functions ported (the opened flag, the content's actor, first update, message hook, the break, the deferred spawn of the content and the three descriptor getters as the kinds' hooks in their slots). Oracle spec crate.toml (6 entries); services trait CratesServices (extends BreakServices); the content is a row of the ROM table (CrateData), the variant less 0x32."
 asm_only = []
 open_questions = "Whether 0x39 / func_800D1000(6,2) is a note nest or another category-6 collectible is not confirmed. Flags 0xA40-0xA71 are unnamed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

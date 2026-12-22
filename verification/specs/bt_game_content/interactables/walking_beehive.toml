@@ -1,0 +1,424 @@
+# Harness specification for bt_game_content::interactables::beehive::walking (plan 5a/g3/crate_and_beehives.md; docs/VERIFICATION.md §4).
+#
+# overlays/ch/bad/beehive.c (overlay chbadbeehive): the walking hive's level speed (func_8080000C), first update (func_808000EC), buzz
+# (func_80800158), update (func_80800298), message hook (func_8080070C), the state change (func_808008F8), the wake test (func_80800990)
+# and the empty removal hook (func_808008F0); the descriptor getter chbadbeehive_entrypoint_0 returns the descriptor's address (the
+# port's `info`; checked by the adapter's test of the descriptors). The route is the actor's data block 0 (layout RouteBlock, 0x1C
+# bytes), which the original fetches with func_80100094: a stub that hands out the block's object. The kit's direct items (the vector
+# copies, the player sense, the curve, the approach, the sphere test, the yaw to a point, the fade) run as their originals; every
+# service is the case's stub.
+
+module = "bt_game_content::interactables::beehive::walking"
+tu = "overlays/ch/bad/beehive.c"
+overlays = ["chbadbeehive", "gspropctrl", "subaddiefade", "subaddierouteDll", "subaddiefind"]
+verification = "snapshot"
+callees = "function"
+cases = 800
+
+# ---- layouts ----
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop", points_to = "CubeProp" },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFF] },
+  { offset = 0x24, type = "u32", name = "packed_high", special = [0, 0xFFFFFFFF] },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0x200, 0xFFFFFFFF] },
+]
+
+# A prop of the cube grid (0xC bytes): the marker's position (whole units) and flags.
+[[layout]]
+name = "CubeProp"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "u32", name = "head" },
+  { offset = 0x4, type = "i16[3]", name = "position", range = [-1000.0, 1000.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0xA, type = "u16", name = "flags" },
+]
+
+# One Actor of the fields the functions read or write; the actors that the lookups hand out (the exploder, the spawned actor) are
+# objects of the same layout. The own actor of a call is an actor of the vector.
+[[layout]]
+name = "Actor"
+size = 0x9C
+fields = [
+  { offset = 0x0, type = "ptr", name = "marker", points_to = "Marker" },
+  { offset = 0x4, type = "f32[3]", name = "position", range = [-3000.0, 3000.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0x18, type = "f32[3]", name = "goal", range = [-3000.0, 3000.0], special = [0.0, 100.0] },
+  { offset = 0x24, type = "f32", name = "speed", range = [0.0, 800.0], special = [0.0, 100.0, 420.0] },
+  { offset = 0x28, type = "f32", name = "spare", range = [-10.0, 10.0] },
+  { offset = 0x2C, type = "f32", name = "target_speed", range = [0.0, 800.0], special = [0.0, 100.0, 420.0, 700.0] },
+  { offset = 0x30, type = "f32", name = "level_speed", range = [0.0, 800.0], special = [0.0, 420.0, 700.0] },
+  { offset = 0x34, type = "f32", name = "vertical", range = [-10.0, 10.0] },
+  { offset = 0x38, type = "f32", name = "scale", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x3C, type = "ptr", name = "partner", points_to = "Marker" },
+  { offset = 0x44, type = "f32[3]", name = "rotation", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0x50, type = "f32", name = "target_pitch", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x54, type = "f32", name = "target_yaw", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x58, type = "f32", name = "timer", range = [-1.0, 2.0], special = [0.0, 0.5, 0.49999997, 0.50000006] },
+  { offset = 0x5F, type = "u8", name = "loop_sound", special = [0, 1, 5, 255] },
+  { offset = 0x64, type = "u32", name = "lifecycle", special = [0, 0xFFFFFFFF] },
+  { offset = 0x6C, type = "u32", name = "ids", special = [0, 0xFFFFFFFF] },
+  { offset = 0x70, type = "u32", name = "territory", special = [0, 0x1, 0x400, 0x800, 0xC00, 0x20000, 0x20001, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x74, type = "u32", name = "behaviour", special = [0, 0x1900, 0x1880, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x78, type = "u32", name = "presentation", special = [0, 4, 0xFFFFFFFF] },
+  { offset = 0x7C, type = "u32", name = "activity", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+]
+
+# D_80136EE0: the pointer to the actor vector (core2/vector.c); the case builds the vector (header, six actors of 0x9C bytes).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The actors of the game, as the searches and the messages walk them: the fields the functions read or write.
+[[layout]]
+name = "ActorVector"
+size = 0x3C0
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker_0" },
+  { offset = 0x14, type = "f32[3]", name = "position_0", range = [-3000.0, 3000.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0x28, type = "f32[3]", name = "goal_0", range = [-3000.0, 3000.0], special = [0.0, 100.0] },
+  { offset = 0x34, type = "f32", name = "speed_0", range = [0.0, 800.0], special = [0.0, 100.0, 420.0] },
+  { offset = 0x38, type = "f32", name = "spare_0", range = [-10.0, 10.0] },
+  { offset = 0x3C, type = "f32", name = "target_speed_0", range = [0.0, 800.0], special = [0.0, 100.0, 420.0, 700.0] },
+  { offset = 0x40, type = "f32", name = "level_speed_0", range = [0.0, 800.0], special = [0.0, 420.0, 700.0] },
+  { offset = 0x44, type = "f32", name = "vertical_0", range = [-10.0, 10.0] },
+  { offset = 0x48, type = "f32", name = "scale_0", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x4C, type = "ptr", name = "partner_0" },
+  { offset = 0x54, type = "f32[3]", name = "rotation_0", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0x60, type = "f32", name = "target_pitch_0", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x64, type = "f32", name = "target_yaw_0", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x68, type = "f32", name = "timer_0", range = [-1.0, 2.0], special = [0.0, 0.5, 0.49999997, 0.50000006] },
+  { offset = 0x6F, type = "u8", name = "loop_sound_0", special = [0, 1, 5, 255] },
+  { offset = 0x74, type = "u32", name = "lifecycle_0", special = [0, 0xFFFFFFFF] },
+  { offset = 0x7C, type = "u32", name = "ids_0", special = [0, 0xFFFFFFFF] },
+  { offset = 0x80, type = "u32", name = "territory_0", special = [0, 0x1, 0x400, 0x800, 0xC00, 0x20000, 0x20001, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x84, type = "u32", name = "behaviour_0", special = [0, 0x1900, 0x1880, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x88, type = "u32", name = "presentation_0", special = [0, 4, 0xFFFFFFFF] },
+  { offset = 0x8C, type = "u32", name = "activity_0", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0xAC, type = "ptr", name = "marker_1" },
+  { offset = 0xB0, type = "f32[3]", name = "position_1", range = [-3000.0, 3000.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0xC4, type = "f32[3]", name = "goal_1", range = [-3000.0, 3000.0], special = [0.0, 100.0] },
+  { offset = 0xD0, type = "f32", name = "speed_1", range = [0.0, 800.0], special = [0.0, 100.0, 420.0] },
+  { offset = 0xD4, type = "f32", name = "spare_1", range = [-10.0, 10.0] },
+  { offset = 0xD8, type = "f32", name = "target_speed_1", range = [0.0, 800.0], special = [0.0, 100.0, 420.0, 700.0] },
+  { offset = 0xDC, type = "f32", name = "level_speed_1", range = [0.0, 800.0], special = [0.0, 420.0, 700.0] },
+  { offset = 0xE0, type = "f32", name = "vertical_1", range = [-10.0, 10.0] },
+  { offset = 0xE4, type = "f32", name = "scale_1", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0xE8, type = "ptr", name = "partner_1" },
+  { offset = 0xF0, type = "f32[3]", name = "rotation_1", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0xFC, type = "f32", name = "target_pitch_1", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x100, type = "f32", name = "target_yaw_1", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x104, type = "f32", name = "timer_1", range = [-1.0, 2.0], special = [0.0, 0.5, 0.49999997, 0.50000006] },
+  { offset = 0x10B, type = "u8", name = "loop_sound_1", special = [0, 1, 5, 255] },
+  { offset = 0x110, type = "u32", name = "lifecycle_1", special = [0, 0xFFFFFFFF] },
+  { offset = 0x118, type = "u32", name = "ids_1", special = [0, 0xFFFFFFFF] },
+  { offset = 0x11C, type = "u32", name = "territory_1", special = [0, 0x1, 0x400, 0x800, 0xC00, 0x20000, 0x20001, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x120, type = "u32", name = "behaviour_1", special = [0, 0x1900, 0x1880, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x124, type = "u32", name = "presentation_1", special = [0, 4, 0xFFFFFFFF] },
+  { offset = 0x128, type = "u32", name = "activity_1", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0x148, type = "ptr", name = "marker_2" },
+  { offset = 0x14C, type = "f32[3]", name = "position_2", range = [-3000.0, 3000.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0x160, type = "f32[3]", name = "goal_2", range = [-3000.0, 3000.0], special = [0.0, 100.0] },
+  { offset = 0x16C, type = "f32", name = "speed_2", range = [0.0, 800.0], special = [0.0, 100.0, 420.0] },
+  { offset = 0x170, type = "f32", name = "spare_2", range = [-10.0, 10.0] },
+  { offset = 0x174, type = "f32", name = "target_speed_2", range = [0.0, 800.0], special = [0.0, 100.0, 420.0, 700.0] },
+  { offset = 0x178, type = "f32", name = "level_speed_2", range = [0.0, 800.0], special = [0.0, 420.0, 700.0] },
+  { offset = 0x17C, type = "f32", name = "vertical_2", range = [-10.0, 10.0] },
+  { offset = 0x180, type = "f32", name = "scale_2", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x184, type = "ptr", name = "partner_2" },
+  { offset = 0x18C, type = "f32[3]", name = "rotation_2", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0x198, type = "f32", name = "target_pitch_2", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x19C, type = "f32", name = "target_yaw_2", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x1A0, type = "f32", name = "timer_2", range = [-1.0, 2.0], special = [0.0, 0.5, 0.49999997, 0.50000006] },
+  { offset = 0x1A7, type = "u8", name = "loop_sound_2", special = [0, 1, 5, 255] },
+  { offset = 0x1AC, type = "u32", name = "lifecycle_2", special = [0, 0xFFFFFFFF] },
+  { offset = 0x1B4, type = "u32", name = "ids_2", special = [0, 0xFFFFFFFF] },
+  { offset = 0x1B8, type = "u32", name = "territory_2", special = [0, 0x1, 0x400, 0x800, 0xC00, 0x20000, 0x20001, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x1BC, type = "u32", name = "behaviour_2", special = [0, 0x1900, 0x1880, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x1C0, type = "u32", name = "presentation_2", special = [0, 4, 0xFFFFFFFF] },
+  { offset = 0x1C4, type = "u32", name = "activity_2", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0x1E4, type = "ptr", name = "marker_3" },
+  { offset = 0x1E8, type = "f32[3]", name = "position_3", range = [-3000.0, 3000.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0x1FC, type = "f32[3]", name = "goal_3", range = [-3000.0, 3000.0], special = [0.0, 100.0] },
+  { offset = 0x208, type = "f32", name = "speed_3", range = [0.0, 800.0], special = [0.0, 100.0, 420.0] },
+  { offset = 0x20C, type = "f32", name = "spare_3", range = [-10.0, 10.0] },
+  { offset = 0x210, type = "f32", name = "target_speed_3", range = [0.0, 800.0], special = [0.0, 100.0, 420.0, 700.0] },
+  { offset = 0x214, type = "f32", name = "level_speed_3", range = [0.0, 800.0], special = [0.0, 420.0, 700.0] },
+  { offset = 0x218, type = "f32", name = "vertical_3", range = [-10.0, 10.0] },
+  { offset = 0x21C, type = "f32", name = "scale_3", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x220, type = "ptr", name = "partner_3" },
+  { offset = 0x228, type = "f32[3]", name = "rotation_3", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0x234, type = "f32", name = "target_pitch_3", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x238, type = "f32", name = "target_yaw_3", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x23C, type = "f32", name = "timer_3", range = [-1.0, 2.0], special = [0.0, 0.5, 0.49999997, 0.50000006] },
+  { offset = 0x243, type = "u8", name = "loop_sound_3", special = [0, 1, 5, 255] },
+  { offset = 0x248, type = "u32", name = "lifecycle_3", special = [0, 0xFFFFFFFF] },
+  { offset = 0x250, type = "u32", name = "ids_3", special = [0, 0xFFFFFFFF] },
+  { offset = 0x254, type = "u32", name = "territory_3", special = [0, 0x1, 0x400, 0x800, 0xC00, 0x20000, 0x20001, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x258, type = "u32", name = "behaviour_3", special = [0, 0x1900, 0x1880, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x25C, type = "u32", name = "presentation_3", special = [0, 4, 0xFFFFFFFF] },
+  { offset = 0x260, type = "u32", name = "activity_3", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0x280, type = "ptr", name = "marker_4" },
+  { offset = 0x284, type = "f32[3]", name = "position_4", range = [-3000.0, 3000.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0x298, type = "f32[3]", name = "goal_4", range = [-3000.0, 3000.0], special = [0.0, 100.0] },
+  { offset = 0x2A4, type = "f32", name = "speed_4", range = [0.0, 800.0], special = [0.0, 100.0, 420.0] },
+  { offset = 0x2A8, type = "f32", name = "spare_4", range = [-10.0, 10.0] },
+  { offset = 0x2AC, type = "f32", name = "target_speed_4", range = [0.0, 800.0], special = [0.0, 100.0, 420.0, 700.0] },
+  { offset = 0x2B0, type = "f32", name = "level_speed_4", range = [0.0, 800.0], special = [0.0, 420.0, 700.0] },
+  { offset = 0x2B4, type = "f32", name = "vertical_4", range = [-10.0, 10.0] },
+  { offset = 0x2B8, type = "f32", name = "scale_4", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x2BC, type = "ptr", name = "partner_4" },
+  { offset = 0x2C4, type = "f32[3]", name = "rotation_4", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0x2D0, type = "f32", name = "target_pitch_4", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x2D4, type = "f32", name = "target_yaw_4", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x2D8, type = "f32", name = "timer_4", range = [-1.0, 2.0], special = [0.0, 0.5, 0.49999997, 0.50000006] },
+  { offset = 0x2DF, type = "u8", name = "loop_sound_4", special = [0, 1, 5, 255] },
+  { offset = 0x2E4, type = "u32", name = "lifecycle_4", special = [0, 0xFFFFFFFF] },
+  { offset = 0x2EC, type = "u32", name = "ids_4", special = [0, 0xFFFFFFFF] },
+  { offset = 0x2F0, type = "u32", name = "territory_4", special = [0, 0x1, 0x400, 0x800, 0xC00, 0x20000, 0x20001, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x2F4, type = "u32", name = "behaviour_4", special = [0, 0x1900, 0x1880, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x2F8, type = "u32", name = "presentation_4", special = [0, 4, 0xFFFFFFFF] },
+  { offset = 0x2FC, type = "u32", name = "activity_4", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0x31C, type = "ptr", name = "marker_5" },
+  { offset = 0x320, type = "f32[3]", name = "position_5", range = [-3000.0, 3000.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0x334, type = "f32[3]", name = "goal_5", range = [-3000.0, 3000.0], special = [0.0, 100.0] },
+  { offset = 0x340, type = "f32", name = "speed_5", range = [0.0, 800.0], special = [0.0, 100.0, 420.0] },
+  { offset = 0x344, type = "f32", name = "spare_5", range = [-10.0, 10.0] },
+  { offset = 0x348, type = "f32", name = "target_speed_5", range = [0.0, 800.0], special = [0.0, 100.0, 420.0, 700.0] },
+  { offset = 0x34C, type = "f32", name = "level_speed_5", range = [0.0, 800.0], special = [0.0, 420.0, 700.0] },
+  { offset = 0x350, type = "f32", name = "vertical_5", range = [-10.0, 10.0] },
+  { offset = 0x354, type = "f32", name = "scale_5", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x358, type = "ptr", name = "partner_5" },
+  { offset = 0x360, type = "f32[3]", name = "rotation_5", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0x36C, type = "f32", name = "target_pitch_5", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x370, type = "f32", name = "target_yaw_5", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x374, type = "f32", name = "timer_5", range = [-1.0, 2.0], special = [0.0, 0.5, 0.49999997, 0.50000006] },
+  { offset = 0x37B, type = "u8", name = "loop_sound_5", special = [0, 1, 5, 255] },
+  { offset = 0x380, type = "u32", name = "lifecycle_5", special = [0, 0xFFFFFFFF] },
+  { offset = 0x388, type = "u32", name = "ids_5", special = [0, 0xFFFFFFFF] },
+  { offset = 0x38C, type = "u32", name = "territory_5", special = [0, 0x1, 0x400, 0x800, 0xC00, 0x20000, 0x20001, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x390, type = "u32", name = "behaviour_5", special = [0, 0x1900, 0x1880, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x394, type = "u32", name = "presentation_5", special = [0, 4, 0xFFFFFFFF] },
+  { offset = 0x398, type = "u32", name = "activity_5", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+]
+
+# D_80136F50: what the actors know of the players (the position, whether the main player is in play and may be noticed).
+[[layout]]
+name = "Sense"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-1000.0, 1000.0] },
+  { offset = 0xC, type = "i16", name = "present", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0xE, type = "i16", name = "noticeable", special = [0, 1, -1, 0x7FFF, -32768] },
+]
+
+# D_80135A70: the registers of the reply to a message (func_80101074 sets the pointer).
+[[layout]]
+name = "Replies"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "vector" },
+  { offset = 0xC, type = "f32", name = "value" },
+  { offset = 0x10, type = "u32", name = "pointer" },
+]
+
+
+# The route (the actor's data block 0, 0x1C bytes): the steering result (the obstacle's position, the block bits, the obstacle), the
+# hive's word copy of the block, and where the route began.
+[[layout]]
+name = "RouteBlock"
+size = 0x1C
+fields = [
+  { offset = 0x0, type = "i16[3]", name = "obstacle_position", range = [-1000.0, 1000.0] },
+  { offset = 0x6, type = "u16", name = "block", special = [0, 1, 2, 4, 8, 0x10, 0x1C, 0x1F, 0xFFFF] },
+  { offset = 0x8, type = "ptr", name = "obstacle", points_to = "Marker" },
+  { offset = 0xC, type = "u32", name = "last_block", range = [0.0, 65535.0], special = [0, 1, 2, 4, 8, 0x10, 0x1C, 0x1F] },
+  { offset = 0x10, type = "f32[3]", name = "home", range = [-3000.0, 3000.0], special = [0.0, 100.0] },
+]
+
+
+# The state words, in this order (the adapter reads them by index).
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# D_8012C760: the time of the last frame (func_800D8FF8 returns it).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.5, 0.25]
+
+[[state]]
+name = "player_sense"
+global = "D_80136F50"
+layout = "Sense"
+
+[[state]]
+name = "replies"
+global = "D_80135A70"
+layout = "Replies"
+
+# D_8012762C: the level the game is in.
+[[state]]
+name = "level"
+global = "D_8012762C"
+type = "u8"
+range = [0.0, 30.0]
+special = [15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 17, 0, 27]
+
+[[function]]
+original = "func_8080000C_chbadbeehive"
+rust = "level_speed"
+returns = "f32"
+inputs = [
+]
+stubs = [
+]
+
+[[function]]
+original = "func_808000EC_chbadbeehive"
+rust = "first_update"
+allow = ["func_8080000C_chbadbeehive", "func_800EE7F8", "subaddierouteDll:*", "rare_memset"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "RouteBlock*" } },
+]
+
+[[function]]
+original = "func_80800158_chbadbeehive"
+rust = "buzz"
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "func_801022E4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C3CE8", args = ["u8"] },
+  { callee = "func_800C301C", args = ["u8", "i32"] },
+  { callee = "func_800C3058", args = ["u8", "i32"] },
+  { callee = "func_80101F24", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "func_800C31DC", args = ["u8", "f32"] },
+  { callee = "func_800C35E8", args = ["u8", "f32[3]"] },
+  { callee = "func_800C3584", args = ["u8", "f32", "f32"] },
+  { callee = "func_800C330C", args = ["u8", "i32"] },
+  { callee = "func_800C3BDC", args = ["u8"] },
+]
+
+[[function]]
+original = "func_80800298_chbadbeehive"
+rust = "update"
+allow = ["func_80013788", "func_800137F4", "func_80013818", "func_80013798", "func_800137AC", "func_800137C4", "func_800137D4", "func_80013A5C", "func_80013A7C", "func_80013AA0", "func_80013AAC", "func_800F0008", "func_800F00A4", "func_800F0524", "func_800F0734", "func_800F0BD0", "func_800F0E00", "func_800F0E7C", "func_800F0EF0", "func_800F0F9C", "func_800F10B4", "func_800F1198", "func_800F13C4", "func_800F1434", "func_800F1480", "func_800F14AC", "func_800F14FC", "func_800F15C4", "func_800F15F8", "func_800F1738", "func_800F1800", "func_800F1828", "func_800F1884", "func_800F1CF0", "func_800F1DCC", "func_800F1DF4", "func_800F1E6C", "func_800F1F0C", "func_800F1FF0", "func_800F2290", "func_800F2454", "func_800F24D0", "func_800F2704", "func_800F274C", "func_800F32D4", "func_800F35AC", "func_800F362C", "func_800F36D4", "func_800F3780", "func_800FF060", "func_800F13F0", "func_800D8FF8", "func_80013B70", "func_80013ABC", "rare_memset", "func_80102D78", "func_8010D254", "func_800EE7F8", "func_800EFFB4", "func_80800990_chbadbeehive", "func_808008F8_chbadbeehive", "func_80800158_chbadbeehive", "func_8010C9B0", "func_800EFB24", "func_800EEFD4"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "RouteBlock*" } },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_801022E4", args = ["ptr"], returns = "i32", value = "random" },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800C3CE8", args = ["u8"] },
+  { callee = "func_800C301C", args = ["u8", "i32"] },
+  { callee = "func_800C3058", args = ["u8", "i32"] },
+  { callee = "func_80101F24", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "func_800C31DC", args = ["u8", "f32"] },
+  { callee = "func_800C35E8", args = ["u8", "f32[3]"] },
+  { callee = "func_800C3584", args = ["u8", "f32", "f32"] },
+  { callee = "func_800C330C", args = ["u8", "i32"] },
+  { callee = "func_800C3BDC", args = ["u8"] },
+  { callee = "subaddierouteDll_entrypoint_4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_suchase_entrypoint_1", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010C500", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010C3A8", args = ["ptr", "i32", "f32"] },
+  { callee = "func_80101F24", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "func_800D9078", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddiejoy_entrypoint_9", args = ["ptr", "ptr", "i32"], returns = "f32", value = "random" },
+  { callee = "func_801026CC", args = ["ptr", "f32", "f32", "f32", "f32"] },
+  { callee = "func_80102BF8", args = ["ptr", "f32", "f32", "f32"] },
+  { callee = "subaddierouteDll_entrypoint_7", args = ["ptr", "ptr", "f32", "f32", "f32", "i32"] },
+  { callee = "subaddierouteDll_entrypoint_5", args = ["ptr", "ptr", "i32", "f32", "f32", "f32"] },
+  { callee = "func_800DC298", args = ["f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010C908", args = ["ptr", "f32[3]"] },
+]
+
+[[function]]
+original = "func_808008F0_chbadbeehive"
+rust = "on_remove"
+inputs = [
+  { name = "arg0", type = "i32" },
+]
+stubs = [
+]
+
+[[function]]
+original = "func_808008F8_chbadbeehive"
+rust = "set_state"
+allow = ["func_800EE7F8"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "state", type = "i32", range = [0.0, 4.0], special = [1, 2, 3, 0, 4] },
+]
+stubs = [
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "RouteBlock*" } },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+]
+
+[[function]]
+original = "func_80800990_chbadbeehive"
+rust = "wakes"
+returns = "i32"
+allow = ["func_8010C9B0", "func_800EFFB4", "func_800EFB24", "func_800EEFD4", "func_800EE7F8"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "subaddierouteDll_entrypoint_4", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "_suchase_entrypoint_1", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_8010C500", args = ["ptr"], returns = "i32", value = "random_bool" },
+]
+
+[[function]]
+original = "func_8080070C_chbadbeehive"
+rust = "on_message"
+returns = "i32"
+allow = ["func_808008F8_chbadbeehive", "func_80101074", "func_800EE88C", "func_800EC370", "func_800EC398", "subaddiefade:*", "func_800EE7F8", "gspropctrl:*", "func_8010114C", "func_8010108C", "func_80101010", "func_801067C4", "func_8010682C", "vector_at", "vector_size", "func_800EEB40", "func_800EEAD4", "sqrtf", "subaddiefind:*", "func_800EF1B8", "func_80013788", "func_800137F4", "func_80013818", "func_800EEEA8", "func_800EFC7C", "func_800EFA4C", "func_80102FDC", "func_800D8FF8"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "message", type = "i32", range = [0.0, 200.0], special = [149, 64, 144, 1, 2, 31, 56, 0, -1] },
+  { name = "argument", type = "i32" },
+]
+stubs = [
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_800C2E04", args = [], returns = "u8", value = "random" },
+  { callee = "subaddierouteDll_entrypoint_1", args = ["ptr"] },
+  { callee = "_chexploder_entrypoint_3", args = ["ptr", "f32[3]", "i32"] },
+  { callee = "func_80101080", args = [], returns = "i32", value = "random" },
+  { callee = "func_80106790", args = ["ptr"], returns = "ptr", object = { type = "Actor*" } },
+  { callee = "func_800BBCB8", args = ["f32[3]", "ptr", "f32", "i32", "ptr"] },
+  { callee = "func_80107070", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800FFAB0", args = ["ptr"] },
+  { callee = "_chexploder_entrypoint_15", args = ["ptr", "i32", "f32"] },
+  { callee = "_chexploder_entrypoint_9", args = ["ptr", "i32", "i32"] },
+  { callee = "_subaddieDll_entrypoint_3", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_80100094", args = ["ptr", "i32"], returns = "ptr", object = { type = "RouteBlock*" } },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+]

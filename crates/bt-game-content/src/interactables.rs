@@ -4,6 +4,7 @@
 //! receives are listed under `bt_game::interactables` in `docs/TU_MAP.md` and
 //! `docs/TU_MAP_OVERLAYS.md`.
 
+pub mod beehive;
 pub mod bill_drill_boulder;
 pub mod bill_drill_plate;
 pub mod breakables;
@@ -13,6 +14,7 @@ pub mod cave_of_horrors_doors;
 pub mod code_chamber_door;
 pub mod colosseum_doors;
 pub mod cracked_arch_wall;
+pub mod crates;
 pub mod dino_switches;
 pub mod dirt_pile;
 pub mod door;
@@ -58,10 +60,12 @@ pub(crate) const fn kind_data(overlay: u16, symbol_address: u32) -> KindDataRef 
 /// Where the overlays are loaded.
 const OVERLAY_BASE: u32 = 0x8080_0000;
 
+use beehive::{BeehiveServices, beehive_kinds};
 use bill_drill_boulder::{BillDrillServices, bill_drill_kinds};
 use breakables::{BreakablesWorld, breakables_kinds};
 use bubble_elevator::{BubbleElevatorBounds, bubble_elevator_kinds};
 use cannon::{CannonBounds, cannon_kinds};
+use crates::{CratesServices, crates_kinds};
 use dino_switches::{DinoSwitchesWorld, dino_switches_kinds};
 use fire_torch::{FireTorchBounds, fire_torch_kinds};
 use move_pads::{MovePadsBounds, move_pads_kinds};
@@ -100,6 +104,8 @@ pub trait InteractablesWorld:
     + SlabSwitchWorld
     + TempleDoorsServices
     + TntServices
+    + BeehiveServices
+    + CratesServices
     + SplitUpPadsBounds
     + SuperstashBounds
     + SwappyBounds
@@ -124,6 +130,8 @@ impl<
         + SlabSwitchWorld
         + TempleDoorsServices
         + TntServices
+        + BeehiveServices
+        + CratesServices
         + SplitUpPadsBounds
         + SuperstashBounds
         + SwappyBounds
@@ -148,6 +156,8 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(onion_platform_kinds::<W>());
     kinds.extend(mumbo_pad_kinds::<W>());
     kinds.extend(tnt_kinds::<W>());
+    kinds.extend(beehive_kinds::<W>());
+    kinds.extend(crates_kinds::<W>());
     kinds.extend(move_pads_kinds::<W>());
     kinds.extend(split_up_pads_kinds::<W>());
     kinds.extend(swappy_kinds::<W>());

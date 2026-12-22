@@ -37996,3 +37996,75 @@ c_name = "D_808004A8_chgate1doors"
 rust_type = "SoundDesc"
 meaning = "the swing's loop"
 confidence = "high"
+
+# bt_game::interactables::{crates, beehive, beehive::walking} (5a-3 U4; the crates and the beehives)
+
+[[type]]
+name = "Crate"
+module = "bt_game::interactables::crates"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The crate's state in the actor's local block (words 0 to 2): the point of the hit that broke it, where the splinters fly from."
+
+[[type]]
+name = "CrateData"
+module = "bt_game::interactables::crates"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the crates (overlays/ch/crate.c): the two break sounds (D_808004E8, D_808004F8), the splinters' particle script (D_80800508) and the table of contents (D_8080053C, ten halfwords)."
+
+[[type]]
+name = "Beehive"
+module = "bt_game::interactables::beehive"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The static hive's state in the actor's local block: the section it follows (word 0, -1 for none) and its home (words 4 to 6)."
+
+[[type]]
+name = "BeehiveData"
+module = "bt_game::interactables::beehive"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the static hive (overlays/ch/beehive.c): the two break sounds (D_808002F0, D_80800300), the burst's particle script (D_80800320) and the times of the buzz (D_80800364)."
+
+[[type]]
+name = "WalkingBeehive"
+module = "bt_game::interactables::beehive::walking"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The walking hive's state in the actor's local block (words 0 to 7): the goal point, the walking speed, a spare word, the target speed, its level's speed and the vertical speed."
+
+[[type]]
+name = "RouteBlock"
+module = "bt_game::interactables::beehive::walking"
+kind = "struct"
+size = 0x1C
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The walking hive's data block 0 (0x1C bytes, func_80100094): what the steering step left (obstacle position, block, obstacle), the hive's copy of the block as a word and where its route began."
+
+[[type]]
+name = "WalkingBeehiveData"
+module = "bt_game::interactables::beehive::walking"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the walking hive (overlays/ch/bad/beehive.c): the step sound (D_80800AEC), the two break sounds, the burst's script (D_80800BE4), the rest and walk windows (D_80800B64, D_80800B74), the speed curve (D_80800B90), the speed range (D_80800BD8) and the ice chunks (D_80800ABC)."

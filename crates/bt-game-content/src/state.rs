@@ -12,12 +12,15 @@
 //! parameter tables, dialog tables) is ROM content: a struct of typed tables
 //! per module, loaded by `bt_game`'s loader at start-up.
 
+use crate::interactables::beehive::BeehiveData;
+use crate::interactables::beehive::walking::WalkingBeehiveData;
 use crate::interactables::bill_drill_boulder::BoulderData;
 use crate::interactables::bill_drill_plate::BillDrillPlateData;
 use crate::interactables::breakables::hfp_stone_building::StoneBuildingData;
 use crate::interactables::cave_of_horrors_doors::CaveOfHorrorsDoorsData;
 use crate::interactables::code_chamber_door::CodeChamberDoorData;
 use crate::interactables::cracked_arch_wall::CrackedArchWallData;
+use crate::interactables::crates::CrateData;
 use crate::interactables::dirt_pile::DirtPiles;
 use crate::interactables::exploding_chain_links::ChainLinksData;
 use crate::interactables::heggy_split_up_cover::SplitUpCoverData;
@@ -92,6 +95,15 @@ pub struct Interactables {
     pub tnt_detonator: DetonatorData,
     /// The TNT targets' ROM content.
     pub tnt_targets: TntTargetsData,
+    /// The crates' ROM content (`chcrate`: `D_808004E8_chcrate`, `D_808004F8_chcrate`,
+    /// `D_80800508_chcrate`, `D_8080053C_chcrate`).
+    pub crates: CrateData,
+    /// The static beehive's ROM content (`chbeehive`: `D_808002F0_chbeehive`,
+    /// `D_80800300_chbeehive`, `D_80800320_chbeehive`, `D_80800364_chbeehive`).
+    pub beehive: BeehiveData,
+    /// The walking beehive's ROM content (`chbadbeehive`: `D_80800AEC_chbadbeehive` and the
+    /// symbols of [`WalkingBeehiveData`]).
+    pub walking_beehive: WalkingBeehiveData,
     /// The door library's tables (`interactables::door`).
     pub door: crate::interactables::door::DoorData,
     /// The bubble elevator's ROM content.
