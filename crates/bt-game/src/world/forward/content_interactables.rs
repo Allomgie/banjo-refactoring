@@ -63,6 +63,7 @@ mod area51_gate_services {
 
 mod battery_services {
     #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::ShortVec3;
     use bt_core::math::vec3::Vec3;
     use bt_core::math::vec3::distance;
     use bt_game_content::interactables::battery::*;
@@ -239,13 +240,14 @@ mod battery_services {
             headings: Headings,
             distance: f32,
             options: SteerOptions,
+            anchor: Option<&Vec3>,
         ) -> bool {
             not_ported!("_subaddierouteDll_entrypoint_7", "content_interactables")
         }
         fn turn_after_step(
             &mut self,
             actor: ActorIndex,
-            result: &SteerResult,
+            obstacle: &ShortVec3,
             block: SteerBlock,
             limit: f32,
             speed: f32,
@@ -294,6 +296,37 @@ mod battery_services {
         }
         fn set_part_selector(&mut self, index: i32, value: i32) {
             not_ported!("func 800DF744", "content_interactables")
+        }
+    }
+}
+
+mod battery_door_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::battery_door::*;
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_core::actors::framework::ActorIndex;
+    use bt_game_core::actors::framework::MarkerId;
+    use bt_game_core::world::manager::ManagerWorld;
+    impl bt_game_content::interactables::battery_door::BatteryDoorServices for crate::world::World {
+        fn scaled_model_height(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80103EF4", "content_interactables")
+        }
+        fn set_model(&mut self, actor: ActorIndex, model: u16, animation: u16) -> u16 {
+            not_ported!("func 80103140", "content_interactables")
+        }
+        fn start_dialog(
+            &mut self,
+            owner: Option<MarkerId>,
+            dialog: u32,
+            options: u32,
+            camera_target: &Vec3,
+            argument: i16,
+        ) -> u32 {
+            not_ported!("_subaddiedialog_entrypoint_11", "content_interactables")
+        }
+        fn noticeable_player_within_circle(&mut self, centre: &Vec3, radius: i32) -> bool {
+            not_ported!("func 8010CA74", "content_interactables")
         }
     }
 }
@@ -1764,6 +1797,18 @@ mod round_doors_services {
     }
 }
 
+mod lift_doors_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::interactables::lift_doors::*;
+    use bt_game_content::interactables::switch::SwitchServices;
+    use bt_game_core::actors::framework::ActorIndex;
+    impl bt_game_content::interactables::lift_doors::LiftDoorsServices for crate::world::World {
+        fn probe_floor_ahead(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80105010", "content_interactables")
+        }
+    }
+}
+
 mod link_grills_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
@@ -1792,6 +1837,70 @@ mod link_grills_services {
             script: ParticleScriptRef,
         ) {
             not_ported!("func 800BBCB8", "content_interactables")
+        }
+    }
+}
+
+mod lobby_door_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_content::interactables::lobby_door::*;
+    use bt_game_core::actors::framework::ActorIndex;
+    use bt_game_core::actors::framework::kit::talk::ApproachDialog;
+    use bt_game_core::actors::player::TransformationId;
+    use bt_game_core::collectibles::CollectibleRef;
+    use bt_game_core::world::manager::ManagerWorld;
+    impl bt_game_content::interactables::lobby_door::LobbyDoorServices for crate::world::World {
+        fn is_spawned(&mut self, item: CollectibleRef) -> bool {
+            not_ported!("func 800D0A9C", "content_interactables")
+        }
+        fn starting_transformation(&mut self) -> TransformationId {
+            not_ported!("func 8009E958", "content_interactables")
+        }
+        fn approach(
+            &mut self,
+            actor: ActorIndex,
+            point: &Vec3,
+            dialog: &ApproachDialog,
+        ) -> Option<u32> {
+            not_ported!("_subaddiedialog_entrypoint_7", "content_interactables")
+        }
+    }
+}
+
+mod entrance_switches_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::interactables::main_entrance::*;
+    use bt_game_content::interactables::switch::SwitchServices;
+    use bt_game_content::state::ContentWorld;
+    use bt_game_core::actors::framework::ActorIndex;
+    use bt_game_core::world::manager::MapId;
+    impl bt_game_content::interactables::main_entrance::EntranceSwitchesServices
+        for crate::world::World
+    {
+        fn set_model(&mut self, actor: ActorIndex, model: u16, animation: u16) -> u16 {
+            not_ported!("func 80103140", "content_interactables")
+        }
+        fn start_cutscene(&mut self, cutscene_map: MapId, cutscene: i32) {
+            not_ported!("_glcutDll_entrypoint_6", "content_interactables")
+        }
+    }
+}
+
+mod main_door_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_content::interactables::main_entrance::*;
+    use bt_game_core::actors::framework::ActorIndex;
+    use bt_game_core::world::manager::ManagerWorld;
+    use bt_game_core::world::transit::ReturnPoint;
+    impl bt_game_content::interactables::main_entrance::MainDoorServices for crate::world::World {
+        fn scaled_model_height(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80103EF4", "content_interactables")
+        }
+        fn replace_return_point(&mut self, old: ReturnPoint, new: ReturnPoint) -> bool {
+            not_ported!("func 8009EC88", "content_interactables")
         }
     }
 }
@@ -2261,6 +2370,35 @@ mod perspex_box_switch_services {
     impl bt_game_content::interactables::perspex_box::PerspexBoxSwitchServices for crate::world::World {
         fn probe_floor(&mut self, actor: ActorIndex) -> bool {
             not_ported!("func 80104E78", "content_interactables")
+        }
+    }
+}
+
+mod roof_doors_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_content::interactables::roof_doors::*;
+    use bt_game_core::actors::framework::ActorIndex;
+    impl bt_game_content::interactables::roof_doors::RoofDoorsServices for crate::world::World {
+        fn scaled_model_height(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80103EF4", "content_interactables")
+        }
+    }
+}
+
+mod roof_switches_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::interactables::roof_doors::*;
+    use bt_game_content::interactables::switch::SwitchServices;
+    use bt_game_content::state::ContentWorld;
+    use bt_game_core::actors::framework::ActorIndex;
+    use bt_game_core::world::manager::MapId;
+    impl bt_game_content::interactables::roof_doors::RoofSwitchesServices for crate::world::World {
+        fn defer_message(&mut self, actor: ActorIndex, argument: u32) {
+            not_ported!("func 80108B04", "content_interactables")
+        }
+        fn start_cutscene(&mut self, cutscene_map: MapId, cutscene: i32) {
+            not_ported!("_glcutDll_entrypoint_6", "content_interactables")
         }
     }
 }
@@ -3420,6 +3558,37 @@ mod warp_silo_services {
     }
 }
 
+mod washer_door_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_content::interactables::washer_door::*;
+    use bt_game_core::actors::framework::ActorIndex;
+    use bt_game_core::actors::framework::MarkerId;
+    use bt_game_core::actors::player::PlayerSlot;
+    impl bt_game_content::interactables::washer_door::WasherDoorServices for crate::world::World {
+        fn scaled_model_height(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80103EF4", "content_interactables")
+        }
+        fn player_in_territory(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 8010C500", "content_interactables")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_interactables")
+        }
+        fn start_dialog(
+            &mut self,
+            owner: Option<MarkerId>,
+            dialog: u32,
+            options: u32,
+            camera_target: &Vec3,
+            argument: i16,
+        ) -> u32 {
+            not_ported!("_subaddiedialog_entrypoint_11", "content_interactables")
+        }
+    }
+}
+
 mod wasp_door_services {
     #![allow(unused_imports, unused_variables)]
     use bt_game_content::interactables::wasp_statue::*;
@@ -3516,6 +3685,80 @@ mod wasp_statue_services {
             radius_scale: f32,
         ) {
             not_ported!("func 8010C93C", "content_interactables")
+        }
+    }
+}
+
+mod washing_machine_switch_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::switch::SwitchServices;
+    use bt_game_content::interactables::weldar_door::*;
+    use bt_game_content::state::ContentWorld;
+    use bt_game_core::actors::framework::ActorIndex;
+    use bt_game_core::actors::framework::MarkerId;
+    use bt_game_core::actors::framework::kit::audio::SoundDesc;
+    use bt_game_core::actors::framework::kit::audio::play_one_shot;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::world::manager::MapId;
+    impl bt_game_content::interactables::weldar_door::WashingMachineSwitchServices
+        for crate::world::World
+    {
+        fn play_one_shot(&mut self, actor: ActorIndex, position: Option<&Vec3>, sound: SoundDesc) {
+            not_ported!("_subaddieaudioquick_entrypoint_2", "content_interactables")
+        }
+        fn create_from_script(
+            &mut self,
+            position: &Vec3,
+            point: Option<&Vec3>,
+            scale: f32,
+            count: i32,
+            script: ParticleScriptRef,
+        ) {
+            not_ported!("func 800BBCB8", "content_interactables")
+        }
+        fn animation_timer(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80101F24", "content_interactables")
+        }
+        fn main_release_pod(&mut self, keep_view: bool) -> i32 {
+            not_ported!("_capod_entrypoint_14", "content_interactables")
+        }
+        fn start_dialog(
+            &mut self,
+            owner: Option<MarkerId>,
+            dialog: u32,
+            options: u32,
+            camera_target: &Vec3,
+            argument: i16,
+        ) -> u32 {
+            not_ported!("_subaddiedialog_entrypoint_11", "content_interactables")
+        }
+        fn start_cutscene(&mut self, cutscene_map: MapId, cutscene: i32) {
+            not_ported!("_glcutDll_entrypoint_6", "content_interactables")
+        }
+    }
+}
+
+mod weldar_door_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_content::interactables::weldar_door::*;
+    use bt_game_core::actors::framework::ActorIndex;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    impl bt_game_content::interactables::weldar_door::WeldarDoorServices for crate::world::World {
+        fn scaled_model_height(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80103EF4", "content_interactables")
+        }
+        fn create_from_script(
+            &mut self,
+            position: &Vec3,
+            point: Option<&Vec3>,
+            scale: f32,
+            count: i32,
+            script: ParticleScriptRef,
+        ) {
+            not_ported!("func 800BBCB8", "content_interactables")
         }
     }
 }

@@ -59,7 +59,7 @@ use bt_core::math::color::{IntRgb, lerp_int_rgb};
 use bt_core::math::curve_lookup::{CurvePoint, evaluate};
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::trig::sin_degrees;
-use bt_core::math::vec3::{Vec3, distance};
+use bt_core::math::vec3::{ShortVec3, Vec3, distance};
 use bt_game_core::actors::framework::animation::playback::AnimationIndex;
 use bt_game_core::actors::framework::array::ActorIndex;
 use bt_game_core::actors::framework::kind::{ActorId, KindDataRef};
@@ -396,13 +396,14 @@ pub trait BatteryServices: ActorWorld {
         headings: Headings,
         distance: f32,
         options: SteerOptions,
+        anchor: Option<&Vec3>,
     ) -> bool;
     /// `_subaddierouteDll_entrypoint_5`: turns the actor after a steering step (`turn_after_step`;
     /// bound `ActorWorld + EngineWorld`).
     fn turn_after_step(
         &mut self,
         actor: ActorIndex,
-        result: &SteerResult,
+        obstacle: &ShortVec3,
         block: SteerBlock,
         limit: f32,
         speed: f32,
@@ -660,7 +661,12 @@ pub fn floor_done<W: BatteryServices>(world: &mut W) -> bool {
 /// The flag that opens the door of the floor the world is on; `None` off the four floors.
 #[doc(alias = "func_80800480_chfactorybattery")]
 pub fn floor_flag<W: BatteryServices>(world: &mut W) -> Option<GameFlag> {
-    let map = world.current_map();
+    floor_flag_of(world.current_map())
+}
+
+/// The flag of the floor a map is; `None` for a map that is none of the four floors (the door of
+/// the floor asks the map through its own world).
+pub fn floor_flag_of(map: MapId) -> Option<GameFlag> {
     FLOORS
         .iter()
         .find(|(floor_map, _)| *floor_map == map.0)
@@ -951,7 +957,14 @@ fn wander<W: BatteryWorld>(world: &mut W, actor: ActorIndex) {
             wanted: this.rotation.y,
             goal: this.target_yaw,
         };
-        world.steer(actor, &mut route.0, headings, STEER_DISTANCE, STEER_OPTIONS);
+        world.steer(
+            actor,
+            &mut route.0,
+            headings,
+            STEER_DISTANCE,
+            STEER_OPTIONS,
+            None,
+        );
         world
             .actors_mut()
             .get_mut(actor)
@@ -961,7 +974,7 @@ fn wander<W: BatteryWorld>(world: &mut W, actor: ActorIndex) {
     let variant = world.actors().get(actor).behaviour.placement_value();
     world.turn_after_step(
         actor,
-        &route.0,
+        &route.0.obstacle_position,
         SteerBlock(variant as u16),
         AFTER_STEP_LIMIT,
         AFTER_STEP_SPEED,

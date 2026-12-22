@@ -38374,3 +38374,171 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The local block of the energy bars: the seconds until they shock again (word 4, +0x28) and the seconds their fade takes (word 7, +0x34)."
+
+# Wave 5 unit 5a-1 lobby_door: types of the Grunty Industries and Glitter Gulch Mine doors.
+
+[[type]]
+name = "LobbyDoorParams"
+module = "bt_game::interactables::lobby_door"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What the two lobby doors differ in (a constant per door, not in the ROM): the Jiggy the door waits for, its sound preset and the text whose end opens it."
+
+[[type]]
+name = "LobbyDoorData"
+module = "bt_game::interactables::lobby_door"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of Grunty Industries' lobby door (overlays/ch/factory/lobbydoor.c): the approach dialog of the announcement, D_808001A8_chfactorylobbydoor."
+
+[[type]]
+name = "GgmLobbyDoorData"
+module = "bt_game::interactables::ggm_lobby_door"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of Glitter Gulch Mine's lobby door (overlays/ch/mine/lobbydoor.c): the approach dialog of the hint, D_80800238_chminelobbydoor (the record inside D_808001F0_chminelobbydoor)."
+
+[[type]]
+name = "RoofDoorsData"
+module = "bt_game::interactables::roof_doors"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the roof doors (overlays/ch/factory/roofbits.c): where the double door's switch spawns the double door, D_80800A98_chfactoryroofbits."
+
+[[type]]
+name = "MainDoor"
+module = "bt_game::interactables::main_entrance"
+kind = "struct"
+size = 32
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of the main entrance's door (actorData words): the height of the shut door."
+
+[[type.field]]
+offset = 0x1C
+name = "closed_height"
+rust_type = "f32"
+meaning = "the height of the door's position as it was placed"
+confidence = "high"
+evidence = "func_80800000_chfactorymaindoor stores the position's height in actorData[7]; func_80800078 reads it"
+
+[[type]]
+name = "MainEntranceData"
+module = "bt_game::interactables::main_entrance"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the main entrance (overlays/ch/factory/maindoor.c): the loop sound while the door rises (D_808004C0_chfactorymaindoor) and the sound when it has risen (D_808004CC_chfactorymaindoor)."
+
+[[type]]
+name = "WasherDoor"
+module = "bt_game::interactables::washer_door"
+kind = "struct"
+size = 32
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of the washing machine's door (actorData words): the seconds to the next look at the player and the height of the shut door."
+
+[[type.field]]
+offset = 0xC
+name = "look_timer"
+rust_type = "f32"
+meaning = "the seconds to the next look at the player"
+confidence = "high"
+evidence = "func_80800068_chfactorybtwmdoor counts data[3] down"
+
+[[type.field]]
+offset = 0x1C
+name = "closed_height"
+rust_type = "f32"
+meaning = "the height of the door's position as it was placed"
+confidence = "high"
+evidence = "func_80800000_chfactorybtwmdoor stores data[2] in data[13] (the actor's words from 0x18)"
+
+[[type]]
+name = "WasherDoorData"
+module = "bt_game::interactables::washer_door"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the washing machine's door (overlays/ch/factory/btwmdoor.c): the moving loop (D_80800320_chfactorybtwmdoor), the finished sound (D_8080032C_chfactorybtwmdoor) and the start sound (D_80800338_chfactorybtwmdoor)."
+
+[[type]]
+name = "WeldarDoor"
+module = "bt_game::interactables::weldar_door"
+kind = "struct"
+size = 32
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of Weldar's door (actorData words): the spark point, the delay before the stages and the height of the shut door."
+
+[[type.field]]
+offset = 0x0
+name = "spark_point"
+rust_type = "Vec3"
+meaning = "where the sparks are"
+confidence = "high"
+evidence = "func_80800090_chbosskogsdoor moves it along an axis per stage and gives it to func_800BBCB8"
+
+[[type.field]]
+offset = 0x14
+name = "start_delay"
+rust_type = "f32"
+meaning = "the seconds before the stages start"
+confidence = "high"
+evidence = "func_80800090_chbosskogsdoor counts it down in its first state"
+
+[[type.field]]
+offset = 0x1C
+name = "closed_height"
+rust_type = "f32"
+meaning = "the height of the door's position as it was placed"
+confidence = "high"
+evidence = "func_80800000_chbosskogsdoor stores the position's height in actorData[7]"
+
+[[type]]
+name = "WashingMachineSwitch"
+module = "bt_game::interactables::weldar_door"
+kind = "struct"
+size = 32
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of the washing-machine switch (actorData word 4): how far the dust has fallen."
+
+[[type.field]]
+offset = 0x10
+name = "dust_height"
+rust_type = "f32"
+meaning = "how far the dust has fallen"
+confidence = "high"
+evidence = "func_80800544_chbosskogsdoor adds the fall to it each frame and zeroes it on the pull"
+
+[[type]]
+name = "WeldarDoorData"
+module = "bt_game::interactables::weldar_door"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of Weldar's door and the washing-machine switch (overlays/ch/bosskogsdoor.c): the dust script D_808008B0, the sounds D_808008E8, D_808008F8, D_80800904 and D_8080090C, the pull's sounds D_80800988, D_80800994 and D_808009A0 and the burst script D_808009B0 (all _chbosskogsdoor)."

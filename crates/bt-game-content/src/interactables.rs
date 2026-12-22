@@ -6,6 +6,7 @@
 
 pub mod area51_gate;
 pub mod battery;
+pub mod battery_door;
 pub mod beehive;
 pub mod bill_drill_boulder;
 pub mod bill_drill_plate;
@@ -32,11 +33,15 @@ pub mod exploding_chain_links;
 pub mod fire_torch;
 pub mod flight_pad_switch;
 pub mod footwear;
+pub mod ggm_lobby_door;
 pub mod heggy_split_up_cover;
 pub mod jade_snake_grove_gate;
 pub mod kickball_stadium_doors;
+pub mod lift_doors;
 pub mod link_grills;
+pub mod lobby_door;
 pub mod loggo_breakable;
+pub mod main_entrance;
 pub mod move_pads;
 pub mod mumbo_pad;
 pub mod mumbo_skull;
@@ -44,6 +49,7 @@ pub mod onion_platform;
 pub mod perspex_box;
 pub mod poster;
 pub mod roof_breakables;
+pub mod roof_doors;
 pub mod shock_pad_switch;
 pub mod signpost;
 pub mod slab_door;
@@ -61,7 +67,9 @@ pub mod ufo_exterior_door;
 pub mod wall_crusher;
 pub mod warp_pad;
 pub mod warp_silo;
+pub mod washer_door;
 pub mod wasp_statue;
+pub mod weldar_door;
 pub mod world_entry_doors;
 
 use bt_game_core::actors::framework::{KindDataRef, KindEntry, OverlayRef, kind::ActorId};
@@ -81,6 +89,7 @@ const OVERLAY_BASE: u32 = 0x8080_0000;
 
 use area51_gate::{Area51GateServices, area51_gate_kinds};
 use battery::{BatteryWorld, battery_kinds};
+use battery_door::{BatteryDoorServices, battery_door_kinds};
 use beehive::{BeehiveServices, beehive_kinds};
 use bill_drill_boulder::{BillDrillServices, bill_drill_kinds};
 use bob_panel::{BobPanelServices, bob_panel_kinds};
@@ -113,15 +122,22 @@ use wall_crusher::switch::WallCrusherSwitchWorld;
 use wall_crusher::{WallCrusherWorld, wall_crusher_kinds};
 
 use crate::actor_ids::{SLAB_DOOR, SLAB_SWITCH};
+use ggm_lobby_door::ggm_lobby_door_kinds;
 use jade_snake_grove_gate::{JadeSnakeGroveGateServices, jade_snake_grove_gate_kinds};
 use kickball_stadium_doors::RoundDoorsServices;
+use lift_doors::{LiftDoorsWorld, lift_doors_kinds};
+use lobby_door::{LobbyDoorServices, lobby_door_kinds};
+use main_entrance::{EntranceSwitchesWorld, MainDoorServices, main_entrance_kinds};
+use roof_doors::{RoofDoorsServices, RoofSwitchesWorld, roof_doors_kinds};
 use slab_door::slab_switch::{SlabSwitchWorld, slab_switch_entry};
 use slab_door::{SlabDoorWorld, slab_door_entry};
 use targitzan_temple::{TempleDoorsServices, targitzan_temple_kinds};
 use tnt::{TntServices, tnt_kinds};
 use warp_pad::{WarpPadBounds, warp_pad_kinds};
 use warp_silo::{WarpSiloBounds, warp_silo_kinds};
+use washer_door::{WasherDoorServices, washer_door_kinds};
 use wasp_statue::{WaspStatueWorld, wasp_statue_kinds};
+use weldar_door::{WashingMachineSwitchWorld, WeldarDoorServices, weldar_door_kinds};
 use world_entry_doors::{WorldEntryServices, world_entry_doors_kinds};
 
 /// What the interactables reach, all kinds together: the union of the kinds'
@@ -167,6 +183,16 @@ pub trait InteractablesWorld:
     + WallCrusherSwitchWorld
     + WallCrusherWorld
     + WorldEntryServices
+    + BatteryDoorServices
+    + LiftDoorsWorld
+    + LobbyDoorServices
+    + MainDoorServices
+    + EntranceSwitchesWorld
+    + RoofDoorsServices
+    + RoofSwitchesWorld
+    + WasherDoorServices
+    + WeldarDoorServices
+    + WashingMachineSwitchWorld
 {
 }
 
@@ -209,7 +235,17 @@ impl<
         + ShockPadSwitchWorld
         + WallCrusherSwitchWorld
         + WallCrusherWorld
-        + WorldEntryServices,
+        + WorldEntryServices
+        + BatteryDoorServices
+        + LiftDoorsWorld
+        + LobbyDoorServices
+        + MainDoorServices
+        + EntranceSwitchesWorld
+        + RoofDoorsServices
+        + RoofSwitchesWorld
+        + WasherDoorServices
+        + WeldarDoorServices
+        + WashingMachineSwitchWorld,
 > InteractablesWorld for W
 {
 }
@@ -268,5 +304,13 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(wall_crusher_kinds::<W>());
     kinds.extend(world_entry_doors_kinds::<W>());
     kinds.extend(cauldron_energy_bars_kinds::<W>());
+    kinds.extend(lobby_door_kinds::<W>());
+    kinds.extend(ggm_lobby_door_kinds::<W>());
+    kinds.extend(lift_doors_kinds::<W>());
+    kinds.extend(battery_door_kinds::<W>());
+    kinds.extend(roof_doors_kinds::<W>());
+    kinds.extend(main_entrance_kinds::<W>());
+    kinds.extend(washer_door_kinds::<W>());
+    kinds.extend(weldar_door_kinds::<W>());
     kinds
 }

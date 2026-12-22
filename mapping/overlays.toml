@@ -5620,10 +5620,10 @@ summary = "A heavy sliding door in Grunty Industries leading to the basement: op
 confidence = "medium"
 evidence = "Flags FLAG_1B8 and FLAG3_A06 (both also set/tested by overlays/ch/factory/magnet.c, the GI electromagnet on MAP_107); _glcutDll_entrypoint_6(0x10F = MAP_10F_GI_BASEMENT, 0x40); _capod_entrypoint_13/14; dialog 0x1354 when the player is not in form mask 0x40; two ActorInfo entrypoints (door body + second part)."
 merge_with = []
-rust_notes = "Stage-by-stage movement (states 3..7) -> keyframe list with speed 1200/s instead of hand-written cases."
+rust_notes = "Ported in `bt_game_content::interactables::weldar_door` (8 of 8 functions: Weldar's door with the spark point stages (`WeldarDoor`, `advance_spark_point`) and the washing-machine switch (`WashingMachineSwitch`); the sounds and particle scripts are `WeldarDoorData`). Compared against the original in the runner (specs `verification/specs/bt_game_content/interactables/weldar_door.toml` and `weldar_switch.toml`, adapter `content_interactables_lobby_door`)."
 asm_only = []
 open_questions = "What 'kogs' refers to and which form mask 0x40 is are not confirmed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -7980,11 +7980,11 @@ summary = "Grunty Industries batteries and battery doors: the battery is a carri
 confidence = "high"
 evidence = "func_80800480 maps MAP_101_GI_INSIDE / MAP_106_GI_FLOOR_2 / MAP_109_GI_FLOOR_3_BOILER_PLANT / MAP_10B_GI_FLOOR_4 to FLAG_1B0..1B3_PROGRESS_GI_BATTERY_FLOOR_1..4 (maps.h, gameflags.h); func_80800580 gives each map's delivery point and yaw. Carry via _subaddietaxi_entrypoint_0/2/10/13/16 and route via _subaddierouteDll; func_800F7A2C(player,5,...) attaches it to the player. Door: _chdoormake_entrypoint_1/3/5/6/8/9, _chdoor_entrypoint_0/1, hint dialogs 0x1352/0x1353 with flag 0x343. func_8080000C uses _gccubesearch_entrypoint_12(…,0x28C,…) to snap to a marker."
 merge_with = []
-rust_notes = "The battery's 22 functions are ported in `bt_game_content::interactables::battery` (22 of 26: the four battery-door functions func_8080150C, func_80801728, func_80801804 and chfactorybattery_entrypoint_2 are 5a-1's `battery_door`); the TU stays in_progress until they are. The map to flag and socket tables are consts keyed by the map (`floor_flag`, `socket`); the ROM content (three light colours, two sounds, the speed curve) is `BatteryData` in `Interactables`. The carry glue is the narrow `BatteryServices` over the taxi pack. Oracle spec `verification/specs/bt_game_content/interactables/battery.toml`."
+rust_notes = "The battery's 22 functions are ported in `bt_game_content::interactables::battery` and the four battery-door functions (func_8080150C, func_80801728, func_80801804, chfactorybattery_entrypoint_2) in `bt_game_content::interactables::battery_door` (4 of 4 over `BatteryDoorServices: DoorWorld + ManagerWorld`; the floor's flag is `battery::floor_flag_of`). The map to flag and socket tables are consts keyed by the map (`floor_flag`, `socket`); the ROM content (three light colours, two sounds, the speed curve) is `BatteryData` in `Interactables`. The carry glue is the narrow `BatteryServices` over the taxi pack. Oracle specs `verification/specs/bt_game_content/interactables/battery.toml` (the battery) and `battery_door.toml`, `battery_door_run.toml` (the door, adapter `content_interactables_lobby_door`)."
 asm_only = []
 open_questions = "Why there are two door actor infos (entrypoint_1 and _2) is not clear; both share the same callbacks or one is a variant. func_80800558 lacks its return statement (matching artefact) - take the value from func_800DA298."
 asm_review_note = "func_80800AB8 is the battery update (sparking, taxi ride/delivery, fleeing along the route, possessed state 8, touch shock). State 8 is entered on message 1 and message 2 triggers a respawn, which is the possession protocol of ch/evilspirit.c."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8017,10 +8017,10 @@ summary = "A Grunty Industries door that only the Washing Machine form can use: 
 confidence = "medium"
 evidence = "func_800F64A4(player, 0x40) (1ECE0B0) is the gating test; Mr Tannoy via _chmrtannoy_entrypoint_0 (GI announcer) + _subaddiedialog_entrypoint_11(0x1335/0x1336, ..., 0xA3); open/close lerp unk58 0..3 with func_800F10B4 over the model height func_80103EF4; sounds via su/baddie/audioloop/audioquick. Directory 'factory' = GI; 'btwm' read as 'B(anjo-)T(ooie) W(ashing) M(achine)'."
 merge_with = []
-rust_notes = "Three-state door (closed/opening/closing) -> enum; candidate for the same generic door component as chdoor/doormake with a 'transformation required' condition."
+rust_notes = "Ported in `bt_game_content::interactables::washer_door` (3 of 3 functions: the door that opens for the washing machine, with `WasherDoor` as its local state and the sounds in `WasherDoorData`; the tannoy is called directly). Compared against the original in the runner (spec `verification/specs/bt_game_content/interactables/washer_door.toml`, adapter `content_interactables_lobby_door`)."
 asm_only = []
 open_questions = "That player flag 0x40 means 'is Washing Machine' is inferred from the name and the GI context, not verified against the transformation code."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8201,10 +8201,10 @@ summary = "GI elevator-shaft doors: a door (ch/doormake) whose open flag is vari
 confidence = "medium"
 evidence = "_chdoormake_entrypoint_3/5/8 with flag (unk74_7 + 0xC); _chswitch_entrypoint_14; func_800DA298 flag test; func_80101180(0x3B8, 7) message to the lift actor; func_80105010 floor info; two ActorInfos (D_80800140, D_80800188)."
 merge_with = []
-rust_notes = "Pure configuration of the shared Door/Switch components; the variant-to-flag mapping (variant + 0xC) should become a table."
+rust_notes = "Ported in `bt_game_content::interactables::lift_doors` (5 of 5 functions: the shaft door over the door library, the call switch as a timed switch over `LiftDoorsServices: SwitchServices`; the flag is `lift_flag(variant)`). Compared against the original in the runner (specs `verification/specs/bt_game_content/interactables/lift_doors.toml` and `lift_doors_switch.toml`, adapter `content_interactables_lobby_door`)."
 asm_only = []
 open_questions = "Flag range variant+0xC (0x3E..) is not named in gameflags.h; actor 0x3B8 assumed to be the elevator."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8279,10 +8279,10 @@ summary = "GI lobby door (ch/door/doormake) that stays shut on entry unless cond
 confidence = "medium"
 evidence = "_chdoormake_entrypoint_3/5/8, _chdoor_entrypoint_0/1; _subaddiedialog_entrypoint_7 + _chmrtannoy_entrypoint_0; func_800EA090()==1 (scene/entrance query, 1EC3810), func_800D0A9C(0x35,1) (collectible registry 1EA9160) and func_8009E958 (global player state 1E78170); dialog id 0x1370 on message 0x2E."
 merge_with = []
-rust_notes = "Door config + a proximity dialog trigger; the entry condition becomes a small predicate function."
+rust_notes = "Ported in `bt_game_content::interactables::lobby_door` (5 of 5 functions: the door's first update (both doors share `lobby_first_update` with `LobbyDoorParams`), update, announcement, message hook and descriptor getter; the announcement dialog is `LobbyDoorData`; the tannoy is called directly, bound `TannoyWorld`). Compared against the original in the runner (specs `verification/specs/bt_game_content/interactables/lobby_door.toml` and `lobby_door_run.toml`, adapter `content_interactables_lobby_door`, MODULES entries `content_interactables_lobby_door` and `content_interactables_lobby_door_run`)."
 asm_only = []
 open_questions = "Exact entry condition (entrance id 1, collectible 0x35, player-state value 1) not decoded."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8325,10 +8325,10 @@ summary = "GI main entrance: the big door that rises once both entrance switches
 confidence = "high"
 evidence = "Flag FLAG_1AB_PHYSICAL_GI_MainEntranceOpen; FLAG3_A00/A01 via _chswitch_entrypoint_7/8; func_8009EC88(0x102, 2, 0x100, 9) (return point, 1E78170); func_800EA05C()==0x101 (MAP_101_GI_INSIDE); _glcutDll_entrypoint_6(0x100, 0x43/0x86); _capod_entrypoint_13 camera pods; FLAG_188 switch; three ActorInfos."
 merge_with = []
-rust_notes = "Door: enum {Closed, Rising(timer 8 s), Open}; the height curve uses func_800F10B4 (lerp-remap) * model height. Switches are configured shared components."
+rust_notes = "Ported in `bt_game_content::interactables::main_entrance` (10 of 10 functions: the door with its own three states (`MainDoor`, the rise of the closed height), the two entrance switches and the cutscene switch over the switch library; the sounds are `MainEntranceData`). Compared against the original in the runner (specs `verification/specs/bt_game_content/interactables/main_entrance.toml` and `main_entrance_switch.toml`, adapter `content_interactables_lobby_door`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8426,10 +8426,10 @@ summary = "Grab-bag of GI outside/roof actors: a breakable roof piece and five b
 confidence = "medium"
 evidence = "Flags FLAG_196..19B (breakables), FLAG_19C/19D + FLAG3_A08 (double door via _chdoormake_entrypoint_9/10), FLAG_163_STATION_UNLOCKED_GI with _glcutDll_entrypoint_6(0x102 = MAP_102_GI_TRAIN_STATION, 0x44), FLAG_355 door reacting to cutscene message 0x49/0x86 (pairs with the 0x188 switch in maindoor.c); _chexploder_entrypoint_3/6; marker id 0x15D check in the hit handler; six ActorInfos. func_80800414 was missing from the fact sheet but is present in the source."
 merge_with = []
-rust_notes = "5a-3 U1 breakables (486) ported the breaking part: bt_game::interactables::roof_breakables; the rest of the TU belongs to other modules."
+rust_notes = "5a-3 U1 breakables (486) ported the breaking part: bt_game::interactables::roof_breakables (10 of 21); the other 11 functions are ported in `bt_game_content::interactables::roof_doors` (the double door and its switch, the station switch, the cutscene door and their four getters; the double door's place is `RoofDoorsData`; over `RoofDoorsServices` and `RoofSwitchesServices: SwitchServices`). Compared against the original in the runner (specs `verification/specs/bt_game_content/interactables/roof_doors.toml`, `roof_doors_run.toml`, `roof_doors_switch.toml`, adapter `content_interactables_lobby_door`; the double door's spawn is not reached by the cases, rule 20)."
 asm_only = []
 open_questions = "Split into two leaves because the TU mixes six unrelated actors; they could equally live in one 'gi_outside' module."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -12413,11 +12413,11 @@ summary = "The entrance door of Glitter Gulch Mine's Ordnance Storage, built wit
 confidence = "high"
 evidence = "func_800EA090()==1 (world value from core2/1EC3810), func_800D0A9C(0xF,1) (core2/1EA9160), func_8009E958 (core2/1E78170 player_globals); dialog 0xFA1 -> func_8010108C(self,7); _chdoormake_entrypoint_3/5/8, _chdoor_entrypoint_0/1."
 merge_with = ["overlays/ch/doormake.c", "overlays/ch/door.c"]
-rust_notes = "Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine."
+rust_notes = "Ported in `bt_game_content::interactables::ggm_lobby_door` (5 of 5 functions over `LobbyDoorServices`: the mine's door with `MINE` as `LobbyDoorParams` and the hint record `GgmLobbyDoorData`). Compared against the original in the runner (specs `verification/specs/bt_game_content/interactables/ggm_lobby_door.toml` and `ggm_lobby_door_run.toml`, adapter `content_interactables_lobby_door`)."
 asm_only = []
 open_questions = "Meaning of the func_8009E958()!=1 open condition (player-global value) and the default dialog ids in D_80800238 are not checked. Module name ggm_lobby_door could be renamed to ordnance_storage_door."
 asm_review_note = "The asm of func_808000D0 shows ability checks for Breegull Blaster (0x102) and Beak Bayonet (0x107). Together with jiggy 0xF = GGM_ORDNANCE_STORAGE, this identifies the door. Confidence raised from low."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

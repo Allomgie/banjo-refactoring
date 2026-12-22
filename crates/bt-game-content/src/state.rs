@@ -174,6 +174,18 @@ pub struct Interactables {
     pub link_grills: LinkGrillsData,
     /// The wall crusher's ROM content.
     pub wall_crusher: WallCrusherData,
+    /// The factory's lobby door's ROM content.
+    pub lobby_door: crate::interactables::lobby_door::LobbyDoorData,
+    /// The mine's lobby door's ROM content.
+    pub ggm_lobby_door: crate::interactables::ggm_lobby_door::GgmLobbyDoorData,
+    /// The roof doors' ROM content.
+    pub roof_doors: crate::interactables::roof_doors::RoofDoorsData,
+    /// The main entrance's ROM content.
+    pub main_entrance: crate::interactables::main_entrance::MainEntranceData,
+    /// The washer door's ROM content.
+    pub washer_door: crate::interactables::washer_door::WasherDoorData,
+    /// Weldar's door's and the washing-machine switch's ROM content.
+    pub weldar_door: crate::interactables::weldar_door::WeldarDoorData,
 }
 
 /// The state of `actors::enemies`.
