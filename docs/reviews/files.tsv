@@ -33,145 +33,768 @@ wave	module	file	view	grade	bug	major	minor	nit	commit	sheet
 1	bt_rom::read	crates/bt-rom/src/read.rs	182	1.5	0	0	0	1	7474954	docs/reviews/wave1/bt_rom.read/R1.md
 1	bt_rom::tables	crates/bt-rom/src/tables.rs	158	1.5	0	0	0	2	7474954	docs/reviews/wave1/bt_rom.tables/R1.md
 1	bt_rom::verify	crates/bt-rom/src/verify.rs	440	2.0	0	0	4	3	7474954	docs/reviews/wave1/bt_rom.verify/R1.md
-2	bt_assets	crates/bt-assets/src/lib.rs	24							
-2	bt_assets::anim	crates/bt-assets/src/anim.rs	395							
-2	bt_assets::cache	crates/bt-assets/src/cache.rs	253							
-2	bt_assets::cache	crates/bt-assets/src/cache/aged.rs	548							
-2	bt_assets::cache	crates/bt-assets/src/cache/budget.rs	43							
-2	bt_assets::cache	crates/bt-assets/src/cache/slots.rs	310							
-2	bt_assets::cache	crates/bt-assets/src/cache/stream.rs	171							
-2	bt_assets::level	crates/bt-assets/src/level.rs	5							
-2	bt_assets::level	crates/bt-assets/src/level/stream.rs	433							
-2	bt_assets::model	crates/bt-assets/src/model.rs	376							
-2	bt_assets::model	crates/bt-assets/src/model/skeleton.rs	126							
-2	bt_assets::model	crates/bt-assets/src/model/vertex_groups.rs	117							
-2	bt_assets::model	crates/bt-assets/src/model/vertex_normals.rs	76							
-2	bt_assets::model	crates/bt-assets/src/model/vpl.rs	78							
-2	bt_assets::sound	crates/bt-assets/src/sound.rs	549							
-2	bt_assets::text	crates/bt-assets/src/text.rs	47							
-2	bt_assets::text	crates/bt-assets/src/text/dialog.rs	166							
-2	bt_assets::text	crates/bt-assets/src/text/strings.rs	110							
-2	bt_assets::texture	crates/bt-assets/src/texture.rs	198							
-2	bt_assets::texture	crates/bt-assets/src/texture/block_codec.rs	217							
-2	bt_assets::texture	crates/bt-assets/src/texture/model_textures.rs	147							
-3	bt_audio	crates/bt-audio/src/lib.rs	6							
-3	bt_audio::engine	crates/bt-audio/src/engine.rs	163							
-3	bt_audio::engine	crates/bt-audio/src/engine/cseq.rs	627							
-3	bt_audio::engine	crates/bt-audio/src/engine/evtq.rs	273							
-3	bt_audio::engine	crates/bt-audio/src/engine/seqplayer.rs	1928							
-3	bt_audio::engine	crates/bt-audio/src/engine/sndplayer.rs	989							
-3	bt_audio::music	crates/bt-audio/src/music.rs	189							
-3	bt_audio::music	crates/bt-audio/src/music/ambient.rs	106							
-3	bt_audio::music	crates/bt-audio/src/music/level_theme.rs	307							
-3	bt_audio::music	crates/bt-audio/src/music/slots.rs	537							
-3	bt_audio::music	crates/bt-audio/src/music/theme.rs	349							
-3	bt_audio::music	crates/bt-audio/src/music/tracks.rs	645							
-3	bt_audio::music	crates/bt-audio/src/music/zone.rs	149							
-3	bt_audio::sfx	crates/bt-audio/src/sfx.rs	1992							
-3	bt_audio::sfx	crates/bt-audio/src/sfx/channel_pool.rs	162							
-3	bt_audio::sfx	crates/bt-audio/src/sfx/footsteps.rs	117							
-3	bt_audio::sfx	crates/bt-audio/src/sfx/script.rs	433							
-3	bt_audio::sfx	crates/bt-audio/src/sfx/sound_api.rs	134							
-3	bt_audio::sfx	crates/bt-audio/src/sfx/sound_list.rs	59							
-3	bt_render	crates/bt-render/src/lib.rs	13							
-3	bt_render::animation	crates/bt-render/src/animation.rs	121							
-3	bt_render::animation	crates/bt-render/src/animation/controller.rs	574							
-3	bt_render::animation	crates/bt-render/src/animation/instance.rs	429							
-3	bt_render::animation	crates/bt-render/src/animation/keyframes.rs	308							
-3	bt_render::animation	crates/bt-render/src/animation/pose_cache.rs	235							
-3	bt_render::camera	crates/bt-render/src/camera.rs	64							
-3	bt_render::camera	crates/bt-render/src/camera/aspect.rs	75							
-3	bt_render::camera	crates/bt-render/src/camera/current.rs	471							
-3	bt_render::camera	crates/bt-render/src/camera/lens.rs	391							
-3	bt_render::camera	crates/bt-render/src/camera/look_at.rs	98							
-3	bt_render::camera	crates/bt-render/src/camera/screen_edges.rs	58							
-3	bt_render::camera	crates/bt-render/src/camera/view.rs	590							
-3	bt_render::effects	crates/bt-render/src/effects.rs	39							
-3	bt_render::effects	crates/bt-render/src/effects/bubble.rs	395							
-3	bt_render::effects	crates/bt-render/src/effects/fog.rs	232							
-3	bt_render::effects	crates/bt-render/src/effects/letterbox.rs	231							
-3	bt_render::effects	crates/bt-render/src/effects/mirror.rs	191							
-3	bt_render::effects	crates/bt-render/src/effects/screen_flash.rs	105							
-3	bt_render::effects	crates/bt-render/src/effects/shadow.rs	176							
-3	bt_render::effects	crates/bt-render/src/effects/tint.rs	95							
-3	bt_render::effects	crates/bt-render/src/effects/transition.rs	658							
-3	bt_render::effects	crates/bt-render/src/effects/transition_objects.rs	357							
-3	bt_render::effects	crates/bt-render/src/effects/underwater.rs	149							
-3	bt_render::gfx	crates/bt-render/src/gfx.rs	59							
-3	bt_render::gfx	crates/bt-render/src/gfx/address.rs	159							
-3	bt_render::gfx	crates/bt-render/src/gfx/arena.rs	281							
-3	bt_render::gfx	crates/bt-render/src/gfx/combine.rs	117							
-3	bt_render::gfx	crates/bt-render/src/gfx/display_list.rs	322							
-3	bt_render::gfx	crates/bt-render/src/gfx/fill.rs	80							
-3	bt_render::gfx	crates/bt-render/src/gfx/frame.rs	338							
-3	bt_render::gfx	crates/bt-render/src/gfx/frame_copy.rs	122							
-3	bt_render::gfx	crates/bt-render/src/gfx/gbi.rs	843							
-3	bt_render::gfx	crates/bt-render/src/gfx/matrix.rs	77							
-3	bt_render::gfx	crates/bt-render/src/gfx/modes.rs	350							
-3	bt_render::gfx	crates/bt-render/src/gfx/offscreen.rs	120							
-3	bt_render::gfx	crates/bt-render/src/gfx/render_state.rs	306							
-3	bt_render::gfx	crates/bt-render/src/gfx/render_target.rs	116							
-3	bt_render::gfx	crates/bt-render/src/gfx/screen.rs	45							
-3	bt_render::gfx	crates/bt-render/src/gfx/split_screen.rs	520							
-3	bt_render::gfx	crates/bt-render/src/gfx/viewport.rs	294							
-3	bt_render::lighting	crates/bt-render/src/lighting.rs	33							
-3	bt_render::lighting	crates/bt-render/src/lighting/animator.rs	406							
-3	bt_render::lighting	crates/bt-render/src/lighting/directional.rs	306							
-3	bt_render::lighting	crates/bt-render/src/lighting/environment_map.rs	112							
-3	bt_render::lighting	crates/bt-render/src/lighting/falloff.rs	105							
-3	bt_render::lighting	crates/bt-render/src/lighting/glow.rs	244							
-3	bt_render::lighting	crates/bt-render/src/lighting/light_list.rs	440							
-3	bt_render::lighting	crates/bt-render/src/lighting/light_section.rs	139							
-3	bt_render::lighting	crates/bt-render/src/lighting/light_set.rs	289							
-3	bt_render::lighting	crates/bt-render/src/lighting/map_lights.rs	247							
-3	bt_render::lighting	crates/bt-render/src/lighting/map_point_lights.rs	436							
-3	bt_render::lighting	crates/bt-render/src/lighting/model_target.rs	56							
-3	bt_render::lighting	crates/bt-render/src/lighting/player.rs	482							
-3	bt_render::lighting	crates/bt-render/src/lighting/point_lights.rs	299							
-3	bt_render::lighting	crates/bt-render/src/lighting/vertex_prelight.rs	154							
-3	bt_render::model	crates/bt-render/src/model.rs	167							
-3	bt_render::model	crates/bt-render/src/model/actor_lighting.rs	219							
-3	bt_render::model	crates/bt-render/src/model/anim_textures.rs	184							
-3	bt_render::model	crates/bt-render/src/model/bone_evaluation.rs	310							
-3	bt_render::model	crates/bt-render/src/model/bone_matrices.rs	393							
-3	bt_render::model	crates/bt-render/src/model/bone_overrides.rs	270							
-3	bt_render::model	crates/bt-render/src/model/bone_pose.rs	198							
-3	bt_render::model	crates/bt-render/src/model/draw.rs	845							
-3	bt_render::model	crates/bt-render/src/model/geometry.rs	1055							
-3	bt_render::model	crates/bt-render/src/model/matrix_pool_writer.rs	78							
-3	bt_render::model	crates/bt-render/src/model/mesh_groups.rs	377							
-3	bt_render::model	crates/bt-render/src/model/mesh_kernels.rs	222							
-3	bt_render::model	crates/bt-render/src/model/morph.rs	346							
-3	bt_render::model	crates/bt-render/src/model/palette.rs	53							
-3	bt_render::model	crates/bt-render/src/model/point_transforms.rs	154							
-3	bt_render::model	crates/bt-render/src/model/points.rs	100							
-3	bt_render::model	crates/bt-render/src/model/reflection.rs	48							
-3	bt_render::model	crates/bt-render/src/model/section_bytes.rs	39							
-3	bt_render::model	crates/bt-render/src/model/settings.rs	651							
-3	bt_render::model	crates/bt-render/src/model/skinning.rs	287							
-3	bt_render::model	crates/bt-render/src/model/uv_projection.rs	135							
-3	bt_render::model	crates/bt-render/src/model/vertex_instances.rs	447							
-3	bt_render::model	crates/bt-render/src/model/vertex_tints.rs	120							
-3	bt_render::model	crates/bt-render/src/model/zones.rs	234							
-3	bt_render::model	crates/bt-render/src/model/vertex_instances/packed_vertices.rs	141							
-3	bt_render::occlusion	crates/bt-render/src/occlusion.rs	427							
-3	bt_render::particles	crates/bt-render/src/particles.rs	30							
-3	bt_render::particles	crates/bt-render/src/particles/draw.rs	255							
-3	bt_render::particles	crates/bt-render/src/particles/emitter.rs	792							
-3	bt_render::particles	crates/bt-render/src/particles/falling_weather.rs	478							
-3	bt_render::particles	crates/bt-render/src/particles/flame.rs	328							
-3	bt_render::particles	crates/bt-render/src/particles/manager.rs	542							
-3	bt_render::particles	crates/bt-render/src/particles/script.rs	624							
-3	bt_render::particles	crates/bt-render/src/particles/shared_emitters.rs	297							
-3	bt_render::particles	crates/bt-render/src/particles/weather.rs	270							
-3	bt_render::particles	crates/bt-render/src/particles/weather/leaves.rs	291							
-3	bt_render::particles	crates/bt-render/src/particles/weather/rain.rs	412							
-3	bt_render::sprite	crates/bt-render/src/sprite.rs	111							
-3	bt_render::sprite	crates/bt-render/src/sprite/bitmap_font.rs	622							
-3	bt_render::sprite	crates/bt-render/src/sprite/font.rs	241							
-3	bt_render::sprite	crates/bt-render/src/sprite/frame_animator.rs	215							
-3	bt_render::sprite	crates/bt-render/src/sprite/frame_texture.rs	332							
-3	bt_render::sprite	crates/bt-render/src/sprite/kerned_text.rs	229							
-3	bt_render::sprite	crates/bt-render/src/sprite/print_queue.rs	793							
-3	bt_render::sprite	crates/bt-render/src/sprite/renderer.rs	1080							
-3	bt_render::sprite	crates/bt-render/src/sprite/text_codes.rs	165							
+2	bt_assets	crates/bt-assets/src/lib.rs	24	1.0	0	0	0	0	785dd32	docs/reviews/wave2/bt_assets/R1.md
+2	bt_assets::anim	crates/bt-assets/src/anim.rs	395	2.0	0	0	2	1	785dd32	docs/reviews/wave2/bt_assets.anim/R1.md
+2	bt_assets::cache	crates/bt-assets/src/cache.rs	253	1.5	0	0	0	1	785dd32	docs/reviews/wave2/bt_assets.cache/R1.md
+2	bt_assets::cache	crates/bt-assets/src/cache/aged.rs	548	3.0	0	1	4	2	785dd32	docs/reviews/wave2/bt_assets.cache/R1.md
+2	bt_assets::cache	crates/bt-assets/src/cache/budget.rs	43	1.5	0	0	0	1	785dd32	docs/reviews/wave2/bt_assets.cache/R1.md
+2	bt_assets::cache	crates/bt-assets/src/cache/slots.rs	310	2.0	0	0	2	3	785dd32	docs/reviews/wave2/bt_assets.cache/R1.md
+2	bt_assets::cache	crates/bt-assets/src/cache/stream.rs	171	1.0	0	0	0	0	785dd32	docs/reviews/wave2/bt_assets.cache/R1.md
+2	bt_assets::level	crates/bt-assets/src/level.rs	5	1.0	0	0	0	0	785dd32	docs/reviews/wave2/bt_assets.level/R1.md
+2	bt_assets::level	crates/bt-assets/src/level/stream.rs	433	1.5	0	0	1	0	785dd32	docs/reviews/wave2/bt_assets.level/R1.md
+2	bt_assets::model	crates/bt-assets/src/model.rs	376	2.5	0	1	3	2	785dd32	docs/reviews/wave2/bt_assets.model/R1.md
+2	bt_assets::model	crates/bt-assets/src/model/skeleton.rs	126	1.5	0	0	0	1	785dd32	docs/reviews/wave2/bt_assets.model/R1.md
+2	bt_assets::model	crates/bt-assets/src/model/vertex_groups.rs	117	1.0	0	0	0	0	785dd32	docs/reviews/wave2/bt_assets.model/R1.md
+2	bt_assets::model	crates/bt-assets/src/model/vertex_normals.rs	76	1.5	0	0	0	2	785dd32	docs/reviews/wave2/bt_assets.model/R1.md
+2	bt_assets::model	crates/bt-assets/src/model/vpl.rs	78	2.0	0	0	1	0	785dd32	docs/reviews/wave2/bt_assets.model/R1.md
+2	bt_assets::sound	crates/bt-assets/src/sound.rs	549	2.0	0	0	2	1	785dd32	docs/reviews/wave2/bt_assets.sound/R1.md
+2	bt_assets::text	crates/bt-assets/src/text.rs	47	1.0	0	0	0	0	785dd32	docs/reviews/wave2/bt_assets.text/R1.md
+2	bt_assets::text	crates/bt-assets/src/text/dialog.rs	166	1.5	0	0	1	2	785dd32	docs/reviews/wave2/bt_assets.text/R1.md
+2	bt_assets::text	crates/bt-assets/src/text/strings.rs	110	1.5	0	0	0	0	785dd32	docs/reviews/wave2/bt_assets.text/R1.md
+2	bt_assets::texture	crates/bt-assets/src/texture.rs	198	2.0	0	0	2	2	785dd32	docs/reviews/wave2/bt_assets.texture/R1.md
+2	bt_assets::texture	crates/bt-assets/src/texture/block_codec.rs	217	1.5	0	0	1	1	785dd32	docs/reviews/wave2/bt_assets.texture/R1.md
+2	bt_assets::texture	crates/bt-assets/src/texture/model_textures.rs	147	1.5	0	0	1	0	785dd32	docs/reviews/wave2/bt_assets.texture/R1.md
+3	bt_audio	crates/bt-audio/src/lib.rs	6	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_audio/R1.md
+3	bt_audio::engine	crates/bt-audio/src/engine.rs	163	1.5	0	0	0	2	785dd32	docs/reviews/wave3/bt_audio.engine/R1.md
+3	bt_audio::engine	crates/bt-audio/src/engine/cseq.rs	627	1.5	0	0	0	1	785dd32	docs/reviews/wave3/bt_audio.engine/R1.md
+3	bt_audio::engine	crates/bt-audio/src/engine/evtq.rs	273	1.5	0	0	0	1	785dd32	docs/reviews/wave3/bt_audio.engine/R1.md
+3	bt_audio::engine	crates/bt-audio/src/engine/seqplayer.rs	1928	2.0	0	0	6	3	785dd32	docs/reviews/wave3/bt_audio.engine/R1.md
+3	bt_audio::engine	crates/bt-audio/src/engine/sndplayer.rs	989	2.0	0	0	6	2	785dd32	docs/reviews/wave3/bt_audio.engine/R1.md
+3	bt_audio::music	crates/bt-audio/src/music.rs	189	1.5	0	0	0	0	785dd32	docs/reviews/wave3/bt_audio.music/R1.md
+3	bt_audio::music	crates/bt-audio/src/music/ambient.rs	106	1.5	0	0	0	1	785dd32	docs/reviews/wave3/bt_audio.music/R1.md
+3	bt_audio::music	crates/bt-audio/src/music/level_theme.rs	307	1.5	0	0	1	2	785dd32	docs/reviews/wave3/bt_audio.music/R1.md
+3	bt_audio::music	crates/bt-audio/src/music/slots.rs	537	2.0	0	0	2	1	785dd32	docs/reviews/wave3/bt_audio.music/R1.md
+3	bt_audio::music	crates/bt-audio/src/music/theme.rs	349	2.0	0	0	4	3	785dd32	docs/reviews/wave3/bt_audio.music/R1.md
+3	bt_audio::music	crates/bt-audio/src/music/tracks.rs	645	2.5	0	1	4	2	785dd32	docs/reviews/wave3/bt_audio.music/R1.md
+3	bt_audio::music	crates/bt-audio/src/music/zone.rs	149	2.0	0	0	2	0	785dd32	docs/reviews/wave3/bt_audio.music/R1.md
+3	bt_audio::sfx	crates/bt-audio/src/sfx.rs	1992	2.5	0	1	5	3	785dd32	docs/reviews/wave3/bt_audio.sfx/R1.md
+3	bt_audio::sfx	crates/bt-audio/src/sfx/channel_pool.rs	162	1.5	0	0	0	3	785dd32	docs/reviews/wave3/bt_audio.sfx/R1.md
+3	bt_audio::sfx	crates/bt-audio/src/sfx/footsteps.rs	117	1.5	0	0	1	0	785dd32	docs/reviews/wave3/bt_audio.sfx/R1.md
+3	bt_audio::sfx	crates/bt-audio/src/sfx/script.rs	433	2.0	0	0	2	2	785dd32	docs/reviews/wave3/bt_audio.sfx/R1.md
+3	bt_audio::sfx	crates/bt-audio/src/sfx/sound_api.rs	134	1.5	0	0	0	1	785dd32	docs/reviews/wave3/bt_audio.sfx/R1.md
+3	bt_audio::sfx	crates/bt-audio/src/sfx/sound_list.rs	59	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_audio.sfx/R1.md
+3	bt_render	crates/bt-render/src/lib.rs	13	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render/R1.md
+3	bt_render::animation	crates/bt-render/src/animation.rs	121	1.5	0	0	0	1	785dd32	docs/reviews/wave3/bt_render.animation/R1.md
+3	bt_render::animation	crates/bt-render/src/animation/controller.rs	574	2.0	0	0	2	0	785dd32	docs/reviews/wave3/bt_render.animation/R1.md
+3	bt_render::animation	crates/bt-render/src/animation/instance.rs	429	2.0	0	0	2	2	785dd32	docs/reviews/wave3/bt_render.animation/R1.md
+3	bt_render::animation	crates/bt-render/src/animation/keyframes.rs	308	1.5	0	0	1	1	785dd32	docs/reviews/wave3/bt_render.animation/R1.md
+3	bt_render::animation	crates/bt-render/src/animation/pose_cache.rs	235	1.5	0	0	1	1	785dd32	docs/reviews/wave3/bt_render.animation/R1.md
+3	bt_render::camera	crates/bt-render/src/camera.rs	64	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.camera/R1.md
+3	bt_render::camera	crates/bt-render/src/camera/aspect.rs	75	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.camera/R1.md
+3	bt_render::camera	crates/bt-render/src/camera/current.rs	471	1.5	0	0	1	0	785dd32	docs/reviews/wave3/bt_render.camera/R1.md
+3	bt_render::camera	crates/bt-render/src/camera/lens.rs	391	2.0	0	0	3	2	785dd32	docs/reviews/wave3/bt_render.camera/R1.md
+3	bt_render::camera	crates/bt-render/src/camera/look_at.rs	98	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.camera/R1.md
+3	bt_render::camera	crates/bt-render/src/camera/screen_edges.rs	58	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.camera/R1.md
+3	bt_render::camera	crates/bt-render/src/camera/view.rs	590	1.5	0	0	0	3	785dd32	docs/reviews/wave3/bt_render.camera/R1.md
+3	bt_render::effects	crates/bt-render/src/effects.rs	39	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.effects/R1.md
+3	bt_render::effects	crates/bt-render/src/effects/bubble.rs	395	1.5	0	0	0	2	785dd32	docs/reviews/wave3/bt_render.effects/R1.md
+3	bt_render::effects	crates/bt-render/src/effects/fog.rs	232	2.0	0	0	2	0	785dd32	docs/reviews/wave3/bt_render.effects/R1.md
+3	bt_render::effects	crates/bt-render/src/effects/letterbox.rs	231	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.effects/R1.md
+3	bt_render::effects	crates/bt-render/src/effects/mirror.rs	191	1.5	0	0	0	1	785dd32	docs/reviews/wave3/bt_render.effects/R1.md
+3	bt_render::effects	crates/bt-render/src/effects/screen_flash.rs	105	1.5	0	0	0	1	785dd32	docs/reviews/wave3/bt_render.effects/R1.md
+3	bt_render::effects	crates/bt-render/src/effects/shadow.rs	176	1.5	0	0	1	0	785dd32	docs/reviews/wave3/bt_render.effects/R1.md
+3	bt_render::effects	crates/bt-render/src/effects/tint.rs	95	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.effects/R1.md
+3	bt_render::effects	crates/bt-render/src/effects/transition.rs	658	2.0	0	0	3	3	785dd32	docs/reviews/wave3/bt_render.effects/R1.md
+3	bt_render::effects	crates/bt-render/src/effects/transition_objects.rs	357	1.5	0	0	0	1	785dd32	docs/reviews/wave3/bt_render.effects/R1.md
+3	bt_render::effects	crates/bt-render/src/effects/underwater.rs	149	1.5	0	0	0	1	785dd32	docs/reviews/wave3/bt_render.effects/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx.rs	59	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx/address.rs	159	2.0	0	0	2	1	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx/arena.rs	281	1.5	0	0	0	2	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx/combine.rs	117	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx/display_list.rs	322	1.5	0	0	1	1	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx/fill.rs	80	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx/frame.rs	338	1.5	0	0	0	1	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx/frame_copy.rs	122	1.5	0	0	0	2	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx/gbi.rs	843	1.5	0	0	0	2	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx/matrix.rs	77	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx/modes.rs	350	1.5	0	0	2	1	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx/offscreen.rs	120	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx/render_state.rs	306	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx/render_target.rs	116	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx/screen.rs	45	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx/split_screen.rs	520	2.0	0	0	2	1	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::gfx	crates/bt-render/src/gfx/viewport.rs	294	2.0	0	0	1	0	785dd32	docs/reviews/wave3/bt_render.gfx/R1.md
+3	bt_render::lighting	crates/bt-render/src/lighting.rs	33	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.lighting/R1.md
+3	bt_render::lighting	crates/bt-render/src/lighting/animator.rs	406	2.0	0	0	3	2	785dd32	docs/reviews/wave3/bt_render.lighting/R1.md
+3	bt_render::lighting	crates/bt-render/src/lighting/directional.rs	306	2.0	0	0	1	1	785dd32	docs/reviews/wave3/bt_render.lighting/R1.md
+3	bt_render::lighting	crates/bt-render/src/lighting/environment_map.rs	112	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.lighting/R1.md
+3	bt_render::lighting	crates/bt-render/src/lighting/falloff.rs	105	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.lighting/R1.md
+3	bt_render::lighting	crates/bt-render/src/lighting/glow.rs	244	2.0	0	0	1	0	785dd32	docs/reviews/wave3/bt_render.lighting/R1.md
+3	bt_render::lighting	crates/bt-render/src/lighting/light_list.rs	440	2.5	0	1	2	2	785dd32	docs/reviews/wave3/bt_render.lighting/R1.md
+3	bt_render::lighting	crates/bt-render/src/lighting/light_section.rs	139	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.lighting/R1.md
+3	bt_render::lighting	crates/bt-render/src/lighting/light_set.rs	289	2.0	0	0	3	1	785dd32	docs/reviews/wave3/bt_render.lighting/R1.md
+3	bt_render::lighting	crates/bt-render/src/lighting/map_lights.rs	247	1.5	0	0	0	2	785dd32	docs/reviews/wave3/bt_render.lighting/R1.md
+3	bt_render::lighting	crates/bt-render/src/lighting/map_point_lights.rs	436	1.5	0	0	1	1	785dd32	docs/reviews/wave3/bt_render.lighting/R1.md
+3	bt_render::lighting	crates/bt-render/src/lighting/model_target.rs	56	1.5	0	0	0	1	785dd32	docs/reviews/wave3/bt_render.lighting/R1.md
+3	bt_render::lighting	crates/bt-render/src/lighting/player.rs	482	1.5	0	0	1	0	785dd32	docs/reviews/wave3/bt_render.lighting/R1.md
+3	bt_render::lighting	crates/bt-render/src/lighting/point_lights.rs	299	2.0	0	0	1	0	785dd32	docs/reviews/wave3/bt_render.lighting/R1.md
+3	bt_render::lighting	crates/bt-render/src/lighting/vertex_prelight.rs	154	1.5	0	0	0	1	785dd32	docs/reviews/wave3/bt_render.lighting/R1.md
+3	bt_render::model	crates/bt-render/src/model.rs	167	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/actor_lighting.rs	219	1.5	0	0	1	1	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/anim_textures.rs	184	1.5	0	0	1	0	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/bone_evaluation.rs	310	1.5	0	0	0	1	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/bone_matrices.rs	393	2.0	0	0	2	0	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/bone_overrides.rs	270	2.0	0	0	3	1	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/bone_pose.rs	198	1.5	0	0	0	2	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/draw.rs	845	2.0	0	0	4	2	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/geometry.rs	1055	2.5	0	1	1	2	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/matrix_pool_writer.rs	78	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/mesh_groups.rs	377	2.0	0	0	2	2	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/mesh_kernels.rs	222	1.5	0	0	0	1	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/morph.rs	346	2.0	0	0	2	0	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/palette.rs	53	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/point_transforms.rs	154	1.5	0	0	0	1	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/points.rs	100	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/reflection.rs	48	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/section_bytes.rs	39	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/settings.rs	651	2.5	0	1	1	3	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/skinning.rs	287	2.0	0	0	1	1	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/uv_projection.rs	135	1.5	0	0	0	2	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/vertex_instances.rs	447	1.5	0	0	0	1	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/vertex_tints.rs	120	1.5	0	0	1	1	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/zones.rs	234	1.5	0	0	1	1	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::model	crates/bt-render/src/model/vertex_instances/packed_vertices.rs	141	1.5	0	0	1	1	785dd32	docs/reviews/wave3/bt_render.model/R1.md
+3	bt_render::occlusion	crates/bt-render/src/occlusion.rs	427	1.5	0	0	1	1	785dd32	docs/reviews/wave3/bt_render.occlusion/R1.md
+3	bt_render::particles	crates/bt-render/src/particles.rs	30	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.particles/R1.md
+3	bt_render::particles	crates/bt-render/src/particles/draw.rs	255	1.5	0	0	1	3	785dd32	docs/reviews/wave3/bt_render.particles/R1.md
+3	bt_render::particles	crates/bt-render/src/particles/emitter.rs	792	2.0	0	0	4	2	785dd32	docs/reviews/wave3/bt_render.particles/R1.md
+3	bt_render::particles	crates/bt-render/src/particles/falling_weather.rs	478	2.0	0	0	1	2	785dd32	docs/reviews/wave3/bt_render.particles/R1.md
+3	bt_render::particles	crates/bt-render/src/particles/flame.rs	328	1.5	0	0	1	0	785dd32	docs/reviews/wave3/bt_render.particles/R1.md
+3	bt_render::particles	crates/bt-render/src/particles/manager.rs	542	2.0	0	0	1	1	785dd32	docs/reviews/wave3/bt_render.particles/R1.md
+3	bt_render::particles	crates/bt-render/src/particles/script.rs	624	2.0	0	0	1	3	785dd32	docs/reviews/wave3/bt_render.particles/R1.md
+3	bt_render::particles	crates/bt-render/src/particles/shared_emitters.rs	297	1.5	0	0	1	1	785dd32	docs/reviews/wave3/bt_render.particles/R1.md
+3	bt_render::particles	crates/bt-render/src/particles/weather.rs	270	1.5	0	0	1	0	785dd32	docs/reviews/wave3/bt_render.particles/R1.md
+3	bt_render::particles	crates/bt-render/src/particles/weather/leaves.rs	291	2.0	0	0	0	3	785dd32	docs/reviews/wave3/bt_render.particles/R1.md
+3	bt_render::particles	crates/bt-render/src/particles/weather/rain.rs	412	2.0	0	0	1	2	785dd32	docs/reviews/wave3/bt_render.particles/R1.md
+3	bt_render::sprite	crates/bt-render/src/sprite.rs	111	2.0	0	0	1	1	785dd32	docs/reviews/wave3/bt_render.sprite/R1.md
+3	bt_render::sprite	crates/bt-render/src/sprite/bitmap_font.rs	622	2.5	0	1	0	2	785dd32	docs/reviews/wave3/bt_render.sprite/R1.md
+3	bt_render::sprite	crates/bt-render/src/sprite/font.rs	241	2.0	0	0	2	1	785dd32	docs/reviews/wave3/bt_render.sprite/R1.md
+3	bt_render::sprite	crates/bt-render/src/sprite/frame_animator.rs	215	1.5	0	0	1	1	785dd32	docs/reviews/wave3/bt_render.sprite/R1.md
+3	bt_render::sprite	crates/bt-render/src/sprite/frame_texture.rs	332	2.0	0	0	2	3	785dd32	docs/reviews/wave3/bt_render.sprite/R1.md
+3	bt_render::sprite	crates/bt-render/src/sprite/kerned_text.rs	229	2.0	0	0	2	1	785dd32	docs/reviews/wave3/bt_render.sprite/R1.md
+3	bt_render::sprite	crates/bt-render/src/sprite/print_queue.rs	793	2.0	0	0	4	1	785dd32	docs/reviews/wave3/bt_render.sprite/R1.md
+3	bt_render::sprite	crates/bt-render/src/sprite/renderer.rs	1080	1.5	0	0	1	3	785dd32	docs/reviews/wave3/bt_render.sprite/R1.md
+3	bt_render::sprite	crates/bt-render/src/sprite/text_codes.rs	165	1.0	0	0	0	0	785dd32	docs/reviews/wave3/bt_render.sprite/R1.md
+4a	bt_game_core	crates/bt-game-core/src/lib.rs	9	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4a/bt_game_core/R1.md
+4a	bt_game_core::actors::framework	crates/bt-game-core/src/actors/framework.rs	99	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework/R1.md
+4a	bt_game_core::actors::framework::animation	crates/bt-game-core/src/actors/framework/animation.rs	53	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.animation/R1.md
+4a	bt_game_core::actors::framework::animation	crates/bt-game-core/src/actors/framework/animation/playback.rs	420	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.animation/R1.md
+4a	bt_game_core::actors::framework::animation	crates/bt-game-core/src/actors/framework/animation/pool.rs	175	2.0	0	0	1	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.animation/R1.md
+4a	bt_game_core::actors::framework::animation	crates/bt-game-core/src/actors/framework/animation/posing.rs	76	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.animation/R1.md
+4a	bt_game_core::actors::framework::animation	crates/bt-game-core/src/actors/framework/animation/shared.rs	275	2.0	0	0	1	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.animation/R1.md
+4a	bt_game_core::actors::framework::array	crates/bt-game-core/src/actors/framework/array.rs	288	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.array/R1.md
+4a	bt_game_core::actors::framework::auto_spawn	crates/bt-game-core/src/actors/framework/auto_spawn.rs	227	1.5	0	0	0	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.auto_spawn/R1.md
+4a	bt_game_core::actors::framework::body	crates/bt-game-core/src/actors/framework/body.rs	111	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.body/R1.md
+4a	bt_game_core::actors::framework::components	crates/bt-game-core/src/actors/framework/components.rs	43	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.components/R1.md
+4a	bt_game_core::actors::framework::deferred	crates/bt-game-core/src/actors/framework/deferred.rs	171	2.0	0	0	2	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.deferred/R1.md
+4a	bt_game_core::actors::framework::draw	crates/bt-game-core/src/actors/framework/draw.rs	135	1.5	0	0	1	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.draw/R1.md
+4a	bt_game_core::actors::framework::expression	crates/bt-game-core/src/actors/framework/expression.rs	616	2.0	0	0	5	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.expression/R1.md
+4a	bt_game_core::actors::framework::expression	crates/bt-game-core/src/actors/framework/expression/joint.rs	299	2.0	0	0	2	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.expression/R1.md
+4a	bt_game_core::actors::framework::expression	crates/bt-game-core/src/actors/framework/expression/morph.rs	268	3.0	1	0	0	3	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.expression/R1.md
+4a	bt_game_core::actors::framework::eye_blink	crates/bt-game-core/src/actors/framework/eye_blink.rs	149	2.0	0	0	2	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.eye_blink/R1.md
+4a	bt_game_core::actors::framework::flags	crates/bt-game-core/src/actors/framework/flags.rs	533	2.0	0	0	1	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.flags/R1.md
+4a	bt_game_core::actors::framework::floor	crates/bt-game-core/src/actors/framework/floor.rs	557	2.0	0	0	3	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.floor/R1.md
+4a	bt_game_core::actors::framework::handlers	crates/bt-game-core/src/actors/framework/handlers.rs	217	1.5	0	0	1	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.handlers/R1.md
+4a	bt_game_core::actors::framework::kind	crates/bt-game-core/src/actors/framework/kind.rs	254	2.5	0	1	2	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kind/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit.rs	31	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/audio.rs	272	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/bounce.rs	108	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/chase.rs	98	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/custom_hits.rs	256	2.0	0	0	1	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/draw_2_5d.rs	150	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/fade.rs	252	1.5	0	0	0	3	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/find.rs	335	1.5	0	0	1	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/item_exchange.rs	223	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/joy.rs	202	2.0	0	0	2	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/link.rs	98	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/marker.rs	72	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/multi.rs	141	1.5	0	0	0	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/palette.rs	201	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/probe.rs	44	1.5	0	0	1	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/route.rs	856	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/section.rs	156	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/skeleton.rs	128	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/store.rs	124	1.5	0	0	1	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/stun_fx.rs	182	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/talk.rs	846	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/util.rs	292	2.0	0	0	2	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/volume.rs	342	2.0	0	0	2	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::kit	crates/bt-game-core/src/actors/framework/kit/zone.rs	54	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.kit/R1.md
+4a	bt_game_core::actors::framework::local	crates/bt-game-core/src/actors/framework/local.rs	227	1.5	0	0	0	3	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.local/R1.md
+4a	bt_game_core::actors::framework::manager	crates/bt-game-core/src/actors/framework/manager.rs	523	1.5	0	0	1	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.manager/R1.md
+4a	bt_game_core::actors::framework::markers	crates/bt-game-core/src/actors/framework/markers.rs	734	2.5	0	2	2	3	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.markers/R1.md
+4a	bt_game_core::actors::framework::messages	crates/bt-game-core/src/actors/framework/messages.rs	220	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.messages/R1.md
+4a	bt_game_core::actors::framework::metrics	crates/bt-game-core/src/actors/framework/metrics.rs	192	1.5	0	0	1	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.metrics/R1.md
+4a	bt_game_core::actors::framework::model	crates/bt-game-core/src/actors/framework/model.rs	191	2.0	0	0	2	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.model/R1.md
+4a	bt_game_core::actors::framework::model_draw	crates/bt-game-core/src/actors/framework/model_draw.rs	345	2.0	0	0	3	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.model_draw/R1.md
+4a	bt_game_core::actors::framework::player_sense	crates/bt-game-core/src/actors/framework/player_sense.rs	605	2.0	0	0	4	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.player_sense/R1.md
+4a	bt_game_core::actors::framework::population	crates/bt-game-core/src/actors/framework/population.rs	196	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.population/R1.md
+4a	bt_game_core::actors::framework::prop_lighter	crates/bt-game-core/src/actors/framework/prop_lighter.rs	101	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.prop_lighter/R1.md
+4a	bt_game_core::actors::framework::props	crates/bt-game-core/src/actors/framework/props.rs	101	1.5	0	0	1	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.props/R1.md
+4a	bt_game_core::actors::framework::props	crates/bt-game-core/src/actors/framework/props/cube_prop.rs	153	2.0	0	0	2	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.props/R1.md
+4a	bt_game_core::actors::framework::props	crates/bt-game-core/src/actors/framework/props/loader.rs	167	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.props/R1.md
+4a	bt_game_core::actors::framework::props	crates/bt-game-core/src/actors/framework/props/node.rs	222	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.props/R1.md
+4a	bt_game_core::actors::framework::props	crates/bt-game-core/src/actors/framework/props/storage.rs	393	2.0	0	0	2	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.props/R1.md
+4a	bt_game_core::actors::framework::props	crates/bt-game-core/src/actors/framework/props/tables.rs	34	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.props/R1.md
+4a	bt_game_core::actors::framework::registry	crates/bt-game-core/src/actors/framework/registry.rs	95	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.registry/R1.md
+4a	bt_game_core::actors::framework::resources	crates/bt-game-core/src/actors/framework/resources.rs	214	1.5	0	0	1	3	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.resources/R1.md
+4a	bt_game_core::actors::framework::respawn	crates/bt-game-core/src/actors/framework/respawn.rs	731	2.5	0	1	1	3	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.respawn/R1.md
+4a	bt_game_core::actors::framework::rotation	crates/bt-game-core/src/actors/framework/rotation.rs	290	1.5	0	0	0	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.rotation/R1.md
+4a	bt_game_core::actors::framework::shadow	crates/bt-game-core/src/actors/framework/shadow.rs	459	2.0	0	0	3	3	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.shadow/R1.md
+4a	bt_game_core::actors::framework::snapshot	crates/bt-game-core/src/actors/framework/snapshot.rs	425	2.0	0	0	4	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.snapshot/R1.md
+4a	bt_game_core::actors::framework::spawn	crates/bt-game-core/src/actors/framework/spawn.rs	718	2.5	0	1	2	3	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.spawn/R1.md
+4a	bt_game_core::actors::framework::state	crates/bt-game-core/src/actors/framework/state.rs	92	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.state/R1.md
+4a	bt_game_core::actors::framework::vertices	crates/bt-game-core/src/actors/framework/vertices.rs	133	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.vertices/R1.md
+4a	bt_game_core::actors::framework::world	crates/bt-game-core/src/actors/framework/world.rs	632	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4a/bt_game_core.actors.framework.world/R1.md
+4a	bt_game_core::session	crates/bt-game-core/src/session.rs	63	2.0	0	0	2	1	0ec69ec	docs/reviews/wave4a/bt_game_core.session/R1.md
+4b	bt_game_core::subsystems	crates/bt-game-core/src/subsystems.rs	17	1.0	0	0	0	1	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems/R1.md
+4b	bt_game_core::subsystems::camera	crates/bt-game-core/src/subsystems/camera.rs	358	2.0	0	0	3	1	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.camera/R1.md
+4b	bt_game_core::subsystems::camera::clip_planes	crates/bt-game-core/src/subsystems/camera/clip_planes.rs	469	2.0	0	0	5	3	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.camera.clip_planes/R1.md
+4b	bt_game_core::subsystems::camera::collision	crates/bt-game-core/src/subsystems/camera/collision.rs	632	3.0	0	1	4	2	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.camera.collision/R1.md
+4b	bt_game_core::subsystems::camera::components	crates/bt-game-core/src/subsystems/camera/components.rs	1008	2.0	0	0	4	3	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.camera.components/R1.md
+4b	bt_game_core::subsystems::camera::controller	crates/bt-game-core/src/subsystems/camera/controller.rs	505	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.camera.controller/R1.md
+4b	bt_game_core::subsystems::camera::dynamic	crates/bt-game-core/src/subsystems/camera/dynamic.rs	1439	2.5	0	1	8	3	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.camera.dynamic/R1.md
+4b	bt_game_core::subsystems::camera::facades	crates/bt-game-core/src/subsystems/camera/facades.rs	198	1.5	0	0	0	2	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.camera.facades/R1.md
+4b	bt_game_core::subsystems::camera::map_settings	crates/bt-game-core/src/subsystems/camera/map_settings.rs	105	2.0	0	0	2	1	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.camera.map_settings/R1.md
+4b	bt_game_core::subsystems::camera::nodes	crates/bt-game-core/src/subsystems/camera/nodes.rs	232	2.0	0	0	4	1	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.camera.nodes/R1.md
+4b	bt_game_core::subsystems::camera::player_control	crates/bt-game-core/src/subsystems/camera/player_control.rs	1213	3.0	0	1	5	3	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.camera.player_control/R1.md
+4b	bt_game_core::subsystems::camera::region_tracker	crates/bt-game-core/src/subsystems/camera/region_tracker.rs	149	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.camera.region_tracker/R1.md
+4b	bt_game_core::subsystems::camera::shakes	crates/bt-game-core/src/subsystems/camera/shakes.rs	395	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.camera.shakes/R1.md
+4b	bt_game_core::subsystems::camera::underwater	crates/bt-game-core/src/subsystems/camera/underwater.rs	137	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.camera.underwater/R1.md
+4b	bt_game_core::subsystems::camera::views	crates/bt-game-core/src/subsystems/camera/views.rs	463	2.0	0	0	3	2	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.camera.views/R1.md
+4b	bt_game_core::subsystems::cheats	crates/bt-game-core/src/subsystems/cheats.rs	258	2.0	0	0	3	2	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.cheats/R1.md
+4b	bt_game_core::subsystems::collision	crates/bt-game-core/src/subsystems/collision.rs	382	1.5	0	0	1	2	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.collision/R1.md
+4b	bt_game_core::subsystems::collision	crates/bt-game-core/src/subsystems/collision/area.rs	386	2.0	0	0	2	0	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.collision/R1.md
+4b	bt_game_core::subsystems::collision	crates/bt-game-core/src/subsystems/collision/cube_props.rs	898	2.5	0	1	1	1	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.collision/R1.md
+4b	bt_game_core::subsystems::collision	crates/bt-game-core/src/subsystems/collision/hit_volumes.rs	487	2.0	0	0	1	1	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.collision/R1.md
+4b	bt_game_core::subsystems::collision	crates/bt-game-core/src/subsystems/collision/mover.rs	564	1.5	0	0	1	2	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.collision/R1.md
+4b	bt_game_core::subsystems::collision	crates/bt-game-core/src/subsystems/collision/push_out.rs	209	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.collision/R1.md
+4b	bt_game_core::subsystems::collision	crates/bt-game-core/src/subsystems/collision/queries.rs	469	1.5	0	0	1	2	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.collision/R1.md
+4b	bt_game_core::subsystems::combat	crates/bt-game-core/src/subsystems/combat.rs	426	2.0	0	0	3	3	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.combat/R1.md
+4b	bt_game_core::subsystems::cutscene	crates/bt-game-core/src/subsystems/cutscene.rs	522	2.0	0	0	3	3	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.cutscene/R1.md
+4b	bt_game_core::subsystems::dialog	crates/bt-game-core/src/subsystems/dialog.rs	715	2.5	0	1	4	3	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.dialog/R1.md
+4b	bt_game_core::subsystems::effects	crates/bt-game-core/src/subsystems/effects.rs	636	2.0	0	0	3	3	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.effects/R1.md
+4b	bt_game_core::subsystems::minigame	crates/bt-game-core/src/subsystems/minigame.rs	5	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.minigame/R1.md
+4b	bt_game_core::subsystems::paths	crates/bt-game-core/src/subsystems/paths.rs	96	2.0	0	0	1	1	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.paths/R1.md
+4b	bt_game_core::subsystems::paths::follower	crates/bt-game-core/src/subsystems/paths/follower.rs	1098	2.0	0	0	6	2	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.paths.follower/R1.md
+4b	bt_game_core::subsystems::paths::registry	crates/bt-game-core/src/subsystems/paths/registry.rs	381	2.5	0	2	2	2	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.paths.registry/R1.md
+4b	bt_game_core::subsystems::physics	crates/bt-game-core/src/subsystems/physics.rs	138	1.5	0	0	1	2	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.physics/R1.md
+4b	bt_game_core::subsystems::physics::carry	crates/bt-game-core/src/subsystems/physics/carry.rs	371	2.0	0	0	2	3	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.physics.carry/R1.md
+4b	bt_game_core::subsystems::physics::push_out	crates/bt-game-core/src/subsystems/physics/push_out.rs	142	2.0	0	0	1	1	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.physics.push_out/R1.md
+4b	bt_game_core::subsystems::physics::separation	crates/bt-game-core/src/subsystems/physics/separation.rs	192	1.5	0	0	0	3	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.physics.separation/R1.md
+4b	bt_game_core::subsystems::physics::steps	crates/bt-game-core/src/subsystems/physics/steps.rs	988	2.0	0	0	6	2	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.physics.steps/R1.md
+4b	bt_game_core::subsystems::progress	crates/bt-game-core/src/subsystems/progress.rs	656	2.0	0	0	3	3	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.progress/R1.md
+4b	bt_game_core::subsystems::timers	crates/bt-game-core/src/subsystems/timers.rs	483	2.0	0	0	3	3	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.timers/R1.md
+4b	bt_game_core::subsystems::ui	crates/bt-game-core/src/subsystems/ui.rs	1278	2.0	0	0	5	3	0ec69ec	docs/reviews/wave4b/bt_game_core.subsystems.ui/R1.md
+4b	bt_game_core::world	crates/bt-game-core/src/world.rs	11	1.0	0	0	0	1	0ec69ec	docs/reviews/wave4b/bt_game_core.world/R1.md
+4b	bt_game_core::world::manager	crates/bt-game-core/src/world/manager.rs	366	2.5	0	1	3	2	0ec69ec	docs/reviews/wave4b/bt_game_core.world.manager/R1.md
+4b	bt_game_core::world::manager::environment_markers	crates/bt-game-core/src/world/manager/environment_markers.rs	217	2.0	0	0	3	2	0ec69ec	docs/reviews/wave4b/bt_game_core.world.manager.environment_markers/R1.md
+4b	bt_game_core::world::manager::map_change	crates/bt-game-core/src/world/manager/map_change.rs	196	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4b/bt_game_core.world.manager.map_change/R1.md
+4b	bt_game_core::world::mesh_fx	crates/bt-game-core/src/world/mesh_fx.rs	1180	2.0	0	0	6	3	0ec69ec	docs/reviews/wave4b/bt_game_core.world.mesh_fx/R1.md
+4b	bt_game_core::world::scene	crates/bt-game-core/src/world/scene.rs	279	2.0	0	0	2	1	0ec69ec	docs/reviews/wave4b/bt_game_core.world.scene/R1.md
+4b	bt_game_core::world::scene::culling	crates/bt-game-core/src/world/scene/culling.rs	179	1.5	0	0	0	3	0ec69ec	docs/reviews/wave4b/bt_game_core.world.scene.culling/R1.md
+4b	bt_game_core::world::scene::draw_lists	crates/bt-game-core/src/world/scene/draw_lists.rs	182	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4b/bt_game_core.world.scene.draw_lists/R1.md
+4b	bt_game_core::world::scene::map_layers	crates/bt-game-core/src/world/scene/map_layers.rs	533	2.5	0	1	4	1	0ec69ec	docs/reviews/wave4b/bt_game_core.world.scene.map_layers/R1.md
+4b	bt_game_core::world::scene::map_tint	crates/bt-game-core/src/world/scene/map_tint.rs	114	1.5	0	0	0	2	0ec69ec	docs/reviews/wave4b/bt_game_core.world.scene.map_tint/R1.md
+4b	bt_game_core::world::scene::prop_draw	crates/bt-game-core/src/world/scene/prop_draw.rs	98	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4b/bt_game_core.world.scene.prop_draw/R1.md
+4b	bt_game_core::world::scene::sky_layers	crates/bt-game-core/src/world/scene/sky_layers.rs	183	1.5	0	0	1	2	0ec69ec	docs/reviews/wave4b/bt_game_core.world.scene.sky_layers/R1.md
+4b	bt_game_core::world::spatial	crates/bt-game-core/src/world/spatial.rs	448	3.0	0	1	3	2	0ec69ec	docs/reviews/wave4b/bt_game_core.world.spatial/R1.md
+4b	bt_game_core::world::spatial::collision_list	crates/bt-game-core/src/world/spatial/collision_list.rs	305	1.5	0	0	1	2	0ec69ec	docs/reviews/wave4b/bt_game_core.world.spatial.collision_list/R1.md
+4b	bt_game_core::world::spatial::floor_query	crates/bt-game-core/src/world/spatial/floor_query.rs	177	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4b/bt_game_core.world.spatial.floor_query/R1.md
+4b	bt_game_core::world::spatial::grid	crates/bt-game-core/src/world/spatial/grid.rs	531	2.0	0	0	1	2	0ec69ec	docs/reviews/wave4b/bt_game_core.world.spatial.grid/R1.md
+4b	bt_game_core::world::spatial::map_query	crates/bt-game-core/src/world/spatial/map_query.rs	367	2.0	0	0	2	1	0ec69ec	docs/reviews/wave4b/bt_game_core.world.spatial.map_query/R1.md
+4b	bt_game_core::world::spatial::nearest_prop	crates/bt-game-core/src/world/spatial/nearest_prop.rs	180	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4b/bt_game_core.world.spatial.nearest_prop/R1.md
+4b	bt_game_core::world::spatial::segment_query	crates/bt-game-core/src/world/spatial/segment_query.rs	333	2.0	0	0	2	1	0ec69ec	docs/reviews/wave4b/bt_game_core.world.spatial.segment_query/R1.md
+4b	bt_game_core::world::spatial::sphere_query	crates/bt-game-core/src/world/spatial/sphere_query.rs	459	2.0	0	0	3	1	0ec69ec	docs/reviews/wave4b/bt_game_core.world.spatial.sphere_query/R1.md
+4b	bt_game_core::world::spatial::world_bounds	crates/bt-game-core/src/world/spatial/world_bounds.rs	180	2.0	0	0	2	1	0ec69ec	docs/reviews/wave4b/bt_game_core.world.spatial.world_bounds/R1.md
+4b	bt_game_core::world::spatial::zones	crates/bt-game-core/src/world/spatial/zones.rs	643	3.0	0	1	2	2	0ec69ec	docs/reviews/wave4b/bt_game_core.world.spatial.zones/R1.md
+4b	bt_game_core::world::transit	crates/bt-game-core/src/world/transit.rs	306	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4b/bt_game_core.world.transit/R1.md
+4b	bt_game_core::world::transit::warp_request	crates/bt-game-core/src/world/transit/warp_request.rs	177	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4b/bt_game_core.world.transit.warp_request/R1.md
+4b	bt_game_core::world::triggers	crates/bt-game-core/src/world/triggers.rs	491	2.0	0	0	4	3	0ec69ec	docs/reviews/wave4b/bt_game_core.world.triggers/R1.md
+4c	bt_game_core::actors::player	crates/bt-game-core/src/actors/player.rs	851	2.0	0	0	2	3	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player/R1.md
+4c	bt_game_core::actors::player::abilities	crates/bt-game-core/src/actors/player/abilities.rs	429	2.5	0	1	2	3	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities/R1.md
+4c	bt_game_core::actors::player::abilities::ammo	crates/bt-game-core/src/actors/player/abilities/ammo.rs	40	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.ammo/R1.md
+4c	bt_game_core::actors::player::abilities::carry	crates/bt-game-core/src/actors/player/abilities/carry.rs	101	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.carry/R1.md
+4c	bt_game_core::actors::player::abilities::deathmatch_ammo	crates/bt-game-core/src/actors/player/abilities/deathmatch_ammo.rs	235	2.0	0	0	2	3	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.deathmatch_ammo/R1.md
+4c	bt_game_core::actors::player::abilities::egg_selection	crates/bt-game-core/src/actors/player/abilities/egg_selection.rs	452	2.0	0	0	2	3	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.egg_selection/R1.md
+4c	bt_game_core::actors::player::abilities::eggs	crates/bt-game-core/src/actors/player/abilities/eggs.rs	15	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.eggs/R1.md
+4c	bt_game_core::actors::player::abilities::eggs	crates/bt-game-core/src/actors/player/abilities/eggs/aim.rs	112	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.eggs/R1.md
+4c	bt_game_core::actors::player::abilities::eggs	crates/bt-game-core/src/actors/player/abilities/eggs/clockwork.rs	306	2.0	0	0	3	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.eggs/R1.md
+4c	bt_game_core::actors::player::abilities::eggs	crates/bt-game-core/src/actors/player/abilities/eggs/common.rs	719	2.5	0	1	1	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.eggs/R1.md
+4c	bt_game_core::actors::player::abilities::eggs	crates/bt-game-core/src/actors/player/abilities/eggs/cursor.rs	251	2.5	0	1	2	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.eggs/R1.md
+4c	bt_game_core::actors::player::abilities::eggs	crates/bt-game-core/src/actors/player/abilities/eggs/explosion.rs	355	2.0	0	0	3	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.eggs/R1.md
+4c	bt_game_core::actors::player::abilities::eggs	crates/bt-game-core/src/actors/player/abilities/eggs/firing.rs	253	3.0	0	1	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.eggs/R1.md
+4c	bt_game_core::actors::player::abilities::eggs	crates/bt-game-core/src/actors/player/abilities/eggs/motion.rs	163	2.0	0	0	2	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.eggs/R1.md
+4c	bt_game_core::actors::player::abilities::eggs	crates/bt-game-core/src/actors/player/abilities/eggs/plain.rs	383	2.0	0	0	1	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.eggs/R1.md
+4c	bt_game_core::actors::player::abilities::eggs	crates/bt-game-core/src/actors/player/abilities/eggs/proximity.rs	418	2.0	0	0	1	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.eggs/R1.md
+4c	bt_game_core::actors::player::abilities::eggs	crates/bt-game-core/src/actors/player/abilities/eggs/spawn.rs	256	2.0	0	0	2	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.eggs/R1.md
+4c	bt_game_core::actors::player::abilities::eggs	crates/bt-game-core/src/actors/player/abilities/eggs/types.rs	97	1.5	0	0	1	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.eggs/R1.md
+4c	bt_game_core::actors::player::abilities::first_person	crates/bt-game-core/src/actors/player/abilities/first_person.rs	584	2.0	0	0	4	3	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.first_person/R1.md
+4c	bt_game_core::actors::player::abilities::flamethrower	crates/bt-game-core/src/actors/player/abilities/flamethrower.rs	301	2.5	0	1	1	3	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.flamethrower/R1.md
+4c	bt_game_core::actors::player::abilities::shoes	crates/bt-game-core/src/actors/player/abilities/shoes.rs	661	2.0	0	0	4	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.shoes/R1.md
+4c	bt_game_core::actors::player::abilities::talon_torpedo	crates/bt-game-core/src/actors/player/abilities/talon_torpedo.rs	237	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.talon_torpedo/R1.md
+4c	bt_game_core::actors::player::abilities::taxi_pack	crates/bt-game-core/src/actors/player/abilities/taxi_pack.rs	703	2.0	0	0	3	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.abilities.taxi_pack/R1.md
+4c	bt_game_core::actors::player::api	crates/bt-game-core/src/actors/player/api.rs	347	3.0	0	1	2	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.api/R1.md
+4c	bt_game_core::actors::player::api	crates/bt-game-core/src/actors/player/api/actions.rs	224	2.0	0	0	3	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.api/R1.md
+4c	bt_game_core::actors::player::api	crates/bt-game-core/src/actors/player/api/main_player.rs	609	2.5	0	1	3	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.api/R1.md
+4c	bt_game_core::actors::player::api	crates/bt-game-core/src/actors/player/api/queries.rs	173	2.5	0	1	2	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.api/R1.md
+4c	bt_game_core::actors::player::api	crates/bt-game-core/src/actors/player/api/services.rs	68	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.api/R1.md
+4c	bt_game_core::actors::player::api	crates/bt-game-core/src/actors/player/api/state.rs	303	3.0	0	1	4	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.api/R1.md
+4c	bt_game_core::actors::player::appearance	crates/bt-game-core/src/actors/player/appearance.rs	39	1.5	0	0	0	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.appearance/R1.md
+4c	bt_game_core::actors::player::appearance	crates/bt-game-core/src/actors/player/appearance/animation.rs	550	2.0	0	0	2	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.appearance/R1.md
+4c	bt_game_core::actors::player::appearance	crates/bt-game-core/src/actors/player/appearance/backpack.rs	470	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.appearance/R1.md
+4c	bt_game_core::actors::player::appearance	crates/bt-game-core/src/actors/player/appearance/bone_overrides.rs	113	1.5	0	0	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.appearance/R1.md
+4c	bt_game_core::actors::player::appearance	crates/bt-game-core/src/actors/player/appearance/face.rs	488	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.appearance/R1.md
+4c	bt_game_core::actors::player::appearance	crates/bt-game-core/src/actors/player/appearance/invisibility.rs	381	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.appearance/R1.md
+4c	bt_game_core::actors::player::appearance	crates/bt-game-core/src/actors/player/appearance/model.rs	937	2.5	0	1	3	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.appearance/R1.md
+4c	bt_game_core::actors::player::appearance	crates/bt-game-core/src/actors/player/appearance/model_draw.rs	789	2.0	0	0	2	3	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.appearance/R1.md
+4c	bt_game_core::actors::player::appearance	crates/bt-game-core/src/actors/player/appearance/squash.rs	186	2.0	0	0	1	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.appearance/R1.md
+4c	bt_game_core::actors::player::appearance	crates/bt-game-core/src/actors/player/appearance/wobble.rs	173	2.0	0	0	1	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.appearance/R1.md
+4c	bt_game_core::actors::player::collision	crates/bt-game-core/src/actors/player/collision.rs	481	2.0	0	0	3	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.collision/R1.md
+4c	bt_game_core::actors::player::collision	crates/bt-game-core/src/actors/player/collision/hit_spheres.rs	207	2.0	0	0	1	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.collision/R1.md
+4c	bt_game_core::actors::player::collision	crates/bt-game-core/src/actors/player/collision/hit_spline.rs	41	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.collision/R1.md
+4c	bt_game_core::actors::player::collision	crates/bt-game-core/src/actors/player/collision/knockback.rs	325	2.0	0	0	3	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.collision/R1.md
+4c	bt_game_core::actors::player::collision	crates/bt-game-core/src/actors/player/collision/ledge_grab.rs	457	2.0	0	0	1	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.collision/R1.md
+4c	bt_game_core::actors::player::collision	crates/bt-game-core/src/actors/player/collision/marker.rs	416	2.0	0	0	3	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.collision/R1.md
+4c	bt_game_core::actors::player::collision	crates/bt-game-core/src/actors/player/collision/queries.rs	191	2.0	0	0	2	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.collision/R1.md
+4c	bt_game_core::actors::player::collision	crates/bt-game-core/src/actors/player/collision/knockback/reaction.rs	68	1.5	0	0	0	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.collision/R1.md
+4c	bt_game_core::actors::player::collision	crates/bt-game-core/src/actors/player/collision/knockback/spin_out.rs	119	2.0	0	0	1	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.collision/R1.md
+4c	bt_game_core::actors::player::effects	crates/bt-game-core/src/actors/player/effects.rs	41	1.5	0	0	0	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.effects/R1.md
+4c	bt_game_core::actors::player::effects	crates/bt-game-core/src/actors/player/effects/breath.rs	248	1.5	0	0	0	3	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.effects/R1.md
+4c	bt_game_core::actors::player::effects	crates/bt-game-core/src/actors/player/effects/cough.rs	112	2.0	0	0	2	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.effects/R1.md
+4c	bt_game_core::actors::player::effects	crates/bt-game-core/src/actors/player/effects/dust.rs	346	2.0	0	0	2	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.effects/R1.md
+4c	bt_game_core::actors::player::effects	crates/bt-game-core/src/actors/player/effects/feather_use.rs	187	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.effects/R1.md
+4c	bt_game_core::actors::player::effects	crates/bt-game-core/src/actors/player/effects/footsteps.rs	396	2.0	0	0	3	3	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.effects/R1.md
+4c	bt_game_core::actors::player::effects	crates/bt-game-core/src/actors/player/effects/freeze.rs	236	2.0	0	0	2	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.effects/R1.md
+4c	bt_game_core::actors::player::effects	crates/bt-game-core/src/actors/player/effects/impact_shake.rs	67	1.5	0	0	1	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.effects/R1.md
+4c	bt_game_core::actors::player::effects	crates/bt-game-core/src/actors/player/effects/shadow.rs	187	2.5	0	1	2	3	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.effects/R1.md
+4c	bt_game_core::actors::player::effects	crates/bt-game-core/src/actors/player/effects/sounds.rs	485	2.5	0	1	3	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.effects/R1.md
+4c	bt_game_core::actors::player::effects	crates/bt-game-core/src/actors/player/effects/timer_alarm.rs	87	1.5	0	0	1	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.effects/R1.md
+4c	bt_game_core::actors::player::input	crates/bt-game-core/src/actors/player/input.rs	83	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.input/R1.md
+4c	bt_game_core::actors::player::input	crates/bt-game-core/src/actors/player/input/buttons.rs	172	2.0	0	0	1	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.input/R1.md
+4c	bt_game_core::actors::player::input	crates/bt-game-core/src/actors/player/input/conditions.rs	509	2.5	0	1	3	3	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.input/R1.md
+4c	bt_game_core::actors::player::input	crates/bt-game-core/src/actors/player/input/intents.rs	400	2.0	0	0	3	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.input/R1.md
+4c	bt_game_core::actors::player::input	crates/bt-game-core/src/actors/player/input/rumble.rs	111	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.input/R1.md
+4c	bt_game_core::actors::player::input	crates/bt-game-core/src/actors/player/input/stick.rs	238	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.input/R1.md
+4c	bt_game_core::actors::player::lifecycle	crates/bt-game-core/src/actors/player/lifecycle.rs	789	2.0	0	0	3	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.lifecycle/R1.md
+4c	bt_game_core::actors::player::lifecycle	crates/bt-game-core/src/actors/player/lifecycle/attach.rs	81	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.lifecycle/R1.md
+4c	bt_game_core::actors::player::lifecycle	crates/bt-game-core/src/actors/player/lifecycle/common.rs	491	2.0	0	0	4	3	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.lifecycle/R1.md
+4c	bt_game_core::actors::player::lifecycle	crates/bt-game-core/src/actors/player/lifecycle/flags.rs	63	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.lifecycle/R1.md
+4c	bt_game_core::actors::player::lifecycle	crates/bt-game-core/src/actors/player/lifecycle/handover.rs	226	1.5	0	0	1	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.lifecycle/R1.md
+4c	bt_game_core::actors::player::lifecycle	crates/bt-game-core/src/actors/player/lifecycle/queries.rs	344	2.5	0	1	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.lifecycle/R1.md
+4c	bt_game_core::actors::player::lifecycle	crates/bt-game-core/src/actors/player/lifecycle/spawn.rs	504	2.5	0	1	2	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.lifecycle/R1.md
+4c	bt_game_core::actors::player::lifecycle	crates/bt-game-core/src/actors/player/lifecycle/switches.rs	32	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.lifecycle/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement.rs	63	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/climb_target.rs	164	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/flight.rs	456	2.5	0	1	3	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/flight_boost.rs	69	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/ground_tracker.rs	472	1.5	0	0	1	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/modes.rs	9	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/physics.rs	593	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/pitch.rs	106	1.5	0	0	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/position.rs	79	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/roll.rs	93	1.5	0	0	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/root_motion.rs	96	2.0	0	0	2	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/swim.rs	175	2.0	0	0	2	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/traction.rs	54	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/turning.rs	123	1.5	0	0	0	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/water.rs	158	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/yaw.rs	149	2.0	0	0	1	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/modes/goto.rs	192	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/modes/hover.rs	78	1.5	0	0	0	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/modes/ledge.rs	23	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/modes/spline.rs	218	2.0	0	0	3	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::movement	crates/bt-game-core/src/actors/player/movement/modes/thrust.rs	67	1.5	0	0	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.movement/R1.md
+4c	bt_game_core::actors::player::party	crates/bt-game-core/src/actors/player/party.rs	235	2.5	0	1	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.party/R1.md
+4c	bt_game_core::actors::player::party	crates/bt-game-core/src/actors/player/party/draw.rs	101	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.party/R1.md
+4c	bt_game_core::actors::player::party	crates/bt-game-core/src/actors/player/party/duo.rs	584	2.5	0	1	2	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.party/R1.md
+4c	bt_game_core::actors::player::party	crates/bt-game-core/src/actors/player/party/parked.rs	401	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.party/R1.md
+4c	bt_game_core::actors::player::party	crates/bt-game-core/src/actors/player/party/roster.rs	484	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.party/R1.md
+4c	bt_game_core::actors::player::party	crates/bt-game-core/src/actors/player/party/swap.rs	559	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.party/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine.rs	317	2.5	0	2	2	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/answers.rs	457	2.0	0	0	5	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/control_locks.rs	163	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/control_mask.rs	57	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/death_trigger.rs	111	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/drone.rs	309	2.0	0	0	1	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/form_data.rs	667	2.0	0	0	2	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/helpers.rs	397	1.5	0	0	0	3	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/interrupt.rs	139	2.5	0	0	1	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/requests.rs	331	1.5	0	0	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/state_memory.rs	15	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/state_timers.rs	125	1.5	0	0	1	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/timers.rs	93	2.0	0	0	1	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/answers/drone.rs	43	1.5	0	0	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/answers/hits.rs	236	2.0	0	0	1	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/answers/items.rs	60	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/answers/movement.rs	168	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/answers/pair.rs	72	2.0	0	0	1	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::state_machine	crates/bt-game-core/src/actors/player/state_machine/answers/view.rs	121	2.0	0	0	1	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.state_machine/R1.md
+4c	bt_game_core::actors::player::states	crates/bt-game-core/src/actors/player/states.rs	145	2.0	0	0	2	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.states/R1.md
+4c	bt_game_core::actors::player::states::memory	crates/bt-game-core/src/actors/player/states/memory.rs	84	2.0	0	0	3	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.states.memory/R1.md
+4c	bt_game_core::actors::player::vitals	crates/bt-game-core/src/actors/player/vitals.rs	195	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.vitals/R1.md
+4c	bt_game_core::actors::player::vitals	crates/bt-game-core/src/actors/player/vitals/air.rs	385	1.5	0	0	1	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.vitals/R1.md
+4c	bt_game_core::actors::player::vitals	crates/bt-game-core/src/actors/player/vitals/extra_health.rs	31	1.0	0	0	0	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.vitals/R1.md
+4c	bt_game_core::actors::player::vitals	crates/bt-game-core/src/actors/player/vitals/fall_damage.rs	161	2.5	0	1	2	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.vitals/R1.md
+4c	bt_game_core::actors::player::vitals	crates/bt-game-core/src/actors/player/vitals/health.rs	237	2.0	0	0	1	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.vitals/R1.md
+4c	bt_game_core::actors::player::vitals	crates/bt-game-core/src/actors/player/vitals/invulnerability.rs	64	2.0	0	0	1	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.player.vitals/R1.md
+4c	bt_game_core::actors::transformations	crates/bt-game-core/src/actors/transformations.rs	44	1.5	0	0	0	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.transformations/R1.md
+4c	bt_game_core::actors::transformations::bee	crates/bt-game-core/src/actors/transformations/bee.rs	301	2.0	0	0	1	3	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.transformations.bee/R1.md
+4c	bt_game_core::actors::transformations::clockwork_kazooie	crates/bt-game-core/src/actors/transformations/clockwork_kazooie.rs	224	1.5	0	0	1	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.transformations.clockwork_kazooie/R1.md
+4c	bt_game_core::actors::transformations::detonator	crates/bt-game-core/src/actors/transformations/detonator.rs	43	1.5	0	0	1	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.transformations.detonator/R1.md
+4c	bt_game_core::actors::transformations::mumbo	crates/bt-game-core/src/actors/transformations/mumbo.rs	138	2.5	0	1	0	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.transformations.mumbo/R1.md
+4c	bt_game_core::actors::transformations::mumbo::wand_glow	crates/bt-game-core/src/actors/transformations/mumbo/wand_glow.rs	343	1.5	0	0	1	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.transformations.mumbo.wand_glow/R1.md
+4c	bt_game_core::actors::transformations::snowball	crates/bt-game-core/src/actors/transformations/snowball.rs	77	2.0	0	0	1	0	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.transformations.snowball/R1.md
+4c	bt_game_core::actors::transformations::submarine	crates/bt-game-core/src/actors/transformations/submarine.rs	8	1.0	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.transformations.submarine/R1.md
+4c	bt_game_core::actors::transformations::submarine::component	crates/bt-game-core/src/actors/transformations/submarine/component.rs	469	2.0	0	0	4	2	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.transformations.submarine.component/R1.md
+4c	bt_game_core::actors::transformations::van	crates/bt-game-core/src/actors/transformations/van.rs	7	1.0	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.transformations.van/R1.md
+4c	bt_game_core::actors::transformations::van::component	crates/bt-game-core/src/actors/transformations/van/component.rs	118	1.5	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.transformations.van.component/R1.md
+4c	bt_game_core::actors::transformations::washing_machine	crates/bt-game-core/src/actors/transformations/washing_machine.rs	7	1.0	0	0	0	1	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.transformations.washing_machine/R1.md
+4c	bt_game_core::actors::transformations::washing_machine::component	crates/bt-game-core/src/actors/transformations/washing_machine/component.rs	150	1.5	0	0	1	3	0ec69ec	docs/reviews/wave4c/bt_game_core.actors.transformations.washing_machine.component/R1.md
+4d	bt_game_core::actors::hazards	crates/bt-game-core/src/actors/hazards.rs	3	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.hazards/R1.md
+4d	bt_game_core::actors::hazards	crates/bt-game-core/src/actors/hazards/gas_fog.rs	432	2.5	0	1	4	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.hazards/R1.md
+4d	bt_game_core::actors::player::states::banjo	crates/bt-game-core/src/actors/player/states/banjo.rs	8	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.banjo/R1.md
+4d	bt_game_core::actors::player::states::banjo::flip	crates/bt-game-core/src/actors/player/states/banjo/flip.rs	204	1.5	0	0	1	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.banjo.flip/R1.md
+4d	bt_game_core::actors::player::states::banjo::pack_whack	crates/bt-game-core/src/actors/player/states/banjo/pack_whack.rs	188	2.0	0	0	4	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.banjo.pack_whack/R1.md
+4d	bt_game_core::actors::player::states::banjo::sack_pack	crates/bt-game-core/src/actors/player/states/banjo/sack_pack.rs	1026	3.0	0	2	4	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.banjo.sack_pack/R1.md
+4d	bt_game_core::actors::player::states::banjo::shack_pack	crates/bt-game-core/src/actors/player/states/banjo/shack_pack.rs	555	2.5	0	1	3	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.banjo.shack_pack/R1.md
+4d	bt_game_core::actors::player::states::banjo::snooze_pack	crates/bt-game-core/src/actors/player/states/banjo/snooze_pack.rs	394	2.0	0	0	4	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.banjo.snooze_pack/R1.md
+4d	bt_game_core::actors::player::states::banjo::swim	crates/bt-game-core/src/actors/player/states/banjo/swim.rs	280	1.5	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.banjo.swim/R1.md
+4d	bt_game_core::actors::player::states::beak_barge	crates/bt-game-core/src/actors/player/states/beak_barge.rs	278	3.0	0	1	3	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.beak_barge/R1.md
+4d	bt_game_core::actors::player::states::beak_buster	crates/bt-game-core/src/actors/player/states/beak_buster.rs	266	3.0	0	1	4	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.beak_buster/R1.md
+4d	bt_game_core::actors::player::states::bill_drill	crates/bt-game-core/src/actors/player/states/bill_drill.rs	401	3.0	0	1	4	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.bill_drill/R1.md
+4d	bt_game_core::actors::player::states::breegull_bash	crates/bt-game-core/src/actors/player/states/breegull_bash.rs	181	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.breegull_bash/R1.md
+4d	bt_game_core::actors::player::states::carry	crates/bt-game-core/src/actors/player/states/carry.rs	346	2.0	0	0	3	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.carry/R1.md
+4d	bt_game_core::actors::player::states::choke_die	crates/bt-game-core/src/actors/player/states/choke_die.rs	127	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.choke_die/R1.md
+4d	bt_game_core::actors::player::states::claw_swipe	crates/bt-game-core/src/actors/player/states/claw_swipe.rs	132	2.5	1	0	2	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.claw_swipe/R1.md
+4d	bt_game_core::actors::player::states::climb	crates/bt-game-core/src/actors/player/states/climb.rs	397	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.climb/R1.md
+4d	bt_game_core::actors::player::states::crash_out	crates/bt-game-core/src/actors/player/states/crash_out.rs	177	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.crash_out/R1.md
+4d	bt_game_core::actors::player::states::crouch	crates/bt-game-core/src/actors/player/states/crouch.rs	517	2.0	0	0	3	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.crouch/R1.md
+4d	bt_game_core::actors::player::states::die	crates/bt-game-core/src/actors/player/states/die.rs	587	2.0	0	0	4	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.die/R1.md
+4d	bt_game_core::actors::player::states::drone	crates/bt-game-core/src/actors/player/states/drone.rs	457	2.0	0	0	3	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.drone/R1.md
+4d	bt_game_core::actors::player::states::drone	crates/bt-game-core/src/actors/player/states/drone/bitten.rs	245	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.drone/R1.md
+4d	bt_game_core::actors::player::states::drone	crates/bt-game-core/src/actors/player/states/drone/bubbled.rs	108	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.drone/R1.md
+4d	bt_game_core::actors::player::states::drone	crates/bt-game-core/src/actors/player/states/drone/fall_die.rs	96	2.0	0	0	2	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.drone/R1.md
+4d	bt_game_core::actors::player::states::drone	crates/bt-game-core/src/actors/player/states/drone/fired.rs	53	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.drone/R1.md
+4d	bt_game_core::actors::player::states::drone	crates/bt-game-core/src/actors/player/states/drone/goto.rs	195	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.drone/R1.md
+4d	bt_game_core::actors::player::states::drone	crates/bt-game-core/src/actors/player/states/drone/jump.rs	104	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.drone/R1.md
+4d	bt_game_core::actors::player::states::drone	crates/bt-game-core/src/actors/player/states/drone/look.rs	98	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.drone/R1.md
+4d	bt_game_core::actors::player::states::drone	crates/bt-game-core/src/actors/player/states/drone/slide.rs	191	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.drone/R1.md
+4d	bt_game_core::actors::player::states::drone	crates/bt-game-core/src/actors/player/states/drone/suck_under.rs	70	2.0	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.drone/R1.md
+4d	bt_game_core::actors::player::states::drone	crates/bt-game-core/src/actors/player/states/drone/transform.rs	426	2.5	0	1	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.drone/R1.md
+4d	bt_game_core::actors::player::states::drone	crates/bt-game-core/src/actors/player/states/drone/vanish.rs	203	2.5	0	1	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.drone/R1.md
+4d	bt_game_core::actors::player::states::drone	crates/bt-game-core/src/actors/player/states/drone/wait_clockwork_kazooie.rs	66	2.5	0	1	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.drone/R1.md
+4d	bt_game_core::actors::player::states::egg_fire	crates/bt-game-core/src/actors/player/states/egg_fire.rs	338	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.egg_fire/R1.md
+4d	bt_game_core::actors::player::states::feathery_flap	crates/bt-game-core/src/actors/player/states/feathery_flap.rs	285	2.5	0	1	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.feathery_flap/R1.md
+4d	bt_game_core::actors::player::states::first_person	crates/bt-game-core/src/actors/player/states/first_person.rs	2146	3.5	0	3	5	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.first_person/R1.md
+4d	bt_game_core::actors::player::states::first_person::aim	crates/bt-game-core/src/actors/player/states/first_person/aim.rs	860	2.5	0	1	5	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.first_person.aim/R1.md
+4d	bt_game_core::actors::player::states::first_person::camera	crates/bt-game-core/src/actors/player/states/first_person/camera.rs	238	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.first_person.camera/R1.md
+4d	bt_game_core::actors::player::states::first_person::combat	crates/bt-game-core/src/actors/player/states/first_person/combat.rs	796	2.5	0	1	5	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.first_person.combat/R1.md
+4d	bt_game_core::actors::player::states::first_person::movement	crates/bt-game-core/src/actors/player/states/first_person/movement.rs	603	2.5	0	1	3	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.first_person.movement/R1.md
+4d	bt_game_core::actors::player::states::first_person::viewmodel	crates/bt-game-core/src/actors/player/states/first_person/viewmodel.rs	1103	2.5	0	1	6	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.first_person.viewmodel/R1.md
+4d	bt_game_core::actors::player::states::flamethrower	crates/bt-game-core/src/actors/player/states/flamethrower.rs	293	2.0	0	0	2	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.flamethrower/R1.md
+4d	bt_game_core::actors::player::states::flap_flip	crates/bt-game-core/src/actors/player/states/flap_flip.rs	227	2.5	0	1	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.flap_flip/R1.md
+4d	bt_game_core::actors::player::states::fly	crates/bt-game-core/src/actors/player/states/fly.rs	1358	2.0	0	0	6	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.fly/R1.md
+4d	bt_game_core::actors::player::states::jiggy_dance	crates/bt-game-core/src/actors/player/states/jiggy_dance.rs	314	2.0	0	0	3	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.jiggy_dance/R1.md
+4d	bt_game_core::actors::player::states::jump	crates/bt-game-core/src/actors/player/states/jump.rs	653	2.5	0	1	3	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.jump/R1.md
+4d	bt_game_core::actors::player::states::kazooie	crates/bt-game-core/src/actors/player/states/kazooie.rs	316	2.0	0	0	4	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie/R1.md
+4d	bt_game_core::actors::player::states::kazooie::claw_clamber_boots	crates/bt-game-core/src/actors/player/states/kazooie/claw_clamber_boots.rs	182	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.claw_clamber_boots/R1.md
+4d	bt_game_core::actors::player::states::kazooie::crouch	crates/bt-game-core/src/actors/player/states/kazooie/crouch.rs	81	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.crouch/R1.md
+4d	bt_game_core::actors::player::states::kazooie::die	crates/bt-game-core/src/actors/player/states/kazooie/die.rs	262	2.0	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.die/R1.md
+4d	bt_game_core::actors::player::states::kazooie::egg_fire	crates/bt-game-core/src/actors/player/states/kazooie/egg_fire.rs	69	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.egg_fire/R1.md
+4d	bt_game_core::actors::player::states::kazooie::feathery_flap	crates/bt-game-core/src/actors/player/states/kazooie/feathery_flap.rs	2	1.5	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.feathery_flap/R1.md
+4d	bt_game_core::actors::player::states::kazooie::flamethrower	crates/bt-game-core/src/actors/player/states/kazooie/flamethrower.rs	42	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.flamethrower/R1.md
+4d	bt_game_core::actors::player::states::kazooie::fly	crates/bt-game-core/src/actors/player/states/kazooie/fly.rs	421	2.0	0	0	3	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.fly/R1.md
+4d	bt_game_core::actors::player::states::kazooie::glide	crates/bt-game-core/src/actors/player/states/kazooie/glide.rs	493	2.0	0	0	3	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.glide/R1.md
+4d	bt_game_core::actors::player::states::kazooie::hatch	crates/bt-game-core/src/actors/player/states/kazooie/hatch.rs	214	2.0	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.hatch/R1.md
+4d	bt_game_core::actors::player::states::kazooie::idle	crates/bt-game-core/src/actors/player/states/kazooie/idle.rs	333	2.0	0	0	2	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.idle/R1.md
+4d	bt_game_core::actors::player::states::kazooie::jump	crates/bt-game-core/src/actors/player/states/kazooie/jump.rs	418	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.jump/R1.md
+4d	bt_game_core::actors::player::states::kazooie::leg_spring	crates/bt-game-core/src/actors/player/states/kazooie/leg_spring.rs	198	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.leg_spring/R1.md
+4d	bt_game_core::actors::player::states::kazooie::ow	crates/bt-game-core/src/actors/player/states/kazooie/ow.rs	83	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.ow/R1.md
+4d	bt_game_core::actors::player::states::kazooie::shock_jump	crates/bt-game-core/src/actors/player/states/kazooie/shock_jump.rs	265	2.0	0	0	2	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.shock_jump/R1.md
+4d	bt_game_core::actors::player::states::kazooie::springy_step_shoes	crates/bt-game-core/src/actors/player/states/kazooie/springy_step_shoes.rs	127	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.springy_step_shoes/R1.md
+4d	bt_game_core::actors::player::states::kazooie::swim	crates/bt-game-core/src/actors/player/states/kazooie/swim.rs	498	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.swim/R1.md
+4d	bt_game_core::actors::player::states::kazooie::talon_torpedo	crates/bt-game-core/src/actors/player/states/kazooie/talon_torpedo.rs	820	2.5	0	1	3	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.talon_torpedo/R1.md
+4d	bt_game_core::actors::player::states::kazooie::wading_boots	crates/bt-game-core/src/actors/player/states/kazooie/wading_boots.rs	433	2.0	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.wading_boots/R1.md
+4d	bt_game_core::actors::player::states::kazooie::walk	crates/bt-game-core/src/actors/player/states/kazooie/walk.rs	355	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.walk/R1.md
+4d	bt_game_core::actors::player::states::kazooie::wing_whack	crates/bt-game-core/src/actors/player/states/kazooie/wing_whack.rs	262	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.kazooie.wing_whack/R1.md
+4d	bt_game_core::actors::player::states::ledge_hang	crates/bt-game-core/src/actors/player/states/ledge_hang.rs	725	2.0	0	0	2	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.ledge_hang/R1.md
+4d	bt_game_core::actors::player::states::ow	crates/bt-game-core/src/actors/player/states/ow.rs	73	1.5	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.ow/R1.md
+4d	bt_game_core::actors::player::states::rat_a_tat_rap	crates/bt-game-core/src/actors/player/states/rat_a_tat_rap.rs	155	2.5	0	1	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.rat_a_tat_rap/R1.md
+4d	bt_game_core::actors::player::states::rebound	crates/bt-game-core/src/actors/player/states/rebound.rs	59	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.rebound/R1.md
+4d	bt_game_core::actors::player::states::rest	crates/bt-game-core/src/actors/player/states/rest.rs	394	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.rest/R1.md
+4d	bt_game_core::actors::player::states::ride	crates/bt-game-core/src/actors/player/states/ride.rs	486	2.0	0	0	4	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.ride/R1.md
+4d	bt_game_core::actors::player::states::shock_jump	crates/bt-game-core/src/actors/player/states/shock_jump.rs	290	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.shock_jump/R1.md
+4d	bt_game_core::actors::player::states::silo_wait	crates/bt-game-core/src/actors/player/states/silo_wait.rs	109	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.silo_wait/R1.md
+4d	bt_game_core::actors::player::states::splat	crates/bt-game-core/src/actors/player/states/splat.rs	135	2.0	0	0	2	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.splat/R1.md
+4d	bt_game_core::actors::player::states::split_up	crates/bt-game-core/src/actors/player/states/split_up.rs	399	2.0	0	0	3	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.split_up/R1.md
+4d	bt_game_core::actors::player::states::stand	crates/bt-game-core/src/actors/player/states/stand.rs	675	2.0	0	0	3	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.stand/R1.md
+4d	bt_game_core::actors::player::states::state_hook	crates/bt-game-core/src/actors/player/states/state_hook.rs	1047	2.5	0	1	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.state_hook/R1.md
+4d	bt_game_core::actors::player::states::swim	crates/bt-game-core/src/actors/player/states/swim.rs	444	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim/R1.md
+4d	bt_game_core::actors::player::states::swim_underwater	crates/bt-game-core/src/actors/player/states/swim_underwater.rs	397	2.5	0	1	1	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md
+4d	bt_game_core::actors::player::states::swim_underwater	crates/bt-game-core/src/actors/player/states/swim_underwater/bounce.rs	36	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md
+4d	bt_game_core::actors::player::states::swim_underwater	crates/bt-game-core/src/actors/player/states/swim_underwater/dive.rs	48	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md
+4d	bt_game_core::actors::player::states::swim_underwater	crates/bt-game-core/src/actors/player/states/swim_underwater/drone.rs	32	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md
+4d	bt_game_core::actors::player::states::swim_underwater	crates/bt-game-core/src/actors/player/states/swim_underwater/drown.rs	104	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md
+4d	bt_game_core::actors::player::states::swim_underwater	crates/bt-game-core/src/actors/player/states/swim_underwater/fast.rs	72	2.0	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md
+4d	bt_game_core::actors::player::states::swim_underwater	crates/bt-game-core/src/actors/player/states/swim_underwater/glide.rs	53	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md
+4d	bt_game_core::actors::player::states::swim_underwater	crates/bt-game-core/src/actors/player/states/swim_underwater/hurt.rs	68	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md
+4d	bt_game_core::actors::player::states::swim_underwater	crates/bt-game-core/src/actors/player/states/swim_underwater/idle.rs	64	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md
+4d	bt_game_core::actors::player::states::swim_underwater	crates/bt-game-core/src/actors/player/states/swim_underwater/locked.rs	47	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md
+4d	bt_game_core::actors::player::states::swim_underwater	crates/bt-game-core/src/actors/player/states/swim_underwater/paddle.rs	74	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md
+4d	bt_game_core::actors::player::states::swim_underwater	crates/bt-game-core/src/actors/player/states/swim_underwater/plunge.rs	69	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md
+4d	bt_game_core::actors::player::states::swim_underwater	crates/bt-game-core/src/actors/player/states/swim_underwater/pose.rs	39	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md
+4d	bt_game_core::actors::player::states::swim_underwater	crates/bt-game-core/src/actors/player/states/swim_underwater/spin.rs	33	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md
+4d	bt_game_core::actors::player::states::swim_underwater	crates/bt-game-core/src/actors/player/states/swim_underwater/split_up.rs	62	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md
+4d	bt_game_core::actors::player::states::swim_underwater	crates/bt-game-core/src/actors/player/states/swim_underwater/wait.rs	56	2.0	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md
+4d	bt_game_core::actors::player::states::talk	crates/bt-game-core/src/actors/player/states/talk.rs	112	1.5	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.talk/R1.md
+4d	bt_game_core::actors::player::states::talon_trot	crates/bt-game-core/src/actors/player/states/talon_trot.rs	544	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.talon_trot/R1.md
+4d	bt_game_core::actors::player::states::talon_trot	crates/bt-game-core/src/actors/player/states/talon_trot/movement.rs	590	2.0	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.talon_trot/R1.md
+4d	bt_game_core::actors::player::states::talon_trot	crates/bt-game-core/src/actors/player/states/talon_trot/shoes.rs	467	2.0	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.talon_trot/R1.md
+4d	bt_game_core::actors::player::states::talon_trot	crates/bt-game-core/src/actors/player/states/talon_trot/situations.rs	234	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.talon_trot/R1.md
+4d	bt_game_core::actors::player::states::taxi_pack	crates/bt-game-core/src/actors/player/states/taxi_pack.rs	1107	2.5	0	1	6	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.taxi_pack/R1.md
+4d	bt_game_core::actors::player::states::throw	crates/bt-game-core/src/actors/player/states/throw.rs	129	2.0	0	0	2	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.throw/R1.md
+4d	bt_game_core::actors::player::states::timeout	crates/bt-game-core/src/actors/player/states/timeout.rs	209	1.5	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.timeout/R1.md
+4d	bt_game_core::actors::player::states::turn	crates/bt-game-core/src/actors/player/states/turn.rs	141	1.5	0	0	0	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.turn/R1.md
+4d	bt_game_core::actors::player::states::twirl	crates/bt-game-core/src/actors/player/states/twirl.rs	122	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.twirl/R1.md
+4d	bt_game_core::actors::player::states::wading_boots	crates/bt-game-core/src/actors/player/states/wading_boots.rs	990	2.0	0	0	2	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.wading_boots/R1.md
+4d	bt_game_core::actors::player::states::walk	crates/bt-game-core/src/actors/player/states/walk.rs	561	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.walk/R1.md
+4d	bt_game_core::actors::player::states::wonderwing	crates/bt-game-core/src/actors/player/states/wonderwing.rs	652	2.0	0	0	4	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.player.states.wonderwing/R1.md
+4d	bt_game_core::actors::transformations::bee::states	crates/bt-game-core/src/actors/transformations/bee/states.rs	207	2.0	0	0	3	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.bee.states/R1.md
+4d	bt_game_core::actors::transformations::bee::states	crates/bt-game-core/src/actors/transformations/bee/states/fly.rs	522	2.0	0	0	3	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.bee.states/R1.md
+4d	bt_game_core::actors::transformations::bee::states	crates/bt-game-core/src/actors/transformations/bee/states/ground.rs	692	2.5	0	1	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.bee.states/R1.md
+4d	bt_game_core::actors::transformations::bee::stinger	crates/bt-game-core/src/actors/transformations/bee/stinger.rs	453	2.5	0	1	4	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.bee.stinger/R1.md
+4d	bt_game_core::actors::transformations::clockwork_kazooie::states	crates/bt-game-core/src/actors/transformations/clockwork_kazooie/states.rs	919	2.5	0	1	4	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.clockwork_kazooie.states/R1.md
+4d	bt_game_core::actors::transformations::detonator::states	crates/bt-game-core/src/actors/transformations/detonator/states.rs	1374	2.5	0	1	4	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.detonator.states/R1.md
+4d	bt_game_core::actors::transformations::golden_goliath	crates/bt-game-core/src/actors/transformations/golden_goliath.rs	849	2.0	0	0	3	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.golden_goliath/R1.md
+4d	bt_game_core::actors::transformations::golden_goliath	crates/bt-game-core/src/actors/transformations/golden_goliath/statue.rs	455	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.golden_goliath/R1.md
+4d	bt_game_core::actors::transformations::mumbo::spells	crates/bt-game-core/src/actors/transformations/mumbo/spells.rs	3	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.spells/R1.md
+4d	bt_game_core::actors::transformations::mumbo::spells	crates/bt-game-core/src/actors/transformations/mumbo/spells/heal.rs	420	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.spells/R1.md
+4d	bt_game_core::actors::transformations::mumbo::states	crates/bt-game-core/src/actors/transformations/mumbo/states.rs	16	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.states/R1.md
+4d	bt_game_core::actors::transformations::mumbo::states	crates/bt-game-core/src/actors/transformations/mumbo/states/cast_spell.rs	185	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.states/R1.md
+4d	bt_game_core::actors::transformations::mumbo::states	crates/bt-game-core/src/actors/transformations/mumbo/states/common.rs	260	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.states/R1.md
+4d	bt_game_core::actors::transformations::mumbo::states	crates/bt-game-core/src/actors/transformations/mumbo/states/die.rs	131	2.0	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.states/R1.md
+4d	bt_game_core::actors::transformations::mumbo::states	crates/bt-game-core/src/actors/transformations/mumbo/states/drone.rs	31	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.states/R1.md
+4d	bt_game_core::actors::transformations::mumbo::states	crates/bt-game-core/src/actors/transformations/mumbo/states/fall.rs	84	2.0	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.states/R1.md
+4d	bt_game_core::actors::transformations::mumbo::states	crates/bt-game-core/src/actors/transformations/mumbo/states/idle.rs	184	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.states/R1.md
+4d	bt_game_core::actors::transformations::mumbo::states	crates/bt-game-core/src/actors/transformations/mumbo/states/jump.rs	165	2.0	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.states/R1.md
+4d	bt_game_core::actors::transformations::mumbo::states	crates/bt-game-core/src/actors/transformations/mumbo/states/ow.rs	79	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.states/R1.md
+4d	bt_game_core::actors::transformations::mumbo::states	crates/bt-game-core/src/actors/transformations/mumbo/states/rest.rs	31	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.states/R1.md
+4d	bt_game_core::actors::transformations::mumbo::states	crates/bt-game-core/src/actors/transformations/mumbo/states/somersault.rs	74	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.states/R1.md
+4d	bt_game_core::actors::transformations::mumbo::states	crates/bt-game-core/src/actors/transformations/mumbo/states/splat.rs	92	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.states/R1.md
+4d	bt_game_core::actors::transformations::mumbo::states	crates/bt-game-core/src/actors/transformations/mumbo/states/swim.rs	315	2.0	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.states/R1.md
+4d	bt_game_core::actors::transformations::mumbo::states	crates/bt-game-core/src/actors/transformations/mumbo/states/walk.rs	198	1.5	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.states/R1.md
+4d	bt_game_core::actors::transformations::mumbo::states	crates/bt-game-core/src/actors/transformations/mumbo/states/wand_attack.rs	286	2.0	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.mumbo.states/R1.md
+4d	bt_game_core::actors::transformations::snowball::component	crates/bt-game-core/src/actors/transformations/snowball/component.rs	470	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.snowball.component/R1.md
+4d	bt_game_core::actors::transformations::snowball::states	crates/bt-game-core/src/actors/transformations/snowball/states.rs	312	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.snowball.states/R1.md
+4d	bt_game_core::actors::transformations::snowball::states	crates/bt-game-core/src/actors/transformations/snowball/states/bounce.rs	46	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.snowball.states/R1.md
+4d	bt_game_core::actors::transformations::snowball::states	crates/bt-game-core/src/actors/transformations/snowball/states/die.rs	42	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.snowball.states/R1.md
+4d	bt_game_core::actors::transformations::snowball::states	crates/bt-game-core/src/actors/transformations/snowball/states/drone.rs	32	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.snowball.states/R1.md
+4d	bt_game_core::actors::transformations::snowball::states	crates/bt-game-core/src/actors/transformations/snowball/states/fall.rs	62	2.0	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.snowball.states/R1.md
+4d	bt_game_core::actors::transformations::snowball::states	crates/bt-game-core/src/actors/transformations/snowball/states/idle.rs	57	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.snowball.states/R1.md
+4d	bt_game_core::actors::transformations::snowball::states	crates/bt-game-core/src/actors/transformations/snowball/states/jump.rs	83	2.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.snowball.states/R1.md
+4d	bt_game_core::actors::transformations::snowball::states	crates/bt-game-core/src/actors/transformations/snowball/states/rest.rs	40	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.snowball.states/R1.md
+4d	bt_game_core::actors::transformations::snowball::states	crates/bt-game-core/src/actors/transformations/snowball/states/roll.rs	98	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.snowball.states/R1.md
+4d	bt_game_core::actors::transformations::snowball::states	crates/bt-game-core/src/actors/transformations/snowball/states/spin_out.rs	44	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.snowball.states/R1.md
+4d	bt_game_core::actors::transformations::stony	crates/bt-game-core/src/actors/transformations/stony.rs	970	2.5	0	1	4	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.stony/R1.md
+4d	bt_game_core::actors::transformations::submarine::sonar_ping	crates/bt-game-core/src/actors/transformations/submarine/sonar_ping.rs	182	1.5	0	0	1	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.submarine.sonar_ping/R1.md
+4d	bt_game_core::actors::transformations::submarine::states	crates/bt-game-core/src/actors/transformations/submarine/states.rs	805	2.0	0	0	5	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.submarine.states/R1.md
+4d	bt_game_core::actors::transformations::submarine::torpedo	crates/bt-game-core/src/actors/transformations/submarine/torpedo.rs	510	2.0	0	0	5	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.submarine.torpedo/R1.md
+4d	bt_game_core::actors::transformations::trex	crates/bt-game-core/src/actors/transformations/trex.rs	3	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.trex/R1.md
+4d	bt_game_core::actors::transformations::trex	crates/bt-game-core/src/actors/transformations/trex/states.rs	547	2.0	0	0	3	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.trex/R1.md
+4d	bt_game_core::actors::transformations::trex	crates/bt-game-core/src/actors/transformations/trex/states/large.rs	739	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.trex/R1.md
+4d	bt_game_core::actors::transformations::trex	crates/bt-game-core/src/actors/transformations/trex/states/small.rs	802	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.trex/R1.md
+4d	bt_game_core::actors::transformations::van::coin	crates/bt-game-core/src/actors/transformations/van/coin.rs	108	1.5	0	0	0	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.van.coin/R1.md
+4d	bt_game_core::actors::transformations::van::states	crates/bt-game-core/src/actors/transformations/van/states.rs	1096	2.0	0	0	3	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.van.states/R1.md
+4d	bt_game_core::actors::transformations::vehicle_swim	crates/bt-game-core/src/actors/transformations/vehicle_swim.rs	560	1.5	0	0	1	3	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.vehicle_swim/R1.md
+4d	bt_game_core::actors::transformations::washing_machine::laundry	crates/bt-game-core/src/actors/transformations/washing_machine/laundry.rs	303	1.5	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.washing_machine.laundry/R1.md
+4d	bt_game_core::actors::transformations::washing_machine::states	crates/bt-game-core/src/actors/transformations/washing_machine/states.rs	393	2.0	0	0	4	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.washing_machine.states/R1.md
+4d	bt_game_core::actors::transformations::washing_machine::states	crates/bt-game-core/src/actors/transformations/washing_machine/states/bounce.rs	46	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.washing_machine.states/R1.md
+4d	bt_game_core::actors::transformations::washing_machine::states	crates/bt-game-core/src/actors/transformations/washing_machine/states/die.rs	128	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.washing_machine.states/R1.md
+4d	bt_game_core::actors::transformations::washing_machine::states	crates/bt-game-core/src/actors/transformations/washing_machine/states/drone.rs	72	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.washing_machine.states/R1.md
+4d	bt_game_core::actors::transformations::washing_machine::states	crates/bt-game-core/src/actors/transformations/washing_machine/states/fall.rs	89	1.5	0	0	0	2	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.washing_machine.states/R1.md
+4d	bt_game_core::actors::transformations::washing_machine::states	crates/bt-game-core/src/actors/transformations/washing_machine/states/idle.rs	62	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.washing_machine.states/R1.md
+4d	bt_game_core::actors::transformations::washing_machine::states	crates/bt-game-core/src/actors/transformations/washing_machine/states/jump.rs	122	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.washing_machine.states/R1.md
+4d	bt_game_core::actors::transformations::washing_machine::states	crates/bt-game-core/src/actors/transformations/washing_machine/states/rest.rs	34	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.washing_machine.states/R1.md
+4d	bt_game_core::actors::transformations::washing_machine::states	crates/bt-game-core/src/actors/transformations/washing_machine/states/shoot.rs	73	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.washing_machine.states/R1.md
+4d	bt_game_core::actors::transformations::washing_machine::states	crates/bt-game-core/src/actors/transformations/washing_machine/states/spin.rs	42	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.washing_machine.states/R1.md
+4d	bt_game_core::actors::transformations::washing_machine::states	crates/bt-game-core/src/actors/transformations/washing_machine/states/walk.rs	90	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.washing_machine.states/R1.md
+4d	bt_game_core::actors::transformations::washing_machine::states	crates/bt-game-core/src/actors/transformations/washing_machine/states/wash_worker.rs	165	2.0	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.actors.transformations.washing_machine.states/R1.md
+4d	bt_game_core::subsystems::camera::deflect	crates/bt-game-core/src/subsystems/camera/deflect.rs	97	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.deflect/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes.rs	166	2.0	0	0	3	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/bee.rs	51	1.5	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/climb.rs	56	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/death.rs	60	1.5	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/dive.rs	62	1.5	0	0	0	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/dolly.rs	96	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/first_person.rs	331	1.5	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/fixed_pos_rot.rs	156	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/fixed_position.rs	84	2.0	0	0	2	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/fly.rs	77	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/glide.rs	2	1.5	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/jiggy_jig.rs	60	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/ledge.rs	48	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/pan.rs	66	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/pivot.rs	73	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/spiral.rs	89	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/spline.rs	325	3.0	0	1	1	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/string.rs	98	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/submarine.rs	68	2.0	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/suck.rs	55	1.5	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/swim.rs	77	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/talon_torpedo.rs	46	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/target.rs	88	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::modes	crates/bt-game-core/src/subsystems/camera/modes/waypoint.rs	168	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.modes/R1.md
+4d	bt_game_core::subsystems::camera::node_db	crates/bt-game-core/src/subsystems/camera/node_db.rs	669	2.0	0	0	4	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.node_db/R1.md
+4d	bt_game_core::subsystems::camera::player_camera	crates/bt-game-core/src/subsystems/camera/player_camera.rs	277	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.player_camera/R1.md
+4d	bt_game_core::subsystems::camera::pod	crates/bt-game-core/src/subsystems/camera/pod.rs	1112	2.0	0	0	4	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.pod/R1.md
+4d	bt_game_core::subsystems::camera::pod	crates/bt-game-core/src/subsystems/camera/pod/dialog.rs	1095	3.0	0	2	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.pod/R1.md
+4d	bt_game_core::subsystems::camera::pod	crates/bt-game-core/src/subsystems/camera/pod/fixed.rs	152	2.5	0	1	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.pod/R1.md
+4d	bt_game_core::subsystems::camera::pod	crates/bt-game-core/src/subsystems/camera/pod/node_cam.rs	737	2.5	0	1	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.pod/R1.md
+4d	bt_game_core::subsystems::camera::start	crates/bt-game-core/src/subsystems/camera/start.rs	52	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.start/R1.md
+4d	bt_game_core::subsystems::camera::wibble	crates/bt-game-core/src/subsystems/camera/wibble.rs	80	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.camera.wibble/R1.md
+4d	bt_game_core::subsystems::cheats::code_chamber	crates/bt-game-core/src/subsystems/cheats/code_chamber.rs	662	2.0	0	0	5	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cheats.code_chamber/R1.md
+4d	bt_game_core::subsystems::cheats::menu	crates/bt-game-core/src/subsystems/cheats/menu.rs	415	2.0	0	0	4	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cheats.menu/R1.md
+4d	bt_game_core::subsystems::combat::freeze	crates/bt-game-core/src/subsystems/combat/freeze.rs	252	2.0	0	0	3	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.combat.freeze/R1.md
+4d	bt_game_core::subsystems::combat::freeze	crates/bt-game-core/src/subsystems/combat/freeze/block.rs	280	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.combat.freeze/R1.md
+4d	bt_game_core::subsystems::combat::freeze	crates/bt-game-core/src/subsystems/combat/freeze/chunks.rs	625	2.0	0	0	2	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.combat.freeze/R1.md
+4d	bt_game_core::subsystems::combat::freeze	crates/bt-game-core/src/subsystems/combat/freeze/chunks_build.rs	258	1.5	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.combat.freeze/R1.md
+4d	bt_game_core::subsystems::combat::hit_table	crates/bt-game-core/src/subsystems/combat/hit_table.rs	295	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.combat.hit_table/R1.md
+4d	bt_game_core::subsystems::combat::homing	crates/bt-game-core/src/subsystems/combat/homing.rs	193	1.5	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.combat.homing/R1.md
+4d	bt_game_core::subsystems::cutscene::anim_seq	crates/bt-game-core/src/subsystems/cutscene/anim_seq.rs	232	1.5	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cutscene.anim_seq/R1.md
+4d	bt_game_core::subsystems::cutscene::anim_sequence	crates/bt-game-core/src/subsystems/cutscene/anim_sequence.rs	138	1.5	0	0	0	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cutscene.anim_sequence/R1.md
+4d	bt_game_core::subsystems::cutscene::credits	crates/bt-game-core/src/subsystems/cutscene/credits.rs	723	2.0	0	0	2	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cutscene.credits/R1.md
+4d	bt_game_core::subsystems::cutscene::credits	crates/bt-game-core/src/subsystems/cutscene/credits/chompas_lunch.rs	206	1.5	0	0	1	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cutscene.credits/R1.md
+4d	bt_game_core::subsystems::cutscene::director	crates/bt-game-core/src/subsystems/cutscene/director.rs	409	2.0	0	0	3	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cutscene.director/R1.md
+4d	bt_game_core::subsystems::cutscene::intro	crates/bt-game-core/src/subsystems/cutscene/intro.rs	7	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cutscene.intro/R1.md
+4d	bt_game_core::subsystems::cutscene::intro::anim_cues	crates/bt-game-core/src/subsystems/cutscene/intro/anim_cues.rs	267	2.0	0	0	4	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cutscene.intro.anim_cues/R1.md
+4d	bt_game_core::subsystems::cutscene::intro::anim_cues	crates/bt-game-core/src/subsystems/cutscene/intro/anim_cues/cue_scripts.rs	2936	2.5	0	1	2	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cutscene.intro.anim_cues/R1.md
+4d	bt_game_core::subsystems::cutscene::intro::camera	crates/bt-game-core/src/subsystems/cutscene/intro/camera.rs	160	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cutscene.intro.camera/R1.md
+4d	bt_game_core::subsystems::cutscene::intro::character	crates/bt-game-core/src/subsystems/cutscene/intro/character.rs	908	2.5	0	1	5	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cutscene.intro.character/R1.md
+4d	bt_game_core::subsystems::cutscene::intro::character	crates/bt-game-core/src/subsystems/cutscene/intro/character/cue_script.rs	1745	2.5	0	1	3	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cutscene.intro.character/R1.md
+4d	bt_game_core::subsystems::cutscene::intro::cue_drivers	crates/bt-game-core/src/subsystems/cutscene/intro/cue_drivers.rs	294	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cutscene.intro.cue_drivers/R1.md
+4d	bt_game_core::subsystems::cutscene::intro::ticker	crates/bt-game-core/src/subsystems/cutscene/intro/ticker.rs	318	2.0	0	0	3	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cutscene.intro.ticker/R1.md
+4d	bt_game_core::subsystems::cutscene::intro_sync	crates/bt-game-core/src/subsystems/cutscene/intro_sync.rs	159	1.5	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cutscene.intro_sync/R1.md
+4d	bt_game_core::subsystems::cutscene::sequence_tables	crates/bt-game-core/src/subsystems/cutscene/sequence_tables.rs	46	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.cutscene.sequence_tables/R1.md
+4d	bt_game_core::subsystems::dialog::camera	crates/bt-game-core/src/subsystems/dialog/camera.rs	324	2.5	0	1	3	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.dialog.camera/R1.md
+4d	bt_game_core::subsystems::dialog::exec	crates/bt-game-core/src/subsystems/dialog/exec.rs	8	1.0	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.dialog.exec/R1.md
+4d	bt_game_core::subsystems::dialog::exec	crates/bt-game-core/src/subsystems/dialog/exec/frame.rs	299	2.0	0	0	3	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.dialog.exec/R1.md
+4d	bt_game_core::subsystems::dialog::exec	crates/bt-game-core/src/subsystems/dialog/exec/phases.rs	320	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.dialog.exec/R1.md
+4d	bt_game_core::subsystems::dialog::exec	crates/bt-game-core/src/subsystems/dialog/exec/script.rs	824	2.0	0	0	8	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.dialog.exec/R1.md
+4d	bt_game_core::subsystems::dialog::exec	crates/bt-game-core/src/subsystems/dialog/exec/start.rs	447	2.0	0	0	4	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.dialog.exec/R1.md
+4d	bt_game_core::subsystems::dialog::first_time	crates/bt-game-core/src/subsystems/dialog/first_time.rs	65	1.5	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.dialog.first_time/R1.md
+4d	bt_game_core::subsystems::dialog::state	crates/bt-game-core/src/subsystems/dialog/state.rs	65	1.5	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.dialog.state/R1.md
+4d	bt_game_core::subsystems::dialog::zoombox	crates/bt-game-core/src/subsystems/dialog/zoombox.rs	20	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.dialog.zoombox/R1.md
+4d	bt_game_core::subsystems::dialog::zoombox	crates/bt-game-core/src/subsystems/dialog/zoombox/draw.rs	265	2.0	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.dialog.zoombox/R1.md
+4d	bt_game_core::subsystems::dialog::zoombox	crates/bt-game-core/src/subsystems/dialog/zoombox/frame.rs	913	2.0	0	0	4	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.dialog.zoombox/R1.md
+4d	bt_game_core::subsystems::dialog::zoombox	crates/bt-game-core/src/subsystems/dialog/zoombox/record.rs	636	2.0	0	0	5	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.dialog.zoombox/R1.md
+4d	bt_game_core::subsystems::dialog::zoombox	crates/bt-game-core/src/subsystems/dialog/zoombox/tables.rs	9	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.dialog.zoombox/R1.md
+4d	bt_game_core::subsystems::dialog::zoombox	crates/bt-game-core/src/subsystems/dialog/zoombox/voice.rs	288	2.0	0	0	1	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.dialog.zoombox/R1.md
+4d	bt_game_core::subsystems::dialog::zoombox_data	crates/bt-game-core/src/subsystems/dialog/zoombox_data.rs	217	1.5	0	0	0	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.dialog.zoombox_data/R1.md
+4d	bt_game_core::subsystems::effects::ambient_kit	crates/bt-game-core/src/subsystems/effects/ambient_kit.rs	139	2.0	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.ambient_kit/R1.md
+4d	bt_game_core::subsystems::effects::ambient_sounder	crates/bt-game-core/src/subsystems/effects/ambient_sounder.rs	47	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.ambient_sounder/R1.md
+4d	bt_game_core::subsystems::effects::appear_fx	crates/bt-game-core/src/subsystems/effects/appear_fx.rs	448	2.5	0	1	3	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.appear_fx/R1.md
+4d	bt_game_core::subsystems::effects::egg_effects	crates/bt-game-core/src/subsystems/effects/egg_effects.rs	278	1.5	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.egg_effects/R1.md
+4d	bt_game_core::subsystems::effects::electric_sparks	crates/bt-game-core/src/subsystems/effects/electric_sparks.rs	128	1.5	0	0	0	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.electric_sparks/R1.md
+4d	bt_game_core::subsystems::effects::exploder	crates/bt-game-core/src/subsystems/effects/exploder.rs	124	1.5	0	0	0	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.exploder/R1.md
+4d	bt_game_core::subsystems::effects::exploder	crates/bt-game-core/src/subsystems/effects/exploder/api.rs	325	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.exploder/R1.md
+4d	bt_game_core::subsystems::effects::exploder	crates/bt-game-core/src/subsystems/effects/exploder/kind.rs	184	2.0	0	0	3	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.exploder/R1.md
+4d	bt_game_core::subsystems::effects::exploder	crates/bt-game-core/src/subsystems/effects/exploder/pieces.rs	444	2.0	0	0	4	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.exploder/R1.md
+4d	bt_game_core::subsystems::effects::exploder	crates/bt-game-core/src/subsystems/effects/exploder/skeleton.rs	589	2.5	0	1	2	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.exploder/R1.md
+4d	bt_game_core::subsystems::effects::fire	crates/bt-game-core/src/subsystems/effects/fire.rs	223	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.fire/R1.md
+4d	bt_game_core::subsystems::effects::fire	crates/bt-game-core/src/subsystems/effects/fire/fire.rs	355	2.0	0	0	3	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.fire/R1.md
+4d	bt_game_core::subsystems::effects::fire	crates/bt-game-core/src/subsystems/effects/fire/flamer.rs	359	2.0	0	0	3	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.fire/R1.md
+4d	bt_game_core::subsystems::effects::fire	crates/bt-game-core/src/subsystems/effects/fire/limiter.rs	86	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.fire/R1.md
+4d	bt_game_core::subsystems::effects::fire	crates/bt-game-core/src/subsystems/effects/fire/static_torch.rs	115	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.fire/R1.md
+4d	bt_game_core::subsystems::effects::floor_bubbles	crates/bt-game-core/src/subsystems/effects/floor_bubbles.rs	96	1.5	0	0	0	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.floor_bubbles/R1.md
+4d	bt_game_core::subsystems::effects::floor_smoke	crates/bt-game-core/src/subsystems/effects/floor_smoke.rs	132	2.0	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.floor_smoke/R1.md
+4d	bt_game_core::subsystems::effects::footsteps	crates/bt-game-core/src/subsystems/effects/footsteps.rs	421	1.5	0	0	1	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.footsteps/R1.md
+4d	bt_game_core::subsystems::effects::generic_presets	crates/bt-game-core/src/subsystems/effects/generic_presets.rs	39	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.generic_presets/R1.md
+4d	bt_game_core::subsystems::effects::lights	crates/bt-game-core/src/subsystems/effects/lights.rs	39	1.5	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.lights/R1.md
+4d	bt_game_core::subsystems::effects::lights	crates/bt-game-core/src/subsystems/effects/lights/demon.rs	100	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.lights/R1.md
+4d	bt_game_core::subsystems::effects::lights	crates/bt-game-core/src/subsystems/effects/lights/fader.rs	198	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.lights/R1.md
+4d	bt_game_core::subsystems::effects::lights	crates/bt-game-core/src/subsystems/effects/lights/halo.rs	223	2.0	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.lights/R1.md
+4d	bt_game_core::subsystems::effects::mumbo_magic	crates/bt-game-core/src/subsystems/effects/mumbo_magic.rs	26	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.mumbo_magic/R1.md
+4d	bt_game_core::subsystems::effects::mumbo_magic	crates/bt-game-core/src/subsystems/effects/mumbo_magic/effect.rs	680	2.5	0	1	3	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.mumbo_magic/R1.md
+4d	bt_game_core::subsystems::effects::mumbo_magic	crates/bt-game-core/src/subsystems/effects/mumbo_magic/spell_bag.rs	227	2.0	0	0	3	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.mumbo_magic/R1.md
+4d	bt_game_core::subsystems::effects::rain_ripples	crates/bt-game-core/src/subsystems/effects/rain_ripples.rs	91	1.5	0	0	0	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.rain_ripples/R1.md
+4d	bt_game_core::subsystems::effects::smoke_puff	crates/bt-game-core/src/subsystems/effects/smoke_puff.rs	20	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.smoke_puff/R1.md
+4d	bt_game_core::subsystems::effects::sparkle	crates/bt-game-core/src/subsystems/effects/sparkle.rs	177	1.5	0	0	0	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.sparkle/R1.md
+4d	bt_game_core::subsystems::effects::water	crates/bt-game-core/src/subsystems/effects/water.rs	90	2.0	0	0	2	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.water/R1.md
+4d	bt_game_core::subsystems::effects::water	crates/bt-game-core/src/subsystems/effects/water/air_bubbles.rs	38	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.water/R1.md
+4d	bt_game_core::subsystems::effects::water	crates/bt-game-core/src/subsystems/effects/water/ripple.rs	125	2.0	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.water/R1.md
+4d	bt_game_core::subsystems::effects::water	crates/bt-game-core/src/subsystems/effects/water/splash.rs	33	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.water/R1.md
+4d	bt_game_core::subsystems::effects::water	crates/bt-game-core/src/subsystems/effects/water/splash_25d.rs	44	1.5	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.water/R1.md
+4d	bt_game_core::subsystems::effects::water_drips	crates/bt-game-core/src/subsystems/effects/water_drips.rs	177	1.5	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.water_drips/R1.md
+4d	bt_game_core::subsystems::effects::waterfall	crates/bt-game-core/src/subsystems/effects/waterfall.rs	213	2.0	0	0	2	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.waterfall/R1.md
+4d	bt_game_core::subsystems::effects::weather	crates/bt-game-core/src/subsystems/effects/weather.rs	231	2.0	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.effects.weather/R1.md
+4d	bt_game_core::subsystems::paths::find	crates/bt-game-core/src/subsystems/paths/find.rs	95	1.5	0	0	0	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.paths.find/R1.md
+4d	bt_game_core::subsystems::paths::loader	crates/bt-game-core/src/subsystems/paths/loader.rs	479	2.0	0	0	4	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.paths.loader/R1.md
+4d	bt_game_core::subsystems::paths::node_events	crates/bt-game-core/src/subsystems/paths/node_events.rs	405	2.5	0	1	1	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.paths.node_events/R1.md
+4d	bt_game_core::subsystems::paths::script	crates/bt-game-core/src/subsystems/paths/script.rs	976	2.0	0	0	7	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.paths.script/R1.md
+4d	bt_game_core::subsystems::paths::spline_follower	crates/bt-game-core/src/subsystems/paths/spline_follower.rs	470	1.5	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.paths.spline_follower/R1.md
+4d	bt_game_core::subsystems::paths::timed_spline	crates/bt-game-core/src/subsystems/paths/timed_spline.rs	524	2.0	0	0	2	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.paths.timed_spline/R1.md
+4d	bt_game_core::subsystems::physics::bounce	crates/bt-game-core/src/subsystems/physics/bounce.rs	667	2.0	0	0	5	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.physics.bounce/R1.md
+4d	bt_game_core::subsystems::physics::deflect	crates/bt-game-core/src/subsystems/physics/deflect.rs	397	1.5	0	0	2	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.physics.deflect/R1.md
+4d	bt_game_core::subsystems::physics::water_current	crates/bt-game-core/src/subsystems/physics/water_current.rs	273	1.5	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.physics.water_current/R1.md
+4d	bt_game_core::subsystems::progress::fixups	crates/bt-game-core/src/subsystems/progress/fixups.rs	83	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.progress.fixups/R1.md
+4d	bt_game_core::subsystems::progress::global_settings	crates/bt-game-core/src/subsystems/progress/global_settings.rs	275	1.5	0	0	1	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.progress.global_settings/R1.md
+4d	bt_game_core::subsystems::progress::save_checksum	crates/bt-game-core/src/subsystems/progress/save_checksum.rs	69	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.progress.save_checksum/R1.md
+4d	bt_game_core::subsystems::progress::save_data	crates/bt-game-core/src/subsystems/progress/save_data.rs	229	2.0	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.progress.save_data/R1.md
+4d	bt_game_core::subsystems::progress::save_slots	crates/bt-game-core/src/subsystems/progress/save_slots.rs	257	2.0	0	0	4	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.progress.save_slots/R1.md
+4d	bt_game_core::subsystems::progress::save_store	crates/bt-game-core/src/subsystems/progress/save_store.rs	155	2.0	0	0	2	0	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.progress.save_store/R1.md
+4d	bt_game_core::subsystems::progress::world_unlocks	crates/bt-game-core/src/subsystems/progress/world_unlocks.rs	166	2.0	0	0	2	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.progress.world_unlocks/R1.md
+4d	bt_game_core::subsystems::ui::infobar	crates/bt-game-core/src/subsystems/ui/infobar.rs	545	2.0	0	0	3	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.ui.infobar/R1.md
+4d	bt_game_core::subsystems::ui::infobar	crates/bt-game-core/src/subsystems/ui/infobar/counter_text.rs	260	2.0	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.ui.infobar/R1.md
+4d	bt_game_core::subsystems::ui::infobar	crates/bt-game-core/src/subsystems/ui/infobar/icon_row.rs	175	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.ui.infobar/R1.md
+4d	bt_game_core::subsystems::ui::intro_text	crates/bt-game-core/src/subsystems/ui/intro_text.rs	494	2.0	0	0	3	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.ui.intro_text/R1.md
+4d	bt_game_core::subsystems::ui::option_menu	crates/bt-game-core/src/subsystems/ui/option_menu.rs	1156	2.0	0	0	5	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.ui.option_menu/R1.md
+4d	bt_game_core::subsystems::ui::option_menu	crates/bt-game-core/src/subsystems/ui/option_menu/boxes.rs	699	2.0	0	0	3	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.ui.option_menu/R1.md
+4d	bt_game_core::subsystems::ui::pause_menu	crates/bt-game-core/src/subsystems/ui/pause_menu.rs	837	2.5	0	1	3	3	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.ui.pause_menu/R1.md
+4d	bt_game_core::subsystems::ui::pause_menu	crates/bt-game-core/src/subsystems/ui/pause_menu/header.rs	148	2.0	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.ui.pause_menu/R1.md
+4d	bt_game_core::subsystems::ui::pause_menu	crates/bt-game-core/src/subsystems/ui/pause_menu/totals.rs	360	2.0	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.ui.pause_menu/R1.md
+4d	bt_game_core::subsystems::ui::screen_adjust	crates/bt-game-core/src/subsystems/ui/screen_adjust.rs	169	1.5	0	0	0	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.ui.screen_adjust/R1.md
+4d	bt_game_core::subsystems::ui::screen_draw	crates/bt-game-core/src/subsystems/ui/screen_draw.rs	174	1.5	0	0	0	2	f0988b4	docs/reviews/wave4d/bt_game_core.subsystems.ui.screen_draw/R1.md
+4d	bt_game_core::world::manager::level	crates/bt-game-core/src/world/manager/level.rs	232	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.world.manager.level/R1.md
+4d	bt_game_core::world::manager::lifecycle	crates/bt-game-core/src/world/manager/lifecycle.rs	2	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.world.manager.lifecycle/R1.md
+4d	bt_game_core::world::manager::map_load	crates/bt-game-core/src/world/manager/map_load.rs	79	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.world.manager.map_load/R1.md
+4d	bt_game_core::world::manager::map_state_store	crates/bt-game-core/src/world/manager/map_state_store.rs	125	1.5	0	0	0	3	f0988b4	docs/reviews/wave4d/bt_game_core.world.manager.map_state_store/R1.md
+4d	bt_game_core::world::manager::map_table	crates/bt-game-core/src/world/manager/map_table.rs	85	1.5	0	0	1	0	f0988b4	docs/reviews/wave4d/bt_game_core.world.manager.map_table/R1.md
+4d	bt_game_core::world::mesh_fx::bounce	crates/bt-game-core/src/world/mesh_fx/bounce.rs	376	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.bounce/R1.md
+4d	bt_game_core::world::mesh_fx::flame	crates/bt-game-core/src/world/mesh_fx/flame.rs	204	1.5	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.flame/R1.md
+4d	bt_game_core::world::mesh_fx::flash	crates/bt-game-core/src/world/mesh_fx/flash.rs	193	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.flash/R1.md
+4d	bt_game_core::world::mesh_fx::furnace_fire	crates/bt-game-core/src/world/mesh_fx/furnace_fire.rs	492	2.0	0	0	3	1	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.furnace_fire/R1.md
+4d	bt_game_core::world::mesh_fx::glow	crates/bt-game-core/src/world/mesh_fx/glow.rs	139	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.glow/R1.md
+4d	bt_game_core::world::mesh_fx::gold_hoard	crates/bt-game-core/src/world/mesh_fx/gold_hoard.rs	122	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.gold_hoard/R1.md
+4d	bt_game_core::world::mesh_fx::light	crates/bt-game-core/src/world/mesh_fx/light.rs	78	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.light/R1.md
+4d	bt_game_core::world::mesh_fx::registry	crates/bt-game-core/src/world/mesh_fx/registry.rs	539	1.5	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.registry/R1.md
+4d	bt_game_core::world::mesh_fx::scroll	crates/bt-game-core/src/world/mesh_fx/scroll.rs	64	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.scroll/R1.md
+4d	bt_game_core::world::mesh_fx::twinkle	crates/bt-game-core/src/world/mesh_fx/twinkle.rs	469	2.0	0	0	1	3	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.twinkle/R1.md
+4d	bt_game_core::world::mesh_fx::vp	crates/bt-game-core/src/world/mesh_fx/vp.rs	432	2.0	0	0	2	3	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.vp/R1.md
+4d	bt_game_core::world::mesh_fx::vp	crates/bt-game-core/src/world/mesh_fx/vp/flicker.rs	52	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.vp/R1.md
+4d	bt_game_core::world::mesh_fx::vp	crates/bt-game-core/src/world/mesh_fx/vp/glow.rs	43	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.vp/R1.md
+4d	bt_game_core::world::mesh_fx::vp	crates/bt-game-core/src/world/mesh_fx/vp/light.rs	248	1.5	0	0	0	3	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.vp/R1.md
+4d	bt_game_core::world::mesh_fx::vp	crates/bt-game-core/src/world/mesh_fx/vp/scroll.rs	57	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.vp/R1.md
+4d	bt_game_core::world::mesh_fx::vp	crates/bt-game-core/src/world/mesh_fx/vp/wibble.rs	168	1.5	0	0	0	2	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.vp/R1.md
+4d	bt_game_core::world::mesh_fx::water	crates/bt-game-core/src/world/mesh_fx/water.rs	135	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.water/R1.md
+4d	bt_game_core::world::mesh_fx::wave	crates/bt-game-core/src/world/mesh_fx/wave.rs	103	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.wave/R1.md
+4d	bt_game_core::world::mesh_fx::wibble	crates/bt-game-core/src/world/mesh_fx/wibble.rs	220	1.5	0	0	0	2	f0988b4	docs/reviews/wave4d/bt_game_core.world.mesh_fx.wibble/R1.md
+4d	bt_game_core::world::props	crates/bt-game-core/src/world/props.rs	3	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.world.props/R1.md
+4d	bt_game_core::world::props	crates/bt-game-core/src/world/props/floater.rs	238	1.5	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.world.props/R1.md
+4d	bt_game_core::world::scene::lens_flare	crates/bt-game-core/src/world/scene/lens_flare.rs	367	2.0	0	0	4	3	f0988b4	docs/reviews/wave4d/bt_game_core.world.scene.lens_flare/R1.md
+4d	bt_game_core::world::scene::map_model	crates/bt-game-core/src/world/scene/map_model.rs	580	2.0	0	0	5	3	f0988b4	docs/reviews/wave4d/bt_game_core.world.scene.map_model/R1.md
+4d	bt_game_core::world::scene::map_sections	crates/bt-game-core/src/world/scene/map_sections.rs	820	2.5	0	1	4	2	f0988b4	docs/reviews/wave4d/bt_game_core.world.scene.map_sections/R1.md
+4d	bt_game_core::world::scene::props	crates/bt-game-core/src/world/scene/props.rs	280	2.0	0	0	2	1	f0988b4	docs/reviews/wave4d/bt_game_core.world.scene.props/R1.md
+4d	bt_game_core::world::scene::sky	crates/bt-game-core/src/world/scene/sky.rs	291	1.5	0	0	1	2	f0988b4	docs/reviews/wave4d/bt_game_core.world.scene.sky/R1.md
+4d	bt_game_core::world::spatial::cube_grid	crates/bt-game-core/src/world/spatial/cube_grid.rs	301	2.0	0	0	3	2	f0988b4	docs/reviews/wave4d/bt_game_core.world.spatial.cube_grid/R1.md
+4d	bt_game_core::world::spatial::map_sections	crates/bt-game-core/src/world/spatial/map_sections.rs	505	2.0	0	0	3	1	f0988b4	docs/reviews/wave4d/bt_game_core.world.spatial.map_sections/R1.md
+4d	bt_game_core::world::spatial::prop_search	crates/bt-game-core/src/world/spatial/prop_search.rs	519	2.0	0	0	3	2	f0988b4	docs/reviews/wave4d/bt_game_core.world.spatial.prop_search/R1.md
+4d	bt_game_core::world::spatial::water	crates/bt-game-core/src/world/spatial/water.rs	38	1.5	0	0	0	1	f0988b4	docs/reviews/wave4d/bt_game_core.world.spatial.water/R1.md
+4d	bt_game_core::world::spatial::zone_bounds	crates/bt-game-core/src/world/spatial/zone_bounds.rs	641	2.0	0	0	4	2	f0988b4	docs/reviews/wave4d/bt_game_core.world.spatial.zone_bounds/R1.md
+4d	bt_game_core::world::transit::chuffy	crates/bt-game-core/src/world/transit/chuffy.rs	614	2.0	0	0	4	2	f0988b4	docs/reviews/wave4d/bt_game_core.world.transit.chuffy/R1.md
+4d	bt_game_core::world::transit::chuffy	crates/bt-game-core/src/world/transit/chuffy/timetable.rs	280	2.0	0	0	3	1	f0988b4	docs/reviews/wave4d/bt_game_core.world.transit.chuffy/R1.md
+4d	bt_game_core::world::transit::entrances	crates/bt-game-core/src/world/transit/entrances.rs	2	1.0	0	0	0	0	f0988b4	docs/reviews/wave4d/bt_game_core.world.transit.entrances/R1.md
+4d	bt_game_core::world::transit::goto	crates/bt-game-core/src/world/transit/goto.rs	342	2.0	0	0	2	2	f0988b4	docs/reviews/wave4d/bt_game_core.world.transit.goto/R1.md
+4d	bt_game_core::world::transit::map_exits	crates/bt-game-core/src/world/transit/map_exits.rs	796	2.0	0	0	4	0	f0988b4	docs/reviews/wave4d/bt_game_core.world.transit.map_exits/R1.md
+4d	bt_game_core::world::transit::restart	crates/bt-game-core/src/world/transit/restart.rs	70	1.5	0	0	1	1	f0988b4	docs/reviews/wave4d/bt_game_core.world.transit.restart/R1.md
+4d	bt_game_core::world::triggers::player_control_zone	crates/bt-game-core/src/world/triggers/player_control_zone.rs	789	2.0	0	0	5	3	f0988b4	docs/reviews/wave4d/bt_game_core.world.triggers.player_control_zone/R1.md

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """The review inventory: docs/reviews/inventory.tsv, files.tsv and INDEX.md.
 
-One row per unit of review in inventory.tsv: a top-level module of a
-crate (`x.rs` and the directory `x/` beside it, or the crate root). Every
-Rust file in it is graded on its own in the unit's review sheet.
+One row per unit of review in inventory.tsv: a module of a crate (`x.rs`
+and the directory `x/` beside it, or the crate root), as a rule a top-level
+one; a large module is split into units of its submodules, and then the
+files of a unit nested inside another belong to the nested unit only. Every
+Rust file in a unit is graded on its own in the unit's review sheet.
 
 Hand-kept in inventory.tsv: wave, module, path, target, sheet. Everything
 else is filled by this tool: the sizes by `refresh`, the review data by
@@ -14,7 +16,9 @@ inventory.tsv columns:
   wave     wave that ported the module (1, 2, 3, 4, 5a, …)
   module   Rust path, e.g. bt_core::math
   path     the module below the repository without `.rs`: its file `<path>.rs`
-           and its directory `<path>/`, whichever exist (the crate root: lib.rs)
+           and its directory `<path>/`, whichever exist (the crate root: lib.rs);
+           with `.rs`, the file alone (a root-only unit: its submodules are
+           units of their own or of a later wave)
   files    source files with a review view (test-only files not counted)
   lines    lines of those files
   view     lines of their review views (what a reviewer reads)
@@ -33,7 +37,9 @@ columns empty where the latest sheet has no grade for it.
 
 A grade is one of 1.0 … 6.0 in steps of 0.5, a range "2.0 to 2.5" (it
 counts as its worse end), or "n/a" (a file the reviewer could not judge;
-it does not count for the worst grade).
+it does not count for the worst grade). A sheet may list a test-support
+file of the unit (no view, see review_view.py) with "n/a"; it is not
+counted as a file of the unit.
 
 Status of a unit (derived, not stored): open (no sheet); done (worst file
 grade at or better than the target, and no bug); rework (otherwise);
@@ -106,22 +112,34 @@ def module_name(path):
     crate = p.split("/")[1].replace("-", "_")
     rest = p.split("/src/", 1)[1] if "/src/" in p else ""
     rest = rest[:-3] if rest.endswith(".rs") else rest
+    if rest.endswith("/mod"):
+        rest = rest[:-4]
     if rest in ("", "lib", "main"):
         return crate
-    return crate + "::" + rest.replace("/mod", "").replace("/", "::")
+    return crate + "::" + rest.replace("/", "::")
 
 
 def parts(path):
-    """A unit's sources: `x.rs` and the directory `x/` beside it, or a lone file."""
+    """A unit's sources: `x.rs` and the directory `x/` beside it; a path that
+    ends in `.rs` is that file alone (a root-only unit)."""
+    if path.endswith(".rs"):
+        return [path] if os.path.exists(path) else []
+    return [p for p in (path + ".rs", path) if os.path.exists(p)]
+
+
+def nested(path, paths):
+    """The units among `paths` that lie inside the unit `path`."""
     stem = path[:-3] if path.endswith(".rs") else path
-    return [p for p in (stem + ".rs", stem) if os.path.exists(p)]
+    return [p for p in paths if p != path and p.startswith(stem + "/")]
 
 
-def unit_files(path):
-    """(file, original lines, view lines) of every non-test source file of a unit."""
+def unit_files(path, inner=()):
+    """(file, original lines, view lines) of every non-test source file of a unit,
+    without the files of the units `inner` nested inside it."""
     out = []
+    taken = {f.replace(os.sep, "/") for p in inner for f in sources(".", parts(p))}
     for rel in sources(".", parts(path)):
-        if is_test_file(rel):
+        if is_test_file(rel) or rel.replace(os.sep, "/") in taken:
             continue
         src = open(rel, encoding="utf-8").read().split("\n")
         if src and src[-1] == "":
@@ -212,7 +230,7 @@ def cmd_add(args):
         if name in known:
             print("already listed:", name)
             continue
-        fs = unit_files(p)
+        fs = unit_files(p, nested(p, [r["path"] for r in rows] + paths))
         row = dict.fromkeys(COLS, "")
         row.update(wave=wave, module=name, path=p, files=str(len(fs)),
                    lines=str(sum(f[1] for f in fs)), view=str(sum(f[2] for f in fs)), target="2.0")
@@ -223,14 +241,16 @@ def cmd_add(args):
 
 def cmd_refresh(_):
     rows = load()
+    every = [r["path"] for r in rows]
     for r in rows:
-        fs = unit_files(r["path"])
+        fs = unit_files(r["path"], nested(r["path"], every))
         r["files"], r["lines"], r["view"] = str(len(fs)), str(sum(f[1] for f in fs)), str(sum(f[2] for f in fs))
     save(rows)
 
 
 def cmd_sync(_):
     rows, out = load(), []
+    every = [r["path"] for r in rows]
     for r in rows:
         head, graded = parse_sheet(r["sheet"]) if r["sheet"] and os.path.exists(r["sheet"]) else ({}, {})
         for k in ("grade", "split", "commit", "date"):
@@ -241,7 +261,7 @@ def cmd_sync(_):
         r["worst"] = f"{worst:.1f}" if worst is not None else ""
         for s in SEVERITIES:
             r[s] = str(sum(f[s] for f in graded.values())) if graded else ""
-        for file, _, kept in unit_files(r["path"]):
+        for file, _, kept in unit_files(r["path"], nested(r["path"], every)):
             g = graded.get(file, {})
             row = {"wave": r["wave"], "module": r["module"], "file": file, "view": str(kept),
                    "grade": g.get("grade", ""), "commit": r["commit"] if g else "",
@@ -300,6 +320,7 @@ def cmd_stale(_):
 
 def cmd_check(_):
     rows, problems, seen = load(), [], set()
+    every = [r["path"] for r in rows]
     for r in rows:
         m = r["module"]
         if m in seen:
@@ -319,10 +340,12 @@ def cmd_check(_):
             problems.append(f"{m}: sheet has no valid 'Module grade'")
         if not (head["commit"] and head["date"]):
             problems.append(f"{m}: sheet has no commit or date")
-        current = {f[0] for f in unit_files(r["path"])}
+        current = {f[0] for f in unit_files(r["path"], nested(r["path"], every))}
         for f in sorted(current - set(graded)):
             problems.append(f"{m}: {f} not graded in the sheet")
         for f in sorted(set(graded) - current):
+            if graded[f].get("grade") == "n/a" and is_test_file(f):
+                continue
             problems.append(f"{m}: sheet grades {f}, which is not a file of the unit (any more)")
         for f, g in sorted(graded.items()):
             if not g.get("grade") or not valid_grade(g["grade"]):

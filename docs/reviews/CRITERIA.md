@@ -12,7 +12,8 @@ A reviewer reads this file once, then the modules of their brief.
 
 - **Graded:** Rust code of the ported crates, file by file, as it stands
   at the reviewed commit, whole, not as a diff.
-- **Not graded:** documentation of any kind, tests, adapters, specs,
+- **Not graded:** documentation of any kind, tests and their support
+  (modules declared under `#[cfg(test)]`), adapters, specs,
   mapping, reports, Python tools. The module doc (`//!`) is read because it
   states the deliberate decisions. A comment the code contradicts is
   reported as a correctness hint.
@@ -267,3 +268,4 @@ they are wrong or incomplete, and record it here.
 | 2026-12-19 | Core edition for the review inventory: review views, module grade, sheet path. |
 | 2026-12-21 | A unit is done by its worst file grade; the sheet's lines are read by the tools. |
 | 2026-12-22 | Decisions of the author (§2) and the reconciliation pass per wave (§9a). |
+| 2026-12-22 | Units of a split module (nested and root-only units, README); test support declared under `#[cfg(test)]` is not graded (§1). |

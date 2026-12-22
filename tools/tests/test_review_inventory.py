@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from review_inventory import parse_sheet, status, valid_grade, worse_end  # noqa: E402
+from review_inventory import module_name, nested, parse_sheet, status, unit_files, valid_grade, worse_end  # noqa: E402
 
 SHEET = """# Review R1: `bt_x::y` (wave 1)
 
@@ -103,6 +103,56 @@ class Status(unittest.TestCase):
     def test_target_per_unit(self):
         self.assertEqual(status(row(worst="2.5", target="2.5")), "done")
         self.assertEqual(status(row(worst="2.0", target="1.5")), "rework")
+
+
+class ModuleName(unittest.TestCase):
+    def test_module_names(self):
+        self.assertEqual(module_name("crates/bt-core/src/lib"), "bt_core")
+        self.assertEqual(module_name("crates/a-b/src/x/model"), "a_b::x::model")
+        self.assertEqual(module_name("crates/a-b/src/camera/modes.rs"), "a_b::camera::modes")
+        self.assertEqual(module_name("crates/a-b/src/x/mod.rs"), "a_b::x")
+
+
+class Nested(unittest.TestCase):
+    """A large module split into units: the parent keeps only what no inner unit holds."""
+
+    def test_nested_units_take_their_files(self):
+        old = os.getcwd()
+        with tempfile.TemporaryDirectory() as root:
+            os.chdir(root)
+            try:
+                src = os.path.join("crates", "a", "src")
+                os.makedirs(os.path.join(src, "m", "k"))
+                for f in ("m.rs", "m/x.rs", "m/k.rs", "m/k/y.rs", "m/test_world.rs", "mm.rs"):
+                    with open(os.path.join(src, f), "w", encoding="utf-8") as fh:
+                        fh.write("fn f() {}\n")
+                paths = ["crates/a/src/m", "crates/a/src/m/k", "crates/a/src/mm"]
+                self.assertEqual(nested("crates/a/src/m", paths), ["crates/a/src/m/k"])
+                self.assertEqual(nested("crates/a/src/m/k", paths), [])
+                outer = [f[0] for f in unit_files("crates/a/src/m", nested("crates/a/src/m", paths))]
+                inner = [f[0] for f in unit_files("crates/a/src/m/k")]
+                self.assertEqual(sorted(outer), ["crates/a/src/m.rs", "crates/a/src/m/x.rs"])
+                self.assertEqual(sorted(inner), ["crates/a/src/m/k.rs", "crates/a/src/m/k/y.rs"])
+            finally:
+                os.chdir(old)
+
+    def test_root_only_unit_and_test_support(self):
+        old = os.getcwd()
+        with tempfile.TemporaryDirectory() as root:
+            os.chdir(root)
+            try:
+                src = os.path.join("crates", "a", "src")
+                os.makedirs(os.path.join(src, "m"))
+                files = {"m.rs": "mod x;\n#[cfg(test)]\nmod probe;\n", "m/x.rs": "fn f() {}\n",
+                         "m/probe.rs": "fn p() {}\n"}
+                for f, text in files.items():
+                    with open(os.path.join(src, f), "w", encoding="utf-8") as fh:
+                        fh.write(text)
+                self.assertEqual([f[0] for f in unit_files("crates/a/src/m.rs")], ["crates/a/src/m.rs"])
+                self.assertEqual(sorted(f[0] for f in unit_files("crates/a/src/m")),
+                                 ["crates/a/src/m.rs", "crates/a/src/m/x.rs"])
+            finally:
+                os.chdir(old)
 
 
 if __name__ == "__main__":

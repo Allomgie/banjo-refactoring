@@ -1,6 +1,7 @@
 """Tests of tools/review_view.py: what a review view keeps, drops and numbers."""
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -62,11 +63,44 @@ class ReviewView(unittest.TestCase):
         self.assertEqual(kept[-1], "17|// [tests omitted: lines 17-28, 2 test fns]")
         self.assertEqual(dropped, 12)
 
+    def test_test_module_with_more_attributes(self):
+        src = ["fn f() {}", "#[cfg(test)]", "#[allow(unused_variables)]", "mod marker_tests {",
+               "    #[test]", "    fn t() {}", "}", "fn g() {}"]
+        kept, dropped = view(src)
+        self.assertEqual(kept, ["1|fn f() {}", "2|// [tests omitted: lines 2-7, 1 test fns]", "8|fn g() {}"])
+        self.assertEqual(dropped, 6)
+
     def test_test_only_files(self):
         self.assertTrue(is_test_file("crates/a/src/x/tests.rs"))
         self.assertTrue(is_test_file("crates/a/src/x_tests.rs"))
         self.assertTrue(is_test_file("crates/a/src/x/tests/y.rs"))
         self.assertFalse(is_test_file("crates/a/src/contests.rs"))
+        self.assertTrue(is_test_file("crates/a/src/x/test_world.rs"))
+        self.assertTrue(is_test_file("crates/a/src/x/test_stubs.rs"))
+        self.assertTrue(is_test_file("crates/a/src/x/kit_test_world.rs"))
+        self.assertFalse(is_test_file("crates/a/src/x/latest_state.rs"))
+
+    def test_modules_declared_under_cfg_test(self):
+        files = {
+            "src/lib.rs": "mod a;\n#[cfg(test)] mod kit;\n",
+            "src/kit.rs": "pub fn k() {}\n",
+            "src/a.rs": "pub mod real;\n#[cfg(test)]\n#[allow(dead_code)]\nmod probe;\n#[cfg(test)]\nmod tests;\n",
+            "src/a/real.rs": "pub fn r() {}\n",
+            "src/a/probe.rs": "mod deep;\n",
+            "src/a/probe/deep.rs": "pub fn d() {}\n",
+            "src/a/tests.rs": "",
+        }
+        with tempfile.TemporaryDirectory() as root:
+            for rel, text in files.items():
+                os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+                with open(os.path.join(root, rel), "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            self.assertTrue(is_test_file("src/kit.rs", root))
+            self.assertTrue(is_test_file("src/a/probe.rs", root))
+            self.assertTrue(is_test_file("src/a/probe/deep.rs", root))
+            self.assertFalse(is_test_file("src/a/real.rs", root))
+            self.assertFalse(is_test_file("src/a.rs", root))
+            self.assertFalse(is_test_file("src/lib.rs", root))
 
 
 if __name__ == "__main__":

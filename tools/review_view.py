@@ -11,8 +11,10 @@ needs and drops what it does not:
   comments where the code before them holds no quote, blank lines;
 - replaced by one marker line: a top-level `#[cfg(test)] mod … { … }`
   block (rustfmt puts its closing brace alone in column 0);
-- no view at all: files that only hold tests (`tests.rs`, `*_tests.rs`,
-  anything below a `tests/` directory); MANIFEST lists them with 0 kept.
+- no view at all: files that only hold tests or their support (`tests.rs`,
+  `*_tests.rs`, `test_*.rs`, `*_test_world.rs`, anything below a `tests/`
+  directory, and every module its parent declares under `#[cfg(test)]`,
+  with what lies below it); MANIFEST lists them with 0 kept.
 
 Every kept line starts with its line number in the original file and `|`,
 so findings cite `file:line` of the real file. The reviewer reads the
@@ -29,6 +31,7 @@ import sys
 
 TEST_MOD = re.compile(r"^(pub(\([\w:]+\))? )?mod \w+ *\{\s*$")
 TEST_FN = re.compile(r"^\s*#\[(test|should_panic)")
+MOD_DECL = re.compile(r"^\s*(#\[cfg\(test\)\]\s*)?(?:pub(?:\([\w:]+\))? )?mod (\w+)\s*;")
 
 
 def strip_trailing(line):
@@ -47,8 +50,11 @@ def view(lines):
     while i < n:
         raw = lines[i]
         s = raw.strip()
-        if raw.startswith("#[cfg(test)]") and i + 1 < n and TEST_MOD.match(lines[i + 1]):
-            j = i + 2
+        k = i + 1
+        while raw.startswith("#[cfg(test)]") and k < n and lines[k].startswith("#["):
+            k += 1
+        if raw.startswith("#[cfg(test)]") and k < n and TEST_MOD.match(lines[k]):
+            j = k + 1
             while j < n and lines[j] != "}":
                 j += 1
             block = lines[i:j + 1]
@@ -65,11 +71,56 @@ def view(lines):
     return out, tests_dropped
 
 
-def is_test_file(rel):
-    """A file that only holds tests (`#[cfg(test)] mod tests;` elsewhere): no view."""
+def parent_files(rel):
+    """The module name of the file `rel` and the files that may declare it:
+    `a/x.rs` and `a/x/mod.rs` are declared in `a.rs` or `a/mod.rs`, a file
+    directly below `src/` in `lib.rs` or `main.rs`; a crate root has none."""
+    parts = rel.replace(os.sep, "/").split("/")
+    name, d = parts[-1][:-3], parts[:-1]
+    if name == "mod" and d:
+        name, d = d[-1], d[:-1]
+    if not d or (d[-1] == "src" and name in ("lib", "main")):
+        return name, []
+    base = "/".join(d)
+    if d[-1] == "src":
+        return name, [base + "/lib.rs", base + "/main.rs"]
+    return name, [base + ".rs", base + "/mod.rs"]
+
+
+def declared_for_tests(root, rel):
+    """True when the parent declares the module of `rel` under `#[cfg(test)]`
+    (`#[cfg(test)] mod probe;`), or the parent is itself such a module."""
+    name, candidates = parent_files(rel)
+    for c in candidates:
+        full = os.path.join(root, c)
+        if not os.path.isfile(full):
+            continue
+        lines = open(full, encoding="utf-8").read().split("\n")
+        for i, line in enumerate(lines):
+            m = MOD_DECL.match(line)
+            if not m or m[2] != name:
+                continue
+            if m[1]:
+                return True
+            k = i - 1
+            while k >= 0 and lines[k].strip().startswith("#["):
+                if lines[k].strip().startswith("#[cfg(test)]"):
+                    return True
+                k -= 1
+        return declared_for_tests(root, c)
+    return False
+
+
+def is_test_file(rel, root="."):
+    """A file that only holds tests or their support (`#[cfg(test)] mod tests;`,
+    `mod test_world;` elsewhere, or any module declared under `#[cfg(test)]`):
+    no view."""
     parts = rel.replace(os.sep, "/").split("/")
     name = parts[-1]
-    return name == "tests.rs" or name.endswith("_tests.rs") or "tests" in parts[:-1]
+    return (name == "tests.rs" or name.endswith("_tests.rs") or name.startswith("test_")
+            or name.endswith("_test_world.rs")
+            or "tests" in parts[:-1]
+            or declared_for_tests(root, rel))
 
 
 def sources(root, paths):
@@ -100,7 +151,7 @@ def main(argv):
         lines = text.split("\n")
         if lines and lines[-1] == "":
             lines.pop()
-        if is_test_file(rel):
+        if is_test_file(rel, root):
             rows.append((rel, len(lines), 0, len(lines), len(text.encode()), 0))
             continue
         kept, tests = view(lines)

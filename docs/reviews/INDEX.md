@@ -8,8 +8,12 @@ every file with its grade.
 | Wave | Units | Files graded | Reviewed | Done |
 |---|---:|---:|---|---|
 | 1 | 16 | 33 / 34 | `#############################-` 98 % | `#######################-------` 77 % |
-| 2 | 8 | 0 / 21 | `------------------------------` 0 % | `------------------------------` 0 % |
-| 3 | 14 | 0 / 121 | `------------------------------` 0 % | `------------------------------` 0 % |
+| 2 | 8 | 21 / 21 | `##############################` 100 % | `################--------------` 52 % |
+| 3 | 14 | 121 / 121 | `##############################` 100 % | `###############---------------` 49 % |
+| 4a | 38 | 72 / 72 | `##############################` 100 % | `########################------` 81 % |
+| 4b | 58 | 64 / 64 | `##############################` 100 % | `###################-----------` 64 % |
+| 4c | 37 | 140 / 140 | `##############################` 100 % | `#######-----------------------` 23 % |
+| 4d | 205 | 347 / 347 | `##############################` 100 % | `###################-----------` 63 % |
 
 ## Wave 1
 
@@ -36,30 +40,388 @@ every file with its grade.
 
 | Unit | Files | View lines | Target | Grade | Worst | B/Ma/Mi/N | Status | Sheet |
 |---|---:|---:|---:|---:|---:|---|---|---|
-| `bt_assets` | 1 | 24 | 2.0 |  |  |  | open |  |
-| `bt_assets::anim` | 1 | 395 | 2.0 |  |  |  | open |  |
-| `bt_assets::cache` | 5 | 1325 | 2.0 |  |  |  | open |  |
-| `bt_assets::level` | 2 | 438 | 2.0 |  |  |  | open |  |
-| `bt_assets::model` | 5 | 773 | 2.0 |  |  |  | open |  |
-| `bt_assets::sound` | 1 | 549 | 2.0 |  |  |  | open |  |
-| `bt_assets::text` | 3 | 323 | 2.0 |  |  |  | open |  |
-| `bt_assets::texture` | 3 | 562 | 2.0 |  |  |  | open |  |
+| `bt_assets` | 1 | 24 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave2/bt_assets/R1.md) |
+| `bt_assets::anim` | 1 | 395 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave2/bt_assets.anim/R1.md) |
+| `bt_assets::cache` | 5 | 1325 | 2.0 | 2.0 (correctness 1.5 / naturalness 2.5) | 3.0 | 0/1/6/7 | rework | [R1.md](wave2/bt_assets.cache/R1.md) |
+| `bt_assets::level` | 2 | 438 | 2.0 | 1.5 | 1.5 | 0/0/1/0 | done | [R1.md](wave2/bt_assets.level/R1.md) |
+| `bt_assets::model` | 5 | 773 | 2.0 | 2.0 | 2.5 | 0/1/4/5 | rework | [R1.md](wave2/bt_assets.model/R1.md) |
+| `bt_assets::sound` | 1 | 549 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave2/bt_assets.sound/R1.md) |
+| `bt_assets::text` | 3 | 323 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave2/bt_assets.text/R1.md) |
+| `bt_assets::texture` | 3 | 562 | 2.0 | 1.5 | 2.0 | 0/0/4/3 | done | [R1.md](wave2/bt_assets.texture/R1.md) |
 
 ## Wave 3
 
 | Unit | Files | View lines | Target | Grade | Worst | B/Ma/Mi/N | Status | Sheet |
 |---|---:|---:|---:|---:|---:|---|---|---|
-| `bt_audio` | 1 | 6 | 2.0 |  |  |  | open |  |
-| `bt_audio::engine` | 5 | 3980 | 2.0 |  |  |  | open |  |
-| `bt_audio::music` | 7 | 2282 | 2.0 |  |  |  | open |  |
-| `bt_audio::sfx` | 6 | 2897 | 2.0 |  |  |  | open |  |
-| `bt_render` | 1 | 13 | 2.0 |  |  |  | open |  |
-| `bt_render::animation` | 5 | 1667 | 2.0 |  |  |  | open |  |
-| `bt_render::camera` | 7 | 1747 | 2.0 |  |  |  | open |  |
-| `bt_render::effects` | 11 | 2628 | 2.0 |  |  |  | open |  |
-| `bt_render::gfx` | 17 | 4149 | 2.0 |  |  |  | open |  |
-| `bt_render::lighting` | 15 | 3748 | 2.0 |  |  |  | open |  |
-| `bt_render::model` | 25 | 7073 | 2.0 |  |  |  | open |  |
-| `bt_render::occlusion` | 1 | 427 | 2.0 |  |  |  | open |  |
-| `bt_render::particles` | 11 | 4319 | 2.0 |  |  |  | open |  |
-| `bt_render::sprite` | 9 | 3788 | 2.0 |  |  |  | open |  |
+| `bt_audio` | 1 | 6 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave3/bt_audio/R1.md) |
+| `bt_audio::engine` | 5 | 3980 | 2.0 | 2.0 | 2.0 | 0/0/12/9 | done | [R1.md](wave3/bt_audio.engine/R1.md) |
+| `bt_audio::music` | 7 | 2282 | 2.0 | 2.0 (correctness 1.5 / naturalness 2.0) | 2.5 | 0/1/13/9 | rework | [R1.md](wave3/bt_audio.music/R1.md) |
+| `bt_audio::sfx` | 6 | 2897 | 2.0 | 2.5 (correctness 1.5 / naturalness 2.5) | 2.5 | 0/1/8/9 | rework | [R1.md](wave3/bt_audio.sfx/R1.md) |
+| `bt_render` | 1 | 13 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave3/bt_render/R1.md) |
+| `bt_render::animation` | 5 | 1667 | 2.0 | 2.0 | 2.0 | 0/0/6/5 | done | [R1.md](wave3/bt_render.animation/R1.md) |
+| `bt_render::camera` | 7 | 1747 | 2.0 | 1.5 | 2.0 | 0/0/4/5 | done | [R1.md](wave3/bt_render.camera/R1.md) |
+| `bt_render::effects` | 11 | 2628 | 2.0 | 1.5 | 2.0 | 0/0/6/9 | done | [R1.md](wave3/bt_render.effects/R1.md) |
+| `bt_render::gfx` | 17 | 4149 | 2.0 | 1.5 | 2.0 | 0/0/8/11 | done | [R1.md](wave3/bt_render.gfx/R1.md) |
+| `bt_render::lighting` | 15 | 3748 | 2.0 | 2.0 (correctness 1.5 / naturalness 2.0) | 2.5 | 0/1/13/11 | rework | [R1.md](wave3/bt_render.lighting/R1.md) |
+| `bt_render::model` | 25 | 7073 | 2.0 | 2.0 | 2.5 | 0/2/21/23 | rework | [R1.md](wave3/bt_render.model/R1.md) |
+| `bt_render::occlusion` | 1 | 427 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave3/bt_render.occlusion/R1.md) |
+| `bt_render::particles` | 11 | 4319 | 2.0 | 2.0 | 2.0 | 0/0/12/17 | done | [R1.md](wave3/bt_render.particles/R1.md) |
+| `bt_render::sprite` | 9 | 3788 | 2.0 | 2.0 (correctness 1.5 / naturalness 2.0) | 2.5 | 0/1/13/13 | rework | [R1.md](wave3/bt_render.sprite/R1.md) |
+
+## Wave 4a
+
+| Unit | Files | View lines | Target | Grade | Worst | B/Ma/Mi/N | Status | Sheet |
+|---|---:|---:|---:|---:|---:|---|---|---|
+| `bt_game_core` | 1 | 9 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4a/bt_game_core/R1.md) |
+| `bt_game_core::actors::framework` | 1 | 99 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4a/bt_game_core.actors.framework/R1.md) |
+| `bt_game_core::actors::framework::animation` | 5 | 999 | 2.0 | 2.0 | 2.0 | 0/0/4/7 | done | [R1.md](wave4a/bt_game_core.actors.framework.animation/R1.md) |
+| `bt_game_core::actors::framework::array` | 1 | 288 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4a/bt_game_core.actors.framework.array/R1.md) |
+| `bt_game_core::actors::framework::auto_spawn` | 1 | 227 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave4a/bt_game_core.actors.framework.auto_spawn/R1.md) |
+| `bt_game_core::actors::framework::body` | 1 | 111 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4a/bt_game_core.actors.framework.body/R1.md) |
+| `bt_game_core::actors::framework::components` | 1 | 43 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4a/bt_game_core.actors.framework.components/R1.md) |
+| `bt_game_core::actors::framework::deferred` | 1 | 171 | 2.0 | 2.0 | 2.0 | 0/0/2/0 | done | [R1.md](wave4a/bt_game_core.actors.framework.deferred/R1.md) |
+| `bt_game_core::actors::framework::draw` | 1 | 135 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4a/bt_game_core.actors.framework.draw/R1.md) |
+| `bt_game_core::actors::framework::expression` | 3 | 1183 | 2.0 | 2.0 (correctness 3.0 in morph.rs / naturalness 2.0) | 3.0 | 1/0/7/4 | rework | [R1.md](wave4a/bt_game_core.actors.framework.expression/R1.md) |
+| `bt_game_core::actors::framework::eye_blink` | 1 | 149 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4a/bt_game_core.actors.framework.eye_blink/R1.md) |
+| `bt_game_core::actors::framework::flags` | 1 | 533 | 2.0 | 2.0 | 2.0 | 0/0/1/2 | done | [R1.md](wave4a/bt_game_core.actors.framework.flags/R1.md) |
+| `bt_game_core::actors::framework::floor` | 1 | 557 | 2.0 | 2.0 | 2.0 | 0/0/3/2 | done | [R1.md](wave4a/bt_game_core.actors.framework.floor/R1.md) |
+| `bt_game_core::actors::framework::handlers` | 1 | 217 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4a/bt_game_core.actors.framework.handlers/R1.md) |
+| `bt_game_core::actors::framework::kind` | 1 | 254 | 2.0 | 2.5 | 2.5 | 0/1/2/1 | rework | [R1.md](wave4a/bt_game_core.actors.framework.kind/R1.md) |
+| `bt_game_core::actors::framework::kit` | 24 | 5463 | 2.0 | 1.5 | 2.0 | 0/0/18/24 | done | [R1.md](wave4a/bt_game_core.actors.framework.kit/R1.md) |
+| `bt_game_core::actors::framework::local` | 1 | 227 | 2.0 | 1.5 | 1.5 | 0/0/0/3 | done | [R1.md](wave4a/bt_game_core.actors.framework.local/R1.md) |
+| `bt_game_core::actors::framework::manager` | 1 | 523 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4a/bt_game_core.actors.framework.manager/R1.md) |
+| `bt_game_core::actors::framework::markers` | 1 | 734 | 2.0 | 2.5 | 2.5 | 0/2/2/3 | rework | [R1.md](wave4a/bt_game_core.actors.framework.markers/R1.md) |
+| `bt_game_core::actors::framework::messages` | 1 | 220 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4a/bt_game_core.actors.framework.messages/R1.md) |
+| `bt_game_core::actors::framework::metrics` | 1 | 192 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4a/bt_game_core.actors.framework.metrics/R1.md) |
+| `bt_game_core::actors::framework::model` | 1 | 191 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4a/bt_game_core.actors.framework.model/R1.md) |
+| `bt_game_core::actors::framework::model_draw` | 1 | 345 | 2.0 | 2.0 | 2.0 | 0/0/3/2 | done | [R1.md](wave4a/bt_game_core.actors.framework.model_draw/R1.md) |
+| `bt_game_core::actors::framework::player_sense` | 1 | 605 | 2.0 | 2.0 | 2.0 | 0/0/4/1 | done | [R1.md](wave4a/bt_game_core.actors.framework.player_sense/R1.md) |
+| `bt_game_core::actors::framework::population` | 1 | 196 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4a/bt_game_core.actors.framework.population/R1.md) |
+| `bt_game_core::actors::framework::prop_lighter` | 1 | 101 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4a/bt_game_core.actors.framework.prop_lighter/R1.md) |
+| `bt_game_core::actors::framework::props` | 6 | 1070 | 2.0 | 2.0 | 2.0 | 0/0/6/5 | done | [R1.md](wave4a/bt_game_core.actors.framework.props/R1.md) |
+| `bt_game_core::actors::framework::registry` | 1 | 95 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4a/bt_game_core.actors.framework.registry/R1.md) |
+| `bt_game_core::actors::framework::resources` | 1 | 214 | 2.0 | 1.5 | 1.5 | 0/0/1/3 | done | [R1.md](wave4a/bt_game_core.actors.framework.resources/R1.md) |
+| `bt_game_core::actors::framework::respawn` | 1 | 731 | 2.0 | 2.5 | 2.5 | 0/1/1/3 | rework | [R1.md](wave4a/bt_game_core.actors.framework.respawn/R1.md) |
+| `bt_game_core::actors::framework::rotation` | 1 | 290 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave4a/bt_game_core.actors.framework.rotation/R1.md) |
+| `bt_game_core::actors::framework::shadow` | 1 | 459 | 2.0 | 2.0 | 2.0 | 0/0/3/3 | done | [R1.md](wave4a/bt_game_core.actors.framework.shadow/R1.md) |
+| `bt_game_core::actors::framework::snapshot` | 1 | 425 | 2.0 | 2.0 | 2.0 | 0/0/4/2 | done | [R1.md](wave4a/bt_game_core.actors.framework.snapshot/R1.md) |
+| `bt_game_core::actors::framework::spawn` | 1 | 718 | 2.0 | 2.5 (correctness 1.5 / naturalness 2.5) | 2.5 | 0/1/2/3 | rework | [R1.md](wave4a/bt_game_core.actors.framework.spawn/R1.md) |
+| `bt_game_core::actors::framework::state` | 1 | 92 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4a/bt_game_core.actors.framework.state/R1.md) |
+| `bt_game_core::actors::framework::vertices` | 1 | 133 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4a/bt_game_core.actors.framework.vertices/R1.md) |
+| `bt_game_core::actors::framework::world` | 1 | 632 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4a/bt_game_core.actors.framework.world/R1.md) |
+| `bt_game_core::session` | 1 | 63 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4a/bt_game_core.session/R1.md) |
+
+## Wave 4b
+
+| Unit | Files | View lines | Target | Grade | Worst | B/Ma/Mi/N | Status | Sheet |
+|---|---:|---:|---:|---:|---:|---|---|---|
+| `bt_game_core::subsystems` | 1 | 17 | 2.0 | 1.0 | 1.0 | 0/0/0/1 | done | [R1.md](wave4b/bt_game_core.subsystems/R1.md) |
+| `bt_game_core::subsystems::camera` | 1 | 358 | 2.0 | 2.0 | 2.0 | 0/0/3/1 | done | [R1.md](wave4b/bt_game_core.subsystems.camera/R1.md) |
+| `bt_game_core::subsystems::camera::clip_planes` | 1 | 469 | 2.0 | 2.0 | 2.0 | 0/0/5/3 | done | [R1.md](wave4b/bt_game_core.subsystems.camera.clip_planes/R1.md) |
+| `bt_game_core::subsystems::camera::collision` | 1 | 632 | 2.0 | 3.0 (correctness 1.5 / naturalness 3.0) | 3.0 | 0/1/4/2 | rework | [R1.md](wave4b/bt_game_core.subsystems.camera.collision/R1.md) |
+| `bt_game_core::subsystems::camera::components` | 1 | 1008 | 2.0 | 2.0 | 2.0 | 0/0/4/3 | done | [R1.md](wave4b/bt_game_core.subsystems.camera.components/R1.md) |
+| `bt_game_core::subsystems::camera::controller` | 1 | 505 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4b/bt_game_core.subsystems.camera.controller/R1.md) |
+| `bt_game_core::subsystems::camera::dynamic` | 1 | 1439 | 2.0 | 2.5 (correctness 2.0 / naturalness 2.5) | 2.5 | 0/1/8/3 | rework | [R1.md](wave4b/bt_game_core.subsystems.camera.dynamic/R1.md) |
+| `bt_game_core::subsystems::camera::facades` | 1 | 198 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave4b/bt_game_core.subsystems.camera.facades/R1.md) |
+| `bt_game_core::subsystems::camera::map_settings` | 1 | 105 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4b/bt_game_core.subsystems.camera.map_settings/R1.md) |
+| `bt_game_core::subsystems::camera::nodes` | 1 | 232 | 2.0 | 2.0 | 2.0 | 0/0/4/1 | done | [R1.md](wave4b/bt_game_core.subsystems.camera.nodes/R1.md) |
+| `bt_game_core::subsystems::camera::player_control` | 1 | 1213 | 2.0 | 3.0 (correctness 2.0 / naturalness 3.0) | 3.0 | 0/1/5/3 | rework | [R1.md](wave4b/bt_game_core.subsystems.camera.player_control/R1.md) |
+| `bt_game_core::subsystems::camera::region_tracker` | 1 | 149 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4b/bt_game_core.subsystems.camera.region_tracker/R1.md) |
+| `bt_game_core::subsystems::camera::shakes` | 1 | 395 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4b/bt_game_core.subsystems.camera.shakes/R1.md) |
+| `bt_game_core::subsystems::camera::underwater` | 1 | 137 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4b/bt_game_core.subsystems.camera.underwater/R1.md) |
+| `bt_game_core::subsystems::camera::views` | 1 | 463 | 2.0 | 2.0 | 2.0 | 0/0/3/2 | done | [R1.md](wave4b/bt_game_core.subsystems.camera.views/R1.md) |
+| `bt_game_core::subsystems::cheats` | 1 | 258 | 2.0 | 2.0 | 2.0 | 0/0/3/2 | done | [R1.md](wave4b/bt_game_core.subsystems.cheats/R1.md) |
+| `bt_game_core::subsystems::collision` | 7 | 3395 | 2.0 | 2.0 | 2.5 | 0/1/8/9 | rework | [R1.md](wave4b/bt_game_core.subsystems.collision/R1.md) |
+| `bt_game_core::subsystems::combat` | 1 | 426 | 2.0 | 2.0 | 2.0 | 0/0/3/3 | done | [R1.md](wave4b/bt_game_core.subsystems.combat/R1.md) |
+| `bt_game_core::subsystems::cutscene` | 1 | 522 | 2.0 | 2.0 | 2.0 | 0/0/3/3 | done | [R1.md](wave4b/bt_game_core.subsystems.cutscene/R1.md) |
+| `bt_game_core::subsystems::dialog` | 1 | 715 | 2.0 | 2.5 | 2.5 | 0/1/4/3 | rework | [R1.md](wave4b/bt_game_core.subsystems.dialog/R1.md) |
+| `bt_game_core::subsystems::effects` | 1 | 636 | 2.0 | 2.0 | 2.0 | 0/0/3/3 | done | [R1.md](wave4b/bt_game_core.subsystems.effects/R1.md) |
+| `bt_game_core::subsystems::minigame` | 1 | 5 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4b/bt_game_core.subsystems.minigame/R1.md) |
+| `bt_game_core::subsystems::paths` | 1 | 96 | 2.0 | 2.0 | 2.0 | 0/0/1/1 | done | [R1.md](wave4b/bt_game_core.subsystems.paths/R1.md) |
+| `bt_game_core::subsystems::paths::follower` | 1 | 1098 | 2.0 | 2.0 | 2.0 | 0/0/6/2 | done | [R1.md](wave4b/bt_game_core.subsystems.paths.follower/R1.md) |
+| `bt_game_core::subsystems::paths::registry` | 1 | 381 | 2.0 | 2.5 | 2.5 | 0/2/2/2 | rework | [R1.md](wave4b/bt_game_core.subsystems.paths.registry/R1.md) |
+| `bt_game_core::subsystems::physics` | 1 | 138 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4b/bt_game_core.subsystems.physics/R1.md) |
+| `bt_game_core::subsystems::physics::carry` | 1 | 371 | 2.0 | 2.0 | 2.0 | 0/0/2/3 | done | [R1.md](wave4b/bt_game_core.subsystems.physics.carry/R1.md) |
+| `bt_game_core::subsystems::physics::push_out` | 1 | 142 | 2.0 | 2.0 | 2.0 | 0/0/1/1 | done | [R1.md](wave4b/bt_game_core.subsystems.physics.push_out/R1.md) |
+| `bt_game_core::subsystems::physics::separation` | 1 | 192 | 2.0 | 1.5 | 1.5 | 0/0/0/3 | done | [R1.md](wave4b/bt_game_core.subsystems.physics.separation/R1.md) |
+| `bt_game_core::subsystems::physics::steps` | 1 | 988 | 2.0 | 2.0 | 2.0 | 0/0/6/2 | done | [R1.md](wave4b/bt_game_core.subsystems.physics.steps/R1.md) |
+| `bt_game_core::subsystems::progress` | 1 | 656 | 2.0 | 2.0 | 2.0 | 0/0/3/3 | done | [R1.md](wave4b/bt_game_core.subsystems.progress/R1.md) |
+| `bt_game_core::subsystems::timers` | 1 | 483 | 2.0 | 2.0 | 2.0 | 0/0/3/3 | done | [R1.md](wave4b/bt_game_core.subsystems.timers/R1.md) |
+| `bt_game_core::subsystems::ui` | 1 | 1278 | 2.0 | 2.0 | 2.0 | 0/0/5/3 | done | [R1.md](wave4b/bt_game_core.subsystems.ui/R1.md) |
+| `bt_game_core::world` | 1 | 11 | 2.0 | 1.0 | 1.0 | 0/0/0/1 | done | [R1.md](wave4b/bt_game_core.world/R1.md) |
+| `bt_game_core::world::manager` | 1 | 366 | 2.0 | 2.5 | 2.5 | 0/1/3/2 | rework | [R1.md](wave4b/bt_game_core.world.manager/R1.md) |
+| `bt_game_core::world::manager::environment_markers` | 1 | 217 | 2.0 | 2.0 | 2.0 | 0/0/3/2 | done | [R1.md](wave4b/bt_game_core.world.manager.environment_markers/R1.md) |
+| `bt_game_core::world::manager::map_change` | 1 | 196 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4b/bt_game_core.world.manager.map_change/R1.md) |
+| `bt_game_core::world::mesh_fx` | 1 | 1180 | 2.0 | 2.0 | 2.0 | 0/0/6/3 | done | [R1.md](wave4b/bt_game_core.world.mesh_fx/R1.md) |
+| `bt_game_core::world::scene` | 1 | 279 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4b/bt_game_core.world.scene/R1.md) |
+| `bt_game_core::world::scene::culling` | 1 | 179 | 2.0 | 1.5 | 1.5 | 0/0/0/3 | done | [R1.md](wave4b/bt_game_core.world.scene.culling/R1.md) |
+| `bt_game_core::world::scene::draw_lists` | 1 | 182 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4b/bt_game_core.world.scene.draw_lists/R1.md) |
+| `bt_game_core::world::scene::map_layers` | 1 | 533 | 2.0 | 2.5 | 2.5 | 0/1/4/1 | rework | [R1.md](wave4b/bt_game_core.world.scene.map_layers/R1.md) |
+| `bt_game_core::world::scene::map_tint` | 1 | 114 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave4b/bt_game_core.world.scene.map_tint/R1.md) |
+| `bt_game_core::world::scene::prop_draw` | 1 | 98 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4b/bt_game_core.world.scene.prop_draw/R1.md) |
+| `bt_game_core::world::scene::sky_layers` | 1 | 183 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4b/bt_game_core.world.scene.sky_layers/R1.md) |
+| `bt_game_core::world::spatial` | 1 | 448 | 2.0 | 3.0 (correctness 2.0 / naturalness 3.0) | 3.0 | 0/1/3/2 | rework | [R1.md](wave4b/bt_game_core.world.spatial/R1.md) |
+| `bt_game_core::world::spatial::collision_list` | 1 | 305 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4b/bt_game_core.world.spatial.collision_list/R1.md) |
+| `bt_game_core::world::spatial::floor_query` | 1 | 177 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4b/bt_game_core.world.spatial.floor_query/R1.md) |
+| `bt_game_core::world::spatial::grid` | 1 | 531 | 2.0 | 2.0 | 2.0 | 0/0/1/2 | done | [R1.md](wave4b/bt_game_core.world.spatial.grid/R1.md) |
+| `bt_game_core::world::spatial::map_query` | 1 | 367 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4b/bt_game_core.world.spatial.map_query/R1.md) |
+| `bt_game_core::world::spatial::nearest_prop` | 1 | 180 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4b/bt_game_core.world.spatial.nearest_prop/R1.md) |
+| `bt_game_core::world::spatial::segment_query` | 1 | 333 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4b/bt_game_core.world.spatial.segment_query/R1.md) |
+| `bt_game_core::world::spatial::sphere_query` | 1 | 459 | 2.0 | 2.0 | 2.0 | 0/0/3/1 | done | [R1.md](wave4b/bt_game_core.world.spatial.sphere_query/R1.md) |
+| `bt_game_core::world::spatial::world_bounds` | 1 | 180 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4b/bt_game_core.world.spatial.world_bounds/R1.md) |
+| `bt_game_core::world::spatial::zones` | 1 | 643 | 2.0 | 3.0 (correctness 2.0 / naturalness 3.0) | 3.0 | 0/1/2/2 | rework | [R1.md](wave4b/bt_game_core.world.spatial.zones/R1.md) |
+| `bt_game_core::world::transit` | 1 | 306 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4b/bt_game_core.world.transit/R1.md) |
+| `bt_game_core::world::transit::warp_request` | 1 | 177 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4b/bt_game_core.world.transit.warp_request/R1.md) |
+| `bt_game_core::world::triggers` | 1 | 491 | 2.0 | 2.0 | 2.0 | 0/0/4/3 | done | [R1.md](wave4b/bt_game_core.world.triggers/R1.md) |
+
+## Wave 4c
+
+| Unit | Files | View lines | Target | Grade | Worst | B/Ma/Mi/N | Status | Sheet |
+|---|---:|---:|---:|---:|---:|---|---|---|
+| `bt_game_core::actors::player` | 1 | 851 | 2.0 | 2.0 | 2.0 | 0/0/2/3 | done | [R1.md](wave4c/bt_game_core.actors.player/R1.md) |
+| `bt_game_core::actors::player::abilities` | 1 | 429 | 2.0 | 2.5 | 2.5 | 0/1/2/3 | rework | [R1.md](wave4c/bt_game_core.actors.player.abilities/R1.md) |
+| `bt_game_core::actors::player::abilities::ammo` | 1 | 40 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4c/bt_game_core.actors.player.abilities.ammo/R1.md) |
+| `bt_game_core::actors::player::abilities::carry` | 1 | 101 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4c/bt_game_core.actors.player.abilities.carry/R1.md) |
+| `bt_game_core::actors::player::abilities::deathmatch_ammo` | 1 | 235 | 2.0 | 2.0 | 2.0 | 0/0/2/3 | done | [R1.md](wave4c/bt_game_core.actors.player.abilities.deathmatch_ammo/R1.md) |
+| `bt_game_core::actors::player::abilities::egg_selection` | 1 | 452 | 2.0 | 2.0 | 2.0 | 0/0/2/3 | done | [R1.md](wave4c/bt_game_core.actors.player.abilities.egg_selection/R1.md) |
+| `bt_game_core::actors::player::abilities::eggs` | 12 | 3328 | 2.0 | 2.0 (correctness 1.5 / naturalness 2.0 to 2.5) | 3.0 | 0/3/17/12 | rework | [R1.md](wave4c/bt_game_core.actors.player.abilities.eggs/R1.md) |
+| `bt_game_core::actors::player::abilities::first_person` | 1 | 584 | 2.0 | 2.0 | 2.0 | 0/0/4/3 | done | [R1.md](wave4c/bt_game_core.actors.player.abilities.first_person/R1.md) |
+| `bt_game_core::actors::player::abilities::flamethrower` | 1 | 301 | 2.0 | 2.5 | 2.5 | 0/1/1/3 | rework | [R1.md](wave4c/bt_game_core.actors.player.abilities.flamethrower/R1.md) |
+| `bt_game_core::actors::player::abilities::shoes` | 1 | 661 | 2.0 | 2.0 | 2.0 | 0/0/4/2 | done | [R1.md](wave4c/bt_game_core.actors.player.abilities.shoes/R1.md) |
+| `bt_game_core::actors::player::abilities::talon_torpedo` | 1 | 237 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4c/bt_game_core.actors.player.abilities.talon_torpedo/R1.md) |
+| `bt_game_core::actors::player::abilities::taxi_pack` | 1 | 703 | 2.0 | 2.0 | 2.0 | 0/0/3/2 | done | [R1.md](wave4c/bt_game_core.actors.player.abilities.taxi_pack/R1.md) |
+| `bt_game_core::actors::player::api` | 6 | 1724 | 2.0 | 2.5 (correctness 1.5 / naturalness 2.5) | 3.0 | 0/4/14/7 | rework | [R1.md](wave4c/bt_game_core.actors.player.api/R1.md) |
+| `bt_game_core::actors::player::appearance` | 10 | 4126 | 2.0 | 2.0 | 2.5 | 0/1/13/14 | rework | [R1.md](wave4c/bt_game_core.actors.player.appearance/R1.md) |
+| `bt_game_core::actors::player::collision` | 9 | 2305 | 2.0 | 2.0 | 2.0 | 0/0/14/9 | done | [R1.md](wave4c/bt_game_core.actors.player.collision/R1.md) |
+| `bt_game_core::actors::player::effects` | 11 | 2392 | 2.0 | 2.0 | 2.5 | 0/2/17/14 | rework | [R1.md](wave4c/bt_game_core.actors.player.effects/R1.md) |
+| `bt_game_core::actors::player::input` | 6 | 1513 | 2.0 | 2.0 | 2.5 | 0/1/9/8 | rework | [R1.md](wave4c/bt_game_core.actors.player.input/R1.md) |
+| `bt_game_core::actors::player::lifecycle` | 8 | 2530 | 2.0 | 2.0 | 2.5 | 0/2/11/8 | rework | [R1.md](wave4c/bt_game_core.actors.player.lifecycle/R1.md) |
+| `bt_game_core::actors::player::movement` | 21 | 3437 | 2.0 | 2.0 (correctness 1.5 / naturalness 2.0) | 2.5 | 0/1/15/15 | rework | [R1.md](wave4c/bt_game_core.actors.player.movement/R1.md) |
+| `bt_game_core::actors::player::party` | 6 | 2364 | 2.0 | 2.0 | 2.5 | 0/2/7/8 | rework | [R1.md](wave4c/bt_game_core.actors.player.party/R1.md) |
+| `bt_game_core::actors::player::state_machine` | 19 | 3881 | 2.0 | 2.0 (correctness 1.5 / naturalness 2.0) | 2.5 | 0/2/17/12 | rework | [R1.md](wave4c/bt_game_core.actors.player.state_machine/R1.md) |
+| `bt_game_core::actors::player::states` | 1 | 145 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4c/bt_game_core.actors.player.states/R1.md) |
+| `bt_game_core::actors::player::states::memory` | 1 | 84 | 2.0 | 2.0 | 2.0 | 0/0/3/0 | done | [R1.md](wave4c/bt_game_core.actors.player.states.memory/R1.md) |
+| `bt_game_core::actors::player::vitals` | 6 | 1073 | 2.0 | 2.0 | 2.5 | 0/1/6/6 | rework | [R1.md](wave4c/bt_game_core.actors.player.vitals/R1.md) |
+| `bt_game_core::actors::transformations` | 1 | 44 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave4c/bt_game_core.actors.transformations/R1.md) |
+| `bt_game_core::actors::transformations::bee` | 1 | 301 | 2.0 | 2.0 | 2.0 | 0/0/1/3 | done | [R1.md](wave4c/bt_game_core.actors.transformations.bee/R1.md) |
+| `bt_game_core::actors::transformations::clockwork_kazooie` | 1 | 224 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4c/bt_game_core.actors.transformations.clockwork_kazooie/R1.md) |
+| `bt_game_core::actors::transformations::detonator` | 1 | 43 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4c/bt_game_core.actors.transformations.detonator/R1.md) |
+| `bt_game_core::actors::transformations::mumbo` | 1 | 138 | 2.0 | 2.5 (correctness 1.5 / naturalness 2.5) | 2.5 | 0/1/0/2 | rework | [R1.md](wave4c/bt_game_core.actors.transformations.mumbo/R1.md) |
+| `bt_game_core::actors::transformations::mumbo::wand_glow` | 1 | 343 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4c/bt_game_core.actors.transformations.mumbo.wand_glow/R1.md) |
+| `bt_game_core::actors::transformations::snowball` | 1 | 77 | 2.0 | 2.0 | 2.0 | 0/0/1/0 | done | [R1.md](wave4c/bt_game_core.actors.transformations.snowball/R1.md) |
+| `bt_game_core::actors::transformations::submarine` | 1 | 8 | 2.0 | 1.0 | 1.0 | 0/0/0/1 | done | [R1.md](wave4c/bt_game_core.actors.transformations.submarine/R1.md) |
+| `bt_game_core::actors::transformations::submarine::component` | 1 | 469 | 2.0 | 2.0 | 2.0 | 0/0/4/2 | done | [R1.md](wave4c/bt_game_core.actors.transformations.submarine.component/R1.md) |
+| `bt_game_core::actors::transformations::van` | 1 | 7 | 2.0 | 1.0 | 1.0 | 0/0/0/1 | done | [R1.md](wave4c/bt_game_core.actors.transformations.van/R1.md) |
+| `bt_game_core::actors::transformations::van::component` | 1 | 118 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4c/bt_game_core.actors.transformations.van.component/R1.md) |
+| `bt_game_core::actors::transformations::washing_machine` | 1 | 7 | 2.0 | 1.0 | 1.0 | 0/0/0/1 | done | [R1.md](wave4c/bt_game_core.actors.transformations.washing_machine/R1.md) |
+| `bt_game_core::actors::transformations::washing_machine::component` | 1 | 150 | 2.0 | 1.5 | 1.5 | 0/0/1/3 | done | [R1.md](wave4c/bt_game_core.actors.transformations.washing_machine.component/R1.md) |
+
+## Wave 4d
+
+| Unit | Files | View lines | Target | Grade | Worst | B/Ma/Mi/N | Status | Sheet |
+|---|---:|---:|---:|---:|---:|---|---|---|
+| `bt_game_core::actors::hazards` | 2 | 435 | 2.0 | 2.5 | 2.5 | 0/1/4/3 | rework | [R1.md](wave4d/bt_game_core.actors.hazards/R1.md) |
+| `bt_game_core::actors::player::states::banjo` | 1 | 8 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4d/bt_game_core.actors.player.states.banjo/R1.md) |
+| `bt_game_core::actors::player::states::banjo::flip` | 1 | 204 | 2.0 | 1.5 | 1.5 | 0/0/1/3 | done | [R1.md](wave4d/bt_game_core.actors.player.states.banjo.flip/R1.md) |
+| `bt_game_core::actors::player::states::banjo::pack_whack` | 1 | 188 | 2.0 | 2.0 | 2.0 | 0/0/4/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.banjo.pack_whack/R1.md) |
+| `bt_game_core::actors::player::states::banjo::sack_pack` | 1 | 1026 | 2.0 | 3.0 (correctness 1.5 / naturalness 3.0) | 3.0 | 0/2/4/2 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.banjo.sack_pack/R1.md) |
+| `bt_game_core::actors::player::states::banjo::shack_pack` | 1 | 555 | 2.0 | 2.5 (correctness 1.5 / naturalness 2.5) | 2.5 | 0/1/3/1 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.banjo.shack_pack/R1.md) |
+| `bt_game_core::actors::player::states::banjo::snooze_pack` | 1 | 394 | 2.0 | 2.0 | 2.0 | 0/0/4/0 | done | [R1.md](wave4d/bt_game_core.actors.player.states.banjo.snooze_pack/R1.md) |
+| `bt_game_core::actors::player::states::banjo::swim` | 1 | 280 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4d/bt_game_core.actors.player.states.banjo.swim/R1.md) |
+| `bt_game_core::actors::player::states::beak_barge` | 1 | 278 | 2.0 | 3.0 (correctness 1.5 / naturalness 3.0) | 3.0 | 0/1/3/1 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.beak_barge/R1.md) |
+| `bt_game_core::actors::player::states::beak_buster` | 1 | 266 | 2.0 | 3.0 (correctness 1.5 / naturalness 3.0) | 3.0 | 0/1/4/1 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.beak_buster/R1.md) |
+| `bt_game_core::actors::player::states::bill_drill` | 1 | 401 | 2.0 | 3.0 (correctness 1.5 / naturalness 3.0) | 3.0 | 0/1/4/1 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.bill_drill/R1.md) |
+| `bt_game_core::actors::player::states::breegull_bash` | 1 | 181 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.breegull_bash/R1.md) |
+| `bt_game_core::actors::player::states::carry` | 1 | 346 | 2.0 | 2.0 | 2.0 | 0/0/3/0 | done | [R1.md](wave4d/bt_game_core.actors.player.states.carry/R1.md) |
+| `bt_game_core::actors::player::states::choke_die` | 1 | 127 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.choke_die/R1.md) |
+| `bt_game_core::actors::player::states::claw_swipe` | 1 | 132 | 2.0 | 2.5 (correctness 2.5 / naturalness 2.0) | 2.5 | 1/0/2/0 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.claw_swipe/R1.md) |
+| `bt_game_core::actors::player::states::climb` | 1 | 397 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.climb/R1.md) |
+| `bt_game_core::actors::player::states::crash_out` | 1 | 177 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.crash_out/R1.md) |
+| `bt_game_core::actors::player::states::crouch` | 1 | 517 | 2.0 | 2.0 | 2.0 | 0/0/3/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.crouch/R1.md) |
+| `bt_game_core::actors::player::states::die` | 1 | 587 | 2.0 | 2.0 | 2.0 | 0/0/4/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.die/R1.md) |
+| `bt_game_core::actors::player::states::drone` | 13 | 2312 | 2.0 | 2.0 | 2.5 | 0/3/14/8 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.drone/R1.md) |
+| `bt_game_core::actors::player::states::egg_fire` | 1 | 338 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4d/bt_game_core.actors.player.states.egg_fire/R1.md) |
+| `bt_game_core::actors::player::states::feathery_flap` | 1 | 285 | 2.0 | 2.5 | 2.5 | 0/1/1/2 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.feathery_flap/R1.md) |
+| `bt_game_core::actors::player::states::first_person` | 1 | 2146 | 2.0 | 3.5 (correctness 1.5 / naturalness 3.5) | 3.5 | 0/3/5/3 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.first_person/R1.md) |
+| `bt_game_core::actors::player::states::first_person::aim` | 1 | 860 | 2.0 | 2.5 | 2.5 | 0/1/5/3 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.first_person.aim/R1.md) |
+| `bt_game_core::actors::player::states::first_person::camera` | 1 | 238 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.first_person.camera/R1.md) |
+| `bt_game_core::actors::player::states::first_person::combat` | 1 | 796 | 2.0 | 2.5 | 2.5 | 0/1/5/2 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.first_person.combat/R1.md) |
+| `bt_game_core::actors::player::states::first_person::movement` | 1 | 603 | 2.0 | 2.5 | 2.5 | 0/1/3/3 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.first_person.movement/R1.md) |
+| `bt_game_core::actors::player::states::first_person::viewmodel` | 1 | 1103 | 2.0 | 2.5 | 2.5 | 0/1/6/3 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.first_person.viewmodel/R1.md) |
+| `bt_game_core::actors::player::states::flamethrower` | 1 | 293 | 2.0 | 2.0 | 2.0 | 0/0/2/3 | done | [R1.md](wave4d/bt_game_core.actors.player.states.flamethrower/R1.md) |
+| `bt_game_core::actors::player::states::flap_flip` | 1 | 227 | 2.0 | 2.5 | 2.5 | 0/1/2/1 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.flap_flip/R1.md) |
+| `bt_game_core::actors::player::states::fly` | 1 | 1358 | 2.0 | 2.0 | 2.0 | 0/0/6/3 | done | [R1.md](wave4d/bt_game_core.actors.player.states.fly/R1.md) |
+| `bt_game_core::actors::player::states::jiggy_dance` | 1 | 314 | 2.0 | 2.0 | 2.0 | 0/0/3/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.jiggy_dance/R1.md) |
+| `bt_game_core::actors::player::states::jump` | 1 | 653 | 2.0 | 2.5 | 2.5 | 0/1/3/2 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.jump/R1.md) |
+| `bt_game_core::actors::player::states::kazooie` | 1 | 316 | 2.0 | 2.0 | 2.0 | 0/0/4/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::claw_clamber_boots` | 1 | 182 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.claw_clamber_boots/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::crouch` | 1 | 81 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.crouch/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::die` | 1 | 262 | 2.0 | 2.0 | 2.0 | 0/0/1/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.die/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::egg_fire` | 1 | 69 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.egg_fire/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::feathery_flap` | 1 | 2 | 2.0 | 1.5 | 1.5 | 0/0/1/0 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.feathery_flap/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::flamethrower` | 1 | 42 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.flamethrower/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::fly` | 1 | 421 | 2.0 | 2.0 | 2.0 | 0/0/3/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.fly/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::glide` | 1 | 493 | 2.0 | 2.0 | 2.0 | 0/0/3/2 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.glide/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::hatch` | 1 | 214 | 2.0 | 2.0 | 2.0 | 0/0/1/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.hatch/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::idle` | 1 | 333 | 2.0 | 2.0 | 2.0 | 0/0/2/0 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.idle/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::jump` | 1 | 418 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.jump/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::leg_spring` | 1 | 198 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.leg_spring/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::ow` | 1 | 83 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.ow/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::shock_jump` | 1 | 265 | 2.0 | 2.0 | 2.0 | 0/0/2/0 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.shock_jump/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::springy_step_shoes` | 1 | 127 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.springy_step_shoes/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::swim` | 1 | 498 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.swim/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::talon_torpedo` | 1 | 820 | 2.0 | 2.5 (correctness 1.5 / naturalness 2.5) | 2.5 | 0/1/3/2 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.talon_torpedo/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::wading_boots` | 1 | 433 | 2.0 | 2.0 | 2.0 | 0/0/1/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.wading_boots/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::walk` | 1 | 355 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.walk/R1.md) |
+| `bt_game_core::actors::player::states::kazooie::wing_whack` | 1 | 262 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.kazooie.wing_whack/R1.md) |
+| `bt_game_core::actors::player::states::ledge_hang` | 1 | 725 | 2.0 | 2.0 | 2.0 | 0/0/2/0 | done | [R1.md](wave4d/bt_game_core.actors.player.states.ledge_hang/R1.md) |
+| `bt_game_core::actors::player::states::ow` | 1 | 73 | 2.0 | 1.5 | 1.5 | 0/0/1/0 | done | [R1.md](wave4d/bt_game_core.actors.player.states.ow/R1.md) |
+| `bt_game_core::actors::player::states::rat_a_tat_rap` | 1 | 155 | 2.0 | 2.5 | 2.5 | 0/1/1/0 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.rat_a_tat_rap/R1.md) |
+| `bt_game_core::actors::player::states::rebound` | 1 | 59 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.rebound/R1.md) |
+| `bt_game_core::actors::player::states::rest` | 1 | 394 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4d/bt_game_core.actors.player.states.rest/R1.md) |
+| `bt_game_core::actors::player::states::ride` | 1 | 486 | 2.0 | 2.0 | 2.0 | 0/0/4/2 | done | [R1.md](wave4d/bt_game_core.actors.player.states.ride/R1.md) |
+| `bt_game_core::actors::player::states::shock_jump` | 1 | 290 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.shock_jump/R1.md) |
+| `bt_game_core::actors::player::states::silo_wait` | 1 | 109 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.silo_wait/R1.md) |
+| `bt_game_core::actors::player::states::splat` | 1 | 135 | 2.0 | 2.0 | 2.0 | 0/0/2/0 | done | [R1.md](wave4d/bt_game_core.actors.player.states.splat/R1.md) |
+| `bt_game_core::actors::player::states::split_up` | 1 | 399 | 2.0 | 2.0 | 2.0 | 0/0/3/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.split_up/R1.md) |
+| `bt_game_core::actors::player::states::stand` | 1 | 675 | 2.0 | 2.0 | 2.0 | 0/0/3/3 | done | [R1.md](wave4d/bt_game_core.actors.player.states.stand/R1.md) |
+| `bt_game_core::actors::player::states::state_hook` | 1 | 1047 | 2.0 | 2.5 | 2.5 | 0/1/1/0 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.state_hook/R1.md) |
+| `bt_game_core::actors::player::states::swim` | 1 | 444 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4d/bt_game_core.actors.player.states.swim/R1.md) |
+| `bt_game_core::actors::player::states::swim_underwater` | 16 | 1254 | 2.0 | 2.0 | 2.5 | 0/1/3/5 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.swim_underwater/R1.md) |
+| `bt_game_core::actors::player::states::talk` | 1 | 112 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4d/bt_game_core.actors.player.states.talk/R1.md) |
+| `bt_game_core::actors::player::states::talon_trot` | 4 | 1835 | 2.0 | 2.0 | 2.0 | 0/0/5/6 | done | [R1.md](wave4d/bt_game_core.actors.player.states.talon_trot/R1.md) |
+| `bt_game_core::actors::player::states::taxi_pack` | 1 | 1107 | 2.0 | 2.5 (correctness 1.5 / naturalness 2.5) | 2.5 | 0/1/6/3 | rework | [R1.md](wave4d/bt_game_core.actors.player.states.taxi_pack/R1.md) |
+| `bt_game_core::actors::player::states::throw` | 1 | 129 | 2.0 | 2.0 | 2.0 | 0/0/2/0 | done | [R1.md](wave4d/bt_game_core.actors.player.states.throw/R1.md) |
+| `bt_game_core::actors::player::states::timeout` | 1 | 209 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4d/bt_game_core.actors.player.states.timeout/R1.md) |
+| `bt_game_core::actors::player::states::turn` | 1 | 141 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave4d/bt_game_core.actors.player.states.turn/R1.md) |
+| `bt_game_core::actors::player::states::twirl` | 1 | 122 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.twirl/R1.md) |
+| `bt_game_core::actors::player::states::wading_boots` | 1 | 990 | 2.0 | 2.0 | 2.0 | 0/0/2/3 | done | [R1.md](wave4d/bt_game_core.actors.player.states.wading_boots/R1.md) |
+| `bt_game_core::actors::player::states::walk` | 1 | 561 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4d/bt_game_core.actors.player.states.walk/R1.md) |
+| `bt_game_core::actors::player::states::wonderwing` | 1 | 652 | 2.0 | 2.0 | 2.0 | 0/0/4/3 | done | [R1.md](wave4d/bt_game_core.actors.player.states.wonderwing/R1.md) |
+| `bt_game_core::actors::transformations::bee::states` | 3 | 1421 | 2.0 | 2.0 | 2.5 | 0/1/7/5 | rework | [R1.md](wave4d/bt_game_core.actors.transformations.bee.states/R1.md) |
+| `bt_game_core::actors::transformations::bee::stinger` | 1 | 453 | 2.0 | 2.5 | 2.5 | 0/1/4/1 | rework | [R1.md](wave4d/bt_game_core.actors.transformations.bee.stinger/R1.md) |
+| `bt_game_core::actors::transformations::clockwork_kazooie::states` | 1 | 919 | 2.0 | 2.5 | 2.5 | 0/1/4/3 | rework | [R1.md](wave4d/bt_game_core.actors.transformations.clockwork_kazooie.states/R1.md) |
+| `bt_game_core::actors::transformations::detonator::states` | 1 | 1374 | 2.0 | 2.5 | 2.5 | 0/1/4/2 | rework | [R1.md](wave4d/bt_game_core.actors.transformations.detonator.states/R1.md) |
+| `bt_game_core::actors::transformations::golden_goliath` | 2 | 1304 | 2.0 | 2.0 | 2.0 | 0/0/5/3 | done | [R1.md](wave4d/bt_game_core.actors.transformations.golden_goliath/R1.md) |
+| `bt_game_core::actors::transformations::mumbo::spells` | 2 | 423 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4d/bt_game_core.actors.transformations.mumbo.spells/R1.md) |
+| `bt_game_core::actors::transformations::mumbo::states` | 15 | 2131 | 2.0 | 2.0 | 2.0 | 0/0/9/10 | done | [R1.md](wave4d/bt_game_core.actors.transformations.mumbo.states/R1.md) |
+| `bt_game_core::actors::transformations::snowball::component` | 1 | 470 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4d/bt_game_core.actors.transformations.snowball.component/R1.md) |
+| `bt_game_core::actors::transformations::snowball::states` | 10 | 816 | 2.0 | 1.5 | 2.0 | 0/0/3/4 | done | [R1.md](wave4d/bt_game_core.actors.transformations.snowball.states/R1.md) |
+| `bt_game_core::actors::transformations::stony` | 1 | 970 | 2.0 | 2.5 | 2.5 | 0/1/4/1 | rework | [R1.md](wave4d/bt_game_core.actors.transformations.stony/R1.md) |
+| `bt_game_core::actors::transformations::submarine::sonar_ping` | 1 | 182 | 2.0 | 1.5 | 1.5 | 0/0/1/3 | done | [R1.md](wave4d/bt_game_core.actors.transformations.submarine.sonar_ping/R1.md) |
+| `bt_game_core::actors::transformations::submarine::states` | 1 | 805 | 2.0 | 2.0 | 2.0 | 0/0/5/3 | done | [R1.md](wave4d/bt_game_core.actors.transformations.submarine.states/R1.md) |
+| `bt_game_core::actors::transformations::submarine::torpedo` | 1 | 510 | 2.0 | 2.0 | 2.0 | 0/0/5/3 | done | [R1.md](wave4d/bt_game_core.actors.transformations.submarine.torpedo/R1.md) |
+| `bt_game_core::actors::transformations::trex` | 4 | 2091 | 2.0 | 2.0 | 2.0 | 0/0/7/6 | done | [R1.md](wave4d/bt_game_core.actors.transformations.trex/R1.md) |
+| `bt_game_core::actors::transformations::van::coin` | 1 | 108 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave4d/bt_game_core.actors.transformations.van.coin/R1.md) |
+| `bt_game_core::actors::transformations::van::states` | 1 | 1096 | 2.0 | 2.0 | 2.0 | 0/0/3/3 | done | [R1.md](wave4d/bt_game_core.actors.transformations.van.states/R1.md) |
+| `bt_game_core::actors::transformations::vehicle_swim` | 1 | 560 | 2.0 | 1.5 | 1.5 | 0/0/1/3 | done | [R1.md](wave4d/bt_game_core.actors.transformations.vehicle_swim/R1.md) |
+| `bt_game_core::actors::transformations::washing_machine::laundry` | 1 | 303 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4d/bt_game_core.actors.transformations.washing_machine.laundry/R1.md) |
+| `bt_game_core::actors::transformations::washing_machine::states` | 12 | 1316 | 2.0 | 1.5 | 2.0 | 0/0/5/6 | done | [R1.md](wave4d/bt_game_core.actors.transformations.washing_machine.states/R1.md) |
+| `bt_game_core::subsystems::camera::deflect` | 1 | 97 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4d/bt_game_core.subsystems.camera.deflect/R1.md) |
+| `bt_game_core::subsystems::camera::modes` | 24 | 2402 | 2.0 | 2.0 | 3.0 | 0/1/31/26 | rework | [R1.md](wave4d/bt_game_core.subsystems.camera.modes/R1.md) |
+| `bt_game_core::subsystems::camera::node_db` | 1 | 669 | 2.0 | 2.0 | 2.0 | 0/0/4/3 | done | [R1.md](wave4d/bt_game_core.subsystems.camera.node_db/R1.md) |
+| `bt_game_core::subsystems::camera::player_camera` | 1 | 277 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4d/bt_game_core.subsystems.camera.player_camera/R1.md) |
+| `bt_game_core::subsystems::camera::pod` | 4 | 3096 | 2.0 | 2.5 (correctness 1.5 / naturalness 2.5) | 3.0 | 0/4/8/5 | rework | [R1.md](wave4d/bt_game_core.subsystems.camera.pod/R1.md) |
+| `bt_game_core::subsystems::camera::start` | 1 | 52 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4d/bt_game_core.subsystems.camera.start/R1.md) |
+| `bt_game_core::subsystems::camera::wibble` | 1 | 80 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4d/bt_game_core.subsystems.camera.wibble/R1.md) |
+| `bt_game_core::subsystems::cheats::code_chamber` | 1 | 662 | 2.0 | 2.0 | 2.0 | 0/0/5/3 | done | [R1.md](wave4d/bt_game_core.subsystems.cheats.code_chamber/R1.md) |
+| `bt_game_core::subsystems::cheats::menu` | 1 | 415 | 2.0 | 2.0 | 2.0 | 0/0/4/3 | done | [R1.md](wave4d/bt_game_core.subsystems.cheats.menu/R1.md) |
+| `bt_game_core::subsystems::combat::freeze` | 4 | 1415 | 2.0 | 2.0 | 2.0 | 0/0/8/8 | done | [R1.md](wave4d/bt_game_core.subsystems.combat.freeze/R1.md) |
+| `bt_game_core::subsystems::combat::hit_table` | 1 | 295 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4d/bt_game_core.subsystems.combat.hit_table/R1.md) |
+| `bt_game_core::subsystems::combat::homing` | 1 | 193 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4d/bt_game_core.subsystems.combat.homing/R1.md) |
+| `bt_game_core::subsystems::cutscene::anim_seq` | 1 | 232 | 2.0 | 1.5 | 1.5 | 0/0/1/0 | done | [R1.md](wave4d/bt_game_core.subsystems.cutscene.anim_seq/R1.md) |
+| `bt_game_core::subsystems::cutscene::anim_sequence` | 1 | 138 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave4d/bt_game_core.subsystems.cutscene.anim_sequence/R1.md) |
+| `bt_game_core::subsystems::cutscene::credits` | 2 | 929 | 2.0 | 2.0 | 2.0 | 0/0/3/6 | done | [R1.md](wave4d/bt_game_core.subsystems.cutscene.credits/R1.md) |
+| `bt_game_core::subsystems::cutscene::director` | 1 | 409 | 2.0 | 2.0 | 2.0 | 0/0/3/1 | done | [R1.md](wave4d/bt_game_core.subsystems.cutscene.director/R1.md) |
+| `bt_game_core::subsystems::cutscene::intro` | 1 | 7 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4d/bt_game_core.subsystems.cutscene.intro/R1.md) |
+| `bt_game_core::subsystems::cutscene::intro::anim_cues` | 2 | 3203 | 2.0 | 2.5 (correctness 1.0 / naturalness 2.5) | 2.5 | 0/1/6/1 | rework | [R1.md](wave4d/bt_game_core.subsystems.cutscene.intro.anim_cues/R1.md) |
+| `bt_game_core::subsystems::cutscene::intro::camera` | 1 | 160 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4d/bt_game_core.subsystems.cutscene.intro.camera/R1.md) |
+| `bt_game_core::subsystems::cutscene::intro::character` | 2 | 2653 | 2.0 | 2.5 (correctness 1.5 / naturalness 2.5) | 2.5 | 0/2/8/2 | rework | [R1.md](wave4d/bt_game_core.subsystems.cutscene.intro.character/R1.md) |
+| `bt_game_core::subsystems::cutscene::intro::cue_drivers` | 1 | 294 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4d/bt_game_core.subsystems.cutscene.intro.cue_drivers/R1.md) |
+| `bt_game_core::subsystems::cutscene::intro::ticker` | 1 | 318 | 2.0 | 2.0 | 2.0 | 0/0/3/1 | done | [R1.md](wave4d/bt_game_core.subsystems.cutscene.intro.ticker/R1.md) |
+| `bt_game_core::subsystems::cutscene::intro_sync` | 1 | 159 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4d/bt_game_core.subsystems.cutscene.intro_sync/R1.md) |
+| `bt_game_core::subsystems::cutscene::sequence_tables` | 1 | 46 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4d/bt_game_core.subsystems.cutscene.sequence_tables/R1.md) |
+| `bt_game_core::subsystems::dialog::camera` | 1 | 324 | 2.0 | 2.5 (correctness 1.5 / naturalness 2.5) | 2.5 | 0/1/3/2 | rework | [R1.md](wave4d/bt_game_core.subsystems.dialog.camera/R1.md) |
+| `bt_game_core::subsystems::dialog::exec` | 5 | 1898 | 2.0 | 2.0 | 2.0 | 0/0/16/10 | done | [R1.md](wave4d/bt_game_core.subsystems.dialog.exec/R1.md) |
+| `bt_game_core::subsystems::dialog::first_time` | 1 | 65 | 2.0 | 1.5 | 1.5 | 0/0/1/0 | done | [R1.md](wave4d/bt_game_core.subsystems.dialog.first_time/R1.md) |
+| `bt_game_core::subsystems::dialog::state` | 1 | 65 | 2.0 | 1.5 | 1.5 | 0/0/1/0 | done | [R1.md](wave4d/bt_game_core.subsystems.dialog.state/R1.md) |
+| `bt_game_core::subsystems::dialog::zoombox` | 6 | 2131 | 2.0 | 2.0 | 2.0 | 0/0/11/9 | done | [R1.md](wave4d/bt_game_core.subsystems.dialog.zoombox/R1.md) |
+| `bt_game_core::subsystems::dialog::zoombox_data` | 1 | 217 | 2.0 | 1.5 | 1.5 | 0/0/0/3 | done | [R1.md](wave4d/bt_game_core.subsystems.dialog.zoombox_data/R1.md) |
+| `bt_game_core::subsystems::effects::ambient_kit` | 1 | 139 | 2.0 | 2.0 | 2.0 | 0/0/1/2 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.ambient_kit/R1.md) |
+| `bt_game_core::subsystems::effects::ambient_sounder` | 1 | 47 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.ambient_sounder/R1.md) |
+| `bt_game_core::subsystems::effects::appear_fx` | 1 | 448 | 2.0 | 2.5 | 2.5 | 0/1/3/2 | rework | [R1.md](wave4d/bt_game_core.subsystems.effects.appear_fx/R1.md) |
+| `bt_game_core::subsystems::effects::egg_effects` | 1 | 278 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.egg_effects/R1.md) |
+| `bt_game_core::subsystems::effects::electric_sparks` | 1 | 128 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.electric_sparks/R1.md) |
+| `bt_game_core::subsystems::effects::exploder` | 5 | 1666 | 2.0 | 2.0 | 2.5 | 0/1/9/10 | rework | [R1.md](wave4d/bt_game_core.subsystems.effects.exploder/R1.md) |
+| `bt_game_core::subsystems::effects::fire` | 5 | 1138 | 2.0 | 2.0 | 2.0 | 0/0/9/7 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.fire/R1.md) |
+| `bt_game_core::subsystems::effects::floor_bubbles` | 1 | 96 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.floor_bubbles/R1.md) |
+| `bt_game_core::subsystems::effects::floor_smoke` | 1 | 132 | 2.0 | 2.0 | 2.0 | 0/0/1/1 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.floor_smoke/R1.md) |
+| `bt_game_core::subsystems::effects::footsteps` | 1 | 421 | 2.0 | 1.5 | 1.5 | 0/0/1/3 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.footsteps/R1.md) |
+| `bt_game_core::subsystems::effects::generic_presets` | 1 | 39 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.generic_presets/R1.md) |
+| `bt_game_core::subsystems::effects::lights` | 4 | 560 | 2.0 | 1.5 | 2.0 | 0/0/3/2 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.lights/R1.md) |
+| `bt_game_core::subsystems::effects::mumbo_magic` | 3 | 933 | 2.0 | 2.5 (correctness 1.5 / naturalness 2.5) | 2.5 | 0/1/6/3 | rework | [R1.md](wave4d/bt_game_core.subsystems.effects.mumbo_magic/R1.md) |
+| `bt_game_core::subsystems::effects::rain_ripples` | 1 | 91 | 2.0 | 1.5 | 1.5 | 0/0/0/3 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.rain_ripples/R1.md) |
+| `bt_game_core::subsystems::effects::smoke_puff` | 1 | 20 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.smoke_puff/R1.md) |
+| `bt_game_core::subsystems::effects::sparkle` | 1 | 177 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.sparkle/R1.md) |
+| `bt_game_core::subsystems::effects::water` | 5 | 330 | 2.0 | 1.5 | 2.0 | 0/0/3/2 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.water/R1.md) |
+| `bt_game_core::subsystems::effects::water_drips` | 1 | 177 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.water_drips/R1.md) |
+| `bt_game_core::subsystems::effects::waterfall` | 1 | 213 | 2.0 | 2.0 | 2.0 | 0/0/2/0 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.waterfall/R1.md) |
+| `bt_game_core::subsystems::effects::weather` | 1 | 231 | 2.0 | 2.0 | 2.0 | 0/0/1/2 | done | [R1.md](wave4d/bt_game_core.subsystems.effects.weather/R1.md) |
+| `bt_game_core::subsystems::paths::find` | 1 | 95 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave4d/bt_game_core.subsystems.paths.find/R1.md) |
+| `bt_game_core::subsystems::paths::loader` | 1 | 479 | 2.0 | 2.0 | 2.0 | 0/0/4/0 | done | [R1.md](wave4d/bt_game_core.subsystems.paths.loader/R1.md) |
+| `bt_game_core::subsystems::paths::node_events` | 1 | 405 | 2.0 | 2.5 | 2.5 | 0/1/1/3 | rework | [R1.md](wave4d/bt_game_core.subsystems.paths.node_events/R1.md) |
+| `bt_game_core::subsystems::paths::script` | 1 | 976 | 2.0 | 2.0 | 2.0 | 0/0/7/3 | done | [R1.md](wave4d/bt_game_core.subsystems.paths.script/R1.md) |
+| `bt_game_core::subsystems::paths::spline_follower` | 1 | 470 | 2.0 | 1.5 | 1.5 | 0/0/1/0 | done | [R1.md](wave4d/bt_game_core.subsystems.paths.spline_follower/R1.md) |
+| `bt_game_core::subsystems::paths::timed_spline` | 1 | 524 | 2.0 | 2.0 | 2.0 | 0/0/2/3 | done | [R1.md](wave4d/bt_game_core.subsystems.paths.timed_spline/R1.md) |
+| `bt_game_core::subsystems::physics::bounce` | 1 | 667 | 2.0 | 2.0 | 2.0 | 0/0/5/2 | done | [R1.md](wave4d/bt_game_core.subsystems.physics.bounce/R1.md) |
+| `bt_game_core::subsystems::physics::deflect` | 1 | 397 | 2.0 | 1.5 | 1.5 | 0/0/2/3 | done | [R1.md](wave4d/bt_game_core.subsystems.physics.deflect/R1.md) |
+| `bt_game_core::subsystems::physics::water_current` | 1 | 273 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4d/bt_game_core.subsystems.physics.water_current/R1.md) |
+| `bt_game_core::subsystems::progress::fixups` | 1 | 83 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4d/bt_game_core.subsystems.progress.fixups/R1.md) |
+| `bt_game_core::subsystems::progress::global_settings` | 1 | 275 | 2.0 | 1.5 | 1.5 | 0/0/1/3 | done | [R1.md](wave4d/bt_game_core.subsystems.progress.global_settings/R1.md) |
+| `bt_game_core::subsystems::progress::save_checksum` | 1 | 69 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4d/bt_game_core.subsystems.progress.save_checksum/R1.md) |
+| `bt_game_core::subsystems::progress::save_data` | 1 | 229 | 2.0 | 2.0 | 2.0 | 0/0/1/2 | done | [R1.md](wave4d/bt_game_core.subsystems.progress.save_data/R1.md) |
+| `bt_game_core::subsystems::progress::save_slots` | 1 | 257 | 2.0 | 2.0 | 2.0 | 0/0/4/1 | done | [R1.md](wave4d/bt_game_core.subsystems.progress.save_slots/R1.md) |
+| `bt_game_core::subsystems::progress::save_store` | 1 | 155 | 2.0 | 2.0 | 2.0 | 0/0/2/0 | done | [R1.md](wave4d/bt_game_core.subsystems.progress.save_store/R1.md) |
+| `bt_game_core::subsystems::progress::world_unlocks` | 1 | 166 | 2.0 | 2.0 | 2.0 | 0/0/2/3 | done | [R1.md](wave4d/bt_game_core.subsystems.progress.world_unlocks/R1.md) |
+| `bt_game_core::subsystems::ui::infobar` | 3 | 980 | 2.0 | 2.0 | 2.0 | 0/0/6/6 | done | [R1.md](wave4d/bt_game_core.subsystems.ui.infobar/R1.md) |
+| `bt_game_core::subsystems::ui::intro_text` | 1 | 494 | 2.0 | 2.0 | 2.0 | 0/0/3/3 | done | [R1.md](wave4d/bt_game_core.subsystems.ui.intro_text/R1.md) |
+| `bt_game_core::subsystems::ui::option_menu` | 2 | 1855 | 2.0 | 2.0 | 2.0 | 0/0/8/6 | done | [R1.md](wave4d/bt_game_core.subsystems.ui.option_menu/R1.md) |
+| `bt_game_core::subsystems::ui::pause_menu` | 3 | 1345 | 2.0 | 2.5 | 2.5 | 0/1/5/7 | rework | [R1.md](wave4d/bt_game_core.subsystems.ui.pause_menu/R1.md) |
+| `bt_game_core::subsystems::ui::screen_adjust` | 1 | 169 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave4d/bt_game_core.subsystems.ui.screen_adjust/R1.md) |
+| `bt_game_core::subsystems::ui::screen_draw` | 1 | 174 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave4d/bt_game_core.subsystems.ui.screen_draw/R1.md) |
+| `bt_game_core::world::manager::level` | 1 | 232 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4d/bt_game_core.world.manager.level/R1.md) |
+| `bt_game_core::world::manager::lifecycle` | 1 | 2 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4d/bt_game_core.world.manager.lifecycle/R1.md) |
+| `bt_game_core::world::manager::map_load` | 1 | 79 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4d/bt_game_core.world.manager.map_load/R1.md) |
+| `bt_game_core::world::manager::map_state_store` | 1 | 125 | 2.0 | 1.5 | 1.5 | 0/0/0/3 | done | [R1.md](wave4d/bt_game_core.world.manager.map_state_store/R1.md) |
+| `bt_game_core::world::manager::map_table` | 1 | 85 | 2.0 | 1.5 | 1.5 | 0/0/1/0 | done | [R1.md](wave4d/bt_game_core.world.manager.map_table/R1.md) |
+| `bt_game_core::world::mesh_fx::bounce` | 1 | 376 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4d/bt_game_core.world.mesh_fx.bounce/R1.md) |
+| `bt_game_core::world::mesh_fx::flame` | 1 | 204 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4d/bt_game_core.world.mesh_fx.flame/R1.md) |
+| `bt_game_core::world::mesh_fx::flash` | 1 | 193 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4d/bt_game_core.world.mesh_fx.flash/R1.md) |
+| `bt_game_core::world::mesh_fx::furnace_fire` | 1 | 492 | 2.0 | 2.0 | 2.0 | 0/0/3/1 | done | [R1.md](wave4d/bt_game_core.world.mesh_fx.furnace_fire/R1.md) |
+| `bt_game_core::world::mesh_fx::glow` | 1 | 139 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4d/bt_game_core.world.mesh_fx.glow/R1.md) |
+| `bt_game_core::world::mesh_fx::gold_hoard` | 1 | 122 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4d/bt_game_core.world.mesh_fx.gold_hoard/R1.md) |
+| `bt_game_core::world::mesh_fx::light` | 1 | 78 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4d/bt_game_core.world.mesh_fx.light/R1.md) |
+| `bt_game_core::world::mesh_fx::registry` | 1 | 539 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4d/bt_game_core.world.mesh_fx.registry/R1.md) |
+| `bt_game_core::world::mesh_fx::scroll` | 1 | 64 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4d/bt_game_core.world.mesh_fx.scroll/R1.md) |
+| `bt_game_core::world::mesh_fx::twinkle` | 1 | 469 | 2.0 | 2.0 | 2.0 | 0/0/1/3 | done | [R1.md](wave4d/bt_game_core.world.mesh_fx.twinkle/R1.md) |
+| `bt_game_core::world::mesh_fx::vp` | 6 | 1000 | 2.0 | 1.5 | 2.0 | 0/0/2/10 | done | [R1.md](wave4d/bt_game_core.world.mesh_fx.vp/R1.md) |
+| `bt_game_core::world::mesh_fx::water` | 1 | 135 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4d/bt_game_core.world.mesh_fx.water/R1.md) |
+| `bt_game_core::world::mesh_fx::wave` | 1 | 103 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4d/bt_game_core.world.mesh_fx.wave/R1.md) |
+| `bt_game_core::world::mesh_fx::wibble` | 1 | 220 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave4d/bt_game_core.world.mesh_fx.wibble/R1.md) |
+| `bt_game_core::world::props` | 2 | 241 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4d/bt_game_core.world.props/R1.md) |
+| `bt_game_core::world::scene::lens_flare` | 1 | 367 | 2.0 | 2.0 | 2.0 | 0/0/4/3 | done | [R1.md](wave4d/bt_game_core.world.scene.lens_flare/R1.md) |
+| `bt_game_core::world::scene::map_model` | 1 | 580 | 2.0 | 2.0 | 2.0 | 0/0/5/3 | done | [R1.md](wave4d/bt_game_core.world.scene.map_model/R1.md) |
+| `bt_game_core::world::scene::map_sections` | 1 | 820 | 2.0 | 2.5 | 2.5 | 0/1/4/2 | rework | [R1.md](wave4d/bt_game_core.world.scene.map_sections/R1.md) |
+| `bt_game_core::world::scene::props` | 1 | 280 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4d/bt_game_core.world.scene.props/R1.md) |
+| `bt_game_core::world::scene::sky` | 1 | 291 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4d/bt_game_core.world.scene.sky/R1.md) |
+| `bt_game_core::world::spatial::cube_grid` | 1 | 301 | 2.0 | 2.0 | 2.0 | 0/0/3/2 | done | [R1.md](wave4d/bt_game_core.world.spatial.cube_grid/R1.md) |
+| `bt_game_core::world::spatial::map_sections` | 1 | 505 | 2.0 | 2.0 | 2.0 | 0/0/3/1 | done | [R1.md](wave4d/bt_game_core.world.spatial.map_sections/R1.md) |
+| `bt_game_core::world::spatial::prop_search` | 1 | 519 | 2.0 | 2.0 | 2.0 | 0/0/3/2 | done | [R1.md](wave4d/bt_game_core.world.spatial.prop_search/R1.md) |
+| `bt_game_core::world::spatial::water` | 1 | 38 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave4d/bt_game_core.world.spatial.water/R1.md) |
+| `bt_game_core::world::spatial::zone_bounds` | 1 | 641 | 2.0 | 2.0 | 2.0 | 0/0/4/2 | done | [R1.md](wave4d/bt_game_core.world.spatial.zone_bounds/R1.md) |
+| `bt_game_core::world::transit::chuffy` | 2 | 894 | 2.0 | 2.0 | 2.0 | 0/0/7/3 | done | [R1.md](wave4d/bt_game_core.world.transit.chuffy/R1.md) |
+| `bt_game_core::world::transit::entrances` | 1 | 2 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave4d/bt_game_core.world.transit.entrances/R1.md) |
+| `bt_game_core::world::transit::goto` | 1 | 342 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave4d/bt_game_core.world.transit.goto/R1.md) |
+| `bt_game_core::world::transit::map_exits` | 1 | 796 | 2.0 | 2.0 | 2.0 | 0/0/4/0 | done | [R1.md](wave4d/bt_game_core.world.transit.map_exits/R1.md) |
+| `bt_game_core::world::transit::restart` | 1 | 70 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4d/bt_game_core.world.transit.restart/R1.md) |
+| `bt_game_core::world::triggers::player_control_zone` | 1 | 789 | 2.0 | 2.0 | 2.0 | 0/0/5/3 | done | [R1.md](wave4d/bt_game_core.world.triggers.player_control_zone/R1.md) |

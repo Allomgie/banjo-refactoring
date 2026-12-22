@@ -25,7 +25,15 @@ reduced read views a reviewer reads.
 
 Every Rust file is graded on its own, in the sheet of its unit. The unit
 is a crate's top-level module (`bt_render::model`: `model.rs` and
-`model/`); the crate root is a unit of its own. Each unit has a target
+`model/`); the crate root is a unit of its own. A large module is split:
+its submodules become units of their own (`bt_game_core::actors::player`
+holds `…::player::states::drone`), the files of a nested unit belong to
+it alone, and a unit whose path ends
+in `.rs` is that file alone (root only), its submodules being units of
+their own or of a later wave. Test support gets no grade: files that only
+hold tests and every module its parent declares under `#[cfg(test)]`
+(`#[cfg(test)] mod probe;`); a sheet may list such a file with `n/a`.
+Each unit has a target
 grade: 2.0 by default, better where a unit is central to the code above
 it, 2.5 where little depends on its form. The author sets the targets. A
 unit is **done** when its worst file grade is at or better than its
@@ -52,7 +60,8 @@ grades stand only until the next review.
    their findings against the wave's decision catalogues (CRITERIA §9a):
    a finding a decision of the author rules out becomes
    `[withdrawn: <id>]` and the file's grade is set again. Its list of
-   changes is `wave<w>/RECONCILIATION.md`.
+   changes is `wave<w>/RECONCILIATION.md`; a large wave split among
+   several passes has one list per pass (`RECONCILIATION_<part>.md`).
 5. The coordinator copies the sheets here, sets them in `inventory.tsv`,
    runs `review_inventory.py all`, and commits while no integration of the
    porting runs. From then on a sheet is not rewritten.
