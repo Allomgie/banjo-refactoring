@@ -1,6 +1,8 @@
-# Plan: `weldar::{torch_light, fireball, fuse_box, doors, head}` (from `ch/weldarboss.c` (the torch light), `ch/weldarboss/{fireball,fusebox,doors}.c`, `ch/weldarhead.c`; decomp `dd255b2`)
+# Plan: `actors::bosses::weldar::{torch_light, fireball, fuse_box, doors, head}` (from `ch/weldarboss.c` (the torch light), `ch/weldarboss/fireball.c`, `ch/weldarboss/fusebox.c`, `ch/weldarboss/doors.c`, `ch/weldarhead.c`; decomp revision dd255b2)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-7 (2026-12-22):** headings, §2 names and the wave-4 items aligned to main (beda6cd); the changes, the items still missing on main and the open points are in `claude-workspace/wave5/coord/plancheck/PC_5b-7.md`. Rule 19a: callees whose port item fits `ActorWorld` are called directly; the others are methods of the unit's narrow services trait with the port item's name and signature (no stand-in traits, no `workers/p5` crate).
 
 Read with `weldar.md` §0.
 
@@ -14,8 +16,8 @@ distance ahead grow with the intensity, its colour flickers with the
 frame parity. **B. The fireball** (0x124): flies at 1800/s towards the
 point Weldar gave it, spins, carries a point light, and explodes on a
 wall or on a shot. **C. The fuse boxes**: box A (0x345) blows when
-Weldar's end sends `BLOW` and tells kind 0x33D; box B (0x3AE) blows on
-the second `BLOW` (from the falling fuses) and tells Weldar the fuses
+Weldar's end sends `TARGET_DETONATE` (0x05) and tells kind 0x33D; box B (0x3AE) blows on
+the second `TARGET_DETONATE` (from the falling fuses) and tells Weldar the fuses
 are out; the **falling fuse** (0x46A) waits for Weldar's start, then
 follows its path with a light and particles and blows box B at the
 path's end. All three vanish once Weldar is beaten (flag 0x18C).
@@ -51,20 +53,20 @@ No stop, no wrap, no draw unless said. The block accessor
 | C14 | `func_808002E0`; C10, C13 | light | the partner (Weldar) or the zero point; the model's centre; particles towards the partner 60 out, 40 down; the sound; the light 100 up, handed to the fader (1.4) and the slot := the fader's answer; not collidable; delete | – | partner present or not; light or not |
 | C15 | `func_80800404`; C10 | – | nothing | – | [D] K&R `s32` without body; returns nothing (O6) |
 | **C** | **fuse boxes** | | | | |
-| C16 | `chweldarbossfusebox_entrypoint_0`, `_1`, `_2` | – | – | – | the three descriptors |
+| C16 | `chweldarbossfusebox_entrypoint_0`, `chweldarbossfusebox_entrypoint_1`, `chweldarbossfusebox_entrypoint_2` | – | – | – | the three descriptors |
 | C17 | `func_80800024`; box A first update | position | map layer 2 := defeated; the position (a code point); the marker's place; `kit::fade` 14; defeated → delete | – | flag both ways |
-| C18 | `func_80800098`; box A message | – | `weldar::messages::BLOW`: the exploder 400 behind (option 11), 5a-2's `mumbo_pad::messages::MUMBO_CAST` (0x0A, the meaning the cable spark reads; P1-01) to the cable spark 0x33D (5d-2's `CABLE_SPARK`); `EXPLODED` → C19 | – | reply 1; others 0 |
+| C18 | `func_80800098`; box A message | – | `Message::TARGET_DETONATE` (D-W5-73): the exploder 400 behind (option 11), 5a-2's `mumbo_pad::messages::MUMBO_CAST` (0x0A, the meaning the cable spark reads; P1-01) to the cable spark 0x33D (5d-2's `CABLE_SPARK`); `EXPLODED` → C19 | – | reply 1; others 0 |
 | C19 | `func_80800140`; C18 | – | the reply pointer's exploder: speeds 1800, 2000; `_7` −1400, −1200; pieces 2 scale 1.5; the sound; map layer 2 on | – | [D] `int` without `return` (O6: none); the floats passed as bit patterns |
 | C20 | `func_808001BC`; box B first update | position, local point | map layer 4 := defeated; the position (code point); the marker's place; `kit::fade` 14; defeated → delete, return; the marker (0x320, 0x35) → its point into the local block | – | marker found or not |
-| C21 | `func_80800268`; box B message | ids +0x6C count | `weldar::messages::BLOW`: count + 1 = 2 → the exploder (option 11), `weldar::messages::FUSES_OUT` to Weldar (0x465), `DISMISS` to 0x3B3, C23; `EXPLODED` → C22 | – | reply 1; others 0; counts 0, 1 and past 2 |
+| C21 | `func_80800268`; box B message | ids +0x6C count | `Message::TARGET_DETONATE` (D-W5-73): count + 1 = 2 → the exploder (option 11), `weldar::messages::FUSES_OUT` to Weldar (0x465), `DISMISS` to 0x3B3, C23; `EXPLODED` → C22 | – | reply 1; others 0; counts 0, 1 and past 2 |
 | C22 | `func_8080032C`; C21 | – | pieces 2 scale 1.5; the sound; map layer 4 on | – | – |
 | C23 | `func_80800384`; C21 | – | the particle line from the local point up 400, back 100 | – | [D] `int` without `return` (O6: none) |
 | C24 | `func_808003F8`; falling fuse first update | timer | defeated → delete; else the timer 0 (variant 50) or 0.5, the path speed 750 / 700 | – | variant 50 and other |
-| C25 | `func_8080049C`; falling fuse alternative update | timer, light (local word 4) | the timer's countdown expired: once the light (ROM radii), its position 200 along z, the colour by parity; `follow_path`; C27; the loop sound; the path's end → light freed, `weldar::messages::BLOW` to 0x3AE, delete | – | each |
+| C25 | `func_8080049C`; falling fuse alternative update | timer, light (local word 4) | the timer's countdown expired: once the light (ROM radii), its position 200 along z, the colour by parity; `follow_path`; C27; the loop sound; the path's end → light freed, `Message::TARGET_DETONATE` (D-W5-73) to 0x3AE, delete | – | each |
 | C26 | `func_808005C0`; falling fuse message | – | `weldar::messages::START_FALLING` (0x0A, P1-01) → `set_active(true)` | – | reply 1; others 0 |
 | C27 | `func_808005F8`; C25 | – | on three frames of four (`frame_counter` masked 3 non-zero) the sparks | – | [D] `int` without `return` (O6: none); the scale passed as a bit pattern |
 | **D** | **doors** | | | | |
-| C28 | `chweldarbossdoors_entrypoint_0`, `_1` | – | – | – | the two descriptors |
+| C28 | `chweldarbossdoors_entrypoint_0`, `chweldarbossdoors_entrypoint_1` | – | – | – | the two descriptors |
 | C29 | `func_80800018`; big door first update | – | variant 50 → mirrored, yaw + 180; `kit::fade` 14; `make_sliding(yaw + 90, 0, 750, options 0x102, no flag)` exists → move time 8.5, open delay 1, mirrored → sound preset 8 | – | both variants; the door deleted |
 | C30 | `func_808000E0`; big door message | model | `ACTIVATED` → the model 0x837 + variant (`set_model`); `door::on_message` | – | reply the library's |
 | C31 | `func_80800140`; big door draw | – | mesh group 1 shown unless S 1; the standard draw | **Draws** | S 1 and other |
@@ -88,22 +90,23 @@ Exceptions: O6 at C11, C12, C15, C19, C23, C27. No O7 exception.
 | box B local words 0..2 | game state | `FuseBoxLocal { spark_point }` (R-local) |
 | falling fuse local word 4 | game state | `FallingFuseLocal { light: Option<LightId> }` (R-local) |
 | the doors' block | game state | 5a-1's door block (the library's) |
-| head block 0 (0x30) | game state | `Head` (T2) with 5c-6's `SubGame` at +0x18 |
+| head block 0 (0x30) | game state | `Head` (T2) with 5c-6's `subsystems::minigame::sub_game::SubGame` at +0x18 (not on main: the head, U2b, is ported after 5c-6's unit; D-W5-74, PC-5b7-4) |
 | `D_80800538` (the idle talk, initialised data the code writes) | game state with a ROM initial value | `HeadContent::idle_talk` (T3), loaded from the ROM, its text written by C35 |
 | the descriptors, colours, light radii, sound and particle descriptions, the head's view | initialised data | `WeldarData` (shared with `weldar.md`) |
 
 ## 4. Types
 
-Declarations: `workers/p5/g5b7/src/weldar/{torch_light, fireball,
-fuse_box, doors, head}.rs` (compiled).
+Files: `crates/bt-game-content/src/actors/bosses/weldar/{torch_light,
+fireball, fuse_box, doors, head}.rs` (the planner's scratch declarations
+under `workers/p5` no longer exist).
 
 - **T1 `TorchLight`** (`KindState`): `weldar: TrackedActor`, `intensity:
   f32`, `light: Option<LightId>` (O4: 0 none).
-- **T2 `Head`** (`KindState`): `pad: MarkerPose` (`kit::marker`'s
-  0x18-byte pose: point, a word nothing reads, yaw, scale; the group's
-  stand-in of 4a's record), `game: SubGame`.
-- **T3 `IdleTalk`**: 4a g3's talk-trigger row (`kit::talk`'s type) as
-  the head's state (O14: a table the code writes is state).
+- **T2 `Head`** (`KindState`): `pad: FoundProp` (`kit::marker`'s
+  0x18-byte record on main: position, selector, yaw, scale), `game:
+  SubGame` (5c-6).
+- **T3 `IdleTalk`**: main's `kit::talk::ApproachDialog` (the record
+  `kit::talk::approach` reads) as the head's state (O14: a table the code writes is state).
 - **T4 `FireballLocal`**: the O3 views over `Motion` (`target`,
   `velocity`, `light`).
 - `torch_light::state::{OFF, FADE_IN, ON, FADE_OUT}` (1..4); the head's
@@ -165,6 +168,18 @@ fuse_box, doors, head}.rs` (compiled).
 41 originals (torch light 7, fireball 9, fuse boxes 14, doors 6, head
 5), all ported; six of them under an O6 exception.
 
+**Two units (D-W5-74).** U2a is F1–F35 and F41 (the torch light's 7 of
+`ch/weldarboss.c`, `ch/weldarboss/fireball.c`, `ch/weldarboss/fusebox.c`,
+`ch/weldarboss/doors.c`: 36 functions, 4.2 KiB), ported after `weldar`;
+U2b is F36–F40 (`ch/weldarhead.c`: 5 functions, 1.0 KiB), ported after
+5c-6's sub-game unit (PC-5b7-4). The tool counts U2b alone with
+`rest_fns.py --tu ch/weldarhead.c` (5). `ch/weldarboss.c` is shared
+with `weldar.md`, so `--tu` over U2a's TUs counts Weldar's 46 too: U2a's
+count is `rest_fns.py --tu ch/weldarboss/fireball.c
+ch/weldarboss/fusebox.c ch/weldarboss/doors.c` (29) plus the torch
+light's 7 that the run on this plan reports for `ch/weldarboss.c`, or
+the plan's 41 less U2b's 5. Run on this plan, the tool counts both (41).
+
 ## 6. The cut
 
 ### 6.1 The descriptors
@@ -172,7 +187,7 @@ fuse_box, doors, head}.rs` (compiled).
 | Kind | update | alt. | draw | remove | handlers | first update | spawn | message | blocks |
 |---|---|---|---|---|---|---|---|---|---|
 | torch light 0x468 | F3 | `follow_path` | F5 | – | – | F2 | std | F4 | `TorchLight` |
-| fireball 0x124 | F10 | `follow_path` | F12 | F11 | `damageable_handlers` | F9 | std | F13 | – |
+| fireball 0x124 | F10 | `follow_path` | F12 | F11 | `HandlersRef::DAMAGEABLE` | F9 | std | F13 | – |
 | fuse box A 0x345 | `do_nothing` | `follow_path` | `set_standard_draw` | – | – | F19 | std | F20 | – |
 | fuse box B 0x3AE | `do_nothing` | `follow_path` | `set_standard_draw` | – | – | F22 | std | F23 | – |
 | falling fuse 0x46A | `do_nothing` | F27 | `draw_nothing` | – | – | F26 | std | F28 | – |
@@ -195,8 +210,8 @@ mapping's modules. None of the originals exceeds 40 lines; no split.
 | Message | Action | Reply |
 |---|---|---|
 | `DIALOG_ENDED` | F40 with the argument's halfwords | 1 |
-| `DIALOG_SHOT` | the sub game's `show_intro(game, low half, high half)` | its result (O13) |
-| `DIALOG_CAMERA` | the dialog camera's framing (`_gcdialogcamera_3`) with the ROM view and the head's scale | 1 |
+| `DIALOG_FRAME_SHOT` | the sub game's `show_intro(game, low half, high half)` | its result (O13) |
+| `DIALOG_AIM_YOURSELF` | the dialog camera's framing (`dialog::camera::set_shot_scaled`) with the ROM view and the head's scale | 1 |
 | `PLAYER_NOTICE` | `kit::talk` 11: the line 0x1360 (options 0xE, speaker 0xB5) | 1 |
 | `SHOT_END` | 0x48 → the line 0x1384, 4 | 3 otherwise |
 | `AFTER_LOOP` | the shock pad (0x210) at the pad point with the pad's yaw (`spawn_at_point`; the C writes through the result unchecked: `None` panics "weldar head: shock pad spawn failed", a guard never hit, P1-11 as for Q-5b2-12, §9), its scale; `kind_latch` → the appear effect (0x22, 1, 1.0) | 1 |
@@ -204,7 +219,8 @@ mapping's modules. None of the originals exceeds 40 lines; no split.
 ## 7. Idioms
 
 - The doors through 5a-1's `door` functions with `DoorStart` (5a-1's
-  types); `door::make_sliding` returns whether the door exists.
+  types); `door::make_sliding` returns a `DoorStart`, tested with
+  `DoorStart::exists()`.
 - The fireball's and the falling fuse's light as `Option<LightId>`
   (O4: 0 is none); the fader's answer is stored as it comes.
 - The fuse box B's counter is 5-0's nine-bit accessor of ids +0x6C,
@@ -278,6 +294,17 @@ mapping's modules. None of the originals exceeds 40 lines; no split.
   allows for tables the code changes. Recommendation: accept.
   **Answered (2026-12-12, P2-05):** accepted: content state loaded from
   the ROM (`HeadContent::idle_talk`, K6).
+
+Questions of the plan check 5b-7 (`PC_5b-7.md` §6):
+
+- **PC-5b7-4. The head needs 5c-6's sub game, which is not on main**
+  (`SubGame` in its block, `start`, `set_view`, `show_intro`,
+  `run_shot`, `close`; `minigame.rs` is a stub). Recommendation: port
+  the head as its own unit after 5c-6's; the other kinds now.
+  **Answered (provisional, D-W5-74, 2026-12-22):** this plan is ported
+  as U2a (torch light, fireball, fuse boxes, doors; 36) after `weldar`
+  and U2b (the head; 5) after 5c-6's sub-game unit (§5); no stand-in
+  traits.
 
 ## 12. Checks
 

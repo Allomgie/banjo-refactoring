@@ -1,6 +1,8 @@
-# Plan: `actors::bosses::old_king_coal` (Old King Coal and his pieces; from `ch/boiler/boss.c`, decomp `dd255b2`)
+# Plan: `actors::bosses::old_king_coal` (from `ch/boiler/boss.c`; Old King Coal and his pieces; decomp revision dd255b2)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-7 (2026-12-22):** headings, §2 names and the wave-4 items aligned to main (beda6cd); the changes, the items still missing on main and the open points are in `claude-workspace/wave5/coord/plancheck/PC_5b-7.md`. Rule 19a: callees whose port item fits `ActorWorld` are called directly; the others are methods of the unit's narrow services trait with the port item's name and signature (no stand-in traits, no `workers/p5` crate).
 
 Read with `weldar.md` §0.
 
@@ -35,7 +37,7 @@ shot (a, b)" is C49, "say (t, f)" C38, S n is C13.
 
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
-| C1 | `chboilerboss_entrypoint_0` .. `_3` | – | – | – | the four descriptors (§6.1) |
+| C1 | `chboilerboss_entrypoint_0`, `chboilerboss_entrypoint_1`, `chboilerboss_entrypoint_2`, `chboilerboss_entrypoint_3` | – | – | – | the four descriptors (§6.1) |
 | C5 | `func_80800030`; first update | block, local words 4, 5, health +0x5E, pieces bits 13..11, `stage`, `restore_music`, +0x66 | flag 0x670 cleared; defeated (0x86) outside a cutscene → intro text off (`_chintrotext_2`), delete; health and last health 50; home yaw; the three piece bits set; path speed (ROM, lost 0), path start; handlers off (`func_80109FE8` 0); expression start (block 1, 0x42); cube search 0x3DA (two) → the points in variant order; a cutscene → `start_animation(17)`, return; retry (0x179): stage 1, +0x66 := 1, `restore_music`, `force_state(main, 1)`, `place` at the second point, the drone walk start, say (0xF9E, 0x10F), S 4, music 1, C48 (2, 1); else stage 0, `force_state`, `place` at the first point, the drone walk start and its mode 1, its arrival hook `forward_player_notice` with his marker, the walk to the second point (300), the intro text, say (0xFA8, 0x40), pod shot (0x13, 0x20) | – | each branch; [D] the variant search reads past the two found when no variant matches (§9) |
 | C6 | `func_80800304`; on remove | – | the expression's end (block 1) | – | – |
 | C7 | `func_80800324`; the per-frame update (second slot) | the six bone points, attack timer | expression update (block 1); the bone points 4..9 into the block; C15, C20, C35, C39; by S (§6.2); C45 | – | each S, the stoke with the countdown expired or not |
@@ -69,7 +71,7 @@ shot (a, b)" is C49, "say (t, f)" C38, S n is C13.
 | C35 | `func_80802114`; C7 | `immune_timer`, attack timer, `countdown` | `immune_timer` expired → `heed_hit_sources(0x40)`; the attack timer counted down; by `countdown`: 0 → a running countdown hidden; 1 → `start_timer(0, 150, 150)`, shown, 2; 2 → expired → 3, the alarm sound, S 10, say (0xF9D, 0) | – | each phase |
 | C36 | `func_8080221C`; C7, C8, C12 | partner | no furnace yet → `kit::find` 0 (0x321) into the partner, none → return; heat (the duration) or cool; the furnace's block point := his position | – | found or not; [D] the duration passed as a word (`volatile`) |
 | C37 | `func_808022BC`; C8 (`EXPLODED`) | – | the sender's exploder (`_chexploder_12`, 0x4B); pod shot (8, 0x30, the sender); the sound; the burst at him; outside the replay the jiggy (0xB) at him (`func_800D1000`); flag 0x86 set, 0x670 cleared | – | replay both ways |
-| C38 | `func_8080238C`; many | – | `kit::dialog` 11 (his marker, the text, the flags with 0x104, his position, 0x42) | – | – |
+| C38 | `func_8080238C`; many | – | `kit::talk::start_dialog` (`_subaddiedialog_entrypoint_11`; his marker, the text, the flags with 0x104, his position, 0x42) | – | – |
 | C39 | `func_808023C8`; C7 | – | stage 0 and `noticed` → S 2 | – | returns 0; no caller reads it (O6) |
 | C40 | `func_80802414`; C30 | `countdown`, attack timer, stage | C47; `reset_main_camera`; S 5; handlers on; `countdown` 1; the attack timer half the first pair's low value; stage 2; flag 0x179 set; the replay entry 0x24 (`_gcfrontend_9`); collidable; music 3 | – | – |
 | C41 | `func_808024B8`; C5, C13 | – | music 1 | – | – |
@@ -77,7 +79,7 @@ shot (a, b)" is C49, "say (t, f)" C38, S n is C13.
 | C43 | `func_80802538`; C42 | `follow_camera` | not followed → `force_camera(main, 20)`, followed; C45 | – | [D] `int` without `return` (O6) |
 | C44 | `func_80802594`; C13 | `follow_camera` | followed → `clear_forced_camera(main)`, cleared | – | – |
 | C45 | `func_808025DC`; C7, C43 | `follow_camera` | followed: the player camera's mode (`_plcamera_10`) not 20 → cleared, return; the point 400 above him to the player camera (`_plcamera_9`) and as the sway reference of the main player's dynamic camera | – | both |
-| C46 | `func_80802690`; C8 (`DIALOG_SHOT`) | – | the dialog camera takes the text → C48 (2, 1) unless in dialog mode, 2; else 1 | – | O13 |
+| C46 | `func_80802690`; C8 (`DIALOG_FRAME_SHOT`) | – | the dialog camera takes the text → C48 (2, 1) unless in dialog mode, 2; else 1 | – | O13 |
 | C47 | `func_808026F0`; many | `pod` | a pod mode → the pod left (`_capod_3`), none | – | – |
 | C48 | `func_80802730`; C5, C46 | `pod` | none → the pod entered (marker, 20, 0); none or shots → dialog sub-camera, dialog mode, the dialog camera's view (ROM, his scale), position, rotation, shot 1; all → the dialog shot (a, b) | – | the three modes (fall-through) |
 | C49 | `func_808027E4`; many | `pod` | no target → his marker; none → the pod entered (marker, 20, b); none or dialog → shots mode; all → the shot at the target (`_capod_6`) | – | the three modes (fall-through) |
@@ -93,13 +95,14 @@ used: the four descriptors share C1.)
 | block 1 | game state | the expression's block (4a, R-view) |
 | local words 4, 5 | game state | `OldKingCoalLocal { home_yaw, last_health }` (R-local; words 0..3 untouched) |
 | actor +0x5E | game state | health: a private view over 4a's neutral accessor by position (P1-17; Q-5b7-2) |
-| marker +0x28 bits 13..11, +0x18 bits 4..1 | game state | `PieceMask` views over 4a's neutral accessors by position (P1-17; Q-5b7-2) |
+| marker +0x28 bits 13..11, +0x18 bits 4..1 | game state | `PieceMask` views over the neutral accessors `MarkerPacked::marker_bit_13`, `marker_bit_12` (main), `marker_bit_11` / `set_marker_bit_11` (missing, PC_5b-7 M3) and D-W5-72's `Marker::hit_test_parts` / `set_hit_test_parts` over bits 4..1 of the halfword at +0x1A (`Marker::actor_slot`; missing, added by 5b-4's `lamps` or this unit, whichever comes first; PC_5b-7 M4), read through the private view `lost_pieces` (D-W5-74, PC-5b7-3) |
 | `D_80802AA0` .. `D_80802F60` | initialised data | `OldKingCoalData`: the descriptors, the animation table, the dialog view, the particle and sound descriptions, the path speeds (three), the walk constant, the attack-time pairs (four) |
 
 ## 4. Types
 
-Declarations: `workers/p5/g5b7/src/old_king_coal/{mod.rs, pieces.rs}`
-(compiled).
+Files: `crates/bt-game-content/src/actors/bosses/old_king_coal.rs` (or
+`old_king_coal/mod.rs`) and `old_king_coal/pieces.rs` (the planner's
+scratch declarations under `workers/p5` no longer exist).
 
 - **T1 `OldKingCoal`** (`KindState`, 0x80): `left_socket`,
   `right_socket`, `head_socket`, `left_foot`, `right_foot`, `body`
@@ -116,7 +119,8 @@ Declarations: `workers/p5/g5b7/src/old_king_coal/{mod.rs, pieces.rs}`
 - **T6 `Piece`**: `LEFT_ARM` (0x223, bit 13, lost 1), `RIGHT_ARM`
   (0x224, bit 12, lost 2), `HEAD` (0x225, bit 11, lost 4); `PieceMask`
   over marker +0x28 bits 13..11 (`has(piece)`, `remove(piece)`) and the
-  lost view over +0x18 bits 4..1.
+  lost view `lost_pieces` over +0x18 bits 4..1 (the word's; in the
+  halfword at +0x1A: `Marker::hit_test_parts`, see §3; D-W5-74).
 - **T7 `OldKingCoalData`**, **T8 `OldKingCoalContent`** (`Bosses`).
 - `state::{IDLE 1, DROP 2, LANDED 3, TALK 4, WALK 5, FLINCH 6,
   THROW_LEFT 7, THROW_RIGHT 8, THROW_HEAD 9, STOKE 10, BEATEN 11, GONE
@@ -193,7 +197,7 @@ Declarations: `workers/p5/g5b7/src/old_king_coal/{mod.rs, pieces.rs}`
 
 | Kind | update | alt. | draw | remove | handlers | first update | spawn | message | blocks |
 |---|---|---|---|---|---|---|---|---|---|
-| Old King Coal 0x118 | `do_nothing` | F7 | `draw_with_message_setup` | F6 | `damageable_handlers` | F5 | std | F8 | `OldKingCoal`, the expression |
+| Old King Coal 0x118 | `do_nothing` | F7 | `draw_with_message_setup` | F6 | `HandlersRef::DAMAGEABLE` | F5 | std | F8 | `OldKingCoal`, the expression |
 | left arm 0x223, right arm 0x224, head 0x225 | F33 | `follow_path` | `set_standard_draw` | – | – | F32 | std | – | – |
 
 Old King Coal's per-frame function sits in the second slot (as the
@@ -225,12 +229,12 @@ descriptor has them.
 | `EXPLODED` | F37 | 1 |
 | `PLAYER_NOTICE` | `noticed` 1; `set_control_lock_at(main, 2, position)` | 1 |
 | `PRE_DRAW` | F9 | 1 |
-| `SHOT_END` (`shot_ended`) | 8: replay → C47, `_gcfrontend_10`; else pod shot (0x14, 0x30), `door::OPEN` (5a-1's module constant, P1-03) to 0x46D; 0x14: C47, delete; 0x13: C47, C42 | 4; others 3 |
-| `DIALOG_CAMERA` | the dialog camera's view (ROM, scale) | 1 |
-| `DIALOG_SHOT` | F46 | its result |
+| `SHOT_END` (`shot_ended`) | 8: replay → C47, `_gcfrontend_10`; else pod shot (0x14, 0x30), `door::messages::OPEN` (5a-1's module constant, P1-03) to 0x46D (5a-1's `old_king_coal_door`); 0x14: C47, delete; 0x13: C47, C42 | 4; others 3 |
+| `DIALOG_AIM_YOURSELF` | the dialog camera's view (ROM, scale; `dialog::camera::set_shot_scaled`) | 1 |
+| `DIALOG_FRAME_SHOT` | F46 | its result |
 | `ACTIVATED` | `restore_music` → music 1, cleared | 1 |
 | `PLAYER_DIED` | replay → say (0xCEB, 0x4A), 1 | 0 outside the replay |
-| `PARTY_DEFEATED` | music 0; S 4; cool the furnace; `countdown` 0 | 1 |
+| `PARTY_DEFEATED` (missing on main, D-W5-71) | music 0; S 4; cool the furnace; `countdown` 0 | 1 |
 
 ## 7. Idioms
 
@@ -310,6 +314,20 @@ descriptor has them.
   block's image.
   **Answered (2026-12-12, P2-06):** kept: the block field `retry_mark`
   stays for the block's image.
+
+Questions of the plan check 5b-7 (`PC_5b-7.md` §6):
+
+- **PC-5b7-3. The accessors of the pieces' marker bits.** Bit 11 of
+  +0x28 (the head piece) and the lost mask, bits 4..1 of the halfword
+  at +0x1A (`Marker::actor_slot`; the C's bitfield is the word +0x18),
+  have no accessor on main. Recommendation: neutral accessors named by
+  storage (D-W5-9), private views in this unit.
+  **Answered (provisional, D-W5-74, 2026-12-22):** bit 11 is
+  `MarkerPacked::marker_bit_11` / `set_marker_bit_11` (D-W5-9's neutral
+  form); bits 4..1 use the one core accessor of D-W5-72,
+  `Marker::hit_test_parts` / `set_hit_test_parts` (no second accessor),
+  added by whichever of 5b-4's `lamps` and this unit comes first; this
+  unit reads it through a private view `lost_pieces`.
 
 ## 12. Checks
 

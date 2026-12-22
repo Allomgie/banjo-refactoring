@@ -1,6 +1,8 @@
-# Plan: `actors::bosses::weldar` (Weldar; from `ch/weldarboss.c`, decomp `dd255b2`)
+# Plan: `actors::bosses::weldar` (from `ch/weldarboss.c` (Weldar's part; the torch light's is in `weldar_parts.md`); Weldar; decomp revision dd255b2)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-7 (2026-12-22):** headings, §2 names and the wave-4 items aligned to main (beda6cd); the changes, the items still missing on main and the open points are in `claude-workspace/wave5/coord/plancheck/PC_5b-7.md`. Rule 19a: callees whose port item fits `ActorWorld` are called directly; the others are methods of the unit's narrow services trait with the port item's name and signature (no stand-in traits, no `workers/p5` crate).
 
 > **PROGRESS NOTE (group planner 5b-7; a resumed run starts here)**
 >
@@ -87,18 +89,20 @@ of his TU.
   on a state ends with `_ => {}`.
 - **Descriptors** (each plan's §6.1): 5-0's slots with 5b-2's standard
   values (spawn `construct_from_argument`, handlers
-  `damageable_handlers` for `func_80108ED0`, draw `set_standard_draw`
+  `HandlersRef::DAMAGEABLE` (main's `subsystems::combat`, getter `func_80108ED0`), draw `set_standard_draw`
   `func_80101870` or `draw_with_message_setup` `func_801018A4`, the
   empty hook `do_nothing`, the alternative update `follow_path`, no draw
   `draw_nothing` `func_8010A730`).
 - **Messages** are `Message` constants (§0.4); a hook replies 1 when
   handled, 0 otherwise, unless a row says.
-- **Bundles** (K3): `WeldarWorld` for the six modules of Weldar,
-  `OldKingCoalWorld` for `old_king_coal`; each extends the group's base
-  `BossWorld` (`workers/p5/g5b7/src/group.rs`, 5b-4's macros `bundle!`,
-  `hooks!`).
+- **Bundles** (K3, rule 19a): `WeldarServices: ActorWorld` (narrow, the
+  callees outside `ActorWorld`) with the blanket bundle `WeldarWorld` for
+  the modules of Weldar (the two door kinds add 5a-1's `DoorWorld`, as
+  `lobby_door`'s services do); `OldKingCoalServices: ActorWorld` with
+  `OldKingCoalWorld` for `old_king_coal`. No group base trait, no
+  `bundle!`/`hooks!` macros (plan check 5b-7).
 - **Data** (K6): `WeldarContent`, `OldKingCoalContent` in
-  `Content::bosses` (`lib.rs` `Bosses`), with the ROM tables in
+  `Content::bosses` (main's `bt-game-content` `state.rs` `Bosses`, empty: each unit adds its field), with the ROM tables in
   `WeldarData`, `OldKingCoalData` (the descriptors, animation tables,
   sound and particle descriptions, the speed curves, the debris point,
   the light colours, the attack-time pairs). Code literals (actor ids,
@@ -117,16 +121,16 @@ of his TU.
 | actor +0x48, +0x44 | – | yaw, pitch | stage F | all; the torch light's pitch and yaw from Weldar's bones |
 | actor +0x50, +0x54 | – | `target_pitch` (the fireball's spin), `target_yaw` | 4a g1 | fireball; Weldar, Old King Coal (turning) |
 | actor +0x58 | – | `timer` (T25) | 5-0 | Weldar, Old King Coal, falling fuse |
-| actor +0x5E | byte | neutral accessor by position (P1-17); Old King Coal's private view `health` (Q-5b7-2, as Q-5b6-2) | 4a's flag table | Old King Coal |
+| actor +0x5E | byte | main's `Actor::health[2]` (the field `health: [u8; 3]` at +0x5C); Old King Coal's private view `health` (Q-5b7-2, as Q-5b6-2) | 4a's flag table | Old King Coal |
 | lifecycle +0x64 | 16 | `visible` | 4a g3 | Weldar (hidden until the walk in, hidden by the debris model 0x86F), torch light (visible in states 2 to 4), Old King Coal |
-| territory +0x70 | 15..10 | the state | F | every kind |
-| | 0 | the positional sound's argument | 4a g1 | Weldar (loop sounds) |
-| presentation +0x78 | 7..6 | neutral accessor by position (P1-17; Weldar stores 1; Q-5b7-2) | 4a's flag table | Weldar (retry, cutscene, state 4) |
-| activity +0x7C | 12 | `frame_flag()` | stage F | Weldar (the suction test, the torch's follow in the draw) |
-| marker +0x1A | 15..5 | the attacker's slot (Q-5b4-5) | 4b g2 | Weldar (`STRUCK`) |
-| marker +0x24 | 31..22 | the marker's kind | F | Weldar (`STRUCK`: players only) |
-| marker +0x28 | 13..11 | neutral accessor by position (P1-17): Old King Coal's three pieces present (Q-5b7-2) | 4a's flag table | Old King Coal, the pieces |
-| marker +0x18 | 4..1 | neutral accessor by position (P1-17, as Q-5b4-5), used as a mask | 4a's flag table | the pieces (`old_king_coal.md`) |
+| territory +0x70 | 15..10 | the state (`TerritoryFlags::kind_state`) | F | every kind |
+| | 0 | the positional sound's argument (`TerritoryFlags::sounds_are_positional`) | 4a g1 | Weldar (loop sounds) |
+| presentation +0x78 | 7..6 | main's `PresentationFlags::light_mode` / `set_light_mode` (Weldar stores 1; Q-5b7-2) | 4a's flag table | Weldar (retry, cutscene, state 4) |
+| activity +0x7C | 12 | `ActivityFlags::drawn_this_frame()` | stage F | Weldar (the suction test, the torch's follow in the draw) |
+| marker +0x1A | 15..5 | the attacker's slot, `Marker::player()` (Q-5b4-5) | 4b g2 | Weldar (`STRUCK`) |
+| marker +0x24 | 31..22 | the marker's kind (`MarkerPacked::kind`) | F | Weldar (`STRUCK`: players only) |
+| marker +0x28 | 13..11 | `MarkerPacked::marker_bit_13`, `marker_bit_12` (main) and `marker_bit_11` / `set_marker_bit_11` (missing on main, PC_5b-7 M3; D-W5-74): Old King Coal's three pieces present (Q-5b7-2) | 4a's flag table | Old King Coal, the pieces |
+| marker +0x18 | 4..1 | bits 4..1 of the word, i.e. of the low halfword at +0x1A (main's `Marker::actor_slot`, whose bits 4..0 are not the actor index; not `contact_kind`, which is word bits 20..17): D-W5-72's core accessor `Marker::hit_test_parts` / `set_hit_test_parts`, missing on main (added by 5b-4's `lamps` or `old_king_coal`, whichever comes first; PC_5b-7 M4, D-W5-74), used as a mask | 4a's flag table | the pieces (`old_king_coal.md`) |
 
 No other `unknown_<offset>` byte of `Actor` is touched (L1; checked
 against the six TUs' offsets).
@@ -136,16 +140,17 @@ against the six TUs' offsets).
 | Item | Original | Owner | Planned as | Units |
 |---|---|---|---|---|
 | G1 | the fields of §0.2 formerly unnamed | 4a's flag table (P1-17; wave-4 change) | neutral accessors by position, private views by use (Q-5b7-2) | weldar, old_king_coal |
-| G2 | `func_800F4AF4`, `func_800F4B20` | 4c (facade row "–") | 5b-5's `force_camera(player, mode)`, `clear_forced_camera(player)`, into 4c's block as (P) (P2-28; Q-5b5-4) | weldar |
-| G3 | `_chelectricfence_entrypoint_1` | 4d (`electric_sparks`, 5-0 row) | 5b-4's `EffectsWorld::electric_zap(actor, point)` | weldar |
-| G4 | `_glid_entrypoint_0` with a vertex callback | 4d L6 / `bt_render::model::mesh_groups` | by 4d L6's rule G3 (P1-21): a `LeafKernel` variant if the callback needs only values read before the call (as 5b-4's `OffsetField`), else a `MeshVisitor` variant; the porter checks the side (P1-21) | weldar (floor) |
-| G5 | `func_800D731C`, `func_800DBE60` (the model's animated-texture slot and its frame) | 4a g1 / `bt_render` (4b-1 `manager.md` lists the first) | `ModelRenderWorld::animated_texture_slot(asset) -> Option<u8>`, `set_texture_frame(slot, entry, frame)`, into the owners' blocks as (P) (P2-28; Q-5b7-3) | weldar |
-| G6 | `func_80100120` (run the kind's first update now), `func_800F8150` (4c `set_shown`, [D]: the second argument passes in its register) | 4a g2, 4c-5 | `run_first_update(actor)`, `set_player_shown(player, shown)`, into the owners' blocks as (P) (P2-28; Q-5b7-3) | weldar |
-| G7 | `_chboilerid_entrypoint_5`, `_6` | 4d L6 `furnace_fire.md` F13, F14 | `cool_furnace(world, furnace)`, `heat_furnace(world, furnace, duration)` | old_king_coal |
-| G8 | `_subaddieskeleton_entrypoint_3`, `_dbmorph_entrypoint_3`, `_4`, `func_800AE0E8`, `_plcamera_entrypoint_10`, `_capod_entrypoint_6`, `_chexploder_entrypoint_12`, `_gcdialogcamera_entrypoint_4`, `_5` | 4a kit, 4b, 4d L1/L3/L5 | stand-in methods whose names go into the owners' blocks as (P) (`SkeletonWorld`, `MainCameraWorld`, `SpeakerCameraWorld`, `ExploderWorld`; P2-28; Q-5b7-11) | old_king_coal |
+| G2 | `func_800F4AF4`, `func_800F4B20` | 4c (facade row "–") | main: `subsystems::camera::player_control::{force_camera, clear_forced_camera}` (they take the player's region tracker and control); services methods `force_camera(player: PlayerSlot, mode: u8)`, `clear_forced_camera(player: PlayerSlot)` (the names the player states' local traits use) | weldar |
+| G3 | `_chelectricfence_entrypoint_1` | 4d (`electric_sparks`, 5-0 row) | main: `subsystems::effects::electric_sparks::electric_zap(world, actor, position: &Vec3)` (bound `ElectricSparkBounds`); services method `electric_zap(actor, position)` as `ElectricFenceServices` has it | weldar |
+| G4 | `_glid_entrypoint_0` with a vertex callback | 4d L6 / `bt_render::model::mesh_groups` | D-W5-27 (main has closed kernels, no `MeshVisitor`): a new copyable variant of `world::mesh_fx::MeshKernel` carrying the floor's alpha, run by `ModelRenderWorld::run_mesh_kernel(groups, mesh, kernel)` over the groups of `SceneWorld::map_layer_mesh_groups` (as D-W5-72's `AddPositionY`); the variant is missing on main (PC_5b-7 M6), the unit adds it | weldar (floor) |
+| G5 | `func_800D731C`, `func_800DBE60` (the model's animated-texture slot and its frame) | 4a g1 / `bt_render` (4b-1 `manager.md` lists the first) | main: `ModelWorld::texture_slot_of(id: u16) -> u8` (0 for none); services method `set_texture_frame(slot: u8, entry: i32, frame: i32)` as `FireTorchServices` has it | weldar |
+| G6 | `func_80100120` (run the kind's first update now), `func_800F8150` (4c `set_shown`, [D]: the second argument passes in its register) | 4a g2, 4c-5 | main: `framework::manager::run_first_update` (bound `ResourceWorld`), services method `run_first_update(actor: ActorIndex)` as `SwitchServices` has it; the appearance model's `set_shown(shown: i32)`, services method `set_player_shown(player: PlayerSlot, shown: i32)` (the first-person viewmodel's local trait's name) | weldar |
+| G7 | `_chboilerid_entrypoint_5`, `_6` | 4d L6 `furnace_fire.md` F13, F14 | main: `world::mesh_fx::furnace_fire::{cool_furnace, heat_furnace}` (bound `FurnaceEnv`); services methods `cool_furnace(furnace: ActorIndex)`, `heat_furnace(furnace: ActorIndex, duration: f32)` | old_king_coal |
+| G8 | `_subaddieskeleton_entrypoint_3`, `_dbmorph_entrypoint_3`, `_4`, `func_800AE0E8`, `_plcamera_entrypoint_10`, `_capod_entrypoint_6`, `_chexploder_entrypoint_12`, `_gcdialogcamera_entrypoint_4`, `_5` | 4a kit, 4b, 4d L1/L3/L5 | main (no stand-in traits): `kit::skeleton::drawn_point_or_position` (direct; `ActorWorld + EngineWorld`); `ModelRenderWorld::apply_morph_weights`, `transform_morphed_vertices`, `bone_matrix_count`; `player_camera::player_dynamic_mode`; `pod::main_start_node_camera` (with `PodFlags`); `exploder::api::set_exploder_radius`; `dialog::camera::set_shot_position`, `set_shot_direction`: services methods by those names and signatures | old_king_coal |
 
-The units' other services are existing items of their owners, reached
-through stand-in traits in the declarations: 4a's `kit::link`,
+The units' other services are existing items of their owners, called
+directly where the bound fits `ActorWorld`, else as services methods
+with the item's name and signature (rule 19a): 4a's `kit::link`,
 `kit::find`, `kit::audio`, `kit::skeleton`, `kit::marker`, `kit::talk`,
 `kit::util` (`_subaddieDll_entrypoint_7`, the shake), the expression,
 `DeferredCalls::push` with `spawn_bouncing` (`chbaddiesetup` 5 and 10),
@@ -176,8 +181,8 @@ particles.
 
 | Id | Name | Owner | Readers (r) / senders (s) |
 |---|---|---|---|
-| 0x05 | the module constant `weldar::messages::BLOW` (P1-03: 0x05's global is `TARGET_DETONATE`, W4) | this group | Weldar (s to fuse box A), the falling fuse (s to fuse box B), the fuse boxes (r) (Q-5b7-1) |
-| 0x07, 0x08 | `door::OPEN`, `door::CLOSE` (5a-1's module constants, P1-03) | 5a-1 (`door`) | Weldar (s to 0x431, 0x341), Old King Coal (s `OPEN` to 0x46D) |
+| 0x05 | `Message::TARGET_DETONATE` (the catalogue's; D-W5-73, PC-5b7-1: `BLOW` dropped) | catalogue | Weldar (s to fuse box A), the falling fuse (s to fuse box B), the fuse boxes (r) (Q-5b7-1) |
+| 0x07, 0x08 | `door::messages::OPEN`, `door::messages::CLOSE` (5a-1's module constants, P1-03; `door::OPEN` is the door's state) | 5a-1 (`door`) | Weldar (s to 0x431, 0x341), Old King Coal (s `OPEN` to 0x46D) |
 | 0x07 | the module constant `weldar::messages::FUSES_OUT` (P1-03) | this group | fuse box B (s to Weldar), Weldar (r: the fuses are out) (Q-5b7-1) |
 | 0x0A | no global name (P1-01, P1-03): the module constant `weldar::messages::START_FALLING` | this group | Weldar (s to the falling fuses), the falling fuse (r: start) (Q-5b7-1) |
 | 0x0A | to the cable spark 0x33D (5d-2's `CABLE_SPARK`): 5a-2's `mumbo_pad::messages::MUMBO_CAST`, the meaning the cable spark reads (5d-2 `cable_spark.md` C5; P1-01: the receiver of that meaning imports the sender's constant) | 5a-2 | fuse box A (s to 0x33D) (Q-5b7-1, Q-5b7-8) |
@@ -189,14 +194,14 @@ particles.
 | 0x3D | `AFTER_LOOP` | 4a g2 | Weldar, the head, Old King Coal |
 | 0x3F, 0x40 | `STRUCK`, `SHOT` | 4a g3 | Weldar, fireball, Old King Coal |
 | 0x4F | `DISMISS` (W4, P1-03) | 4d L9 | fuse box B (s to 0x3B3, 5d-1's big fan, `ch/factory/prop.c`; D7) |
-| 0x52 | `DIALOG_CAMERA` | 4d L3 | the head, Old King Coal |
-| 0x57 | `DIALOG_SHOT` (P), global (5c-5's name, P1-03) | 5c-5 | the head, Old King Coal |
-| 0x8D | `ASK_EXPLOSION_CENTRE` (4d L5's exploder, global; the question to the source for the explosion centre; the argument is the model id; a reply above 0 leaves the centre in the reply vector; round 2's D1; W4's `ASK_MODEL` renamed, W-22) | 4d | Weldar (replies a point) |
-| 0x8E | `LAUNCHED` (as is, P1-03) | 5b-2 | Weldar (s to the dropped minion, with his marker) |
+| 0x52 | `Message::DIALOG_AIM_YOURSELF` (the catalogue's name) | 4d L3 | the head, Old King Coal |
+| 0x57 | `Message::DIALOG_FRAME_SHOT` (the catalogue's name) | 5c-5 | the head, Old King Coal |
+| 0x8D | `ASK_EXPLOSION_CENTRE` (4d L5's exploder, global; the question to the source for the explosion centre; the argument is the model id; a reply above 0 leaves the centre in the reply vector; round 2's D1; W4's `ASK_MODEL` renamed, W-22; main still has `Message::ASK_MODEL`: the rename is 5b-4's unit's, D-W5-71, or this unit's if it comes first) | 4d | Weldar (replies a point) |
+| 0x8E | `nuts_and_bolts::messages::LAUNCHED` (D-W5-70: the receiver's module constant, added by 5b-2's shovel unit; Weldar is the sender and imports it; the first of the two units adds it; D-W5-74, PC-5b7-2) | 5b-2 | Weldar (s to the dropped minion, with his marker) |
 | 0x90 | `EXPLODED` (W4) | 4d L5 | Weldar, fuse boxes, Old King Coal |
 | 0x95 | `ACTIVATED` | existing | Weldar, torch light, the big door, Old King Coal |
 | 0x96 | `PLAYER_DIED` (4d S5, W4; P1-03) | 4d S5 | Weldar, Old King Coal |
-| 0x9F | `PARTY_DEFEATED` (global, P1-03) | 5b-4 (Q-5b4-1) | Weldar, Old King Coal |
+| 0x9F | `Message::PARTY_DEFEATED` (missing on main; 5b-4's unit adds it, D-W5-71, or the first user) | 5b-4 (Q-5b4-1) | Weldar, Old King Coal |
 
 ### 0.5 The group's questions
 
@@ -218,6 +223,8 @@ particles.
   module; `OWNER_GONE` stays 0x2C's global name; fuse box A's 0x0A to
   the cable spark 0x33D uses the meaning the cable spark reads, 5a-2's
   `mumbo_pad::messages::MUMBO_CAST` (§0.4).
+  (Plan check 5b-7: for 0x05 the catalogue's `Message::TARGET_DETONATE`
+  replaces `BLOW`, D-W5-73, PC-5b7-1 in §11.)
 - **Q-5b7-2 (L1, against stage F, 4a g1, 4b g2; joins Q-5b6-2 and
   Q-5b4-5). Fields without a name:** actor +0x5E (Old King Coal's
   health), presentation +0x78 bits 7..6 (Weldar stores 1 there at the
@@ -296,7 +303,7 @@ accessor, not repeated below).
 | C3 | `func_808002BC`; on remove [K&R] | the three loop sounds | `kit::audio` loop release ×3 (torch, dying, suction) | – | – |
 | C4 | `func_8080030C`; update [K&R] | many | the target player (C43); the HUD (C33); the target's position; the state's step (§6.2); then C13, C14, C15, C36, C40, C30; S 32 → `keep_out_of_cylinder` (radius 600) | – | every S of §6.2 and one other (`_ => {}`) |
 | C5 | `func_808014CC`; message hook | many | §6.3 | – | each message of §6.3; default 0 |
-| C6 | `func_80801944`; draw [K&R] | – | the model's animated-texture slot → the torch frame (+0x84); mesh groups 3..8 by `parts_shown`; dying → position saved, `kit::util` shake (0xF); the standard draw; position restored; `frame_flag` → the torch light at bone 5, pitch 90 − and yaw of the angles from bone 5 to bone 6 | **Draws** | dying both ways; the torch present or not |
+| C6 | `func_80801944`; draw [K&R] | – | the model's animated-texture slot → the torch frame (+0x84); mesh groups 3..8 by `parts_shown`; dying → position saved, `kit::util` shake (0xF); the standard draw; position restored; `drawn_this_frame` → the torch light at bone 5, pitch 90 − and yaw of the angles from bone 5 to bone 6 | **Draws** | dying both ways; the torch present or not |
 | C7 | `func_80801AA0`; many | many | `start_animation(S)`; C28 (the follow camera off); §6.2's entering cases; then, for the cases that say, C28 | – | each S of §6.2; 1, 6, 15, 20, 29..31, 33, 34, 36, 50 only store |
 | C8 | `func_80801F30`; C5 (`DIALOG_ENDED`) [K&R] | `attacks_left` | by text: 0x1355, 0x1356 → retry flag set, unlock the replay entry 0x28, C42, S 7, music 7, map layer 1 off, every 0x3A7 below −2600 deleted (`kit::find` 2, 3); 0x135D → S 46; 0x135E → C34, line 0x135F, shot 0x1F; 0x135F → C42, S 8, C27; 0x1359 in S 15 → C42, S 18, 3 attacks; 0xCEB → answer > 0: restart (`_gcfrontend_11`), else `_10` | – | each text; others nothing |
 | C9 | `func_80802100`; C5 (`SHOT_END`) | – | 0x1D: S 2 → S 3; else the torch and Weldar deleted, C42, flag 0x9C9, the cutscene (0x10F, 0x45); 0x12 → S 47; 0x39 → `shot_running` cleared; 0x29 → the shot 0x32, `messages::START_FALLING` (0x0A, Weldar's module constant, P1-01) to 0x46A | – | reply 4 for 0x1D, 0x12, 0x29; 3 otherwise |
@@ -310,7 +317,7 @@ accessor, not repeated below).
 | C17 | `func_80802ABC`; C15 | – | the stomp sound at the phase → shake and rumble | – | – |
 | C18 | `func_80802B1C`; C4 (landing) | – | eight dust particles in a ring (random radii and heights), the sound, shake, rumble | – | – |
 | C19 | `func_80802C9C`; C4 | – | the animation's timer through one of three speed curves (ROM) | – | curves 0..2; other → 0.0 |
-| C20 | `func_80802D2C`; C4 (S 11, 22, 38) | `target_yaw`, caught | the countdown; the turn to the target (120/s); C16, C21; on frames with `frame_flag`: the nearest player in the cone before the mouth (2300, 600) → C23; C24 → 1: S next, 2: return; the countdown ended → S timeout | – | C24's three answers; no player |
+| C20 | `func_80802D2C`; C4 (S 11, 22, 38) | `target_yaw`, caught | the countdown; the turn to the target (120/s); C16, C21; on frames with `drawn_this_frame`: the nearest player in the cone before the mouth (2300, 600) → C23; C24 → 1: S next, 2: return; the countdown ended → S timeout | – | C24's three answers; no player |
 | C21 | `func_80802E80`; C4, C20, C22 [K&R] | – | C22 (all players); two `keep_out_of_cylinder` before him | – | – |
 | C22 | `func_80802F14`; many [K&R] | – | each present slot 0..7, all or not interruptible or with a state → `push_out_of_cylinder` (600, −100, 300) | – | `all` both ways |
 | C23 | `func_80803080`; C20 [K&R] | – | the player noticeable and not in a state of class 0xA → its position; the pull's strength by the distance; `move_to` the anchor pulled towards the mouth | – | – |
@@ -339,7 +346,10 @@ accessor, not repeated below).
 | C46 | `func_80802FE4`; C4 (S 12, 23, 39) | `target_yaw` | the countdown (the plain one, `func_800D90A4`); the turn to the target (120/s); F21; at the end S next | – | – |
 
 C24's interrupt 0x86 and C25's 0x92, C32's 0x5A are 4c's interrupt
-ids (`InterruptId` constants, named by 4c's table where it has them).
+ids: 0x92 and 0x5A are main's `InterruptId::DRAGGED_HURT` and
+`SQUASHED_TO_LAST_HEALTH` (`state_machine/answers.rs`); 0x86 has no
+player name on main (only the clockwork's own `DETONATE_NOW`), so the
+unit adds one beside its answer (PC_5b-7 M8).
 
 Exceptions: O6 at C10, C28, C37 (results no caller reads). No O7
 exception. [D] rows: C10, C28, C37, C38 and the K&R definitions.
@@ -361,12 +371,13 @@ line timer +0xB4.
 
 ## 4. Types
 
-Declarations: `workers/p5/g5b7/src/weldar/mod.rs`, `floor.rs`
-(compiled).
+Files: `crates/bt-game-content/src/actors/bosses/weldar.rs` (or
+`weldar/mod.rs`) and `weldar/floor.rs` (the planner's scratch
+declarations under `workers/p5` no longer exist).
 
 - **T1 `Weldar`** (`KindState`; fields and offsets in the file):
   `home`, `player_start` (`kit::marker`'s 0x18-byte poses,
-  `MarkerPose`), `torch: TrackedActor` (4a g3's `kit::link` record), `spawn_point`, `mouth`,
+  `kit::marker::FoundProp`), `torch: TrackedActor` (4a g3's `kit::link` record), `spawn_point`, `mouth`,
   `torch_tip`, `vertical_speed`, `holding`, `restore_music`,
   `floor_electrified`, `attacks_left`, `follow_camera`, `landing_lock`,
   `next_part`, `torch_off`, `parts_shown: [bool; 6]`, `dying`, `health`,
@@ -389,9 +400,10 @@ Declarations: `workers/p5/g5b7/src/weldar/mod.rs`, `floor.rs`
 - **T8 `PartKind(i32)`** `TORCH` 0, `FIREBALL` 1, `MINION` 2 (O1: it
   arrives as `AFTER_LOOP`'s argument, which Weldar queued himself);
   **T9 `SpeedCurve`** `{ Walk, Forward, Turn }` (C19's 0..2; O2:
-  produced by the kind alone); **T10 `PodFlags(u32)`** (the pod shot's
-  flags; 0x2000 "replace the running shot" named; 4d L1's type when it
-  has one).
+  produced by the kind alone); **T10** the pod shot's flags are main's
+  `subsystems::camera::pod::PodFlags` (0x2000 is its
+  `LETTERBOX_IN_AT_ONCE`; the plan read it as "replace the running
+  shot": the porter checks the meaning against the pod).
 - Constants (p): `WELDAR_ID` 0x465, `TORCH_LIGHT_ID` 0x468,
   `FIREBALL_ID` 0x124, `MINION_FIRST` 0x43E, `ENTRY_DOOR_ID` 0x431,
   `BIG_DOOR_ID` 0x341, `FUSE_BOX_A_ID` 0x345, `FALLING_FUSE_ID` 0x46A,
@@ -462,7 +474,7 @@ Declarations: `workers/p5/g5b7/src/weldar/mod.rs`, `floor.rs`
 
 | update | alt. | draw | remove | handlers | first update | spawn | message | blocks |
 |---|---|---|---|---|---|---|---|---|
-| F4 | `follow_path` | F6 | F3 | `damageable_handlers` | F2 | std | F5 | block 0 `Weldar` |
+| F4 | `follow_path` | F6 | F3 | `HandlersRef::DAMAGEABLE` | F2 | std | F5 | block 0 `Weldar` |
 
 ### 6.2 The update (F4) and the set-state (F7)
 
@@ -501,8 +513,8 @@ in `_ => {}`, in the C's order of cases:
 - `end_states` (S 45 to 48): 45 the dying sound; 46 at the timer: the
   burst 300 up (`DeferredCalls::push(spawn_bouncing, actor 5, the
   point, the yaw)`, two particle bursts, the debris 0x86F, the sound),
-  the dying sound; 47 at the timer the defeated flag, `messages::BLOW`
-  (0x05, Weldar's module constant) to 0x345;
+  the dying sound; 47 at the timer the defeated flag, `Message::TARGET_DETONATE`
+  (0x05, the catalogue's; D-W5-73) to 0x345;
   48 at the timer → S 49.
 
 After the step: C13, C14, C15, C36, C40, C30, and in S 32 the deflect.
@@ -595,7 +607,9 @@ its vertex group 1 with Weldar's marker.
 
 - **`ASK_MODEL` for 0x8D** (4d L5 N3's wave-4 name): replaced by the coordinator's D1 (round 2,
   2026-12-13): the exploder asks its source for the explosion centre;
-  the global name is `ASK_EXPLOSION_CENTRE`, no module alias.
+  the global name is `ASK_EXPLOSION_CENTRE`, no module alias. (Plan check
+  5b-7: main still has `ASK_MODEL`; D-W5-71 gives the rename to 5b-4's
+  unit.)
 
 ## 11. Open questions
 
@@ -618,6 +632,26 @@ its vertex group 1 with Weldar's marker.
   **Answered (2026-12-12, P2-34):** accepted: the asm-review notes of
   `func_808014CC` and `func_808026BC` are corrected; the mapping moves
   with P4-05 at the porting; planned as the C.
+
+Questions of the plan check 5b-7 (`PC_5b-7.md` §6; PC-5b7-3 is in
+`old_king_coal.md` §11, PC-5b7-4 in `weldar_parts.md` §11):
+
+- **PC-5b7-1. 0x05: Weldar's module constant `weldar::messages::BLOW`
+  (Q-5b7-1, P1-01) against the catalogue's `Message::TARGET_DETONATE`.**
+  The catalogue's 0x05 tells a target to go off, one name for every
+  sender; the fuse boxes blow when they get it: the same meaning.
+  Recommendation: the catalogue's name (D-W5-12), `BLOW` dropped.
+  **Answered (provisional, D-W5-73, 2026-12-22):** `Message::TARGET_DETONATE`;
+  `BLOW` is dropped, `FUSES_OUT` and `START_FALLING` stay Weldar's
+  module constants. Flagged for the author (it changes P1-01's answer
+  for 0x05).
+- **PC-5b7-2. 0x8E: D-W5-70 put `LAUNCHED` in the receiver's module
+  "until a sender is shown"; Weldar is the sender** (to the minion he
+  drops, with his marker). Recommendation: keep
+  `nuts_and_bolts::messages::LAUNCHED`, Weldar imports it.
+  **Answered (provisional, D-W5-74, 2026-12-22):** `LAUNCHED` stays in
+  `nuts_and_bolts` (D-W5-70); Weldar imports it; the first of the two
+  units (5b-2's shovel, this one) adds it.
 
 ## 12. Checks
 
