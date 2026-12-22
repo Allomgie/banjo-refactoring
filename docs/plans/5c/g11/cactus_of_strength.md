@@ -4,6 +4,10 @@
 
 Group 5c-11; the group's §0 is in `jiggywiggy_challenge.md`.
 
+> **Plan check 5c-11 (2026-12-22):** §2 names in full; §2.1 gives main's
+> items of the calls (where a row's word differs, §2.1 wins); record
+> `claude-workspace/wave5/coord/plancheck/PC_5c-11.md`.
+
 ## 1. Summary
 
 A strength tester with three kinds: the **pad** (0x139) the player hits,
@@ -25,27 +29,63 @@ before the raise); data block 1 (0x1C bytes) the sway wave (`mlwave`);
 
 | Id | Original | Reads / writes | Calls, in order | Raw values | Domain | Adapter | Not observable |
 |---|---|---|---|---|---|---|---|
-| C1 | entries 0, 1, 2 | – | descriptors `D_80800D00` (pad: update C2, first C3, message C5), `D_80800D48` (puck: C6, C7, C8), `D_80800D90` (bell: C14, C15, C16) | – | – | registry rows | – |
-| C2 | `80800024` pad update | state, `kind_value` | PRESSED: animation done → `kind_value` ≠ 0 → − 1; else RISING, `kind_value` := `frames_for(0.5)` (`func_800D9058`, the owner's conversion); RISING: done → IDLE, `play_list(0)` (`_gcaudiolist_entrypoint_0`), `set_actor_active(false)` | `kind_value` is a bit field (its width: the owner's view) | – | – | – |
-| C3 | `80800108` | – | nothing | – | – | – | – |
-| C4 | `80800110` pad hit | state | IDLE only: strength by the main player's move (`current_move`, `func_8008FCC8`): 1 → PECK, 0xB → BILL_DRILL, else OTHER; `set_state(PRESSED)` (the C passes the strength as an extra argument the callee does not declare: dropped, Q-5c11-16, P2-10); `play_list(0)`; active; `kind_value` := 8; `send_to_all(0x13B, LAUNCH, strength)` | the C's `strength != −1` test is always true (O10, dropped) | – | – | – |
-| C5 | `808001C4` pad message | – | `SHOT` → C4, 1; others 0 | – | – | – | – |
-| C6 | `80800200` puck update | state, locals | `deflect_player(position + (135, −55), 60, 75, 2)` (`_sudeflect_entrypoint_0`, the offset by `offset_by_yaw`); C13; IDLE: C9. RISING: C12(+20); `timer` > 0 → `count_down(timer)` (result unused); else y += velocity; y ≥ top → y := top, C10, `unk64_16` := false, state AT_TOP; else velocity −= 5, ≤ 0 → IDLE. FALLING: C12(−20); y += velocity; velocity −= (velocity > 0 ? 10 : 5), clamp −50; y ≤ floor → y := floor, C11 | – | states 1..4 | – | – |
-| C7 | `808003EC` puck first update | locals | hit bits := 0; floor := y; top := 1200; jiggy 0x1E collected (`is_spawned((0x1E, 1))`, `func_800D0A9C`, P1-24's name; the C's extra argument dropped, P2-10) → `mark_for_deletion` | int without a return | – | – | – |
-| C8 | `80800440` puck message | – | `messages::LAUNCH` (module constant, P1-01) → C9b(argument), 1; `SHOT_END` (P1-03): argument 2 → `mark_for_deletion`; `freeze_player(main, false)`; 3; `ACTIVATED` (P1-03) → `find_nearest(position, 0x13A)` → partner := its marker; 1; others 0 | – | – | – | – |
-| C9b | `808004F8(strength)` launch | locals, flags | old := bits; range := top − floor; old = 0 or `timer_running(0)`: the strength's bit not yet set: PECK, BILL_DRILL → bits \|= it, height := range × 0.25; OTHER → height := range × 0.5000100136; old = 0 → `start_timer(0, 20.0, 20)`, `enable_timer(0, true)`, `kit_mode(1)`; state RISING; velocity := sqrt(10 × height); bits ≠ 7 → `set_music(0xE, −1)` (`func_800FC618`), `timer` := 0.2, `pod_camera_shake(marker, 0, 0xAA, 0x800)` (`_capod_entrypoint_13`), `freeze_player(main, true)`; all 7 → `set_music(0x10, −1)`, `pod_camera_shake(marker, 0, 2, 0x800)`, freeze | the start time passed as the bit pattern of 20.0 (the C's prototype mismatch; the value 20.0); a strength outside 1, 2, 4 gives height 0 (outside the domain: the pad sends those) | strengths 1, 2, 4 | – | the int result (none) |
-| C9 | `808006BC` | state | bits ≠ 0 and `timer_expired(0)` → running → `enable_timer(0, false)`; state FALLING | – | – | – | – |
-| C10 | `80800718` ring the bell | the bell | bell := partner's actor; state RINGING; active; its `timer` := 2.5; `wave_start(block 1 (0x1C bytes, allocated), 100.0, 80.0)` | the C passes the two floats as integer bit patterns (K&R); the port passes the `f32` values 100.0 and 80.0 (P2-10) | – | – | – |
-| C11 | `80800780` land | state | dust (`spawn_dust(position, 1, 0.5, 0.0, 125, 250, 0)`); `play_sound_at(0x417, 1.0, 0x7D00, position, 1250, 2500)`; state IDLE; bits := 0; `kit_mode(1)` | – | – | – | – |
-| C12 | `80800824(y offset)` sparks | – | emitter of 2; per spark: **random** angle `random_f32_in(0, 270)`, a point 20 out at that angle + origin; emit from it to origin + (0, y offset, 0) with the ROM settings | **random**: two draws a frame (one per spark) | – | random stub | – |
-| C13 | `8080094C` loop sound | sound handle | RISING or FALLING: no handle → `start_loop(position, 1, ROM sound)`; a handle → pitch := `remap(max(5, min(abs(velocity), 20)), 5, 20, 1.1, 1.4)`, position, pitch, keep; other states → `stop_loop` | the handle is `unk5F` | – | – | – |
-| C14 | `80800A44` bell update | blocks | RINGING: `wave_step`; roll := `wave_value(−20, 20)`; the wave passed 0.75 or 0.25 → quick sound (ROM); `count_down(timer)` → point := home + `offset_by_yaw(yaw, −60)`, y − 40; `explode(actor, point, 3)` | – | – | – | – |
-| C15 | `80800B24` bell first update | locals | jiggy 0x1E collected (`is_spawned`, as C7) → `mark_for_deletion`; else home := position; y += 225 | int without a return | – | – | – |
-| C16 | `80800B90` bell message | – | `EXPLODED` (4d L5's global: the report of the exploder C14 starts; P1-03, round 2's D2) → C17, `mark_for_deletion`, 1; `ACTIVATED` (P1-03) → `find_nearest(position, 0x13B)` → partner; 1; others 0 | – | – | – | – |
-| C17 | `80800C18` prize | the puck | puck := partner's actor; burst at the position with the scale (+0x38) and the ROM settings; quick sound (ROM); `spawn_collectible(0x1E, 1, none, 1, 0)`; the puck's bits := 0; `timer_running(0)` → `enable_timer(0, false)` | – | – | – | – |
+| C1 | `chcactusofstrength_entrypoint_0`, `chcactusofstrength_entrypoint_1`, `chcactusofstrength_entrypoint_2` | – | descriptors `D_80800D00` (pad: update C2, first C3, message C5), `D_80800D48` (puck: C6, C7, C8), `D_80800D90` (bell: C14, C15, C16) | – | – | registry rows | – |
+| C2 | `func_80800024_chcactusofstrength` pad update | state, `kind_value` | PRESSED: animation done → `kind_value` ≠ 0 → − 1; else RISING, `kind_value` := `frames_for(0.5)` (`func_800D9058`, the owner's conversion); RISING: done → IDLE, `play_list(0)` (`_gcaudiolist_entrypoint_0`), `set_actor_active(false)` | `kind_value` is a bit field (its width: the owner's view) | – | – | – |
+| C3 | `func_80800108_chcactusofstrength` | – | nothing | – | – | – | – |
+| C4 | `func_80800110_chcactusofstrength` pad hit | state | IDLE only: strength by the main player's move (`current_move`, `func_8008FCC8`): 1 → PECK, 0xB → BILL_DRILL, else OTHER; `set_state(PRESSED)` (the C passes the strength as an extra argument the callee does not declare: dropped, Q-5c11-16, P2-10); `play_list(0)`; active; `kind_value` := 8; `send_to_all(0x13B, LAUNCH, strength)` | the C's `strength != −1` test is always true (O10, dropped) | – | – | – |
+| C5 | `func_808001C4_chcactusofstrength` pad message | – | `SHOT` → C4, 1; others 0 | – | – | – | – |
+| C6 | `func_80800200_chcactusofstrength` puck update | state, locals | `deflect_player(position + (135, −55), 60, 75, 2)` (`_sudeflect_entrypoint_0`, the offset by `offset_by_yaw`); C13; IDLE: C9. RISING: C12(+20); `timer` > 0 → `count_down(timer)` (result unused); else y += velocity; y ≥ top → y := top, C10, `set_visible(false)` (`unk64_16`, `LifecycleFlags::visible`), state AT_TOP; else velocity −= 5, ≤ 0 → IDLE. FALLING: C12(−20); y += velocity; velocity −= (velocity > 0 ? 10 : 5), clamp −50; y ≤ floor → y := floor, C11 | – | states 1..4 | – | – |
+| C7 | `func_808003EC_chcactusofstrength` puck first update | locals | hit bits := 0; floor := y; top := 1200; jiggy 0x1E collected (`is_spawned((0x1E, 1))`, `func_800D0A9C`, P1-24's name; the C's extra argument dropped, P2-10) → `mark_for_deletion` | int without a return | – | – | – |
+| C8 | `func_80800440_chcactusofstrength` puck message | – | `messages::LAUNCH` (module constant, P1-01) → C9b(argument), 1; `SHOT_END` (P1-03): argument 2 → `mark_for_deletion`; `freeze_player(main, false)`; 3; `ACTIVATED` (P1-03) → `find_nearest(position, 0x13A)` → partner := its marker; 1; others 0 | – | – | – | – |
+| C9b | `func_808004F8_chcactusofstrength` (strength) launch | locals, flags | old := bits; range := top − floor; old = 0 or `timer_running(0)`: the strength's bit not yet set: PECK, BILL_DRILL → bits \|= it, height := range × 0.25; OTHER → height := range × 0.5000100136; old = 0 → `start_timer(0, 20.0, 20)`, `enable_timer(0, true)`, `kit_mode(1)`; state RISING; velocity := sqrt(10 × height); bits ≠ 7 → `set_music(0xE, −1)` (`func_800FC618`), `timer` := 0.2, `pod_camera_shake(marker, 0, 0xAA, 0x800)` (`_capod_entrypoint_13`), `freeze_player(main, true)`; all 7 → `set_music(0x10, −1)`, `pod_camera_shake(marker, 0, 2, 0x800)`, freeze | the start time passed as the bit pattern of 20.0 (the C's prototype mismatch; the value 20.0); a strength outside 1, 2, 4 gives height 0 (outside the domain: the pad sends those) | strengths 1, 2, 4 | – | the int result (none) |
+| C9 | `func_808006BC_chcactusofstrength` | state | bits ≠ 0 and `timer_expired(0)` → running → `enable_timer(0, false)`; state FALLING | – | – | – | – |
+| C10 | `func_80800718_chcactusofstrength` ring the bell | the bell | bell := partner's actor; state RINGING; active; its `timer` := 2.5; `wave_start(block 1 (0x1C bytes, allocated), 100.0, 80.0)` | the C passes the two floats as integer bit patterns (K&R); the port passes the `f32` values 100.0 and 80.0 (P2-10) | – | – | – |
+| C11 | `func_80800780_chcactusofstrength` land | state | dust (`spawn_dust(position, 1, 0.5, 0.0, 125, 250, 0)`); `play_sound_at(0x417, 1.0, 0x7D00, position, 1250, 2500)`; state IDLE; bits := 0; `kit_mode(1)` | – | – | – | – |
+| C12 | `func_80800824_chcactusofstrength` (y offset) sparks | – | emitter of 2; per spark: **random** angle `random_f32_in(0, 270)`, a point 20 out at that angle + origin; emit from it to origin + (0, y offset, 0) with the ROM settings | **random**: two draws a frame (one per spark) | – | random stub | – |
+| C13 | `func_8080094C_chcactusofstrength` loop sound | sound handle | RISING or FALLING: no handle → `start_loop(position, 1, ROM sound)`; a handle → pitch := `remap(max(5, min(abs(velocity), 20)), 5, 20, 1.1, 1.4)`, position, pitch, keep; other states → `stop_loop` | the handle is `unk5F` | – | – | – |
+| C14 | `func_80800A44_chcactusofstrength` bell update | blocks | RINGING: `wave_step`; roll := `wave_value(−20, 20)`; the wave passed 0.75 or 0.25 → quick sound (ROM); `count_down(timer)` → point := home + `offset_by_yaw(yaw, −60)`, y − 40; `explode(actor, point, 3)` | – | – | – | – |
+| C15 | `func_80800B24_chcactusofstrength` bell first update | locals | jiggy 0x1E collected (`is_spawned`, as C7) → `mark_for_deletion`; else home := position; y += 225 | int without a return | – | – | – |
+| C16 | `func_80800B90_chcactusofstrength` bell message | – | `EXPLODED` (4d L5's global: the report of the exploder C14 starts; P1-03, round 2's D2) → C17, `mark_for_deletion`, 1; `ACTIVATED` (P1-03) → `find_nearest(position, 0x13B)` → partner; 1; others 0 | – | – | – | – |
+| C17 | `func_80800C18_chcactusofstrength` prize | the puck | puck := partner's actor; burst at the position with the scale (+0x38) and the ROM settings; quick sound (ROM); `spawn_collectible(0x1E, 1, none, 1, 0)`; the puck's bits := 0; `timer_running(0)` → `enable_timer(0, false)` | – | – | – | – |
 
 No stop points in reach (C2's conversion is the owner's). Exceptions to
 O6/O7: none.
+
+### 2.1 Main items of the calls (plan check 5c-11, 2026-12-22)
+
+Reach by rule 19a (as the challenge plan's §2.1): **direct** for pure
+functions, `Actor`/`Framework` methods and items bound by `ActorWorld`;
+else a method of `CactusServices` with the name and signature given.
+
+| Plan word (rows) | Original | Main item | Reach |
+|---|---|---|---|
+| animation done; `set_state` (C2, C4, C6, C10) | `func_80101DDC`, `func_80102424`, `func_80101FDC` | `animation::playback::{is_stopped, play_animation, start_animation}` | services of those names |
+| `frames_for(0.5)` (C2) | `func_800D9058` | `bt_core::time::FrameTime::seconds_to_frames` | direct |
+| `play_list(0)` (C2, C4) | `_gcaudiolist_entrypoint_0` | `bt_audio::sfx::sound_list::SoundList::play` | `SoundWorld::play_sound_list(index)` (PS-2) |
+| `set_actor_active` (C2, C4, C10) | `func_80103110` | `Actor::set_active(bool)` | direct |
+| `current_move` (C4) | `func_8008FCC8` | `actors::player::api::main_player::main_player_attack_on(world, target) -> AttackKind` | services `main_player_attack_on(&mut self, target: Option<MarkerId>) -> AttackKind` |
+| `send_to_all(0x13B, LAUNCH, s)` (C4) | `func_80101180` | `actors::framework::messages::send_to_actor_id(world, actor_id, message, arg) -> i32` | direct |
+| `deflect_player(…)` (C6) | `_sudeflect_entrypoint_0` | `subsystems::physics::deflect::keep_out_of_sphere(world, centre, y_offset, radius, mask: KeepOutMask) -> KeepOutMask` | services `keep_out_of_sphere` (that signature) |
+| `offset_by_yaw` (C6, C14) | `func_800EF1B8`, `func_800EEB9C`; copy `func_800EE7F8` | `bt_core::math::vec3::{add_assign_xz_direction, set_xz_direction, copy}` | direct |
+| `count_down` (C6, C14) | `func_800D9078` | `FrameTime::step_timer(&mut f32) -> bool` | direct |
+| `is_spawned((0x1E, 1))`, `spawn_collectible` (C7, C15, C17) | `func_800D0A9C`, `func_800D1000` | `collectibles::registry::{is_spawned, spawn_collectible(world, item, position, mode, parent)}` | services (`CollectibleServices`) |
+| `mark_for_deletion` (C7, C8, C15, C16) | `func_800FFAB0` | `Framework::mark_for_deletion(actor)` | direct |
+| `freeze_player(main, …)` (C8, C9b) | `func_800F7F98`, `func_800F54E4` | `actors::player::api::actions::set_input_frozen_of(world, player, frozen)`, `Players::main()` | services `set_input_frozen_of(&mut self, player: PlayerSlot, frozen: bool)`, `main_player(&self)` |
+| `find_nearest(position, id)` (C8, C16) | `_subaddiefind_entrypoint_0` | `actors::framework::kit::find::nearest_to_point(framework, point, id, excluded_state) -> Nearest` | direct |
+| timers (C9b, C9, C17) | `func_800CE8D8`, `func_800CE88C`, `func_800CEAA8`, `func_800CEAD0` | `subsystems::timers::{start_timer, enable_timer, timer_running, timer_expired}` | services of those names (`TimerState`) |
+| `kit_mode(1)` (C9b, C11) | `_subaddieDll_entrypoint_4` | `actors::framework::kit::util::reset_activity_radius(world, actor, everywhere: bool)` | direct (D-W5-52) |
+| `sqrt` (C9b) | `sqrtf` | `f32::sqrt` | direct |
+| `set_music(0xE / 0x10, −1)` (C9b) | `func_800FC618` | `bt_audio::music::Music::start_track_at(env, track, volume, force: false, base_volume: None)` (the wrapper without force); `MusicWorld::start_track_at` is the forced wrapper `func_800FC63C` | services `start_track_unforced(&mut self, track: i32, volume: i32)` over `Music::start_track_at(env, track, Some(volume), false, None)` (D-W5-91) |
+| `pod_camera_shake(marker, 0, n, 0x800)` (C9b) | `_capod_entrypoint_13` | `subsystems::camera::pod::main_enter_pod_with_node_camera(world, track, target, node, flags: PodFlags) -> bool` (the pod with a node camera, not a shake: the name is main's) | services `main_enter_pod_with_node_camera` (that signature) |
+| bell by marker; data block (C10, C17) | `func_80106790`, `func_80100074`, `func_80100094` | `Actors::of_marker`, `Actor::resize_local_data`, `Actor::local_data` | direct |
+| `wave_start`, `wave_step`, `wave_value`, the crossing (C10, C14) | `_mlwave_entrypoint_0`, `_1`, `_5`, `_8` | `bt_core::math::wave::Wave::{new(period, speed), update(dt), sample(lo, hi), has_crossed(value)}` | direct |
+| `spawn_dust` (C11) | `func_800B4470` | `subsystems::effects::spawn_debris(world, DebrisBurst)` | services `spawn_debris(&mut self, burst: DebrisBurst<'_>)` |
+| `play_sound_at(0x417, …)` (C11) | `func_800C4104` | `bt_audio::sfx::Sfx::play_positional` (muffled under water) | `SoundWorld::play_positional_sound_muffled_underwater` (PS-2) |
+| sparks (C12, C17) | `func_800B53A4`, `func_800BABB8`, `func_800DC178`, `func_800EF04C` | `ParticleWorld::{add_emitter(capacity) -> EmitterId, run_particle_script(…)}`; `Rng::next_float_in`; `vec3::add_assign` | `ParticleWorld` methods (services, those names); the random draw direct |
+| `start_loop`, the pitch, `stop_loop` (C13) | `_subaddieaudioloop_entrypoint_4`, `_2`, `func_800C4350`, `func_800C31DC`, `func_800C3BDC` | `kit::audio::{update_loop_sound, stop_loop_sound}`; `SoundWorld::{run_sound_script, set_source_pitch, play_source}` | services `update_loop_sound`, `stop_loop_sound` (bound `ActorWorld + SoundWorld`); `SoundWorld` methods |
+| `remap(max(5, min(abs(v), 20)), …)` (C13) | `func_800F10B4`, `func_800F0E00`, `func_800F13F0`, `mlAbsF` | `scalar::{remap_clamped, max_f32, min_f32}`, `f32::abs` | direct |
+| quick sound (C14, C17) | `_subaddieaudioquick_entrypoint_2` | `kit::audio::play_one_shot(world, actor, position, sound: SoundDesc)` | services `play_one_shot` |
+| `explode(actor, point, 3)` (C14) | `_chexploder_entrypoint_3` | `subsystems::effects::exploder::api::explode(world, source, position, options: ExploderOptions)` | services `explode` (`ExploderBounds`) |
 
 ## 3. State (ids T)
 
@@ -119,6 +159,14 @@ slot 0, 20 s; music 0xE, 0x10; the moves 1, 0xB; the landing sound
   arguments of `set_state` and `is_spawned` (was `is_collected`, P1-24)
   are dropped, the bit patterns become the `f32` values 100.0 and 80.0;
   the porter reads the assembly in `oracle_build/us`.
+- **PC-5c11-2 (plan check 5c-11; against `MusicWorld`).** C9b's
+  `func_800FC618` is `Music::start_track_at` without force; the world
+  trait's `start_track_at` is the forced `func_800FC63C`, so the port
+  item's name is taken. Recommended: a services method
+  `start_track_unforced(&mut self, track: i32, volume: i32)`.
+  **Answered (provisional, D-W5-91, 2026-12-22):** cactus: services
+  method `start_track_unforced(&mut self, track: i32, volume: i32)`.
+  Applied in §2.1.
 
 ## 12. Checks
 
