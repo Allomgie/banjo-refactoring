@@ -38542,3 +38542,35 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The ROM content of Weldar's door and the washing-machine switch (overlays/ch/bosskogsdoor.c): the dust script D_808008B0, the sounds D_808008E8, D_808008F8, D_80800904 and D_8080090C, the pull's sounds D_80800988, D_80800994 and D_808009A0 and the burst script D_808009B0 (all _chbosskogsdoor)."
+
+# 5a-4 U4 dumbwaiter lift (bt_game_content::interactables::dumbwaiter_lift); the cable car is deferred (D-W5-54)
+
+[[type]]
+name = "DumbwaiterFloor"
+module = "bt_game::interactables::dumbwaiter_lift"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A row of the lift's floor table D_80800BC0_chdumbwaiterlift (8 bytes: map s16, entrance s16, progress flag s16, fixed camera node u8, menu portrait u8)."
+
+[[type]]
+name = "DumbwaiterData"
+module = "bt_game::interactables::dumbwaiter_lift"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the dumbwaiter lift (overlays/ch/dumbwaiterlift.c): the five floors D_80800BC0_chdumbwaiterlift and the sounds D_80800C30_chdumbwaiterlift (ride loop) and D_80800C40_chdumbwaiterlift (arrival)."
+
+[[type]]
+name = "DumbwaiterState"
+module = "bt_game::interactables::dumbwaiter_lift"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The lift's local block: the ride's end (local +0x18) and start (local +0x28), in offset order."

@@ -186,6 +186,8 @@ pub struct Interactables {
     pub washer_door: crate::interactables::washer_door::WasherDoorData,
     /// Weldar's door's and the washing-machine switch's ROM content.
     pub weldar_door: crate::interactables::weldar_door::WeldarDoorData,
+    /// The dumbwaiter lift's ROM content.
+    pub dumbwaiter_lift: crate::interactables::dumbwaiter_lift::DumbwaiterData,
 }
 
 /// The state of `actors::enemies`.

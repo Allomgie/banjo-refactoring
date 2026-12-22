@@ -66,6 +66,7 @@ pub fn bundles_hold() {
         ::bt_game_content::interactables::dino_switches::DinoSwitchesWorld,
         ::bt_game_content::interactables::door::DoorKindsWorld,
         ::bt_game_content::interactables::door::DoorWorld,
+        ::bt_game_content::interactables::dumbwaiter_lift::DumbwaiterWorld,
         ::bt_game_content::interactables::fire_torch::FireTorchBounds,
         ::bt_game_content::interactables::flight_pad_switch::FlightPadWorld,
         ::bt_game_content::interactables::lift_doors::LiftDoorsWorld,

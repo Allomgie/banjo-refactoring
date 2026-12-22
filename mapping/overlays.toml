@@ -7432,11 +7432,11 @@ summary = "The Grunty Industries dumbwaiter lift: a lift between five floors tha
 confidence = "medium"
 evidence = "func_80090178(0x40): ALLOW mask 1<<(id-1) with id 7 = TRANSFORM_7_WASHINGMACHINE (core2/1ECE0B0.h, transformations.h); refusal dialog 0x133F after _chmrtannoy_entrypoint_0 (Mr. Tannoy is GI's announcer). Five-row table D_80800BC0 {map id, flag, sound} indexed by func_800EA05C()/func_800EA090(); flags set/cleared per floor (func_800DA298/DA524). Menu built with _gcnewoption_entrypoint_1/4/6/8-12/14/21/31/32/40 (string 0x184E). Player placed with func_800F608C/F8294/F832C/F8418/F8444 (1ECE0B0); camera _capod_entrypoint_2/3/7/8/11/21."
 merge_with = []
-rust_notes = "Floor table -> const [Floor; 5] {map, arrival_flag, sound}. The menu callbacks become an options-menu definition for subsystems::ui (gc/newoption). States 1..7 -> enum."
+rust_notes = "Ported in `bt_game_content::interactables::dumbwaiter_lift` (17 of 17 functions: the Grunty Industries dumbwaiter lift (0x3E0, overlay 306) with its hooks, the floor menu for the washing machine (option menu block 0), the ride between the five floors over progress flags and the tannoy's refusal for anyone else; the floor table and sounds are `DumbwaiterData` (ROM content)). Compared against the original in the runner (spec `verification/specs/bt_game_content/interactables/dumbwaiter_lift.toml`, adapter `content_interactables_dumbwaiter_lift`, MODULES entry `content_interactables_dumbwaiter_lift`)."
 asm_only = []
 open_questions = "The map ids of the five floors are in the data table D_80800BC0 only; GI is inferred from Mr. Tannoy and the washing-machine check."
 asm_review_note = "func_80800044 is the lift update (states 1-6: wait/test, arrival move, open menu, run menu, cancel, departure move + warp). The floor table layout was wrong in the rust_notes: it is {s16 map, s16 entrance, s16 flag, u8 camera, u8 text}, with no sound field."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

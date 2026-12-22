@@ -28,6 +28,7 @@ pub mod dino_switches;
 pub mod dirt_pile;
 pub mod door;
 pub mod drawbridge_switches;
+pub mod dumbwaiter_lift;
 pub mod electric_fence;
 pub mod exploding_chain_links;
 pub mod fire_torch;
@@ -104,6 +105,7 @@ use crates::{CratesServices, crates_kinds};
 use deflector::{DeflectorServices, deflector_kinds};
 use dino_switches::{DinoSwitchesWorld, dino_switches_kinds};
 use drawbridge_switches::drawbridge_switches_kinds;
+use dumbwaiter_lift::{DumbwaiterWorld, dumbwaiter_lift_kinds};
 use electric_fence::{ElectricFenceServices, electric_fence_kinds};
 use fire_torch::{FireTorchBounds, fire_torch_kinds};
 use flight_pad_switch::{FlightPadWorld, flight_pad_kinds};
@@ -193,6 +195,7 @@ pub trait InteractablesWorld:
     + WasherDoorServices
     + WeldarDoorServices
     + WashingMachineSwitchWorld
+    + DumbwaiterWorld
 {
 }
 
@@ -245,7 +248,8 @@ impl<
         + RoofSwitchesWorld
         + WasherDoorServices
         + WeldarDoorServices
-        + WashingMachineSwitchWorld,
+        + WashingMachineSwitchWorld
+        + DumbwaiterWorld,
 > InteractablesWorld for W
 {
 }
@@ -312,5 +316,6 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(main_entrance_kinds::<W>());
     kinds.extend(washer_door_kinds::<W>());
     kinds.extend(weldar_door_kinds::<W>());
+    kinds.extend(dumbwaiter_lift_kinds::<W>());
     kinds
 }

@@ -1469,6 +1469,221 @@ mod dino_switches_services {
     }
 }
 
+mod dumbwaiter_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::interactables::dumbwaiter_lift::*;
+    use bt_game_core::actors::framework::ActorIndex;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::kit::audio::SoundDesc;
+    use bt_game_core::actors::framework::kit::talk::TalkClasses;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::actors::player::TransformationMask;
+    use bt_game_core::subsystems::camera::pod::PodCameraKind;
+    use bt_game_core::subsystems::camera::pod::PodFlags;
+    use bt_game_core::subsystems::camera::pod::PodOwner;
+    use bt_game_core::subsystems::dialog::Portrait;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_game_core::subsystems::ui::option_menu::OptionHandler;
+    use bt_game_core::subsystems::ui::option_menu::OptionMenuAt;
+    use bt_game_core::subsystems::ui::option_menu::OptionMode;
+    use bt_game_core::world::manager::MapId;
+    use bt_render::gfx::display_list::DisplayList;
+    impl bt_game_content::interactables::dumbwaiter_lift::DumbwaiterServices for crate::world::World {
+        fn step_timer(&mut self, timer: &mut f32) -> bool {
+            not_ported!("func 800D9078", "content_interactables")
+        }
+        fn progress_flag(&mut self, flag: GameFlag) -> bool {
+            not_ported!("func 800DA298", "content_interactables")
+        }
+        fn set_progress_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA544", "content_interactables")
+        }
+        fn clear_progress_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA524", "content_interactables")
+        }
+        fn current_map(&mut self) -> MapId {
+            not_ported!("func 800EA05C", "content_interactables")
+        }
+        fn map_entrance(&mut self) -> i16 {
+            not_ported!("func 800EA090", "content_interactables")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_interactables")
+        }
+        fn reset_activity_radius(&mut self, actor: ActorIndex, everywhere: bool) {
+            not_ported!("_subaddieDll_entrypoint_4", "content_interactables")
+        }
+        fn play_one_shot(&mut self, actor: ActorIndex, position: Option<&Vec3>, sound: SoundDesc) {
+            not_ported!("_subaddieaudioquick_entrypoint_2", "content_interactables")
+        }
+        fn update_loop_sound(
+            &mut self,
+            actor: ActorIndex,
+            position: &Vec3,
+            enable: bool,
+            sound: SoundDesc,
+        ) -> bool {
+            not_ported!("_subaddieaudioloop_entrypoint_4", "content_interactables")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_interactables")
+        }
+        fn force_state(&mut self, player: PlayerSlot, way: i32) {
+            not_ported!("func 800F608C", "content_interactables")
+        }
+        fn place_player(&mut self, player: PlayerSlot, position: &Vec3) {
+            not_ported!("func 800F8294", "content_interactables")
+        }
+        fn set_player_rotation(&mut self, player: PlayerSlot, rotation: &Vec3) {
+            not_ported!("func 800F832C", "content_interactables")
+        }
+        fn move_player_to(&mut self, player: PlayerSlot, target: &Vec3) {
+            not_ported!("func 800F8418", "content_interactables")
+        }
+        fn set_ideal_rotation(&mut self, player: PlayerSlot, rotation: &Vec3) {
+            not_ported!("func 800F8444", "content_interactables")
+        }
+        fn main_player_has_transformation_in(
+            &mut self,
+            transformations: TransformationMask,
+        ) -> bool {
+            not_ported!("func 80090178", "content_interactables")
+        }
+        fn talk_button(&mut self, point: Option<&Vec3>, range: i32, classes: TalkClasses) -> i32 {
+            not_ported!("_subaddiedialog_entrypoint_4", "content_interactables")
+        }
+        fn start_dialog(
+            &mut self,
+            owner: Option<MarkerId>,
+            dialog: u32,
+            options: u32,
+            camera_target: Option<&Vec3>,
+            voice: i16,
+        ) -> u32 {
+            not_ported!("_subaddiedialog_entrypoint_11", "content_interactables")
+        }
+        fn main_enter_pod(
+            &mut self,
+            target: Option<MarkerId>,
+            owner: PodOwner,
+            flags: PodFlags,
+        ) -> bool {
+            not_ported!("_capod_entrypoint_2", "content_interactables")
+        }
+        fn main_leave_pod(&mut self, keep_view: bool) -> i32 {
+            not_ported!("_capod_entrypoint_3", "content_interactables")
+        }
+        fn main_set_dialog_shot(&mut self, shot: i32, variant: i32) {
+            not_ported!("_capod_entrypoint_7", "content_interactables")
+        }
+        fn main_set_pod_camera_kind(&mut self, kind: PodCameraKind) {
+            not_ported!("_capod_entrypoint_8", "content_interactables")
+        }
+        fn main_set_dialog_participant_rotation(&mut self, participant: i32, rotation: &Vec3) {
+            not_ported!("_capod_entrypoint_11", "content_interactables")
+        }
+        fn main_enter_pod_with_fixed_camera(
+            &mut self,
+            track: Option<MarkerId>,
+            target: Option<MarkerId>,
+            node: i32,
+            flags: PodFlags,
+        ) -> bool {
+            not_ported!("_capod_entrypoint_21", "content_interactables")
+        }
+        fn main_release_pod(&mut self, keep_view: bool) -> i32 {
+            not_ported!("_capod_entrypoint_22", "content_interactables")
+        }
+        fn place_at_player(&mut self) {
+            not_ported!("_gcdialogcamera_entrypoint_8", "content_interactables")
+        }
+        fn start_letterbox_closing(&mut self, pane: i32, speed: i32) {
+            not_ported!("func 800C53EC", "content_interactables")
+        }
+        fn warp_to(&mut self, map: MapId, entrance: i32) {
+            not_ported!("_gcgoto_entrypoint_1", "content_interactables")
+        }
+        fn current_draw_layer(&mut self) -> i32 {
+            not_ported!("func 800EB854", "content_interactables")
+        }
+        fn standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_interactables")
+        }
+        fn create_option_menu(
+            &mut self,
+            owner: ActorIndex,
+            block: i16,
+            handler: OptionHandler,
+            inner: Option<OptionHandler>,
+            strings: i16,
+        ) {
+            not_ported!("_gcnewoption_entrypoint_4", "content_interactables")
+        }
+        fn destroy_option_menu(&mut self, owner: ActorIndex, block: i16) {
+            not_ported!("_gcnewoption_entrypoint_6", "content_interactables")
+        }
+        fn option_menu_at(&mut self, owner: ActorIndex, block: i16) -> Option<OptionMenuAt> {
+            not_ported!("func 80100094", "content_interactables")
+        }
+        fn reply_menu(&mut self) -> OptionMenuAt {
+            not_ported!("func 80101080", "content_interactables")
+        }
+        fn update_option_menu(&mut self, at: OptionMenuAt) {
+            not_ported!("_gcnewoption_entrypoint_0", "content_interactables")
+        }
+        fn draw_option_menu(&mut self, at: OptionMenuAt, list: &mut DisplayList) {
+            not_ported!("_gcnewoption_entrypoint_1", "content_interactables")
+        }
+        fn set_menu_visible_count(&mut self, at: OptionMenuAt, count: i16) {
+            not_ported!("_gcnewoption_entrypoint_8", "content_interactables")
+        }
+        fn set_menu_option_count(&mut self, at: OptionMenuAt, count: i16) {
+            not_ported!("_gcnewoption_entrypoint_9", "content_interactables")
+        }
+        fn set_menu_mode(&mut self, at: OptionMenuAt, mode: OptionMode) {
+            not_ported!("_gcnewoption_entrypoint_10", "content_interactables")
+        }
+        fn start_menu(&mut self, at: OptionMenuAt) {
+            not_ported!("_gcnewoption_entrypoint_11", "content_interactables")
+        }
+        fn set_menu_title_cycle(
+            &mut self,
+            at: OptionMenuAt,
+            text: i16,
+            first: i16,
+            last: i16,
+            period: f32,
+        ) {
+            not_ported!("_gcnewoption_entrypoint_14", "content_interactables")
+        }
+        fn set_menu_box_layout(
+            &mut self,
+            at: OptionMenuAt,
+            x: i32,
+            y: i32,
+            spacing: i32,
+            scale: f32,
+            open_extent: f32,
+        ) {
+            not_ported!("_gcnewoption_entrypoint_40", "content_interactables")
+        }
+        fn set_menu_title_portrait(&mut self, at: OptionMenuAt, portrait: Portrait) {
+            not_ported!("_gcnewoption_entrypoint_32", "content_interactables")
+        }
+        fn set_menu_option_text(&mut self, at: OptionMenuAt, index: usize, text: i16) {
+            not_ported!("_gcnewoption_entrypoint_12", "content_interactables")
+        }
+        fn set_menu_option_off(&mut self, at: OptionMenuAt, index: usize) {
+            not_ported!("_gcnewoption_entrypoint_21", "content_interactables")
+        }
+        fn set_menu_option_portrait(&mut self, at: OptionMenuAt, index: usize, portrait: Portrait) {
+            not_ported!("_gcnewoption_entrypoint_31", "content_interactables")
+        }
+    }
+}
+
 mod electric_fence_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
