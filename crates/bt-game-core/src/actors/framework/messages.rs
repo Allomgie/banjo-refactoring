@@ -199,6 +199,8 @@ impl Message {
     /// receivers: the doors and gates that wait for it, `ch/temple/lobbydoor.c`, `ch/tnt/mineshoot.c`, `ch/clinker.c`,
     /// `ch/monsterinterior.c`).
     pub const FIRST_PERSON_RAISED: Message = Message(0x77);
+    /// A taken nest comes back at once (message 0x76; receivers the nest kinds' `on_message`, `ch/nests.c`).
+    pub const REAPPEAR: Message = Message(0x76);
     /// Tells a taxi passenger that has just been spawned which one it is; the argument is the passenger's id (message 0x44;
     /// sender `su/baddie/taxi.c`, the spawn of the passenger; receivers: the passenger kinds' `on_message`, e.g. `ch/floaty.c`,
     /// `ch/sabreman.c`, `ch/terryegg.c`, `ch/boggy/fatboy.c`).
@@ -434,6 +436,7 @@ mod tests {
     fn the_message_ids_are_distinct_numbers_of_the_plans() {
         let ids = [
             (Message::REMOVING_ALL, 0x93),
+            (Message::REAPPEAR, 0x76),
             (Message::ACTIVATED, 0x95),
             (Message::RESOURCES_ACQUIRED, 0x29),
             (Message::RESOURCES_RELEASED, 0x2A),

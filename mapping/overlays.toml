@@ -10094,11 +10094,11 @@ summary = "Honeycomb energy pickups. Model 0x55 is the placed honeycomb, and 0x2
 confidence = "medium"
 evidence = "It uses the player-health API (func_8008FC00 current, func_8008FC28 max, func_8008FC70 set, func_8008FBE0 show) and HUD counters (func_800CE88C/func_800CE8D8, 1EA78C0). Sounds: func_800C3FC0(0x66C) with a pitch ramp, func_800FC660 jingles 8/0x80/0x81, and _sudialog_entrypoint_0 delayed with FLAG_40E_FTT_SKILL_STOP_HONEYCOMB. Shared anim slots 1EE73D0 (func_8010DC50/DCB4/DD20). The per-level table in func_80800000 switches on level ids 15..26. Three ActorInfo getters, one per model."
 merge_with = []
-rust_notes = "Three actor descriptors (placed, drop A, drop B) share one implementation with a kind enum. The global live-drop counter D_80127194 becomes a field of the collectibles state, not a static. The refill animation (states 2..6) becomes an enum."
+rust_notes = "Ported in `bt_game_content::collectibles::honeycomb_energy` (16 of 16 functions: the placed honeycomb and the two honey drops over `HoneyServices: PickupKindsServices`; the id list, the tick sound and the loop sound (D_80801020/28/38) are `HoneycombEnergyData`; the count of live drops (D_80127194) is `HoneycombEnergy`, reset by `HoneyDropsWorld::reset_honey_drops` in `framework::manager::free`; the shared services are in `honeycomb_energy::shared`). The cap `func_80800688` is unit-tested only (it searches the framework's actor array). Oracle spec `verification/specs/bt_game_content/collectibles/honeycomb_energy.toml`."
 asm_only = []
 open_questions = "What exactly distinguishes models 0x22B and 0x22C (enemy drop size, or a multiplayer variant)?"
 asm_review_note = "func_80800688 confirmed: it despawns the oldest honey drop with a sparkle when the 11th appears."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -13144,10 +13144,10 @@ summary = "Egg and feather nests (ammo pickups) in all worlds: 14 nest types in 
 confidence = "high"
 evidence = "Caller: core2/1EA9160.c (collectible registry) calls _chnests_entrypoint_13. Reward: func_800F7664(player, item, amount) (core2/1ECE0B0 player api / inventory), sparkle via _fxsparkle_entrypoint_1, sound via func_800FC660. Registry nests: func_800D13E8/func_800D0B68/func_800D0BD4(.., 6) (core2/1EA9160 category 6). Ability gate: func_800C6E38 (core2/1EA0690 ability flags). Respawn via func_80101FDC/func_8010A570/A590 and the timer at actor+0x58; multiplayer check func_800D3948. Marker ids 0x1C8..0x1CF, 0x1D4, 0x1D9/0x1DA, 0x1E9, 0x2B8, 0x4A6 are the nest kinds."
 merge_with = []
-rust_notes = "NestKind enum with a const table (D_80801118: kind id, ability flag, sparkle, sound, item, amount, category). The 13 ActorInfos differ only in data and become one actor kind with a NestKind parameter. Note an anti-tamper check: rewards are only given when (_gleeprom_entrypoint_0() >> 24) == 16 (func_80800144, func_80800670); this belongs to the list in ARCHITECTURE section 4.9 and must become an unconditional reward in the port (record it in DEVIATIONS.md)."
+rust_notes = "Ported in `bt_game_content::collectibles::nests` (47 of 47 functions: the 13 nest kinds over `NestsServices: PickupKindsServices`; the nest table (D_80801118) and the respawn ranges (D_808011DC) are `NestsData`; the shared services are in `nests::shared`). The EEPROM test before the rewards (`_gleeprom_entrypoint_0() >> 24 == 16`) is dropped: the reward is unconditional (DEVIATIONS section 3). `next_learned_row` stops after one step per row where the original never ends (DEVIATIONS section 1). Oracle spec `verification/specs/bt_game_content/collectibles/nests.toml`."
 asm_only = []
 open_questions = "Which of the 14 types are egg nests vs. feather nests, and the exact meaning of the eeprom check value 16, are not resolved here."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

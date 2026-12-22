@@ -98,9 +98,9 @@ use super::resources::{ResourceWorld, release_resources};
 use super::respawn::{init_respawn_delay_factor, release_respawn, update_respawn};
 use super::shadow::ShadowWorld;
 use super::world::{
-    ActorWorld, AnimationWorld, CutsceneWorld, EngineWorld, Framework, ManagerWorld, MeshFxWorld,
-    ParticleWorld, PathWorld, PlayerWorld, SceneWorld, SoundWorld, SpatialWorld, TriggerWorld,
-    ViewWorld,
+    ActorWorld, AnimationWorld, CutsceneWorld, EngineWorld, Framework, HoneyDropsWorld,
+    ManagerWorld, MeshFxWorld, ParticleWorld, PathWorld, PlayerWorld, SceneWorld, SoundWorld,
+    SpatialWorld, TriggerWorld, ViewWorld,
 };
 use bt_core::math::geometry::is_point_in_sphere;
 use bt_core::math::vec3::Vec3;
@@ -203,6 +203,7 @@ where
         + MeshFxWorld
         + EngineWorld
         + SoundWorld
+        + HoneyDropsWorld
         + ActorLightingEnvironment,
 {
     broadcast(world, Message::REMOVING_ALL, 0);
@@ -218,7 +219,7 @@ where
     }
     let framework = world.framework_mut();
     framework.pending_deletes = 0;
-    framework.honey_drops = 0;
+    world.reset_honey_drops();
     world.animations_mut().free();
     world.framework_mut().floors.free();
     world.free_path_followers();

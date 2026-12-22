@@ -167,6 +167,12 @@ pub struct Collectibles {
     pub jinjo: crate::collectibles::jinjo::JinjoData,
     /// The family cutscene's controller's ROM content.
     pub family_cutscene: crate::collectibles::jinjo::family_cutscene::FamilyCutsceneData,
+    /// The nests' ROM content.
+    pub nests: crate::collectibles::nests::NestsData,
+    /// The honeycomb energy kinds' ROM content.
+    pub honeycomb_energy: crate::collectibles::honeycomb_energy::HoneycombEnergyData,
+    /// The honeycomb energy kinds' state: the live drops (`D_80127194`).
+    pub honey_drops: crate::collectibles::honeycomb_energy::HoneycombEnergy,
 }
 
 /// The state of the minigames' kinds.

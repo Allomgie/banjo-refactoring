@@ -11,9 +11,11 @@ pub mod cheato_page;
 pub mod doubloon;
 pub mod dummy_jiggy;
 pub mod empty_honeycomb;
+pub mod honeycomb_energy;
 pub mod invisibility_pot;
 pub mod jiggy;
 pub mod jinjo;
+pub mod nests;
 pub mod pickups;
 
 /// What the collectibles' kinds reach, all kinds together: the union of the kinds' bundles (T27).
@@ -23,6 +25,8 @@ pub trait CollectiblesKindsWorld:
     + empty_honeycomb::EmptyHoneycombServices
     + jiggy::shared::JiggyServices
     + jinjo::shared::JinjoServices
+    + nests::shared::NestsServices
+    + honeycomb_energy::shared::HoneyServices
 {
 }
 
@@ -30,7 +34,9 @@ impl<
     W: pickups::PickupsServices
         + empty_honeycomb::EmptyHoneycombServices
         + jiggy::shared::JiggyServices
-        + jinjo::shared::JinjoServices,
+        + jinjo::shared::JinjoServices
+        + nests::shared::NestsServices
+        + honeycomb_energy::shared::HoneyServices,
 > CollectiblesKindsWorld for W
 {
 }
@@ -76,5 +82,7 @@ pub fn collectible_kinds<W: CollectiblesKindsWorld>() -> Vec<(ActorId, KindEntry
         jinjo::family_cutscene::FAMILY_CUTSCENE,
         jinjo::family_cutscene::family_cutscene_entry(),
     ));
+    kinds.extend(nests::nest_kinds());
+    kinds.extend(honeycomb_energy::honey_kinds());
     kinds
 }

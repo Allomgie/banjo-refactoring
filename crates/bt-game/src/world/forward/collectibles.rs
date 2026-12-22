@@ -251,6 +251,16 @@ mod collectibles_world {
     }
 }
 
+mod honey_drops_world {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_core::collectibles::*;
+    impl bt_game_core::collectibles::HoneyDropsWorld for crate::world::World {
+        fn reset_honey_drops(&mut self) {
+            not_ported!("HoneyDropsWorld::reset_honey_drops", "collectibles")
+        }
+    }
+}
+
 mod inventory_services {
     #![allow(unused_imports, unused_variables)]
     use bt_game_core::collectibles::inventory::*;

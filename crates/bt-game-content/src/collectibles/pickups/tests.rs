@@ -875,6 +875,8 @@ impl LightServices for World {
 
 crate::collectibles::jiggy::shared::unreachable_jiggy_services!(World);
 crate::collectibles::jinjo::shared::unreachable_jinjo_services!(World);
+crate::collectibles::nests::shared::unreachable_nests_services!(World);
+crate::collectibles::honeycomb_energy::shared::unreachable_honey_services!(World);
 
 #[test]
 fn the_family_registers_each_kind_under_the_id_of_its_descriptor() {
@@ -885,9 +887,11 @@ fn the_family_registers_each_kind_under_the_id_of_its_descriptor() {
     }
     // The eleven thrown kinds, then the doubloon, the ticket, the page, the honeycomb, the pot and the seed,
     // then the jiggy, its unlock notice, the collect sequence, the dance, the container, the piece and the dummy,
-    // then the Jinjo, the village Jinjo and the family cutscene's controller.
-    assert_eq!(ids.len(), 27);
+    // then the Jinjo, the village Jinjo and the family cutscene's controller, then the thirteen nests and the
+    // three honeycomb energy kinds.
+    assert_eq!(ids.len(), 43);
     use crate::collectibles::dummy_jiggy::DUMMY_JIGGY;
+    use crate::collectibles::honeycomb_energy::{BIG_HONEY_DROP, HONEY_DROP, PLACED_HONEYCOMB};
     use crate::collectibles::jiggy::JIGGY;
     use crate::collectibles::jiggy::bits::{JIGGY_BITS_CONTAINER, JIGGY_BITS_PIECE};
     use crate::collectibles::jiggy::collect::JIGGY_COLLECT;
@@ -895,6 +899,11 @@ fn the_family_registers_each_kind_under_the_id_of_its_descriptor() {
     use crate::collectibles::jiggy::unlock_notice::JIGGY_NOTICE;
     use crate::collectibles::jinjo::family_cutscene::FAMILY_CUTSCENE;
     use crate::collectibles::jinjo::{JINJO, VILLAGE_JINJO};
+    use crate::collectibles::nests::{
+        BLUE_EGG_NEST, CLOCKWORK_EGG_NEST, CYCLING_EGG_NEST, CYCLING_FEATHER_NEST, FIRE_EGG_NEST,
+        GOLD_FEATHER_NEST, GRENADE_EGG_NEST, ICE_EGG_NEST, ITEM_45_NEST, NOTE_NEST,
+        RED_FEATHER_NEST, SPECIAL_NEST, TREBLE_CLEF_NEST,
+    };
     let later_kinds = [
         JIGGY,
         JIGGY_NOTICE,
@@ -906,6 +915,22 @@ fn the_family_registers_each_kind_under_the_id_of_its_descriptor() {
         JINJO,
         VILLAGE_JINJO,
         FAMILY_CUTSCENE,
+        BLUE_EGG_NEST,
+        FIRE_EGG_NEST,
+        GRENADE_EGG_NEST,
+        ICE_EGG_NEST,
+        CLOCKWORK_EGG_NEST,
+        SPECIAL_NEST,
+        ITEM_45_NEST,
+        RED_FEATHER_NEST,
+        GOLD_FEATHER_NEST,
+        NOTE_NEST,
+        TREBLE_CLEF_NEST,
+        CYCLING_EGG_NEST,
+        CYCLING_FEATHER_NEST,
+        PLACED_HONEYCOMB,
+        HONEY_DROP,
+        BIG_HONEY_DROP,
     ]
     .map(|id| id.0);
     for id in [0x4E5, 0x3C6, 0x136, 0x220, 0x2BB, 0x40D]

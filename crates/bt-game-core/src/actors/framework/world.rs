@@ -264,10 +264,6 @@ pub struct Framework {
     /// Where the release of stale resources goes on in the next frame
     /// (`D_80124390`, a round-robin cursor).
     pub release_cursor: ActorCursor,
-    /// The number of live honey drops (`D_80127194`): a counter of the honey
-    /// kind (`ch/honey`, wave 5) that the framework resets when it frees all
-    /// actors (Q-F9 of the stage F record: where it lives).
-    pub honey_drops: i32,
     /// The floor records (`D_80136E80`, `D_80136E88`; group 1).
     pub floors: FloorRecords,
     /// The respawn records (`D_80136F00`, `D_80136F10`; group 2).
@@ -673,7 +669,7 @@ pub use crate::actors::player::party::PartyWorld;
 pub use crate::actors::player::state_machine::StateMachineWorld;
 pub use crate::actors::player::vitals::VitalsWorld;
 
-pub use crate::collectibles::CollectiblesWorld;
+pub use crate::collectibles::{CollectiblesWorld, HoneyDropsWorld};
 
 /// Up-calls into `subsystems::minigame`.
 pub trait MinigameWorld: Sized {

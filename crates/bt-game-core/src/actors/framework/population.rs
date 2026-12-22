@@ -51,9 +51,9 @@ use super::player_sense::refresh_player_sense;
 use super::resources::ResourceWorld;
 use super::spawn::delete_flagged_kinds;
 use super::world::{
-    AnimationWorld, CollectiblesWorld, CutsceneWorld, DeferredWorld, EngineWorld, ManagerWorld,
-    MeshFxWorld, MinigameWorld, PathWorld, PlayerWorld, ProgressWorld, SceneWorld, SoundWorld,
-    SpatialWorld, UiWorld,
+    AnimationWorld, CollectiblesWorld, CutsceneWorld, DeferredWorld, EngineWorld, HoneyDropsWorld,
+    ManagerWorld, MeshFxWorld, MinigameWorld, PathWorld, PlayerWorld, ProgressWorld, SceneWorld,
+    SoundWorld, SpatialWorld, UiWorld,
 };
 use crate::actors::player::abilities::AbilitiesWorld;
 use crate::session::SessionWorld;
@@ -191,6 +191,7 @@ where
         + MeshFxWorld
         + EngineWorld
         + ActorLightingEnvironment
+        + HoneyDropsWorld
         + PlayerWorld
         + AbilitiesWorld,
 {
@@ -211,6 +212,7 @@ where
         + PathWorld
         + MeshFxWorld
         + EngineWorld
+        + HoneyDropsWorld
         + ActorLightingEnvironment,
 {
     manager::free(world);
@@ -716,6 +718,12 @@ mod tests {
         }
         fn spawn_intro_text(&mut self, _: bool) -> bool {
             unreachable!("the rules stop at the cutscene")
+        }
+    }
+
+    impl HoneyDropsWorld for World {
+        fn reset_honey_drops(&mut self) {
+            self.log.push("reset_honey_drops".to_string());
         }
     }
 
@@ -1571,6 +1579,7 @@ mod tests {
         let log = world.logged();
         let key = [
             at(&log, "free_taxi_pack"),
+            at(&log, "reset_honey_drops"),
             at(&log, "free_path_followers"),
             at(&log, "free_mesh_fx"),
             at(&log, "free_collector 9"),

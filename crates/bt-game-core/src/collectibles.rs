@@ -676,6 +676,14 @@ pub trait CollectibleServices: CollectiblesState + Sized {
     fn set_light_flags(&mut self, light: LightId, flags: i32);
 }
 
+/// The one service `framework::manager::free` needs of the content: the count of live honey drops
+/// (`D_80127194`, `ch/honey.c`) is the content's, no longer a framework field (stage F record Q-F9,
+/// narrow bound by decision of the coordinator, wave 5 unit 5a-5).
+pub trait HoneyDropsWorld {
+    /// Resets the count of live honey drops when all actors are freed.
+    fn reset_honey_drops(&mut self);
+}
+
 /// Up-calls into `collectibles` (the registry's and, as the other units of
 /// the module land, the inventory's and the map set-up's: one service per
 /// module, 4b section 3.1). `bt_game` implements every method by forwarding
