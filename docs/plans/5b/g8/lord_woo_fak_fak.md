@@ -1,6 +1,8 @@
-# Plan: `actors::bosses::lord_woo_fak_fak` (Lord Woo Fak Fak; from `ch/anglerboss.c` without the lure light, decomp `dd255b2`)
+# Plan: `actors::bosses::lord_woo_fak_fak` (from `ch/anglerboss.c`, decomp `dd255b2`; Lord Woo Fak Fak, without the lure light)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-8 (2026-12-22):** the callees, messages, flag accessors, bounds and module paths are aligned with main (`main` at `beda6cd`); the record of every change (old → new), the items main lacks (M1–M8) and the questions PC-5b8-1 to PC-5b8-9 (answered provisionally by D-W5-76 to D-W5-79, 2026-12-22) is `claude-workspace/wave5/coord/plancheck/PC_5b-8.md`. The plan's own questions keep their history: where an Answered line names a (P) item that main now has under another name, main's name in the plan's tables wins; `mr_patch.md` §0.6 maps every callee to main's item. Bounds follow rule 19a as `mr_patch.md` §0.1 states it (no group base trait); the shared boss shot is `actors::bosses::mr_patch::boss_shot` (PC-5b8-1, D-W5-76).
 
 Read with `mr_patch.md` §0 (the group's pattern, fields, messages,
 questions).
@@ -27,12 +29,12 @@ No stop, no wrap, no draw unless said. `S` = the state, `B` the block.
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
 | C1 | `changlerboss_entrypoint_0` | – | – | – | the descriptor (§6.1) |
-| C2 | `func_80800018`; first update | B, territory bit 0, presentation 7..6 (neutral accessor by position, P1-17; Q-5b8-2), draw mode | `positional_sounds` on; presentation 7..6 := 3; `home` := position; five waypoints (`prop_of_id_and_selector` 0x154, selectors 0x32..0x36, one each); toggle 1, markers none, phase boils, eye hits 6; six × C11 hidden; ignore hit sources 0x40; parade → at waypoint 4, S 29, draw mode 1, sound, return; flag `DEFEATED` → draw mode 1, collidable, C9 S 26, at waypoint 3 with its yaw, intro text seen, return; draw mode 2, timer 2; flag `RETRY` → at waypoint 4, C9 S 4, player forced and placed at waypoint 2, say `RETRY`, C26 (0x12, 0x30), `music_pending`; else player forced, walk with the notice callback to waypoint 2 (300), C26 (0x22, 0x20), intro text seen | – | each branch |
+| C2 | `func_80800018`; first update | B, territory bit 0, presentation 7..6 (`light_mode`, §0.2), draw mode | `sounds_are_positional` on; presentation 7..6 := 3; `home` := position; five waypoints (`kit::marker::props_of_id_and_selector` 0x154, selectors 0x32..0x36, one each); toggle 1, markers none, phase boils, eye hits 6; six × C11 hidden; ignore hit sources 0x40; parade → at waypoint 4, S 29, draw mode 1, sound, return; flag `DEFEATED` → draw mode 1, collidable, C9 S 26, at waypoint 3 with its yaw, the title card (`show_map_intro_text(true)`), return; draw mode 2, timer 2; flag `RETRY` → at waypoint 4, C9 S 4, player forced and placed at waypoint 2, say `RETRY`, C26 (0x12, 0x30), `music_pending`; else player forced, walk with the notice callback to waypoint 2 (300), C26 (0x22, 0x20), the title card | – | each branch |
 | C3 | `func_808002E0`; update | B, local | `target_player` := C32; the player's position (present) or the listener's; C33; C34 (burst particles); C29 (HUD); C30 (idle particles); `frame_flag` and a mouth actor → it at bone 0xB; then the state's step (§6.2) | – | each S; player present / not |
 | C4 | `func_80800B7C`; message hook | many | §6.3 | – | each message; default 0 |
 | C5 | `func_80800F14`; C4 (`PRE_DRAW`) | – | part selectors 1..26 from `parts`; standard pre-draw; the lure's light handle when the lure is `visible` (R-other, Q-5-4) else 0; the render callback (4, handle in the low half or'ed with 0x30000, 0, `alpha`); the vertex instance (+0x60) | – | lure none / hidden / visible |
 | C6 | `func_80800FEC`; draw | – | a mouth actor → its standard draw; his own draw (`func_801018A4`); a lure → it to bone 0xB | **Draws** the mouth actor, himself | [D] §7 (the mouth actor's handle) |
-| C7 | `func_80801070`; C4 (`SHOT`) | B | the struck section (marker +0x18 bits 20..17, neutral accessor by position, P1-17; Q-5b8-2); `DEFEATED`: in S 26 say a struck taunt (random of three), S 27; else boils phase: section − 1 in 0..5 and exposed → C11 popped, S 9, burst timer 2, two sounds; then 5 left → marker solid off, C35, C26 (0x1E, 0x30); eye phase and section 8: eye hits − 1: 0 → solid off, S 24; 5 → solid off, C35, C26, S 22, sound; 3 → S 20, counter 3; else S 22, sound | – | sections 0, 1, 6, 7, 8; boil states; eye hits 6..1 |
+| C7 | `func_80801070`; C4 (`SHOT`) | B | the struck section (`Marker::contact_kind`, §0.2); `DEFEATED`: in S 26 say a struck taunt (random of three), S 27; else boils phase: section − 1 in 0..5 and exposed → C11 popped, S 9, burst timer 2, two sounds; then 5 left → marker solid off, C35, C26 (0x1E, 0x30); eye phase and section 8: eye hits − 1: 0 → solid off, S 24; 5 → solid off, C35, C26, S 22, sound; 3 → S 20, counter 3; else S 22, sound | – | sections 0, 1, 6, 7, 8; boil states; eye hits 6..1 |
 | C9 | `func_808012E0`; many | B, timer, solid | `play_animation`; entries: 2 sound, theme 1, C26 (0, 48), the lure's state 2; 3 intro text (0x18B9, 5), timer 4; 5 timer 4..6; 6, 14 within 800 of the goal waypoint → toggle; solid; C14; 7, 15 toggle, target speed 0; 13 timer 2..3; 8 counter by C19 (< 4 → 2, else 1); 11 timer 2, C35, C26 (28, 48), HUD 0xFE hidden; 12 say `EYE_SHOWN`; 17 timer 2; 19 counter 1; 22 solid off; 20 timer 1.5..2.5; 24 theme 0, sound, C35, C26 (22, 56); 25 say `DEFEATED`; 26 solid, timer 5..8; 27, 28 solid off | – | each S of the switch and one other; distance 799/801 |
 | C11 | `func_808015F4`; C2, C7, C12 | `boils`, `parts` | the boil's state; per state 0..2 the boil's part list (ROM, −1-terminated): on for the new state, off for the others | – | boils 0..5, states 0..2 |
 | C12 | `func_808016A8`; C14, C3 | – | random boils 0..5 until one is hidden; C11 exposed | – | terminates while a hidden boil exists (§7) |
@@ -44,14 +46,14 @@ No stop, no wrap, no draw unless said. `S` = the state, `B` the block.
 | C18 | `func_80801BC8`; C3 | position y | below waypoint 3's y → up 120/s, clamped | – | y below / at / above |
 | C19 | `func_80801C50`; many | – | boils not popped | – | 0..6 |
 | C20 | `func_80801CD8`; C3 (S 16) | – | every fourth frame (the frame counter masked) defer 2 | – | [D] no result |
-| C21 | `func_80801D0C`; C4 (`AFTER_LOOP` 0) | B | `spawn_at_actor` 0x298 (5a-5's dummy jiggy, `collectibles::dummy_jiggy` of `ch/dummyjigsaw.c`, D7; `ids::MOUTH_ACTOR` until the porter takes the owner's name, P4-04; Q-5b8-10; none → panic "lord woo fak fak: mouth actor spawn failed", P1-11's guard, `anglerboss.c`:1130); its partner := him; `mouth_actor`; it leaves the cube grid, target class 2, not collidable, `visible` off; at bone 0xB | – | – |
+| C21 | `func_80801D0C`; C4 (`AFTER_LOOP` 0) | B | `spawn_at_actor` 0x298 (5a-5's dummy jiggy of `ch/dummyjigsaw.c`, D7: main's `collectibles::dummy_jiggy::DUMMY_JIGGY`, which replaces `ids::MOUTH_ACTOR`, P4-04; Q-5b8-10; none → panic "lord woo fak fak: mouth actor spawn failed", P1-11's guard, `anglerboss.c`:1130); its partner := him; `mouth_actor`; it leaves the cube grid (`kit::util::leave_cube_grid`), target class 2 (`markers::set_draw_layer`), not collidable, `visible` off; at bone 0xB | – | – |
 | C22 | `func_80801DA0`; C4 (`MAP_LOADED`) | `lure` | `spawn_at_actor` 0x45E (none → panic "lord woo fak fak: lure spawn failed", P1-11's guard, `anglerboss.c`:1145), his scale, partner, `lure`; parade → its state 2; else `RETRY` → 3 | – | the three cases; [D] the C's `int` result |
 | C23 | `func_80801E3C`; C4 (`AFTER_LOOP` 1) | – | the target player's position; bone 0xB found → flare 0x45F at it (`spawn_at_point`, yaw 0; none → panic "lord woo fak fak: flare spawn failed", P1-11's guard, `anglerboss.c`:1169); velocity towards the player; its kind value := the slot; boils → speed 1000, eye → remap (eye hits 1..3 → 2000..1500) and its `kind_latch` (homing); partner | – | bone found / not; phases; eye hits 1, 3, 6 |
 | C24 | `func_80801F54`; C4 (`AFTER_LOOP` 2) | – | bone 10's point; three bubbles 0x460 at 200..300 ahead (pitch, yaw ± 10) with velocity 1000..1400 away from the bone, partner, scale 0.8..1.2 | – | spawn none / some |
-| C25 | `func_80802108`; C4 (`AFTER_LOOP` 3) | `mouth_actor`, `lure` | the mouth actor's marker deleted; `OWNER_GONE` to the lure; both none; bone 11's point or none; the jiggy 0x25 there (5a-5); found → its `positional_sounds`, C27 (track the jiggy, node 25, flags 0x438) on the boss re-read from his marker (§7) | – | bone found / not; jiggy spawned / not |
+| C25 | `func_80802108`; C4 (`AFTER_LOOP` 3) | `mouth_actor`, `lure` | the mouth actor's marker deleted; `OWNER_GONE` to the lure; both none; bone 11's point or none; the jiggy 0x25 there (5a-5); found → its `sounds_are_positional`, C27 (track the jiggy, node 25, flags 0x438) on the boss re-read from his marker (§7) | – | bone found / not; jiggy spawned / not |
 | C26 | `func_808021E4`; many | – | T-G1 start with his own marker as track | – | – |
 | C27 | `func_80802210`; C26, C25 | `shot_held` | T-G1 start | – | held both ways |
-| C28 | `func_80802288`; many | `shot_held` | T-G1 release | – | held both ways; Q-5b8-4 [D] |
+| C28 | `func_80802288`; many | `shot_held` | T-G1 release (`main_release_pod(false)`) | – | held both ways |
 | C29 | `func_808022C4`; C3 | – | S 5..24 except 11, 12: HUD 0xFE := boils left (boils) or eye hits (eye) | – | S 4, 5, 11, 24, 25 |
 | C30 | `func_80802340`; C3 | – | by the animation id: 0x3EC (within 0.25..0.8 and chance 0.15), 0x330 (0.25..0.75, chance 0.1; a sound by time), 0x33F (at 0.85) → C31 | – | each id and one other; chances |
 | C31 | `func_80802430`; C30 | – | `frame_flag`: bone 10's point; slot 1..3's emitter; a particle with the scale × 1.3 bands, the height y + 1000, the yaw range ± 75 | – | **trap points** (y + 1000 to s16 through s32; yaw ± 75 to s32, s16); [D] no result |
@@ -72,7 +74,7 @@ callers' invariant (§7).
 | Original | Class | Becomes |
 |---|---|---|
 | data block 0 (0x130) | game state | `WooFakFak` (T-W4) |
-| local words | game state | `Motion` (R-motion; `speed`) |
+| local words | game state | `Motion` (R-motion; `speed`, `velocity`; `impl KindState for Motion`, M4) |
 | `target_pitch`, `target_yaw`, `timer` | game state | 4a's, 5-0's fields |
 | `B_808030B0` | game state | `LordWooFakFakContent::target_point`, named by `ReplyRef::WooFakFakTarget` (P1-22, Q-5b8-6) |
 | the descriptor, boil bones and part lists, sounds, particle scripts | initialised data | the descriptor; `LordWooFakFakData` (T-W7) |
@@ -95,15 +97,18 @@ Declarations: `workers/p5/g5b8/src/lord_woo_fak_fak/mod.rs` (compiled).
 - **T-W5 `WooFakFakLocal`** = `Motion`.
 - **T-W6 `LordWooFakFakContent`**, **T-W7 `LordWooFakFakData`** (the
   boil part lists as lists, PORTING_GUIDE §8).
-- Constants (p): `ids` (0x45D, 0x45E, 0x45F, 0x460, 0x46C, 0x298),
-  `flags` (`RETRY` 0x1AF, `DEFEATED` 0x377, `INTRO_HEARD` 0x6AD),
+- Constants (p): `ids` (0x45D, 0x45E, 0x45F, 0x460, 0x46C; 0x298 is
+  `collectibles::dummy_jiggy::DUMMY_JIGGY`; ids other kinds name go to
+  `actor_ids`, D-W5-68), `flags` (`RETRY` 0x1AF, `DEFEATED` 0x377;
+  0x6AD is main's `ui::intro_text::SHOWING_FLAG`, set while a title card
+  shows: the plan's `INTRO_HEARD` meant that, plan check 5b-8),
   `texts`, `messages::BUBBLE_TIMED_OUT` (0x0A, a module constant, P1-01, P1-03); the jiggy 0x25, HUD 0xFE,
   speaker 0xB4, replay entry 0x26, the animation ids 0x3EC, 0x330,
   0x33F.
 
 ## 5. Functions (ids F…)
 
-`<W>` is `WooFakFakWorld`. Fixed unless (p).
+`<W>` is `LordWooFakFakWorld` (`LordWooFakFakServices`, `mr_patch.md` §0.1). Fixed unless (p).
 
 | Id | Original | Rust item | Kind | Row |
 |---|---|---|---|---|
@@ -131,8 +136,8 @@ Declarations: `workers/p5/g5b8/src/lord_woo_fak_fak/mod.rs` (compiled).
 | F22 | `func_80801F54` | `blow_bubbles` | ported | C24 |
 | F23 | `func_80802108` | `spawn_jiggy` | ported | C25 |
 | F24 | `func_808021E4` | `shot(world, actor, node, PodFlags)` | ported | C26 |
-| F25 | `func_80802210` | `group::boss_shot::start` | merged (T-G1) | C27 |
-| F26 | `func_80802288` | `group::boss_shot::release` | merged (T-G1) | C28 |
+| F25 | `func_80802210` | `mr_patch::boss_shot::start` | merged (T-G1) | C27 |
+| F26 | `func_80802288` | `mr_patch::boss_shot::release` | merged (T-G1) | C28 |
 | F27 | `func_808022C4` | `update_hud` | ported | C29 |
 | F28 | `func_80802340` | `idle_particles` | ported | C30 |
 | F29 | `func_80802430` | `idle_particle` | ported | C31 |
@@ -149,20 +154,20 @@ Declarations: `workers/p5/g5b8/src/lord_woo_fak_fak/mod.rs` (compiled).
 
 | update | alt. | draw | remove | handlers | first update | spawn | message | blocks |
 |---|---|---|---|---|---|---|---|---|
-| F3 | `follow_path` | F6 | – | `damageable_handlers` | F2 | std | F4 | block 0 `WooFakFak` |
+| F3 | `follow_path` (hook) | F6 | `None` | `Some(HandlersRef::DAMAGEABLE)` | F2 | std | F4 | block 0 `WooFakFak` |
 
 ### 6.2 The update (F3) and the set-state (F8)
 
 `update`: the per-frame part of C3, then by S: `update_intro_states`
-(S 1: collidable := `frame_flag`; the timer → `door::CLOSE` to the door
-0x46C; without `INTRO_HEARD` the intro line once (`intro_shown`);
+(S 1: collidable := `frame_flag`; the timer → `door::messages::CLOSE` to the door
+0x46C; while no title card shows (`SHOWING_FLAG` clear) the intro line once (`intro_shown`);
 `noticed` and `intro_ended` → unlock, S 2. S 2: stopped → S 3. S 3:
 timer; the glide `home` → waypoint 4 eased over 4 s; done → S 4, say
 `START`, C26 (0xA, 0x30). S 4: collidable := `frame_flag`),
 `update_boil_states` (S 5 C16, timer → 6; 6 C16, C15 → 7; 7 C15, C17 →
 8; 8 C17, at 0.7 defer 1, at 0.999 counter − 1, 0 → 5; 9 stopped: by
 C19 0 → 11, 5 → say `BOILS_GONE`, 10, else C12, 6; 11 timer → sound,
-draw mode 1, presentation 13..12 := 1 and 11..9 := 3 (neutral accessors by position, P1-17; Q-5b8-2), 12),
+draw mode 1, `set_blink_state(1)` and `set_blink_step(3)` (presentation 13..12, 11..9; §0.2), 12),
 `update_eye_states` (13 timer → 14; 14 C16, C15 → 15; 15 C15, C17 → 16;
 16 two sounds by time, 0.4..0.75 C20, C17, stopped → 18 counter 2; 17
 C17, counter 0 and no bubble left (`first_of_id` 0x460) → 13, timer
@@ -185,7 +190,7 @@ entry as the C.
 |---|---|---|
 | `AFTER_LOOP` | `on_after_loop`: 0 C21, 1 C23, 2 C24, 3 C25 | 1 |
 | `DIALOG_ENDED` | C13 (text and choice from the argument's halves) | 1 |
-| `SHOT_END` | inline: 0xE → not held; 0x19 → `door::OPEN` to the door 0x46C, C26 (0xE, 0x10) | 4 after the new shot, else 3 |
+| `SHOT_END` | inline: 0xE → not held; 0x19 → `door::messages::OPEN` to the door 0x46C, C26 (0xE, 0x10) | 4 after the new shot, else 3 |
 | `SHOT` | C7 | 1 |
 | `messages::BUBBLE_TIMED_OUT` | inline: S 17 → S 19 | 1 |
 | `MAP_LOADED` (P1-02, P1-03) | inline: not `DEFEATED` or the parade → C22 | 1 |
@@ -226,7 +231,7 @@ entry as the C.
 
 ## 9. For the specification and the adapter
 
-- Stub results: the parade, `DEFEATED`, `RETRY`, `INTRO_HEARD`, the
+- Stub results: the parade, `DEFEATED`, `RETRY`, `SHOWING_FLAG`, the
   replay both ways; `target_player(0x400)` −1 and a slot; the bone
   queries found / not; `first_of_id(0x460)` none / some; the frame
   counter's masked value 0 and other.
@@ -260,6 +265,8 @@ entry as the C.
   read from its descriptor in the fork), 5a-5's
   `collectibles::dummy_jiggy` (`jiggy.md`, F16). The plan cites it;
   the id constant takes 5a-5's name at port time (P4-04).
+  *Plan check 5b-8:* on main the name is
+  `bt_game_content::collectibles::dummy_jiggy::DUMMY_JIGGY`.
 
 ## 12. Checks
 
@@ -271,4 +278,5 @@ entry as the C.
 - [x] No values of initialised data; no quoted C.
 - [x] `cargo check` passes.
 - [ ] Not checked: the assembly of C6 (the mouth actor's handle), C20,
-      C31 and `_capod_14`'s register argument (Q-5b8-4).
+      C31. `_capod_14`'s argument is settled by main (`keep_view:
+      false`, `mr_patch.md` §0.5's plan check note).

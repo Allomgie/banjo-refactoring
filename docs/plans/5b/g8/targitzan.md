@@ -1,6 +1,8 @@
-# Plan: `actors::bosses::targitzan` (Targitzan; from `ch/statueboss.c`, decomp `dd255b2`)
+# Plan: `actors::bosses::targitzan` (from `ch/statueboss.c`, decomp `dd255b2`; Targitzan)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-8 (2026-12-22):** the callees, messages, flag accessors, bounds and module paths are aligned with main (`main` at `beda6cd`); the record of every change (old → new), the items main lacks (M1–M8) and the questions PC-5b8-1 to PC-5b8-9 (answered provisionally by D-W5-76 to D-W5-79, 2026-12-22) is `claude-workspace/wave5/coord/plancheck/PC_5b-8.md`. The plan's own questions keep their history: where an Answered line names a (P) item that main now has under another name, main's name in the plan's tables wins; `mr_patch.md` §0.6 maps every callee to main's item. Bounds follow rule 19a as `mr_patch.md` §0.1 states it (no group base trait); the shared boss shot is `actors::bosses::mr_patch::boss_shot` (PC-5b8-1, D-W5-76).
 
 Read with `mr_patch.md` §0 (the group's pattern, fields, messages,
 questions).
@@ -18,7 +20,7 @@ section (an exploding model, the top piece sinks), he calls minions
 fourth phase he talks, collapses on a HUD timer, explodes; a ring of
 ten darts, the jiggy, the door opens. The shape: one kind with
 `Targitzan` (block 0), a custom hit test (`custom_hits`), bone poses on
-`POSE_BONES`.
+`Message::POSE` (P1-03's `POSE_BONES`).
 
 ## 2. Contract (ids C…, one per function, C n = F n)
 
@@ -27,36 +29,36 @@ No stop, no wrap, no draw unless said. `S` = the state, `B` the block.
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
 | C1 | `chstatueboss_entrypoint_0` | – | – | – | the descriptor (§6.1) |
-| C2 | `func_8080000C`; first update | B | `DEFEATED` and no parade → intro text seen, delete, return; C6; ignore hit sources 0x41; counters 0; the minion points (0x154, selectors 0x32..0x35, one each), the player point (0x320, 0x32), the guard points (0x320, 0x33, ≤ 4); parade → four sections shown, S 26, return; not `RETRY` → player forced, walk (running) with the notice callback to the player point (130), `shot_held`, the pod camera entered directly (track his marker, no target, node 0xC, flags 0x20), intro text seen; retry → four sections shown, player forced, placed, walk, S 6, say `RETRY`, defer 3 and 4, `skip_appear`, `shot_held`, the pod camera (0x12, 0x30), theme 1 | – | each branch |
+| C2 | `func_8080000C`; first update | B | `DEFEATED` and no parade → the title card (`show_map_intro_text(true)`), delete, return; C6; ignore hit sources 0x41; counters 0; the minion points (`props_of_id_and_selector` 0x154, selectors 0x32..0x35, one each), the player point (0x320, 0x32), the guard points (0x320, 0x33, ≤ 4 records in the block, the callee's limit 40: the port keeps at most 4 and reports a list past them, D-W5-79); parade → four sections shown, S 26, return; not `RETRY` → player forced, walk (running) with the notice callback to the player point (130), `shot_held`, the pod camera entered directly (track his marker, no target, node 0xC, flags 0x20), the title card; retry → four sections shown, player forced, placed, walk, S 6, say `RETRY`, defer 3 and 4, `skip_appear`, `shot_held`, the pod camera (0x12, 0x30), theme 1 | – | each branch |
 | C3 | `func_80800298`; update | B | `keep_out_of_cylinder` (400, −100, 550, 2); S ≥ 7 → HUD 0xF3 := 16 − total hits; the jiggy's `collected_state` (5a-5, `func_800D0B68`, P1-24; `statueboss.c`:266) answers 0 → it follows bone 0xA (not below his y) (`move_collectible`); the state's step (§6.2); the spin mode: 1 C11, 2 C12; C22 (the loop's on: S 5's window or spin mode 1); C20 (may shoot in the spin states); C14 | – | each S and one other |
 | C4 | `func_80800934`; message hook | many | §6.3 | – | each message; default 0 |
 | C5 | `func_80800B74`; draw | – | part selectors 1..21 from `parts`; the standard draw | **Draws** the model | [D] no result |
 | C6 | `func_80800BE0`; C2 | B | sections 0..3 hidden, 4 shown (C16); every phase's parts `HIT`; angles 0; joints rest; part timers 1..21 zero; phase 0 | – | – |
 | C7 | `func_80800D30`; C8 | `parts` | the phase's parts `HITTABLE` | – | phases 0..3 |
-| C8 | `func_80800DA8`; many | B, collidable | `play_animation`; entries: 2 shot (16, 48), `door::CLOSE` to the door 0x450; 3 shot (0, 48), defer 3, theme 1; 5 four sections shown, intro text (0x18B9, 4), shot (6, 48), `door::OPEN` to the shield 0x449, defer 4; 8, 12, 16 hits 0, phase 1, 2, 3, the section's model explodes (0x7C8..0x7CA at the section's angle); 9 say `PHASE`, shot (10, 48), then as 13, 17, 21: defer 1; 7 theme 2, flag `RETRY`, unlock replay 0x23, C27, then as 11, 15, 19: collidable, C7; 20 hits 0, not collidable, model 0x7CB; 23 shot (20, 48), say `DEFEATED`; 24 sound, HUD timer shown (4b g2's `enable_timer` (0, 1), F11, `func_800CE88C`, P4-01; `statueboss.c`:705) and started (0, 3 s, 3); 25 `visible` off, timer 6 | – | each S of the switch and one other; the fall-throughs kept (§7) |
+| C8 | `func_80800DA8`; many | B, collidable | `play_animation`; entries: 2 shot (16, 48), `door::messages::CLOSE` to the door 0x450; 3 shot (0, 48), defer 3, theme 1; 5 four sections shown, intro text (0x18B9, 4), shot (6, 48), `door::messages::OPEN` to the shield 0x449, defer 4; 8, 12, 16 hits 0, phase 1, 2, 3, the section's model explodes (0x7C8..0x7CA at the section's angle); 9 say `PHASE`, shot (10, 48), then as 13, 17, 21: defer 1; 7 theme 2, flag `RETRY`, unlock replay 0x23, C27, then as 11, 15, 19: collidable, C7; 20 hits 0, not collidable, model 0x7CB; 23 shot (20, 48), say `DEFEATED`; 24 sound, HUD timer shown (4b g2's `enable_timer` (0, 1), F11, `func_800CE88C`, P4-01; `statueboss.c`:705) and started (0, 3 s, 3); 25 `visible` off, timer 6 | – | each S of the switch and one other; the fall-throughs kept (§7) |
 | C9 | `func_808010A0`; C4 | B | by text: `START` S 5; `RETRY`, `FIGHT` S 7; `DEFEATED` C27, S 24; `INTRO` `intro_ended`; `PHASE` C27; `REPLAY_DIED` choice > 0 restart, else leave | – | each text and one other |
 | C10 | `func_808011A0`; C13 | – | the section's bone (ROM table) | – | sections 0..4 |
 | C11 | `func_808011B4`; C3 | `section_angles` | sections phase..4: angle += dt × speed (ROM), normalised | – | phases 0..4 |
 | C12 | `func_8080124C`; C3 | `section_angles` | sections phase..4 not within 5 of 0: approach 0 at the speed's magnitude, normalised | – | angle 4.9 / 5.1 |
-| C13 | `func_80801320`; C4 (`POSE_BONES`) | – | the bone override list (`func_8010262C`, 12); with one: each section's bone rotated by its angle; bone 0x52 scaled (1, 2, 1); each joint's bone offset by its `offset` | – | list none / some |
+| C13 | `func_80801320`; C4 (`POSE`) | – | the bone override list (`animation::posing::bone_overrides_of`, `func_8010262C`, 12); with one: each section's bone rotated by its angle; bone 0x52 scaled (1, 2, 1); each joint's bone offset by its `offset` | – | list none / some |
 | C14 | `func_80801448`; C3 | `parts`, `part_timers` | the phase's parts `HIT` with their timer expired → `HITTABLE` | – | timer before / at expiry |
 | C15 | `func_80801518`; C4 (`SHOT`) | B | `hit_part` in the phase's list → `HIT`, timer 2.5, track 14, total + 1, the hit point into `last_hit_point`, hits + 1; needed (ROM by phase, 100 in `EASY`) reached → C8 the next state (ROM) | – | part in / not in the list; hits needed − 1 / = |
 | C16 | `func_80801640`; C2, C6, C8, C25 | `parts` | the byte at the section's block offset (ROM table) := shown | – | sections 0..4 |
 | C17 | `chstatueboss_entrypoint_1` | – | – | – | the custom hit table (hit test C19) |
 | C18 | `func_80801694`; C19 | – | the phase's `HITTABLE` parts as bits (part − 1), complemented | – | – |
-| C19 | `func_80801724`; the framework's hit test | `hit_part` | the boss from the marker; the cached model and the model's hit volumes; none → 0; the mask := C18 (the argument's mask unused); `sphere_hits_model` (position, rotation, scale) → `hit_part`; returns it | – | model none / some; hit none / a part. O6 exception: the hook's signature (§5 of REVIEW_CRITERIA) |
+| C19 | `func_80801724`; the framework's hit test | `hit_part` | the boss from the marker; the cached model and the model's hit volumes; none → 0; the mask := C18 (the argument's mask unused); `collision::hit_volumes::sphere_hits_model` (`func_800B1F8C`; the services method `CollisionWorld::sphere_hits_model`) (position, rotation, scale) → `hit_part`; returns it | – | model none / some; hit none / a part. O6 exception: the hook's signature (§5 of REVIEW_CRITERIA) |
 | C20 | `func_80801804`; C3 | `joints`, `dart_position`, `dart_yaw` | the main player present: each joint's bounce (OUT 0.6 s to −2, BACK 1.2 s to 0, REST); with `may_shoot` and the player targetable (`func_8010D248`): the player's focus; each phase joint (ROM): its timer stepped; at rest and its bone found and its yaw within 25 of the yaw to the player → defer 0, the dart's point and yaw, OUT, timer 0.6 | – | present / not; 24.9 / 25.1 degrees |
 | C21 | `func_80801A6C`; C3 | – | the stomp sound at the time → shake (20, 0.8), rumble (3, 0.25) | – | at / not at the time |
 | C22 | `func_80801AC4`; C3 | loop byte | the loop sound on / off | – | [D] no result |
 | C23 | `func_80801AF0`; C3 | – | the first footstep time passed (ROM list): pitch (± 0.05 random), volume, sound | – | time none / one |
 | C24 | `func_80801C78`; C3 | – | one sound at the position | – | [D] no result |
-| C25 | `func_80801CA0`; C4 (`EXPLODED`) | `parts`, the top piece | the exploder from the reply pointer: radius 40, speed 1200..1600, dust (1, 1.25); by S 8, 12, 16, 20, 24 the section hidden (C16) and offset 80; sound; 6 particles; the top piece's y −= scale × offset | – | each S and one other (offset 0) |
+| C25 | `func_80801CA0`; C4 (`EXPLODED`) | `parts`, the top piece | the exploder of the message (the services method `exploder_of_message`, as `BreakServices`): radius 40, speed 1200..1600, dust (1, 1.25); by S 8, 12, 16, 20, 24 the section hidden (C16) and offset 80; sound; 6 particles; the top piece's y −= scale × offset | – | each S and one other (offset 0) |
 | C26 | `func_80801E24`; many | `shot_held` | T-G1 start (track his marker, no target) | – | held both ways |
-| C27 | `func_80801E90`; many | `shot_held` | T-G1 release | – | held both ways; Q-5b8-4 [D] |
+| C27 | `func_80801E90`; many | `shot_held` | T-G1 release (`main_release_pod(false)`) | – | held both ways |
 | C28 | `func_80801ECC`; C4 (`AFTER_LOOP` 0) | – | dart 0x448 at `dart_position` with `dart_yaw` (`spawn_at_point`; none → panic "targitzan: dart spawn failed", P1-11's guard, `statueboss.c`:1074), its yaw; its speed: ROM by phase, 10000 with `FAST_DARTS`; sound | – | **trap point** (the yaw to int) |
-| C29 | `func_80801F74`; C4 (`AFTER_LOOP` 2) | `top_piece` | the yaw to the player; ten darts 50 out and 100 up, 36 degrees apart (each none → panic "targitzan: ring dart spawn failed", P1-11's guard, :1097), the last speed of the table; sound; the jiggy to his position; replay → S 25; else `door::OPEN` to the door 0x450, delete; the top piece deleted, none | – | **trap points** (ten yaws to int); replay both ways |
+| C29 | `func_80801F74`; C4 (`AFTER_LOOP` 2) | `top_piece` | the yaw to the player; ten darts 50 out and 100 up, 36 degrees apart (each none → panic "targitzan: ring dart spawn failed", P1-11's guard, :1097), the last speed of the table; sound; the jiggy to his position; replay → S 25; else `door::messages::OPEN` to the door 0x450, delete; the top piece deleted, none | – | **trap points** (ten yaws to int); replay both ways |
 | C30 | `func_808020EC`; C4 (`AFTER_LOOP` 3) | `top_piece` | the top piece 0x44F at him (`spawn_at_actor`; none → panic "targitzan: top piece spawn failed", P1-11's guard, :1121), his scale ([D] passed as int bits), `top_piece` | – | – |
-| C31 | `func_80802144`; C4 (`AFTER_LOOP` 1) | – | 1, 2, 3, 4 minions by S (9 / 13 / 17 / 21) at the minion points with their yaw (each none → panic "targitzan: minion spawn failed", P1-11's guard, :1148); appear effect (0x2A, 0.6); `run_first_update`; `walker::lift_sight_limit::<W, Walker>` (`S` = 5b-1's `ai::walker::Walker`: kind 0x112 is the warrior of `ch/warriorbaddy.c`, 5b-1 `walkers.md` §3; D7); behaviour bit 17 off (neutral accessor by position, P1-17; Q-5b8-2) | – | **trap points** (yaws to int); S 9, 13, 17, 21, other |
+| C31 | `func_80802144`; C4 (`AFTER_LOOP` 1) | – | 1, 2, 3, 4 minions by S (9 / 13 / 17 / 21) at the minion points with their yaw (each none → panic "targitzan: minion spawn failed", P1-11's guard, :1148); appear effect (0x2A, 0.6); `run_first_update`; `ai::walker::lift_sight_limit::<W, Walker>` (5b-1 U1, PC_5b-1 §8; `S` = 5b-1's `ai::walker::Walker`: kind 0x112 is the warrior of `ch/warriorbaddy.c`, `actors::enemies::warrior` by D-W5-58, 5b-1 `walkers.md` §3; D7; reached through `TargitzanWorld: TargitzanServices + WalkerWorld`); `set_in_snapshot(false)` (behaviour bit 17, §0.2) | – | **trap points** (yaws to int); S 9, 13, 17, 21, other |
 | C32 | `func_80802268`; C4 (`AFTER_LOOP` 4) | – | four guards 0x1C8 at the guard points with their yaw (`spawn_at`); variant 0x33; not `skip_appear` → appear effect now (0x20, 1.0) | – | **trap points** (yaws); skip both ways |
 | C33 | `func_8080232C`; C3 | – | for bones 0x1E and 0x10 when found: the point pushed 80 outwards, at his y; `keep_out_of_cylinder` (300, −50, 250, 2) | – | bones found / not |
 
@@ -91,15 +93,20 @@ Declarations: `workers/p5/g5b8/src/targitzan/mod.rs` (compiled).
   `hit_part`, hit counters `i16` (the C's; `phase` indexes 0..3 and the
   angles 0..4), `top_piece: Option<MarkerId>`.
 - **T-T5 `TargitzanContent`**, **T-T6 `TargitzanData`**.
-- **T-T7 `custom_hits`** (5b-3's `CustomHits` with `hit_test`).
-- Constants (p): `ids`, `flags` (`RETRY` 0x88, `DEFEATED` 0x36F,
-  `EASY` 0x681, `FAST_DARTS` 0x682, `INTRO_HEARD` 0x6AD), `texts`; the
+- **T-T7 `custom_hits`** (main's `kit::custom_hits`: `use_custom_hits(world, actor, CustomHitsRef)`; the table is a `CustomHitsRef` place, `bt_game_content::handlers::TARGITZAN`, number 4 (D-W5-77; M5, added by this unit), which `bt_game`'s registry resolves to a `CustomHits` with the hook `hit_test: HitTestHook<W>` = `fn(&mut W, MarkerId, &Vec3, f32, &mut Vec3, u32) -> i32`).
+- Constants (p): `ids`, `flags` (`RETRY` 0x88, `DEFEATED` re-exporting
+  the global `GameFlag::TARGITZAN_BEATEN` 0x36F, which this unit adds
+  beside `GameFlag`; `targitzan_temple::statue_doors` switches from its
+  private constant to it in the same commit (D-W5-77)), `EASY` 0x681, `FAST_DARTS`
+  0x682; 0x6AD is main's `ui::intro_text::SHOWING_FLAG`, set while a
+  title card shows: the plan's `INTRO_HEARD` meant that, plan check
+  5b-8), `texts`; the
   exploding models 0x7C8..0x7CC, HUD 0xF3, speaker 0xB2, replay entry
   0x23, track 14.
 
 ## 5. Functions (ids F…)
 
-`<W>` is `TargitzanWorld`. Fixed unless (p).
+`<W>` is `TargitzanWorld` (`TargitzanServices + WalkerWorld`, `mr_patch.md` §0.1). Fixed unless (p).
 
 | Id | Original | Rust item | Kind | Row |
 |---|---|---|---|---|
@@ -128,8 +135,8 @@ Declarations: `workers/p5/g5b8/src/targitzan/mod.rs` (compiled).
 | F23 | `func_80801AF0` | `footsteps` | ported | C23 |
 | F24 | `func_80801C78` | `rumble_sound` | ported | C24 |
 | F25 | `func_80801CA0` | `on_exploded(world, actor, exploder)` | ported | C25 |
-| F26 | `func_80801E24` | `group::boss_shot::start` | merged (T-G1) | C26 |
-| F27 | `func_80801E90` | `group::boss_shot::release` | merged (T-G1) | C27 |
+| F26 | `func_80801E24` | `mr_patch::boss_shot::start` | merged (T-G1) | C26 |
+| F27 | `func_80801E90` | `mr_patch::boss_shot::release` | merged (T-G1) | C27 |
 | F28 | `func_80801ECC` | `shoot_dart` | ported | C28 |
 | F29 | `func_80801F74` | `collapse` | ported | C29 |
 | F30 | `func_808020EC` | `spawn_top_piece` | ported | C30 |
@@ -145,17 +152,17 @@ Declarations: `workers/p5/g5b8/src/targitzan/mod.rs` (compiled).
 
 | update | alt. | draw | remove | handlers | first update | spawn | message | blocks |
 |---|---|---|---|---|---|---|---|---|
-| F3 | `follow_path` | F5 | – | `damageable_handlers` | F2 | std | F4 | block 0 `Targitzan` |
+| F3 | `follow_path` (hook) | F5 | `None` | `Some(HandlersRef::DAMAGEABLE)` | F2 | std | F4 | block 0 `Targitzan` |
 
 ### 6.2 The update (F3) and the set-state (F8)
 
 `update`: the per-frame part of C3, then by S: `update_intro_states`
-(S 1: without `INTRO_HEARD` the intro line once; `intro_ended` and
+(S 1: while no title card shows (`SHOWING_FLAG` clear) the intro line once; `intro_ended` and
 `noticed` → unlock, S 2; S 3: at 0.1 C24, C21 (0.35), stopped → say
 `START`, S 4; S 4, 6, 23: C23; S 5: two sounds by time → shake (10,
 0.8), rumble; the loop's window 0.6..0.99; stopped → say `FIGHT`,
 S 6), `update_fight_states` (S 7: for bones 0x2D, 0x2C the point
-pushed 120 outwards and `deflect_cylinder` (0, 250, 2); spin, may
+pushed 120 outwards and `keep_out_of_sphere` (`_sudeflect_entrypoint_0`; the plan's `deflect_cylinder` was the wrong name) (0, 250, 2); spin, may
 shoot; 11, 15, 19: spin, may shoot; 8, 12, 16, 20: C21 (0.65, 0.7,
 0.7, 0.85), stopped → the next; 9, 13, 17: C23, unwind, no minion
 (`first_of_id` 0x112) → C24, the next spin state; 21: C33, C23,
@@ -181,8 +188,8 @@ phase states 11..22 in `enter_phase_state`; the C's two fall-throughs
 | `PLAYER_NOTICE` | inline: `noticed`, lock 2 | 1 |
 | `PLAYER_DIED` | inline: replay → say `REPLAY_DIED` | 1; 0 outside the replay |
 | `PARTY_DEFEATED` | inline: theme 0, S from the resume table by phase | 1 |
-| `POSE_BONES` | C13 | 1 |
-| `ACTIVATED` | inline: `set_custom_hits` with C17's table | 1 |
+| `POSE` | C13 | 1 |
+| `ACTIVATED` | inline: `use_custom_hits` with C17's table (`handlers::TARGITZAN`, M5) | 1 |
 
 ## 7. Idioms
 
@@ -194,7 +201,7 @@ phase states 11..22 in `enter_phase_state`; the C's two fall-throughs
   `shot_held`; kept so (the held test is not made there).
 - C8's fall-throughs become shared tails (`enter_phase_state`'s arms
   call the common steps in the C's order).
-- S 24 waits on the HUD timer's expiry (4b-4 `func_800CEAD0`, [D]).
+- S 24 waits on the HUD timer's expiry (`timers::timer_expired`, `func_800CEAD0`, polled; no `TimerExpiry` place is needed).
 - C29 deletes the actor (not in the replay) before it clears
   `top_piece`: the deletion is deferred (stage F), the block stays
   valid for the rest of the call.
@@ -212,7 +219,7 @@ phase states 11..22 in `enter_phase_state`; the C's two fall-throughs
 ## 9. For the specification and the adapter
 
 - Stub results: the parade, `DEFEATED`, `RETRY`, `EASY`, `FAST_DARTS`,
-  `INTRO_HEARD`, the replay both ways; `collected_state` 0 / 1; bones
+  `SHOWING_FLAG`, the replay both ways; `collected_state` 0 / 1; bones
   found / not; `first_of_id(0x112)` none / some; the HUD timer expired
   / not; the hit volumes' answer (none, a part in / not in the phase).
 - Bands: hits needed − 1 / =, the joint's 25 degrees, the unwind's 5,
@@ -221,7 +228,10 @@ phase states 11..22 in `enter_phase_state`; the C's two fall-throughs
   (`statueboss.c`:1074), C29 "targitzan: ring dart spawn failed"
   (:1097), C30 "targitzan: top piece spawn failed" (:1121), C31
   "targitzan: minion spawn failed" (:1148): the C writes through each
-  spawn's result unchecked; guards never hit.
+  spawn's result unchecked; guards never hit. C2 "targitzan: guard
+  point past four records" (the C writes every match of the search
+  into four records; D-W5-79, the porter checks the map in
+  P1-11_CHECKS form); a guard never hit.
 
 ## 10. Considered and rejected
 
@@ -250,6 +260,21 @@ phase states 11..22 in `enter_phase_state`; the C's two fall-throughs
   is 0 outside the five states. No question to an owner.
   **Settled (2026-12-12, P3-13):** no decision asked; the faithful
   quirks stay recorded for the reviewer.
+- **PC-5b8-3 (plan check 5b-8; T-T7). The `CustomHitsRef` place of
+  Targitzan's custom-hit table.** Main has `MODEL` (1); D-W5-62 gave 2
+  and 3 to the anemone and the octopus. Recommendation: allocate 4
+  `TARGITZAN` in `bt_game_content::handlers`.
+  **Answered (provisional, D-W5-77, 2026-12-22):** `CustomHitsRef` 4
+  `TARGITZAN` (in BRIEF_RULES' list); this unit adds the constant and
+  the registry entry (M5).
+- **PC-5b8-4 (plan check 5b-8; §4). The flag 0x36F.** He sets it when
+  beaten; main's `targitzan_temple::statue_doors` reads it through a
+  private `TARGITZAN_BEATEN`. Recommendation: one constant beside
+  `GameFlag`, as P2-27's 0x9C.
+  **Answered (provisional, D-W5-77, 2026-12-22):** one
+  `GameFlag::TARGITZAN_BEATEN` beside `GameFlag`, added by this unit;
+  `targitzan::flags::DEFEATED` re-exports it and `statue_doors`
+  switches to it in the same commit (a local hunk).
 
 ## 12. Checks
 
@@ -261,5 +286,6 @@ phase states 11..22 in `enter_phase_state`; the C's two fall-throughs
 - [x] Long functions split (F3, F8).
 - [x] No values of initialised data; no quoted C.
 - [x] `cargo check` passes.
-- [ ] Not checked: the assembly of C5, C22, C24, C30 ([D]) and
-      `_capod_14`'s register argument (Q-5b8-4).
+- [ ] Not checked: the assembly of C5, C22, C24, C30 ([D]).
+      `_capod_14`'s argument is settled by main (`keep_view: false`,
+      `mr_patch.md` §0.5's plan check note).

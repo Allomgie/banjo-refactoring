@@ -2,6 +2,8 @@
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
 
+> **Plan check 5b-8 (2026-12-22):** the callees, messages, flag accessors, bounds and module paths are aligned with main (`main` at `beda6cd`); the record of every change (old → new), the items main lacks (M1–M8) and the questions PC-5b8-1 to PC-5b8-9 (answered provisionally by D-W5-76 to D-W5-79, 2026-12-22) is `claude-workspace/wave5/coord/plancheck/PC_5b-8.md`. The plan's own questions keep their history: where an Answered line names a (P) item that main now has under another name, main's name in the plan's tables wins; `mr_patch.md` §0.6 maps every callee to main's item. Bounds follow rule 19a as `mr_patch.md` §0.1 states it (no group base trait); the shared boss shot is `actors::bosses::mr_patch::boss_shot` (PC-5b8-1, D-W5-76).
+
 Read with `mr_patch.md` §0 (the group's pattern, fields, messages,
 questions).
 
@@ -29,10 +31,10 @@ No stop, no wrap, no draw unless said.
 | **§B** | | | | | |
 | C3 | `chballoonbomb_entrypoint_0` | – | – | – | the descriptor |
 | C4 | `func_8080000C_chballoonbomb`; first update | block, local velocity, yaw | the main player's position and velocity over the timer (`func_8010D09C`), 250 · t up; the velocity to reach it in the timer; spin sign by chance 0.5, size 300..400 | – | timer > 0 (set by Mr. Patch, `mr_patch.md` C19); chance both ways |
-| C5 | `func_80800118`; update | yaw, scale | `pending_delete` → nothing; flag `ALL_PATCHES_BURST` → C8; else not `HOLD_FLAG` (0x641) and not 4b's hold test (`func_8008FF18`; both into 4b's blocks as (P), P2-26, Q-5b8-13) → yaw += spin · dt normalised, C7, scale towards 1.4 at 1.5/s | – | flags both ways; scale 1.39 / 1.41 |
+| C5 | `func_80800118`; update | yaw, scale | `pending_delete` → nothing; flag `ALL_PATCHES_BURST` → C8; else not `GameFlag::CUTSCENE_STORAGE_ACTIVE` (0x641) and the main player's control lock `ControlLock::NONE` (`main_player_control_lock`, `func_8008FF18`; main's names for P2-26's (P) items, Q-5b8-13) → yaw += spin · dt normalised, C7, scale towards 1.4 at 1.5/s | – | flags both ways; scale 1.39 / 1.41 |
 | C6 | `func_808001F8`; message hook | – | `SHOT` → C8 | – | reply 1 for `SHOT`, else 0 |
-| C7 | `func_80800230`; C5 | local velocity y | velocity y −= 500 · dt; `move_actor` (0x500007); `HIT_WALL` → C8 | – | wall both ways |
-| C8 | `func_80800294`; C5, C6, C7 | `kind_latch` | not latched: C12, the explosion script (`_fxgenlist_2`), the sound; ids 8..0 ≥ 4 → shake at (0, 30, 0.9), rumble (0, 2, 0.15); latch; delete | – | latch both ways; ids 3 / 4; [D] callers pass no actor (§7) |
+| C7 | `func_80800230`; C5 | local velocity y | velocity y −= 500 · dt; `move_actor` (0x500007); `MoveResult::HIT_WALL` → C8 | – | wall both ways |
+| C8 | `func_80800294`; C5, C6, C7 | `kind_latch` | not latched: C12, the explosion script (`generic_presets::explosion_script`, `_fxgenlist_2`, through `ParticleWorld::create_from_script`), the sound; `kind_value` ≥ 4 → `start_shake_at` (0, 30, 0.9), `request_constant` (0, 2, 0.15); latch; delete | – | latch both ways; ids 3 / 4; [D] callers pass no actor (§7) |
 | C9 | `func_80800354`; C12 | – | 8 particles (dust) at the position, the scale | – | – |
 | C10 | `func_80800394`; C12 | – | the slot's emitter, the asset, a stream at the position with the scale, the emitter released to the slot | – | the three rows of `SHREDS` |
 | C11 | `func_80800400`; C12 | – | one puff at the position | – | – |
@@ -40,7 +42,7 @@ No stop, no wrap, no draw unless said.
 | **§C** | | | | | |
 | C14 | `chspotlight_entrypoint_0` | – | – | – | the descriptor |
 | C15 | `func_8080000C_chspotlight`; first update | block, yaw, `target_yaw` | `light_position` := position; flag `BEATEN` or C24 finds no Mr. Patch → animation 5, (no light); else C23 → `light_position` := his position, yaw := `target_yaw` := yaw to him; variant < 0x34 → new light, radii, colour (ROM), position, unlit; else none; the two wobble angles and speeds (chance sign × 20..60), distance 525 | – | variant 0x33 / 0x34; found / not; chances |
-| C16 | `func_80800210`; update | block, state | `keep_out_of_cylinder` (200 · scale, 0, 125 · scale, mask 10); S 1: flag `ARRIVED` (variant 0x33) or `LIGHTS_ON` (others) → S 2, lit, the light lit; S 2: brightness + 0.06, over 1 → 1, S 3; else below 0.9 and chance 0.6 → the level × 0.25..0.5, unlit, otherwise lit; C22 at the level; S 3: C22 (1.0); S 4: yaw and pitch turn 60/s; facing in both → rest yaw, pitch 0, S 5; `_ => {}` | – | each S; brightness 0.94 → over 1, 0.89 / 0.91 |
+| C16 | `func_80800210`; update | block, state | `keep_out_of_cylinder` (200 · scale, 0, 125 · scale, `KeepOutMask` 10); S 1: flag `ARRIVED` (variant 0x33) or `LIGHTS_ON` (others) → S 2, lit, the light lit; S 2: brightness + 0.06, over 1 → 1, S 3; else below 0.9 and chance 0.6 → the level × 0.25..0.5, unlit, otherwise lit; C22 at the level; S 3: C22 (1.0); S 4: yaw and pitch turn 60/s; facing in both → rest yaw, pitch 0, S 5; `_ => {}` | – | each S; brightness 0.94 → over 1, 0.89 / 0.91 |
 | C17 | `func_8080047C`; C25 (`PRE_DRAW`) | – | standard pre-draw; bone 1's override (pitch + 90 as a rotation); part selector 1 := lit | – | lit both ways |
 | C18 | `func_80800518`; draw | – | the drawn rotation's pitch 0; draw with the pre-draw message; the cone model with override 0 | **Draws** the model | [D] the C's `int` has no return |
 | C19 | `func_80800580`; C22 | angles | angles += speed · dt; distance := Mr. Patch's `body_radius` × 1500 (R-other) | – | – |
@@ -48,7 +50,7 @@ No stop, no wrap, no draw unless said.
 | C21 | `func_808006B8`; C22 | – | with a light: the ROM radii × Mr. Patch's `body_radius` (partner, R-other) | – | light none / some |
 | C22 | `func_808007F4`; C16 | block, state, target angles | not C23 → S 4, target pitch 0, target yaw rest, unlit, brightness 0, the light off; else C19, `aim`, C20, C21 | – | tracking both ways |
 | C23 | `func_808008A4`; C15, C22 | – | a partner and not `DEFLATED` | – | each case |
-| C24 | `func_808008EC`; C15 | partner | `nearest_of_id` (0x13C) → partner := his marker | – | found / not |
+| C24 | `func_808008EC`; C15 | partner | `kit::find::nearest_to_point` (0x13C) → partner := his marker | – | found / not |
 | C25 | `func_80800934`; message hook | – | `PRE_DRAW` → C17 | – | reply 1, else 0 |
 | C26 | `func_80800730`; C22 | `target`, target angles | not `ALL_PATCHES_BURST`: `TARGET_STAND_POINT` (argument 4) to the partner → the reply vector into `target`; `LIGHTS_ON` → offset by the angles and the distance; the target pitch and yaw towards it; turn by 2 | – | flags both ways |
 
@@ -61,7 +63,7 @@ reads them).
 |---|---|---|
 | door: the door library's block | game state | 5a-1's (`door`) |
 | balloon block 0 (4) | game state | `BalloonBomb` (T-B1) |
-| balloon local | game state | `Motion` (R-motion; `velocity`) |
+| balloon local | game state | `Motion` (R-motion; `velocity`; `impl KindState for Motion`, M4) |
 | spotlight block 0 (0x3C) | game state | `Spotlight` (T-S2) |
 | spotlight `target_pitch`, `target_yaw`, partner | game state | 4a's fields, 5-0's partner |
 | the three descriptors, sounds, particle scripts, light radii and colours | initialised data | descriptors; `BalloonBombData`, `SpotlightData` |
@@ -121,14 +123,19 @@ spotlight}.rs` (compiled).
 
 | Kind | update | alt. | draw | remove | handlers | first update | spawn | message | blocks |
 |---|---|---|---|---|---|---|---|---|---|
-| door 0x46E | `door::update` | `follow_path` | std | – | none | F2 | std | `door::on_message` | the door's |
-| balloon 0x13D | F5 | `follow_path` | std | – | `damageable_handlers` | F4 | std | F6 | `BalloonBomb` |
-| spotlight 0x34D | F15 | `follow_path` | F17 | – | none | F14 | std | F25 | `Spotlight` |
+| door 0x46E | `door::update` | `follow_path` (hook) | std (hook) | `None` | `None` | F2 | std | `door::on_message` | the door's |
+| balloon 0x13D | F5 | `follow_path` (hook) | std (hook) | `None` | `Some(HandlersRef::DAMAGEABLE)` | F4 | std | F6 | `BalloonBomb` |
+| spotlight 0x34D | F15 | `follow_path` (hook) | F17 | `None` | `None` | F14 | std | F25 | `Spotlight` |
 
 ### 6.2 Files
 
 One file per mapping module; the balloon's burst helpers stay five
-functions (the C's own cut; each is an entry, §6.8).
+functions (the C's own cut; each is an entry, §6.8). Services (rule
+19a, `mr_patch.md` §0.1): `MrPatchArenaDoorServices: DoorWorld`,
+`BalloonBombServices: ActorWorld + ContentWorld`, `SpotlightServices:
+ActorWorld + ContentWorld`, each with its bundle and blanket impl;
+the spotlight reads Mr. Patch's `body_radius` through his module's view
+(`pub(super)`).
 
 ## 7. Idioms
 
@@ -152,7 +159,8 @@ functions (the C's own cut; each is an entry, §6.8).
 
 - Stub results: flags `RETRY`, `MR_PATCH_BEATEN`, `ARRIVED`, `LIGHTS_ON`,
   `DEFLATED`, `ALL_PATCHES_BURST` both ways; the replay, the parade;
-  `nearest_of_id` found / none; chance both ways.
+  `nearest_to_point` found / none; chance both ways;
+  `CUTSCENE_STORAGE_ACTIVE` both ways; the control lock `NONE` / other.
 - Bands: brightness 0.9 and 1.0; the balloon's scale 1.4; ids 8..0 at 4.
 - `TARGET_STAND_POINT`'s reply vector from the partner's stub.
 
@@ -176,6 +184,10 @@ functions (the C's own cut; each is an entry, §6.8).
   test go into 4b's blocks as (P) (wave-4 change, part A's work item);
   4b's names win at port time; until then `HOLD_FLAG` and the
   stand-in's call by its address.
+  *Plan check 5b-8:* both have main's names: 0x641 is
+  `GameFlag::CUTSCENE_STORAGE_ACTIVE`, `func_8008FF18` is
+  `main_player_control_lock() -> ControlLock` (the test: not
+  `ControlLock::NONE`); `HOLD_FLAG` goes (C5).
 
 ## 12. Checks
 

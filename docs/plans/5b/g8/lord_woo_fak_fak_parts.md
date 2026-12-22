@@ -1,6 +1,8 @@
-# Plan: `actors::bosses::lord_woo_fak_fak::{lure_light, bubble, door, flare}` (from `ch/anglerboss.c` (the lure light), `ch/anglerboss/bubble.c`, `door.c`, `flare.c`, decomp `dd255b2`)
+# Plan: `actors::bosses::lord_woo_fak_fak::{lure_light, bubble, door, flare}` (from `ch/anglerboss.c` (the lure light), `ch/anglerboss/bubble.c`, `ch/anglerboss/door.c`, `ch/anglerboss/flare.c`, decomp `dd255b2`)
 
 > **Erratum (2026-12-20, oracle shape):** where this plan bounds hooks or a family by a bundle of wave-4 traits, the bound is a narrow `<Family>Services` trait instead, and the bundle is the list of what the code reaches. See 5-0 §3.5, "Amendment (2026-12-20)".
+
+> **Plan check 5b-8 (2026-12-22):** the callees, messages, flag accessors, bounds and module paths are aligned with main (`main` at `beda6cd`); the record of every change (old → new), the items main lacks (M1–M8) and the questions PC-5b8-1 to PC-5b8-9 (answered provisionally by D-W5-76 to D-W5-79, 2026-12-22) is `claude-workspace/wave5/coord/plancheck/PC_5b-8.md`. The plan's own questions keep their history: where an Answered line names a (P) item that main now has under another name, main's name in the plan's tables wins; `mr_patch.md` §0.6 maps every callee to main's item. Bounds follow rule 19a as `mr_patch.md` §0.1 states it (no group base trait); the shared boss shot is `actors::bosses::mr_patch::boss_shot` (PC-5b8-1, D-W5-76).
 
 Read with `mr_patch.md` §0 and `lord_woo_fak_fak.md`.
 
@@ -25,27 +27,27 @@ No stop, no wrap, no draw unless said.
 |---|---|---|---|---|---|
 | **§A** | | | | | |
 | C1 | `changlerboss_entrypoint_1` | – | – | – | the descriptor (§6.1) |
-| C2 | `func_80802844`; first update | timer, presentation 15..14, +0x54 | timer 0.4; shadow mode 2; a new light's handle into +0x54 (Q-5-4) | – | – |
+| C2 | `func_80802844`; first update | timer, presentation 15..14, +0x54 | timer 0.4; `set_shadow_mode(2)`; a new light's handle into +0x54 (`kind::float_of_word`, T26, Q-5-4) | – | – |
 | C3 | `func_80802888`; update | `visible`, alpha | S 1: not visible; the light's radii (scale × 0.3 × 400, × 1000) and the colour scaled 0.3; S 2: timer; fade (eased 0.4 s from 0.3 to 1); visible; radii and colour by the fade; alpha := fade × 255; done → S 3; S 3: visible, full radii and colour; `_ => {}`; with a light its position | – | **trap point** (fade × 255 to int); each S; light none / some |
-| C4 | `func_80802A90`; message hook | +0x54 | `OWNER_GONE` (global, P1-03): with a light, `fade_out_light` (1.0, flags 3, the actor) and its answer into +0x54; fade out and delete; S 4 | – | reply 1, else 0; [D] the duration's float passed as int bits |
+| C4 | `func_80802A90`; message hook | +0x54 | `OWNER_GONE` (global, P1-03): with a light, `fade_out_light(light, 1.0, 3)` (the services method with `EffectsWorld::fade_out_light`'s signature, flags an `i32`; the port item takes `FadeFlags`; the C's further argument, the actor, is no parameter on main) and its answer into +0x54; fade out and delete; S 4 | – | reply 1, else 0; [D] the duration's float passed as int bits |
 | **§B** | | | | | |
 | C5 | `changlerbossbubble_entrypoint_0` | – | – | – | the descriptor |
-| C6 | `func_8080000C`; first update | marker +0x1E, local word 7 | the marker's bounds (`func_800EC75C`, answer unused); marker +0x1E cleared (neutral accessor by position, P1-17; Q-5b8-2); `wobble_period` 0.75 | – | – |
-| C7 | `func_80800054`; update | timer (age), local | age += dt; marker +0x1E cleared; S 1: `move_actor` (0x400007), `HIT_WALL` → C10; S 2: the slot's controller; C11; the buttons (`func_80015E80`): A or B pressed → `presses` + 1 ≥ 10 → `interrupt_player` (`BREAK_FREE`), return; else (`STRUGGLE`); `trap_time` expired → the partner gets `lord_woo_fak_fak::messages::BUBBLE_TIMED_OUT` (P1-01, P1-03) | – | presses 9 / 10; the timer before / at / after expiry (sent each frame after) |
-| C8 | `func_80800194`; C9 | – | the player in a trappable form (mask 0xA01); not locked → true; locked and party mode 3 → true; else false | – | each case |
-| C9 | `func_80800200`; message hook | collidable, state, local, kind value, scale | `OWNER_GONE` → C10; `TOUCHED`: the toucher's marker kind 0 (a player), C8, `send_interrupt_from` (slot, `TRAP`, the bubble) answers 2 → not collidable, S 2, `trap_time` 3, kind value := slot, scale := the player's size × 0.015; else C10 | – | reply 1 for both, else 0; marker kind 0 / other; answer 2 / other |
+| C6 | `func_8080000C`; first update | marker +0x1E, local word 7 | the marker's bounds (`markers::bounds`, `func_800EC75C`, answer unused); `Marker::centre` cleared (marker +0x1E, §0.2); `wobble_period` 0.75 | – | – |
+| C7 | `func_80800054`; update | timer (age), local | age += dt; `Marker::centre` cleared; S 1: `move_actor` (0x400007), `HIT_WALL` → C10; S 2: the slot's controller; C11; the buttons (`InputState::face_and_c_hold_frames`, `func_80015E80`): A or B pressed → `presses` + 1 ≥ 10 → `send_interrupt` (`InterruptId::BUBBLE_POPPED`), return; else (`InterruptId::BUBBLE_STRUGGLE`); `trap_time` expired → the partner gets `lord_woo_fak_fak::messages::BUBBLE_TIMED_OUT` (P1-01, P1-03) | – | presses 9 / 10; the timer before / at / after expiry (sent each frame after) |
+| C8 | `func_80800194`; C9 | – | the player in a trappable form (`has_transformation_in` with the mask 0xA01: `TransformationId::{BANJO_KAZOOIE, BANJO, SUBMARINE}`'s masks); not `is_locked` → true; locked and `party_mode` 3 → true; else false | – | each case |
+| C9 | `func_80800200`; message hook | collidable, state, local, kind value, scale | `OWNER_GONE` → C10; `TOUCHED`: the toucher's marker kind 0 (a player), C8, `send_interrupt_from` (slot, `InterruptId::BUBBLED`, the bubble) answers `InterruptReply::ACCEPTED` → not collidable, S 2, `trap_time` 3, kind value := slot, scale := the player's size × 0.015; else C10 | – | reply 1 for both, else 0; marker kind 0 / other; answer 2 / other |
 | C10 | `func_80800334`; C7, C9 | – | sound; slot 3..4's emitter; a particle with the scale bands and the height y + 1000; the marker deleted | – | **trap point** (y + 1000 to s16) |
-| C11 | `func_80800450`; C7 | position | the player's centre (4c `func_800F5BF0`) as the position | – | – |
-| C12 | `func_80800480`; draw | `frame_flag` | the point 75 towards the camera; the wobble (sin and cos of the age mod the period over the period × 360; × 0.1, × 0.15 + 1); `draw_bubble`'s answer into `frame_flag` | **Draws** the bubble | period 0.75; age 0, 0.375 |
+| C11 | `func_80800450`; C7 | position | the player's centre (`add_aim_offset`, `func_800F5BF0`) as the position | – | – |
+| C12 | `func_80800480`; draw | `drawn_this_frame` | the point 75 towards the camera; the wobble (sin and cos of the age mod the period over the period × 360; × 0.1, × 0.15 + 1); `draw_bubble`'s answer into `drawn_this_frame` | **Draws** the bubble | period 0.75; age 0, 0.375 |
 | **§C** | | | | | |
 | C13 | `changlerbossdoor_entrypoint_0` | – | – | – | the descriptor |
-| C14 | `func_8080000C_changlerbossdoor`; first update | state, scale, territory bit 0 | flag `RETRY` or the parade → animation 1; scale × 1.75; `positional_sounds`; the up offset (0, 500, 0) rotated by the actor's rotation, its angles (`func_800F1A88`); `make_sliding` (yaw = angle 1, pitch = angle 0, 500, `CLOSES \| SOLID_PROP`, no flag) → move time 3, open delay 0.8, sound preset 5 | – | each branch; built / deleted |
+| C14 | `func_8080000C_changlerbossdoor`; first update | state, scale, territory bit 0 | flag `RETRY` or the parade → animation 1; scale × 1.75; `set_sounds_are_positional(true)`; the up offset (0, 500, 0) rotated by the actor's rotation, its angles (`func_800F1A88`); `make_sliding` (yaw = angle 1, pitch = angle 0, 500, `CLOSES \| SOLID_PROP`, no flag) → move time 3, open delay 0.8, sound preset 5 | – | each branch; built / deleted |
 | **§D** | | | | | |
 | C15 | `changlerbossflare_entrypoint_0` | – | – | – | the descriptor |
-| C16 | `func_8080000C_changlerbossflare`; first update | +0x54, territory bit 0 | sound; collision scale 0.3; a new light into +0x54; `positional_sounds` | – | – |
+| C16 | `func_8080000C_changlerbossflare`; first update | +0x54, territory bit 0 | sound; collision scale 0.3; a new light into +0x54; `set_sounds_are_positional(true)` | – | – |
 | C17 | `func_80800068_changlerbossflare`; update | local word 0 | the loop sound; `ring_angle` += 300 · dt; S 1: the light's radii (scale × 400, × 1000), colour (ROM), position; C20; C21; `move_actor` (0x400007) `HIT_WALL` → C19 | – | S 1 / other; wall both ways |
 | C18 | `func_80800154_changlerbossflare`; message hook | – | `SHOT` → C19 | – | reply 1, else 0 |
-| C19 | `func_80800190_changlerbossflare`; C17, C18 | +0x54 | with a light, `fade_out_light` (1.4, flags 2) into +0x54; 12 particles; sound; not collidable; delete | – | light none / some |
+| C19 | `func_80800190_changlerbossflare`; C17, C18 | +0x54 | with a light, `fade_out_light(light, 1.4, 2)` into +0x54; 12 particles; sound; not collidable; delete | – | light none / some |
 | C20 | `func_8080021C_changlerbossflare`; C17 | – | the velocity's angles + 90 pitch; every other frame (frame counter masked): slot 4's emitter, asset 0x9E2, four particles on a ring (radius × 0.35, `ring_angle` + 0, 90, 180, 270) | – | [D] no result; frame parity both ways |
 | C21 | `func_808003A4_changlerbossflare`; C17 | `kind_latch`, velocity | latched and its player present: within 1200 → latch off; else the velocity turned towards the player, its length kept | – | distance 1199 / 1201 (squared 1440000); present / not |
 
@@ -56,10 +58,10 @@ Exceptions: none of O6 or O7. O5: none.
 | Original | Class | Becomes |
 |---|---|---|
 | lure: +0x54 | game state | the light handle (Q-5-4 word view, `lure_light::light`) |
-| bubble local: word 0, word 1 (int), words 4..6, word 7 | game state | `Motion` with O3 views `trap_time`, `presses` (an `i32` view over the float word, Q-5-4's rule), `wobble_period` |
+| bubble local: word 0, word 1 (int), words 4..6, word 7 | game state | `Motion` with private views `trap_time` (`anchor.x`), `presses` (`anchor.y` as `i32` bits: `f32::to_bits` / `from_bits`, D-W5-67), `wobble_period` (`vertical`); `velocity` |
 | bubble timer +0x58 | game state | the age (T25 `timer`, counting up) |
 | door: the door library's block | game state | 5a-1's |
-| flare local: word 0, words 4..6 | game state | `Motion` with the O3 view `ring_angle` |
+| flare local: word 0, words 4..6 | game state | `Motion` with the private view `ring_angle` (`anchor.x`); `velocity` |
 | flare +0x54 | game state | the light handle (Q-5-4) |
 | the four descriptors, colours, radii, sounds, particle scripts | initialised data | descriptors; `LureLightData`, `BubbleData`, `FlareData` |
 
@@ -69,15 +71,21 @@ Declarations: `workers/p5/g5b8/src/lord_woo_fak_fak/{lure_light, bubble,
 door, flare}.rs` (compiled).
 
 - `lure_light::states` (1..4), `LureLightData`, `light()`.
-- `bubble::states` (1, 2), `bubble::interrupts` (`TRAP` 0x6F,
-  `BREAK_FREE` 0x70, `STRUGGLE` 0x7B: 4c's interrupt ids by use; the
-  names go into 4c's blocks as (P), 4c's names win, P2-28),
+- `bubble::states` (1, 2); the interrupts are main's
+  `InterruptId::BUBBLED` (0x6F), `BUBBLE_POPPED` (0x70),
+  `BUBBLE_STRUGGLE` (0x7B) (plan check 5b-8; P2-28's (P) names and
+  `bubble::interrupts` go),
   `PRESSES_TO_ESCAPE` 10, `BubbleLocal` = `Motion` and its views,
-  `BubbleData` (`trappable`: 4c `TransformationMask`, the code literal
-  0xA01 moved to data only if 4c names it; into 4c's blocks as (P),
-  P2-28).
+  `BubbleData`; `TRAPPABLE: TransformationMask`, a module constant
+  built from `TransformationId::{BANJO_KAZOOIE, BANJO, SUBMARINE}`'s
+  masks (main has no name for the union; P2-28).
 - `flare::FlareLocal` = `Motion`, `ring_angle`, `FlareData`,
   `HOMING_STOP` 1200.
+- Services (rule 19a, `mr_patch.md` §0.1): `LureLightServices`,
+  `WooFakFakBubbleServices`, `WooFakFakDoorServices: DoorWorld`,
+  `WooFakFakFlareServices` (main's core has a `FlareServices` of its
+  own, the lens flare; D-W5-76), each `: ActorWorld + ContentWorld`
+  unless said, with its bundle and blanket impl.
 
 ## 5. Functions (ids F…)
 
@@ -113,10 +121,10 @@ door, flare}.rs` (compiled).
 
 | Kind | update | alt. | draw | remove | handlers | first update | spawn | message | blocks |
 |---|---|---|---|---|---|---|---|---|---|
-| lure 0x45E | F3 | `follow_path` | std | – | none | F2 | std | F4 | none |
-| bubble 0x460 | F7 | `follow_path` | F12 | – | `damageable_handlers` | F6 | std | F9 | none |
-| door 0x46C | `door::update` | `follow_path` | std | – | none | F14 | std | `door::on_message` | the door's |
-| flare 0x45F | F17 | `follow_path` | std | – | `damageable_handlers` | F16 | std | F18 | none |
+| lure 0x45E | F3 | `follow_path` (hook) | std (hook) | `None` | `None` | F2 | std | F4 | none |
+| bubble 0x460 | F7 | `follow_path` (hook) | F12 | `None` | `Some(HandlersRef::DAMAGEABLE)` | F6 | std | F9 | none |
+| door 0x46C | `door::update` | `follow_path` (hook) | std (hook) | `None` | `None` | F14 | std | `door::on_message` | the door's |
+| flare 0x45F | F17 | `follow_path` (hook) | std (hook) | `None` | `Some(HandlersRef::DAMAGEABLE)` | F16 | std | F18 | none |
 
 ### 6.2 Files
 
@@ -131,7 +139,7 @@ One file per mapping module; the lure light's four functions leave
   argument (K&R); the flare's call passes the float. The port passes
   `f32` both times; the porter confirms from the assembly.
 - C7: the presses are an `i32` in a float word; the view reads the
-  word's bits (Q-5-4), never a conversion.
+  word's bits (`f32::to_bits`, D-W5-67), never a conversion.
 - C9: the toucher's marker kind and slot come from the argument's
   marker (stage F's marker fields).
 
@@ -165,6 +173,10 @@ One file per mapping module; the lure light's four functions leave
   **Answered (2026-12-12, P2-28):** (a): the names go into 4c's blocks
   as (P) (wave-4 change, part A's work item); 4c's names win at port
   time; until then `bubble::interrupts` and the mask's constant.
+  *Plan check 5b-8:* main names the three interrupts
+  (`InterruptId::BUBBLED`, `BUBBLE_POPPED`, `BUBBLE_STRUGGLE`, named by
+  the drone's bubbled mode); the mask has no name, so `bubble::TRAPPABLE`
+  is built from the three transformations' masks (§4).
 
 ## 12. Checks
 
