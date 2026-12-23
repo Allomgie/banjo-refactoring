@@ -66,7 +66,7 @@ P1-24, was `spawned_state`).
 | C29 | `func_80801174_chstonepillar` (`reset`) | flags | counter := 0 (twice); clear `TIMER_STARTED`, `HOP_PENDING`; `start_animation(IDLE)` | none | – | none | – | – | the second store |
 | C30 | `func_808011CC_chstonepillar` (`shake_into`) | state; block; timer | new ≠ state → `start_animation(new)`, shake := shake, timer 0.3, `request_constant(0, 3.0, rumble)` | none | – | none | – | – | – |
 | C31 | `func_80801238_chstonepillar` (`shake_step`) | block; position | `step_timer` expired, marker not the jiggy pillar's, Jiggy not out, index ≠ 4, C28 → `start_track(0xE)`. Shake > 0 → shake −= dt; position := home + (`next_float_in(−7.5, 7.5)` in x, then in z); true. Else position := home; false | none | – | none | – | RNG stub | – |
-| C32 | `func_80801374_chstonepillar` (`grind_sound`) | loop sound | match := state = argument; match or a loop sound → `update_loop_sound(no position, match, grind)` | none | the position passed as null [D] | none | – | – | – |
+| C32 | `func_80801374_chstonepillar` (`grind_sound`) | loop sound | match := state = argument; match or a loop sound → `update_loop_sound(None, match, grind)` (it takes `Option<&Vec3>`, D-W5-104: the first of this unit and 5d-3's `volcano` widens it in `kit/audio.rs` and changes main's callers in the same commit) | none | the position passed as null [D] | none | – | – | – |
 
 O6: C11 (the out point returned). O9: C25.
 
