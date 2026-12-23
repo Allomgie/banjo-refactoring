@@ -127,6 +127,11 @@ Q-5b3-4).
   `Motion` views: `anchor` the arc's start, `speed` the time flown,
   `velocity`, `vertical` the arc's height; its timer is the flight time.
   `LobArc { speed, near, far, low, high }` per shooter.
+  **As ported (2026-12-23, D-W5-102):** `step(&mut Motion, position:
+  &Vec3, flight_time, gravity, dt) -> Vec3`: after the flight time the
+  original moves the actor's own position, not the anchor. The services
+  trait is `lob::LobServices` (`main_player`,
+  `predicted_anchor_position`), in place of `AimWorld`.
 
 ### 0.2 Flag views and fields this group names or needs (R-bit, L1)
 

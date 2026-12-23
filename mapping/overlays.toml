@@ -11809,10 +11809,10 @@ summary = "Fire-spitting gargoyle enemy on Hailfire Peaks Lava Side: it turns it
 confidence = "medium"
 evidence = "Spawns 0x402 via func_80108528 aimed at func_800F5A00 player pos; head bone rotation func_800E0AFC; map collision func_800BF340 (core2/1E97EF0); fading light via _chlightfader_entrypoint_1; _chskeletonexplode_entrypoint_4/6; range checks func_8010C710/func_8010CD88 (core2/1EE5DF0)."
 merge_with = ["overlays/ch/light/fader.c"]
-rust_notes = "Two ActorInfo kinds (gargoyle, fireball) -> two types in one module. Range test uses squared distances 90000..9000000 (300..3000 units)."
+rust_notes = "Ported in `bt_game_content::actors::enemies::gargoyle` and `gargoyle::fireball` (11 of 11 functions: the gargoyle (0x401), which waits, spits at a player 300 to 3000 units away in front of it, turns its head's bone and blows up; its fireball (0x402) with a light, a trail and a burst; the two descriptors). The lobbed shot is shared: `gargoyle::lob` (`LobServices`, `LobArc`, `launch`, `step`). Compared against the original in the runner (spec `verification/specs/bt_game_content/actors/enemies/gargoyle.toml`, adapter `content_actors_enemies_gargoyle`)."
 asm_only = []
 open_questions = "World: the 'lava' folder mixes Isle o' Hags objects around the HFP entrance (entry door, entrance bridge) with HFP Lava Side objects; this TU checks no map id, so the world is inferred from flag neighbourhood and folder name."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -14848,11 +14848,11 @@ summary = "A stone dart-gun head trap: a rotating stone head on a base prop that
 confidence = "medium"
 evidence = "Init uses _gccubesearch_entrypoint_13/1(0x122) and _gspropctrl_entrypoint_12/13 to read the base prop's parameters (rotation speed, fire rate). func_801084B0(0x123) spawns the dart aimed at the player (func_8010D254 player position, pitch clamped to +-10). Message 0x40 -> func_80800908 (particles func_800BABB8/func_800BBCB8, sound 0x413, func_800FFAB0). subaddieDll_entrypoint_4 (collision on/off). Stone theme and 'stone' prefix shared with other MT actors (stonepillar, stoneball*); no map id is checked in the TU."
 merge_with = []
-rust_notes = "Turret state machine (states 3..10) as an enum; firing driven by an animation event (message 0x3D). The base prop parameters should be read once at spawn into the actor's config."
+rust_notes = "Ported in `bt_game_content::actors::enemies::stone_dart_gun` and `stone_dart_gun::dart` (13 of 13 functions: the gun head (0x113) on its base prop (0x122: its distance is the reach, its parameter the aims per shot and the darts' speed) with its eight states; the dart (0x123); the two descriptors). Compared against the original in the runner (spec `verification/specs/bt_game_content/actors/enemies/stone_dart_gun.toml`, adapter `content_actors_enemies_stone_dart_gun`)."
 asm_only = []
 open_questions = "The world is inferred from the name only (no map id in the TU); the trap may also be used outside Mayahem Temple. What sets the player-control flag 0x20000000 that lets a stick aim the head is unknown."
 asm_review_note = "func_80800364 is the head's 8-state update (dormant, rise, track/aim, fire with the dart as a deferred 0x3D spawn, retract, knocked-down tilt). Module confirmed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

@@ -140,6 +140,7 @@ use crate::actors::framework::floor::{invalidate_floor, store_floor_hit};
 use crate::actors::framework::kind::{KindFlag, kind_has};
 use crate::actors::framework::kit::find::markers_in_cube;
 use crate::actors::framework::kit::route::{follow_territory, follow_territory_sliding};
+use crate::actors::framework::local::KindState;
 use crate::actors::framework::markers::{
     MarkerId, clear_prop_flag, prop_flag, radius, replace_prop_flag,
 };
@@ -195,6 +196,10 @@ impl Motion {
     /// The block's size.
     pub const SIZE: usize = 0x20;
 }
+
+/// `Motion` is the local block's state of every kind the steps move (5-0's
+/// R-motion, D-W5-60): the kind reaches it with `local_mut::<W, Motion>`.
+impl KindState for Motion {}
 
 /// T4 \[fixed\]. The move word: six 4-bit selectors, row `r` in bits
 /// `4r + 3 .. 4r`; the bits above 23 are not read. Callers name their words

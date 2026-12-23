@@ -21,6 +21,7 @@ mod bt_audio;
 mod bt_input;
 mod bt_render;
 mod collectibles;
+mod content_actors_enemies;
 mod content_collectibles;
 mod content_interactables;
 mod markers;
@@ -56,6 +57,9 @@ pub fn bundles_hold() {
         })*};
     }
     holds!(
+        ::bt_game_content::actors::enemies::EnemiesWorld,
+        ::bt_game_content::actors::enemies::gargoyle::GargoyleWorld,
+        ::bt_game_content::actors::enemies::stone_dart_gun::StoneDartGunWorld,
         ::bt_game_content::collectibles::CollectiblesKindsWorld,
         ::bt_game_content::collectibles::empty_honeycomb::EmptyHoneycombServices,
         ::bt_game_content::interactables::InteractablesWorld,

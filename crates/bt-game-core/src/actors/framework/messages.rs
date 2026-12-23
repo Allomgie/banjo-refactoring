@@ -284,6 +284,10 @@ impl Message {
     /// argument is the node (message 0x0E; the pod's sender, `ch/door.c` answers it for the shots
     /// it waits for).
     pub const POD_NODE_REACHED: Message = Message(0x0E);
+    /// Bottles' revenge asks the actor it possesses where it is attached (message 0x97;
+    /// `ch/evilspirit.c`, wave 6, 6-3, its only sender): the vector register holds the offset from
+    /// the actor's position.
+    pub const ATTACH_POINT: Message = Message(0x97);
 }
 
 /// What the pointer register holds: what the replying kind chooses.

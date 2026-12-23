@@ -38720,3 +38720,75 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The two models of a two-leaf station door (Terrydactyland, Isle o' Hags, Witchyworld); the second leaf's first."
+
+# 5b-3 gargoyle (bt_game_content::actors::enemies::{gargoyle, stone_dart_gun})
+
+[[type]]
+name = "GargoyleData"
+module = "bt_game::actors::enemies::gargoyle"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the gargoyle and its fireball (overlays/ch/lava/gargoyle.c): the roar D_80800D2C_chlavagargoyle, the debris script D_80800D3C_chlavagargoyle and FireballData."
+
+[[type]]
+name = "GargoyleLocal"
+module = "bt_game::actors::enemies::gargoyle"
+kind = "struct"
+size = 32
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block (actorData words) of the gargoyle: the point the debris script is given (words 0 to 2), which the gargoyle never writes."
+
+[[type]]
+name = "LobArc"
+module = "bt_game::actors::enemies::gargoyle::lob"
+kind = "struct"
+size = 20
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "How a shooter lobs its projectile: the speed along the base line and the distances between which the arc's height goes from the lowest to the highest."
+
+[[type]]
+name = "FireballData"
+module = "bt_game::actors::enemies::gargoyle::fireball"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the gargoyle's fireball: the loop sound D_80800DC4, the trail D_80800DD0 and D_80800E08, the light's colour D_80800E44, the burst D_80800E50, the embers D_80800E98 and the puff D_80800ED8 (all _chlavagargoyle)."
+
+[[type]]
+name = "StoneDartGunData"
+module = "bt_game::actors::enemies::stone_dart_gun"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the stone dart gun (overlays/ch/stonedartgunhead.c): the dart's sound D_80800E78, the shot's sounds D_80800E80, D_80800E8C and D_80800E9C, the turning loop D_80800EAC, the crumbling's scripts D_80800EBC and D_80800EE0 (all _chstonedartgunhead) and DartData."
+
+[[type]]
+name = "DartGunLocal"
+module = "bt_game::actors::enemies::stone_dart_gun"
+kind = "struct"
+size = 32
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block (actorData words) of the stone dart gun head: the reach, the aims per shot and so far, the darts' speed, the spin's direction and speed, the turning sound's time; word 3 is unused."
+
+[[type]]
+name = "DartData"
+module = "bt_game::actors::enemies::stone_dart_gun::dart"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the stone dart: the splinters D_80800F58_chstonedartgunhead and the burst's sound D_80800FA0_chstonedartgunhead."
