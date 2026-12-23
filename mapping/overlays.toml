@@ -7325,11 +7325,11 @@ summary = "The Hailfire Peaks dragon-brother bosses Chilli Billi (fire, map 0x12
 confidence = "medium"
 evidence = "Map checks 0x12B (MAP_12B_HP_CHILLI_BILLI) / 0x12C (MAP_12C_HP_CHILLY_WILLY) select the brother (unk7A_8); defeat flags 0x1D5/0x1D6, phase flags 0x1D2-0x1D4; func_800D1000(0x3D,..) spawns jiggy 0x3D after both are beaten. Boss actor id 0x377 found by the sub-actors via _subaddiefind_entrypoint_2(0x377,..); egg projectile 0x37A spawned with func_801084B0. Camera via _ncpod_entrypoint_8/12/16/17/20/21/25 and 1EE92B0, expressions su/expression, music func_800FDC28, intro text, fx/egg trails, ch/exploder debris, su/baddie/customhits hit test, func_800F7B9C(player,0x51) damage. Five ActorInfo getters (entrypoints 0-4)."
 merge_with = []
-rust_notes = "One boss module with sub-modules per part, as the taxonomy suggests (bosses::<boss>::<part>). Brother selection -> enum Brother { Fire, Ice } with per-brother models, sounds and particle tables. Parts reach the boss through a stored handle (unk3C) and read its block (hit counters at +8, phase byte +0x58, active egg count +0x60); in Rust give the parts a typed handle to a shared BossArena state instead of raw offsets. The boss state machine (states 1..13) should become an enum."
+rust_notes = "One boss module with sub-modules per part. Ported (wave 5, 5b-6): the dragon itself, 31 of 60 functions (`bt_game_content::actors::bosses::dragon_brothers`); the pods, the fireball, the egg shot and the platform are the unit dragon_parts (29 functions). The two brothers are one kind; what differs (flags, texts, names, music, the weakness) is a const table `Brother` (`ICE`, `FIRE`), chosen by the presentation bit that the first update sets from the map. The parts reach the dragon by its actor id and read its data block `Dragon` (pod commands, eggs at the pods, the platform's command, eggs in flight)."
 asm_only = []
-open_questions = "The part names (arena_pod, platform) are descriptive guesses; the platform may be the dragon's lava/ice column. The pod 'loaded' bit (actor+0x7C) that gates the launch is not named."
+open_questions = "The part names (arena_pod, platform) are descriptive guesses; the platform may be the dragon's lava/ice column. The pod 'loaded' bit (actor+0x7C) that gates the launch is not named. The dragon's words +0x48 (cleared with the pod camera) and local +4 (cleared when the sweep starts) are written and never read in the TU."
 asm_review_note = "func_808038AC is the pod update, as assumed. It moves the pod between home, -310 and -450 according to the boss block byte per pod, and launches the large egg through a deferred message 0x3D to itself (handled by func_80803DC4). This settles who feeds which eggs: the player's eggs go into the pods, and the pods fire at the dragon."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 

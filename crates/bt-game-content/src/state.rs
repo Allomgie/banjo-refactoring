@@ -12,6 +12,7 @@
 //! parameter tables, dialog tables) is ROM content: a struct of typed tables
 //! per module, loaded by `bt_game`'s loader at start-up.
 
+use crate::actors::bosses::dragon_brothers::DragonBrothersContent;
 use crate::interactables::area51_gate::Area51GateData;
 use crate::interactables::beehive::BeehiveData;
 use crate::interactables::beehive::walking::WalkingBeehiveData;
@@ -238,6 +239,9 @@ pub struct Enemies {
 /// The state of `actors::bosses`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Bosses {
+    /// The ROM content of the dragon brothers (`chdragonbrothers`: `D_808053B0_chdragonbrothers` to
+    /// `D_80805694_chdragonbrothers`).
+    pub dragon_brothers: DragonBrothersContent,
     /// Mingy Jongo's ROM content.
     pub mingy_jongo: crate::actors::bosses::mingy_jongo::MingyData,
 }

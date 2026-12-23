@@ -1,0 +1,1002 @@
+# Harness specification for bt_game_content::actors::bosses::dragon_brothers (docs/VERIFICATION.md §4; wave 5, unit 5b-6, plan
+# 5b/g6/dragon_brothers.md): the dragon of overlays/ch/dragonbrothers.c (overlay chdragonbrothers), 31 of the TU's 60 functions; its
+# pods, fireballs, egg shots and platform are the family's other units.
+#
+# The actors lie in the game's array (D_80136EE0): the test builds a vector of the dragon, an egg shot and a fireball, each with a
+# marker. The dragon's data blocks are objects of the handle table (D_8007BF10): handle 2 is its own block (0x68 bytes, layout
+# DragonBlock), handle 3 the expression's, which only the stubs of the expression functions get. The functions of the TU run for real,
+# and so do the maths, the lookup of a block and of a marker's actor, the collidable bit, the deletion mark, the frame's time, the
+# reply register and the test of the player against a cylinder. Of the fireball's spawn the conversion of the point runs for real and
+# the spawn itself (func_80108C90) is a stub that hands out an actor of the vector. Every other callee is a stub whose calls (callee,
+# arguments, order) are compared. The stubs have no effect on the actor: the animation's stub does not set the state.
+#
+# func_800F5EF8 (a player's camera) is a query that the original repeats in the argument of every camera call; the adapter logs it
+# there. func_808006C8 also asks for the player's position and never uses it (O5); the adapter logs that call for the port.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::actors::bosses::dragon_brothers"
+tu = "overlays/ch/dragonbrothers.c"
+overlays = ["chdragonbrothers"]
+verification = "snapshot"
+callees = "tu"
+cases = 3000
+
+# ---- layouts ----
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "prop", range = [0.0, 0.0] },
+]
+
+# The actor array's cell and its vector, which the test builds (header, three actors of 0x9C bytes).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+[[layout]]
+name = "ActorVector"
+size = 0x1E4
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker_0" },
+  { offset = 0x4c, type = "ptr", name = "partner_0" },
+  { offset = 0x50, type = "ptr", name = "link_0" },
+  { offset = 0xac, type = "ptr", name = "marker_1" },
+  { offset = 0xe8, type = "ptr", name = "partner_1" },
+  { offset = 0xec, type = "ptr", name = "link_1" },
+  { offset = 0x148, type = "ptr", name = "marker_2" },
+  { offset = 0x184, type = "ptr", name = "partner_2" },
+  { offset = 0x188, type = "ptr", name = "link_2" },
+]
+
+[[layout]]
+name = "DragonBlock"
+size = 0x68
+fields = [
+  { offset = 0x0, type = "u8", name = "pod_command_0", range = [0.0, 2.0] },
+  { offset = 0x1, type = "u8", name = "pod_command_1", range = [0.0, 2.0] },
+  { offset = 0x2, type = "u8", name = "pod_command_2", range = [0.0, 2.0] },
+  { offset = 0x3, type = "u8", name = "pod_command_3", range = [0.0, 2.0] },
+  { offset = 0x4, type = "u8", name = "pod_hits_0", range = [0.0, 3.0], special = [255] },
+  { offset = 0x5, type = "u8", name = "pod_hits_1", range = [0.0, 3.0], special = [255] },
+  { offset = 0x6, type = "u8", name = "pod_hits_2", range = [0.0, 3.0], special = [255] },
+  { offset = 0x7, type = "u8", name = "pod_hits_3", range = [0.0, 3.0], special = [255] },
+  { offset = 0xC, type = "i32", name = "health", range = [-1.0, 12.0], special = [0, 1, 2] },
+  { offset = 0x10, type = "i32", name = "talk_step", range = [0.0, 18.0], special = [0, 4] },
+  { offset = 0x14, type = "i32", name = "hits_this_round", range = [0.0, 4.0] },
+  { offset = 0x18, type = "f32", name = "player_yaw", range = [-10.0, 370.0], special = [0.0, 90.0, 180.0] },
+  { offset = 0x1C, type = "f32", name = "aim_yaw", range = [-10.0, 370.0] },
+  { offset = 0x20, type = "i32", name = "target_player", range = [0.0, 7.0] },
+  { offset = 0x24, type = "f32[3]", name = "camera", range = [-10.0, 5500.0] },
+  { offset = 0x30, type = "f32[3]", name = "camera_target", range = [-10.0, 5500.0] },
+  { offset = 0x3C, type = "f32", name = "previous_target_yaw", range = [-10.0, 370.0] },
+  { offset = 0x40, type = "f32", name = "camera_yaw", range = [-10.0, 370.0] },
+  { offset = 0x44, type = "f32", name = "camera_yaw_velocity", range = [-20.0, 20.0] },
+  { offset = 0x48, type = "f32", name = "unused_48", range = [-20.0, 20.0] },
+  { offset = 0x54, type = "u8", name = "is_sweeping", range = [0.0, 1.0] },
+  { offset = 0x55, type = "u8", name = "camera_preset", range = [0.0, 2.0] },
+  { offset = 0x58, type = "u8", name = "platform_command", range = [0.0, 3.0] },
+  { offset = 0x59, type = "u8", name = "shows_health", range = [0.0, 1.0] },
+  { offset = 0x5A, type = "u8", name = "is_speaking", range = [0.0, 1.0] },
+  { offset = 0x5B, type = "u8", name = "sweep_count", range = [0.0, 6.0], special = [255] },
+  { offset = 0x5C, type = "u8", name = "last_egg_type", range = [0.0, 10.0], special = [2, 3] },
+  { offset = 0x5D, type = "u8", name = "was_struck", range = [0.0, 1.0] },
+  { offset = 0x5E, type = "i8", name = "volleys", range = [0.0, 5.0], special = [3, 127] },
+  { offset = 0x5F, type = "u8", name = "camera_mode", range = [0.0, 2.0] },
+  { offset = 0x60, type = "i8", name = "eggs_in_flight", range = [-2.0, 3.0], special = [0] },
+  { offset = 0x61, type = "u8", name = "player_in_arena", range = [0.0, 1.0] },
+  { offset = 0x62, type = "u8", name = "camera_follows", range = [0.0, 1.0] },
+  { offset = 0x63, type = "u8", name = "player_died", range = [0.0, 1.0] },
+  { offset = 0x64, type = "u8", name = "player_locked", range = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "DragonBlock" },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+# D_80136F50: what the actors know of the players (func_8010CB0C reads the position and whether there is one).
+[[layout]]
+name = "PlayerSense"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-3000.0, 3000.0] },
+  { offset = 0xC, type = "i16", name = "present", special = [0, 1] },
+]
+
+# D_80135A70: the registers of the reply to a message (func_80101080 reads the pointer).
+[[layout]]
+name = "Replies"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "vector", range = [-100.0, 100.0] },
+  { offset = 0xC, type = "f32", name = "value", range = [-100.0, 100.0] },
+  { offset = 0x10, type = "ptr", name = "pointer" },
+]
+
+[[layout]]
+name = "Cursor"
+size = 4
+fields = [
+  { offset = 0, type = "u32", name = "list" },
+]
+
+# ---- state (the adapter reads the words by index) ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 4
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.1]
+special = [0.0, 0.016666668, 0.033333335, 0.05]
+
+[[state]]
+name = "player_sense"
+global = "D_80136F50"
+layout = "PlayerSense"
+
+[[state]]
+name = "replies"
+global = "D_80135A70"
+layout = "Replies"
+
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [0.0, 100.0]
+
+# ---- ROM: the points, framings and times of the dragon's data, in the order of the adapter ----
+
+[[rom]]
+name = "jiggy_at_rest_0"
+global = "D_80805570_chdragonbrothers+0"
+type = "f32"
+
+[[rom]]
+name = "jiggy_at_rest_1"
+global = "D_80805570_chdragonbrothers+4"
+type = "f32"
+
+[[rom]]
+name = "jiggy_at_rest_2"
+global = "D_80805570_chdragonbrothers+8"
+type = "f32"
+
+[[rom]]
+name = "arena_middle_0"
+global = "D_8080557C_chdragonbrothers+0"
+type = "f32"
+
+[[rom]]
+name = "arena_middle_1"
+global = "D_8080557C_chdragonbrothers+4"
+type = "f32"
+
+[[rom]]
+name = "arena_middle_2"
+global = "D_8080557C_chdragonbrothers+8"
+type = "f32"
+
+[[rom]]
+name = "fireball_offset_0"
+global = "D_80805608_chdragonbrothers+0"
+type = "f32"
+
+[[rom]]
+name = "fireball_offset_1"
+global = "D_80805608_chdragonbrothers+4"
+type = "f32"
+
+[[rom]]
+name = "fireball_offset_2"
+global = "D_80805608_chdragonbrothers+8"
+type = "f32"
+
+[[rom]]
+name = "jiggy_point_0"
+global = "D_80805614_chdragonbrothers+0"
+type = "f32"
+
+[[rom]]
+name = "jiggy_point_1"
+global = "D_80805614_chdragonbrothers+4"
+type = "f32"
+
+[[rom]]
+name = "jiggy_point_2"
+global = "D_80805614_chdragonbrothers+8"
+type = "f32"
+
+[[rom]]
+name = "threat_framing_0"
+global = "D_80805620_chdragonbrothers+0"
+type = "f32"
+
+[[rom]]
+name = "threat_framing_1"
+global = "D_80805620_chdragonbrothers+4"
+type = "f32"
+
+[[rom]]
+name = "threat_framing_2"
+global = "D_80805620_chdragonbrothers+8"
+type = "f32"
+
+[[rom]]
+name = "threat_framing_3"
+global = "D_80805620_chdragonbrothers+12"
+type = "f32"
+
+[[rom]]
+name = "fall_framing_0"
+global = "D_80805630_chdragonbrothers+0"
+type = "f32"
+
+[[rom]]
+name = "fall_framing_1"
+global = "D_80805630_chdragonbrothers+4"
+type = "f32"
+
+[[rom]]
+name = "fall_framing_2"
+global = "D_80805630_chdragonbrothers+8"
+type = "f32"
+
+[[rom]]
+name = "fall_framing_3"
+global = "D_80805630_chdragonbrothers+12"
+type = "f32"
+
+[[rom]]
+name = "framing_0"
+global = "D_80805640_chdragonbrothers+0"
+type = "f32"
+
+[[rom]]
+name = "framing_1"
+global = "D_80805640_chdragonbrothers+4"
+type = "f32"
+
+[[rom]]
+name = "framing_2"
+global = "D_80805640_chdragonbrothers+8"
+type = "f32"
+
+[[rom]]
+name = "framing_3"
+global = "D_80805640_chdragonbrothers+12"
+type = "f32"
+
+[[rom]]
+name = "entrance_0"
+global = "D_80805650_chdragonbrothers+0"
+type = "f32"
+
+[[rom]]
+name = "entrance_1"
+global = "D_80805650_chdragonbrothers+4"
+type = "f32"
+
+[[rom]]
+name = "entrance_2"
+global = "D_80805650_chdragonbrothers+8"
+type = "f32"
+
+[[rom]]
+name = "entrance_again_0"
+global = "D_8080565C_chdragonbrothers+0"
+type = "f32"
+
+[[rom]]
+name = "entrance_again_1"
+global = "D_8080565C_chdragonbrothers+4"
+type = "f32"
+
+[[rom]]
+name = "entrance_again_2"
+global = "D_8080565C_chdragonbrothers+8"
+type = "f32"
+
+[[rom]]
+name = "roar_times_0"
+global = "D_80805668_chdragonbrothers+0"
+type = "f32"
+
+[[rom]]
+name = "roar_times_1"
+global = "D_80805668_chdragonbrothers+4"
+type = "f32"
+
+[[rom]]
+name = "roar_times_2"
+global = "D_80805668_chdragonbrothers+8"
+type = "f32"
+
+[[rom]]
+name = "wing_times_0"
+global = "D_80805694_chdragonbrothers+0"
+type = "f32"
+
+[[rom]]
+name = "wing_times_1"
+global = "D_80805694_chdragonbrothers+4"
+type = "f32"
+
+[[rom]]
+name = "wing_times_2"
+global = "D_80805694_chdragonbrothers+8"
+type = "f32"
+
+[[rom]]
+name = "wing_times_3"
+global = "D_80805694_chdragonbrothers+12"
+type = "f32"
+
+# ---- functions ----
+
+[[function]]
+original = "chdragonbrothers_entrypoint_0"
+rust = "dragon_info"
+returns = "ptr"
+notes = "The address of the descriptor: the adapter returns the address the registration names when the descriptor holds what the original's does."
+
+[[function]]
+original = "func_80800000_chdragonbrothers"
+rust = "command_pods"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "command", type = "i32", range = [0.0, 2.0] },
+]
+
+[[function]]
+original = "func_80800070_chdragonbrothers"
+rust = "first_update"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "_chintrotext_entrypoint_1", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "_chintrotext_entrypoint_2", args = ["i32"] },
+  { callee = "_gcdialogcamera_entrypoint_6", args = ["ptr"] },
+  { callee = "_gcdialogcamera_entrypoint_8", args = [] },
+  { callee = "_gcfrontend_entrypoint_9", args = ["i32"] },
+  { callee = "_glcutDll_entrypoint_20", args = [], returns = "i32", value = "random_bool" },
+  { callee = "_ncpod_entrypoint_12", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_16", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_17", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_20", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_21", args = ["u32", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_25", args = ["u32", "i32"] },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "_suexpression_entrypoint_7", args = ["ptr", "i32", "i32"] },
+  { callee = "func_80090708", args = ["i32"] },
+  { callee = "func_80090734", args = ["i32", "f32[3]"] },
+  { callee = "func_800C05B8", args = ["i32", "u32", "f32[3]", "ptr", "ptr", "ptr", "i32"] },
+  { callee = "func_800D1000", args = ["i32", "i32", "f32[3]", "i32", "ptr"] },
+  { callee = "func_800D395C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800FDC28", args = ["i32"] },
+  { callee = "func_80101EE4", args = ["ptr", "f32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_801032B0", args = ["ptr", "i32", "i32"] },
+  { callee = "func_80110024", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_808003D8_chdragonbrothers"
+rust = "on_remove"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "_suexpression_entrypoint_8", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_808003F8_chdragonbrothers"
+rust = "pods_open"
+returns = "i32"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80800438_chdragonbrothers"
+rust = "leave_pod_camera"
+returns = "i32"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "_ncpod_entrypoint_17", args = ["u32", "i32"] },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_808004A4_chdragonbrothers"
+rust = "return_camera"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "func_800A51C0", args = [] },
+  { callee = "func_800A5240", args = ["f32[3]"] },
+  { callee = "func_800A526C", args = ["f32[3]"] },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }] },
+  { callee = "func_800F5A2C", args = ["i32", "i32", { out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "close", type = "i32", range = [0.0, 1.0] },
+]
+
+[[function]]
+original = "func_808005A4_chdragonbrothers"
+rust = "camera_preset"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "out", type = "f32[3]", range = [-10.0, 10.0] },
+  { name = "preset", type = "i32", range = [0.0, 2.0] },
+]
+notes = "The port returns the preset; the adapter stores it in the original's out-parameter."
+
+[[function]]
+original = "func_8080063C_chdragonbrothers"
+rust = "camera_lead"
+returns = "f32"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "func_8008FFBC", args = [{ out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_808006C8_chdragonbrothers"
+rust = "update_pod_camera"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "_ncpod_entrypoint_8", args = ["u32", "f32[3]", "f32[3]"] },
+  { callee = "func_80016B30", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80016B54", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FFBC", args = [{ out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }] },
+  { callee = "func_800C3FC0", args = ["i32", "f32", "i32"] },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }] },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_80110024", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_808008C8_chdragonbrothers"
+rust = "start_pod_camera"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "_ncpod_entrypoint_8", args = ["u32", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_16", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "func_80016B30", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80016B54", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FFBC", args = [{ out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }] },
+  { callee = "func_800A5144", args = [] },
+  { callee = "func_800C3FC0", args = ["i32", "f32", "i32"] },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }] },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_80110024", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_8080098C_chdragonbrothers"
+rust = "speaker_shot"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "_gcdialogcamera_entrypoint_6", args = ["ptr"] },
+  { callee = "_gcdialogcamera_entrypoint_8", args = [] },
+  { callee = "_ncpod_entrypoint_12", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_16", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_17", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_21", args = ["u32", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_25", args = ["u32", "i32"] },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_80110024", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "shot", type = "i32", range = [0.0, 9.0] },
+  { name = "variant", type = "i32", range = [0.0, 9.0] },
+]
+
+[[function]]
+original = "func_80800A80_chdragonbrothers"
+rust = "pod_shot"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "_ncpod_entrypoint_16", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_17", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_20", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "shot", type = "i32", range = [0.0, 40.0] },
+  { name = "flags", type = "i32", range = [0.0, 4095.0] },
+  { name = "subject", type = "ptr" },
+]
+
+[[function]]
+original = "func_80800B34_chdragonbrothers"
+rust = "end_shot"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "_ncpod_entrypoint_8", args = ["u32", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_16", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_17", args = ["u32", "i32"] },
+  { callee = "func_80016B30", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80016B54", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FFBC", args = [{ out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }] },
+  { callee = "func_800A5144", args = [] },
+  { callee = "func_800C3FC0", args = ["i32", "f32", "i32"] },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }] },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_80110024", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "follow", type = "i32", range = [0.0, 1.0] },
+]
+
+[[function]]
+original = "func_80800B9C_chdragonbrothers"
+rust = "set_player_locked"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "func_80090708", args = ["i32"] },
+  { callee = "func_80090734", args = ["i32", "f32[3]"] },
+]
+inputs = [
+  { name = "dragon", type = "ptr" },
+  { name = "locked", type = "i32", range = [0.0, 1.0] },
+  { name = "position", type = "ptr" },
+]
+notes = "The original takes the data block and the actor's position; the port takes the actor."
+
+[[function]]
+original = "func_80800C08_chdragonbrothers"
+rust = "breath_effects"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "_subaddieaudioloop_entrypoint_4", args = ["ptr", "f32[3]", "i32", "ptr"] },
+  { callee = "_subaddieskeleton_entrypoint_2", args = ["ptr", "i32", { out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }], returns = "i32", value = 1 },
+  { callee = "func_8001210C", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_800BBCB8", args = ["f32[3]", "ptr", "f32", "i32", "ptr"] },
+  { callee = "func_80101F24", args = ["ptr"], returns = "f32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80800D20_chdragonbrothers"
+rust = "say"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "func_800C05B8", args = ["i32", "u32", "f32[3]", "ptr", "ptr", "ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "text", type = "i16", range = [1.0, 32767.0] },
+  { name = "options", type = "u32", range = [0.0, 255.0] },
+]
+
+[[function]]
+original = "func_80800D98_chdragonbrothers"
+rust = "start_talk_step"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "_gcdialogcamera_entrypoint_6", args = ["ptr"] },
+  { callee = "_gcdialogcamera_entrypoint_8", args = [] },
+  { callee = "_gcfrontend_entrypoint_9", args = ["i32"] },
+  { callee = "_ncpod_entrypoint_12", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_16", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_17", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_20", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_21", args = ["u32", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_25", args = ["u32", "i32"] },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_80090708", args = ["i32"] },
+  { callee = "func_80090734", args = ["i32", "f32[3]"] },
+  { callee = "func_800C05B8", args = ["i32", "u32", "f32[3]", "ptr", "ptr", "ptr", "i32"] },
+  { callee = "func_800D395C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800FDC28", args = ["i32"] },
+  { callee = "func_80110024", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "step", type = "i32", range = [0.0, 19.0] },
+]
+
+[[function]]
+original = "func_8080110C_chdragonbrothers"
+rust = "is_clear_yaw"
+returns = "i32"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "yaw", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 2.0, -2.0, 10.0] },
+  { name = "player_yaw", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 2.0, -2.0, 10.0] },
+  { name = "unused", type = "i32", range = [0.0, 1.0] },
+]
+
+[[function]]
+original = "func_808011C0_chdragonbrothers"
+rust = "aim_yaw"
+returns = "f32"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "at_player", type = "i32", range = [0.0, 1.0] },
+]
+
+[[function]]
+original = "func_808012B4_chdragonbrothers"
+rust = "set_state"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "_chintrotext_entrypoint_1", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "_gcdialogcamera_entrypoint_6", args = ["ptr"] },
+  { callee = "_gcdialogcamera_entrypoint_8", args = [] },
+  { callee = "_gcfrontend_entrypoint_9", args = ["i32"] },
+  { callee = "_ncpod_entrypoint_12", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_16", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_17", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_20", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_21", args = ["u32", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_25", args = ["u32", "i32"] },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_80090708", args = ["i32"] },
+  { callee = "func_80090734", args = ["i32", "f32[3]"] },
+  { callee = "func_800C05B8", args = ["i32", "u32", "f32[3]", "ptr", "ptr", "ptr", "i32"] },
+  { callee = "func_800D395C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800FDC28", args = ["i32"] },
+  { callee = "func_80101EE4", args = ["ptr", "f32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80110024", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "state", type = "i32", range = [1.0, 23.0] },
+]
+notes = "The stub of the animation does not change the state, so the state that is left is the one that is begun, on both sides alike."
+
+[[function]]
+original = "func_8080183C_chdragonbrothers"
+rust = "start_volley"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "_chintrotext_entrypoint_1", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "_gcdialogcamera_entrypoint_6", args = ["ptr"] },
+  { callee = "_gcdialogcamera_entrypoint_8", args = [] },
+  { callee = "_gcfrontend_entrypoint_9", args = ["i32"] },
+  { callee = "_ncpod_entrypoint_12", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_16", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_17", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_20", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_21", args = ["u32", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_25", args = ["u32", "i32"] },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_80090708", args = ["i32"] },
+  { callee = "func_80090734", args = ["i32", "f32[3]"] },
+  { callee = "func_800C05B8", args = ["i32", "u32", "f32[3]", "ptr", "ptr", "ptr", "i32"] },
+  { callee = "func_800D395C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800FDC28", args = ["i32"] },
+  { callee = "func_80101EE4", args = ["ptr", "f32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80110024", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_808018BC_chdragonbrothers"
+rust = "start_sweep"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "_chintrotext_entrypoint_1", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "_gcdialogcamera_entrypoint_6", args = ["ptr"] },
+  { callee = "_gcdialogcamera_entrypoint_8", args = [] },
+  { callee = "_gcfrontend_entrypoint_9", args = ["i32"] },
+  { callee = "_ncpod_entrypoint_12", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_16", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_17", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_20", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_21", args = ["u32", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_25", args = ["u32", "i32"] },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_80090708", args = ["i32"] },
+  { callee = "func_80090734", args = ["i32", "f32[3]"] },
+  { callee = "func_800C05B8", args = ["i32", "u32", "f32[3]", "ptr", "ptr", "ptr", "i32"] },
+  { callee = "func_800D395C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800FDC28", args = ["i32"] },
+  { callee = "func_80101EE4", args = ["ptr", "f32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80110024", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80801924_chdragonbrothers"
+rust = "egg_hit"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "_chintrotext_entrypoint_1", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "_gcdialogcamera_entrypoint_6", args = ["ptr"] },
+  { callee = "_gcdialogcamera_entrypoint_8", args = [] },
+  { callee = "_gcfrontend_entrypoint_9", args = ["i32"] },
+  { callee = "_ncpod_entrypoint_12", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_16", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_17", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_20", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_21", args = ["u32", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_25", args = ["u32", "i32"] },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_80090708", args = ["i32"] },
+  { callee = "func_80090734", args = ["i32", "f32[3]"] },
+  { callee = "func_800C05B8", args = ["i32", "u32", "f32[3]", "ptr", "ptr", "ptr", "i32"] },
+  { callee = "func_800D395C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800FDC28", args = ["i32"] },
+  { callee = "func_80101EE4", args = ["ptr", "f32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80110024", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "egg", type = "ptr" },
+]
+
+[[function]]
+original = "func_80801A4C_chdragonbrothers"
+rust = "turn_by"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "turn", type = "f32", range = [-720.0, 720.0], special = [0.0, 90.0, 180.0, 2.0, -2.0, 10.0] },
+]
+
+[[function]]
+original = "func_80801C44_chdragonbrothers"
+rust = "face_player"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "offset", type = "i32", range = [-45.0, 45.0] },
+]
+
+[[function]]
+original = "func_80801CEC_chdragonbrothers"
+rust = "sweep_turn"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80801D40_chdragonbrothers"
+rust = "on_message"
+returns = "i32"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "_chintrotext_entrypoint_1", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "_gcdialogcamera_entrypoint_3", args = ["f32[4]", "f32"] },
+  { callee = "_gcdialogcamera_entrypoint_4", args = ["f32[3]"] },
+  { callee = "_gcdialogcamera_entrypoint_6", args = ["ptr"] },
+  { callee = "_gcdialogcamera_entrypoint_8", args = [] },
+  { callee = "_gcfrontend_entrypoint_9", args = ["i32"] },
+  { callee = "_gcfrontend_entrypoint_10", args = [] },
+  { callee = "_gcfrontend_entrypoint_11", args = [] },
+  { callee = "_ncpod_entrypoint_8", args = ["u32", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_12", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_16", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_17", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_20", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_21", args = ["u32", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_25", args = ["u32", "i32"] },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_80016B30", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80016B54", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FFBC", args = [{ out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }] },
+  { callee = "func_80090708", args = ["i32"] },
+  { callee = "func_80090734", args = ["i32", "f32[3]"] },
+  { callee = "func_800A5144", args = [] },
+  { callee = "func_800A51C0", args = [] },
+  { callee = "func_800A5240", args = ["f32[3]"] },
+  { callee = "func_800A526C", args = ["f32[3]"] },
+  { callee = "func_800C05B8", args = ["i32", "u32", "f32[3]", "ptr", "ptr", "ptr", "i32"] },
+  { callee = "func_800C3FC0", args = ["i32", "f32", "i32"] },
+  { callee = "func_800D0A9C", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800D1000", args = ["i32", "i32", "f32[3]", "i32", "ptr"] },
+  { callee = "func_800D395C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800DC298", args = ["f32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random" },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }] },
+  { callee = "func_800F5A2C", args = ["i32", "i32", { out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }] },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800F6438", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6478", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F6AA4", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F7B9C", args = ["i32", "i32"] },
+  { callee = "func_800FDC28", args = ["i32"] },
+  { callee = "func_80101EE4", args = ["ptr", "f32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80108C90", args = ["i32", "i32[3]", "i32", "i32"], returns = "ptr" },
+  { callee = "func_80110024", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "message", type = "i32", range = [0.0, 200.0] },
+  { name = "argument", type = "i32", range = [0.0, 200.0] },
+]
+notes = "The argument of an egg's hit and of a touch is a marker of the case; the replies are the kit's."
+
+[[function]]
+original = "func_80802534_chdragonbrothers"
+rust = "player_can_talk"
+returns = "i32"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "func_8008FA2C", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_80090248", args = [], returns = "i32", value = "random_bool", per_call = 10 },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80802574_chdragonbrothers"
+rust = "update"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "_chintrotext_entrypoint_1", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "_gcdialogcamera_entrypoint_6", args = ["ptr"] },
+  { callee = "_gcdialogcamera_entrypoint_8", args = [] },
+  { callee = "_gcfrontend_entrypoint_9", args = ["i32"] },
+  { callee = "_ncpod_entrypoint_8", args = ["u32", "f32[3]", "f32[3]"] },
+  { callee = "_ncpod_entrypoint_12", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_16", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_17", args = ["u32", "i32"] },
+  { callee = "_ncpod_entrypoint_20", args = ["u32", "ptr", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_21", args = ["u32", "i32", "i32"] },
+  { callee = "_ncpod_entrypoint_25", args = ["u32", "i32"] },
+  { callee = "_plsu_entrypoint_1", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "_subaddieaudioloop_entrypoint_4", args = ["ptr", "f32[3]", "i32", "ptr"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "_subaddieaudioquick_entrypoint_3", args = ["ptr", "f32[3]", "ptr", "f32"] },
+  { callee = "_subaddieskeleton_entrypoint_2", args = ["ptr", "i32", { out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }], returns = "i32", value = 1 },
+  { callee = "_suexpression_entrypoint_9", args = ["ptr"] },
+  { callee = "_suexpression_entrypoint_10", args = ["ptr", "ptr", "i32"] },
+  { callee = "func_8001210C", args = ["i32"], returns = "i32", value = "random" },
+  { callee = "func_80016B30", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80016B54", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_8008FA2C", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_8008FFBC", args = [{ out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }] },
+  { callee = "func_80090178", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80090248", args = [], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_80090708", args = ["i32"] },
+  { callee = "func_80090734", args = ["i32", "f32[3]"] },
+  { callee = "func_800A5144", args = [] },
+  { callee = "func_800A51C0", args = [] },
+  { callee = "func_800A5240", args = ["f32[3]"] },
+  { callee = "func_800A526C", args = ["f32[3]"] },
+  { callee = "func_800BBCB8", args = ["f32[3]", "ptr", "f32", "i32", "ptr"] },
+  { callee = "func_800C05B8", args = ["i32", "u32", "f32[3]", "ptr", "ptr", "ptr", "i32"] },
+  { callee = "func_800C067C", args = ["i32"] },
+  { callee = "func_800C3FC0", args = ["i32", "f32", "i32"] },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "func_800D395C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DA9E4", args = ["i32", "i32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_800E1610", args = ["i32", "f32", "f32", "f32[3]"] },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }] },
+  { callee = "func_800F5A2C", args = ["i32", "i32", { out = "f32[3]", range = [-6000.0, 6000.0], special = [0.0, 100.0, -200.0] }] },
+  { callee = "func_800F5EF8", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_800FDC28", args = ["i32"] },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool", per_call = 10 },
+  { callee = "func_80101E4C", args = ["ptr", "ptr"], returns = "i32", value = "random" },
+  { callee = "func_80101EE4", args = ["ptr", "f32"] },
+  { callee = "func_80101F24", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+  { callee = "func_80110024", args = ["u32"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_808034DC_chdragonbrothers"
+rust = "draw"
+allow = ["func_800D8FF8", "func_80100094", "func_8001B798", "func_800FFAB0", "func_80106790", "vector_at", "func_80101080", "func_8010CB0C", "func_800F00A4", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_80108528", "func_80108474", "func_800EE904", "func_800EE7F8", "func_800EEB9C", "func_800EEC30", "func_800EF030", "func_800EF04C", "func_800EF1B8", "func_800EF214", "func_800EF334", "func_800EF934", "func_800EFC7C", "func_800EFCD8", "func_800EFD24", "func_800F10B4", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1EA4", "func_800F2094", "func_800A516C", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "mlAbsF", "sqrtf"]
+stubs = [
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_80101870", args = ["ptr", "ptr"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "list", type = "Cursor*" },
+]

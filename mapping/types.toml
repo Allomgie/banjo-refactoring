@@ -38838,16 +38838,6 @@ confidence = "high"
 summary = "The scene step of the boss (block 0 +0x90): what the camera and the dialog do, NONE to REVEAL_LINE."
 
 [[type]]
-name = "CameraMode"
-module = "bt_game::actors::bosses::mingy_jongo"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "high"
-summary = "Who drives the camera (block 0 +0x95): the player, a pod node, the dialog camera, the forced player camera."
-
-[[type]]
 name = "PartShown"
 module = "bt_game::actors::bosses::mingy_jongo"
 kind = "struct"
@@ -38926,3 +38916,95 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The animation times of the boss's repeated cues (D_80804388_chevilmumbo to D_808043D4_chevilmumbo), without the -1.0 terminators."
+
+# 5b-6 dragon_brothers (bt_game_content::actors::bosses::dragon_brothers)
+
+[[type]]
+name = "Dragon"
+module = "bt_game::actors::bosses::dragon_brothers"
+kind = "struct"
+size = 0x68
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The dragon's data block 0 (func_80100094(actor, 0), 0x68 bytes): the commands, hits and flying eggs of the four pods (+0, +4, +8), the health (+0xC), the step of the talk (+0x10), the player's yaw and the aim (+0x18, +0x1C), the player the camera follows (+0x20), the pod camera (+0x24 to +0x44), the platform's command (+0x58) and the flags of the fight (+0x54 to +0x64)."
+
+[[type]]
+name = "DragonLocal"
+module = "bt_game::actors::bosses::dragon_brothers"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The dragon's local block (actor +0x18): the player's yaw of this frame and the one before, the speed of the sweep and its top."
+
+[[type]]
+name = "CameraPreset"
+module = "bt_game::actors::bosses::dragon_brothers"
+kind = "struct"
+size = 0xC
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The distance, pitch and height of the dragon's pod camera (block +0x24, target +0x30; the three presets are literals of func_808005A4)."
+
+[[type]]
+name = "PodCommand"
+module = "bt_game::actors::bosses::dragon_brothers"
+kind = "struct"
+size = 1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What a pod of the arena is told (dragon's block +0..+3): 0 lowered, 1 raised, 2 hidden for good."
+
+[[type]]
+name = "PlatformCommand"
+module = "bt_game::actors::bosses::dragon_brothers"
+kind = "struct"
+size = 1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What the platform of the entrance is told or has done (dragon's block +0x58): 0 lowered, 1 lower, 2 raised, 3 raise."
+
+[[type]]
+name = "CameraMode"
+module = "bt_game::actors::bosses::dragon_brothers"
+kind = "struct"
+size = 1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Who has the camera (dragon's block +0x5F): 0 free or following the player, 1 a camera node, 2 the shot of the speaker."
+
+[[type]]
+name = "TalkStep"
+module = "bt_game::actors::bosses::dragon_brothers"
+kind = "struct"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The step of the dragon's scripted scenes (dragon's block +0x10), 0 to 17."
+
+[[type]]
+name = "DragonData"
+module = "bt_game::actors::bosses::dragon_brothers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the dragon (overlays/ch/dragonbrothers.c): its sounds, the breath's particle scripts, the jiggy's places, the arena's middle, the fireball's offset, the three framings of the dialog camera, the two entrances and the times of the roar and of the wing beats."
+
+[[type]]
+name = "DragonBrothersContent"
+module = "bt_game::actors::bosses::dragon_brothers"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the module; the parts of the arena add theirs."

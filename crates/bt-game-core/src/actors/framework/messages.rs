@@ -282,7 +282,8 @@ impl Message {
     pub const DOOR_CLOSED: Message = Message(0x9E);
     /// The party is beaten: the players' death sends it to every actor (message 0x9F; the sender
     /// `actors::player::states::die` keeps a private constant for it until 5b-4's `hag1` unit).
-    /// Mingy Jongo (`ch/evilmumbo.c`) answers it by stopping his fight.
+    /// Mingy Jongo (`ch/evilmumbo.c`) and the dragon brothers (`ch/dragonbrothers.c`) answer it by
+    /// ending the fight.
     pub const PARTY_DEFEATED: Message = Message(0x9F);
     /// The camera tells the actor of a node camera's shot that the camera reached a node; the
     /// argument is the node (message 0x0E; the pod's sender, `ch/door.c` answers it for the shots

@@ -728,6 +728,15 @@ impl PresentationFlags {
     );
 
     bit_view!(
+        /// Bit 8 (the low bit of the byte at +0x7A): named by its storage (D-W5-9) for the kinds
+        /// that read and write it; each wraps it in a view named by its meaning. The dragon
+        /// brothers' `is_ice` is such a view (the map sets it on the dragon and its parts).
+        presentation_bit_8,
+        set_presentation_bit_8,
+        8
+    );
+
+    bit_view!(
         /// Bit 1: the actor is drawn in colour: the floor tint updates and
         /// the sprite draw colours by the tint. The same bit is
         /// [`is_tinted`](Self::is_tinted) to the model draw.
@@ -1131,10 +1140,11 @@ mod tests {
     fn presentation_bits_sit_where_the_plans_put_them() {
         single_bits!(PresentationFlags:
             animation_table_by_message, 19; kind_latch, 18; overlay_resident, 5; bounces, 3;
-            presentation_bit_2, 2; drawn_in_colour, 1; is_tinted, 1);
+            presentation_bit_8, 8; presentation_bit_2, 2; drawn_in_colour, 1; is_tinted, 1);
         setters!(PresentationFlags:
             set_animation_table_by_message, animation_table_by_message, 19;
             set_kind_latch, kind_latch, 18; set_overlay_resident, overlay_resident, 5;
+            set_presentation_bit_8, presentation_bit_8, 8;
             set_presentation_bit_2, presentation_bit_2, 2;
             set_drawn_in_colour, drawn_in_colour, 1);
         assert_eq!(PresentationFlags(0xAB << 24).environment_zone(), 0xAB);
