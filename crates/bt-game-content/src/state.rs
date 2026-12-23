@@ -238,6 +238,10 @@ pub struct Enemies {
     pub stone_dart_gun: crate::actors::enemies::stone_dart_gun::StoneDartGunData,
     /// The TNT box's and its stick's ROM content.
     pub tnt_box: crate::actors::enemies::tnt_box::TntBoxData,
+    /// The walker library's tables: its kinds and their ice chunks.
+    pub walker: crate::actors::enemies::ai::walker::WalkerData,
+    /// The walker's sounds and particle scripts of hits and stuns.
+    pub walker_hit: crate::actors::enemies::ai::walker::hit::WalkerHitData,
     /// The wall snake's ROM content.
     pub wall_snake: crate::actors::enemies::wall_snake::WallSnakeData,
 }

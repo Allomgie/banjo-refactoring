@@ -1,8 +1,10 @@
 //! Enemies, and the enemy AI they share.
 //!
-//! The TUs this module receives are listed under `bt_game::actors::enemies` in `docs/TU_MAP.md` and
-//! `docs/TU_MAP_OVERLAYS.md`. The family's list of kinds is [`enemy_kinds`].
+//! [`ai`] holds the shared AI libraries. The TUs this module receives are listed under
+//! `bt_game::actors::enemies` in `docs/TU_MAP.md` and `docs/TU_MAP_OVERLAYS.md`. The family's list of
+//! kinds is [`enemy_kinds`].
 
+pub mod ai;
 pub mod boxing_glove;
 pub mod gargoyle;
 pub mod lava_hand;

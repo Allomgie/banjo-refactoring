@@ -19,3 +19,8 @@ pub const SWITCH_POUND: HandlersRef = HandlersRef(7);
 /// The press table (`chswitch_entrypoint_2`, `D_80800DD8_chswitch`): a beak buster presses the
 /// switch.
 pub const SWITCH_PRESS: HandlersRef = HandlersRef(8);
+
+/// The walker library's hit table (`sucoasterhit_entrypoint_0`, `D_80800CB0_sucoasterhit`): a
+/// touch, an attack and a shot go to the walker's reactions, a hit is the walker's own. Places 10
+/// to 13 are its members' (5b).
+pub const WALKER_HIT: HandlersRef = HandlersRef(9);

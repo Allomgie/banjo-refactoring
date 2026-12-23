@@ -185,8 +185,8 @@ impl TransformationId {
     pub const TABLE_LEN: usize = 0x14;
 }
 
-/// T3. A set of transformations (`AllowedTransformation`) \[O3\].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// T3. A set of transformations (`AllowedTransformation`) \[O3\]. `Default` is the empty set.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TransformationMask(pub u32);
 impl TransformationMask {
     /// `func_800F3930`'s refusal: the golden goliath and the clockwork Kazooie (0x12000).

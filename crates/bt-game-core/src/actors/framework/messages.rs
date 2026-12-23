@@ -293,6 +293,15 @@ impl Message {
     /// `ch/evilspirit.c`, wave 6, 6-3, its only sender): the vector register holds the offset from
     /// the actor's position.
     pub const ATTACH_POINT: Message = Message(0x97);
+    /// A walker asks its own message hook for a state change; the argument is the packed request
+    /// (state and reason), a reply above 0 accepts it (message 0x42; `su/coaster.c`, 5b-1).
+    pub const STATE_REQUEST: Message = Message(0x42);
+    /// A walker is beaten and dies (message 0x9A; the walker's library answers it, its sender is
+    /// Grunty, 5b-4).
+    pub const BEAT: Message = Message(0x9A);
+    /// A walker's attack stomps the ground (message 0xB6; sent by the walker to itself, its
+    /// members answer it, `su/coaster/hit.c`).
+    pub const STOMPED: Message = Message(0xB6);
 }
 
 /// What the pointer register holds: what the replying kind chooses.
@@ -492,6 +501,9 @@ mod tests {
             (Message::ITEM_RECEIVED, 0x2D),
             (Message::ICE_CHUNKS, 0x38),
             (Message::LOOK_ANGLES, 0x94),
+            (Message::STATE_REQUEST, 0x42),
+            (Message::BEAT, 0x9A),
+            (Message::STOMPED, 0xB6),
         ];
         for (i, (message, value)) in ids.iter().enumerate() {
             assert_eq!(message.0, *value);

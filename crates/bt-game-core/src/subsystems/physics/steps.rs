@@ -1383,14 +1383,6 @@ fn solid_to_actors(actor: &Actor) -> bool {
     actor.territory.0 >> 16 & 1 != 0
 }
 
-/// Bit 24 of the behaviour word (N7, the byte at +0x74's bit 0): the actor
-/// burns. No view of
-/// [`BehaviourFlags`](crate::actors::framework::flags::BehaviourFlags) names
-/// it yet.
-fn burning(actor: &Actor) -> bool {
-    actor.behaviour.0 >> 24 & 1 != 0
-}
-
 /// F35 \[preferred\]. Fire spreads when an actor pushes another out of its
 /// way: a burning `other` sets a non-burning `actor` on fire (with `other`'s
 /// marker as the source) if its kind can burn; then, with the flags read
@@ -1402,14 +1394,14 @@ fn spread_fire<W: StepsEnv>(
     other: ActorIndex,
     other_marker: MarkerId,
 ) {
-    if burning(world.actors().get(other))
-        && !burning(world.actors().get(actor))
+    if world.actors().get(other).behaviour.burning()
+        && !world.actors().get(actor).behaviour.burning()
         && kind_has(world, actor, BURNS)
     {
         world.set_on_fire(actor, Some(other_marker));
     }
-    if !burning(world.actors().get(other))
-        && burning(world.actors().get(actor))
+    if !world.actors().get(other).behaviour.burning()
+        && world.actors().get(actor).behaviour.burning()
         && kind_has(world, other, BURNS)
     {
         let source = world.actors().get(actor).marker;
@@ -1440,6 +1432,15 @@ mod tests {
         fn physics_mut(&mut self) -> &mut Physics {
             &mut self.0
         }
+    }
+
+    #[test]
+    fn motion_is_a_local_block_state() {
+        use crate::actors::framework::KindBlock;
+        let mut block = KindBlock::default();
+        block.or_default::<Motion>().speed = 2.5;
+        assert_eq!(block.expect::<Motion>().speed, 2.5);
+        assert_eq!(block.expect::<Motion>().anchor, Vec3::default());
     }
 
     #[test]

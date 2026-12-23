@@ -93,8 +93,8 @@ pub use array::{Actor, ActorCursor, ActorIndex, Actors};
 pub use handlers::MarkerHandlers;
 pub use kind::{ActorInfo, KindData, KindDataRef, KindEntry, KindPointers, KindRef, OverlayRef};
 pub use local::{
-    Embeds, KindBlock, KindState, KindStateBase, RawLocal, TimedFade, block, block_mut, local,
-    local_mut, local_part_mut, set_block,
+    Embeds, KindBlock, KindState, KindStateBase, RawLocal, TimedFade, block, block_mut, block_part,
+    block_part_mut, local, local_mut, local_part_mut, set_block,
 };
 pub use markers::{HandlersRef, Marker, MarkerId, MarkerPacked, MarkerStamp, Markers};
 pub use messages::{Message, MessageReplies, ReplyRef};

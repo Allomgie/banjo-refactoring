@@ -585,6 +585,15 @@ impl BehaviourFlags {
     pub fn clear_deletion_bit(&mut self) {
         self.0 &= !(1 << 24);
     }
+
+    bit_view!(
+        /// Bit 24 (the byte at +0x74's bit 0): the actor burns (D-W5-61). The fire's push-out
+        /// spread reads it; the walker sets it on fire and clears it when the burning ends. It is
+        /// the bit [`clear_deletion_bit`](Self::clear_deletion_bit) clears.
+        burning,
+        set_burning,
+        24
+    );
 }
 
 /// The flag word at +0x78: the presentation (fade, draw options).
@@ -1100,7 +1109,7 @@ mod tests {
         single_bits!(BehaviourFlags:
             hits_set_up, 31; talk_latched, 30; kind_behaviour_bit_29, 29; accepts_messages, 28;
             animates, 27;
-            shadow_keeps_size, 26; lit_alternative, 25; starts_animated, 23;
+            shadow_keeps_size, 26; lit_alternative, 25; burning, 24; starts_animated, 23;
             first_update_done, 21; has_blob_shadow, 20; kind_latch, 18; in_snapshot, 17;
             lit_by_floor, 6; marker_fixed, 5; alternative_update, 4; snaps_turn, 4;
             fade_is_timed, 4);
@@ -1109,7 +1118,7 @@ mod tests {
             set_kind_behaviour_bit_29, kind_behaviour_bit_29, 29;
             set_accepts_messages, accepts_messages, 28; set_animates, animates, 27;
             set_shadow_keeps_size, shadow_keeps_size, 26;
-            set_lit_alternative, lit_alternative, 25;
+            set_lit_alternative, lit_alternative, 25; set_burning, burning, 24;
             set_starts_animated, starts_animated, 23;
             set_first_update_done, first_update_done, 21;
             set_has_blob_shadow, has_blob_shadow, 20; set_kind_latch, kind_latch, 18;

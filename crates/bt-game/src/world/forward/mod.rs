@@ -61,6 +61,7 @@ pub fn bundles_hold() {
         ::bt_game_content::actors::bosses::BossesWorld,
         ::bt_game_content::actors::bosses::mingy_jongo::MingyWorld,
         ::bt_game_content::actors::enemies::EnemiesWorld,
+        ::bt_game_content::actors::enemies::ai::walker::WalkerWorld,
         ::bt_game_content::actors::enemies::boxing_glove::BoxingGloveWorld,
         ::bt_game_content::actors::enemies::gargoyle::GargoyleWorld,
         ::bt_game_content::actors::enemies::lava_hand::LavaHandWorld,

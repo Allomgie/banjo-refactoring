@@ -21117,11 +21117,11 @@ summary = "'Coaster': the shared brain of generic ground baddies (Hillbillies, 2
 confidence = "medium"
 evidence = "sucoaster_entrypoint_0 init: component via func_80100074, _sucoasterdata_entrypoint_0 (kind index), _subaddiesect_entrypoint_1 (section), _subaddierouteDll_entrypoint_3 (route). Update entrypoint_2 -> func_8080027C (338 lines, switch states 1..10+) using _subaddierouteDll_entrypoint_4/5/6/7, _suchase_entrypoint_1, ranges _sucoasterdata_entrypoint_2/3/4, _sucoasterhit_entrypoint_2, _suexpression_entrypoint_*; 'player controlled' bit (actor+0x64 bit 29) -> _sucoasterplayer_entrypoint_0. Callers: ch/2dbaddy, hillbilly, warriorbaddy, bigfoot, digger/ground, digger/boss (4), digger/bossinterior (5), dino/coaster, factory/goblin, fair/groundworker, lagoon/pirate, statueboss (4), su/coaster/hit and su/coaster/player."
 merge_with = ["overlays/su/coaster/data.c", "overlays/su/coaster/fly.c", "overlays/su/coaster/flydata.c", "overlays/su/coaster/hit.c", "overlays/su/coaster/player.c"]
-rust_notes = "enum CoasterState with one update fn per state; per-kind data as a const table of CoasterParams (from coaster/data). The actor component allocated by func_80100074 (0x1C+ bytes, bitfields) becomes a typed CoasterBrain struct; the entrypoints become a trait implemented once and reused by the actor kinds that embed it. Port the RNG and route-steer call order exactly."
+rust_notes = "Ported in `bt_game_content::actors::enemies::ai::walker` (40 of 40 functions; the remove and draw hooks, the expression's release and the look pause in `walker::common`, shared with the flyer). A library: the member kinds embed `Walker` in their state (`WalkerHost: Embeds<Walker>`, block 0) and call it with their host type. Compared against the original in the runner (specs verification/specs/bt_game_content/enemies/ai/walker.toml, walker_states.toml, walker_attack_range.toml and walker_requests.toml)."
 asm_only = []
 open_questions = "The name 'coaster' is Rare's; whether it means 'coast/patrol' is a guess. Exact meaning of messages 0x29/0x2A (func_80802690/func_80802728), 0x50 (kind-9 data query returning table +0x58 + arg) and 0x9A (force anim 0xC). Generic, used in many worlds, so no world path."
 asm_review_note = "All asm-only functions read: ep11 = match the anim duration to the move speed (min factor 0.4), ep17 = play kind sound cue n within 2500 units (pitch jitter), ep21 = default message handler that ch walkers forward to (hillbilly, 2dbaddy, dino/coaster, digger/ground, factory/goblin, fair/groundworker). Module unchanged."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -21165,10 +21165,10 @@ summary = "Parameter tables of the coaster baddie AI: maps an actor kind (ActorI
 confidence = "medium"
 evidence = "sucoasterdata_entrypoint_0 compares ActorInfo +0x24 >> 22 with u16 ids every 0x5C bytes in D_8080041C (9 kinds); entrypoint_1 returns D_808003C0[kind]; entrypoint_2/3/4 are switch tables over kinds 0..8 (0x3C..0x78, 0x78..0x12C, 0x12C..0x1CC); entrypoint_5 returns a list pointer and count. Only caller su/coaster.c (and coaster sub-TUs)."
 merge_with = ["overlays/su/coaster.c"]
-rust_notes = "const COASTER_KINDS: [CoasterParams; 9] with fields for the three ranges and the lists; lookup by ActorKind via a match."
+rust_notes = "Ported in `bt_game_content::actors::enemies::ai::walker::params` (6 of 6 functions: the kind by actor id, its row, the three speeds and the ice chunks). The nine rows and the nine lists are ROM content (`WalkerData`). Compared against the original in the runner (spec verification/specs/bt_game_content/enemies/ai/walker_data.toml)."
 asm_only = []
 open_questions = "Which actor ids the 9 kinds are must be read from the data section D_8080041C; the meaning of the three range tables (attack / notice / leash) is inferred from their sizes and use in the state machine."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -21251,11 +21251,11 @@ summary = "Hit and stun reactions of the shared walking-baddie behaviour (sucoas
 confidence = "high"
 evidence = "Called from su/coaster.c and su/coaster/player.c (entrypoint_1 = stunned state update, entrypoint_2 = stomp). Calls _sucoaster_entrypoint_9 (state change) and _22, su/coaster/data (sound table at entry, flag 0x44&2 = stomps), su/baddie/routeDll/volume/joy; camera shake func_800E1610 (1EBAA10), rumble func_80018820 (core1/1E2F380), particles func_800B5BE4/func_800BABB8, sound source func_800C4350.. (1E9A960). func_80800208 doubles damage and returns 7 for actor 0x27D."
 merge_with = ["overlays/su/coaster.c", "overlays/su/coaster/data.c", "overlays/su/coaster/player.c"]
-rust_notes = "Becomes the hit/stun part of the Walker behaviour (trait default methods). The damage filter func_80800208 is a pure fn (damage, attacker kind) -> (damage, reaction). Sound handle in actor+0x5F -> Option<SfxHandle>."
+rust_notes = "Ported in `bt_game_content::actors::enemies::ai::walker::hit` (10 of 10 functions: the marker's handlers, the damage filter, the hit, the stunned state and the stomp; the health core in `walker::common`, shared with the flyer). Compared against the original in the runner (specs verification/specs/bt_game_content/enemies/ai/walker_hit.toml and walker_hit_requests.toml)."
 asm_only = []
 open_questions = "Which actor 0x27D is (damage doubled and reaction 7 in func_80800208). Meaning of the kind-9 / route-type-1 branch (func_8010965C, brain+0x19 |= 0x20)."
 asm_review_note = "func_80800294 confirmed as the walker's main damage handler: hit-table read, damage filter, health byte decrement, chbounce knock-back from the egg velocity or the player's facing, burn/freeze for attackers 0x26D/0x26E, reward drop, reaction states 0/1/2, hit sound. Module unchanged; the open question about it is resolved."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -21283,10 +21283,10 @@ summary = "Joystick-driven variant of the shared walking baddie: when the baddie
 confidence = "medium"
 evidence = "Only caller su/coaster.c (_sucoasterplayer_entrypoint_0 from the walker update). Button queries func_80016B54/func_80016B30 (core1/1E2D890 = bt_input::controller) with the controller index from actor+0x64 bits 3-4; stick via _subaddiejoy_entrypoint_9; speeds from _sucoasterdata_entrypoint_2/3/4."
 merge_with = ["overlays/su/coaster.c", "overlays/su/baddie/joy.c", "overlays/su/coaster/hit.c"]
-rust_notes = "A small `InputControl` strategy for the Walker behaviour (the AI strategy is the other one); takes a controller index and reads bt_input. Keep it separate so the AI path does not depend on input."
+rust_notes = "Ported in `bt_game_content::actors::enemies::ai::walker::input_control` (5 of 5 functions: the walker driven by a controller). Compared against the original in the runner (specs verification/specs/bt_game_content/enemies/ai/walker_input_control.toml and walker_input_control_requests.toml)."
 asm_only = []
 open_questions = "Where is baddie joystick control used in the game (debug feature, a multiplayer mode, or a possession mechanic)? Nothing in this batch sets the controller bits."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

@@ -10,7 +10,8 @@
 //!
 //! A kind declares a plain struct, writes `impl KindState for Slab {}` and
 //! reaches it in short borrows through [`local`], [`local_mut`],
-//! [`local_part_mut`], [`block`], [`block_mut`] and [`set_block`]: the borrow
+//! [`local_part_mut`], [`block`], [`block_mut`], [`block_part`],
+//! [`block_part_mut`] and [`set_block`]: the borrow
 //! is of the world, so the compiler refuses one that is alive across a call
 //! through the world.
 //!
@@ -386,6 +387,36 @@ pub fn block_mut<W: ActorWorld, T: KindState>(
     world.actors_mut().get_mut(actor).local_data[slot].expect_mut()
 }
 
+/// A library's part of the host state `S` in data block `slot` of the actor, to
+/// read (the data-block twin of [`local_part_mut`]; the walker's part is in
+/// block 0).
+///
+/// # Panics
+///
+/// If `slot` is 3 or more, or the block is missing or holds another type than
+/// `S`.
+pub fn block_part<W: ActorWorld, S: Embeds<P>, P>(world: &W, actor: ActorIndex, slot: usize) -> &P {
+    world.actors().get(actor).local_data[slot]
+        .expect::<S>()
+        .part()
+}
+
+/// A library's part of the host state `S` in data block `slot` of the actor, to
+/// change it. The block is not made here: the library's start makes it.
+///
+/// # Panics
+///
+/// As [`block_part`].
+pub fn block_part_mut<W: ActorWorld, S: Embeds<P>, P>(
+    world: &mut W,
+    actor: ActorIndex,
+    slot: usize,
+) -> &mut P {
+    world.actors_mut().get_mut(actor).local_data[slot]
+        .expect_mut::<S>()
+        .part_mut()
+}
+
 /// Makes data block `slot` of the actor from `state` (`func_80100074`, with the
 /// size of the state's original block).
 ///
@@ -600,6 +631,27 @@ mod tests {
         let mut block = KindBlock::raw(&[1, 2, 3, 4]);
         block.raw_bytes_mut().expect("the raw block's bytes")[2] = 9;
         assert_eq!(block.raw_bytes(), Some(&[1, 2, 9, 4][..]));
+    }
+
+    #[test]
+    fn a_library_part_in_a_data_block_is_reached_through_its_host() {
+        let mut world = world_of(vec![Actor::default(); 2], vec![]);
+        let (zero, one) = (ActorIndex(0), ActorIndex(1));
+        set_block(&mut world, one, 0, Host::default());
+        block_part_mut::<_, Host, A>(&mut world, one, 0).timer = 4.0;
+        assert_eq!(block_part::<_, Host, A>(&world, one, 0).timer, 4.0);
+        assert_eq!(block::<_, Host>(&world, one, 0).own, 0);
+        assert!(world.actors().get(zero).local_data[0].is_empty());
+        // A state that is its own part.
+        set_block(&mut world, zero, 2, A { timer: 1.5 });
+        assert_eq!(block_part::<_, A, A>(&world, zero, 2).timer, 1.5);
+    }
+
+    #[test]
+    #[should_panic(expected = "the block holds this kind's state")]
+    fn a_library_part_of_a_block_the_host_has_not_made_panics() {
+        let mut world = world_of(vec![Actor::default()], vec![]);
+        let _ = block_part_mut::<_, Host, A>(&mut world, ActorIndex(0), 0);
     }
 
     #[test]

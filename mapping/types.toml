@@ -39080,3 +39080,155 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The ROM content of the TNT box and its stick (overlays/ch/tnt/box.c): the particle scripts D_808008D0, D_808008F4, D_80800A18, D_80800A3C and D_80800A80, the sounds D_80800938 and D_80800A78 and the flash's colour D_80800AC8 (all _chtntbox)."
+
+# 5b-1 U1 walker and walker_hit (bt_game_content::actors::enemies::ai::walker)
+
+[[type]]
+name = "Walker"
+module = "bt_game::actors::enemies::ai::walker"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The walker's part of a host's block 0 (0x1C bytes): the steering result +0x00, scale +0x0C, target speed +0x0E, leash +0x10, chase pause +0x12, cry delay +0x13, stun cursor +0x14, target volume +0x15, block +0x16, section +0x17, flags +0x18, in offset order."
+
+[[type]]
+name = "WalkerFlags"
+module = "bt_game::actors::enemies::ai::walker"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The walker's flag word (block 0 +0x18, bits 31 to 19)."
+
+[[type]]
+name = "StateRequest"
+module = "bt_game::actors::enemies::ai::walker"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The argument of the state-request message 0x42: the state and the reason packed in one word."
+
+[[type]]
+name = "ChangeReason"
+module = "bt_game::actors::enemies::ai::walker"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Why the walker changes its state (0 to 9; the second argument of sucoaster_entrypoint_9)."
+
+[[type]]
+name = "Sighting"
+module = "bt_game::actors::enemies::ai::walker"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What look_for_target saw: nothing, a target out of reach, a target (0, 1, 2)."
+
+[[type]]
+name = "WalkerKindRow"
+module = "bt_game::actors::enemies::ai::walker::params"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A row of the kinds' table D_808003C0_sucoasterdata (0x5C bytes: actor id +0x00, expression model +0x02, seven cue sounds from +0x04, ignored +0x3C and feared +0x40 transformations, options +0x44, attack range +0x4A, turn rate +0x4C, push radius +0x54 and height +0x56, attack query base +0x58)."
+
+[[type]]
+name = "CueSound"
+module = "bt_game::actors::enemies::ai::walker::params"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A cue's sound of a kind row (four i16: sound, volume, pitch, time)."
+
+[[type]]
+name = "TurnRate"
+module = "bt_game::actors::enemies::ai::walker::params"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The turn rate of a kind row (+0x4C factor f32, +0x50 dead zone i16, +0x52 max step i16)."
+
+[[type]]
+name = "WalkerKind"
+module = "bt_game::actors::enemies::ai::walker::params"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The walker kind, the row's index (0 to 8)."
+
+[[type]]
+name = "WalkerKindOptions"
+module = "bt_game::actors::enemies::ai::walker::params"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The option bits of a kind row (+0x44)."
+
+[[type]]
+name = "WalkerCue"
+module = "bt_game::actors::enemies::ai::walker::params"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The seven cues of a kind row."
+
+[[type]]
+name = "WalkerData"
+module = "bt_game::actors::enemies::ai::walker::params"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the walker (overlays/su/coaster/data.c): the nine kind rows and the nine ice-chunk lists D_808006FC .. D_80800990_sucoasterdata."
+
+[[type]]
+name = "HitTreatment"
+module = "bt_game::actors::enemies::ai::walker::hit"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The treatment filter_damage gives a hit (plain loss 1, no show 2, no knock back 4, stun 7)."
+
+[[type]]
+name = "WalkerHitData"
+module = "bt_game::actors::enemies::ai::walker::hit"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The scripts of the walker's hits (overlays/su/coaster/hit.c): hit and dizzy sounds D_80800CC4/D_80800CDC, stun ring emitter and particle D_80800CE8/D_80800D14_sucoasterhit."
+
+[[type]]
+name = "HitFacts"
+module = "bt_game::actors::enemies::ai::walker::common"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What the hit table answers for a hit: reward, damage and counter."

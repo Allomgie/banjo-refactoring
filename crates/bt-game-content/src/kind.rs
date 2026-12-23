@@ -8,5 +8,6 @@
 pub use bt_game_core::actors::framework::deferred::{float_of_word, word_of};
 pub use bt_game_core::actors::framework::{
     ActorInfo, Embeds, KindBlock, KindData, KindDataRef, KindEntry, KindRef, KindState, OverlayRef,
-    RawLocal, TimedFade, block, block_mut, local, local_mut, local_part_mut, set_block,
+    RawLocal, TimedFade, block, block_mut, block_part, block_part_mut, local, local_mut,
+    local_part_mut, set_block,
 };
