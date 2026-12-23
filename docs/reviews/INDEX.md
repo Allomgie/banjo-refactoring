@@ -14,6 +14,7 @@ every file with its grade.
 | 4b | 58 | 64 / 64 | `##############################` 100 % | `###################-----------` 64 % |
 | 4c | 37 | 140 / 140 | `##############################` 100 % | `#######-----------------------` 23 % |
 | 4d | 205 | 347 / 347 | `##############################` 100 % | `###################-----------` 63 % |
+| 5a | 111 | 153 / 153 | `##############################` 100 % | `##################------------` 59 % |
 
 ## Wave 1
 
@@ -91,7 +92,7 @@ every file with its grade.
 | `bt_game_core::actors::framework::local` | 1 | 227 | 2.0 | 1.5 | 1.5 | 0/0/0/3 | done | [R1.md](wave4a/bt_game_core.actors.framework.local/R1.md) |
 | `bt_game_core::actors::framework::manager` | 1 | 523 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4a/bt_game_core.actors.framework.manager/R1.md) |
 | `bt_game_core::actors::framework::markers` | 1 | 734 | 2.0 | 2.5 | 2.5 | 0/2/2/3 | rework | [R1.md](wave4a/bt_game_core.actors.framework.markers/R1.md) |
-| `bt_game_core::actors::framework::messages` | 1 | 220 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4a/bt_game_core.actors.framework.messages/R1.md) |
+| `bt_game_core::actors::framework::messages` | 1 | 221 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4a/bt_game_core.actors.framework.messages/R1.md) |
 | `bt_game_core::actors::framework::metrics` | 1 | 192 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave4a/bt_game_core.actors.framework.metrics/R1.md) |
 | `bt_game_core::actors::framework::model` | 1 | 191 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave4a/bt_game_core.actors.framework.model/R1.md) |
 | `bt_game_core::actors::framework::model_draw` | 1 | 345 | 2.0 | 2.0 | 2.0 | 0/0/3/2 | done | [R1.md](wave4a/bt_game_core.actors.framework.model_draw/R1.md) |
@@ -144,7 +145,7 @@ every file with its grade.
 | `bt_game_core::subsystems::physics::carry` | 1 | 371 | 2.0 | 2.0 | 2.0 | 0/0/2/3 | done | [R1.md](wave4b/bt_game_core.subsystems.physics.carry/R1.md) |
 | `bt_game_core::subsystems::physics::push_out` | 1 | 142 | 2.0 | 2.0 | 2.0 | 0/0/1/1 | done | [R1.md](wave4b/bt_game_core.subsystems.physics.push_out/R1.md) |
 | `bt_game_core::subsystems::physics::separation` | 1 | 192 | 2.0 | 1.5 | 1.5 | 0/0/0/3 | done | [R1.md](wave4b/bt_game_core.subsystems.physics.separation/R1.md) |
-| `bt_game_core::subsystems::physics::steps` | 1 | 988 | 2.0 | 2.0 | 2.0 | 0/0/6/2 | done | [R1.md](wave4b/bt_game_core.subsystems.physics.steps/R1.md) |
+| `bt_game_core::subsystems::physics::steps` | 1 | 990 | 2.0 | 2.0 | 2.0 | 0/0/6/2 | done | [R1.md](wave4b/bt_game_core.subsystems.physics.steps/R1.md) |
 | `bt_game_core::subsystems::progress` | 1 | 656 | 2.0 | 2.0 | 2.0 | 0/0/3/3 | done | [R1.md](wave4b/bt_game_core.subsystems.progress/R1.md) |
 | `bt_game_core::subsystems::timers` | 1 | 483 | 2.0 | 2.0 | 2.0 | 0/0/3/3 | done | [R1.md](wave4b/bt_game_core.subsystems.timers/R1.md) |
 | `bt_game_core::subsystems::ui` | 1 | 1278 | 2.0 | 2.0 | 2.0 | 0/0/5/3 | done | [R1.md](wave4b/bt_game_core.subsystems.ui/R1.md) |
@@ -425,3 +426,119 @@ every file with its grade.
 | `bt_game_core::world::transit::map_exits` | 1 | 796 | 2.0 | 2.0 | 2.0 | 0/0/4/0 | done | [R1.md](wave4d/bt_game_core.world.transit.map_exits/R1.md) |
 | `bt_game_core::world::transit::restart` | 1 | 70 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave4d/bt_game_core.world.transit.restart/R1.md) |
 | `bt_game_core::world::triggers::player_control_zone` | 1 | 789 | 2.0 | 2.0 | 2.0 | 0/0/5/3 | done | [R1.md](wave4d/bt_game_core.world.triggers.player_control_zone/R1.md) |
+
+## Wave 5a
+
+| Unit | Files | View lines | Target | Grade | Worst | B/Ma/Mi/N | Status | Sheet |
+|---|---:|---:|---:|---:|---:|---|---|---|
+| `bt_game_content` | 1 | 12 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave5a/bt_game_content/R1.md) |
+| `bt_game_content::actor_ids` | 1 | 10 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave5a/bt_game_content.actor_ids/R1.md) |
+| `bt_game_content::collectibles` | 1 | 90 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave5a/bt_game_content.collectibles/R1.md) |
+| `bt_game_content::collectibles::bean_seed` | 1 | 148 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave5a/bt_game_content.collectibles.bean_seed/R1.md) |
+| `bt_game_content::collectibles::big_top_ticket` | 1 | 95 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave5a/bt_game_content.collectibles.big_top_ticket/R1.md) |
+| `bt_game_content::collectibles::cheato_page` | 1 | 196 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0) | 2.0 | 0/0/2/1 | done | [R1.md](wave5a/bt_game_content.collectibles.cheato_page/R1.md) |
+| `bt_game_content::collectibles::doubloon` | 1 | 144 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave5a/bt_game_content.collectibles.doubloon/R1.md) |
+| `bt_game_content::collectibles::dummy_jiggy` | 1 | 71 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave5a/bt_game_content.collectibles.dummy_jiggy/R1.md) |
+| `bt_game_content::collectibles::empty_honeycomb` | 1 | 195 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0) | 2.0 | 0/0/2/1 | done | [R1.md](wave5a/bt_game_content.collectibles.empty_honeycomb/R1.md) |
+| `bt_game_content::collectibles::glowbo` | 2 | 982 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0; line-weighted 2.2, the worst file is at 2.5) | 2.5 | 0/1/4/2 | rework | [R1.md](wave5a/bt_game_content.collectibles.glowbo/R1.md) |
+| `bt_game_content::collectibles::honeycomb_energy` | 2 | 823 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0) | 2.0 | 0/0/8/0 | done | [R1.md](wave5a/bt_game_content.collectibles.honeycomb_energy/R1.md) |
+| `bt_game_content::collectibles::invisibility_pot` | 1 | 126 | 2.0 | 1.5 | 1.5 | 0/0/1/0 | done | [R1.md](wave5a/bt_game_content.collectibles.invisibility_pot/R1.md) |
+| `bt_game_content::collectibles::jiggy` | 6 | 1500 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0) | 2.0 | 0/0/10/6 | done | [R1.md](wave5a/bt_game_content.collectibles.jiggy/R1.md) |
+| `bt_game_content::collectibles::jinjo` | 3 | 1204 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0; line-weighted 2.2, the worst file is at 2.5) | 2.5 | 0/1/9/2 | rework | [R1.md](wave5a/bt_game_content.collectibles.jinjo/R1.md) |
+| `bt_game_content::collectibles::nests` | 2 | 935 | 2.0 | 3.0 (correctness 1.0 / naturalness 3.0) | 3.0 | 0/1/6/1 | rework | [R1.md](wave5a/bt_game_content.collectibles.nests/R1.md) |
+| `bt_game_content::collectibles::pickups` | 3 | 597 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0) | 2.0 | 0/0/7/1 | done | [R1.md](wave5a/bt_game_content.collectibles.pickups/R1.md) |
+| `bt_game_content::collectibles::stop_n_swop` | 4 | 828 | 2.0 | 2.0 (correctness 3.0 / naturalness 2.0) | 3.0 | 1/0/8/3 | rework | [R1.md](wave5a/bt_game_content.collectibles.stop_n_swop/R1.md) |
+| `bt_game_content::handlers` | 1 | 11 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave5a/bt_game_content.handlers/R1.md) |
+| `bt_game_content::interactables` | 1 | 375 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0) | 2.0 | 0/0/2/1 | done | [R1.md](wave5a/bt_game_content.interactables/R1.md) |
+| `bt_game_content::interactables::area51_gate` | 1 | 168 | 2.0 | 2.0 | 2.0 | 0/0/4/2 | done | [R1.md](wave5a/bt_game_content.interactables.area51_gate/R1.md) |
+| `bt_game_content::interactables::battery` | 1 | 972 | 2.0 | 2.5 (correctness 1.5 / naturalness 2.5) | 2.5 | 0/1/7/1 | rework | [R1.md](wave5a/bt_game_content.interactables.battery/R1.md) |
+| `bt_game_content::interactables::battery_door` | 1 | 173 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave5a/bt_game_content.interactables.battery_door/R1.md) |
+| `bt_game_content::interactables::beehive` | 2 | 735 | 2.0 | 2.5 (correctness 1.5 / naturalness 2.5) | 2.5 | 0/1/5/1 | rework | [R1.md](wave5a/bt_game_content.interactables.beehive/R1.md) |
+| `bt_game_content::interactables::bill_drill_boulder` | 1 | 408 | 2.0 | 3.0 (correctness 3.0 / naturalness 2.0) | 3.0 | 1/0/6/0 | rework | [R1.md](wave5a/bt_game_content.interactables.bill_drill_boulder/R1.md) |
+| `bt_game_content::interactables::bill_drill_plate` | 1 | 706 | 2.0 | 3.0 (correctness 3.0 / naturalness 3.0) | 3.0 | 1/2/5/0 | rework | [R1.md](wave5a/bt_game_content.interactables.bill_drill_plate/R1.md) |
+| `bt_game_content::interactables::bob_panel` | 1 | 87 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave5a/bt_game_content.interactables.bob_panel/R1.md) |
+| `bt_game_content::interactables::bottles_plant_grill` | 1 | 67 | 2.0 | 2.0 | 2.0 | 0/0/3/1 | done | [R1.md](wave5a/bt_game_content.interactables.bottles_plant_grill/R1.md) |
+| `bt_game_content::interactables::bounce` | 1 | 61 | 2.0 | 1.5 | 1.5 | 0/0/1/0 | done | [R1.md](wave5a/bt_game_content.interactables.bounce/R1.md) |
+| `bt_game_content::interactables::breakables` | 2 | 297 | 2.0 | 2.0 | 2.0 | 0/0/7/1 | done | [R1.md](wave5a/bt_game_content.interactables.breakables/R1.md) |
+| `bt_game_content::interactables::bubble_elevator` | 1 | 585 | 2.0 | 2.0 (correctness 1.5 / naturalness 2.0) | 2.0 | 0/0/8/1 | done | [R1.md](wave5a/bt_game_content.interactables.bubble_elevator/R1.md) |
+| `bt_game_content::interactables::canary_mary_cage` | 1 | 349 | 2.0 | 2.5 (correctness 1.0 / naturalness 2.5) | 2.5 | 0/2/1/2 | rework | [R1.md](wave5a/bt_game_content.interactables.canary_mary_cage/R1.md) |
+| `bt_game_content::interactables::cannon` | 1 | 592 | 2.0 | 2.0 (correctness 1.5 / naturalness 2.0) | 2.0 | 0/0/8/1 | done | [R1.md](wave5a/bt_game_content.interactables.cannon/R1.md) |
+| `bt_game_content::interactables::cauldron_energy_bars` | 1 | 157 | 2.0 | 3.0 (correctness 3.0 / naturalness 1.5) | 3.0 | 1/0/1/2 | rework | [R1.md](wave5a/bt_game_content.interactables.cauldron_energy_bars/R1.md) |
+| `bt_game_content::interactables::cauldron_keep_entry_door` | 1 | 325 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave5a/bt_game_content.interactables.cauldron_keep_entry_door/R1.md) |
+| `bt_game_content::interactables::cave_of_horrors_doors` | 1 | 100 | 2.0 | 2.0 | 2.0 | 0/0/2/0 | done | [R1.md](wave5a/bt_game_content.interactables.cave_of_horrors_doors/R1.md) |
+| `bt_game_content::interactables::climb_base` | 1 | 197 | 2.0 | 2.0 | 2.0 | 0/0/3/2 | done | [R1.md](wave5a/bt_game_content.interactables.climb_base/R1.md) |
+| `bt_game_content::interactables::code_chamber_door` | 1 | 60 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave5a/bt_game_content.interactables.code_chamber_door/R1.md) |
+| `bt_game_content::interactables::colosseum_doors` | 1 | 123 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave5a/bt_game_content.interactables.colosseum_doors/R1.md) |
+| `bt_game_content::interactables::colosseum_portcullis` | 1 | 500 | 2.0 | 2.0 | 2.0 | 0/0/4/1 | done | [R1.md](wave5a/bt_game_content.interactables.colosseum_portcullis/R1.md) |
+| `bt_game_content::interactables::cracked_arch_wall` | 1 | 70 | 2.0 | 1.5 | 1.5 | 0/0/1/0 | done | [R1.md](wave5a/bt_game_content.interactables.cracked_arch_wall/R1.md) |
+| `bt_game_content::interactables::crash_mat` | 1 | 88 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave5a/bt_game_content.interactables.crash_mat/R1.md) |
+| `bt_game_content::interactables::crates` | 1 | 263 | 2.0 | 2.0 | 2.0 | 0/0/4/1 | done | [R1.md](wave5a/bt_game_content.interactables.crates/R1.md) |
+| `bt_game_content::interactables::davy_jones_locker_doors` | 1 | 150 | 2.0 | 2.0 | 2.0 | 0/0/3/1 | done | [R1.md](wave5a/bt_game_content.interactables.davy_jones_locker_doors/R1.md) |
+| `bt_game_content::interactables::deflector` | 1 | 71 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave5a/bt_game_content.interactables.deflector/R1.md) |
+| `bt_game_content::interactables::dino_switches` | 1 | 565 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0) | 2.0 | 0/0/3/0 | done | [R1.md](wave5a/bt_game_content.interactables.dino_switches/R1.md) |
+| `bt_game_content::interactables::dirt_pile` | 1 | 356 | 2.0 | 3.0 (correctness 3.0 / naturalness 2.5) | 3.0 | 1/1/5/0 | rework | [R1.md](wave5a/bt_game_content.interactables.dirt_pile/R1.md) |
+| `bt_game_content::interactables::door` | 3 | 1106 | 2.0 | 2.5 (correctness 1.5 / naturalness 2.5) | 2.5 | 0/2/8/4 | rework | [R1.md](wave5a/bt_game_content.interactables.door/R1.md) |
+| `bt_game_content::interactables::drawbridge_switches` | 1 | 172 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave5a/bt_game_content.interactables.drawbridge_switches/R1.md) |
+| `bt_game_content::interactables::dumbwaiter_lift` | 1 | 577 | 2.0 | 2.0 (correctness 1.5 / naturalness 2.0) | 2.0 | 0/0/4/2 | done | [R1.md](wave5a/bt_game_content.interactables.dumbwaiter_lift/R1.md) |
+| `bt_game_content::interactables::electric_fence` | 1 | 155 | 2.0 | 2.0 | 2.0 | 0/0/3/0 | done | [R1.md](wave5a/bt_game_content.interactables.electric_fence/R1.md) |
+| `bt_game_content::interactables::exploding_chain_links` | 1 | 81 | 2.0 | 1.5 | 1.5 | 0/0/1/2 | done | [R1.md](wave5a/bt_game_content.interactables.exploding_chain_links/R1.md) |
+| `bt_game_content::interactables::fire_torch` | 1 | 675 | 2.0 | 2.0 (correctness 1.5 / naturalness 2.0) | 2.0 | 0/0/7/2 | done | [R1.md](wave5a/bt_game_content.interactables.fire_torch/R1.md) |
+| `bt_game_content::interactables::flight_pad_switch` | 1 | 197 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave5a/bt_game_content.interactables.flight_pad_switch/R1.md) |
+| `bt_game_content::interactables::footwear` | 1 | 359 | 2.0 | 2.5 (correctness 1.0 / naturalness 2.5) | 2.5 | 0/1/2/3 | rework | [R1.md](wave5a/bt_game_content.interactables.footwear/R1.md) |
+| `bt_game_content::interactables::ggm_lobby_door` | 1 | 97 | 2.0 | 1.5 (correctness 1.0 / naturalness 1.5) | 1.5 | 0/0/1/2 | done | [R1.md](wave5a/bt_game_content.interactables.ggm_lobby_door/R1.md) |
+| `bt_game_content::interactables::gold_snakehead` | 1 | 344 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0) | 2.0 | 0/0/2/1 | done | [R1.md](wave5a/bt_game_content.interactables.gold_snakehead/R1.md) |
+| `bt_game_content::interactables::grill_door` | 1 | 235 | 2.0 | 2.5 (correctness 1.0 / naturalness 2.5) | 2.5 | 0/1/1/2 | rework | [R1.md](wave5a/bt_game_content.interactables.grill_door/R1.md) |
+| `bt_game_content::interactables::heggy_split_up_cover` | 1 | 93 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave5a/bt_game_content.interactables.heggy_split_up_cover/R1.md) |
+| `bt_game_content::interactables::ice_cube` | 1 | 497 | 2.0 | 2.0 | 2.0 | 0/0/5/1 | done | [R1.md](wave5a/bt_game_content.interactables.ice_cube/R1.md) |
+| `bt_game_content::interactables::ice_key_vault_door` | 1 | 438 | 2.0 | 2.0 | 2.0 | 0/0/4/1 | done | [R1.md](wave5a/bt_game_content.interactables.ice_key_vault_door/R1.md) |
+| `bt_game_content::interactables::jade_snake_grove_gate` | 1 | 252 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave5a/bt_game_content.interactables.jade_snake_grove_gate/R1.md) |
+| `bt_game_content::interactables::kickball_stadium_doors` | 1 | 129 | 2.0 | 2.0 | 2.0 | 0/0/2/0 | done | [R1.md](wave5a/bt_game_content.interactables.kickball_stadium_doors/R1.md) |
+| `bt_game_content::interactables::lagoon_inn_blocked_wall` | 1 | 258 | 2.0 | 2.0 | 2.0 | 0/0/3/3 | done | [R1.md](wave5a/bt_game_content.interactables.lagoon_inn_blocked_wall/R1.md) |
+| `bt_game_content::interactables::lift_doors` | 1 | 132 | 2.0 | 1.5 | 1.5 | 0/0/1/0 | done | [R1.md](wave5a/bt_game_content.interactables.lift_doors/R1.md) |
+| `bt_game_content::interactables::link_grills` | 1 | 212 | 2.0 | 1.5 | 1.5 | 0/0/1/0 | done | [R1.md](wave5a/bt_game_content.interactables.link_grills/R1.md) |
+| `bt_game_content::interactables::lobby_door` | 1 | 146 | 2.0 | 1.5 (correctness 1.0 / naturalness 1.5) | 1.5 | 0/0/1/1 | done | [R1.md](wave5a/bt_game_content.interactables.lobby_door/R1.md) |
+| `bt_game_content::interactables::loggo_breakable` | 1 | 55 | 2.0 | 1.5 | 1.5 | 0/0/1/0 | done | [R1.md](wave5a/bt_game_content.interactables.loggo_breakable/R1.md) |
+| `bt_game_content::interactables::madame_grunty_tent_door` | 1 | 55 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave5a/bt_game_content.interactables.madame_grunty_tent_door/R1.md) |
+| `bt_game_content::interactables::main_entrance` | 1 | 311 | 2.0 | 2.0 | 2.0 | 0/0/3/1 | done | [R1.md](wave5a/bt_game_content.interactables.main_entrance/R1.md) |
+| `bt_game_content::interactables::mermaid_statue_puzzle` | 1 | 205 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0) | 2.0 | 0/0/2/1 | done | [R1.md](wave5a/bt_game_content.interactables.mermaid_statue_puzzle/R1.md) |
+| `bt_game_content::interactables::move_pads` | 1 | 219 | 2.0 | 2.0 | 2.0 | 0/0/2/1 | done | [R1.md](wave5a/bt_game_content.interactables.move_pads/R1.md) |
+| `bt_game_content::interactables::mumbo_pad` | 6 | 1708 | 2.0 | 2.5 (the worst files stay at 3.0) | 3.0 | 1/3/11/7 | rework | [R1.md](wave5a/bt_game_content.interactables.mumbo_pad/R1.md) |
+| `bt_game_content::interactables::mumbo_skull` | 3 | 170 | 2.0 | 1.5 | 1.5 | 0/0/2/3 | done | [R1.md](wave5a/bt_game_content.interactables.mumbo_skull/R1.md) |
+| `bt_game_content::interactables::old_king_coal_door` | 1 | 65 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave5a/bt_game_content.interactables.old_king_coal_door/R1.md) |
+| `bt_game_content::interactables::onion_platform` | 1 | 350 | 2.0 | 3.0 (correctness 3.0 / naturalness 2.5) | 3.0 | 1/1/3/2 | rework | [R1.md](wave5a/bt_game_content.interactables.onion_platform/R1.md) |
+| `bt_game_content::interactables::perspex_box` | 1 | 162 | 2.0 | 1.5 | 1.5 | 0/0/0/1 | done | [R1.md](wave5a/bt_game_content.interactables.perspex_box/R1.md) |
+| `bt_game_content::interactables::pine_grove_door` | 1 | 145 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave5a/bt_game_content.interactables.pine_grove_door/R1.md) |
+| `bt_game_content::interactables::poster` | 1 | 65 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave5a/bt_game_content.interactables.poster/R1.md) |
+| `bt_game_content::interactables::roar_grill` | 1 | 181 | 2.0 | 2.0 | 2.0 | 0/0/3/1 | done | [R1.md](wave5a/bt_game_content.interactables.roar_grill/R1.md) |
+| `bt_game_content::interactables::roof_breakables` | 1 | 253 | 2.0 | 2.0 | 2.0 | 0/0/5/0 | done | [R1.md](wave5a/bt_game_content.interactables.roof_breakables/R1.md) |
+| `bt_game_content::interactables::roof_doors` | 1 | 248 | 2.0 | 2.0 | 2.0 | 0/0/2/2 | done | [R1.md](wave5a/bt_game_content.interactables.roof_doors/R1.md) |
+| `bt_game_content::interactables::shock_pad_switch` | 1 | 223 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave5a/bt_game_content.interactables.shock_pad_switch/R1.md) |
+| `bt_game_content::interactables::signpost` | 1 | 207 | 2.0 | 2.5 (correctness 2.0 / naturalness 2.0) | 2.5 | 0/1/2/1 | rework | [R1.md](wave5a/bt_game_content.interactables.signpost/R1.md) |
+| `bt_game_content::interactables::slab_door` | 2 | 151 | 2.0 | 1.5 (correctness 1.0 / naturalness 1.5) | 1.5 | 0/0/1/3 | done | [R1.md](wave5a/bt_game_content.interactables.slab_door/R1.md) |
+| `bt_game_content::interactables::small_trex_door` | 1 | 134 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave5a/bt_game_content.interactables.small_trex_door/R1.md) |
+| `bt_game_content::interactables::spiral_mountain_egg_grate` | 1 | 93 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave5a/bt_game_content.interactables.spiral_mountain_egg_grate/R1.md) |
+| `bt_game_content::interactables::split_up_pads` | 1 | 351 | 2.0 | 2.0 | 2.0 | 0/0/3/2 | done | [R1.md](wave5a/bt_game_content.interactables.split_up_pads/R1.md) |
+| `bt_game_content::interactables::station_doors` | 1 | 562 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0) | 2.0 | 0/0/3/2 | done | [R1.md](wave5a/bt_game_content.interactables.station_doors/R1.md) |
+| `bt_game_content::interactables::superstash` | 1 | 594 | 2.0 | 2.0 | 2.0 | 0/0/4/1 | done | [R1.md](wave5a/bt_game_content.interactables.superstash/R1.md) |
+| `bt_game_content::interactables::swappy` | 1 | 300 | 2.0 | 3.0 (naturalness 2.0; the bug sets the grade) | 3.0 | 1/0/3/1 | rework | [R1.md](wave5a/bt_game_content.interactables.swappy/R1.md) |
+| `bt_game_content::interactables::switch` | 1 | 724 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0) | 2.0 | 0/0/6/0 | done | [R1.md](wave5a/bt_game_content.interactables.switch/R1.md) |
+| `bt_game_content::interactables::talon_torpedo_boulder` | 1 | 131 | 2.0 | 2.0 | 2.0 | 0/0/4/0 | done | [R1.md](wave5a/bt_game_content.interactables.talon_torpedo_boulder/R1.md) |
+| `bt_game_content::interactables::talon_torpedo_wall` | 1 | 51 | 2.0 | 1.5 | 1.5 | 0/0/1/1 | done | [R1.md](wave5a/bt_game_content.interactables.talon_torpedo_wall/R1.md) |
+| `bt_game_content::interactables::targitzan_temple` | 4 | 647 | 2.0 | 2.0 | 2.0 | 0/0/5/3 | done | [R1.md](wave5a/bt_game_content.interactables.targitzan_temple/R1.md) |
+| `bt_game_content::interactables::tnt` | 3 | 637 | 2.0 | 2.0 | 2.0 | 0/0/8/1 | done | [R1.md](wave5a/bt_game_content.interactables.tnt/R1.md) |
+| `bt_game_content::interactables::tnt_demolition` | 2 | 82 | 2.0 | 1.5 | 1.5 | 0/0/1/0 | done | [R1.md](wave5a/bt_game_content.interactables.tnt_demolition/R1.md) |
+| `bt_game_content::interactables::trash_can_lid` | 1 | 164 | 2.0 | 1.5 | 1.5 | 0/0/1/0 | done | [R1.md](wave5a/bt_game_content.interactables.trash_can_lid/R1.md) |
+| `bt_game_content::interactables::ufo_exterior_door` | 1 | 74 | 2.0 | 2.0 | 2.0 | 0/0/3/0 | done | [R1.md](wave5a/bt_game_content.interactables.ufo_exterior_door/R1.md) |
+| `bt_game_content::interactables::van_door` | 1 | 249 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0) | 2.0 | 0/0/4/3 | done | [R1.md](wave5a/bt_game_content.interactables.van_door/R1.md) |
+| `bt_game_content::interactables::wall_crusher` | 2 | 599 | 2.0 | 3.0 (correctness 3.0 / naturalness 2.0) | 3.0 | 1/0/3/1 | rework | [R1.md](wave5a/bt_game_content.interactables.wall_crusher/R1.md) |
+| `bt_game_content::interactables::warp_pad` | 2 | 770 | 2.0 | 3.0 | 3.0 | 0/1/5/3 | rework | [R1.md](wave5a/bt_game_content.interactables.warp_pad/R1.md) |
+| `bt_game_content::interactables::warp_silo` | 1 | 719 | 2.0 | 2.0 | 2.0 | 0/0/4/0 | done | [R1.md](wave5a/bt_game_content.interactables.warp_silo/R1.md) |
+| `bt_game_content::interactables::washer_door` | 1 | 193 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0) | 2.0 | 0/0/2/0 | done | [R1.md](wave5a/bt_game_content.interactables.washer_door/R1.md) |
+| `bt_game_content::interactables::wasp_statue` | 1 | 365 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0) | 2.0 | 0/0/4/1 | done | [R1.md](wave5a/bt_game_content.interactables.wasp_statue/R1.md) |
+| `bt_game_content::interactables::waterfall_grill` | 1 | 253 | 2.0 | 2.0 | 2.0 | 0/0/3/2 | done | [R1.md](wave5a/bt_game_content.interactables.waterfall_grill/R1.md) |
+| `bt_game_content::interactables::weldar_door` | 1 | 475 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.0) | 2.0 | 0/0/3/3 | done | [R1.md](wave5a/bt_game_content.interactables.weldar_door/R1.md) |
+| `bt_game_content::interactables::world_entry_doors` | 5 | 1162 | 2.0 | 2.5 (correctness 3.0 / naturalness 2.0) | 3.0 | 1/0/8/6 | rework | [R1.md](wave5a/bt_game_content.interactables.world_entry_doors/R1.md) |
+| `bt_game_content::kind` | 1 | 11 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave5a/bt_game_content.kind/R1.md) |
+| `bt_game_content::state` | 1 | 175 | 2.0 | 1.5 | 1.5 | 0/0/0/2 | done | [R1.md](wave5a/bt_game_content.state/R1.md) |
+| `bt_game_content::world::environments::grunty_industries::tannoy` | 1 | 22 | 2.0 | 1.0 | 1.0 | 0/0/0/0 | done | [R1.md](wave5a/bt_game_content.world.environments.grunty_industries.tannoy/R1.md) |
+| `bt_game_core::collectibles` | 4 | 1553 | 2.0 | 2.0 (correctness 1.0 / naturalness 2.5) | 3.0 | 0/2/9/5 | rework | [R1.md](wave5a/bt_game_core.collectibles/R1.md) |
