@@ -226,12 +226,18 @@ pub struct Interactables {
 /// The state of `actors::enemies`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Enemies {
+    /// The boxing glove's and its base's ROM content.
+    pub boxing_glove: crate::actors::enemies::boxing_glove::BoxingGloveData,
     /// The gargoyle's and its fireball's ROM content.
     pub gargoyle: crate::actors::enemies::gargoyle::GargoyleData,
     /// The lava hand's ROM content.
     pub lava_hand: crate::actors::enemies::lava_hand::LavaHandData,
+    /// The Stomping Plains foot's ROM content.
+    pub stomping_plains_foot: crate::actors::enemies::stomping_plains_foot::StompingPlainsFootData,
     /// The stone dart gun's and its dart's ROM content.
     pub stone_dart_gun: crate::actors::enemies::stone_dart_gun::StoneDartGunData,
+    /// The TNT box's and its stick's ROM content.
+    pub tnt_box: crate::actors::enemies::tnt_box::TntBoxData,
     /// The wall snake's ROM content.
     pub wall_snake: crate::actors::enemies::wall_snake::WallSnakeData,
 }

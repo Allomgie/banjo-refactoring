@@ -3,27 +3,54 @@
 //! The TUs this module receives are listed under `bt_game::actors::enemies` in `docs/TU_MAP.md` and
 //! `docs/TU_MAP_OVERLAYS.md`. The family's list of kinds is [`enemy_kinds`].
 
+pub mod boxing_glove;
 pub mod gargoyle;
 pub mod lava_hand;
+pub mod stomping_plains_foot;
 pub mod stone_dart_gun;
+pub mod tnt_box;
 pub mod wall_snake;
 
+use boxing_glove::{BoxingGloveWorld, boxing_glove_kinds};
 use bt_game_core::actors::framework::{KindEntry, kind::ActorId};
 use gargoyle::{GargoyleWorld, gargoyle_kinds};
 use lava_hand::{LavaHandWorld, lava_hand_kinds};
+use stomping_plains_foot::{StompingPlainsFootWorld, stomping_plains_foot_kinds};
 use stone_dart_gun::{StoneDartGunWorld, stone_dart_gun_kinds};
+use tnt_box::{TntBoxWorld, tnt_box_kinds};
 use wall_snake::{WallSnakeWorld, wall_snake_kinds};
 
 /// What the kinds of the family need of the world.
-pub trait EnemiesWorld: GargoyleWorld + LavaHandWorld + StoneDartGunWorld + WallSnakeWorld {}
+pub trait EnemiesWorld:
+    BoxingGloveWorld
+    + GargoyleWorld
+    + LavaHandWorld
+    + StompingPlainsFootWorld
+    + StoneDartGunWorld
+    + TntBoxWorld
+    + WallSnakeWorld
+{
+}
 
-impl<W: GargoyleWorld + LavaHandWorld + StoneDartGunWorld + WallSnakeWorld> EnemiesWorld for W {}
+impl<W> EnemiesWorld for W where
+    W: BoxingGloveWorld
+        + GargoyleWorld
+        + LavaHandWorld
+        + StompingPlainsFootWorld
+        + StoneDartGunWorld
+        + TntBoxWorld
+        + WallSnakeWorld
+{
+}
 
 /// The kinds of the family, each with the actor id it is registered under (the rows of the
 /// original's table of getters, `ge/markersDll.c`).
 pub fn enemy_kinds<W: EnemiesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     let mut kinds = gargoyle_kinds::<W>();
+    kinds.extend(boxing_glove_kinds::<W>());
     kinds.extend(lava_hand_kinds::<W>());
+    kinds.extend(stomping_plains_foot_kinds::<W>());
+    kinds.extend(tnt_box_kinds::<W>());
     kinds.extend(stone_dart_gun_kinds::<W>());
     kinds.extend(wall_snake_kinds::<W>());
     kinds

@@ -39008,3 +39008,75 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The ROM content of the module; the parts of the arena add theirs."
+
+# 5b-3 boxing_glove (bt_game_content::actors::enemies::{boxing_glove, stomping_plains_foot, tnt_box})
+
+[[type]]
+name = "BoxingGloveData"
+module = "bt_game::actors::enemies::boxing_glove"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the boxing glove and its base (overlays/ch/boxingglove.c): the base's loop sound D_80800798 and the punch D_808007A0 (both _chboxingglove)."
+
+[[type]]
+name = "Home"
+module = "bt_game::actors::enemies::boxing_glove"
+kind = "struct"
+size = 32
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block (actorData words) of the boxing glove and of its base: the height they rest from (word 4); the other words are unused."
+
+[[type]]
+name = "AvoidedSpheres"
+module = "bt_game::actors::enemies::boxing_glove"
+kind = "struct"
+size = 64
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The boxing glove's data block 0: the spheres of up to four actors 0x34D it does not rise under."
+
+[[type]]
+name = "Sphere"
+module = "bt_game::actors::enemies::boxing_glove"
+kind = "struct"
+size = 16
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A sphere the boxing glove does not rise in: the centre and the radius."
+
+[[type]]
+name = "FootLocal"
+module = "bt_game::actors::enemies::stomping_plains_foot"
+kind = "struct"
+size = 32
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block (actorData words) of the Stomping Plains foot: the track point (words 0 to 2); the other words are unused."
+
+[[type]]
+name = "StompingPlainsFootData"
+module = "bt_game::actors::enemies::stomping_plains_foot"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the Stomping Plains foot (overlays/ch/dino/foot.c): the opacity curve D_80800860, the sounds D_80800880 and D_80800890 and the dust D_808008A0 (all _chdinofoot)."
+
+[[type]]
+name = "TntBoxData"
+module = "bt_game::actors::enemies::tnt_box"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the TNT box and its stick (overlays/ch/tnt/box.c): the particle scripts D_808008D0, D_808008F4, D_80800A18, D_80800A3C and D_80800A80, the sounds D_80800938 and D_80800A78 and the flash's colour D_80800AC8 (all _chtntbox)."

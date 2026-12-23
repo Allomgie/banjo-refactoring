@@ -1,0 +1,402 @@
+# Harness specification for bt_game_content::actors::enemies::boxing_glove (docs/VERIFICATION.md §4; wave 5, unit 5b-3, plan 5b/g3/boxing_glove.md).
+#
+# overlays/ch/boxingglove.c (overlay chboxingglove, 10 functions): the boxing glove and its base.
+# The actors are the vector the state word actor_array points to. The own actor's local block (+0x18) holds the height of its home (word 4);
+# the glove's data block 0 is a block of the handle table.
+# The frame's time, the players' sense, the reply registers, the deletion marks and all arithmetic run for real over the state words;
+# every service of the port (rule 19a) is the case's stub.
+#
+# Written by the unit's generator; the layouts of the vector and the markers are ice_cube.toml's.
+
+module = "bt_game_content::actors::enemies::boxing_glove"
+tu = "overlays/ch/boxingglove.c"
+overlays = ["chboxingglove", "subaddiefind"]
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop", points_to = "CubeProp" },
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 2, 3, 0xFFFE, 0xFFFF] },
+  { offset = 0x16, type = "u16", name = "animation", special = [0, 1, 0x7FFF, 0xFFFF] },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFF] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", special = [0, 0x20, 0x40, 0x60, 0x80, 0xA0] },
+  { offset = 0x24, type = "u32", name = "packed_high", special = [0, 0xFFFFFFFF, 0x2000, 0x1000] },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0xFFFFFFFF, 0x2000, 0x4000, 0x8000] },
+]
+
+[[layout]]
+name = "CubeProp"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "u32", name = "head" },
+  { offset = 0x4, type = "i16[3]", name = "position", range = [-1000.0, 1000.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0xA, type = "u16", name = "flags", special = [0, 2, 0xFFFD, 0xFFFF] },
+]
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+[[layout]]
+name = "Sense"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-1000.0, 1000.0], special = [0.0, 100.0, -100.0] },
+  { offset = 0xC, type = "i16", name = "present", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0xE, type = "i16", name = "noticeable", special = [0, 1, -1, 0x7FFF, -32768] },
+]
+
+[[layout]]
+name = "ActorVector"
+size = 0x3c0
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker_0" },
+  { offset = 0x14, type = "f32[3]", name = "position_0", range = [-1500.0, 1500.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0x20, type = "ptr", name = "kind_0" },
+  { offset = 0x38, type = "i32", name = "variant_0", range = [0.0, 16.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+  { offset = 0x48, type = "f32", name = "scale_0", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x4c, type = "ptr", name = "partner_0" },
+  { offset = 0x50, type = "ptr", name = "link_0" },
+  { offset = 0x54, type = "f32[3]", name = "rotation_0", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0x60, type = "f32", name = "target_pitch_0", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x64, type = "f32", name = "target_yaw_0", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x68, type = "f32", name = "timer_0", range = [-1.0, 3.0], special = [0.0, 0.5, 1.0, 1.9] },
+  { offset = 0x6f, type = "u8", name = "loop_sound_0", special = [0, 1, 5, 255] },
+  { offset = 0x74, type = "u32", name = "lifecycle_0", special = [0, 0x10000, 0x20000, 0x80000, 0x100000, 0x180000, 0x1000000, 0x11F0000, 0xFFFFFFFF] },
+  { offset = 0x7c, type = "u32", name = "ids_0", special = [0, 0xFFFFFFFF] },
+  { offset = 0x80, type = "u32", name = "territory_0", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0x1800, 0x1C00, 0x2000, 0x2400, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x84, type = "u32", name = "behaviour_0", special = [0, 0x20, 0x100000, 0x100020, 0x1980, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x88, type = "u32", name = "presentation_0", special = [0, 0x40000, 0x800000, 0xFFFFFFFF, 0x4000] },
+  { offset = 0x8c, type = "u32", name = "activity_0", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0x92, type = "i16", name = "handle_0_0", range = [0.0, 0.0] },
+  { offset = 0x94, type = "i16", name = "handle_1_0", range = [0.0, 0.0] },
+  { offset = 0x96, type = "i16", name = "handle_2_0", range = [0.0, 0.0] },
+  { offset = 0x9c, type = "i16", name = "animation_0", range = [0.0, 0.0] },
+  { offset = 0xac, type = "ptr", name = "marker_1" },
+  { offset = 0xb0, type = "f32[3]", name = "position_1", range = [-1500.0, 1500.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0xbc, type = "ptr", name = "kind_1" },
+  { offset = 0xd4, type = "i32", name = "variant_1", range = [0.0, 16.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+  { offset = 0xe4, type = "f32", name = "scale_1", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0xe8, type = "ptr", name = "partner_1" },
+  { offset = 0xec, type = "ptr", name = "link_1" },
+  { offset = 0xf0, type = "f32[3]", name = "rotation_1", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0xfc, type = "f32", name = "target_pitch_1", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x100, type = "f32", name = "target_yaw_1", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x104, type = "f32", name = "timer_1", range = [-1.0, 3.0], special = [0.0, 0.5, 1.0, 1.9] },
+  { offset = 0x10b, type = "u8", name = "loop_sound_1", special = [0, 1, 5, 255] },
+  { offset = 0x110, type = "u32", name = "lifecycle_1", special = [0, 0x10000, 0x20000, 0x80000, 0x100000, 0x180000, 0x1000000, 0x11F0000, 0xFFFFFFFF] },
+  { offset = 0x118, type = "u32", name = "ids_1", special = [0, 0xFFFFFFFF] },
+  { offset = 0x11c, type = "u32", name = "territory_1", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0x1800, 0x1C00, 0x2000, 0x2400, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x120, type = "u32", name = "behaviour_1", special = [0, 0x20, 0x100000, 0x100020, 0x1980, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x124, type = "u32", name = "presentation_1", special = [0, 0x40000, 0x800000, 0xFFFFFFFF, 0x4000] },
+  { offset = 0x128, type = "u32", name = "activity_1", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0x12e, type = "i16", name = "handle_0_1", range = [0.0, 0.0] },
+  { offset = 0x130, type = "i16", name = "handle_1_1", range = [0.0, 0.0] },
+  { offset = 0x132, type = "i16", name = "handle_2_1", range = [0.0, 0.0] },
+  { offset = 0x138, type = "i16", name = "animation_1", range = [0.0, 0.0] },
+  { offset = 0x148, type = "ptr", name = "marker_2" },
+  { offset = 0x14c, type = "f32[3]", name = "position_2", range = [-1500.0, 1500.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0x158, type = "ptr", name = "kind_2" },
+  { offset = 0x170, type = "i32", name = "variant_2", range = [0.0, 16.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+  { offset = 0x180, type = "f32", name = "scale_2", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x184, type = "ptr", name = "partner_2" },
+  { offset = 0x188, type = "ptr", name = "link_2" },
+  { offset = 0x18c, type = "f32[3]", name = "rotation_2", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0x198, type = "f32", name = "target_pitch_2", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x19c, type = "f32", name = "target_yaw_2", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x1a0, type = "f32", name = "timer_2", range = [-1.0, 3.0], special = [0.0, 0.5, 1.0, 1.9] },
+  { offset = 0x1a7, type = "u8", name = "loop_sound_2", special = [0, 1, 5, 255] },
+  { offset = 0x1ac, type = "u32", name = "lifecycle_2", special = [0, 0x10000, 0x20000, 0x80000, 0x100000, 0x180000, 0x1000000, 0x11F0000, 0xFFFFFFFF] },
+  { offset = 0x1b4, type = "u32", name = "ids_2", special = [0, 0xFFFFFFFF] },
+  { offset = 0x1b8, type = "u32", name = "territory_2", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0x1800, 0x1C00, 0x2000, 0x2400, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x1bc, type = "u32", name = "behaviour_2", special = [0, 0x20, 0x100000, 0x100020, 0x1980, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x1c0, type = "u32", name = "presentation_2", special = [0, 0x40000, 0x800000, 0xFFFFFFFF, 0x4000] },
+  { offset = 0x1c4, type = "u32", name = "activity_2", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0x1ca, type = "i16", name = "handle_0_2", range = [0.0, 0.0] },
+  { offset = 0x1cc, type = "i16", name = "handle_1_2", range = [0.0, 0.0] },
+  { offset = 0x1ce, type = "i16", name = "handle_2_2", range = [0.0, 0.0] },
+  { offset = 0x1d4, type = "i16", name = "animation_2", range = [0.0, 0.0] },
+  { offset = 0x1e4, type = "ptr", name = "marker_3" },
+  { offset = 0x1e8, type = "f32[3]", name = "position_3", range = [-1500.0, 1500.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0x1f4, type = "ptr", name = "kind_3" },
+  { offset = 0x20c, type = "i32", name = "variant_3", range = [0.0, 16.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+  { offset = 0x21c, type = "f32", name = "scale_3", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x220, type = "ptr", name = "partner_3" },
+  { offset = 0x224, type = "ptr", name = "link_3" },
+  { offset = 0x228, type = "f32[3]", name = "rotation_3", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0x234, type = "f32", name = "target_pitch_3", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x238, type = "f32", name = "target_yaw_3", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x23c, type = "f32", name = "timer_3", range = [-1.0, 3.0], special = [0.0, 0.5, 1.0, 1.9] },
+  { offset = 0x243, type = "u8", name = "loop_sound_3", special = [0, 1, 5, 255] },
+  { offset = 0x248, type = "u32", name = "lifecycle_3", special = [0, 0x10000, 0x20000, 0x80000, 0x100000, 0x180000, 0x1000000, 0x11F0000, 0xFFFFFFFF] },
+  { offset = 0x250, type = "u32", name = "ids_3", special = [0, 0xFFFFFFFF] },
+  { offset = 0x254, type = "u32", name = "territory_3", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0x1800, 0x1C00, 0x2000, 0x2400, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x258, type = "u32", name = "behaviour_3", special = [0, 0x20, 0x100000, 0x100020, 0x1980, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x25c, type = "u32", name = "presentation_3", special = [0, 0x40000, 0x800000, 0xFFFFFFFF, 0x4000] },
+  { offset = 0x260, type = "u32", name = "activity_3", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0x266, type = "i16", name = "handle_0_3", range = [0.0, 0.0] },
+  { offset = 0x268, type = "i16", name = "handle_1_3", range = [0.0, 0.0] },
+  { offset = 0x26a, type = "i16", name = "handle_2_3", range = [0.0, 0.0] },
+  { offset = 0x270, type = "i16", name = "animation_3", range = [0.0, 0.0] },
+  { offset = 0x280, type = "ptr", name = "marker_4" },
+  { offset = 0x284, type = "f32[3]", name = "position_4", range = [-1500.0, 1500.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0x290, type = "ptr", name = "kind_4" },
+  { offset = 0x2a8, type = "i32", name = "variant_4", range = [0.0, 16.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+  { offset = 0x2b8, type = "f32", name = "scale_4", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x2bc, type = "ptr", name = "partner_4" },
+  { offset = 0x2c0, type = "ptr", name = "link_4" },
+  { offset = 0x2c4, type = "f32[3]", name = "rotation_4", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0x2d0, type = "f32", name = "target_pitch_4", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x2d4, type = "f32", name = "target_yaw_4", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x2d8, type = "f32", name = "timer_4", range = [-1.0, 3.0], special = [0.0, 0.5, 1.0, 1.9] },
+  { offset = 0x2df, type = "u8", name = "loop_sound_4", special = [0, 1, 5, 255] },
+  { offset = 0x2e4, type = "u32", name = "lifecycle_4", special = [0, 0x10000, 0x20000, 0x80000, 0x100000, 0x180000, 0x1000000, 0x11F0000, 0xFFFFFFFF] },
+  { offset = 0x2ec, type = "u32", name = "ids_4", special = [0, 0xFFFFFFFF] },
+  { offset = 0x2f0, type = "u32", name = "territory_4", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0x1800, 0x1C00, 0x2000, 0x2400, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x2f4, type = "u32", name = "behaviour_4", special = [0, 0x20, 0x100000, 0x100020, 0x1980, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x2f8, type = "u32", name = "presentation_4", special = [0, 0x40000, 0x800000, 0xFFFFFFFF, 0x4000] },
+  { offset = 0x2fc, type = "u32", name = "activity_4", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0x302, type = "i16", name = "handle_0_4", range = [0.0, 0.0] },
+  { offset = 0x304, type = "i16", name = "handle_1_4", range = [0.0, 0.0] },
+  { offset = 0x306, type = "i16", name = "handle_2_4", range = [0.0, 0.0] },
+  { offset = 0x30c, type = "i16", name = "animation_4", range = [0.0, 0.0] },
+  { offset = 0x31c, type = "ptr", name = "marker_5" },
+  { offset = 0x320, type = "f32[3]", name = "position_5", range = [-1500.0, 1500.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0x32c, type = "ptr", name = "kind_5" },
+  { offset = 0x344, type = "i32", name = "variant_5", range = [0.0, 16.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+  { offset = 0x354, type = "f32", name = "scale_5", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x358, type = "ptr", name = "partner_5" },
+  { offset = 0x35c, type = "ptr", name = "link_5" },
+  { offset = 0x360, type = "f32[3]", name = "rotation_5", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0x36c, type = "f32", name = "target_pitch_5", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x370, type = "f32", name = "target_yaw_5", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x374, type = "f32", name = "timer_5", range = [-1.0, 3.0], special = [0.0, 0.5, 1.0, 1.9] },
+  { offset = 0x37b, type = "u8", name = "loop_sound_5", special = [0, 1, 5, 255] },
+  { offset = 0x380, type = "u32", name = "lifecycle_5", special = [0, 0x10000, 0x20000, 0x80000, 0x100000, 0x180000, 0x1000000, 0x11F0000, 0xFFFFFFFF] },
+  { offset = 0x388, type = "u32", name = "ids_5", special = [0, 0xFFFFFFFF] },
+  { offset = 0x38c, type = "u32", name = "territory_5", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0x1800, 0x1C00, 0x2000, 0x2400, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x390, type = "u32", name = "behaviour_5", special = [0, 0x20, 0x100000, 0x100020, 0x1980, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x394, type = "u32", name = "presentation_5", special = [0, 0x40000, 0x800000, 0xFFFFFFFF, 0x4000] },
+  { offset = 0x398, type = "u32", name = "activity_5", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0x39e, type = "i16", name = "handle_0_5", range = [0.0, 0.0] },
+  { offset = 0x3a0, type = "i16", name = "handle_1_5", range = [0.0, 0.0] },
+  { offset = 0x3a2, type = "i16", name = "handle_2_5", range = [0.0, 0.0] },
+  { offset = 0x3a8, type = "i16", name = "animation_5", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "V3"
+size = 12
+fields = [
+  { offset = 0, type = "f32[3]", name = "v", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] },
+]
+
+# D_80135A70: the registers of the reply to a message (func_80101010 sets the vector, func_80101080 reads the pointer).
+[[layout]]
+name = "Replies"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "vector", range = [-1000.0, 1000.0] },
+  { offset = 0xC, type = "f32", name = "value", range = [-1000.0, 1000.0] },
+  { offset = 0x10, type = "ptr", name = "pointer" },
+]
+
+# A node prop: the parameter word (+0xC) with its two halves.
+[[layout]]
+name = "NodeProp"
+size = 0x14
+fields = [
+  { offset = 0xC, type = "u32", name = "parameter" },
+]
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# The time of the last frame (func_800D8FF8 returns it, the timers step by it).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.5, 0.25]
+
+# What the actors know of the players.
+[[state]]
+name = "player_sense"
+global = "D_80136F50"
+layout = "Sense"
+
+[[state]]
+name = "replies"
+global = "D_80135A70"
+layout = "Replies"
+
+# The number of actors marked for deletion.
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [0.0, 100.0]
+
+# The table of the heap's handles (func_8001B798): the glove's data block 0 is the block of handle 1.
+[[layout]]
+name = "Spheres"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "centre_0", range = [-1500.0, 1500.0] },
+  { offset = 0xc, type = "f32", name = "radius_0", range = [0.0, 400.0] },
+  { offset = 0x10, type = "f32[3]", name = "centre_1", range = [-1500.0, 1500.0] },
+  { offset = 0x1c, type = "f32", name = "radius_1", range = [0.0, 400.0] },
+  { offset = 0x20, type = "f32[3]", name = "centre_2", range = [-1500.0, 1500.0] },
+  { offset = 0x2c, type = "f32", name = "radius_2", range = [0.0, 400.0] },
+  { offset = 0x30, type = "f32[3]", name = "centre_3", range = [-1500.0, 1500.0] },
+  { offset = 0x3c, type = "f32", name = "radius_3", range = [0.0, 400.0] },
+]
+
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "Spheres" },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 2
+
+[[function]]
+original = "chboxingglove_entrypoint_0"
+rust = "info"
+returns = "ptr"
+inputs = []
+notes = "The glove's descriptor."
+
+[[function]]
+original = "chboxingglove_entrypoint_1"
+rust = "base::info"
+returns = "ptr"
+inputs = []
+notes = "The base's descriptor."
+
+[[function]]
+original = "func_80800018_chboxingglove"
+rust = "update"
+allow = ["chboxingglove:*", "subaddiefind:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254", "func_800F1E6C", "func_800F1EA4", "func_800F1DF4", "func_800F3780", "func_800EFFB4", "func_800EFE50", "func_800EF368", "func_800EEFD4", "func_800EF334", "func_800EEC30", "func_800F2EE0", "func_800F2F20", "func_800EFA88", "func_80102FDC", "func_80102780", "func_80102D78", "func_801027F4", "func_801067C4", "func_8010682C", "vector_size", "func_80100094", "func_8001B798", "func_8010C9B0"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "func_8008FF18", args = [], returns = "i32", value = "random" },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 4 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_8010D09C", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }, "f32"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }, "u32"], returns = "i32", value = "random_bool", per_call = 2 },
+]
+notes = "A frame of every state."
+
+[[function]]
+original = "func_80800168_chboxingglove"
+rust = "first_update"
+allow = ["chboxingglove:*", "subaddiefind:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254", "func_800F1E6C", "func_800F1EA4", "func_800F1DF4", "func_800F3780", "func_800EFFB4", "func_800EFE50", "func_800EF368", "func_800EEFD4", "func_800EF334", "func_800EEC30", "func_800F2EE0", "func_800F2F20", "func_800EFA88", "func_80102FDC", "func_80102780", "func_80102D78", "func_801027F4", "func_801067C4", "func_8010682C", "vector_size", "func_80100094", "func_8001B798", "func_8010C9B0"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "The base and the avoided actors."
+
+[[function]]
+original = "func_808001CC_chboxingglove"
+rust = "base::update"
+allow = ["chboxingglove:*", "subaddiefind:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254", "func_800F1E6C", "func_800F1EA4", "func_800F1DF4", "func_800F3780", "func_800EFFB4", "func_800EFE50", "func_800EF368", "func_800EEFD4", "func_800EF334", "func_800EEC30", "func_800F2EE0", "func_800F2F20", "func_800EFA88", "func_80102FDC", "func_80102780", "func_80102D78", "func_801027F4", "func_801067C4", "func_8010682C", "vector_size", "func_80100094", "func_8001B798", "func_8010C9B0"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "_subaddieaudioloop_entrypoint_4", args = ["ptr", "f32[3]", "i32", "ptr"], returns = "i32", value = "random_bool" },
+]
+notes = "The base moves and hums."
+
+[[function]]
+original = "func_808002AC_chboxingglove"
+rust = "base::first_update"
+allow = ["chboxingglove:*", "subaddiefind:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254", "func_800F1E6C", "func_800F1EA4", "func_800F1DF4", "func_800F3780", "func_800EFFB4", "func_800EFE50", "func_800EF368", "func_800EEFD4", "func_800EF334", "func_800EEC30", "func_800F2EE0", "func_800F2F20", "func_800EFA88", "func_80102FDC", "func_80102780", "func_80102D78", "func_801027F4", "func_801067C4", "func_8010682C", "vector_size", "func_80100094", "func_8001B798", "func_8010C9B0"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "The base's start; the original has no return value."
+
+[[function]]
+original = "func_808002E0_chboxingglove"
+rust = "enter_state"
+allow = ["chboxingglove:*", "subaddiefind:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254", "func_800F1E6C", "func_800F1EA4", "func_800F1DF4", "func_800F3780", "func_800EFFB4", "func_800EFE50", "func_800EF368", "func_800EEFD4", "func_800EF334", "func_800EEC30", "func_800F2EE0", "func_800F2F20", "func_800EFA88", "func_80102FDC", "func_80102780", "func_80102D78", "func_801027F4", "func_801067C4", "func_8010682C", "vector_size", "func_80100094", "func_8001B798", "func_8010C9B0"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "state", type = "i32", range = [0.0, 6.0] },
+]
+stubs = [
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 4 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80101FDC", args = ["ptr", "i32"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_8010D09C", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }, "f32"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }, "u32"], returns = "i32", value = "random_bool", per_call = 2 },
+]
+notes = "Every state, with and without a free spot."
+
+[[function]]
+original = "func_808004F8_chboxingglove"
+rust = "remove_if_done"
+returns = "i32"
+allow = ["chboxingglove:*", "subaddiefind:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254", "func_800F1E6C", "func_800F1EA4", "func_800F1DF4", "func_800F3780", "func_800EFFB4", "func_800EFE50", "func_800EF368", "func_800EEFD4", "func_800EF334", "func_800EEC30", "func_800F2EE0", "func_800F2F20", "func_800EFA88", "func_80102FDC", "func_80102780", "func_80102D78", "func_801027F4", "func_801067C4", "func_8010682C", "vector_size", "func_80100094", "func_8001B798", "func_8010C9B0"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The end of the gloves."
+
+[[function]]
+original = "func_80800544_chboxingglove"
+rust = "spot_free"
+returns = "i32"
+allow = ["chboxingglove:*", "subaddiefind:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254", "func_800F1E6C", "func_800F1EA4", "func_800F1DF4", "func_800F3780", "func_800EFFB4", "func_800EFE50", "func_800EF368", "func_800EEFD4", "func_800EF334", "func_800EEC30", "func_800F2EE0", "func_800F2F20", "func_800EFA88", "func_80102FDC", "func_80102780", "func_80102D78", "func_801027F4", "func_801067C4", "func_8010682C", "vector_size", "func_80100094", "func_8001B798", "func_8010C9B0"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "point", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800BEF00", args = ["f32[3]", { inout = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }, { out = "f32[3]", range = [-1.0, 1.0], special = [0.0] }, "u32"], returns = "i32", value = "random_bool", per_call = 2 },
+]
+notes = "The spheres and the floor."
+
+[[function]]
+original = "func_80800630_chboxingglove"
+rust = "record_avoided"
+allow = ["chboxingglove:*", "subaddiefind:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254", "func_800F1E6C", "func_800F1EA4", "func_800F1DF4", "func_800F3780", "func_800EFFB4", "func_800EFE50", "func_800EF368", "func_800EEFD4", "func_800EF334", "func_800EEC30", "func_800F2EE0", "func_800F2F20", "func_800EFA88", "func_80102FDC", "func_80102780", "func_80102D78", "func_801027F4", "func_801067C4", "func_8010682C", "vector_size", "func_80100094", "func_8001B798", "func_8010C9B0"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "The spheres of the avoided actors."
