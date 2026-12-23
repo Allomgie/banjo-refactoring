@@ -227,8 +227,12 @@ pub struct Interactables {
 pub struct Enemies {
     /// The gargoyle's and its fireball's ROM content.
     pub gargoyle: crate::actors::enemies::gargoyle::GargoyleData,
+    /// The lava hand's ROM content.
+    pub lava_hand: crate::actors::enemies::lava_hand::LavaHandData,
     /// The stone dart gun's and its dart's ROM content.
     pub stone_dart_gun: crate::actors::enemies::stone_dart_gun::StoneDartGunData,
+    /// The wall snake's ROM content.
+    pub wall_snake: crate::actors::enemies::wall_snake::WallSnakeData,
 }
 
 /// The state of `actors::bosses`.

@@ -191,6 +191,132 @@ mod lob_services {
     }
 }
 
+mod lava_hand_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_core::time::FrameTime;
+    use bt_game_content::actors::enemies::lava_hand::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::respawn::RespawnState;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::actors::framework::world::AssetRef;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::actors::framework::world::SoundScriptRef;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_render::gfx::display_list::DisplayList;
+    use bt_render::particles::manager::EmitterId;
+    impl bt_game_content::actors::enemies::lava_hand::LavaHandServices for crate::world::World {
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_actors_enemies")
+        }
+        fn player_position(&mut self, player: PlayerSlot) -> Vec3 {
+            not_ported!("func 800F5A00", "content_actors_enemies")
+        }
+        fn frame_time(&self) -> &FrameTime {
+            not_ported!("LavaHandServices::frame_time", "content_actors_enemies")
+        }
+        fn next_unit(&mut self) -> f32 {
+            not_ported!("func 800DC0C0", "content_actors_enemies")
+        }
+        fn next_float_in(&mut self, low: f32, high: f32) -> f32 {
+            not_ported!("func 800DC178", "content_actors_enemies")
+        }
+        fn next_int_in(&mut self, low: i32, high: i32) -> i32 {
+            not_ported!("func 800DC128", "content_actors_enemies")
+        }
+        fn animation_timer(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80101F24", "content_actors_enemies")
+        }
+        fn is_stopped(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80101DDC", "content_actors_enemies")
+        }
+        fn has_passed(&mut self, actor: ActorIndex, time: f32) -> bool {
+            not_ported!("func 80101E14", "content_actors_enemies")
+        }
+        fn play_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80102424", "content_actors_enemies")
+        }
+        fn button_frames(&mut self, actor: ActorIndex, button: i32) -> i32 {
+            not_ported!("_subaddiejoy_entrypoint_6", "content_actors_enemies")
+        }
+        fn set_model(&mut self, actor: ActorIndex, model: u16, animation: u16) -> u16 {
+            not_ported!("func 80103140", "content_actors_enemies")
+        }
+        fn bone_position(&mut self, actor: ActorIndex, bone: i32) -> Option<Vec3> {
+            not_ported!("_subaddieskeleton_entrypoint_0", "content_actors_enemies")
+        }
+        fn set_loop_pitch(&mut self, actor: ActorIndex, pitch: f32) {
+            not_ported!("_subaddieaudioloop_entrypoint_0", "content_actors_enemies")
+        }
+        fn set_loop_volume(&mut self, actor: ActorIndex, volume: u32) {
+            not_ported!("_subaddieaudioloop_entrypoint_1", "content_actors_enemies")
+        }
+        fn stop_loop_sound(&mut self, actor: ActorIndex) {
+            not_ported!("_subaddieaudioloop_entrypoint_2", "content_actors_enemies")
+        }
+        fn update_loop_sound(
+            &mut self,
+            actor: ActorIndex,
+            position: &Vec3,
+            enable: bool,
+            sound: SoundScriptRef,
+        ) -> bool {
+            not_ported!("_subaddieaudioloop_entrypoint_4", "content_actors_enemies")
+        }
+        fn play_packed_positional_sound(
+            &mut self,
+            packed_sound: i32,
+            position: &Vec3,
+            packed_distances: i32,
+        ) {
+            not_ported!("func 800C4140", "content_actors_enemies")
+        }
+        fn defer_message(&mut self, actor: ActorIndex, argument: u32) {
+            not_ported!("func 80108B04", "content_actors_enemies")
+        }
+        fn set_respawn_state(&mut self, actor: ActorIndex, state: RespawnState) -> bool {
+            not_ported!("func 80107070", "content_actors_enemies")
+        }
+        fn run_particle_script(
+            &mut self,
+            emitter: EmitterId,
+            position: Option<&Vec3>,
+            point: Option<&Vec3>,
+            scale: f32,
+            script: ParticleScriptRef,
+        ) -> EmitterId {
+            not_ported!("func 800BABB8", "content_actors_enemies")
+        }
+        fn set_standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_actors_enemies")
+        }
+        fn standard_pre_draw(&mut self, actor: ActorIndex) {
+            not_ported!("func 801015D0", "content_actors_enemies")
+        }
+        fn cached_asset(&mut self, id: u16) -> Option<AssetRef> {
+            not_ported!("func 800D674C", "content_actors_enemies")
+        }
+        fn set_env_alpha(&mut self, alpha: i32) {
+            not_ported!("func 800DF410", "content_actors_enemies")
+        }
+        fn set_render_mode(&mut self, mode: u32) {
+            not_ported!("func 800DF830", "content_actors_enemies")
+        }
+        fn draw_model(
+            &mut self,
+            list: &mut DisplayList,
+            position: Option<&Vec3>,
+            rotation: Option<&Vec3>,
+            scale: f32,
+            offset: Option<[f32; 2]>,
+            model: Option<AssetRef>,
+        ) -> bool {
+            not_ported!("func 800DE498", "content_actors_enemies")
+        }
+    }
+}
+
 mod stone_dart_gun_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
@@ -323,6 +449,101 @@ mod stone_dart_gun_services {
             steps: MoveSteps,
         ) -> MoveResult {
             not_ported!("func 8010B990", "content_actors_enemies")
+        }
+    }
+}
+
+mod wall_snake_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_core::time::FrameTime;
+    use bt_game_content::actors::enemies::wall_snake::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::respawn::RespawnState;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::actors::framework::world::EmitterSetting;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::actors::framework::world::SoundScriptRef;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_render::gfx::display_list::DisplayList;
+    use bt_render::particles::manager::EmitterId;
+    impl bt_game_content::actors::enemies::wall_snake::WallSnakeServices for crate::world::World {
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_actors_enemies")
+        }
+        fn player_height(&mut self, player: PlayerSlot) -> f32 {
+            not_ported!("func 800F5F7C", "content_actors_enemies")
+        }
+        fn frame_time(&self) -> &FrameTime {
+            not_ported!("WallSnakeServices::frame_time", "content_actors_enemies")
+        }
+        fn frame_count(&mut self) -> i32 {
+            not_ported!("func 8001211C", "content_actors_enemies")
+        }
+        fn animation_timer(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80101F24", "content_actors_enemies")
+        }
+        fn is_stopped(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80101DDC", "content_actors_enemies")
+        }
+        fn has_passed(&mut self, actor: ActorIndex, time: f32) -> bool {
+            not_ported!("func 80101E14", "content_actors_enemies")
+        }
+        fn play_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80102424", "content_actors_enemies")
+        }
+        fn button_frames(&mut self, actor: ActorIndex, button: i32) -> i32 {
+            not_ported!("_subaddiejoy_entrypoint_6", "content_actors_enemies")
+        }
+        fn play_one_shot(&mut self, actor: ActorIndex, position: &Vec3, sound: SoundScriptRef) {
+            not_ported!("_subaddieaudioquick_entrypoint_2", "content_actors_enemies")
+        }
+        fn set_respawn_state(&mut self, actor: ActorIndex, state: RespawnState) -> bool {
+            not_ported!("func 80107070", "content_actors_enemies")
+        }
+        fn probe_floor_ahead(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80105010", "content_actors_enemies")
+        }
+        fn drops_reward(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 8010A430", "content_actors_enemies")
+        }
+        fn queue_reward_spawn(&mut self, words: [u32; 5]) {
+            not_ported!(
+                "_chbaddiesetup_entrypoint_10,_chbaddiesetup_entrypoint_5",
+                "content_actors_enemies"
+            )
+        }
+        fn set_part_selector(&mut self, part: i32, value: i32) {
+            not_ported!("func 800DF744", "content_actors_enemies")
+        }
+        fn set_standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_actors_enemies")
+        }
+        fn bone_position(&mut self, bone: i32) -> Vec3 {
+            not_ported!("func 800DBEFC,func 80104130", "content_actors_enemies")
+        }
+        fn add_emitter(&mut self, capacity: i32) -> EmitterId {
+            not_ported!("func 800B53A4", "content_actors_enemies")
+        }
+        fn set_emitter_asset_type_from(&mut self, emitter: EmitterId, sprite: u16) {
+            not_ported!("func 800BA670", "content_actors_enemies")
+        }
+        fn run_particle_script(
+            &mut self,
+            emitter: EmitterId,
+            position: Option<&Vec3>,
+            point: Option<&Vec3>,
+            scale: f32,
+            script: ParticleScriptRef,
+        ) -> EmitterId {
+            not_ported!("func 800BABB8", "content_actors_enemies")
+        }
+        fn configure_emitter(&mut self, emitter: EmitterId, setting: EmitterSetting) {
+            not_ported!("func 800BAB80", "content_actors_enemies")
+        }
+        fn spawn_particles(&mut self, emitter: EmitterId, count: i32) {
+            not_ported!("func 800BA22C", "content_actors_enemies")
         }
     }
 }

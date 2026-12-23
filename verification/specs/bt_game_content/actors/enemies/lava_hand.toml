@@ -1,0 +1,512 @@
+# Harness specification for bt_game_content::actors::enemies::lava_hand (docs/VERIFICATION.md §4; wave 5, unit 5b-3, plan 5b/g3/lava_hand.md).
+#
+# overlays/ch/lava/hand.c (overlay chlavahand, 12 functions): the lava hand of Hailfire Peaks and its flames.
+# The actors are the vector the state word actor_array points to. The own actor's local block (+0x18, eight words) is the hand's state.
+# The flames' spawn runs for real (func_80108528, func_80108474, the getter and the descriptor of the flame, whose
+# constructor it calls): the game's trampoline `_gemarkersDll_entrypoint_0` hands out the getter at the address the runner
+# relocates the overlay to (0x80A00000 + its offset), and the constructor func_80107C2C hands out another actor of the vector, the same for both flames.
+# A bone is found in every case but func_80800A30's: without it the original goes on with a point it has not set.
+# The frame's time, the players' sense, the reply registers, the deletion marks and all arithmetic run for real over the state words;
+# every service of the port (rule 19a) is the case's stub.
+#
+# Written by the unit's generator; the layouts of the vector and the markers are ice_cube.toml's.
+
+module = "bt_game_content::actors::enemies::lava_hand"
+tu = "overlays/ch/lava/hand.c"
+overlays = ["chlavahand"]
+verification = "snapshot"
+callees = "function"
+cases = 1500
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop", points_to = "CubeProp" },
+  { offset = 0x12, type = "u16", name = "stamp", special = [0, 1, 2, 3, 0xFFFE, 0xFFFF] },
+  { offset = 0x16, type = "u16", name = "animation", special = [0, 1, 0x7FFF, 0xFFFF] },
+  { offset = 0x18, type = "u16", name = "flags", special = [0, 1, 0xFFFF] },
+  { offset = 0x1A, type = "u16", name = "actor_slot", special = [0, 0x20, 0x40, 0x60, 0x80, 0xA0] },
+  { offset = 0x24, type = "u32", name = "packed_high", special = [0, 0xFFFFFFFF, 0x2000, 0x1000] },
+  { offset = 0x28, type = "u32", name = "packed_low", special = [0, 0xFFFFFFFF, 0x2000, 0x4000, 0x8000] },
+]
+
+[[layout]]
+name = "CubeProp"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "u32", name = "head" },
+  { offset = 0x4, type = "i16[3]", name = "position", range = [-1000.0, 1000.0], special = [0, 1, -1, 100, -100] },
+  { offset = 0xA, type = "u16", name = "flags", special = [0, 2, 0xFFFD, 0xFFFF] },
+]
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+[[layout]]
+name = "Sense"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-1000.0, 1000.0], special = [0.0, 100.0, -100.0] },
+  { offset = 0xC, type = "i16", name = "present", special = [0, 1, -1, 0x7FFF, -32768] },
+  { offset = 0xE, type = "i16", name = "noticeable", special = [0, 1, -1, 0x7FFF, -32768] },
+]
+
+[[layout]]
+name = "ActorVector"
+size = 0x3c0
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker_0" },
+  { offset = 0x14, type = "f32[3]", name = "position_0", range = [-1500.0, 1500.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0x20, type = "ptr", name = "kind_0" },
+  { offset = 0x38, type = "i32", name = "variant_0", range = [0.0, 16.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+  { offset = 0x48, type = "f32", name = "scale_0", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x4c, type = "ptr", name = "partner_0" },
+  { offset = 0x50, type = "ptr", name = "link_0" },
+  { offset = 0x54, type = "f32[3]", name = "rotation_0", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0x60, type = "f32", name = "target_pitch_0", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x64, type = "f32", name = "target_yaw_0", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x68, type = "f32", name = "timer_0", range = [-1.0, 3.0], special = [0.0, 0.5, 1.0, 1.9] },
+  { offset = 0x6f, type = "u8", name = "loop_sound_0", special = [0, 1, 5, 255] },
+  { offset = 0x74, type = "u32", name = "lifecycle_0", special = [0, 0x10000, 0x20000, 0x80000, 0x100000, 0x180000, 0x1000000, 0x11F0000, 0xFFFFFFFF] },
+  { offset = 0x7c, type = "u32", name = "ids_0", special = [0, 0xFFFFFFFF] },
+  { offset = 0x80, type = "u32", name = "territory_0", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0x1800, 0x1C00, 0x2000, 0x2400, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x84, type = "u32", name = "behaviour_0", special = [0, 0x20, 0x100000, 0x100020, 0x1980, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x88, type = "u32", name = "presentation_0", special = [0, 0x40000, 0x800000, 0xFFFFFFFF, 0x4000] },
+  { offset = 0x8c, type = "u32", name = "activity_0", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0x92, type = "i16", name = "handle_0_0", range = [0.0, 0.0] },
+  { offset = 0x94, type = "i16", name = "handle_1_0", range = [0.0, 0.0] },
+  { offset = 0x96, type = "i16", name = "handle_2_0", range = [0.0, 0.0] },
+  { offset = 0x9c, type = "i16", name = "animation_0", range = [0.0, 0.0] },
+  { offset = 0xac, type = "ptr", name = "marker_1" },
+  { offset = 0xb0, type = "f32[3]", name = "position_1", range = [-1500.0, 1500.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0xbc, type = "ptr", name = "kind_1" },
+  { offset = 0xd4, type = "i32", name = "variant_1", range = [0.0, 16.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+  { offset = 0xe4, type = "f32", name = "scale_1", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0xe8, type = "ptr", name = "partner_1" },
+  { offset = 0xec, type = "ptr", name = "link_1" },
+  { offset = 0xf0, type = "f32[3]", name = "rotation_1", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0xfc, type = "f32", name = "target_pitch_1", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x100, type = "f32", name = "target_yaw_1", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x104, type = "f32", name = "timer_1", range = [-1.0, 3.0], special = [0.0, 0.5, 1.0, 1.9] },
+  { offset = 0x10b, type = "u8", name = "loop_sound_1", special = [0, 1, 5, 255] },
+  { offset = 0x110, type = "u32", name = "lifecycle_1", special = [0, 0x10000, 0x20000, 0x80000, 0x100000, 0x180000, 0x1000000, 0x11F0000, 0xFFFFFFFF] },
+  { offset = 0x118, type = "u32", name = "ids_1", special = [0, 0xFFFFFFFF] },
+  { offset = 0x11c, type = "u32", name = "territory_1", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0x1800, 0x1C00, 0x2000, 0x2400, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x120, type = "u32", name = "behaviour_1", special = [0, 0x20, 0x100000, 0x100020, 0x1980, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x124, type = "u32", name = "presentation_1", special = [0, 0x40000, 0x800000, 0xFFFFFFFF, 0x4000] },
+  { offset = 0x128, type = "u32", name = "activity_1", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0x12e, type = "i16", name = "handle_0_1", range = [0.0, 0.0] },
+  { offset = 0x130, type = "i16", name = "handle_1_1", range = [0.0, 0.0] },
+  { offset = 0x132, type = "i16", name = "handle_2_1", range = [0.0, 0.0] },
+  { offset = 0x138, type = "i16", name = "animation_1", range = [0.0, 0.0] },
+  { offset = 0x148, type = "ptr", name = "marker_2" },
+  { offset = 0x14c, type = "f32[3]", name = "position_2", range = [-1500.0, 1500.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0x158, type = "ptr", name = "kind_2" },
+  { offset = 0x170, type = "i32", name = "variant_2", range = [0.0, 16.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+  { offset = 0x180, type = "f32", name = "scale_2", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x184, type = "ptr", name = "partner_2" },
+  { offset = 0x188, type = "ptr", name = "link_2" },
+  { offset = 0x18c, type = "f32[3]", name = "rotation_2", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0x198, type = "f32", name = "target_pitch_2", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x19c, type = "f32", name = "target_yaw_2", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x1a0, type = "f32", name = "timer_2", range = [-1.0, 3.0], special = [0.0, 0.5, 1.0, 1.9] },
+  { offset = 0x1a7, type = "u8", name = "loop_sound_2", special = [0, 1, 5, 255] },
+  { offset = 0x1ac, type = "u32", name = "lifecycle_2", special = [0, 0x10000, 0x20000, 0x80000, 0x100000, 0x180000, 0x1000000, 0x11F0000, 0xFFFFFFFF] },
+  { offset = 0x1b4, type = "u32", name = "ids_2", special = [0, 0xFFFFFFFF] },
+  { offset = 0x1b8, type = "u32", name = "territory_2", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0x1800, 0x1C00, 0x2000, 0x2400, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x1bc, type = "u32", name = "behaviour_2", special = [0, 0x20, 0x100000, 0x100020, 0x1980, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x1c0, type = "u32", name = "presentation_2", special = [0, 0x40000, 0x800000, 0xFFFFFFFF, 0x4000] },
+  { offset = 0x1c4, type = "u32", name = "activity_2", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0x1ca, type = "i16", name = "handle_0_2", range = [0.0, 0.0] },
+  { offset = 0x1cc, type = "i16", name = "handle_1_2", range = [0.0, 0.0] },
+  { offset = 0x1ce, type = "i16", name = "handle_2_2", range = [0.0, 0.0] },
+  { offset = 0x1d4, type = "i16", name = "animation_2", range = [0.0, 0.0] },
+  { offset = 0x1e4, type = "ptr", name = "marker_3" },
+  { offset = 0x1e8, type = "f32[3]", name = "position_3", range = [-1500.0, 1500.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0x1f4, type = "ptr", name = "kind_3" },
+  { offset = 0x20c, type = "i32", name = "variant_3", range = [0.0, 16.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+  { offset = 0x21c, type = "f32", name = "scale_3", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x220, type = "ptr", name = "partner_3" },
+  { offset = 0x224, type = "ptr", name = "link_3" },
+  { offset = 0x228, type = "f32[3]", name = "rotation_3", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0x234, type = "f32", name = "target_pitch_3", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x238, type = "f32", name = "target_yaw_3", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x23c, type = "f32", name = "timer_3", range = [-1.0, 3.0], special = [0.0, 0.5, 1.0, 1.9] },
+  { offset = 0x243, type = "u8", name = "loop_sound_3", special = [0, 1, 5, 255] },
+  { offset = 0x248, type = "u32", name = "lifecycle_3", special = [0, 0x10000, 0x20000, 0x80000, 0x100000, 0x180000, 0x1000000, 0x11F0000, 0xFFFFFFFF] },
+  { offset = 0x250, type = "u32", name = "ids_3", special = [0, 0xFFFFFFFF] },
+  { offset = 0x254, type = "u32", name = "territory_3", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0x1800, 0x1C00, 0x2000, 0x2400, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x258, type = "u32", name = "behaviour_3", special = [0, 0x20, 0x100000, 0x100020, 0x1980, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x25c, type = "u32", name = "presentation_3", special = [0, 0x40000, 0x800000, 0xFFFFFFFF, 0x4000] },
+  { offset = 0x260, type = "u32", name = "activity_3", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0x266, type = "i16", name = "handle_0_3", range = [0.0, 0.0] },
+  { offset = 0x268, type = "i16", name = "handle_1_3", range = [0.0, 0.0] },
+  { offset = 0x26a, type = "i16", name = "handle_2_3", range = [0.0, 0.0] },
+  { offset = 0x270, type = "i16", name = "animation_3", range = [0.0, 0.0] },
+  { offset = 0x280, type = "ptr", name = "marker_4" },
+  { offset = 0x284, type = "f32[3]", name = "position_4", range = [-1500.0, 1500.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0x290, type = "ptr", name = "kind_4" },
+  { offset = 0x2a8, type = "i32", name = "variant_4", range = [0.0, 16.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+  { offset = 0x2b8, type = "f32", name = "scale_4", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x2bc, type = "ptr", name = "partner_4" },
+  { offset = 0x2c0, type = "ptr", name = "link_4" },
+  { offset = 0x2c4, type = "f32[3]", name = "rotation_4", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0x2d0, type = "f32", name = "target_pitch_4", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x2d4, type = "f32", name = "target_yaw_4", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x2d8, type = "f32", name = "timer_4", range = [-1.0, 3.0], special = [0.0, 0.5, 1.0, 1.9] },
+  { offset = 0x2df, type = "u8", name = "loop_sound_4", special = [0, 1, 5, 255] },
+  { offset = 0x2e4, type = "u32", name = "lifecycle_4", special = [0, 0x10000, 0x20000, 0x80000, 0x100000, 0x180000, 0x1000000, 0x11F0000, 0xFFFFFFFF] },
+  { offset = 0x2ec, type = "u32", name = "ids_4", special = [0, 0xFFFFFFFF] },
+  { offset = 0x2f0, type = "u32", name = "territory_4", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0x1800, 0x1C00, 0x2000, 0x2400, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x2f4, type = "u32", name = "behaviour_4", special = [0, 0x20, 0x100000, 0x100020, 0x1980, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x2f8, type = "u32", name = "presentation_4", special = [0, 0x40000, 0x800000, 0xFFFFFFFF, 0x4000] },
+  { offset = 0x2fc, type = "u32", name = "activity_4", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0x302, type = "i16", name = "handle_0_4", range = [0.0, 0.0] },
+  { offset = 0x304, type = "i16", name = "handle_1_4", range = [0.0, 0.0] },
+  { offset = 0x306, type = "i16", name = "handle_2_4", range = [0.0, 0.0] },
+  { offset = 0x30c, type = "i16", name = "animation_4", range = [0.0, 0.0] },
+  { offset = 0x31c, type = "ptr", name = "marker_5" },
+  { offset = 0x320, type = "f32[3]", name = "position_5", range = [-1500.0, 1500.0], special = [0.0, 100.0, -100.0, 1.5] },
+  { offset = 0x32c, type = "ptr", name = "kind_5" },
+  { offset = 0x344, type = "i32", name = "variant_5", range = [0.0, 16.0], special = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+  { offset = 0x354, type = "f32", name = "scale_5", range = [0.1, 4.0], special = [1.0, 0.5, 2.0] },
+  { offset = 0x358, type = "ptr", name = "partner_5" },
+  { offset = 0x35c, type = "ptr", name = "link_5" },
+  { offset = 0x360, type = "f32[3]", name = "rotation_5", range = [-360.0, 360.0], special = [0.0, 45.0, 90.0, 180.0, 270.0] },
+  { offset = 0x36c, type = "f32", name = "target_pitch_5", range = [-360.0, 360.0], special = [0.0, 90.0] },
+  { offset = 0x370, type = "f32", name = "target_yaw_5", range = [-360.0, 360.0], special = [0.0, 90.0, 180.0, 270.0] },
+  { offset = 0x374, type = "f32", name = "timer_5", range = [-1.0, 3.0], special = [0.0, 0.5, 1.0, 1.9] },
+  { offset = 0x37b, type = "u8", name = "loop_sound_5", special = [0, 1, 5, 255] },
+  { offset = 0x380, type = "u32", name = "lifecycle_5", special = [0, 0x10000, 0x20000, 0x80000, 0x100000, 0x180000, 0x1000000, 0x11F0000, 0xFFFFFFFF] },
+  { offset = 0x388, type = "u32", name = "ids_5", special = [0, 0xFFFFFFFF] },
+  { offset = 0x38c, type = "u32", name = "territory_5", special = [0, 0x400, 0x800, 0xC00, 0x1000, 0x1400, 0x1800, 0x1C00, 0x2000, 0x2400, 0xFC00, 0xFFFFFFFF] },
+  { offset = 0x390, type = "u32", name = "behaviour_5", special = [0, 0x20, 0x100000, 0x100020, 0x1980, 0xFF80, 0xFFFFFFFF] },
+  { offset = 0x394, type = "u32", name = "presentation_5", special = [0, 0x40000, 0x800000, 0xFFFFFFFF, 0x4000] },
+  { offset = 0x398, type = "u32", name = "activity_5", special = [0, 0x1000, 0xFFFFFFFF, 0xFFFFEFFF] },
+  { offset = 0x39e, type = "i16", name = "handle_0_5", range = [0.0, 0.0] },
+  { offset = 0x3a0, type = "i16", name = "handle_1_5", range = [0.0, 0.0] },
+  { offset = 0x3a2, type = "i16", name = "handle_2_5", range = [0.0, 0.0] },
+  { offset = 0x3a8, type = "i16", name = "animation_5", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "V3"
+size = 12
+fields = [
+  { offset = 0, type = "f32[3]", name = "v", range = [-3000.0, 3000.0], special = [0.0, 1.0, -1.0] },
+]
+
+# D_80135A70: the registers of the reply to a message (func_80101010 sets the vector, func_80101080 reads the pointer).
+[[layout]]
+name = "Replies"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "vector", range = [-1000.0, 1000.0] },
+  { offset = 0xC, type = "f32", name = "value", range = [-1000.0, 1000.0] },
+  { offset = 0x10, type = "ptr", name = "pointer" },
+]
+
+# A node prop: the parameter word (+0xC) with its two halves.
+[[layout]]
+name = "NodeProp"
+size = 0x14
+fields = [
+  { offset = 0xC, type = "u32", name = "parameter" },
+]
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# The time of the last frame (func_800D8FF8 returns it, the timers step by it).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.05]
+special = [0.0, 0.01, 0.016666668, 0.033333335, 0.05, 0.5, 0.25]
+
+# What the actors know of the players.
+[[state]]
+name = "player_sense"
+global = "D_80136F50"
+layout = "Sense"
+
+[[state]]
+name = "replies"
+global = "D_80135A70"
+layout = "Replies"
+
+# The number of actors marked for deletion.
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [0.0, 100.0]
+
+[[rom]]
+name = "BURN_BONE_0"
+global = "D_808013A0_chlavahand"
+type = "i32"
+
+[[rom]]
+name = "BURN_BONE_1"
+global = "D_808013A0_chlavahand+4"
+type = "i32"
+
+[[rom]]
+name = "BURN_BONE_2"
+global = "D_808013A0_chlavahand+8"
+type = "i32"
+
+[[rom]]
+name = "BURN_BONE_3"
+global = "D_808013A0_chlavahand+12"
+type = "i32"
+
+[[rom]]
+name = "BURN_BONE_4"
+global = "D_808013A0_chlavahand+16"
+type = "i32"
+
+[[rom]]
+name = "BURN_BONE_5"
+global = "D_808013A0_chlavahand+20"
+type = "i32"
+
+[[rom]]
+name = "BURN_BONE_6"
+global = "D_808013A0_chlavahand+24"
+type = "i32"
+
+[[rom]]
+name = "BURN_BONE_7"
+global = "D_808013A0_chlavahand+28"
+type = "i32"
+
+[[rom]]
+name = "BURN_BONE_8"
+global = "D_808013A0_chlavahand+32"
+type = "i32"
+
+[[rom]]
+name = "BURN_BONE_9"
+global = "D_808013A0_chlavahand+36"
+type = "i32"
+
+[[rom]]
+name = "BURN_BONE_10"
+global = "D_808013A0_chlavahand+40"
+type = "i32"
+
+[[rom]]
+name = "BURN_BONE_11"
+global = "D_808013A0_chlavahand+44"
+type = "i32"
+
+[[function]]
+original = "chlavahand_entrypoint_0"
+rust = "info"
+returns = "ptr"
+inputs = []
+notes = "The hand's descriptor."
+
+[[function]]
+original = "func_80800000_chlavahand"
+rust = "first_update"
+allow = ["chlavahand:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "The start."
+
+[[function]]
+original = "func_80800024_chlavahand"
+rust = "rise"
+allow = ["chlavahand:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"], returns = "u32", value = "random" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+]
+notes = "The side of the player."
+
+[[function]]
+original = "func_80800124_chlavahand"
+rust = "update"
+allow = ["chlavahand:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "_subaddiejoy_entrypoint_6", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101F24", args = ["ptr"], returns = "f32", value = "random" },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 4 },
+  { callee = "func_800DC0C0", args = [], returns = "f32", value = "random", per_call = 2 },
+  { callee = "func_800C4140", args = ["i32", "f32[3]", "i32"] },
+  { callee = "func_80107070", args = ["ptr", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_subaddieaudioloop_entrypoint_0", args = ["ptr", "f32"] },
+  { callee = "_subaddieaudioloop_entrypoint_1", args = ["ptr", "i32"] },
+  { callee = "_subaddieaudioloop_entrypoint_2", args = ["ptr"] },
+  { callee = "_subaddieaudioloop_entrypoint_4", args = ["ptr", "f32[3]", "i32", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_800F5A00", args = ["i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }] },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"], returns = "u32", value = "random" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_800DC128", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "_subaddieskeleton_entrypoint_0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }], returns = "i32", value = 1, per_call = 8 },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random", per_call = 8 },
+  { callee = "func_800C8B84", args = ["i32"] },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8FB0", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "func_800C8F64", args = ["i32", "i32"] },
+  { callee = "func_800C8E54", args = ["i32", "f32", "f32"] },
+  { callee = "func_800C8FE0", args = ["i32", "i32"] },
+]
+notes = "A frame of every state and the light."
+
+[[function]]
+original = "func_80800910_chlavahand"
+rust = "update_light"
+allow = ["chlavahand:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800C8B84", args = ["i32"] },
+  { callee = "func_800C8A98", args = [], returns = "i32", value = "random" },
+  { callee = "func_800C8CB8", args = ["i32", "f32[3]"] },
+  { callee = "func_800C8FB0", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "func_800C8F64", args = ["i32", "i32"] },
+  { callee = "func_800C8E54", args = ["i32", "f32", "f32"] },
+  { callee = "func_800C8FE0", args = ["i32", "i32"] },
+  { callee = "_subaddieskeleton_entrypoint_0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }], returns = "i32", value = 1, per_call = 8 },
+]
+notes = "The light."
+
+[[function]]
+original = "func_80800A30_chlavahand"
+rust = "throw_flame"
+allow = ["chlavahand:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800DC128", args = ["i32", "i32"], returns = "i32", value = "random" },
+  { callee = "_subaddieskeleton_entrypoint_0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }], returns = "i32", value = "random_bool" },
+  { callee = "func_800BABB8", args = ["i32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random", per_call = 8 },
+]
+notes = "A flame off a bone."
+
+[[function]]
+original = "func_80800AAC_chlavahand"
+rust = "on_message"
+returns = "i32"
+allow = ["chlavahand:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "message", type = "i32", range = [0.0, 200.0] },
+  { name = "argument", type = "ptr" },
+]
+stubs = [
+  { callee = "_gemarkersDll_entrypoint_0", args = ["i32"], returns = "u32", value = 2157974040 },
+  { callee = "func_80107C2C", args = ["i32[3]", "i32", "ptr", "ptr", "ptr"], returns = "ptr" },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"], returns = "u32", value = "random" },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80108B04", args = ["ptr", "u32"] },
+]
+notes = "The flames, the shot, the possession, the activation and the camera."
+
+[[function]]
+original = "func_80800D8C_chlavahand"
+rust = "draw"
+allow = ["chlavahand:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "gfx", type = "ptr" },
+]
+stubs = [
+  { callee = "func_80101870", args = ["ptr", "ptr"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "_subaddieskeleton_entrypoint_0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }], returns = "i32", value = 1, per_call = 8 },
+  { callee = "func_800DF410", args = ["i32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DE498", args = ["ptr", "f32[3]", "f32[3]", "f32", "i32", "u32"], returns = "i32", value = "random_bool" },
+]
+notes = "The draw with the flames."
+
+[[function]]
+original = "chlavahand_entrypoint_1"
+rust = "flame::info"
+returns = "ptr"
+inputs = []
+notes = "The flame's descriptor."
+
+[[function]]
+original = "func_80800E0C_chlavahand"
+rust = "flame::update"
+allow = ["chlavahand:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "func_80101F24", args = ["ptr"], returns = "f32", value = "random" },
+]
+notes = "The flame follows its hand."
+
+[[function]]
+original = "func_80800FB4_chlavahand"
+rust = "flame::draw_on_hand"
+allow = ["chlavahand:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "gfx", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800D674C", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "_subaddieskeleton_entrypoint_0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }], returns = "i32", value = 1, per_call = 8 },
+  { callee = "func_800DF410", args = ["i32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DE498", args = ["ptr", "f32[3]", "f32[3]", "f32", "i32", "u32"], returns = "i32", value = "random_bool" },
+]
+notes = "The flame at its bones."
+
+[[function]]
+original = "func_808011BC_chlavahand"
+rust = "flame::draw_at_bone"
+allow = ["chlavahand:*", "func_80013728", "func_800136D0", "func_8001395C", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "sqrtf", "mlAbsF", "func_800F0064", "func_800EF1B8", "func_800F0E00", "func_800F13F0", "func_800F1214", "func_800F15F8", "func_800F1F0C", "func_800EC398", "func_800EE7F8", "func_800EE88C", "func_800EE904", "func_800EEAA4", "func_800EEAD4", "func_800EEB40", "func_800EEB9C", "func_800EEBF0", "func_800EF04C", "func_800EF174", "func_800EF214", "func_800EF3DC", "func_800EFA20", "func_800EFA4C", "func_800EFB24", "func_800EFB8C", "func_800EFC7C", "func_800EFD24", "func_800EFDE8", "func_800F00A4", "func_800F0D50", "func_800F10B4", "func_800F11E4", "func_800F1574", "func_800F1828", "func_800F18FC", "func_800F1DCC", "func_800F1DF4", "func_800F1FF0", "func_800F2094", "func_800F20BC", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800D91B8", "func_800D91EC", "func_800FFA88", "func_800FFAB0", "func_80100368", "func_80101010", "func_80101080", "func_80102A04", "func_80102B2C", "func_80102CF4", "func_80106790", "vector_at", "func_801084B0", "func_80108474", "func_80108528", "func_80108C90", "func_8010C710", "func_8010C754", "func_8010CB0C", "func_801072A8", "func_80106F30", "freelist_at", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A800", "func_8010C9FC", "func_8010CA74", "func_8010CD28", "func_8010CD88", "func_8010CE28", "func_8010D248", "func_8010D254"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "gfx", type = "ptr" },
+  { name = "model", type = "u32" },
+  { name = "bone", type = "i32", range = [0.0, 60.0] },
+  { name = "scale", type = "f32", range = [0.0, 4.0] },
+  { name = "alpha", type = "i32", range = [0.0, 255.0] },
+  { name = "unread", type = "i32", range = [0.0, 3.0] },
+]
+stubs = [
+  { callee = "_subaddieskeleton_entrypoint_0", args = ["ptr", "i32", { out = "f32[3]", range = [-1000.0, 1000.0], special = [0.0] }], returns = "i32", value = 1, per_call = 8 },
+  { callee = "func_800DF410", args = ["i32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DE498", args = ["ptr", "f32[3]", "f32[3]", "f32", "i32", "u32"], returns = "i32", value = "random_bool" },
+]
+notes = "The flame at a bone; the last parameter is read nowhere."

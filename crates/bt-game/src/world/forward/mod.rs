@@ -59,7 +59,9 @@ pub fn bundles_hold() {
     holds!(
         ::bt_game_content::actors::enemies::EnemiesWorld,
         ::bt_game_content::actors::enemies::gargoyle::GargoyleWorld,
+        ::bt_game_content::actors::enemies::lava_hand::LavaHandWorld,
         ::bt_game_content::actors::enemies::stone_dart_gun::StoneDartGunWorld,
+        ::bt_game_content::actors::enemies::wall_snake::WallSnakeWorld,
         ::bt_game_content::collectibles::CollectiblesKindsWorld,
         ::bt_game_content::collectibles::empty_honeycomb::EmptyHoneycombServices,
         ::bt_game_content::interactables::InteractablesWorld,

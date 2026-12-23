@@ -38792,3 +38792,45 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The ROM content of the stone dart: the splinters D_80800F58_chstonedartgunhead and the burst's sound D_80800FA0_chstonedartgunhead."
+
+# 5b-3 lava_hand (bt_game_content::actors::enemies::{lava_hand, wall_snake})
+
+[[type]]
+name = "LavaHandData"
+module = "bt_game::actors::enemies::lava_hand"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the lava hand (overlays/ch/lava/hand.c): the roar D_80801324, the flames' script D_80801330 and the bones that burn D_808013A0 (all _chlavahand)."
+
+[[type]]
+name = "LavaHandLocal"
+module = "bt_game::actors::enemies::lava_hand"
+kind = "struct"
+size = 32
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block (actorData words) of the lava hand: the light (word 4, 0 for none) and its inner and outer radius (words 5 and 6); words 0 to 3 and 7 are unused."
+
+[[type]]
+name = "WallSnakeData"
+module = "bt_game::actors::enemies::wall_snake"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the wall snake (overlays/ch/wallsnakebaddy.c): the sounds D_808006F4, D_80800700, D_80800710, D_8080079C and D_808007A8, the burst's pieces D_80800750 and D_8080075C, the scripts D_80800764, D_80800720 and D_8080078C, the smoke's colour D_80800798 (all _chwallsnakebaddy)."
+
+[[type]]
+name = "BurstPart"
+module = "bt_game::actors::enemies::wall_snake"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One kind of pieces of the wall snake's burst: how many (D_8080075C_chwallsnakebaddy) and the asset they are drawn with (D_80800750_chwallsnakebaddy)."

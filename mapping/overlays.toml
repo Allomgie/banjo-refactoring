@@ -11832,10 +11832,10 @@ summary = "Lava hand enemy (Hailfire Peaks): a hand that rises out of the lava w
 confidence = "medium"
 evidence = "Side choice func_800F1F0C(position, player, yaw) -> anims 0x925/0x92C; child spawned with func_80108528 and model 0x926/0x927; bone attachment via _subaddieskeleton_entrypoint_0; point light func_800C8A98 (core2/1EA1DA0)."
 merge_with = []
-rust_notes = "State machine 1..7 (idle, swipe L/R, hit L/R, sink) -> enum; the child follows the parent through marker lookups -> store a handle."
+rust_notes = "Ported in `bt_game_content::actors::enemies::lava_hand` and `lava_hand::flame` (12 of 12 functions: the lava hand (0x3E9), which rises on the player's side and swipes, burns when an egg hits it and sinks, with its light and its message hook; its two flames (0x400), which follow it and are drawn at its bones; the two descriptors). Compared against the original in the runner (spec `verification/specs/bt_game_content/actors/enemies/lava_hand.toml`, adapter `content_actors_enemies_lava_hand`)."
 asm_only = []
 open_questions = "World: the 'lava' folder mixes Isle o' Hags objects around the HFP entrance (entry door, entrance bridge) with HFP Lava Side objects; this TU checks no map id, so the world is inferred from flag neighbourhood and folder name."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15763,10 +15763,10 @@ summary = "A wall-dwelling snake-like baddie that lunges out of its hole (up or 
 confidence = "medium"
 evidence = "States 1 (wait, reacts via _subaddiejoy_entrypoint_6 or func_8010CA74 proximity), 2/3 attack depending on player height (func_800F5F7C), 4/5 death (func_80107070). Message 0x40 kills it, spawns a drop through _chbaddiesetup_entrypoint_5(_chbaddiesetup_entrypoint_10, 3, pos, yaw) and sounds. Particles via func_800B53A4/func_800BABB8 at bone 4. No map ids in the TU."
 merge_with = []
-rust_notes = "Small state machine -> enum; drop spawn through the shared baddie-setup helper."
+rust_notes = "Ported in `bt_game_content::actors::enemies::wall_snake` (6 of 6 functions: the wall snake (0x111), which lunges up or down at a player near its hole and bursts when shot; the descriptor). Compared against the original in the runner (spec `verification/specs/bt_game_content/actors/enemies/wall_snake.toml`, adapter `content_actors_enemies_wall_snake`)."
 asm_only = []
 open_questions = "Which world(s) place it is unknown (no map checks; name only)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
