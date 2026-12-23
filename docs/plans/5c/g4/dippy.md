@@ -23,7 +23,7 @@ drinks. His shots use the pod's node camera directly (no phase; §0.5).
 
 **Shared TU** (5-0 §7.2): `dippy.c` also holds 5d-4's pool. Two
 particle scripts are used by both parts (the splash, the falling water;
-T1) and the spray's particles end in the pool's `chdippy_entrypoint_2`
+both in 5d-4's `DippyPoolData`, D-W5-103) and the spray's particles end in the pool's `chdippy_entrypoint_2`
 (a callback, R-hook): **Q-5c4-6**.
 
 ## 2. Contract (ids C)
@@ -43,7 +43,7 @@ territory word's bits 15..10 (§0.3).
 | C8 | `func_80800800_chdippy` (drink sounds) | – | t := `timer`; frame := `frame_counter()`; `drawn_point_or_position(5)`; `play_quick_at_times(sound, times)` [`_4`] twice and `play_one_shot_at(sound, time)` [`_3`] three times (0.43, 0.9, 0.61) in the C's order; 0.61 < t < 0.66 and an even frame and `drawn_point(marker, 4, &mut p)` [`_subaddieskeleton_entrypoint_2`] → `create_from_script(p, None, 1.0, 1, drip script)` [`func_800BBCB8`] | – | – | – | – |
 | C9 | `func_80800948_chdippy` (gulp) | – | `drawn_point_or_position(5)`; `play_one_shot_at(gulp, 0.4)` | declared `int`, returns nothing (no caller reads it) | – | – | – |
 | C10 | `func_80800990_chdippy` (loud gulp) | – | `drawn_point_or_position(5)`; `play_one_shot_at(sound, 0.15)` | the sound record is typed as floats in the C (the bits are the record) | – | – | – |
-| C11 | `func_808009D8_chdippy` (spray) | – | t := `timer`; `drawn_point_or_position(5)`; two `play_quick_at_times`; mouth := `drawn_point(4)`: drawn and mouth.y < 1500 → bones 5 and 7 at y 1500: `create_from_script(…, 1.5, 1, splash script)` each. t > 0.3 and `drawn_this_frame` and mouth.y > 1500 [G1] → pair := `random_int(0, 3)`; bones 5..8; emitter := `new_emitter(1)`; `set_velocity_cone(emitter, −45, yaw − 25, 25, −25, yaw + 25, 75)`; `set_flags(0x1200)`; `emitter_preset(emitter, mouth, None, 1.0, water script)`; `func_800BA4D0(emitter, 1500)` (provisional `set_limit`); `func_800BA544(emitter, pool::particle_landed)` (provisional `on_particle_end`; the callback is 5d-4's, Q-5c4-6); `spawn_in_box(emitter, bone a, bone b, 1)` [`func_800BA1D0`] | the yaws truncated to `i16` and `i32` | the pair rows 0..3 | `random_int` | – |
+| C11 | `func_808009D8_chdippy` (spray) | – | t := `timer`; `drawn_point_or_position(5)`; two `play_quick_at_times`; mouth := `drawn_point(4)`: drawn and mouth.y < 1500 → bones 5 and 7 at y 1500: `create_from_script(…, 1.5, 1, DippyPoolData.splash)` each. t > 0.3 and `drawn_this_frame` and mouth.y > 1500 [G1] → pair := `random_int(0, 3)`; bones 5..8; emitter := `new_emitter(1)`; `set_velocity_cone(emitter, −45, yaw − 25, 25, −25, yaw + 25, 75)`; `set_flags(0x1200)`; `emitter_preset(emitter, mouth, None, 1.0, DippyPoolData.falling_water)`; `func_800BA4D0(emitter, 1500)` (provisional `set_limit`); `func_800BA544(emitter, pool::particle_landed)` (provisional `on_particle_end`; the callback is 5d-4's, Q-5c4-6); `spawn_in_box(emitter, bone a, bone b, 1)` [`func_800BA1D0`] | the yaws truncated to `i16` and `i32` | the pair rows 0..3 | `random_int` | – |
 | C12 | `func_80800CBC_chdippy` (start shot) | `kind_latch` | latch → `main_release_pod()`, flags \| 0x2000; `cutscene_runs(0x36)` → flags \| 0x800; `start_node_camera(marker, 0, shot, flags)`; latch := true | – | – | – | – |
 | C13 | `func_80800D44_chdippy` (end shot) | `kind_latch` | latch → `main_release_pod(actor)` (an argument the callee does not read), latch := false (the byte's bit 4) | – | – | – | – |
 
@@ -115,9 +115,10 @@ row's word differs, §2.1 wins. `_chdippy_entrypoint_2` is 5d-4's pool callback,
 ## 3. State (ids T)
 
 - **T1 `DippyData`** (ROM): the animation table, the sound records (nine)
-  and their time lists (four), the drip script, the splash and water
-  scripts (also read by 5d-4's pool, Q-5c4-6), the bone pairs (four rows),
-  the framing none.
+  and their time lists (four), the drip script, the bone pairs (four rows),
+  the framing none. The splash and falling-water scripts are **not** here:
+  they lie in 5d-4's `dippy_pool::DippyPoolData` and C11 reads them there
+  (Q-5c4-6, D-W5-103).
 
 ## 4. Types (ids T)
 
@@ -191,6 +192,10 @@ N6 the form mask 0x601.
   recommendation: as planned (the spray is the first user in the file).
   **Settled (2026-12-12, P3-04):** answered by 5d-4, which agrees with
   the plan (the scripts in `DippyData`, the pool's callback by path).
+  **Answered (provisional, D-W5-103, 2026-12-23):** (PC-5d4-5) the alternative: both
+  scripts in 5d-4's `DippyPoolData`, Dippy reads them there; the callback
+  stays as settled. The pool lands first (D-W5-95), so every dependency
+  points from Dippy to the pool. For the author: changes P3-04.
 
 - **PC-5c4-6** (plan check 5c-4, 2026-12-22; against 5d-4): Dippy's
   splash emitter ends through the pool's `chdippy_entrypoint_2` (D12),

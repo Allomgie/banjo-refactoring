@@ -225,7 +225,7 @@ The unit's trait takes `StationServices` as a supertrait (as L8's own
 | D9 | the kit's `subaddiepalette` 1 to 4, `subaddielink` 0, 1, 3, 4, `subaddieitem` 0, 2, 3, `subaddieDll` 4, 5, 6, 11, `subaddiejoy` 3, `subaddiesect` 0, 1, `subaddiefind` 2, `chbadshad` 2 | 4a g1 / g3 | provisional names in the rows; `subaddieDll` 4 is `reset_activity_radius(actor, clear)` (P2-25: the rows' former `kit::util::enable` renamed) | sabreman, heggy, gobi, fish, george, floaty |
 | D10 | the passenger handlers of two kinds | 4c g6 | `floaty::passenger_handlers`, `sabreman::passenger_handlers` (5c-2's D11 form; the taxi calls by 5a `battery`'s services names) | floaty, sabreman |
 | D11 | `func_800C7074` (an ability), `func_800D3EF4` (a cheat page), `func_800D0C78` (a jiggy), `func_800CF700` | 4b g4 / 5a-5 | on main `ProgressWorld::learn_ability_announced` / `CheatWorld::unlock_cheat`, `collectibles::registry::collect_jiggy`; `func_800CF700` by its original | heggy, roysten, dippy |
-| D12 | the pool's `chdippy_entrypoint_2` (a particle-end callback) and the two shared scripts of `dippy.c` | 5d-4 | a `fn` path into 5d-4's pool module (R-hook); the scripts in `DippyData` (Q-5c4-6) | dippy |
+| D12 | the pool's `chdippy_entrypoint_2` (a particle-end callback) and the two shared scripts of `dippy.c` | 5d-4 | a `fn` path into 5d-4's pool module (R-hook); the scripts in 5d-4's `DippyPoolData` (Q-5c4-6, D-W5-103) | dippy |
 | D13 | 4c's player callees no plan named for these uses: `func_800F71D4`, `func_800F8300`, `func_800F82D4`, `func_800F690C`, `func_800F77E8`, `func_800F7C0C`; 4b's `func_800CD08C`, `func_800CC63C`; 4a's `func_8010C964`, `func_8010BA80`, `func_8010262C`, `func_8010D23C`, `func_8010C500` | 4c, 4b, 4a | provisional names in the rows (`ready_to_throw`, `face_point`, `is_large`, `throw_from`, `send_interrupt`, `random_point_in_territory`, `territory_volume`, `move_with_collision`, `bone_overrides_of`, `player_free`, `player_near`) | floaty, roysten, george, transparent fish, dippy |
 
 ### 0.7 The group's questions
@@ -674,7 +674,7 @@ having no effect of it, from the callees' plans, not the assembly.
 | Q-5c4-3 | chuffy §0.3 | 4a / F (P3-19) | the unnamed views (lifecycle 17, 29, 31; ids 31..21; territory 9..4, 16; behaviour 20; marker +0x18, +0x1A (`player_of_marker`), +0x20; the prop byte; the bare state-number setter) |
 | Q-5c4-4 | chuffy | 4b-1 / 4d L8 | `TransitWorld` for L8's station functions and rows |
 | Q-5c4-5 | heggy | – | `HeggyPaths::words` holds path ids and egg markers: one array, two views |
-| Q-5c4-6 | dippy | 5d-4 | the two shared particle scripts in `DippyData`; the pool's particle-end callback by path |
+| Q-5c4-6 | dippy | 5d-4 | the two shared particle scripts in 5d-4's `DippyPoolData` (D-W5-103); the pool's particle-end callback by path |
 | Q-5c4-7 | transparent fish | coordinator | messages 1 and 2 have no sender in the group: provisional `RESUME`, `RESPAWN`. Sender: Bottles' revenge (`ch/evilspirit.c`, wave 6, 6-3); names settled with 6-3 (P4-09) |
 
 All seven answered 2026-12-12 (P4-02, P1-13, P1-17, P2-26, P2-08, P3-04,

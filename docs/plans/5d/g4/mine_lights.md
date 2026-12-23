@@ -4,12 +4,17 @@
 
 Group 5d-4; conventions in `jiggywiggy_temple.md` §0.
 
+> **Plan check 5d-4 (2026-12-23):** tool 12 = plan 12, names in full; the
+> callees are main's items (`jiggywiggy_temple.md` §0.5 has the group's map
+> and the reach of each); rows C2, C3, C10, C11 corrected against the C.
+> Record: `PC_5d-4.md`.
+
 ## 1. Summary
 
 - **Power hut lights** (0x303): the nine lights of the GGM power hut's
   basement and its mesh part 0x1AA follow the switch flag 0x9E0: turning
-  on (state 2) the brightness rises by 0.025 every fourth frame with a
-  flicker and crackles, turning off (4) it falls by 0.02; two lights a
+  on (state 2) the brightness rises by 0.025 in three of every four frames
+  with a flicker and crackles, turning off (4) it falls by 0.02; two lights a
   frame get their base colour × brightness. In cutscene 0x15 the pod
   shows the lights.
 - **Light switch** (0x302): a switch on 0x9E0 (N-2: it does more than
@@ -23,18 +28,18 @@ Group 5d-4; conventions in `jiggywiggy_temple.md` §0.
 
 | Id | Original | Reads / writes | Calls, in order | Stops, raw | Domain | Adapter |
 |---|---|---|---|---|---|---|
-| C1 | `chminelight_entrypoint_0` (F1) | – | – | – | – | descriptor: update F3, alternative `follow_path`, draw `func_8010A730`, on remove F4, first update F5, message F2 |
-| C2 | `80800000` (F2) | latch | `ACTIVATED`: part := `mesh_effect(0x1AA)`; some → `create_mesh_effect_as(layer 0 and 1 when present, 0x69, 0x1AA, 1)`, `set_mesh_fade(part, brightness ×4)`; `cutscene_runs(0x15)` → pod shot 0 (0x9E0) or 2, flags 0x6910; latch on. Others 0 | – | – | – |
-| C3 | `8080011C` (F3, update) | state (raw), brightness, target_yaw, `kind_value`, local 0..2 | TURNING_ON 2: ≤ 0.975 → `frame_parity(3)` → += 0.025; else state := ON (raw write, no animation). TURNING_OFF 4: ≥ 0.02 → −= 0.02 (parity); else OFF (raw). Brightness ≠ target_yaw → s := brightness; s < 0.9 and `random() < 0.8` → s × `random_in(0.25, 0.5)`; local 0..2 := `light_position(light[kind_value])`; on 2: `random < 0.3` → crackle one-shot; else `random < 0.15` → the other; twice: colour := base[kind_value] × s → `set_light_color`; cursor 8 → 0 and target_yaw := brightness, else + 1. Last the part's fade as C2 | **Stop**: the colour conversions (float → `i32`) | states 1..4; the cursor's wrap | – |
-| C4 | `808004CC` (F4) | – | nothing | – | – | – |
-| C5 | `808004D4` (F5) | block 0, state (raw), target_yaw, brightness | block 0 := the nine lights' colours (`light_color_or_black`); 0x9E0 set and state ≠ 3 → state 2 (raw: byte +0x72 bits 7..2), target_yaw −1, brightness := 0x15 runs ? 0 : 1; clear and state ≠ 1 → state 4, −1, brightness := 0x15 runs ? 1 : 0; F3 | – | – | – |
+| C1 | `chminelight_entrypoint_0` (F1) | – | – | – | – | descriptor: update F3, alternative `follow_path`, draw `draw::draw_nothing` [`func_8010A730`], on remove F4, first update F5, message F2 |
+| C2 | `func_80800000_chminelight` (F2) | latch | `ACTIVATED`: part := `find_map_controller(0x1AA)`, looked up **before** the effects are made; some → `create_mesh_effect_as(groups, 0x69, 0x1AA, host 1)` for `map_layer_mesh_groups` 0 and 1, each when present, then `ControllerEffect::start_fade(brightness ×4, the same, 0.0, scale_colors true)` [`func_800EDDDC`]. `cutscene_runs(0x15)` → pod shot 0 (0x9E0) or 2, flags 0x6910, and only then the latch on. Reply 1. Others 0 | – | – | – |
+| C3 | `func_8080011C_chminelight` (F3, update) | state (raw), brightness, target_yaw, `kind_value`, local 0..2 | TURNING_ON 2: ≤ 0.975 → `frame_masked(3)` ≠ 0 (three of every four frames) → += 0.025; else state := ON (raw write, no animation). TURNING_OFF 4: ≥ 0.02 → −= 0.02 (same test); else OFF (raw). Brightness ≠ target_yaw → s := brightness; s < 0.9 and `next_unit() < 0.8` → s × `next_float_in(0.25, 0.5)`, local 0..2 := `light_position(light[kind_value])`, then in state 2 `next_unit() < 0.3` → crackle one-shot, in any other state `next_unit() < 0.15` → the other; twice: colour := base[kind_value] × s → `set_light_colour`; cursor ≥ 8 → 0 and target_yaw := brightness, else + 1. Last the part's `start_fade` as C2 | **Stop**: the colour conversions (float → `i32`) | states 1..4; the cursor's wrap | – |
+| C4 | `func_808004CC_chminelight` (F4) | – | nothing | – | – | – |
+| C5 | `func_808004D4_chminelight` (F5) | block 0, state (raw), target_yaw, brightness | block 0 := the nine lights' colours (`LightServices::light_colour`); 0x9E0 set and state ≠ 3 → state 2 (raw: byte +0x72 bits 7..2), target_yaw −1, brightness := 0x15 runs ? 0 : 1; clear and state ≠ 1 → state 4, −1, brightness := 0x15 runs ? 1 : 0; F3 | – | – | – |
 | C6 | `chminelightswitch_entrypoint_0` (F6) | – | – | – | – | descriptor: update `switch::update`, first update F8, message F7 |
-| C7 | `80800000` (F7) | – | `SWITCH_PRESSED`: 0x673 clear → `start_cutscene(0xCF, 0x15)`; `SWITCH_RELEASED`: 0x673 clear → set it, `start_cutscene(0xCF, 0x15)`; reply 1; else `switch::on_message` | – | – | – |
-| C8 | `80800094` (F8) | – | `switch::bind_flag(0x9E0)` | – | – | – |
+| C7 | `func_80800000_chminelightswitch` (F7) | – | `SWITCH_PRESSED`: 0x673 clear → `start_cutscene(0xCF, 0x15)`; `SWITCH_RELEASED`: 0x673 clear → set it, `start_cutscene(0xCF, 0x15)`; reply 1; else `switch::on_message` | – | – | – |
+| C8 | `func_80800094_chminelightswitch` (F8) | – | `switch::bind_flag(0x9E0)` | – | – | – |
 | C9 | `chmineproplight_entrypoint_0` (F9) | – | – | – | – | descriptor: update F12, alternative `follow_path`, draw F11, first update F10 |
-| C10 | `8080000C` (F10) | position, rotation, scale; the prop's +8 bits 5, 4 | prop := `nearest_static_prop(…, 2, 500)` [`_gccubesearch_entrypoint_16`]; found → bit 5 := 1, bit 4 := 0 (the prop's flags: replaced, not drawn); position := the prop's; yaw, pitch := bytes 2, 3 × 2 through `normalize_degrees`; `set_model(prop_model(prop) & 0xFFFF)`; scale := byte 10 × 0.01; `sync_marker_rotation`; `func_80108944(actor, actor)` (4a, as named there); `set_target_classes(actor, 5)`. None → `mark_for_deletion` | – | found or not | – |
-| C11 | `80800168` (F11, draw) | – | `light_layer()`: 0 → `standard_draw`; 2 → glow models 0x695 and 0x696 (`set_render_mode`, `draw`, `set_env_alpha(model_alpha(0x696) & 0xFF)`); 1 → nothing | – | layers 0..2 | – |
-| C12 | `80800228` (F12) | – | nothing | – | – | – |
+| C10 | `func_8080000C_chmineproplight` (F10) | position, rotation, scale; the prop's +8 bits 5, 4 | prop := `nearest_prop(whole position, SearchKind(2), 500)` [`_gccubesearch_entrypoint_16`]; found → `CubePropFlags::set_replaced(true)` (bit 5), `set_enabled(false)` (bit 4); position := the prop's; yaw, pitch := bytes 2, 3 × 2 through `normalize_degrees`; `set_model(prop_model(prop) & 0xFFFF, animation 0)`; scale := byte 10 × 0.01; `sync_marker_rotation`; `spawn::copy_lighting_options(actor, actor)` [`func_80108944`]; `set_target_classes(actor, 5)` [`func_8010A828`]. None → `mark_for_deletion` | – | found or not | – |
+| C11 | `func_80800168_chmineproplight` (F11, draw) | – | `current_draw_layer()`: 0 → `set_standard_draw`; 2 → twice `set_render_mode(1)` and `draw_model`: with `cached_asset(0x695)`, then `set_anim_texture_slot(texture_slot_of(0x696) & 0xFF)` [`func_800DF7E8`; not an env alpha], then with `cached_asset(0x696)`; any other layer → nothing | – | layers 0..2 | – |
+| C12 | `func_80800228_chmineproplight` (F12) | – | nothing | – | – | – |
 
 Exceptions: O9 at C3. None of O6, O7.
 
@@ -47,7 +52,7 @@ Exceptions: O9 at C3. None of O6, O7.
 | `kind_value`: the light cursor 0..8 | game state | neutral view |
 | data block 0 (27 bytes): the base colours | game state (read from the lights at first update) | T2 `BaseColours` in slot 0 |
 | the nine light ids, sounds | ROM | `PowerHutLightsData` |
-| the static prop's flag bits | game state (4b's props) | 4b's prop accessors (`set_replaced`, `set_drawn`, R-up) |
+| the static prop's flag bits | game state (4b's props) | `CubePropFlags::{set_replaced, set_enabled}` (main) |
 
 ## 4. Types (ids T)
 
@@ -67,7 +72,8 @@ Two modules as the mapping; the switch beside its lights.
 
 ## 7. Idioms
 
-The raw state writes (C3, C5) through `set_state_number` (Q-5d4-5).
+The raw state writes (C3, C5) through main's `TerritoryFlags::set_kind_state`
+(Q-5d4-5; the answer's `set_state_number`).
 
 ## 8. Names (ids N)
 
@@ -95,5 +101,5 @@ The random draws in C3's order; the two lights per frame.
 
 ## 12. Checks
 
-`cargo check` clean. Not checked: `func_80108944`'s name in 4a's final
-F list (cited by address).
+`cargo check` clean. `func_80108944` is main's
+`spawn::copy_lighting_options` (plan check 5d-4).

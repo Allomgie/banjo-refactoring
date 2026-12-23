@@ -4,6 +4,12 @@
 
 Group 5d-4; conventions in `jiggywiggy_temple.md` §0.
 
+> **Plan check 5d-4 (2026-12-23):** tool 36 = plan 36, names in full; the
+> callees are main's items (`jiggywiggy_temple.md` §0.5 has the group's map
+> and the reach of each); rows C3 to C7, C12 to C16 and C23 to C37
+> corrected against the C, C27's and C30's arms written out. Record:
+> `PC_5d-4.md`.
+
 ## 1. Summary
 
 Glitter Gulch Mine's crushing shed.
@@ -15,9 +21,9 @@ Glitter Gulch Mine's crushing shed.
   out of the frame's box.
 - **Rotating part** (0x17C) spins by its target yaw while the switch is
   on; variant 0x32 also keeps the player out of a fixed box and plays a
-  loop. Touched in its spinning state it knocks the player (interrupt 6).
-- **Conveyor** (0x17B) pushes the player along −x (slow or fast by its
-  state) with its animation's speed.
+  loop. Touched in its spinning state it hits the player (hit kind 6).
+- **Conveyor** (0x17B) pushes the player along −x (slow or fast by flag 0,
+  which the boulder sets) with its animation's speed.
 - **Switch** (0x17D): a timed switch on flag 0x4FB (5a-2's `update_timed`,
   `bind_timed`). **Marker** (0x386): a descriptor without hooks (spawned
   by the crusher's cutscene step).
@@ -31,36 +37,64 @@ Glitter Gulch Mine's crushing shed.
 
 | Id | Original | Reads / writes | Calls, in order | Stops, raw | Domain | Adapter |
 |---|---|---|---|---|---|---|
-| C1 | `chcrusher_entrypoint_0`..`_4` (F1, F11, F15, F19, F21) | – | – | – | – | five descriptors (crusher: update F4, draw F3, on remove F9, first F10, message F2; part: update F13, handlers `func_80108ED0`, first F14, message F12; conveyor: update F16, first F17, on remove F18; switch: update `switch::update_timed`, handlers `switch::toggle_handlers`, first F20; marker: none) |
-| C2 | `80800000` (F2) | – | `MAP_LOADED` (0x49, P1-02) → `spawn_at_point(0x386, (x, 0, z), −90)` | – | – | – |
-| C3 | `80800068` (F3, draw) | local 0..2, 4..6 | `standard_draw`; `frame_flag` → model point 6 → plate, point 4 → dust | – | – | – |
-| C4 | `808000D4` (F4, update) | state, timer, latch, local | WAITING 1: 0x4FB clear → PAUSED. CRUSHING 2: `has_passed(0.75)` and `frame_flag` → F5, dust_time 0.3; `has_passed(0.9)` → one-shot, `start_shake_at(2, 80, 0.85, position)`, `rumble`; `has_passed(0.48)` → WAITING or PAUSED (flag), timer 0. PAUSED 3: latch off, timer += dt; pauses[kind_value][pause_index as i32] ≤ timer → pause_index := (i + 1) mod 4 as a float; WAITING or CRUSHING. Then `frame_flag`, latch clear, CRUSHING → F6; `frame_flag` → F7; dust_time > 0 → `update_loop_sound`, −= dt | **Stop**: the float index's conversion | states; flag; `kind_value` 0..2 | – |
-| C5 | `80800394` (F5) | – | `particles_at(dust, None, …, dust script)` | – | – | – |
-| C6 | `808003E4` (F6) | latch | the player in the box from `plate` → latch on; `main_player_noticeable` → `main_player_interrupt(0x59)` | – | – | – |
-| C7 | `80800508` (F7) | – | `main_player_push_out_of_box(low, high)` from the plate | – | – | – |
+| C1 | `chcrusher_entrypoint_0`, `chcrusher_entrypoint_1`, `chcrusher_entrypoint_2`, `chcrusher_entrypoint_3`, `chcrusher_entrypoint_4` (F1, F11, F15, F19, F21) | – | – | – | – | five descriptors (crusher: update F4, draw F3, on remove F9, first F10, message F2; part: update F13, handlers `combat::damageable_handlers`, first F14, message F12; conveyor: update F16, first F17, on remove F18; switch: update `switch::update_timed`, handlers `switch::toggle_handlers`, first F20; marker: none) |
+| C2 | `func_80800000_chcrusher` (F2) | – | `MAP_LOADED` (0x49, P1-02) → `spawn_at_point(0x386, (x, 0, z), −90)` | – | – | – |
+| C3 | `func_80800068_chcrusher` (F3, draw) | local 0..2, 4..6 | `standard_draw`; `drawn_this_frame` → model point 6 → plate, point 4 → dust | – | – | – |
+| C4 | `func_808000D4_chcrusher` (F4, update) | state, timer, latch, local | WAITING 1: 0x4FB clear → PAUSED. CRUSHING 2: `has_passed(0.75)` and `drawn_this_frame` → F5, dust_time 0.3; `has_passed(0.9)` → one-shot, `start_shake_at(axis 2, 80, 0.85, position)`, `request_constant` (rumble); `has_passed(0.48)` → WAITING or PAUSED (flag). PAUSED 3: latch off, timer += dt; pauses[`kind_value`][pause_index as i32] ≤ timer → pause_index := (i + 1) mod 4 as a float, timer 0, WAITING or CRUSHING. Then `drawn_this_frame`, latch clear, CRUSHING → F6; `drawn_this_frame` → F7; `update_loop_sound` **every frame** with enable = dust_time > 0, dust_time −= dt while above 0 | **Stop**: the float index's conversion | states; flag; `kind_value` 0..2 | – |
+| C5 | `func_80800394_chcrusher` (F5) | – | `create_from_script(dust, None, …, dust script)` | – | – | – |
+| C6 | `func_808003E4_chcrusher` (F6) | latch | the main player's anchor 5 (`main_player_anchor`) against `plate` ± the box's half sizes + 25: x between, y above the plate, z below the maximum; the C has no upper y and no lower z test [D] → latch on; `main_player_noticeable` → `main_player_send_interrupt(0x59)` | – | – | – |
+| C7 | `func_80800508_chcrusher` (F7) | – | `main_player_push_out_of_box(low, high)` from the plate (z half + 25, height + 1000); the sensed player's position is read before it and not used | – | – | – |
 | C8 | – | – | – | – | – | – |
-| C9 | `808005C0` (F9) | – | nothing | – | – | – |
-| C10 | `808005C8` (F10) | ids, +0x34, position, state | `kind_value` := variant 0x32/0x33/0x34 → 0/1/2 (written as the ids halfword: `set_kind_value`); +0x34 := 0 (local word 7: `pause_index`); z := −365; y := 10; `start_animation(1)`; `set_timer` | – | variants | – |
-| C12 | `80800684` (F12) | local 0..2 | `TOUCHED` in state 2: touch := the player's position; touch.z < −50 → touch.x −= 50; `main_player_interrupt_at(6, touch, actor)` | – | – | – |
-| C13 | `80800734` (F13) | state, rotation z | variant 0x32: `update_loop_sound`, `main_player_push_out_of_box(the ROM box)`; 1 and 0x4FB → 2; 2 and clear → 1; 2: rotation z += target_yaw | – | – | – |
-| C14 | `80800838` (F14) | target_yaw, position | target_yaw := dt × ±240 (by variant); position rows | – | – | – |
-| C16 | `808008FC` (F16) | state, behaviour 27 | loop; 0x4FB → state 2, behaviour 27 set; else 1, clear; `main_player_stable` → `main_player_carry_to(−x × 144 or 504 × dt)`; `set_duration(33 or 9.43)` | – | – | – |
-| C17 | `80800A98` (F17) | position | (0, −10, 0) | – | – | – |
-| C18 | `80800ACC` (F18) | – | nothing | – | – | – |
-| C20 | `80800AD4` (F20) | – | `switch::bind_timed(0x4FB)` | – | – | – |
+| C9 | `func_808005C0_chcrusher` (F9) | – | nothing | – | – | – |
+| C10 | `func_808005C8_chcrusher` (F10) | ids, +0x34, position, state | `kind_value` := variant 0x32/0x33/0x34 → 0/1/2 (written as the ids halfword: `set_kind_value`); +0x34 := 0 (local word 7: `pause_index`); z := −365; y := 10; `start_animation(1)`; `set_timer` | – | variants | – |
+| C12 | `func_80800684_chcrusher` (F12) | local 0..2 | `TOUCHED` in state 2: touch := the player's position; touch.z < −50 → touch.x −= 50; `main_player_hit(6, HitSource::Point(touch))` [`func_80090494`; a hit kind, not an interrupt] | – | – | – |
+| C13 | `func_80800734_chcrusher` (F13) | state, rotation z | variant 0x32: `update_loop_sound`, `main_player_push_out_of_box(the ROM box)`; 1 and 0x4FB → 2; 2 and clear → 1; 2: rotation z += target_yaw | – | – | – |
+| C14 | `func_80800838_chcrusher` (F14) | target_yaw, position, rotation z | target_yaw := dt × ±240 (by variant); position rows; the variants other than 0x32 also turn rotation z by 22.5 | – | – | – |
+| C16 | `func_808008FC_chcrusher` (F16) | state, behaviour 27 (`animates`) | loop; 0x4FB → state 2, `animates` on; else state 1, off; the speed (144 or 504) and the duration (33 or 9.43) by **flag 0**, not by the state; `main_player_stable` and the player's x in (−2300, 2000) and z < 0 → `main_player_move_to(position − x × speed × dt)`; `set_duration` | – | flag 0, the range's edges | – |
+| C17 | `func_80800A98_chcrusher` (F17) | position | (0, −10, 0) | – | – | – |
+| C18 | `func_80800ACC_chcrusher` (F18) | – | nothing | – | – | – |
+| C20 | `func_80800AD4_chcrusher` (F20) | – | `switch::bind_timed(0x4FB)` | – | – | – |
 | C22 | `chcrusherboulder_entrypoint_0` (F22) | – | – | – | – | descriptor: update and alternative update F29, draw F23, on remove F32, first update F31, message F37 |
-| C23 | `80800000` (F23, draw) | block 1 | effect present → `set_env_colour(alpha, 255, alpha, 255)` from `MagicEffect::alpha`; the position moved 150 up along the inverted pitch (`vec3::offset_by_rotation`) and back; `apply_magic_tint`; `standard_draw`; position restored; `draw_magic_effect` | – | effect or none | – |
-| C24 | `80800100` (F24) | – | the dust emitter on or off | – | – | – |
-| C25 | `808001CC` (F25) | block 1 | `update_magic_column(…)`, `update_magic_effect` | – | – | – |
-| C26 | `80800210` (F26) | rotation, timer | the wobble; timer < 20 → `start_path` speed 80 [`func_80105A9C`], `follow_path` [`func_80105834`] | – | – | – |
-| C27 | `80800338` (F27, inside) | states 2..7, 12; local; behaviour 30 | the drop, the crush steps (local word 7's gap ramp), the roll along −x with random jitter and behaviour 30's alternation, `rumble_fading` while the latch, dust (F35), sounds; the C's fall-throughs kept (5 into 7, 7 into 1 or 12) | – | each state | – |
-| C28 | `8080087C` (F28, outside) | states 1, 8, 11 | 1: `replace_progress_flag(0x9DE, false)` → F30(8); 8: F26, F25, timer −= dt, then once (`kind_latch_2`) `queue_glowbo_reward`; 11: dust | – | – | – |
-| C29 | `808009C0` (F29) | behaviour 29 | `keep_out_of_sphere(position, 150, 240, 0xA)`; behaviour 29 → F27 else F28 | – | – | – |
-| C30 | `80800A1C` (F30, set state) | block 1, local word 3, flags | `start_animation`; by state: 2 y := 750, Mumbo effect (block 1: `create_magic_effect(1, 25, spell_target(MumboPad(1)))`, reset, fill, fade in 0.1, tint, `set_target_class(2)`, randomise 250, a light at +300 with two ROM rows); 3..5 fade out 0.5, one-shot, `start_shake_at(0, 10, 0.8)`; 6 y := 15; 7 set 0x4FF, **set flag 0** [D], behaviour 30 off; 12 `stop_loop` and the handle's word [D, Q-5d4-6]; 8 the effect again (45, scale 0.65, rise 3), F26, pod shot 6 / 0x4810, timer 22.5; 11 pod shot 8 / 0x2830, `visible` off, timer 3, F35, `send_to_actor_id(0x180, 0x0A, 0)`, one-shot at a ROM point | – | each state | – |
-| C31 | `80800D3C` (F31) | scale, behaviour 29 | scale 0.7; map 0xCB → behaviour 29; inside: 0x4FF set or 0x4FC clear → delete; 0x4FD → F30(6); 0x4FB → pod shot 2 / 0x2820 …; outside: by 0x9DF and 0x9DE | – | each flag branch | – |
-| C32 | `80800ED0` (F32) | block 1 | `free_magic_effect(1)`, the loop stopped | – | – | – |
-| C33–C36 | `80800F38`, `80801064`, `808010EC`, `80801128` (F33–F36) | – | particle bursts, dust, sparkle, debris (`new_emitter`, `emitter_preset`, `spawn`) | – | – | – |
-| C37 | `80801184` (F37) | – | `SHOT_END` by shot 6, 0, 4, 2, 8, other: `start_cutscene` / `end_cutscene` / `in_cutscene_map` (4d L2 C10, C27), `main_release_pod` ep15, delete; replies 3/4 | – | each shot | – |
+| C23 | `func_80800000_chcrusherboulder` (F23, draw) | block 1 | effect present → `set_env_colour(alpha, 255, alpha, 255)` from `MagicEffect::alpha`; the position moved by (0, 150, 0) turned by (−pitch, yaw, roll) (`vec3::rotate_xyz`) and then 150 down; effect → `apply_magic_tint`; `set_standard_draw` [`func_80101870`]; position restored; effect → `draw_magic_effect` | – | effect or none | – |
+| C24 | `func_80800100_chcrusherboulder` (F24) | the position (y raised and restored) | the effect's frame at a position: `update_magic_sphere(effect, 225, 0, 25, position, offset row, rotation row)`, `update_magic_effect`, `set_magic_light_position` 300 above the position (was read as a dust emitter) | – | – | – |
+| C25 | `func_808001CC_chcrusherboulder` (F25) | block 1 | `fade_in_magic_effect(3.0)`, then C24 at the actor's position | – | – | – |
+| C26 | `func_80800210_chcrusherboulder` (F26) | rotation, timer | timer < 20 → `set_path_speed(80)` [`func_80105A9C`], `follow_path` [`func_80105834`], the rotation saved before and restored after; then each of the three angles += `next_float_in(−0.25, 0.25)`, held in ±10 | – | – | – |
+| C27 | `func_80800338_chcrusherboulder` (F27, inside) | states 2..7, 12; local word 7 (the gap), word 3; behaviour 30 | see "C27's arms" below | – | each state | – |
+| C28 | `func_8080087C_chcrusherboulder` (F28, outside) | states 1, 8, 11 | 1: `replace_progress_flag(MUMBO_SPELL_ASKED, false)` was set → F30(8). 8: F26, F25; timer > 0 → −= dt; else once (`kind_latch_2`) `queue_reward`. 11: timer −= dt; > 0 and bit 1 of the frame counter clear and `next_unit() < 0.3` → F35 | – | – | – |
+| C29 | `func_808009C0_chcrusherboulder` (F29) | behaviour 29 | `keep_out_of_sphere(position, 150, 240, 0xA)`; behaviour 29 (`kind_behaviour_bit_29`) → F27 else F28 | – | – | – |
+| C30 | `func_80800A1C_chcrusherboulder` (F30, set state) | block 1, local word 3, flags | `start_animation(state)`; then the arms below | – | each state | – |
+| C31 | `func_80800D3C_chcrusherboulder` (F31) | scale, behaviour 29 | scale 0.7; behaviour 29 := map 0xCB. Inside: 0x4FF set or 0x4FC clear → `mark_for_deletion`; 0x4FD → F30(6); else pod shot 2 (0x4FB set) or 0, flags 0x2820, F30(2). Outside: 0x4FF set → `replace_progress_flag(0x500, true)` was clear → F30(11), else delete; 0x4FC set → delete; 0x4FD set → delete | – | each flag branch | – |
+| C32 | `func_80800ED0_chcrusherboulder` (F32) | block 1, local word 3, flag 0 | block 1 present → `free_magic_effect(1)`; `stop_loop_sound`; local word 3 := `stop_source(handle)` [D, Q-5d4-6]; **clears flag 0** | – | – | – |
+| C33 | `func_80800F38_chcrusherboulder` (F33) | local word 7 | every fourth frame (`frame_masked(3)` is 0): at the ROM point, twice: z := −325 + gap, then −325 − gap; `next_unit() < 0.6` → F34; z 25 further out; one unused `next_unit()`; F36. Then every frame `update_loop_sound(on, grind)` | – | – | – |
+| C34 | `func_80801064_chcrusherboulder` (F34) | – | a new emitter by `run_particle_script(None, position, None, 1.0, dust)`, then the second script on it by the side (z < −325 or not); the scale argument is not used | – | – | – |
+| C35 | `func_808010EC_chcrusherboulder` (F35) | – | `create_from_script(ROM point, None, 1.0, 3, sparkle)` | – | – | – |
+| C36 | `func_80801128_chcrusherboulder` (F36) | – | a new emitter by the debris script at the position, `set_emitter_asset(0x9DD)`, `spawn_particles(1)`; the scale argument is not used | – | – | – |
+| C37 | `func_80801184_chcrusherboulder` (F37) | flag 0x4FC | `SHOT_END`: 6 → set 0x4FC, `start_cutscene(0xCB, 0x19)`, reply 3; 0, 2 → `end_cutscene`, 3; 4 → `main_release_pod(keep view)` [ep15], `start_cutscene(0xC7, 0x19)`, 4; 8 → `in_cutscene_map` → `end_cutscene`, 3; else `in_cutscene` → `end_cutscene`; `main_release_pod`, `mark_for_deletion`, 4; other shots 3. Other messages 0 | – | each shot | – |
+
+**C27's arms** (fall-throughs as in the C: 5 into 7):
+
+| State | What it does |
+|---|---|
+| 2 | C24; y > 5 → y −= 210 × dt; else latch off, timer 0, F30(3) |
+| 3 | C24; y := 15; gap := 0; F30(5) if 0x4FB is set, else F30(4); set 0x4FD and `MUMBO_SPELL_DONE` (0x9DF) |
+| 4 | C24; the effect's `intensity` ≤ 0.02 → `free_magic_effect`, `set_draw_layer(0)`, F30(6) |
+| 6 | 0x4FB set → pod shot 4 / 0x4030, F30(7) |
+| 5 | as 4, but F30(7); then always arm 7 |
+| 7 | x < −2850 → F30(12). x < −1900: the gap += 2 while x > −2350 and gap < 500, else −= 2 while above 0; z > −325 and `next_unit() < 0.4` → z −= `next_float_in(4, 8)`, roll := −`next_float_in(2, 8)`; z < −375 likewise the other way; behaviour 30 set (slow): x −= 144 × dt × `next_float_in(0.2, 0.3)`, word 3 := `update_source(handle, position, on, roll sound, positional from territory bit 0)`, `next_unit() < 0.2` → clear it; clear: x −= 144 × dt × `next_float_in(0.9, 1)`, `next_unit() < 0.2` → set it; then F33; once per latch the ramped rumble `request(0, 1, 1, 6.5)`. Else x −= 144 × dt |
+| 1, 12, other | nothing |
+
+**C30's arms** (block 1 is the Mumbo effect):
+
+| State | What it does |
+|---|---|
+| 2 | y := 750; `create_magic_effect(1, 25, spell_target(MumboPad(1)))`, `reset_magic_effect`, `fill`, `begin_fade_in(0.1)`, `set_tint(0x80, colour row)`, `set_draw_layer(2)`, `randomise(250)`, `create_magic_light` 300 above with the two rows |
+| 3 | one-shot, `start_shake_at(axis 0, 10, 0.8, position)` |
+| 4, 5 | `begin_fade_out(0.5)` |
+| 6 | y := 15 |
+| 7 | set 0x4FF, set **flag 0**, behaviour 30 off |
+| 8 | `create_magic_effect(1, 45, …)`, `reset_magic_effect`, `set_scale(0.65)`, `begin_fade_in(3)`, `set_tint`, `set_draw_layer(2)`, the light as 2; F26; pod shot 6 / 0x4810; timer 22.5 |
+| 11 | pod shot 8 / 0x2830; `visible` off; timer 3; F35; `send_to_actor_id(0x180, 0x0A, 0)` (`collectibles::jiggy::bits::messages::SHOW_PIECES`, PC-5d4-4); one-shot at a ROM point |
+| 12 | `stop_loop_sound`; word 3 := `stop_source(handle)` [D, Q-5d4-6] |
 
 F8 and F21 rows: C8 is unused (numbering kept with F); C19, C21 are
 getters in C1.
@@ -81,14 +115,14 @@ getters in C1.
 Declarations: `glitter_gulch_mine.rs`. T1–T3; `crusher_state::{WAITING
 1, CRUSHING 2, PAUSED 3}`; `boulder_state::{OUTSIDE 1, DROPPED 2,
 CRUSHED 7, SPELL 8, DUST 11, ROLLING 12}` (the other numbers named by
-the porter from C27's arms).
+the porter from C27's and C30's arms).
 
 ## 5. Functions (ids F)
 
 | Id | Original | Rust item | Kind |
 |---|---|---|---|
-| F1–F21 | crusher.c's 20 (C1–C20) | `crusher_*`, `rotating_part_*`, `conveyor_*`, `switch_*`, `marker_*` (declared) | ported |
-| F22–F37 | crusherboulder.c's 16 | `boulder_*` (declared) | ported |
+| F1–F21 | `chcrusher_entrypoint_0` … `func_80800AD4_chcrusher`: crusher.c's 20 (C1–C20, by the numbers in §2; F8 unused) | `crusher_*`, `rotating_part_*`, `conveyor_*`, `switch_*`, `marker_*` (declared) | ported |
+| F22–F37 | `chcrusherboulder_entrypoint_0`, `func_80800000_chcrusherboulder` … `func_80801184_chcrusherboulder`: crusherboulder.c's 16 (C22–C37) | `boulder_*` (declared) | ported |
 
 36 functions, all ported; none merged or dropped.
 
@@ -105,7 +139,7 @@ K5; F30's Mumbo calls in the C's order; the loop's handle per Q-5d4-6.
 ## 8. Names (ids N)
 
 Flags 0x4FB (`CRUSHER_SWITCH`, p), 0x4FC, 0x4FD, 0x4FF, 0x9DE, 0x9DF;
-map 0xCB; actors 0x17A–0x17E, 0x180, 0x386; interrupts 6, 0x59; the
+0x500, 0 (`FLAG_0`, D-W5-82); maps 0xCB, 0xC7; actors 0x17A–0x17E, 0x180, 0x386; interrupt 0x59, hit kind 6; the
 crushers' variants 0x32..0x34.
 
 ## 9. For the specification and the adapter
@@ -117,6 +151,9 @@ DEVIATIONS row (P1-09, Q-5d4-6): F30 writes only byte 0 of local word 3
 (the loop handle); the C's float copy leaves stack contents in bytes
 +0x25..+0x27, which cannot be derived; the adapter does not compare
 those three bytes after F30 (O10). The porter checks the assembly.
+**Plan check 5d-4:** the same float copy of the byte is in F27 (state 7)
+and F32; the same DEVIATIONS row and exclusion cover all three (PC-5d4-6,
+D-W5-103).
 
 ## 10. Considered and rejected
 
@@ -143,6 +180,18 @@ those three bytes after F30 (O10). The porter checks the assembly.
   (behaviour bits 27, 29; activity bit 14, the byte +0x7E bit 6, one
   accessor with 5c-1's), the kinds wrap private views; +0x5F is already
   5-0's "loop sound" (wave-4 change: work item W-3).
+
+- **PC-5d4-4** (plan check 5d-4): the constant for 0x0A to the jiggy
+  bits' container (C30, state 11): see `PC_5d-4.md` §6.
+  **Answered (provisional, D-W5-103, 2026-12-23):** the private `SHOW_PIECES` becomes
+  the public `collectibles::jiggy::bits::messages::SHOW_PIECES` and the
+  boulder imports it. Local hunk on main, made by this unit:
+  `crates/bt-game-content/src/collectibles/jiggy/bits.rs` (the constant
+  moves into `pub mod messages`; its user there switches).
+- **PC-5d4-6** (plan check 5d-4): Q-5d4-6's answer names F30 only;
+  F27 and F32 write the same junk bytes: see `PC_5d-4.md` §6.
+  **Answered (provisional, D-W5-103, 2026-12-23):** one DEVIATIONS row for F27, F30 and
+  F32; the adapter excludes the three bytes after each (§9).
 
 ## 12. Checks
 
