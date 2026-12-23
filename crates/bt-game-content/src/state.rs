@@ -237,7 +237,10 @@ pub struct Enemies {
 
 /// The state of `actors::bosses`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Bosses {}
+pub struct Bosses {
+    /// Mingy Jongo's ROM content.
+    pub mingy_jongo: crate::actors::bosses::mingy_jongo::MingyData,
+}
 
 /// The state of `actors::npc`.
 #[derive(Clone, Debug, Default, PartialEq)]

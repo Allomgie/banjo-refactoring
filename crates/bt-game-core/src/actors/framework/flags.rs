@@ -367,6 +367,15 @@ impl TerritoryFlags {
         21
     );
 
+    bit_view!(
+        /// Bit 22: an option of the resource set-up that Mingy Jongo sets at his reveal
+        /// (`ch/evilmumbo.c`); no code of the framework decides on it, so it is named by its
+        /// storage (D-W5-9, P1-17) and the kind wraps it in a view named by its meaning.
+        territory_bit_22,
+        set_territory_bit_22,
+        22
+    );
+
     /// Bit 23 as a number: which buffer of the double-buffered vertex
     /// instance is drawn (0 or 1). The update flips it
     /// ([`toggle_alternation`](Self::toggle_alternation)).

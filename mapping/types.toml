@@ -22858,16 +22858,6 @@ confidence = "medium"
 summary = "T3 fixed, 4b T20. The two models of a map. O2; O5: Q-4b1-6"
 
 [[type]]
-name = "Scene"
-module = "bt_game::world::scene"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "S2 fixed, 4b. The state of `world::scene`."
-
-[[type]]
 name = "LayerGeometry"
 module = "bt_game::world::scene"
 kind = "struct"
@@ -38834,3 +38824,105 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "One kind of pieces of the wall snake's burst: how many (D_8080075C_chwallsnakebaddy) and the asset they are drawn with (D_80800750_chwallsnakebaddy)."
+
+# 5b-5 U2 mingy_jongo (bt_game_content::actors::bosses::mingy_jongo)
+
+[[type]]
+name = "Scene"
+module = "bt_game::actors::bosses::mingy_jongo"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The scene step of the boss (block 0 +0x90): what the camera and the dialog do, NONE to REVEAL_LINE."
+
+[[type]]
+name = "CameraMode"
+module = "bt_game::actors::bosses::mingy_jongo"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Who drives the camera (block 0 +0x95): the player, a pod node, the dialog camera, the forced player camera."
+
+[[type]]
+name = "PartShown"
+module = "bt_game::actors::bosses::mingy_jongo"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The part selector value of one of the robot's ten parts (block 0 +0x84 to +0x8D): hidden, shown, broken, stump."
+
+[[type]]
+name = "LostPart"
+module = "bt_game::actors::bosses::mingy_jongo"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The part lost last (block 0 +0x94, 0 to 8): which exploder set-up the break uses."
+
+[[type]]
+name = "MingyJongo"
+module = "bt_game::actors::bosses::mingy_jongo"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The boss's data block 0 (0x97 bytes): the spawn points +0x00, the hand +0x78, the ten parts +0x84, the staff glow +0x8E, the disguise shown +0x8F, the scene +0x90, the spawn count +0x91, the health shown +0x92, the health +0x93, the part lost last +0x94, the camera +0x95, the retry +0x96, in offset order."
+
+[[type]]
+name = "MingyLocal"
+module = "bt_game::actors::bosses::mingy_jongo"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The boss's typed local state: the target +0x18, the vertical speed +0x24, the drop point +0x28, in offset order."
+
+[[type]]
+name = "MingyData"
+module = "bt_game::actors::bosses::mingy_jongo"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The boss's ROM content: the arena centre, home and walk points, the dialog camera's framing and position, the arena prop's point, the sounds, the particle scripts, the cue times, the exploder bones (D_8080427C_chevilmumbo to D_80804440_chevilmumbo)."
+
+[[type]]
+name = "MingySounds"
+module = "bt_game::actors::bosses::mingy_jongo"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The boss's one-shot sound scripts (D_80804140_chevilmumbo to D_808042F4_chevilmumbo)."
+
+[[type]]
+name = "MingyParticles"
+module = "bt_game::actors::bosses::mingy_jongo"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The boss's particle scripts (D_808042A0_chevilmumbo, D_808042D0_chevilmumbo, D_80804304_chevilmumbo, D_8080434C_chevilmumbo)."
+
+[[type]]
+name = "MingyTimes"
+module = "bt_game::actors::bosses::mingy_jongo"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The animation times of the boss's repeated cues (D_80804388_chevilmumbo to D_808043D4_chevilmumbo), without the -1.0 terminators."

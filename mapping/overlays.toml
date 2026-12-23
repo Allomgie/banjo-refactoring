@@ -7799,10 +7799,10 @@ summary = "Mingy Jongo, the Cloud Cuckooland boss disguised as Mumbo ('evil Mumb
 confidence = "high"
 evidence = "Jiggy 0x47 = CCL_BOSS_MINGY_JONGO (jiggies.h) checked with func_800D0A9C(0x47,1) and spawned via func_800D1000(0x47,...) (1EA9160 collectible registry). FLAG_408_RETRY_BOSS_MINGY_JONGO set via _gcfrontend_entrypoint_9(0x2B) + func_800DA544(0x408). Fight flags FLAG3_A32/A33 (unnamed) drive the arena prop. func_800D395C (game mode 2 = replay, 1EAD060) skips the jiggy. Intro text via _chintrotext_entrypoint_1(0x18B9,...). Uses chexploder entrypoints 3/6/9/10/12-16 (part break-off), su/expression, plcamera, capod/gcdialogcamera, gccubesearch_9(0x226,...). Map MAP_13F_CCL_MINGY_JONGO exists in maps.h (not checked in code)."
 merge_with = []
-rust_notes = "Huge update func_8080129C (600 lines) and func_80802618 (404 lines) are phase state machines -> enums per phase. Part loss uses exploder; in Rust call the exploder service directly. Sub-actors become small actor kinds in submodules. Flags 0xA32/0xA33 are boss-internal signals between actors; in Rust they can be events/fields on the boss instead of global flags if save behaviour allows (check whether they are saved)."
+rust_notes = "Boss part ported in `bt_game_content::actors::bosses::mingy_jongo` (25 of the TU's 45 functions: the descriptor, the camera helpers, the walk-in and dialogs, the scene and state steps, the spawn points, the part loss over the exploder, the effects, the update, the removal, the first update and the message hook; narrow services `MingyServices`, bundle `MingyWorld`, registered in `actors::bosses::boss_kinds`). The spell, the arena prop and the flash (20 functions) are the unit `mingy_jongo_parts`. Compared against the original in the runner (spec `mingy_jongo.toml` under `verification/specs/bt_game_content/actors/bosses/`, adapter `content_actors_bosses_mingy_jongo`, MODULES entry `content_actors_bosses_mingy_jongo`)."
 asm_only = []
 open_questions = "Exact role of the arena prop (entrypoint_2, moves toward (-130,0,-430)) and of the flash actor (entrypoint_3) is inferred from the code only. A comment in the source flags a jump-table compiler difference in func_80802618 (FLAG-VERDACHT) that does not change behaviour."
-status = "planned"
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 

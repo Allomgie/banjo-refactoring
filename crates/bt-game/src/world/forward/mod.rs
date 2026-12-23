@@ -21,6 +21,7 @@ mod bt_audio;
 mod bt_input;
 mod bt_render;
 mod collectibles;
+mod content_actors_bosses;
 mod content_actors_enemies;
 mod content_collectibles;
 mod content_interactables;
@@ -57,6 +58,8 @@ pub fn bundles_hold() {
         })*};
     }
     holds!(
+        ::bt_game_content::actors::bosses::BossesWorld,
+        ::bt_game_content::actors::bosses::mingy_jongo::MingyWorld,
         ::bt_game_content::actors::enemies::EnemiesWorld,
         ::bt_game_content::actors::enemies::gargoyle::GargoyleWorld,
         ::bt_game_content::actors::enemies::lava_hand::LavaHandWorld,
