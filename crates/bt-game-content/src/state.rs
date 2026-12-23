@@ -218,6 +218,8 @@ pub struct Interactables {
     /// The Cauldron Keep entrance's ROM content (`chcauldronentrydoor`: `D_80800520_`, `D_80800534_`,
     /// `D_80800540_chcauldronentrydoor`).
     pub cauldron_keep_entry: CauldronKeepEntryData,
+    /// The station doors' ROM content.
+    pub station_doors: crate::interactables::station_doors::StationDoorsData,
 }
 
 /// The state of `actors::enemies`.

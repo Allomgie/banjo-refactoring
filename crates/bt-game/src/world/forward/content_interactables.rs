@@ -3237,6 +3237,41 @@ mod split_up_pads_services {
     }
 }
 
+mod station_door_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_content::interactables::station_doors::*;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_render::gfx::display_list::DisplayList;
+    impl bt_game_content::interactables::station_doors::StationDoorServices for crate::world::World {
+        fn set_model(&mut self, actor: ActorIndex, model: u16, animation: u16) -> u16 {
+            not_ported!("func 80103140", "content_interactables")
+        }
+        fn scaled_model_height(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80103EF4", "content_interactables")
+        }
+        fn standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_interactables")
+        }
+    }
+}
+
+mod station_switch_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::interactables::station_doors::*;
+    use bt_game_content::interactables::switch::SwitchServices;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::world::manager::MapId;
+    impl bt_game_content::interactables::station_doors::StationSwitchServices for crate::world::World {
+        fn start_cutscene(&mut self, cutscene_map: MapId, cutscene: i32) {
+            not_ported!("_glcutDll_entrypoint_6", "content_interactables")
+        }
+        fn probe_floor(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80104E78", "content_interactables")
+        }
+    }
+}
+
 mod superstash_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;

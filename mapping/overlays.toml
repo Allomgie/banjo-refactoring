@@ -7085,10 +7085,10 @@ summary = "The sliding door of TDL's Chuffy train station: a door built with the
 confidence = "high"
 evidence = "_chdoormake_entrypoint_3(actor, yaw, 0, scale*600, 0x20, 0x164) with flag 0x164 = FLAG_164_STATION_UNLOCKED_TDL; _chdoormake_entrypoint_5/6/8/9/12 (speed, sounds, cutscene 0x3C); message handler forwards to _chdoor_entrypoint_1. Same shape as overlays/ch/lava/traindoor.c (flag 0x1D0 STATION_UNLOCKED_HFPL, cutscene 0x4D) and ch/hagstraindoor.c."
 merge_with = ["overlays/ch/dino/traindoorswitch.c", "overlays/ch/hagstraindoor.c", "overlays/ch/hagstraindoorswit.c", "overlays/ch/lava/traindoor.c", "overlays/ch/lava/traindoorswitch.c"]
-rust_notes = "Pure data on top of interactables::door: one TrainStationDoor kind with a per-station config {unlock_flag, cutscene, size, sounds}. No own state."
+rust_notes = "Ported in `bt_game_content::interactables::station_doors` (3 of 3 functions: Terrydactyland's station door (0x49B), a two-leaf sliding door over the door library on FLAG_164_STATION_UNLOCKED_TDL with the cutscene 0x3C; its message hook gives the leaf its model (services `set_model`) and deletes the opened door; the descriptor). Compared against the original in the runner (specs `station_doors_tdl.toml`, `station_doors_tdl_run.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_station_doors`, MODULES entries `content_interactables_station_doors*`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -7108,10 +7108,10 @@ summary = "The switch that unlocks TDL's train station: a generic switch bound t
 confidence = "high"
 evidence = "_chswitch_entrypoint_7(this,0x164) + _chswitch_entrypoint_9; message 7 -> _glcutDll_entrypoint_6(0x114,0x3C) (MAP_114_TDL_TRAIN_STATION); otherwise _chswitch_entrypoint_10. Identical to overlays/ch/lava/traindoorswitch.c with FLAG_1D0 and map 0x129."
 merge_with = ["overlays/ch/dino/traindoor.c", "overlays/ch/hagstraindoor.c", "overlays/ch/hagstraindoorswit.c", "overlays/ch/lava/traindoor.c", "overlays/ch/lava/traindoorswitch.c"]
-rust_notes = "One config row of a StationSwitch kind built on the generic switch; no code of its own in Rust."
+rust_notes = "Ported in `bt_game_content::interactables::station_doors` (3 of 3 functions: the station's switch (0x49C) over the switch library: bound to the flag, stays down, on the floor (services `probe_floor`); the request to open plays the cutscene 0x3C in the map 0x114 (services `start_cutscene`); the descriptor). Compared against the original in the runner (spec `station_doors_tdl_switch.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_station_doors`, MODULES entries `content_interactables_station_doors*`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8525,10 +8525,10 @@ summary = "GI train-station doors: shut until FLAG_163_STATION_UNLOCKED_GI, then
 confidence = "high"
 evidence = "Flag 0x163 (FLAG_163_STATION_UNLOCKED_GI), cutscene 0x44 via _glcutDll_entrypoint_19; the switch is in roofbits.c (cutscene 0x44 on MAP_102); _capod_entrypoint_13; audio loop/quick su/baddie; one ActorInfo."
 merge_with = []
-rust_notes = "Door enum {Closed, Opening(timer), Open}; height via remap * 1.65 model height; scale override in draw."
+rust_notes = "Ported in `bt_game_content::interactables::station_doors` (5 of 5 functions: Grunty Industries' station door (0x406), shut until FLAG_163_STATION_UNLOCKED_GI; the map's message during the cutscene 0x44 starts a rise of 9 seconds with a sound loop (`GiStationDoor`, `StationDoorsData`); its draw sets the extra scale; the descriptor). Compared against the original in the runner (spec `station_doors_gi.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_station_doors`, MODULES entries `content_interactables_station_doors*`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -9670,10 +9670,10 @@ summary = "Witchyworld train-station door (the 'ghost' door): a doormake-based t
 confidence = "high"
 evidence = "func_80800190 calls _chswitch_entrypoint_7(arg, FLAG_096_STATION_UNLOCKED_WW); func_80800018 calls _chdoormake_entrypoint_3(..., 650.0f, 0x20, 0x96) (door opens on flag 0x96) and despawns when flag 0x96 is set; func_808000F4 overrides model on msg 0x95 and forwards to _chdoor_entrypoint_1; func_808001BC sends func_80101180(0x344, 7, 0) and _capod_entrypoint_13 (camera). Same pattern as hagstraindoor.c/hagstraindoorswit.c (FLAG_403_STATION_UNLOCKED_IoH)."
 merge_with = ["overlays/ch/hagstraindoor.c", "overlays/ch/hagstraindoorswit.c", "overlays/ch/lava/traindoorswitch.c"]
-rust_notes = "Express the per-world station doors as one actor kind configured by a table {flag, models, open angle/distance, sound, door actor id}; the door/switch behaviour itself belongs to the shared door (ch/door.c, ch/doormake.c) and switch (ch/swit.c) kinds, used here as composition rather than entrypoint calls."
+rust_notes = "Ported in `bt_game_content::interactables::station_doors` (6 of 6 functions: Witchyworld's station door (0x344), a two-leaf sliding door on FLAG_096_STATION_UNLOCKED_WW, its message hook (the model with the marker's animation; the opened door goes and answers 1), and its switch (0x348): bound to the flag, the request to open takes the shot 5 and is sent to the door; the two descriptors). Compared against the original in the runner (specs `station_doors_ww.toml`, `station_doors_ww_run.toml`, `station_doors_ww_switch.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_station_doors`, MODULES entries `content_interactables_station_doors*`)."
 asm_only = []
 open_questions = "Is actor 0x344 the door from this TU (the message 7 target)?"
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -9923,10 +9923,10 @@ summary = "Isle o' Hags train-station door: a doormake two-leaf door (models 0x9
 confidence = "high"
 evidence = "_chdoormake_entrypoint_3(actor, yaw, 0, 600.0f, 0x21, 0x403) with 0x403 = FLAG_403_STATION_UNLOCKED_IoH; doormake entrypoints 5/6/8/9 (speed, sound, camera); message 0x95 sets model 0x94F/0x950 via func_80103140, else forwards to _chdoor_entrypoint_1."
 merge_with = ["overlays/ch/hagstraindoorswit.c", "overlays/ch/ghostdoor.c", "overlays/ch/lava/traindoorswitch.c"]
-rust_notes = "Data row in the station-door table {flag 0x403, models 0x94F/0x950, distance 600, speeds 4.4/3.0}."
+rust_notes = "Ported in `bt_game_content::interactables::station_doors` (3 of 3 functions: Isle o' Hags' station door (0x38C), a two-leaf sliding door on FLAG_403_STATION_UNLOCKED_IoH that goes once open; its message hook gives the leaf its model; the descriptor). Compared against the original in the runner (specs `station_doors_ioh.toml`, `station_doors_ioh_run.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_station_doors`, MODULES entries `content_interactables_station_doors*`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -9946,10 +9946,10 @@ summary = "The switch that unlocks the Isle o' Hags train station: a chswitch in
 confidence = "high"
 evidence = "_chswitch_entrypoint_7(arg, FLAG_403_STATION_UNLOCKED_IoH), _chswitch_entrypoint_9/10 (switch init/message), func_80101180(0x38C, 7, 0) message broadcast (1EDA900)."
 merge_with = ["overlays/ch/hagstraindoor.c", "overlays/ch/ghostdoor.c", "overlays/ch/lava/traindoorswitch.c"]
-rust_notes = "A configuration of the generic switch kind (flag + target actor id); no own code needed."
+rust_notes = "Ported in `bt_game_content::interactables::station_doors` (3 of 3 functions: the station's switch (0x38D): bound to the flag, stays down; the request to open is sent to the door 0x38C; the descriptor). Compared against the original in the runner (spec `station_doors_ioh_switch.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_station_doors`, MODULES entries `content_interactables_station_doors*`)."
 asm_only = []
 open_questions = "Is 0x38C the actor id of hagstraindoor?"
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -11901,10 +11901,10 @@ summary = "Door of the Hailfire Peaks fire-side train station: doormake configur
 confidence = "high"
 evidence = "_chdoormake_entrypoint_3(…,0x1D0) = FLAG_1D0_STATION_UNLOCKED_HFPL; _chdoormake_entrypoint_12(…,0,0x4D) cutscene 0x4D; switch plays it in MAP_129_HP_FIRE_TRAIN_STATION."
 merge_with = ["overlays/ch/lava/traindoorswitch.c", "overlays/ch/dino/traindoorswitch.c", "overlays/ch/doormake.c"]
-rust_notes = "One TrainStationDoor kind with a per-station table (flag, cutscene, map)."
+rust_notes = "Ported in `bt_game_content::interactables::station_doors` (2 of 2 functions: Hailfire Peaks' fire-side station door (0x281), a sliding door that rises on FLAG_1D0_STATION_UNLOCKED_HFPL with the cutscene 0x4D (the second door waits less and has the shot); the descriptor). Compared against the original in the runner (spec `station_doors_hfp.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_station_doors`, MODULES entries `content_interactables_station_doors*`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -11924,10 +11924,10 @@ summary = "Switch that unlocks the HFP fire-side train station: generic switch o
 confidence = "high"
 evidence = "_chswitch_entrypoint_7(…,FLAG_1D0_STATION_UNLOCKED_HFPL); _glcutDll_entrypoint_6(0x129,0x4D). Same pattern as overlays/ch/dino/traindoorswitch.c (0x114,0x3C)."
 merge_with = ["overlays/ch/lava/traindoor.c", "overlays/ch/dino/traindoorswitch.c", "overlays/ch/swit.c"]
-rust_notes = "Thin configuration of the generic door/switch helpers (ch/doormake, ch/door, ch/swit): in Rust a data entry (open angle, distance, guarding flag, cutscene id) for a shared Door/Switch actor kind, not its own state machine."
+rust_notes = "Ported in `bt_game_content::interactables::station_doors` (3 of 3 functions: the station's switch (0x285): bound to the flag, stays down; the request to open plays the cutscene 0x4D in the map 0x129; the descriptor). Compared against the original in the runner (spec `station_doors_hfp_switch.toml` under `verification/specs/bt_game_content/interactables/`, adapter `content_interactables_station_doors`, MODULES entries `content_interactables_station_doors*`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

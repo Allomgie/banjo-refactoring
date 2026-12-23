@@ -86,6 +86,7 @@ pub fn bundles_hold() {
         ::bt_game_content::interactables::slab_door::SlabDoorWorld,
         ::bt_game_content::interactables::slab_door::slab_switch::SlabSwitchWorld,
         ::bt_game_content::interactables::split_up_pads::SplitUpPadsBounds,
+        ::bt_game_content::interactables::station_doors::StationSwitchWorld,
         ::bt_game_content::interactables::superstash::SuperstashBounds,
         ::bt_game_content::interactables::swappy::SwappyBounds,
         ::bt_game_content::interactables::switch::SwitchWorld,

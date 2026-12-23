@@ -72,6 +72,7 @@ pub mod slab_door;
 pub mod small_trex_door;
 pub mod spiral_mountain_egg_grate;
 pub mod split_up_pads;
+pub mod station_doors;
 pub mod superstash;
 pub mod swappy;
 pub mod switch;
@@ -162,6 +163,7 @@ use main_entrance::{EntranceSwitchesWorld, MainDoorServices, main_entrance_kinds
 use roof_doors::{RoofDoorsServices, RoofSwitchesWorld, roof_doors_kinds};
 use slab_door::slab_switch::{SlabSwitchWorld, slab_switch_entry};
 use slab_door::{SlabDoorWorld, slab_door_entry};
+use station_doors::{StationDoorServices, StationSwitchWorld, station_doors_kinds};
 use targitzan_temple::{TempleDoorsServices, targitzan_temple_kinds};
 use tnt::{TntServices, tnt_kinds};
 use trash_can_lid::{TrashCanLidWorld, trash_can_lid_kinds};
@@ -239,6 +241,8 @@ pub trait InteractablesWorld:
     + TrashCanLidWorld
     + WaterfallGrillWorld
     + PuzzleDoorsServices
+    + StationDoorServices
+    + StationSwitchWorld
 {
 }
 
@@ -304,7 +308,9 @@ impl<
         + PineGroveDoorServices
         + TrashCanLidWorld
         + WaterfallGrillWorld
-        + PuzzleDoorsServices,
+        + PuzzleDoorsServices
+        + StationDoorServices
+        + StationSwitchWorld,
 > InteractablesWorld for W
 {
 }
@@ -384,5 +390,6 @@ pub fn interactable_kinds<W: InteractablesWorld>() -> Vec<(ActorId, KindEntry<W>
     kinds.extend(trash_can_lid_kinds::<W>());
     kinds.extend(cauldron_keep_entry_door_kinds::<W>());
     kinds.extend(puzzle_doors_kinds::<W>());
+    kinds.extend(station_doors_kinds::<W>());
     kinds
 }

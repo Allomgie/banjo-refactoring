@@ -38688,3 +38688,35 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The ROM content of the lockers' doors (overlays/ch/lagoon/lockerdoorhits.c): the burst D_808003A0, the crash D_808003CC, the models D_808003E4, the places D_808003F8 and the nameplates D_80800430 (all _chlagoonlockerdoorhits)."
+
+# 5a-1 station_doors (bt_game_content::interactables::station_doors)
+
+[[type]]
+name = "StationDoorsData"
+module = "bt_game::interactables::station_doors"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of Grunty Industries' station door (overlays/ch/factory/stationdoors.c): the rise loop D_80800250_chfactorystationdoors and the stop sound D_8080025C_chfactorystationdoors."
+
+[[type]]
+name = "GiStationDoor"
+module = "bt_game::interactables::station_doors"
+kind = "struct"
+size = 32
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block (actorData words) of Grunty Industries' station door: the height it stood at when it began to rise (local word 7, actor +0x34)."
+
+[[type]]
+name = "LeafModels"
+module = "bt_game::interactables::station_doors"
+kind = "struct"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The two models of a two-leaf station door (Terrydactyland, Isle o' Hags, Witchyworld); the second leaf's first."
