@@ -1,0 +1,1357 @@
+# Harness specification for bt_game_content::actors::bosses::mr_patch (docs/VERIFICATION.md section 4; wave 5, unit 5b-8, plan
+# 5b/g8/mr_patch.md): overlays/ch/inflatableboss.c, Mr. Patch and the camera shot he holds, 38 functions.
+#
+# The actors lie in the game's array (D_80136EE0): the test builds a vector of Mr. Patch and two others, each with a marker. His data
+# block is handle 2 of the handle table (D_8007BF10; layout MrPatch), the block of his expression handle 3; his animation controller is
+# a slot of the pool D_80136E70. The functions of the TU run for real, and so do the maths, the lookup of a block, of a controller and of
+# a marker's actor, the loop of a message to an actor id (the message itself, func_8010108C, is a stub), the bits of the handlers, the
+# marks for deletion, the fade's alpha, the timers over the frame's time and the yaw to the player. Of a spawn the conversion of the
+# point runs for real and the spawn itself (func_80108C90) is a stub that hands out another actor of the vector. Every other callee is a
+# stub whose calls (callee, arguments, order) are compared. The stubs have no effect on the actor: the animation's stub does not set the
+# state. The reply registers are stubs (func_80101010, func_80101074); the points he offers are the state word target_points.
+#
+# Verification kind: snapshot (R-6.5).
+module = "bt_game_content::actors::bosses::mr_patch"
+tu = "overlays/ch/inflatableboss.c"
+overlays = ["chinflatableboss", "subaddiefade"]
+verification = "snapshot"
+callees = "tu"
+cases = 3000
+
+# ---- layouts ----
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "u32", name = "prop", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "Point"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "xyz", range = [-3000.0, 3000.0], special = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "Times"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "f32[5]", name = "times", range = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The actor array's vector, which the test builds (header, three actors of 0x9C bytes).
+[[layout]]
+name = "ActorVector"
+size = 0x1E4
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker_0" },
+  { offset = 0x4C, type = "ptr", name = "partner_0" },
+  { offset = 0x50, type = "ptr", name = "link_0" },
+  { offset = 0xAC, type = "ptr", name = "marker_1" },
+  { offset = 0xE8, type = "ptr", name = "partner_1" },
+  { offset = 0xEC, type = "ptr", name = "link_1" },
+  { offset = 0x148, type = "ptr", name = "marker_2" },
+  { offset = 0x184, type = "ptr", name = "partner_2" },
+  { offset = 0x188, type = "ptr", name = "link_2" },
+]
+
+[[layout]]
+name = "MrPatch"
+size = 0x4A0
+fields = [
+  { offset = 0x0, type = "i16[8]", name = "areas", range = [-3000.0, 3000.0] },
+  { offset = 0x10, type = "f32[3]", name = "next_home", range = [-3000.0, 3000.0] },
+  { offset = 0x1C, type = "f32[3]", name = "head", range = [-3000.0, 3000.0] },
+  { offset = 0x28, type = "f32[3]", name = "anchor_low", range = [-3000.0, 3000.0] },
+  { offset = 0x34, type = "f32[3]", name = "anchor_high", range = [-3000.0, 3000.0] },
+  { offset = 0x40, type = "f32", name = "walk_speed", range = [100.0, 1000.0] },
+  { offset = 0x44, type = "f32", name = "shrink_from", range = [0.1, 1.5], special = [1.4] },
+  { offset = 0x48, type = "f32[9]", name = "arena_points", range = [-3000.0, 3000.0] },
+  { offset = 0x6C, type = "i32", name = "prop_count", range = [1.0, 4.0] },
+  { offset = 0x70, type = "f32[3]", name = "prop_0_position", range = [-3000.0, 3000.0] },
+  { offset = 0x7C, type = "i32", name = "prop_0_selector", range = [0.0, 100.0] },
+  { offset = 0x80, type = "f32", name = "prop_0_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x84, type = "f32", name = "prop_0_scale", range = [0.0, 4.0] },
+  { offset = 0x88, type = "f32[3]", name = "prop_1_position", range = [-3000.0, 3000.0] },
+  { offset = 0x94, type = "i32", name = "prop_1_selector", range = [0.0, 100.0] },
+  { offset = 0x98, type = "f32", name = "prop_1_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x9C, type = "f32", name = "prop_1_scale", range = [0.0, 4.0] },
+  { offset = 0xA0, type = "f32[3]", name = "prop_2_position", range = [-3000.0, 3000.0] },
+  { offset = 0xAC, type = "i32", name = "prop_2_selector", range = [0.0, 100.0] },
+  { offset = 0xB0, type = "f32", name = "prop_2_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0xB4, type = "f32", name = "prop_2_scale", range = [0.0, 4.0] },
+  { offset = 0xB8, type = "f32[3]", name = "prop_3_position", range = [-3000.0, 3000.0] },
+  { offset = 0xC4, type = "i32", name = "prop_3_selector", range = [0.0, 100.0] },
+  { offset = 0xC8, type = "f32", name = "prop_3_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0xCC, type = "f32", name = "prop_3_scale", range = [0.0, 4.0] },
+  { offset = 0xD0, type = "f32[3]", name = "prop_4_position", range = [-3000.0, 3000.0] },
+  { offset = 0xDC, type = "i32", name = "prop_4_selector", range = [0.0, 100.0] },
+  { offset = 0xE0, type = "f32", name = "prop_4_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0xE4, type = "f32", name = "prop_4_scale", range = [0.0, 4.0] },
+  { offset = 0xE8, type = "f32[3]", name = "prop_5_position", range = [-3000.0, 3000.0] },
+  { offset = 0xF4, type = "i32", name = "prop_5_selector", range = [0.0, 100.0] },
+  { offset = 0xF8, type = "f32", name = "prop_5_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0xFC, type = "f32", name = "prop_5_scale", range = [0.0, 4.0] },
+  { offset = 0x100, type = "f32[3]", name = "prop_6_position", range = [-3000.0, 3000.0] },
+  { offset = 0x10C, type = "i32", name = "prop_6_selector", range = [0.0, 100.0] },
+  { offset = 0x110, type = "f32", name = "prop_6_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x114, type = "f32", name = "prop_6_scale", range = [0.0, 4.0] },
+  { offset = 0x118, type = "f32[3]", name = "prop_7_position", range = [-3000.0, 3000.0] },
+  { offset = 0x124, type = "i32", name = "prop_7_selector", range = [0.0, 100.0] },
+  { offset = 0x128, type = "f32", name = "prop_7_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x12C, type = "f32", name = "prop_7_scale", range = [0.0, 4.0] },
+  { offset = 0x130, type = "f32[3]", name = "prop_8_position", range = [-3000.0, 3000.0] },
+  { offset = 0x13C, type = "i32", name = "prop_8_selector", range = [0.0, 100.0] },
+  { offset = 0x140, type = "f32", name = "prop_8_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x144, type = "f32", name = "prop_8_scale", range = [0.0, 4.0] },
+  { offset = 0x148, type = "f32[3]", name = "prop_9_position", range = [-3000.0, 3000.0] },
+  { offset = 0x154, type = "i32", name = "prop_9_selector", range = [0.0, 100.0] },
+  { offset = 0x158, type = "f32", name = "prop_9_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x15C, type = "f32", name = "prop_9_scale", range = [0.0, 4.0] },
+  { offset = 0x160, type = "f32[3]", name = "prop_10_position", range = [-3000.0, 3000.0] },
+  { offset = 0x16C, type = "i32", name = "prop_10_selector", range = [0.0, 100.0] },
+  { offset = 0x170, type = "f32", name = "prop_10_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x174, type = "f32", name = "prop_10_scale", range = [0.0, 4.0] },
+  { offset = 0x178, type = "f32[3]", name = "prop_11_position", range = [-3000.0, 3000.0] },
+  { offset = 0x184, type = "i32", name = "prop_11_selector", range = [0.0, 100.0] },
+  { offset = 0x188, type = "f32", name = "prop_11_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x18C, type = "f32", name = "prop_11_scale", range = [0.0, 4.0] },
+  { offset = 0x190, type = "f32[3]", name = "prop_12_position", range = [-3000.0, 3000.0] },
+  { offset = 0x19C, type = "i32", name = "prop_12_selector", range = [0.0, 100.0] },
+  { offset = 0x1A0, type = "f32", name = "prop_12_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x1A4, type = "f32", name = "prop_12_scale", range = [0.0, 4.0] },
+  { offset = 0x1A8, type = "f32[3]", name = "prop_13_position", range = [-3000.0, 3000.0] },
+  { offset = 0x1B4, type = "i32", name = "prop_13_selector", range = [0.0, 100.0] },
+  { offset = 0x1B8, type = "f32", name = "prop_13_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x1BC, type = "f32", name = "prop_13_scale", range = [0.0, 4.0] },
+  { offset = 0x1C0, type = "f32[3]", name = "prop_14_position", range = [-3000.0, 3000.0] },
+  { offset = 0x1CC, type = "i32", name = "prop_14_selector", range = [0.0, 100.0] },
+  { offset = 0x1D0, type = "f32", name = "prop_14_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x1D4, type = "f32", name = "prop_14_scale", range = [0.0, 4.0] },
+  { offset = 0x1D8, type = "f32[3]", name = "prop_15_position", range = [-3000.0, 3000.0] },
+  { offset = 0x1E4, type = "i32", name = "prop_15_selector", range = [0.0, 100.0] },
+  { offset = 0x1E8, type = "f32", name = "prop_15_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x1EC, type = "f32", name = "prop_15_scale", range = [0.0, 4.0] },
+  { offset = 0x1F0, type = "f32[3]", name = "prop_16_position", range = [-3000.0, 3000.0] },
+  { offset = 0x1FC, type = "i32", name = "prop_16_selector", range = [0.0, 100.0] },
+  { offset = 0x200, type = "f32", name = "prop_16_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x204, type = "f32", name = "prop_16_scale", range = [0.0, 4.0] },
+  { offset = 0x208, type = "f32[3]", name = "prop_17_position", range = [-3000.0, 3000.0] },
+  { offset = 0x214, type = "i32", name = "prop_17_selector", range = [0.0, 100.0] },
+  { offset = 0x218, type = "f32", name = "prop_17_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x21C, type = "f32", name = "prop_17_scale", range = [0.0, 4.0] },
+  { offset = 0x220, type = "f32[3]", name = "prop_18_position", range = [-3000.0, 3000.0] },
+  { offset = 0x22C, type = "i32", name = "prop_18_selector", range = [0.0, 100.0] },
+  { offset = 0x230, type = "f32", name = "prop_18_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x234, type = "f32", name = "prop_18_scale", range = [0.0, 4.0] },
+  { offset = 0x238, type = "f32[3]", name = "prop_19_position", range = [-3000.0, 3000.0] },
+  { offset = 0x244, type = "i32", name = "prop_19_selector", range = [0.0, 100.0] },
+  { offset = 0x248, type = "f32", name = "prop_19_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x24C, type = "f32", name = "prop_19_scale", range = [0.0, 4.0] },
+  { offset = 0x250, type = "i32", name = "helper_count", range = [1.0, 4.0] },
+  { offset = 0x254, type = "f32[3]", name = "helper_0_position", range = [-3000.0, 3000.0] },
+  { offset = 0x260, type = "i32", name = "helper_0_selector", range = [0.0, 100.0] },
+  { offset = 0x264, type = "f32", name = "helper_0_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x268, type = "f32", name = "helper_0_scale", range = [0.0, 4.0] },
+  { offset = 0x26C, type = "f32[3]", name = "helper_1_position", range = [-3000.0, 3000.0] },
+  { offset = 0x278, type = "i32", name = "helper_1_selector", range = [0.0, 100.0] },
+  { offset = 0x27C, type = "f32", name = "helper_1_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x280, type = "f32", name = "helper_1_scale", range = [0.0, 4.0] },
+  { offset = 0x284, type = "f32[3]", name = "helper_2_position", range = [-3000.0, 3000.0] },
+  { offset = 0x290, type = "i32", name = "helper_2_selector", range = [0.0, 100.0] },
+  { offset = 0x294, type = "f32", name = "helper_2_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x298, type = "f32", name = "helper_2_scale", range = [0.0, 4.0] },
+  { offset = 0x29C, type = "f32[3]", name = "helper_3_position", range = [-3000.0, 3000.0] },
+  { offset = 0x2A8, type = "i32", name = "helper_3_selector", range = [0.0, 100.0] },
+  { offset = 0x2AC, type = "f32", name = "helper_3_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x2B0, type = "f32", name = "helper_3_scale", range = [0.0, 4.0] },
+  { offset = 0x2B4, type = "f32[3]", name = "helper_4_position", range = [-3000.0, 3000.0] },
+  { offset = 0x2C0, type = "i32", name = "helper_4_selector", range = [0.0, 100.0] },
+  { offset = 0x2C4, type = "f32", name = "helper_4_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x2C8, type = "f32", name = "helper_4_scale", range = [0.0, 4.0] },
+  { offset = 0x2CC, type = "f32[3]", name = "helper_5_position", range = [-3000.0, 3000.0] },
+  { offset = 0x2D8, type = "i32", name = "helper_5_selector", range = [0.0, 100.0] },
+  { offset = 0x2DC, type = "f32", name = "helper_5_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x2E0, type = "f32", name = "helper_5_scale", range = [0.0, 4.0] },
+  { offset = 0x2E4, type = "f32[3]", name = "helper_6_position", range = [-3000.0, 3000.0] },
+  { offset = 0x2F0, type = "i32", name = "helper_6_selector", range = [0.0, 100.0] },
+  { offset = 0x2F4, type = "f32", name = "helper_6_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x2F8, type = "f32", name = "helper_6_scale", range = [0.0, 4.0] },
+  { offset = 0x2FC, type = "f32[3]", name = "helper_7_position", range = [-3000.0, 3000.0] },
+  { offset = 0x308, type = "i32", name = "helper_7_selector", range = [0.0, 100.0] },
+  { offset = 0x30C, type = "f32", name = "helper_7_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x310, type = "f32", name = "helper_7_scale", range = [0.0, 4.0] },
+  { offset = 0x314, type = "f32[3]", name = "helper_8_position", range = [-3000.0, 3000.0] },
+  { offset = 0x320, type = "i32", name = "helper_8_selector", range = [0.0, 100.0] },
+  { offset = 0x324, type = "f32", name = "helper_8_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x328, type = "f32", name = "helper_8_scale", range = [0.0, 4.0] },
+  { offset = 0x32C, type = "f32[3]", name = "helper_9_position", range = [-3000.0, 3000.0] },
+  { offset = 0x338, type = "i32", name = "helper_9_selector", range = [0.0, 100.0] },
+  { offset = 0x33C, type = "f32", name = "helper_9_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x340, type = "f32", name = "helper_9_scale", range = [0.0, 4.0] },
+  { offset = 0x344, type = "f32[3]", name = "helper_10_position", range = [-3000.0, 3000.0] },
+  { offset = 0x350, type = "i32", name = "helper_10_selector", range = [0.0, 100.0] },
+  { offset = 0x354, type = "f32", name = "helper_10_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x358, type = "f32", name = "helper_10_scale", range = [0.0, 4.0] },
+  { offset = 0x35C, type = "f32[3]", name = "helper_11_position", range = [-3000.0, 3000.0] },
+  { offset = 0x368, type = "i32", name = "helper_11_selector", range = [0.0, 100.0] },
+  { offset = 0x36C, type = "f32", name = "helper_11_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x370, type = "f32", name = "helper_11_scale", range = [0.0, 4.0] },
+  { offset = 0x374, type = "f32[3]", name = "helper_12_position", range = [-3000.0, 3000.0] },
+  { offset = 0x380, type = "i32", name = "helper_12_selector", range = [0.0, 100.0] },
+  { offset = 0x384, type = "f32", name = "helper_12_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x388, type = "f32", name = "helper_12_scale", range = [0.0, 4.0] },
+  { offset = 0x38C, type = "f32[3]", name = "helper_13_position", range = [-3000.0, 3000.0] },
+  { offset = 0x398, type = "i32", name = "helper_13_selector", range = [0.0, 100.0] },
+  { offset = 0x39C, type = "f32", name = "helper_13_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x3A0, type = "f32", name = "helper_13_scale", range = [0.0, 4.0] },
+  { offset = 0x3A4, type = "f32[3]", name = "helper_14_position", range = [-3000.0, 3000.0] },
+  { offset = 0x3B0, type = "i32", name = "helper_14_selector", range = [0.0, 100.0] },
+  { offset = 0x3B4, type = "f32", name = "helper_14_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x3B8, type = "f32", name = "helper_14_scale", range = [0.0, 4.0] },
+  { offset = 0x3BC, type = "f32[3]", name = "helper_15_position", range = [-3000.0, 3000.0] },
+  { offset = 0x3C8, type = "i32", name = "helper_15_selector", range = [0.0, 100.0] },
+  { offset = 0x3CC, type = "f32", name = "helper_15_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x3D0, type = "f32", name = "helper_15_scale", range = [0.0, 4.0] },
+  { offset = 0x3D4, type = "f32[3]", name = "helper_16_position", range = [-3000.0, 3000.0] },
+  { offset = 0x3E0, type = "i32", name = "helper_16_selector", range = [0.0, 100.0] },
+  { offset = 0x3E4, type = "f32", name = "helper_16_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x3E8, type = "f32", name = "helper_16_scale", range = [0.0, 4.0] },
+  { offset = 0x3EC, type = "f32[3]", name = "helper_17_position", range = [-3000.0, 3000.0] },
+  { offset = 0x3F8, type = "i32", name = "helper_17_selector", range = [0.0, 100.0] },
+  { offset = 0x3FC, type = "f32", name = "helper_17_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x400, type = "f32", name = "helper_17_scale", range = [0.0, 4.0] },
+  { offset = 0x404, type = "f32[3]", name = "helper_18_position", range = [-3000.0, 3000.0] },
+  { offset = 0x410, type = "i32", name = "helper_18_selector", range = [0.0, 100.0] },
+  { offset = 0x414, type = "f32", name = "helper_18_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x418, type = "f32", name = "helper_18_scale", range = [0.0, 4.0] },
+  { offset = 0x41C, type = "f32[3]", name = "helper_19_position", range = [-3000.0, 3000.0] },
+  { offset = 0x428, type = "i32", name = "helper_19_selector", range = [0.0, 100.0] },
+  { offset = 0x42C, type = "f32", name = "helper_19_yaw", range = [0.0, 360.0], special = [0.0, 90.0, 359.5] },
+  { offset = 0x430, type = "f32", name = "helper_19_scale", range = [0.0, 4.0] },
+  { offset = 0x434, type = "u32", name = "jet" },
+  { offset = 0x438, type = "u8", name = "jet_sound" },
+  { offset = 0x43C, type = "u32[12]", name = "streams" },
+  { offset = 0x46C, type = "u8[12]", name = "stream_sounds" },
+  { offset = 0x478, type = "u8[15]", name = "parts" },
+  { offset = 0x487, type = "u8[12]", name = "patches", range = [1.0, 2.0] },
+  { offset = 0x493, type = "u8", name = "hit_once", range = [0.0, 1.0] },
+  { offset = 0x494, type = "u8", name = "in_first_area", range = [0.0, 1.0] },
+  { offset = 0x495, type = "u8", name = "throws_left", range = [0.0, 3.0], special = [0, 1, 255] },
+  { offset = 0x496, type = "u8", name = "music_pending", range = [0.0, 1.0] },
+  { offset = 0x497, type = "u8", name = "go_home_next", range = [0.0, 1.0] },
+  { offset = 0x498, type = "u8", name = "phase", range = [0.0, 6.0], special = [3, 5] },
+  { offset = 0x499, type = "u8", name = "noticed", range = [0.0, 1.0] },
+  { offset = 0x49A, type = "u8", name = "shot_ended", range = [0.0, 1.0] },
+  { offset = 0x49B, type = "u8", name = "started", range = [0.0, 1.0] },
+  { offset = 0x49C, type = "u8", name = "is_retry", range = [0.0, 1.0] },
+  { offset = 0x49D, type = "u8", name = "shot_held", range = [0.0, 1.0] },
+]
+
+[[layout]]
+name = "Expression"
+size = 0x10
+fields = [
+  { offset = 0x0, type = "u8[16]", name = "bytes" },
+]
+
+[[layout]]
+name = "HandleEntry"
+size = 0x8
+fields = [
+  { offset = 0x0, type = "ptr", name = "block", points_to = "MrPatch" },
+  { offset = 0x4, type = "u32", name = "kind", range = [0.0, 0.0] },
+]
+
+[[layout]]
+name = "AnimPool"
+size = 0x220
+fields = [
+  { offset = 0x0, type = "i16", name = "element_size", range = [60, 60] },
+  { offset = 0x2, type = "i16", name = "capacity", range = [9, 9] },
+]
+
+[[layout]]
+name = "AnimCell"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "pool", points_to = "AnimPool" },
+]
+
+[[layout]]
+name = "TargetPoints"
+size = 0x90
+fields = [
+  { offset = 0x0, type = "f32[36]", name = "points", range = [-3000.0, 3000.0] },
+]
+
+[[layout]]
+name = "PlayerSense"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-3000.0, 3000.0] },
+  { offset = 0xC, type = "i16", name = "present", special = [0, 1] },
+  { offset = 0x10, type = "i32", name = "transformation" },
+  { offset = 0x14, type = "i32", name = "movement_class" },
+  { offset = 0x18, type = "i32[8]", name = "slots" },
+  { offset = 0x38, type = "i32", name = "count" },
+  { offset = 0x3C, type = "i32", name = "cursor" },
+]
+
+# ---- state (the adapter reads the words by index) ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "handles"
+global = "D_8007BF10"
+layout = "HandleEntry"
+count = 4
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.1]
+special = [0.0, 0.016666668, 0.033333335, 0.05]
+
+[[state]]
+name = "vi_frames"
+global = "D_8012C764"
+type = "i32"
+range = [1.0, 6.0]
+
+[[state]]
+name = "player_sense"
+global = "D_80136F50"
+layout = "PlayerSense"
+
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [0.0, 100.0]
+
+[[state]]
+name = "anim_pool"
+global = "D_80136E70"
+layout = "AnimCell"
+
+[[state]]
+name = "target_points"
+global = "B_80803020_chinflatableboss"
+layout = "TargetPoints"
+
+# ---- ROM: the tables, in the order of the adapter ----
+
+[[rom]]
+name = "walk_speed_0"
+global = "D_80802D80_chinflatableboss+0"
+type = "i16"
+
+[[rom]]
+name = "walk_speed_1"
+global = "D_80802D80_chinflatableboss+2"
+type = "i16"
+
+[[rom]]
+name = "walk_speed_2"
+global = "D_80802D80_chinflatableboss+4"
+type = "i16"
+
+[[rom]]
+name = "walk_speed_3"
+global = "D_80802D80_chinflatableboss+6"
+type = "i16"
+
+[[rom]]
+name = "walk_speed_4"
+global = "D_80802D80_chinflatableboss+8"
+type = "i16"
+
+[[rom]]
+name = "walk_speed_5"
+global = "D_80802D80_chinflatableboss+10"
+type = "i16"
+
+[[rom]]
+name = "throws_0"
+global = "D_80802D8C_chinflatableboss+0"
+type = "i16"
+
+[[rom]]
+name = "throws_1"
+global = "D_80802D8C_chinflatableboss+2"
+type = "i16"
+
+[[rom]]
+name = "throws_2"
+global = "D_80802D8C_chinflatableboss+4"
+type = "i16"
+
+[[rom]]
+name = "throws_3"
+global = "D_80802D8C_chinflatableboss+6"
+type = "i16"
+
+[[rom]]
+name = "throws_4"
+global = "D_80802D8C_chinflatableboss+8"
+type = "i16"
+
+[[rom]]
+name = "throws_5"
+global = "D_80802D8C_chinflatableboss+10"
+type = "i16"
+
+[[rom]]
+name = "flight_time_0"
+global = "D_80802D98_chinflatableboss+0"
+type = "f32"
+
+[[rom]]
+name = "flight_time_1"
+global = "D_80802D98_chinflatableboss+4"
+type = "f32"
+
+[[rom]]
+name = "flight_time_2"
+global = "D_80802D98_chinflatableboss+8"
+type = "f32"
+
+[[rom]]
+name = "flight_time_3"
+global = "D_80802D98_chinflatableboss+12"
+type = "f32"
+
+[[rom]]
+name = "flight_time_4"
+global = "D_80802D98_chinflatableboss+16"
+type = "f32"
+
+[[rom]]
+name = "flight_time_5"
+global = "D_80802D98_chinflatableboss+20"
+type = "f32"
+
+[[rom]]
+name = "flight_time_6"
+global = "D_80802D98_chinflatableboss+24"
+type = "f32"
+
+[[rom]]
+name = "inflating_squeak_0"
+global = "D_80802E98_chinflatableboss+0"
+type = "f32"
+
+[[rom]]
+name = "inflating_squeak_1"
+global = "D_80802E98_chinflatableboss+4"
+type = "f32"
+
+[[rom]]
+name = "inflated_squeak_0"
+global = "D_80802EA0_chinflatableboss+0"
+type = "f32"
+
+[[rom]]
+name = "inflated_squeak_1"
+global = "D_80802EA0_chinflatableboss+4"
+type = "f32"
+
+[[rom]]
+name = "inflated_squeak_2"
+global = "D_80802EA0_chinflatableboss+8"
+type = "f32"
+
+[[rom]]
+name = "inflated_squeak_3"
+global = "D_80802EA0_chinflatableboss+12"
+type = "f32"
+
+[[rom]]
+name = "inflated_squeak_4"
+global = "D_80802EA0_chinflatableboss+16"
+type = "f32"
+
+[[rom]]
+name = "lights_squeak_0"
+global = "D_80802EB4_chinflatableboss+0"
+type = "f32"
+
+[[rom]]
+name = "lights_squeak_1"
+global = "D_80802EB4_chinflatableboss+4"
+type = "f32"
+
+[[rom]]
+name = "lights_squeak_2"
+global = "D_80802EB4_chinflatableboss+8"
+type = "f32"
+
+[[rom]]
+name = "lights_squeak_3"
+global = "D_80802EB4_chinflatableboss+12"
+type = "f32"
+
+[[rom]]
+name = "shred_sprite_0"
+global = "D_80802F08_chinflatableboss+12"
+type = "u16"
+
+[[rom]]
+name = "shred_sprite_1"
+global = "D_80802F08_chinflatableboss+14"
+type = "u16"
+
+[[rom]]
+name = "shred_sprite_2"
+global = "D_80802F08_chinflatableboss+16"
+type = "u16"
+
+[[rom]]
+name = "shred_sprite_3"
+global = "D_80802F08_chinflatableboss+18"
+type = "u16"
+
+[[rom]]
+name = "shred_sprite_4"
+global = "D_80802F08_chinflatableboss+20"
+type = "u16"
+
+[[rom]]
+name = "shred_sprite_5"
+global = "D_80802F08_chinflatableboss+22"
+type = "u16"
+
+[[rom]]
+name = "shred_sprite_6"
+global = "D_80802F08_chinflatableboss+24"
+type = "u16"
+
+[[rom]]
+name = "shred_sprite_7"
+global = "D_80802F08_chinflatableboss+26"
+type = "u16"
+
+[[rom]]
+name = "shred_sprite_8"
+global = "D_80802F08_chinflatableboss+28"
+type = "u16"
+
+[[rom]]
+name = "shred_sprite_9"
+global = "D_80802F08_chinflatableboss+30"
+type = "u16"
+
+[[rom]]
+name = "shred_sprite_10"
+global = "D_80802F08_chinflatableboss+32"
+type = "u16"
+
+[[rom]]
+name = "shred_sprite_11"
+global = "D_80802F08_chinflatableboss+34"
+type = "u16"
+
+[[rom]]
+name = "bounce_curve_0"
+global = "D_80802F68_chinflatableboss+0"
+type = "f32"
+
+[[rom]]
+name = "bounce_curve_1"
+global = "D_80802F68_chinflatableboss+4"
+type = "f32"
+
+[[rom]]
+name = "bounce_curve_2"
+global = "D_80802F68_chinflatableboss+8"
+type = "f32"
+
+[[rom]]
+name = "bounce_curve_3"
+global = "D_80802F68_chinflatableboss+12"
+type = "f32"
+
+[[rom]]
+name = "bounce_curve_4"
+global = "D_80802F68_chinflatableboss+16"
+type = "f32"
+
+[[rom]]
+name = "bounce_curve_5"
+global = "D_80802F68_chinflatableboss+20"
+type = "f32"
+
+[[rom]]
+name = "bounce_curve_6"
+global = "D_80802F68_chinflatableboss+24"
+type = "f32"
+
+[[rom]]
+name = "bounce_curve_7"
+global = "D_80802F68_chinflatableboss+28"
+type = "f32"
+
+[[rom]]
+name = "bounce_curve_8"
+global = "D_80802F68_chinflatableboss+32"
+type = "f32"
+
+[[rom]]
+name = "bounce_curve_9"
+global = "D_80802F68_chinflatableboss+36"
+type = "f32"
+
+# ---- functions ----
+
+[[function]]
+original = "chinflatableboss_entrypoint_0"
+rust = "mr_patch_info"
+returns = "ptr"
+inputs = []
+notes = "The address of the descriptor: the adapter returns the address the registration names when the descriptor holds what the original's does."
+
+[[function]]
+original = "func_8080000C_chinflatableboss"
+rust = "first_update"
+allow = ["chinflatableboss:*", "freelist_at", "func_8001B798", "func_800EE7F8", "func_800FFAB0", "func_80100094", "func_80102FDC", "func_80104200", "func_80104248", "func_80106790", "func_80109FE8", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A85C", "vector_at"]
+stubs = [
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_14", args = [] },
+  { callee = "_chcredits_entrypoint_1", args = [], returns = "i32", value = "random" },
+  { callee = "_chintrotext_entrypoint_2", args = ["i32"] },
+  { callee = "_glcutDll_entrypoint_20", args = [], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "_plcamera_entrypoint_8", args = ["i32"] },
+  { callee = "_subaddieDll_entrypoint_10", args = ["i32", { out = "i16[4]" }], per_call = 2 },
+  { callee = "_subaddieDll_entrypoint_12", args = ["i16[4]", { out = "i16[2]" }] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "f32[3]", "i32"], returns = "u32", value = "random" },
+  { callee = "_subaddiemarker_entrypoint_0", args = ["ptr", "i32", { out = "u32[18]" }, "i32"], returns = "i32", value = "random" },
+  { callee = "_subaddiemarker_entrypoint_1", args = ["ptr", "i32", "i32", { out = "u32[120]" }, "i32"], returns = "i32", value = "random", per_call = 2 },
+  { callee = "_suexpression_entrypoint_7", args = ["ptr", "i32", "i32"] },
+  { callee = "func_8008B1C8", args = ["ptr", "f32"] },
+  { callee = "func_800D395C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA524", args = ["i32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 3 },
+  { callee = "func_800F497C", args = ["i32"] },
+  { callee = "func_800F49D4", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800F4A58", args = ["i32", "f32[3]", "f32"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random", per_call = 8 },
+  { callee = "func_800F608C", args = ["i32", "i32"] },
+  { callee = "func_800F64A4", args = ["i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800F8294", args = ["i32", "f32[3]"] },
+  { callee = "func_800F8300", args = ["i32", "i32", "f32[3]"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80800408_chinflatableboss"
+rust = "on_remove"
+allow = ["chinflatableboss:*", "func_8001B798", "func_80100094"]
+stubs = [
+  { callee = "_suexpression_entrypoint_8", args = ["ptr", "i32"] },
+  { callee = "func_800BA2C4", args = ["u32"], returns = "i32", value = 0 },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_808004A0_chinflatableboss"
+rust = "update"
+allow = ["chinflatableboss:*", "freelist_at", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_8001395C", "func_800139F8", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_8001B798", "func_800AE0B8", "func_800D8FF8", "func_800D9078", "func_800EE7F8", "func_800EFA4C", "func_800EFC7C", "func_800F0064", "func_800F0E00", "func_800F10B4", "func_800F13F0", "func_800F1574", "func_800F15F8", "func_800F1DCC", "func_800F1DF4", "func_800F2094", "func_800F20BC", "func_800F3780", "func_80100094", "func_80102CF4", "func_80102D78", "func_80102FDC", "func_801040A8", "func_80104200", "func_80104248", "func_80109FE8", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010A85C", "func_8010CD28", "mlAbsF"]
+stubs = [
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_14", args = [] },
+  { callee = "_gcfrontend_entrypoint_10", args = [] },
+  { callee = "_gcfrontend_entrypoint_9", args = ["i32"] },
+  { callee = "_subaddieDll_entrypoint_12", args = ["i16[4]", { out = "i16[2]" }] },
+  { callee = "_subaddieaudioloop_entrypoint_7", args = ["i32", "f32[3]", "i32", "ptr", "i32"], returns = "u8", value = "random", per_call = 13 },
+  { callee = "_subaddieaudioquick_entrypoint_1", args = ["ptr", "f32[3]"], returns = "u8", value = "random", per_call = 7 },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "_subaddieaudioquick_entrypoint_3", args = ["ptr", "f32[3]", "ptr", "f32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "f32[3]", "i32"], returns = "u32", value = "random" },
+  { callee = "_subaddieskeleton_entrypoint_3", args = ["ptr", "i32", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 100.0, -200.0] }], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "_suexpression_entrypoint_10", args = ["ptr", "ptr", "ptr"] },
+  { callee = "func_8008AEDC", args = ["ptr"], returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_8008B1C8", args = ["ptr", "f32"] },
+  { callee = "func_8008B304", args = ["ptr"] },
+  { callee = "func_8008C200", args = ["i32", "ptr", "i32"] },
+  { callee = "func_8008C27C", args = ["i32"], returns = "i32", value = "random", per_call = 2 },
+  { callee = "func_800A51C0", args = [] },
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = { type = "i32[4]", range = [0.0, 3.0], nullable = true } },
+  { callee = "func_800B0D80", args = ["ptr", "i32", "f32[3]", "f32[3]", "f32", "ptr", "ptr", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 100.0, -200.0] }, { out = "f32", range = [0.0, 400.0], special = [0.0, 0.99, 100.0, 255.5] }], returns = "i32", value = "random_bool", per_call = 13 },
+  { callee = "func_800B27E0", args = ["u32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800B2824", args = ["u32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800BA198", args = ["u32"], returns = "i32", value = "random", per_call = 12 },
+  { callee = "func_800BA28C", args = ["u32"], returns = "i32", value = "random_bool", per_call = 13 },
+  { callee = "func_800BA2C4", args = ["u32"], returns = "i32", value = 0 },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random", per_call = 2 },
+  { callee = "func_800BBD18", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"] },
+  { callee = "func_800C3868", args = ["i32", "f32", "f32", "f32", "f32"] },
+  { callee = "func_800C4350", args = ["i32", "f32[3]", "ptr"], returns = "u8", value = "random" },
+  { callee = "func_800C4AF0", args = ["f32[3]", "ptr"] },
+  { callee = "func_800C4B64", args = ["f32"] },
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "func_800D395C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 3 },
+  { callee = "func_800DFBE0", args = ["i32", "i32", { out = "f32[3]", range = [0.0, 3.0], special = [0.0, 1.0] }], per_call = 2 },
+  { callee = "func_800F497C", args = ["i32"] },
+  { callee = "func_800F49D4", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800F4A58", args = ["i32", "f32[3]", "f32"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random", per_call = 8 },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_800FDC28", args = ["i32"] },
+  { callee = "func_80101CDC", args = ["ptr", "f32"] },
+  { callee = "func_80101DDC", args = ["ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool", per_call = 8 },
+  { callee = "func_80101F24", args = ["ptr"], returns = "f32", value = "random", per_call = 3 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80102BF8", args = ["ptr", "f32", "f32", "f32"] },
+  { callee = "func_801039E4", args = ["ptr"], returns = "u32", value = "random", per_call = 14 },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+  { callee = "func_8010C3A8", args = ["ptr", "i32", "f32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+b10 = "Diverges when a component of the bone's size is just above the smallest normal float (about 1.2e-38): times his scale it is subnormal, which the console flushes to zero and the port keeps. Unreachable: the bone's size is an ordinary number, and his scale is never below 0.199 (1.4 times 0.85 for each of the twelve patches)."
+
+[[function]]
+original = "func_80800A98_chinflatableboss"
+rust = "on_message"
+returns = "i32"
+allow = ["chinflatableboss:*", "_subaddiefade_entrypoint_0", "freelist_at", "func_8001B798", "func_800AE0B8", "func_800EE7F8", "func_800EE904", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA4C", "func_800EFB24", "func_800FFAB0", "func_80100094", "func_80101180", "func_80102FDC", "func_801040A8", "func_80104130", "func_80104200", "func_80104248", "func_80106790", "func_801067C4", "func_8010682C", "func_80108474", "func_80108528", "func_80109FE8", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "sqrtf", "subaddiefade:*", "vector_at", "vector_size"]
+stubs = [
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_14", args = [] },
+  { callee = "_chappearfx_entrypoint_1", args = ["ptr", "i32", "i32", "f32"] },
+  { callee = "_chappearfx_entrypoint_2", args = ["ptr", "i32", "i32", "f32"] },
+  { callee = "_chintrotext_entrypoint_1", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "_gcfrontend_entrypoint_10", args = [] },
+  { callee = "_gcfrontend_entrypoint_11", args = [] },
+  { callee = "_gcfrontend_entrypoint_9", args = ["i32"] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "f32[3]", "i32"], returns = "u32", value = "random" },
+  { callee = "_suexpression_entrypoint_19", args = ["ptr", "ptr"] },
+  { callee = "func_8008AEDC", args = ["ptr"], returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_8008B1C8", args = ["ptr", "f32"] },
+  { callee = "func_8008B304", args = ["ptr"] },
+  { callee = "func_8008C200", args = ["i32", "ptr", "i32"] },
+  { callee = "func_8008C27C", args = ["i32"], returns = "i32", value = "random", per_call = 2 },
+  { callee = "func_800A51C0", args = [] },
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = { type = "i32[4]", range = [0.0, 3.0], nullable = true } },
+  { callee = "func_800B0D80", args = ["ptr", "i32", "f32[3]", "f32[3]", "f32", "ptr", "ptr", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 100.0, -200.0] }, { out = "f32", range = [0.0, 400.0], special = [0.0, 0.99, 100.0, 255.5] }], returns = "i32", value = "random_bool", per_call = 13 },
+  { callee = "func_800B27E0", args = ["u32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800B2824", args = ["u32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+  { callee = "func_800BA670", args = ["u32", "i32"] },
+  { callee = "func_800BA714", args = ["u32", "i32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random", per_call = 2 },
+  { callee = "func_800D10D4", args = ["i32", "i32", "f32[3]", "i32", "ptr"], returns = "ptr" },
+  { callee = "func_800D395C", args = [], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DF660", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "func_800DF720", args = ["u32"] },
+  { callee = "func_800DF72C", args = ["ptr"] },
+  { callee = "func_800DF738", args = ["ptr"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800DF818", args = ["ptr"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DFBE0", args = ["i32", "i32", { out = "f32[3]", range = [0.0, 3.0], special = [0.0, 1.0] }], per_call = 2 },
+  { callee = "func_800F497C", args = ["i32"] },
+  { callee = "func_800F49A8", args = ["i32", "i32"] },
+  { callee = "func_800F49D4", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800F4A58", args = ["i32", "f32[3]", "f32"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random", per_call = 8 },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_800F8300", args = ["i32", "i32", "f32[3]"] },
+  { callee = "func_800FDC28", args = ["i32"] },
+  { callee = "func_80100AC4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_80101010", args = ["f32[3]"] },
+  { callee = "func_80101074", args = ["ptr"] },
+  { callee = "func_8010108C", args = ["ptr", "i32", "i32"], returns = "i32", value = "random" },
+  { callee = "func_80101934", args = ["ptr"] },
+  { callee = "func_80101CDC", args = ["ptr", "f32"] },
+  { callee = "func_801020DC", args = ["ptr", "i32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_801039E4", args = ["ptr"], returns = "u32", value = "random", per_call = 14 },
+  { callee = "func_80103CDC", args = ["ptr", "u32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80103D48", args = ["ptr"] },
+  { callee = "func_80103D70", args = ["ptr"] },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+  { callee = "func_80108C90", args = ["i32", "i32[3]", "i32", "i32"], returns = "ptr" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "message", type = "i32" },
+  { name = "argument", type = "i32" },
+]
+b10 = "Diverges when a component of the bone's size is just above the smallest normal float (about 1.2e-38): times his scale it is subnormal, which the console flushes to zero and the port keeps. Unreachable: the bone's size is an ordinary number, and his scale is never below 0.199 (1.4 times 0.85 for each of the twelve patches). Also diverges when a coordinate of a section's point is just above the smallest normal float (about 1.2e-38): its difference to another point, or a scaled one, is subnormal, which the console flushes to zero and the port keeps. Unreachable: the points are places in the arena, whose differences are 0 or far above that."
+
+[[function]]
+original = "func_80800F84_chinflatableboss"
+rust = "set_state"
+allow = ["chinflatableboss:*", "freelist_at", "func_8001B798", "func_80100094", "func_80104200", "func_80104248", "func_8010A570", "func_8010A5B0", "func_8010A610"]
+stubs = [
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_14", args = [] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "f32[3]", "i32"], returns = "u32", value = "random" },
+  { callee = "func_8008B1C8", args = ["ptr", "f32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "state", type = "i32", range = [0.0, 20.0], special = [11, 13, 14, 16] },
+]
+
+[[function]]
+original = "func_808010BC_chinflatableboss"
+rust = "on_struck"
+allow = ["chinflatableboss:*", "func_8001B798", "func_80100094"]
+stubs = [
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "f32[3]", "i32"], returns = "u32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA544", args = ["i32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "argument", type = "i32" },
+]
+notes = "The argument is not read (O5)."
+
+[[function]]
+original = "func_80801164_chinflatableboss"
+rust = "on_shot"
+allow = ["chinflatableboss:*", "freelist_at", "func_8001B798", "func_800AE0B8", "func_800EE7F8", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFA4C", "func_800EFB24", "func_80100094", "func_801040A8", "func_80104200", "func_80104248", "func_8010A570", "func_8010A5B0", "func_8010A610", "sqrtf"]
+stubs = [
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_14", args = [] },
+  { callee = "_subaddieaudioquick_entrypoint_2", args = ["ptr", "f32[3]", "ptr"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "f32[3]", "i32"], returns = "u32", value = "random" },
+  { callee = "func_8008B1C8", args = ["ptr", "f32"] },
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = { type = "i32[4]", range = [0.0, 3.0], nullable = true } },
+  { callee = "func_800B0D80", args = ["ptr", "i32", "f32[3]", "f32[3]", "f32", "ptr", "ptr", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 100.0, -200.0] }, { out = "f32", range = [0.0, 400.0], special = [0.0, 0.99, 100.0, 255.5] }], returns = "i32", value = "random_bool", per_call = 13 },
+  { callee = "func_800B2824", args = ["u32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+  { callee = "func_800BA670", args = ["u32", "i32"] },
+  { callee = "func_800BA714", args = ["u32", "i32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random", per_call = 2 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_801039E4", args = ["ptr"], returns = "u32", value = "random", per_call = 14 },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "argument", type = "i32" },
+]
+b10 = "Diverges when a coordinate of a section's point is just above the smallest normal float (about 1.2e-38): its difference to another point, or a scaled one, is subnormal, which the console flushes to zero and the port keeps. Unreachable: the points are places in the arena, whose differences are 0 or far above that."
+notes = "The argument is not read (O5)."
+
+[[function]]
+original = "func_808012EC_chinflatableboss"
+rust = "burst_particles"
+allow = ["chinflatableboss:*", "func_8001B798", "func_800EE7F8", "func_800EF04C", "func_800EF334", "func_800EF368", "func_800EFB24", "func_80100094", "sqrtf"]
+stubs = [
+  { callee = "func_800BA22C", args = ["u32", "i32"] },
+  { callee = "func_800BA670", args = ["u32", "i32"] },
+  { callee = "func_800BA714", args = ["u32", "i32", "i32"] },
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random", per_call = 2 },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "position", type = "Point*" },
+  { name = "radius", type = "i32", range = [0.0, 400.0], special = [0, 1, 100] },
+]
+b10 = "Diverges when a coordinate of a section's point is just above the smallest normal float (about 1.2e-38): its difference to another point, or a scaled one, is subnormal, which the console flushes to zero and the port keeps. Unreachable: the points are places in the arena, whose differences are 0 or far above that."
+
+[[function]]
+original = "func_80801418_chinflatableboss"
+rust = "pre_draw"
+allow = ["chinflatableboss:*", "_subaddiefade_entrypoint_0", "freelist_at", "func_8001B798", "func_80100094", "func_801040A8", "func_80104130", "func_80104200", "func_80104248", "subaddiefade:*"]
+stubs = [
+  { callee = "_suexpression_entrypoint_19", args = ["ptr", "ptr"] },
+  { callee = "func_8008AEDC", args = ["ptr"], returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_8008B304", args = ["ptr"] },
+  { callee = "func_8008C200", args = ["i32", "ptr", "i32"] },
+  { callee = "func_8008C27C", args = ["i32"], returns = "i32", value = "random", per_call = 2 },
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = { type = "i32[4]", range = [0.0, 3.0], nullable = true } },
+  { callee = "func_800B27E0", args = ["u32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800DF660", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "func_800DF720", args = ["u32"] },
+  { callee = "func_800DF72C", args = ["ptr"] },
+  { callee = "func_800DF738", args = ["ptr"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+  { callee = "func_800DF818", args = ["ptr"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_800DFBE0", args = ["i32", "i32", { out = "f32[3]", range = [0.0, 3.0], special = [0.0, 1.0] }], per_call = 2 },
+  { callee = "func_80100AC4", args = ["i32"], returns = "u32", value = "random" },
+  { callee = "func_80101934", args = ["ptr"] },
+  { callee = "func_801039E4", args = ["ptr"], returns = "u32", value = "random", per_call = 14 },
+  { callee = "func_80103CDC", args = ["ptr", "u32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_80103D48", args = ["ptr"] },
+  { callee = "func_80103D70", args = ["ptr"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "model", type = "i32" },
+]
+b10 = "Diverges when a component of the bone's size is just above the smallest normal float (about 1.2e-38): times his scale it is subnormal, which the console flushes to zero and the port keeps. Unreachable: the bone's size is an ordinary number, and his scale is never below 0.199 (1.4 times 0.85 for each of the twelve patches)."
+
+[[function]]
+original = "func_80801554_chinflatableboss"
+rust = "draw"
+allow = ["chinflatableboss:*", "_subaddiefade_entrypoint_0", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_8001395C", "func_800139F8", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_8001B798", "func_800EF04C", "func_800EF334", "func_800EF5A0", "func_800EFD24", "func_80100094", "func_801040A8", "func_80104130", "subaddiefade:*"]
+stubs = [
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = { type = "i32[4]", range = [0.0, 3.0], nullable = true } },
+  { callee = "func_800AE630", args = ["ptr", "ptr", "i32", { out = "f32[3]", range = [-100.0, 100.0], special = [0.0, 1.0] }], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "func_800B27E0", args = ["u32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800BC358", args = ["u32", "i32", "i32"] },
+  { callee = "func_800D674C", args = ["i32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800DBEFC", args = ["ptr", "i32", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 100.0, -200.0] }], per_call = 3 },
+  { callee = "func_800DE448", args = ["f32[3]", "f32[3]", "f32", "ptr", "ptr"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DF410", args = ["i32"] },
+  { callee = "func_800DF830", args = ["i32"] },
+  { callee = "func_80101808", args = ["ptr", "ptr"], returns = "u32", value = "random" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "list", type = "i32" },
+]
+
+[[function]]
+original = "func_8080183C_chinflatableboss"
+rust = "pick_next_home"
+allow = ["chinflatableboss:*", "func_8001B798", "func_80100094"]
+stubs = [
+  { callee = "_subaddieDll_entrypoint_12", args = ["i16[4]", { out = "i16[2]" }] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 3 },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80801904_chinflatableboss"
+rust = "patch_anchor"
+allow = ["chinflatableboss:*", "func_8001B798", "func_800EE7F8", "func_80100094"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "patch", type = "i32", range = [0.0, 14.0], special = [2, 3, 5, 6] },
+  { name = "out", type = "Point*" },
+]
+notes = "The port returns the point (O6)."
+
+[[function]]
+original = "func_80801958_chinflatableboss"
+rust = "on_dialog_ended"
+allow = ["chinflatableboss:*", "freelist_at", "func_8001B798", "func_80100094", "func_80102FDC", "func_80104200", "func_80104248", "func_80109FE8", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610"]
+stubs = [
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_14", args = [] },
+  { callee = "_chintrotext_entrypoint_1", args = ["i32", "i32", "i32", "i32"] },
+  { callee = "_gcfrontend_entrypoint_10", args = [] },
+  { callee = "_gcfrontend_entrypoint_11", args = [] },
+  { callee = "_gcfrontend_entrypoint_9", args = ["i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "f32[3]", "i32"], returns = "u32", value = "random" },
+  { callee = "func_8008AEDC", args = ["ptr"], returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_8008B1C8", args = ["ptr", "f32"] },
+  { callee = "func_8008B304", args = ["ptr"] },
+  { callee = "func_8008C200", args = ["i32", "ptr", "i32"] },
+  { callee = "func_8008C27C", args = ["i32"], returns = "i32", value = "random", per_call = 2 },
+  { callee = "func_800A51C0", args = [] },
+  { callee = "func_800B27E0", args = ["u32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800DFBE0", args = ["i32", "i32", { out = "f32[3]", range = [0.0, 3.0], special = [0.0, 1.0] }], per_call = 2 },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random", per_call = 8 },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_800FDC28", args = ["i32"] },
+  { callee = "func_80101CDC", args = ["ptr", "f32"] },
+  { callee = "func_801020DC", args = ["ptr", "i32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_801039E4", args = ["ptr"], returns = "u32", value = "random", per_call = 14 },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "text", type = "i32" },
+  { name = "choice", type = "i32", range = [-2.0, 2.0], special = [0, 1, -1] },
+]
+b10 = "Diverges when a component of the bone's size is just above the smallest normal float (about 1.2e-38): times his scale it is subnormal, which the console flushes to zero and the port keeps. Unreachable: the bone's size is an ordinary number, and his scale is never below 0.199 (1.4 times 0.85 for each of the twelve patches)."
+
+[[function]]
+original = "func_80801AD8_chinflatableboss"
+rust = "on_dialog_step"
+allow = ["chinflatableboss:*"]
+stubs = [
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "text", type = "i32" },
+  { name = "choice", type = "i32" },
+]
+notes = "Declared to return an s32 and returns nothing."
+
+[[function]]
+original = "func_80801B04_chinflatableboss"
+rust = "wander"
+allow = ["chinflatableboss:*", "freelist_at", "func_800136D0", "func_80013728", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_8001395C", "func_800139F8", "func_80013A7C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_8001B798", "func_800D8FF8", "func_800EE7F8", "func_800EFC7C", "func_800F0064", "func_800F0E00", "func_800F10B4", "func_800F13F0", "func_800F15F8", "func_800F1DF4", "func_800F3780", "func_80100094", "func_80102D78", "func_80104200", "func_80104248", "func_8010A570", "func_8010A5B0", "func_8010A610"]
+stubs = [
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_14", args = [] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "f32[3]", "i32"], returns = "u32", value = "random" },
+  { callee = "func_8008B1C8", args = ["ptr", "f32"] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random", per_call = 3 },
+  { callee = "func_80101F24", args = ["ptr"], returns = "f32", value = "random", per_call = 3 },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+  { callee = "func_80102BF8", args = ["ptr", "f32", "f32", "f32"] },
+  { callee = "func_8010C3A8", args = ["ptr", "i32", "f32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80801C7C_chinflatableboss"
+rust = "attack_phase"
+returns = "i32"
+allow = ["chinflatableboss:*", "func_8001B798", "func_80100094"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80801CB4_chinflatableboss"
+rust = "patches_left"
+returns = "i32"
+allow = ["chinflatableboss:*", "func_8001B798", "func_80100094"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80801D38_chinflatableboss"
+rust = "throw_balloon"
+allow = ["chinflatableboss:*", "func_8001B798", "func_800EE904", "func_80100094", "func_80102FDC", "func_80106790", "func_80108474", "func_80108528", "vector_at"]
+stubs = [
+  { callee = "func_80108C90", args = ["i32", "i32[3]", "i32", "i32"], returns = "ptr" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80801DE0_chinflatableboss"
+rust = "call_helpers"
+allow = ["chinflatableboss:*", "func_8001B798", "func_800EE904", "func_80100094", "func_80106790", "func_80108474", "func_80108528", "vector_at"]
+stubs = [
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_14", args = [] },
+  { callee = "_chappearfx_entrypoint_1", args = ["ptr", "i32", "i32", "f32"] },
+  { callee = "_chappearfx_entrypoint_2", args = ["ptr", "i32", "i32", "f32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_80108C90", args = ["i32", "i32[3]", "i32", "i32"], returns = "ptr" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80801EA0_chinflatableboss"
+rust = "spawn_arena_props"
+allow = ["chinflatableboss:*", "func_8001B798", "func_800EE904", "func_80100094", "func_80108474"]
+stubs = [
+  { callee = "_chappearfx_entrypoint_2", args = ["ptr", "i32", "i32", "f32"] },
+  { callee = "func_80108C90", args = ["i32", "i32[3]", "i32", "i32"], returns = "ptr" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80801F4C_chinflatableboss"
+rust = "spawn_jiggy"
+allow = ["chinflatableboss:*", "func_8001B798", "func_800EE7F8", "func_80100094", "func_80106790", "vector_at"]
+stubs = [
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_14", args = [] },
+  { callee = "func_800D10D4", args = ["i32", "i32", "f32[3]", "i32", "ptr"], returns = "ptr" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80801FC0_chinflatableboss"
+rust = "emit_stream"
+returns = "u32"
+allow = ["chinflatableboss:*"]
+stubs = [
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random", per_call = 2 },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "from", type = "Point*" },
+  { name = "anchor", type = "Point*" },
+]
+notes = "The result is what the callee leaves in the result register, which the callers store."
+
+[[function]]
+original = "func_8080200C_chinflatableboss"
+rust = "emit_stream"
+returns = "u32"
+allow = ["chinflatableboss:*"]
+stubs = [
+  { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random", per_call = 2 },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "from", type = "Point*" },
+  { name = "anchor", type = "Point*" },
+]
+notes = "As func_80801FC0, with the script of the jet."
+
+[[function]]
+original = "func_80802058_chinflatableboss"
+rust = "update_air"
+allow = ["chinflatableboss:*", "func_8001B798", "func_800AE0B8", "func_800EE7F8", "func_800EFA4C", "func_80100094", "func_801040A8"]
+stubs = [
+  { callee = "_subaddieaudioloop_entrypoint_7", args = ["i32", "f32[3]", "i32", "ptr", "i32"], returns = "u8", value = "random", per_call = 13 },
+  { callee = "_subaddieskeleton_entrypoint_3", args = ["ptr", "i32", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 100.0, -200.0] }], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = { type = "i32[4]", range = [0.0, 3.0], nullable = true } },
+  { callee = "func_800B0D80", args = ["ptr", "i32", "f32[3]", "f32[3]", "f32", "ptr", "ptr", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 100.0, -200.0] }, { out = "f32", range = [0.0, 400.0], special = [0.0, 0.99, 100.0, 255.5] }], returns = "i32", value = "random_bool", per_call = 13 },
+  { callee = "func_800B2824", args = ["u32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800BA198", args = ["u32"], returns = "i32", value = "random", per_call = 12 },
+  { callee = "func_800BA28C", args = ["u32"], returns = "i32", value = "random_bool", per_call = 13 },
+  { callee = "func_800BA2C4", args = ["u32"], returns = "i32", value = 0 },
+  { callee = "func_800BBD18", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"] },
+  { callee = "func_80101F24", args = ["ptr"], returns = "f32", value = "random", per_call = 3 },
+  { callee = "func_801039E4", args = ["ptr"], returns = "u32", value = "random", per_call = 14 },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80802264_chinflatableboss"
+rust = "squeak"
+allow = ["chinflatableboss:*", "func_800F10B4"]
+stubs = [
+  { callee = "_subaddieaudioquick_entrypoint_1", args = ["ptr", "f32[3]"], returns = "u8", value = "random", per_call = 7 },
+  { callee = "func_800C3868", args = ["i32", "f32", "f32", "f32", "f32"] },
+  { callee = "func_800C4350", args = ["i32", "f32[3]", "ptr"], returns = "u8", value = "random" },
+  { callee = "func_80101E14", args = ["ptr", "f32"], returns = "i32", value = "random_bool", per_call = 8 },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "low", type = "f32", range = [0.1, 2.0] },
+  { name = "high", type = "f32", range = [0.1, 2.0] },
+  { name = "times", type = "Times*" },
+  { name = "count", type = "i32", range = [0.0, 5.0] },
+]
+
+[[function]]
+original = "func_808023B0_chinflatableboss"
+rust = "full_scale"
+returns = "f32"
+allow = ["chinflatableboss:*", "func_8001B798", "func_80100094"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80802450_chinflatableboss"
+rust = "shrink"
+allow = ["chinflatableboss:*", "func_8001B798", "func_80100094", "func_80102FDC"]
+stubs = [
+  { callee = "func_80101F24", args = ["ptr"], returns = "f32", value = "random", per_call = 3 },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_808024BC_chinflatableboss"
+rust = "next_attack"
+allow = ["chinflatableboss:*", "freelist_at", "func_8001B798", "func_80100094", "func_80104200", "func_80104248", "func_8010A570", "func_8010A5B0", "func_8010A610"]
+stubs = [
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_14", args = [] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "f32[3]", "i32"], returns = "u32", value = "random" },
+  { callee = "func_8008B1C8", args = ["ptr", "f32"] },
+  { callee = "func_80101CDC", args = ["ptr", "f32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80802590_chinflatableboss"
+rust = "section_point"
+returns = "i32"
+allow = ["chinflatableboss:*", "func_800AE0B8", "func_800EE7F8", "func_800EFA4C", "func_801040A8"]
+stubs = [
+  { callee = "func_800AE080", args = ["i32"], returns = "ptr", object = { type = "i32[4]", range = [0.0, 3.0], nullable = true } },
+  { callee = "func_800B0D80", args = ["ptr", "i32", "f32[3]", "f32[3]", "f32", "ptr", "ptr", { out = "f32[3]", range = [-3000.0, 3000.0], special = [0.0, 100.0, -200.0] }, { out = "f32", range = [0.0, 400.0], special = [0.0, 0.99, 100.0, 255.5] }], returns = "i32", value = "random_bool", per_call = 13 },
+  { callee = "func_800B2824", args = ["u32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_801039E4", args = ["ptr"], returns = "u32", value = "random", per_call = 14 },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "out", type = "Point*" },
+  { name = "section", type = "i32", range = [0.0, 15.0], special = [3, 14] },
+]
+notes = "The port returns the point with the radius (O6)."
+
+[[function]]
+original = "func_8080267C_chinflatableboss"
+rust = "update_body_radius"
+allow = ["chinflatableboss:*", "freelist_at", "func_80104200", "func_80104248"]
+stubs = [
+  { callee = "func_8008AEDC", args = ["ptr"], returns = "i32", value = "random", per_call = 4 },
+  { callee = "func_8008B304", args = ["ptr"] },
+  { callee = "func_8008C200", args = ["i32", "ptr", "i32"] },
+  { callee = "func_8008C27C", args = ["i32"], returns = "i32", value = "random", per_call = 2 },
+  { callee = "func_800B27E0", args = ["u32"], returns = "ptr", object = { type = "u8[16]", nullable = true } },
+  { callee = "func_800DFBE0", args = ["i32", "i32", { out = "f32[3]", range = [0.0, 3.0], special = [0.0, 1.0] }], per_call = 2 },
+  { callee = "func_801039E4", args = ["ptr"], returns = "u32", value = "random", per_call = 14 },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+b10 = "Diverges when a component of the bone's size is just above the smallest normal float (about 1.2e-38): times his scale it is subnormal, which the console flushes to zero and the port keeps. Unreachable: the bone's size is an ordinary number, and his scale is never below 0.199 (1.4 times 0.85 for each of the twelve patches)."
+
+[[function]]
+original = "func_8080272C_chinflatableboss"
+rust = "update_intro"
+allow = ["chinflatableboss:*", "freelist_at", "func_8001B798", "func_80100094", "func_80104200", "func_80104248", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010A85C"]
+stubs = [
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_14", args = [] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "f32[3]", "i32"], returns = "u32", value = "random" },
+  { callee = "func_8008B1C8", args = ["ptr", "f32"] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800F497C", args = ["i32"] },
+  { callee = "func_800F49D4", args = ["i32", "ptr", "ptr"] },
+  { callee = "func_800F4A58", args = ["i32", "f32[3]", "f32"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random", per_call = 8 },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_800FDC28", args = ["i32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "Always returns 0, which nobody reads (O6)."
+
+[[function]]
+original = "func_80802910_chinflatableboss"
+rust = "start_fight"
+allow = ["chinflatableboss:*", "freelist_at", "func_8001B798", "func_80100094", "func_80104200", "func_80104248", "func_80109FE8", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610"]
+stubs = [
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_14", args = [] },
+  { callee = "_gcfrontend_entrypoint_9", args = ["i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "u32", "u32", "f32[3]", "i32"], returns = "u32", value = "random" },
+  { callee = "func_8008B1C8", args = ["ptr", "f32"] },
+  { callee = "func_800A51C0", args = [] },
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "func_800F54E4", args = [], returns = "i32", value = "random", per_call = 8 },
+  { callee = "func_800F82D4", args = ["i32", "i32"] },
+  { callee = "func_800FDC28", args = ["i32"] },
+  { callee = "func_80101CDC", args = ["ptr", "f32"] },
+  { callee = "func_80102424", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_808029AC_chinflatableboss"
+rust = "update_hud"
+allow = ["chinflatableboss:*", "func_8001B798", "func_80100094"]
+stubs = [
+  { callee = "func_800D2498", args = ["i32", "i32", "i32"] },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 4 },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "Declared to return an int and returns nothing."
+
+[[function]]
+original = "func_80802A00_chinflatableboss"
+rust = "shot"
+allow = ["chinflatableboss:*", "func_8001B798", "func_80100094"]
+stubs = [
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_14", args = [] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "node", type = "i32" },
+  { name = "flags", type = "i32" },
+]
+
+[[function]]
+original = "func_80802A2C_chinflatableboss"
+rust = "boss_shot::start"
+allow = ["chinflatableboss:*", "func_8001B798", "func_80100094"]
+stubs = [
+  { callee = "_capod_entrypoint_13", args = ["ptr", "ptr", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_14", args = [] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "track", type = "ptr" },
+  { name = "node", type = "i32" },
+  { name = "flags", type = "i32" },
+]
+
+[[function]]
+original = "func_80802A9C_chinflatableboss"
+rust = "boss_shot::release"
+allow = ["chinflatableboss:*", "func_8001B798", "func_80100094"]
+stubs = [
+  { callee = "_capod_entrypoint_14", args = [] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80802AD8_chinflatableboss"
+rust = "set_patch_state"
+allow = ["chinflatableboss:*", "func_8001B798", "func_80100094"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "patch", type = "i32", range = [0.0, 11.0], special = [8, 9, 11] },
+  { name = "state", type = "i32", range = [1.0, 2.0] },
+]

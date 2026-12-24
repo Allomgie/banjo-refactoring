@@ -10443,15 +10443,15 @@ lines = 1376
 functions = 38
 name = "mr_patch"
 world = "witchyworld"
-summary = "Mr. Patch, the inflatable boss in Witchyworld's Big Top. Init picks the intro phase (first visit, retry via FLAG_17F, replay, credits animation). The message handler covers dialog steps, attack spawns, music and target queries. 12 patches each burst on a hit (message 0x40), with puncture particles and a looping air-jet emitter; each burst shrinks him and speeds him up. He wanders between arena points, attacks with balls 0x13D and helpers 0x13E/0x36E/0x234 with appear effects, and deflates when all patches are gone (jiggy 0x17), with retry flags and replay-mode exit."
+summary = "Mr. Patch, the inflatable boss in Witchyworld's Big Top. The first update picks the scene before the fight (first visit, retry via FLAG_17F, replay, the ending's parade). The message handler covers the ends of camera shots and dialogs, deferred spawns, music and target queries. Each of the 12 patches tears on a shot (message 0x40), with shreds and an air stream; each torn patch shrinks him and speeds him up. He bounces between places of two areas, throws balloon bombs (0x13D) and, after the first hit, sends for the boxing glove (0x13E, 0x36E) and flight pads (0x234); he deflates when all patches are gone (jiggy 0x17), with retry flags and replay-mode exit."
 confidence = "high"
 evidence = "func_800D10D4(0x17,...) spawns jiggy 0x17 = WW_BOSS_MR_PATCH. FLAG_17F_RETRY_BOSS_MR_PATCH is set via func_800DA544(0x17F) in func_80802910 and read by ch/inflatablebossdoor. _chintrotext_entrypoint_1(0x18B9,...) is the boss name card. Dialog 0x1082..0x1087. Animation uses anctrl/1E64F00/1EB93C0 (bone pose for the hitbox position), boss music via func_800FDC28, the boss HUD counter func_800D2498(0xEC, patches left). Replay via func_800D395C and gcfrontend 9/10/11."
 merge_with = []
-rust_notes = "The 12-patch state array (+0x487) and the derived scale and speed factors (0.85^n) become a typed Patch array. The phase machine (states 2..18) becomes an enum. The particle and sound handles per patch become Option<Handle> with RAII."
+rust_notes = "Complete, 38 of 38 functions: `bt_game_content::actors::bosses::mr_patch` (narrow services `MrPatchServices`) and `mr_patch::boss_shot`, the camera shot a boss holds (`BossShotServices`, `HeldShot` embedded in the boss' block), which later bosses import. The kind is registered through `mr_patch_kinds` in `actors::bosses::boss_kinds`; the reply to message 0xA2 is `ReplyRef::MrPatchTargets`, resolved in `bt_game`'s `target_points`. Compared against the original in the runner (spec `verification/specs/bt_game_content/actors/bosses/mr_patch.toml`, adapter `content_actors_bosses_mr_patch`)."
 asm_only = []
 open_questions = "What model asset 0x637 is (drawn at bones 0xC/0x1A and the body in func_80801554). What FLAG_09C (named UNK) means: the boss removes itself when it is set outside a cutscene, so it is probably 'Mr. Patch beaten'. The meaning of the intro-phase value 0 (set when the func_800F64A4 player check fails)."
 asm_review_note = "All four asm functions are read. func_8080000C is init and intro-phase selection (retry, replay, credits animation 0x12/0x13). func_80800A98 is the full message handler. func_80801164 is the hit on a patch (message 0x40) with death and first-hit dialog. func_80801554 is the draw callback. The guesses were right except that +0x43C holds air-jet particle emitters, not sound handles. No module change."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

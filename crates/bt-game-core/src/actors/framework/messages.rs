@@ -302,6 +302,9 @@ impl Message {
     /// A walker is beaten and dies (message 0x9A; the walker's library answers it, its sender is
     /// Grunty, 5b-4).
     pub const BEAT: Message = Message(0x9A);
+    /// Where can you be aimed at (message 0xA2, asked through `FrameworkWorld::target_points`):
+    /// the reply counts the points, the pointer register names them.
+    pub const TARGET_POINTS: Message = Message(0xA2);
     /// A walker's attack stomps the ground (message 0xB6; sent by the walker to itself, its
     /// members answer it, `su/coaster/hit.c`).
     pub const STOMPED: Message = Message(0xB6);
@@ -318,6 +321,9 @@ pub enum ReplyRef {
     /// The list of the pieces an ice block breaks into: the reply of a frozen kind to the message
     /// that asks for them (`ICE_CHUNKS`; Q-4dL9-14, P3-20). The list is the content's.
     IceChunks(IceChunksRef),
+    /// The places of Mr. Patch's patches: his reply to [`Message::TARGET_POINTS`]. The list is the
+    /// content's, as many points as the reply counts.
+    MrPatchTargets,
 }
 
 /// The three reply registers (`D_80135A70`, `D_80135A7C`, `D_80135A80`).
@@ -506,6 +512,7 @@ mod tests {
             (Message::LOOK_ANGLES, 0x94),
             (Message::STATE_REQUEST, 0x42),
             (Message::BEAT, 0x9A),
+            (Message::TARGET_POINTS, 0xA2),
             (Message::STOMPED, 0xB6),
         ];
         for (i, (message, value)) in ids.iter().enumerate() {

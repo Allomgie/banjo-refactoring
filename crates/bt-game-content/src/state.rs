@@ -278,6 +278,9 @@ pub struct Bosses {
     pub klungo_parts: crate::actors::bosses::klungo::KlungoPartsData,
     /// Mingy Jongo's ROM content.
     pub mingy_jongo: crate::actors::bosses::mingy_jongo::MingyData,
+    /// Mr. Patch's ROM content (`chinflatableboss`: `D_80802D80_chinflatableboss` to
+    /// `D_80803008_chinflatableboss`) and the points he offers as targets.
+    pub mr_patch: crate::actors::bosses::mr_patch::MrPatchContent,
     /// The ROM content of Terry's family (`chdinoboss`: `D_80802A20_chdinoboss` to
     /// `D_80802C98_chdinoboss`).
     pub terry: crate::actors::bosses::terry::TerryContent,

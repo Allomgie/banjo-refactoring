@@ -21,12 +21,14 @@ use klungo::shared::KlungoPartsWorld;
 use klungo::{doors, forcefield, leave, phial};
 use mingy_jongo::shared::MingyPartsWorld;
 use mingy_jongo::{arena_prop, flash, spell};
+use mr_patch::{MrPatchServices, mr_patch_kinds};
 use terry::{TerryServices, terry_kinds};
 
 pub mod dragon_brothers;
 pub mod hag1;
 pub mod klungo;
 pub mod mingy_jongo;
+pub mod mr_patch;
 pub mod terry;
 
 /// The bundle of the family's kinds, with a blanket impl.
@@ -38,6 +40,7 @@ pub trait BossesWorld:
     + KlungoPartsWorld
     + MingyPartsWorld
     + MinionSpawnerWorld
+    + MrPatchServices
     + ShellWorld
     + TerryServices
 {
@@ -48,6 +51,7 @@ impl<W> BossesWorld for W where
         + KlungoDoorsServices
         + KlungoPartsWorld
         + MingyPartsWorld
+        + MrPatchServices
         + ShellWorld
         + TerryServices
         + FlyerWorld
@@ -62,6 +66,7 @@ pub fn boss_kinds<W: BossesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     let mut kinds = dragon_kinds::<W>();
     kinds.extend(part_kinds::<W>());
     kinds.extend(terry_kinds::<W>());
+    kinds.extend(mr_patch_kinds::<W>());
     kinds.extend(shell_kinds::<W>());
     kinds.extend([
         (MINGY_JONGO, mingy_jongo::entry::<W>()),

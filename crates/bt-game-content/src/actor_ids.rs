@@ -59,3 +59,16 @@ pub const HAG1_SHELL: ActorId = ActorId(0x4F3);
 
 /// The bomblet of Hag 1's mortar shell (`ch/digger/bossshell.c`; the shell splits into four).
 pub const HAG1_BOMBLET: ActorId = ActorId(0x4F4);
+
+/// Mr. Patch, the inflatable boss of Witchyworld's Big Top (`ch/inflatableboss.c`; Conga sends to
+/// him, the balloon bomb and the spotlights belong to him).
+pub const MR_PATCH: ActorId = ActorId(0x13C);
+
+/// The balloon bomb Mr. Patch throws (`ch/balloonbomb.c`).
+pub const BALLOON_BOMB: ActorId = ActorId(0x13D);
+
+/// The door of the Big Top's arena (`ch/inflatablebossdoor.c`; Mr. Patch and Conga send to it).
+pub const MR_PATCH_ARENA_DOOR: ActorId = ActorId(0x46E);
+
+/// The flight pad (Mr. Patch has some appear in his arena).
+pub const FLIGHT_PAD: ActorId = ActorId(0x234);

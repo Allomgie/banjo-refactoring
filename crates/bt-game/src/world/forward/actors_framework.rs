@@ -211,7 +211,9 @@ mod framework_world {
             bt_game_core::actors::framework::resources::release_resources(self, actor)
         }
         fn target_points(&mut self, actor: ActorIndex) -> Vec<Vec3> {
-            not_ported!("func 80101080,func 8010108C", "actors_framework")
+            crate::world::forward::overrides::actors_framework::framework_world::target_points(
+                self, actor,
+            )
         }
         fn dispatch_contact(
             &mut self,

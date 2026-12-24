@@ -216,6 +216,11 @@ impl GameFlag {
     pub const MAP_STATE_STORE_OFF: GameFlag = GameFlag(0x650);
 }
 
+impl GameFlag {
+    /// `FLAG_09C`: Mr. Patch is beaten (`ch/inflatableboss.c`; Conga and the arena door test it).
+    pub const MR_PATCH_BEATEN: Self = Self(0x9C);
+}
+
 /// The save files' slots (4d L4, T1; `D_80127618`): defined by `progress::save_slots`, the leaf that owns the record
 /// (Q-4dL4-17, R-leaf), and held by [`Progress::save_slots`].
 pub use save_slots::SaveSlots;

@@ -39782,3 +39782,65 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The spawner's ROM content: the throw's sound D_80800548 and the colour of the landing's dust D_80800554_chdiggergroundgen."
+
+# 5b-8 mr_patch (bt_game_content::actors::bosses::mr_patch)
+
+[[type]]
+name = "MrPatch"
+module = "bt_game::actors::bosses::mr_patch"
+kind = "struct"
+size = 0x4a0
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Mr. Patch's data block 0 (func_80100094(actor, 0), 0x4A0 bytes): the two areas he wanders in, his next place, the points of the model drawn last, the player's places, the listed props (+0x6C, +0x250), the air streams and their sounds (+0x434 to +0x477), the part selectors and states of the 12 patches (+0x478, +0x487) and the scene before the fight (+0x493 to +0x49D)."
+
+[[type]]
+name = "MrPatchData"
+module = "bt_game::actors::bosses::mr_patch"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Mr. Patch's ROM content: the tables by attack phase (D_80802D80, D_80802D8C, D_80802D98), the times of his squeaks (D_80802E98, D_80802EA0, D_80802EB4), his sounds (D_80802EC4 to D_80802F08, D_80802FF8, D_80803008), the shreds' sprites and script (D_80802F08+0xC, D_80802F2C), the curve of his bouncing (D_80802F68) and the streams' scripts (D_80802F90, D_80802FC4), all _chinflatableboss."
+
+[[type]]
+name = "MrPatchContent"
+module = "bt_game::actors::bosses::mr_patch"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The state of the module mr_patch: its ROM content and the 12 points he offers as targets (B_80803020_chinflatableboss)."
+
+[[type]]
+name = "IntroPhase"
+module = "bt_game::actors::bosses::mr_patch"
+kind = "struct"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Where the scene before Mr. Patch's fight is (block +0x498): 0 none, 1 waiting, 2 the player walks in, 3 arrived, 4 the lights are on, 5 retry, 6 the fight."
+
+[[type]]
+name = "PatchState"
+module = "bt_game::actors::bosses::mr_patch"
+kind = "struct"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One of Mr. Patch's patches (block +0x487 on), also the value of its part selectors: 1 intact, 2 burst."
+
+[[type]]
+name = "HeldShot"
+module = "bt_game::actors::bosses::mr_patch::boss_shot"
+kind = "struct"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Whether a boss holds a camera shot: a byte of the boss' data block 0 (Mr. Patch's +0x49D)."
