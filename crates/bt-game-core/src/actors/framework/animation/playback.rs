@@ -90,6 +90,11 @@ impl AnimationEntryFlags {
     pub fn has(self, flag: u16) -> bool {
         self.0 & flag != 0
     }
+
+    /// These flags and those of `extra`.
+    fn with(self, extra: u16) -> Self {
+        Self(self.0 | extra)
+    }
 }
 
 /// An entry of an animation table (8 bytes; ROM content, loaded at run
@@ -334,11 +339,38 @@ pub fn play_animation<W>(world: &mut W, actor: ActorIndex, index: AnimationIndex
 where
     W: AnimationWorld + EngineWorld,
 {
+    play_entry(world, actor, index, 0);
+}
+
+/// Plays entry `index` of the kind's table as [`play_animation`] does, but as
+/// if the entry had the flag [`AnimationEntryFlags::NO_TRANSITION`]: the
+/// actor's controller goes to the animation at once.
+///
+/// The original has no such function: `ch/dino/boss.c` sets the flag in its
+/// own table for the time of one call of `func_80102424` and clears it again.
+/// The port's tables are ROM content and do not change.
+///
+/// # Panics
+///
+/// As [`play_animation`].
+pub fn play_animation_without_transition<W>(world: &mut W, actor: ActorIndex, index: AnimationIndex)
+where
+    W: AnimationWorld + EngineWorld,
+{
+    play_entry(world, actor, index, AnimationEntryFlags::NO_TRANSITION);
+}
+
+/// The body of [`play_animation`]; the flags of `extra` are added to the
+/// entry's wherever they are read.
+fn play_entry<W>(world: &mut W, actor: ActorIndex, index: AnimationIndex, extra: u16)
+where
+    W: AnimationWorld + EngineWorld,
+{
     let table = animation_table_of(world, actor);
     if let Some(table) = table
         && controller_of(world, actor).is_some()
     {
-        let flags = entry_of(world, table, index).flags;
+        let flags = entry_of(world, table, index).flags.with(extra);
         let smooth = !flags.has(AnimationEntryFlags::NO_TRANSITION);
         controller_of(world, actor)
             .expect("the actor has a controller")
@@ -349,7 +381,7 @@ where
         && world.animations().get(Some(id)).is_some()
     {
         let table = table.expect("an actor with a controller has the kind's table");
-        let flags = entry_of(world, table, index).flags;
+        let flags = entry_of(world, table, index).flags.with(extra);
         with_controller(world, id, |controller, _, world| {
             apply_entry_flags(controller, flags, world.rng_mut());
         });
@@ -686,6 +718,9 @@ mod rest_tests {
         counter: FrameCounter,
         cheat: bool,
         cheats_asked: Vec<i32>,
+        /// The kind of the actor, once a test gives it one.
+        kind: Option<ActorInfo<Self>>,
+        table: Vec<AnimationEntry>,
     }
 
     impl World {
@@ -704,6 +739,8 @@ mod rest_tests {
                 counter: FrameCounter::from_frames(0),
                 cheat: false,
                 cheats_asked: Vec::new(),
+                kind: None,
+                table: Vec::new(),
             }
         }
     }
@@ -717,7 +754,7 @@ mod rest_tests {
             &mut self.framework
         }
         fn kind_info(&mut self, _: KindRef) -> &ActorInfo<Self> {
-            unreachable!("the animation rest's tests ask no kind")
+            self.kind.as_ref().expect("the test gives the actor a kind")
         }
     }
 
@@ -832,7 +869,7 @@ mod rest_tests {
             (&mut self.framework.actors, &mut self.animations)
         }
         fn animation_table(&self, _: AnimationTableRef) -> &[AnimationEntry] {
-            unreachable!("the animation rest's tests have no table")
+            &self.table
         }
     }
 
@@ -851,6 +888,53 @@ mod rest_tests {
             .animations()
             .of_actor(world.actors().get(ACTOR))
             .expect("the actor has a controller")
+    }
+
+    const KIND: KindRef = KindRef(0);
+    const TABLE: AnimationTableRef = AnimationTableRef(0);
+
+    /// A world whose actor has a controller and a kind with these entries.
+    fn world_with_table(table: Vec<AnimationEntry>) -> World {
+        let mut world = World::new();
+        world.kind = Some(ActorInfo {
+            animations: Some(TABLE),
+            ..ActorInfo::default()
+        });
+        world.table = table;
+        world.framework.actors.get_mut(ACTOR).kind = Some(KIND);
+        acquire_animation(&mut world, ACTOR);
+        world
+    }
+
+    #[test]
+    fn an_entry_without_transition_plays_as_with_the_flag_in_the_table() {
+        let entry = |flags| AnimationEntry {
+            duration: 2.0,
+            animation: 0x163,
+            flags: AnimationEntryFlags(flags),
+        };
+        const ONCE: u16 = AnimationEntryFlags::ONCE | AnimationEntryFlags::FROZEN;
+        type Play = fn(&mut World, ActorIndex, AnimationIndex);
+        let played = |play: Play, flags: u16| {
+            let mut world = world_with_table(vec![entry(0), entry(flags)]);
+            play(&mut world, ACTOR, AnimationIndex(1));
+            // The table stays as it is.
+            assert_eq!(world.table[1], entry(flags));
+            let actor = world.actors().get(ACTOR);
+            assert_eq!(actor.territory.kind_state(), 1);
+            let controller = controller(&world);
+            assert_eq!(controller.animation_id(), 0x163);
+            let playback = controller.playback_type();
+            (controller.smooth_transition(), playback, actor.behaviour)
+        };
+
+        let without = played(play_animation_without_transition, ONCE);
+        let flagged = ONCE | AnimationEntryFlags::NO_TRANSITION;
+        assert_eq!(without, played(play_animation, flagged));
+        assert_eq!((without.0, without.1), (false, PlaybackType::Once));
+
+        let smooth = played(play_animation, ONCE);
+        assert_eq!(smooth, (true, without.1, without.2));
     }
 
     #[test]

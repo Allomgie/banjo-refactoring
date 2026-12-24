@@ -254,6 +254,9 @@ pub struct Bosses {
     pub dragon_brothers: DragonBrothersContent,
     /// Mingy Jongo's ROM content.
     pub mingy_jongo: crate::actors::bosses::mingy_jongo::MingyData,
+    /// The ROM content of Terry's family (`chdinoboss`: `D_80802A20_chdinoboss` to
+    /// `D_80802C98_chdinoboss`).
+    pub terry: crate::actors::bosses::terry::TerryContent,
 }
 
 /// The state of `actors::npc`.

@@ -21654,16 +21654,6 @@ confidence = "medium"
 summary = "T3 fixed. The queued request (+0x20 to +0x3F) O3: the code and the two payloads keep their storage; the place's vectors and the turn's yaw do not overlap."
 
 [[type]]
-name = "Camera"
-module = "bt_game::subsystems::camera::controller"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "decomp"
-confidence = "medium"
-summary = "T4 fixed. The camera of a view slot (`heap_alloc(0x40)` by `func_8010FB34`) [D-20: the box in `ViewSlot::camera`]."
-
-[[type]]
 name = "DynamicMode"
 module = "bt_game::subsystems::camera::dynamic"
 kind = "newtype"
@@ -38960,16 +38950,6 @@ confidence = "high"
 summary = "What the platform of the entrance is told or has done (dragon's block +0x58): 0 lowered, 1 lower, 2 raised, 3 raise."
 
 [[type]]
-name = "CameraMode"
-module = "bt_game::actors::bosses::dragon_brothers"
-kind = "struct"
-size = 1
-origin = []
-source = "decomp"
-confidence = "high"
-summary = "Who has the camera (dragon's block +0x5F): 0 free or following the player, 1 a camera node, 2 the shot of the speaker."
-
-[[type]]
 name = "TalkStep"
 module = "bt_game::actors::bosses::dragon_brothers"
 kind = "struct"
@@ -39284,3 +39264,85 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The flash's typed local state: the time left of the step +0x28, the brightness +0x2C."
+
+# 5b-6 terry (bt_game_content::actors::bosses::terry)
+
+[[type]]
+name = "Terry"
+module = "bt_game::actors::bosses::terry"
+kind = "struct"
+size = 0x178
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Terry's data block 0 (func_80100094(actor, 0), 0x178 bytes): the places of the nest (+0, +4) and the order of the volley at them (+0xF4), where she sits (+0x104) and where her flight began (+0x110, +0x124), the hits and shots of the round (+0x11C to +0x120), the comments already made, her orbit (+0x12C) and the camera of the fight (+0x138 to +0x174)."
+
+[[type]]
+name = "Orbit"
+module = "bt_game::actors::bosses::terry"
+kind = "struct"
+size = 0xc
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Terry's place in flight (block +0x12C): pitch, yaw and distance from the nest's middle."
+
+[[type]]
+name = "CameraMode"
+module = "bt_game::actors::bosses::terry"
+kind = "struct"
+size = 0x2
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "How the players' cameras follow Terry (block +0x138): 0 not at all, 1 beside her, 2 fixed while she flies off, 3 still there as she comes back."
+
+[[type]]
+name = "Camera"
+module = "bt_game::actors::bosses::terry"
+kind = "struct"
+size = 0x40
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The camera of the fight, a part of Terry's block (+0x138 to +0x174): mode, lock of the player, cutscene, the way from the old pose, side and fixed point."
+
+[[type]]
+name = "Said"
+module = "bt_game::actors::bosses::terry"
+kind = "struct"
+size = 0x3
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Which of the comments of the fight Terry has made (three flags of her block)."
+
+[[type]]
+name = "TerryContent"
+module = "bt_game::actors::bosses::terry"
+kind = "struct"
+size = 0
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the family ch/dino/boss.c: Terry's part."
+
+[[type]]
+name = "TerryData"
+module = "bt_game::actors::bosses::terry"
+kind = "struct"
+size = 0x27c
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Terry's ROM content (D_80802A20_chdinoboss to D_80802C98_chdinoboss): the player's place for the last talk, the sounds and the times they are heard at, and the approach dialog of the beaten Terry."
+
+[[type]]
+name = "Facing"
+module = "bt_game::actors::bosses::terry"
+kind = "enum"
+size = 4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Where the flying Terry looks (argument of func_80801D08_chdinoboss): 0 the nest's middle, 1 along her way, 2 the player."

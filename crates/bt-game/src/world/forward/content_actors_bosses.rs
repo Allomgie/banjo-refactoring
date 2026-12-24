@@ -899,3 +899,293 @@ mod spell_motion {
         }
     }
 }
+
+mod terry_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::actors::bosses::terry::states::*;
+    use bt_game_content::actors::bosses::terry::*;
+    use bt_game_content::state::ContentWorld;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::audio::SoundDesc;
+    use bt_game_core::actors::framework::kit::talk::ApproachDialog;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::props::NodePropRef;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::actors::player::ControlLock;
+    use bt_game_core::actors::player::InterruptId;
+    use bt_game_core::actors::player::InterruptReply;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::actors::player::TransformationMask;
+    use bt_game_core::collectibles::CollectibleRef;
+    use bt_game_core::subsystems::camera::CameraRef;
+    use bt_game_core::subsystems::camera::controller::ControllerMode;
+    use bt_game_core::subsystems::camera::pod::PodFlags;
+    use bt_game_core::subsystems::camera::shakes::ShakeAxis;
+    use bt_game_core::subsystems::camera::shakes::ShakeRef;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_game_core::subsystems::ui::HudItem;
+    use bt_game_core::subsystems::ui::intro_text::IntroPlacement;
+    use bt_game_core::world::manager::MapId;
+    use bt_game_core::world::spatial::SurfaceFlags;
+    use bt_game_core::world::spatial::TriangleHit;
+    use bt_render::gfx::display_list::DisplayList;
+    impl bt_game_content::actors::bosses::terry::TerryServices for crate::world::World {
+        fn progress_flag(&mut self, flag: GameFlag) -> bool {
+            not_ported!("func 800DA298", "content_actors_bosses")
+        }
+        fn set_progress_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA544", "content_actors_bosses")
+        }
+        fn clear_progress_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA524", "content_actors_bosses")
+        }
+        fn progress_counter(&mut self, first: GameFlag, bits: i32) -> i32 {
+            not_ported!("func 800DA564", "content_actors_bosses")
+        }
+        fn current_map(&mut self) -> MapId {
+            not_ported!("func 800EA05C", "content_actors_bosses")
+        }
+        fn frame_delta(&mut self) -> f32 {
+            not_ported!("func 800D8FF8", "content_actors_bosses")
+        }
+        fn step_timer(&mut self, timer: &mut f32) -> bool {
+            not_ported!("func 800D9078", "content_actors_bosses")
+        }
+        fn step_timer_or_expire(&mut self, timer: &mut f32) -> bool {
+            not_ported!("func 800D90A4", "content_actors_bosses")
+        }
+        fn chance(&mut self, probability: f32) -> bool {
+            not_ported!("func 800DC298", "content_actors_bosses")
+        }
+        fn next_int_in(&mut self, low: i32, high: i32) -> i32 {
+            not_ported!("func 800DC128", "content_actors_bosses")
+        }
+        fn next_float_in(&mut self, low: f32, high: f32) -> f32 {
+            not_ported!("func 800DC178", "content_actors_bosses")
+        }
+        fn ending_cutscene_runs(&mut self) -> bool {
+            not_ported!("_glcutDll_entrypoint_20", "content_actors_bosses")
+        }
+        fn start_cutscene(&mut self, cutscene_map: MapId, cutscene: i32) {
+            not_ported!("_glcutDll_entrypoint_6", "content_actors_bosses")
+        }
+        fn end_cutscene(&mut self) {
+            not_ported!("_glcutDll_entrypoint_17", "content_actors_bosses")
+        }
+        fn transition_covers_screen(&mut self) -> bool {
+            not_ported!("func 800C9510", "content_actors_bosses")
+        }
+        fn start_listed_transition(&mut self, index: i32) {
+            not_ported!("func 800C964C", "content_actors_bosses")
+        }
+        fn start_letterbox_opening(&mut self, view: i32, step: i32) {
+            not_ported!("func 800C52F4", "content_actors_bosses")
+        }
+        fn start_letterbox_closing(&mut self, view: i32, step: i32) {
+            not_ported!("func 800C53EC", "content_actors_bosses")
+        }
+        fn in_replay_mode(&mut self) -> bool {
+            not_ported!("func 800D395C", "content_actors_bosses")
+        }
+        fn unlock_frontend_entry(&mut self, entry: i32) {
+            not_ported!("_gcfrontend_entrypoint_9", "content_actors_bosses")
+        }
+        fn leave_replay_entry(&mut self) {
+            not_ported!("_gcfrontend_entrypoint_10", "content_actors_bosses")
+        }
+        fn restart_replay_entry(&mut self) {
+            not_ported!("_gcfrontend_entrypoint_11", "content_actors_bosses")
+        }
+        fn show_map_intro_text(&mut self, even_excluded: bool) -> bool {
+            not_ported!("_chintrotext_entrypoint_2", "content_actors_bosses")
+        }
+        fn show_intro_text(
+            &mut self,
+            strings: u16,
+            index: i16,
+            timing: u8,
+            placement: IntroPlacement,
+        ) {
+            not_ported!("_chintrotext_entrypoint_1", "content_actors_bosses")
+        }
+        fn show_counter(&mut self, item: HudItem, value: u32, extra: u32) {
+            not_ported!("func 800D2498", "content_actors_bosses")
+        }
+        fn spawn_collectible(
+            &mut self,
+            item: CollectibleRef,
+            position: Option<&Vec3>,
+            mode: u32,
+            parent: Option<MarkerId>,
+        ) {
+            not_ported!("func 800D1000", "content_actors_bosses")
+        }
+        fn start_dialog(
+            &mut self,
+            owner: Option<MarkerId>,
+            dialog: u32,
+            options: u32,
+            camera_target: &Vec3,
+            argument: i16,
+        ) -> u32 {
+            not_ported!("_subaddiedialog_entrypoint_11", "content_actors_bosses")
+        }
+        fn approach(
+            &mut self,
+            actor: ActorIndex,
+            point: &Vec3,
+            dialog: &ApproachDialog,
+        ) -> Option<u32> {
+            not_ported!("_subaddiedialog_entrypoint_7", "content_actors_bosses")
+        }
+        fn current_dialog(&mut self) -> i16 {
+            not_ported!("func 800C064C", "content_actors_bosses")
+        }
+        fn end_dialog_if(&mut self, id: i32) -> bool {
+            not_ported!("func 800C067C", "content_actors_bosses")
+        }
+        fn player_camera(&mut self, player: PlayerSlot) -> Option<CameraRef> {
+            not_ported!("func 800F5EF8", "content_actors_bosses")
+        }
+        fn camera_pose(&mut self, camera: CameraRef) -> (Vec3, Vec3) {
+            not_ported!("func 8010FFB0", "content_actors_bosses")
+        }
+        fn set_camera_pose(&mut self, camera: CameraRef, position: &Vec3, rotation: &Vec3) {
+            not_ported!("func 8010FE14", "content_actors_bosses")
+        }
+        fn set_controller_mode(&mut self, camera: CameraRef, mode: ControllerMode) {
+            not_ported!("func 8010F9C0", "content_actors_bosses")
+        }
+        fn main_enter_pod_with_node_camera(
+            &mut self,
+            track: Option<MarkerId>,
+            target: Option<MarkerId>,
+            node: i32,
+            flags: PodFlags,
+        ) -> bool {
+            not_ported!("_capod_entrypoint_13", "content_actors_bosses")
+        }
+        fn main_release_pod(&mut self, keep_view: bool) -> i32 {
+            not_ported!("_capod_entrypoint_14", "content_actors_bosses")
+        }
+        fn start_shake(&mut self, axis: ShakeAxis, amplitude: f32, decay: f32) -> ShakeRef {
+            not_ported!("func 800E15CC", "content_actors_bosses")
+        }
+        fn start_rumble(&mut self, channel: usize, intensity: f32, duration: f32) {
+            not_ported!("func 80018820", "content_actors_bosses")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_actors_bosses")
+        }
+        fn main_player_position(&mut self) -> Vec3 {
+            not_ported!("func 8008FE68", "content_actors_bosses")
+        }
+        fn predicted_position(&mut self, player: PlayerSlot, seconds: f32) -> Vec3 {
+            not_ported!("func 8010D09C", "content_actors_bosses")
+        }
+        fn is_present(&mut self, player: PlayerSlot) -> i32 {
+            not_ported!("func 800F6438", "content_actors_bosses")
+        }
+        fn has_transformation_in(&mut self, player: PlayerSlot, forms: TransformationMask) -> bool {
+            not_ported!("func 800F64A4", "content_actors_bosses")
+        }
+        fn send_interrupt(&mut self, player: PlayerSlot, interrupt: InterruptId) -> InterruptReply {
+            not_ported!("func 800F7B9C", "content_actors_bosses")
+        }
+        fn push_out_of_sphere(
+            &mut self,
+            player: PlayerSlot,
+            centre: &Vec3,
+            height: f32,
+            radius: f32,
+        ) -> bool {
+            not_ported!("func 800F4F34", "content_actors_bosses")
+        }
+        fn keep_players_within(&mut self, centre: &Vec3, radius_squared: f32) {
+            not_ported!("_subaddiemulti_entrypoint_6", "content_actors_bosses")
+        }
+        fn set_main_player_control_lock(&mut self, lock: ControlLock) {
+            not_ported!("func 80090708", "content_actors_bosses")
+        }
+        fn main_player_move_to(&mut self, position: &Vec3) {
+            not_ported!("func 800907C0", "content_actors_bosses")
+        }
+        fn main_player_set_rotation(&mut self, rotation: &Vec3) {
+            not_ported!("func 800906DC", "content_actors_bosses")
+        }
+        fn segment_hit(
+            &mut self,
+            from: &Vec3,
+            to: &mut Vec3,
+            normal: &mut Vec3,
+            skip: SurfaceFlags,
+        ) -> Option<TriangleHit> {
+            not_ported!("func 800C6A7C", "content_actors_bosses")
+        }
+        fn props_with_id(&mut self, id: i32, limit: usize) -> Vec<NodePropRef> {
+            not_ported!("_gccubesearch_entrypoint_9", "content_actors_bosses")
+        }
+        fn play_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80102424", "content_actors_bosses")
+        }
+        fn play_animation_without_transition(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80102424", "content_actors_bosses")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_actors_bosses")
+        }
+        fn is_stopped(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80101DDC", "content_actors_bosses")
+        }
+        fn has_passed(&mut self, actor: ActorIndex, time: f32) -> bool {
+            not_ported!("func 80101E14", "content_actors_bosses")
+        }
+        fn animation_id(&mut self, actor: ActorIndex) -> i32 {
+            not_ported!("func 801022E4", "content_actors_bosses")
+        }
+        fn bone_position(&mut self, actor: ActorIndex, bone: i32) -> Option<Vec3> {
+            not_ported!("_subaddieskeleton_entrypoint_0", "content_actors_bosses")
+        }
+        fn model_point(&mut self, actor: ActorIndex, point: i32) -> Vec3 {
+            not_ported!("_subaddieskeleton_entrypoint_1", "content_actors_bosses")
+        }
+        fn drawn_point(&mut self, marker: MarkerId, point: i32) -> Option<Vec3> {
+            not_ported!("_subaddieskeleton_entrypoint_2", "content_actors_bosses")
+        }
+        fn turn_yaw(&mut self, actor: ActorIndex, factor: f32, dead_zone: f32, max_step: f32) {
+            not_ported!("func 80102BF8", "content_actors_bosses")
+        }
+        fn defer_message(&mut self, actor: ActorIndex, argument: u32) {
+            not_ported!("func 80108B04", "content_actors_bosses")
+        }
+        fn follow_path(&mut self, actor: ActorIndex) {
+            not_ported!("func 80105834", "content_actors_bosses")
+        }
+        fn set_standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_actors_bosses")
+        }
+        fn play_one_shot_at(
+            &mut self,
+            actor: ActorIndex,
+            position: Option<&Vec3>,
+            sound: SoundDesc,
+            time: f32,
+        ) -> bool {
+            not_ported!("_subaddieaudioquick_entrypoint_3", "content_actors_bosses")
+        }
+        fn play_one_shot_at_any(
+            &mut self,
+            actor: ActorIndex,
+            position: Option<&Vec3>,
+            sound: SoundDesc,
+            times: &[f32],
+        ) -> bool {
+            not_ported!("_subaddieaudioquick_entrypoint_4", "content_actors_bosses")
+        }
+        fn set_theme_phase(&mut self, phase: u32) {
+            not_ported!("func 800FDC28", "content_actors_bosses")
+        }
+    }
+}

@@ -6850,10 +6850,10 @@ summary = "Terry the Terrydactyl, the Terrydactyland boss, in Terry's Nest. Phas
 confidence = "high"
 evidence = "FLAG_0E5_PROGRESS_TDL_TERRY_DEFEATED checked and set (func_800DA544(0xE5) after dialog 0x17B5); dialog ids 0x17B3-0x17B7, 0x17DF, 0x17FB-0x1802 via _subaddiedialog_entrypoint_11; func_800D1000(0x2C / 0x2F, …) spawns collectibles (core2/1EA9160); func_80108528(0x398, …) projectile with velocity 3500 from skeleton bone 5; func_800D2498(0xC8, actor+0x5E) HUD; func_80800E88 counts hits to 3; func_800D395C (game mode 2) + _gcfrontend_entrypoint_10/11 on text 0xCEB = replay exit; second actor: map MAP_112_TDL_TERRYDACTYLAND / MAP_115_TDL_OOGLE_BOOGLE_CAVE, _glcutDll_entrypoint_19/24(0x115, 0x113, 0x33), func_80108528(0x234) + _chappearfx_entrypoint_1; camera via core2/1EE92B0 and _capod_entrypoint_13/14."
 merge_with = []
-rust_notes = "Phase state (unk70_10, up to 0x1A) -> enum TerryPhase; the many 3-line audio helpers (func_808017A0..func_808018D0) are anim-frame sound cues and become a data table. The second ActorInfo is a separate actor kind (TerryAftermath) in a submodule. Replay mode (game mode 2) handling should use a shared 'boss replay' service instead of each boss calling gcfrontend."
+rust_notes = "Ported (wave 5, 5b-6): Terry herself, 34 of 39 functions (`bt_game_content::actors::bosses::terry`); the overlay's second kind, the scene after the fight (5 functions), is the unit of the aftermath. The states are named animation indices; the update is cut into the entrance, the volleys, the flight and the defeat. Her way is an `Orbit` (pitch, yaw, distance) around the nest's middle, the camera of the fight a struct of its own. Replay mode goes through the session's services."
 asm_only = []
-open_questions = "Which actor is 0x234 (jiggy or Terry's baby/egg?) and which cutscene 0x33 is (babies hatching?). The assignment of entrypoint_0/1 to the two actor kinds is inferred from the ActorInfo order."
-status = "planned"
+open_questions = "Block +0x168 (cleared with the fixed view) and the health of the round (+0x11C) are written and never read in the TU. Flag 0x6AD, which keeps the risen Terry from starting the fight, is set elsewhere."
+status = "in_progress"
 verification = "snapshot"
 verification_source = "auto"
 
