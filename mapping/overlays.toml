@@ -13617,10 +13617,10 @@ summary = "A school of piranhas: one actor that simulates N fish (0x30 bytes eac
 confidence = "medium"
 evidence = "func_8080106C allocates unk6C_0 * 0x30 + 0x1C bytes of fish data (func_80100074, core2/1ED8C80). func_808002A0 bites with func_80090434(0xD) (core2/1E691A0 player api -> damage) when the player speed^2 (func_8008FFBC) > 5000 for 0x2C2; func_8010D284()==3 (cached player value from func_8008FF6C, core2/1EE5DF0) removes one fish every 0.2 s with particles D_80801B10. func_808016D0 picks the nearest of actors 0x211/0x199/0x19A within 500 units as guard target and sets flag 0x34 (func_800DA3B8). Flag 0x650 (set by ch/credits.c) and func_800DB9B0 make the school passive. No map id is checked."
 merge_with = []
-rust_notes = "The school is a boids-style simulation: a Vec<Fish> inside one actor, with the spring step func_80801250 as a pure function (good fuzzing target). The three ActorInfo variants (0x2C1/0x2C2/default) differ only in tuning constants -> one kind with a PiranhaVariant enum. Keep the per-fish random re-targeting (func_80800CEC, 10 tries) RNG-exact."
+rust_notes = "Ported in `bt_game_content::actors::enemies::piranha` (22 of 22 functions: the three piranha schools (0x2FC wide, 0x2FD aggressive, 0x2FE plain), each one actor whose fish follow springs around its centre; it guards an actor or roams, chases and bites the player and loses its fish to a player of the movement class 3; the three descriptors). Compared against the original in the runner (spec `verification/specs/bt_game_content/actors/enemies/piranha.toml`, adapter `content_actors_enemies_piranha`)."
 asm_only = []
 open_questions = "World(s) unknown (no map ids); the guarded actors 0x211/0x199/0x19A and the meaning of player mode 3 (func_8008FF6C) and flag 0x34 are not resolved."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

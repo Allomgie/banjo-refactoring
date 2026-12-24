@@ -8,6 +8,7 @@ pub mod ai;
 pub mod boxing_glove;
 pub mod gargoyle;
 pub mod lava_hand;
+pub mod piranha;
 pub mod stomping_plains_foot;
 pub mod stone_dart_gun;
 pub mod tnt_box;
@@ -17,6 +18,7 @@ use boxing_glove::{BoxingGloveWorld, boxing_glove_kinds};
 use bt_game_core::actors::framework::{KindEntry, kind::ActorId};
 use gargoyle::{GargoyleWorld, gargoyle_kinds};
 use lava_hand::{LavaHandWorld, lava_hand_kinds};
+use piranha::{PiranhaWorld, piranha_kinds};
 use stomping_plains_foot::{StompingPlainsFootWorld, stomping_plains_foot_kinds};
 use stone_dart_gun::{StoneDartGunWorld, stone_dart_gun_kinds};
 use tnt_box::{TntBoxWorld, tnt_box_kinds};
@@ -27,6 +29,7 @@ pub trait EnemiesWorld:
     BoxingGloveWorld
     + GargoyleWorld
     + LavaHandWorld
+    + PiranhaWorld
     + StompingPlainsFootWorld
     + StoneDartGunWorld
     + TntBoxWorld
@@ -38,6 +41,7 @@ impl<W> EnemiesWorld for W where
     W: BoxingGloveWorld
         + GargoyleWorld
         + LavaHandWorld
+        + PiranhaWorld
         + StompingPlainsFootWorld
         + StoneDartGunWorld
         + TntBoxWorld
@@ -51,6 +55,7 @@ pub fn enemy_kinds<W: EnemiesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     let mut kinds = gargoyle_kinds::<W>();
     kinds.extend(boxing_glove_kinds::<W>());
     kinds.extend(lava_hand_kinds::<W>());
+    kinds.extend(piranha_kinds::<W>());
     kinds.extend(stomping_plains_foot_kinds::<W>());
     kinds.extend(tnt_box_kinds::<W>());
     kinds.extend(stone_dart_gun_kinds::<W>());

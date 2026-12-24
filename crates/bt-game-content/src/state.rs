@@ -232,6 +232,8 @@ pub struct Enemies {
     pub gargoyle: crate::actors::enemies::gargoyle::GargoyleData,
     /// The lava hand's ROM content.
     pub lava_hand: crate::actors::enemies::lava_hand::LavaHandData,
+    /// The piranha schools' ROM content.
+    pub piranha: crate::actors::enemies::piranha::PiranhaData,
     /// The Stomping Plains foot's ROM content.
     pub stomping_plains_foot: crate::actors::enemies::stomping_plains_foot::StompingPlainsFootData,
     /// The stone dart gun's and its dart's ROM content.

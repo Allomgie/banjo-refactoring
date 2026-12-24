@@ -793,6 +793,121 @@ mod lava_hand_services {
     }
 }
 
+mod piranha_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_audio::sfx::SourceId;
+    use bt_core::math::vec3::Vec3;
+    use bt_core::time::FrameTime;
+    use bt_game_content::actors::enemies::piranha::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::actors::framework::world::AssetRef;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::actors::player::AnchorId;
+    use bt_game_core::actors::player::state_machine::HitSource;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_game_core::world::spatial::SurfaceFlags;
+    use bt_game_core::world::spatial::TriangleHit;
+    use bt_render::gfx::display_list::DisplayList;
+    use bt_render::particles::manager::EmitterId;
+    impl bt_game_content::actors::enemies::piranha::PiranhaServices for crate::world::World {
+        fn frame_time(&self) -> &FrameTime {
+            not_ported!("PiranhaServices::frame_time", "content_actors_enemies")
+        }
+        fn next_float_in(&mut self, low: f32, high: f32) -> f32 {
+            not_ported!("func 800DC178", "content_actors_enemies")
+        }
+        fn next_int_in(&mut self, low: i32, high: i32) -> i32 {
+            not_ported!("func 800DC128", "content_actors_enemies")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_actors_enemies")
+        }
+        fn finish_source(&mut self, source: SourceId) {
+            not_ported!("func 800C2FDC", "content_actors_enemies")
+        }
+        fn progress_flag(&mut self, flag: GameFlag) -> bool {
+            not_ported!("func 800DA298", "content_actors_enemies")
+        }
+        fn store_progress_flag(&mut self, flag: GameFlag, value: i32) {
+            not_ported!("func 800DA3B8", "content_actors_enemies")
+        }
+        fn in_cutscene(&mut self) -> bool {
+            not_ported!("func 800DB9B0", "content_actors_enemies")
+        }
+        fn player_in_territory(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 8010C500", "content_actors_enemies")
+        }
+        fn main_player_anchor(&mut self, anchor: AnchorId) -> Vec3 {
+            not_ported!("func 8008FE94", "content_actors_enemies")
+        }
+        fn main_player_yaw(&mut self) -> f32 {
+            not_ported!("func 80090010", "content_actors_enemies")
+        }
+        fn main_player_velocity(&mut self) -> Vec3 {
+            not_ported!("func 8008FFBC", "content_actors_enemies")
+        }
+        fn main_player_hit(&mut self, kind: i32, from: HitSource<'_>) -> bool {
+            not_ported!("func 80090434", "content_actors_enemies")
+        }
+        fn map_segment_hit(
+            &mut self,
+            from: &Vec3,
+            to: &mut Vec3,
+            normal: &mut Vec3,
+            skip: SurfaceFlags,
+        ) -> Option<TriangleHit> {
+            not_ported!("func 800BEF00", "content_actors_enemies")
+        }
+        fn map_sweep_hit(
+            &mut self,
+            from: &Vec3,
+            to: &mut Vec3,
+            radius: f32,
+            normal: &mut Vec3,
+            steps: i32,
+            skip: SurfaceFlags,
+        ) -> Option<TriangleHit> {
+            not_ported!("func 800BF0E0", "content_actors_enemies")
+        }
+        fn create_from_script(
+            &mut self,
+            position: &Vec3,
+            point: Option<&Vec3>,
+            scale: f32,
+            count: i32,
+            script: ParticleScriptRef,
+        ) -> EmitterId {
+            not_ported!("func 800BBCB8", "content_actors_enemies")
+        }
+        fn model_of(&mut self, marker: MarkerId) -> Option<AssetRef> {
+            not_ported!("func 801039E4", "content_actors_enemies")
+        }
+        fn cached_asset(&mut self, id: u16) -> Option<AssetRef> {
+            not_ported!("func 800D674C", "content_actors_enemies")
+        }
+        fn set_env_alpha(&mut self, alpha: i32) {
+            not_ported!("func 800DF410", "content_actors_enemies")
+        }
+        fn set_render_mode(&mut self, mode: u32) {
+            not_ported!("func 800DF830", "content_actors_enemies")
+        }
+        fn draw_model(
+            &mut self,
+            list: &mut DisplayList,
+            position: Option<&Vec3>,
+            rotation: Option<&Vec3>,
+            scale: f32,
+            offset: Option<[f32; 2]>,
+            model: Option<AssetRef>,
+        ) -> bool {
+            not_ported!("func 800DE448,func 800DF350", "content_actors_enemies")
+        }
+    }
+}
+
 mod stomping_plains_foot_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;

@@ -66,6 +66,7 @@ pub fn bundles_hold() {
         ::bt_game_content::actors::enemies::boxing_glove::BoxingGloveWorld,
         ::bt_game_content::actors::enemies::gargoyle::GargoyleWorld,
         ::bt_game_content::actors::enemies::lava_hand::LavaHandWorld,
+        ::bt_game_content::actors::enemies::piranha::PiranhaWorld,
         ::bt_game_content::actors::enemies::stomping_plains_foot::StompingPlainsFootWorld,
         ::bt_game_content::actors::enemies::stone_dart_gun::StoneDartGunWorld,
         ::bt_game_content::actors::enemies::tnt_box::TntBoxWorld,

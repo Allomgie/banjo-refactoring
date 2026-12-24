@@ -39346,3 +39346,45 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "Where the flying Terry looks (argument of func_80801D08_chdinoboss): 0 the nest's middle, 1 along her way, 2 the player."
+
+# 5b-3 piranha (bt_game_content::actors::enemies::piranha)
+
+[[type]]
+name = "PiranhaData"
+module = "bt_game::actors::enemies::piranha"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the piranha schools (overlays/ch/piranha.c): the splash of a killed fish D_80801B10_chpiranha."
+
+[[type]]
+name = "School"
+module = "bt_game::actors::enemies::piranha"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The piranha school's data block 0 (0x1C bytes and 0x30 per fish): whether it was in view, the state a wall interrupted, its place, the height of its shadows, the number of the guarded actor's marker and its fish."
+
+[[type]]
+name = "Fish"
+module = "bt_game::actors::enemies::piranha"
+kind = "struct"
+size = 48
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A fish of a piranha school: its place, velocity and target from the school's centre, its heading (pitch and yaw in degrees) and its top speed."
+
+[[type]]
+name = "SchoolKind"
+module = "bt_game::actors::enemies::piranha"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Which of the three piranha schools an actor is, by its marker's kind (0x2C1 wide, 0x2C2 aggressive, any other plain)."
