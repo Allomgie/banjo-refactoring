@@ -6,8 +6,10 @@
 
 pub mod ai;
 pub mod boxing_glove;
+pub mod crystal_baddie;
 pub mod gargoyle;
 pub mod lava_hand;
+pub mod minjo;
 pub mod piranha;
 pub mod stomping_plains_foot;
 pub mod stone_dart_gun;
@@ -16,8 +18,10 @@ pub mod wall_snake;
 
 use boxing_glove::{BoxingGloveWorld, boxing_glove_kinds};
 use bt_game_core::actors::framework::{KindEntry, kind::ActorId};
+use crystal_baddie::{CrystalBaddieWorld, crystal_baddie_kinds};
 use gargoyle::{GargoyleWorld, gargoyle_kinds};
 use lava_hand::{LavaHandWorld, lava_hand_kinds};
+use minjo::{MinjoWorld, minjo_kinds};
 use piranha::{PiranhaWorld, piranha_kinds};
 use stomping_plains_foot::{StompingPlainsFootWorld, stomping_plains_foot_kinds};
 use stone_dart_gun::{StoneDartGunWorld, stone_dart_gun_kinds};
@@ -27,8 +31,10 @@ use wall_snake::{WallSnakeWorld, wall_snake_kinds};
 /// What the kinds of the family need of the world.
 pub trait EnemiesWorld:
     BoxingGloveWorld
+    + CrystalBaddieWorld
     + GargoyleWorld
     + LavaHandWorld
+    + MinjoWorld
     + PiranhaWorld
     + StompingPlainsFootWorld
     + StoneDartGunWorld
@@ -39,8 +45,10 @@ pub trait EnemiesWorld:
 
 impl<W> EnemiesWorld for W where
     W: BoxingGloveWorld
+        + CrystalBaddieWorld
         + GargoyleWorld
         + LavaHandWorld
+        + MinjoWorld
         + PiranhaWorld
         + StompingPlainsFootWorld
         + StoneDartGunWorld
@@ -54,7 +62,9 @@ impl<W> EnemiesWorld for W where
 pub fn enemy_kinds<W: EnemiesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     let mut kinds = gargoyle_kinds::<W>();
     kinds.extend(boxing_glove_kinds::<W>());
+    kinds.extend(crystal_baddie_kinds::<W>());
     kinds.extend(lava_hand_kinds::<W>());
+    kinds.extend(minjo_kinds::<W>());
     kinds.extend(piranha_kinds::<W>());
     kinds.extend(stomping_plains_foot_kinds::<W>());
     kinds.extend(tnt_box_kinds::<W>());

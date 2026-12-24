@@ -658,6 +658,87 @@ mod boxing_glove_services {
     }
 }
 
+mod crystal_baddie_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::ShortVec3;
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::actors::enemies::crystal_baddie::*;
+    use bt_game_content::actors::enemies::minjo::route_chaser::RouteChaserServices;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::actors::framework::world::SoundScriptRef;
+    use bt_game_core::subsystems::effects::exploder::kind::DustKind;
+    use bt_game_core::subsystems::effects::exploder::kind::ExploderOptions;
+    use bt_game_core::subsystems::physics::steps::Motion;
+    use bt_game_core::subsystems::physics::steps::MoveResult;
+    use bt_game_core::subsystems::physics::steps::MoveSteps;
+    use bt_render::gfx::display_list::DisplayList;
+    use bt_render::particles::manager::EmitterId;
+    impl bt_game_content::actors::enemies::crystal_baddie::CrystalBaddieServices
+        for crate::world::World
+    {
+        fn next_float_in(&mut self, low: f32, high: f32) -> f32 {
+            not_ported!("func 800DC178", "content_actors_enemies")
+        }
+        fn play_one_shot(&mut self, actor: ActorIndex, position: &Vec3, sound: SoundScriptRef) {
+            not_ported!("_subaddieaudioquick_entrypoint_2", "content_actors_enemies")
+        }
+        fn play_one_shot_at(
+            &mut self,
+            actor: ActorIndex,
+            position: Option<&Vec3>,
+            sound: SoundScriptRef,
+            time: f32,
+        ) -> bool {
+            not_ported!("_subaddieaudioquick_entrypoint_3", "content_actors_enemies")
+        }
+        fn move_actor(
+            &mut self,
+            actor: ActorIndex,
+            motion: &mut Motion,
+            steps: MoveSteps,
+        ) -> MoveResult {
+            not_ported!("func 8010B990", "content_actors_enemies")
+        }
+        fn set_standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_actors_enemies")
+        }
+        fn rumble(&mut self, actor: ActorIndex, intensity: f32, duration: f32) {
+            not_ported!("_subaddiejoy_entrypoint_10", "content_actors_enemies")
+        }
+        fn explode_at(
+            &mut self,
+            source: ActorIndex,
+            position: &ShortVec3,
+            options: ExploderOptions,
+        ) {
+            not_ported!("_chexploder_entrypoint_4", "content_actors_enemies")
+        }
+        fn set_exploder_radius(&mut self, exploder: ActorIndex, radius: i32) {
+            not_ported!("_chexploder_entrypoint_12", "content_actors_enemies")
+        }
+        fn set_exploder_max_bounces(&mut self, exploder: ActorIndex, bounces: i32) {
+            not_ported!("_chexploder_entrypoint_14", "content_actors_enemies")
+        }
+        fn set_exploder_section(&mut self, exploder: ActorIndex, index: i32, shown: i32) {
+            not_ported!("_chexploder_entrypoint_9", "content_actors_enemies")
+        }
+        fn set_exploder_dust(&mut self, exploder: ActorIndex, kind: DustKind, scale: f32) {
+            not_ported!("_chexploder_entrypoint_15", "content_actors_enemies")
+        }
+        fn create_from_script(
+            &mut self,
+            position: &Vec3,
+            point: Option<&Vec3>,
+            scale: f32,
+            count: i32,
+            script: ParticleScriptRef,
+        ) -> EmitterId {
+            not_ported!("func 800BBCB8", "content_actors_enemies")
+        }
+    }
+}
+
 mod gargoyle_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
@@ -971,6 +1052,230 @@ mod lava_hand_services {
             model: Option<AssetRef>,
         ) -> bool {
             not_ported!("func 800DE498", "content_actors_enemies")
+        }
+    }
+}
+
+mod minjo_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_audio::sfx::SourceId;
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::actors::enemies::minjo::route_chaser::RouteChaserServices;
+    use bt_game_content::actors::enemies::minjo::*;
+    use bt_game_core::actors::framework::animation::playback::SpeedDuration;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::world::EmitterSetting;
+    use bt_game_core::actors::framework::world::SoundScriptRef;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_game_core::world::manager::LevelId;
+    use bt_render::particles::manager::EmitterId;
+    impl bt_game_content::actors::enemies::minjo::MinjoServices for crate::world::World {
+        fn next_unit(&mut self) -> f32 {
+            not_ported!("func 800DC0C0", "content_actors_enemies")
+        }
+        fn next_int_in(&mut self, low: i32, high: i32) -> i32 {
+            not_ported!("func 800DC128", "content_actors_enemies")
+        }
+        fn frame_masked(&mut self, mask: i32) -> i32 {
+            not_ported!("func 8001210C", "content_actors_enemies")
+        }
+        fn current_level(&mut self) -> LevelId {
+            not_ported!("MinjoServices::current_level", "content_actors_enemies")
+        }
+        fn in_replay_mode(&mut self) -> bool {
+            not_ported!("func 800D395C", "content_actors_enemies")
+        }
+        fn replace_progress_flag(&mut self, flag: GameFlag, on: bool) -> bool {
+            not_ported!("func 800DA9E4", "content_actors_enemies")
+        }
+        fn has_passed(&mut self, actor: ActorIndex, time: f32) -> bool {
+            not_ported!("func 80101E14", "content_actors_enemies")
+        }
+        fn animation_timer(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80101F24", "content_actors_enemies")
+        }
+        fn animation_id(&mut self, actor: ActorIndex) -> i32 {
+            not_ported!("func 801022E4", "content_actors_enemies")
+        }
+        fn set_duration_by_speed(
+            &mut self,
+            actor: ActorIndex,
+            duration: SpeedDuration,
+            speed: f32,
+        ) {
+            not_ported!("func 801026CC", "content_actors_enemies")
+        }
+        fn set_model(&mut self, actor: ActorIndex, model: u16, animation: u16) -> u16 {
+            not_ported!("func 80103140", "content_actors_enemies")
+        }
+        fn standard_pre_draw(&mut self, actor: ActorIndex) {
+            not_ported!("func 801015D0", "content_actors_enemies")
+        }
+        fn main_player_faces_away_from(&mut self, target: &Vec3, tolerance: f32) -> bool {
+            not_ported!("func 800901CC", "content_actors_enemies")
+        }
+        fn push_players_out_of_actor_sphere(&mut self, actor: ActorIndex) {
+            not_ported!("func 8010D690", "content_actors_enemies")
+        }
+        fn start_dialog(
+            &mut self,
+            owner: Option<MarkerId>,
+            dialog: u32,
+            options: u32,
+            camera_target: &Vec3,
+            argument: i16,
+        ) -> u32 {
+            not_ported!("_subaddiedialog_entrypoint_11", "content_actors_enemies")
+        }
+        fn new_one_shot(&mut self, actor: ActorIndex, position: Option<&Vec3>) -> Option<SourceId> {
+            not_ported!("_subaddieaudioquick_entrypoint_1", "content_actors_enemies")
+        }
+        fn set_source_release_policy(&mut self, source: SourceId, policy: i32) {
+            not_ported!("func 800C330C", "content_actors_enemies")
+        }
+        fn set_source_volume(&mut self, source: SourceId, volume: u32) {
+            not_ported!("func 800C3058", "content_actors_enemies")
+        }
+        fn set_source_pitch(&mut self, source: SourceId, pitch: f32) {
+            not_ported!("func 800C31DC", "content_actors_enemies")
+        }
+        fn run_sound_script(
+            &mut self,
+            source: Option<SourceId>,
+            position: Option<&Vec3>,
+            script: Option<SoundScriptRef>,
+        ) -> Option<SourceId> {
+            not_ported!("func 800C4350", "content_actors_enemies")
+        }
+        fn play_source(&mut self, source: Option<SourceId>) {
+            not_ported!("func 800C3BDC", "content_actors_enemies")
+        }
+        fn is_playing(&mut self, source: SourceId) -> bool {
+            not_ported!("func 800C3D78", "content_actors_enemies")
+        }
+        fn finish_source(&mut self, source: SourceId) {
+            not_ported!("func 800C2FDC", "content_actors_enemies")
+        }
+        fn add_emitter(&mut self, capacity: i32) -> EmitterId {
+            not_ported!("func 800B53A4", "content_actors_enemies")
+        }
+        fn set_asset(&mut self, emitter: EmitterId, asset: u16) {
+            not_ported!("func 800BA3FC", "content_actors_enemies")
+        }
+        fn set_acceleration_range(&mut self, emitter: EmitterId, min: [i16; 3], max: [i16; 3]) {
+            not_ported!("func 800BA450", "content_actors_enemies")
+        }
+        fn set_angular_velocity_range(&mut self, emitter: EmitterId, min: [i16; 3], max: [i16; 3]) {
+            not_ported!("func 800BA834", "content_actors_enemies")
+        }
+        fn configure_emitter(&mut self, emitter: EmitterId, setting: EmitterSetting) {
+            not_ported!("MinjoServices::configure_emitter", "content_actors_enemies")
+        }
+        fn spawn_particles(&mut self, emitter: EmitterId, count: i32) {
+            not_ported!("func 800BA22C", "content_actors_enemies")
+        }
+    }
+}
+
+mod route_chaser_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::ShortVec3;
+    use bt_core::math::vec3::Vec3;
+    use bt_core::time::FrameTime;
+    use bt_game_content::actors::enemies::minjo::route_chaser::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::joy::StickYawOptions;
+    use bt_game_core::actors::framework::kit::route::Headings;
+    use bt_game_core::actors::framework::kit::route::SteerBlock;
+    use bt_game_core::actors::framework::kit::route::SteerOptions;
+    use bt_game_core::actors::framework::kit::route::SteerResult;
+    use bt_game_core::actors::framework::respawn::RespawnState;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::subsystems::physics::steps::Motion;
+    use bt_game_core::subsystems::physics::steps::MoveResult;
+    use bt_game_core::subsystems::physics::steps::MoveSteps;
+    impl bt_game_content::actors::enemies::minjo::route_chaser::RouteChaserServices
+        for crate::world::World
+    {
+        fn frame_time(&self) -> &FrameTime {
+            not_ported!("RouteChaserServices::frame_time", "content_actors_enemies")
+        }
+        fn chance(&mut self, probability: f32) -> bool {
+            not_ported!("func 800DC298", "content_actors_enemies")
+        }
+        fn play_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80102424", "content_actors_enemies")
+        }
+        fn is_stopped(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80101DDC", "content_actors_enemies")
+        }
+        fn play_footsteps(&mut self, actor: ActorIndex, times: Option<&[f32]>) {
+            not_ported!("func 80105230", "content_actors_enemies")
+        }
+        fn set_part_selector(&mut self, part: i32, value: i32) {
+            not_ported!("func 800DF744", "content_actors_enemies")
+        }
+        fn set_respawn_state(&mut self, actor: ActorIndex, state: RespawnState) -> bool {
+            not_ported!("func 80107070", "content_actors_enemies")
+        }
+        fn acquire_route(&mut self, actor: ActorIndex) {
+            not_ported!("_subaddierouteDll_entrypoint_1", "content_actors_enemies")
+        }
+        fn is_turn_frame(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("_subaddierouteDll_entrypoint_4", "content_actors_enemies")
+        }
+        fn steer(
+            &mut self,
+            actor: ActorIndex,
+            result: &mut SteerResult,
+            headings: Headings,
+            distance: f32,
+            options: SteerOptions,
+            anchor: Option<&Vec3>,
+        ) -> bool {
+            not_ported!("_subaddierouteDll_entrypoint_7", "content_actors_enemies")
+        }
+        fn turn_after_step(
+            &mut self,
+            actor: ActorIndex,
+            obstacle: &ShortVec3,
+            block: SteerBlock,
+            limit: f32,
+            speed: f32,
+            acceleration: f32,
+        ) {
+            not_ported!("_subaddierouteDll_entrypoint_5", "content_actors_enemies")
+        }
+        fn turn_yaw(&mut self, actor: ActorIndex, factor: f32, dead_zone: f32, max_step: f32) {
+            not_ported!("func 80102BF8", "content_actors_enemies")
+        }
+        fn stick_strength_or_yaw(
+            &mut self,
+            actor: ActorIndex,
+            yaw: &mut f32,
+            options: StickYawOptions,
+        ) -> f32 {
+            not_ported!("_subaddiejoy_entrypoint_9", "content_actors_enemies")
+        }
+        fn move_actor_scaled(
+            &mut self,
+            actor: ActorIndex,
+            motion: &mut Motion,
+            steps: MoveSteps,
+            speed_scale: f32,
+        ) -> MoveResult {
+            not_ported!("func 8010C3A8", "content_actors_enemies")
+        }
+        fn may_chase(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("_suchase_entrypoint_1", "content_actors_enemies")
+        }
+        fn player_in_territory(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 8010C500", "content_actors_enemies")
+        }
+        fn refresh_territory_volume(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("_subaddieDll_entrypoint_3", "content_actors_enemies")
         }
     }
 }

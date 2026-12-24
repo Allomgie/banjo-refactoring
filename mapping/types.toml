@@ -39626,3 +39626,45 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The platform's ROM content: the sound of its stop (D_80805488_chdragonbrothers) and the point its sounds come from (D_80805A50_chdragonbrothers)."
+
+# --- unit 5b-2 minjo: overlays/ch/bad/jinjo.c, overlays/ch/crystalbaddie.c ---
+
+[[type]]
+name = "MinjoData"
+module = "bt_game::actors::enemies::minjo"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the Minjo (overlays/ch/bad/jinjo.c): the sounds D_808012D0, D_808012DC, D_808012E8, D_808012F8, D_80801308 and D_80801324, where the burst and the puff leave it D_80801330 and D_8080133C, the speed's curve D_80801348, the animation's duration by the speed D_80801370, the turn's steps D_8080137C, the dialog's argument by the colour D_80801384 and the ice chunks D_8080124C (all _chbadjinjo)."
+
+[[type]]
+name = "Minjo"
+module = "bt_game::actors::enemies::minjo"
+kind = "struct"
+size = 40
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The data block 0 of the Minjo: route_chaser's Steering (+0x00), where it was placed (+0x10), the seconds to its next attack (+0x1C), the seconds its burst still hurts (+0x20) and its colour (+0x24)."
+
+[[type]]
+name = "Steering"
+module = "bt_game::actors::enemies::minjo::route_chaser"
+kind = "struct"
+size = 16
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What a kind that chases the player along a route keeps of its steering: the SteerResult of the last step (+0x00) and its block bits as of the last turn frame (+0x0C). The whole data block 0 of the crystal baddie, the start of the Minjo's."
+
+[[type]]
+name = "CrystalBaddieData"
+module = "bt_game::actors::enemies::crystal_baddie"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the crystal baddie (overlays/ch/crystalbaddie.c): the sounds D_808006AC and D_808006BC and the splinters' script D_808006CC (all _chcrystalbaddie)."

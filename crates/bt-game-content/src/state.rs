@@ -228,10 +228,14 @@ pub struct Interactables {
 pub struct Enemies {
     /// The boxing glove's and its base's ROM content.
     pub boxing_glove: crate::actors::enemies::boxing_glove::BoxingGloveData,
+    /// The crystal baddie's ROM content.
+    pub crystal_baddie: crate::actors::enemies::crystal_baddie::CrystalBaddieData,
     /// The gargoyle's and its fireball's ROM content.
     pub gargoyle: crate::actors::enemies::gargoyle::GargoyleData,
     /// The lava hand's ROM content.
     pub lava_hand: crate::actors::enemies::lava_hand::LavaHandData,
+    /// The Minjo's ROM content.
+    pub minjo: crate::actors::enemies::minjo::MinjoData,
     /// The piranha schools' ROM content.
     pub piranha: crate::actors::enemies::piranha::PiranhaData,
     /// The Stomping Plains foot's ROM content.

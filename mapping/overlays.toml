@@ -4808,14 +4808,14 @@ lines = 626
 functions = 16
 name = "minjo"
 world = "global"
-summary = "Minjo, the evil Jinjo enemy that looks like a Jinjo (10 colour variants) and attacks the player. It wanders on routes and, within 250 units in front of it, does a spinning spiky burst attack with particles and sounds. It explains itself once (dialog 0xCE8, FLAG_057_FTT_MINJO), and its speed depends on the current level."
+summary = "Minjo, the evil Jinjo enemy that looks like a Jinjo (9 colours) and attacks the player. It chases the player along its route and, within 250 units in front of it, blows a burst of spikes. It explains itself once (dialog 0xCE8, FLAG_057_FTT_MINJO), and its speed depends on the current level."
 confidence = "high"
 evidence = "Random colour 0..9 picks model 0xC31 + colour (func_80103140(0x643, ...)); func_800DA9E4(0x57, 1) = FLAG_057_FTT_MINJO with dialog 0xCE8; per-level speed switch on D_8012762C (level index 15..26), so it appears in many worlds; particles via 1E93440 (0x9EA), su/baddie/routeDll, su/chase, su/baddie/joy, respawn func_80107070. Overlay order: chbadjinjo sits next to chmineproplight/chnewmumbo (no single world)."
 merge_with = []
-rust_notes = "State enum 1..7. The two near-identical per-level speed tables (here and in ch/bad/beehive.c) suggest one shared table keyed by Level with per-kind columns."
+rust_notes = "Ported in `bt_game_content::actors::enemies::minjo` (16 of 16 functions; states IDLE to DEAD, the data block `Minjo`). What a kind that chases the player along a route shares is in `minjo::route_chaser` (`RouteChaserServices`, `Steering`, `steer_to_anchor`, `follow_stick`, `finds_player`, `loses_player`); the crystal baddie uses it. The colours are 0 to 8: the upper bound of the random draw is exclusive. Compared against the original in the runner (spec `verification/specs/bt_game_content/actors/enemies/minjo.toml`, adapter `content_actors_enemies_minjo`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -6500,10 +6500,10 @@ summary = "A crystal enemy that idles on a route, waits, then chases the player 
 confidence = "medium"
 evidence = "Route following via _subaddierouteDll_entrypoint_1/3/4/5/7; chase via _suchase_entrypoint_1 and _subaddiejoy_entrypoint_9/10; perception func_8010C9B0(pos,1200) and func_8010C500 (core2/1EE5DF0.c); attack collision func_8010C3A8/func_8010B990; death on message 0x90: _chexploder_entrypoint_9/12/14/15, func_800BBCB8, func_80107070 (respawn, core2/1EE06E0.c); footsteps func_80105230. No map id or flag checks."
 merge_with = []
-rust_notes = "Standard baddie: states 1..4 -> enum Idle/Alert/Chase/Return; route component from su/baddie/routeDll; death via shared Exploder helper. Good candidate for a common 'route + chase baddie' trait together with other su/baddie users."
+rust_notes = "Ported in `bt_game_content::actors::enemies::crystal_baddie` (11 of 11 functions; states IDLE, NOTICE, CHASE and GIVE_UP; the data block is `route_chaser::Steering`). The way to its anchor, the driven way and the tests for the player are `minjo::route_chaser`'s. Compared against the original in the runner (spec `verification/specs/bt_game_content/actors/enemies/crystal_baddie.toml`, adapter `content_actors_enemies_crystal_baddie`)."
 asm_only = []
 open_questions = "World is not visible in the code (no map ids, no flags); the name suggests a Glitter Gulch Mine crystal creature, but that is a guess. If it turns out to be used in one world only, move it under that world's enemies."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
