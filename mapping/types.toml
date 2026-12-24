@@ -39574,3 +39574,55 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The ROM content of Hag 1's mortar shell and its bomblets: the explosion's sound, the flash's colour and the bomblets' particles (D_808005F0, D_80800600, D_8080060C, all _chdiggerbossshell)."
+
+# 5b-6 dragon_parts (bt_game_content::actors::bosses::dragon_brothers::{arena_pod, fireball, egg_shot, platform})
+
+[[type]]
+name = "ArenaPodData"
+module = "bt_game::actors::bosses::dragon_brothers::arena_pod"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The pods' ROM content: the sound of an egg that lands (D_8080543C_chdragonbrothers) and where an egg shot starts (D_80805740_chdragonbrothers)."
+
+[[type]]
+name = "ArenaPodLocal"
+module = "bt_game::actors::bosses::dragon_brothers::arena_pod"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The pod's typed local state: its place +0x18, the speed it rises or sinks with +0x24."
+
+[[type]]
+name = "BallData"
+module = "bt_game::actors::bosses::dragon_brothers::fireball"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The sounds and the particle scripts of one brother's ball (D_80805448, D_80805460, D_808057A8, D_80805870 for fire; D_80805794, D_80805474, D_808057E0, D_80805840 for ice). The module's `FireballData` holds one for each brother and the second script of the ice's trail (D_80805810_chdragonbrothers); it has no entry of its own, because gargoyle::fireball has the name."
+
+[[type]]
+name = "EggShotData"
+module = "bt_game::actors::bosses::dragon_brothers::egg_shot"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The egg shot's ROM content: the sprite of each type of egg (D_808058F0_chdragonbrothers), the sound of a hit (D_80805900), the grenade egg's blast (D_80805918, D_80805960, D_808059A8, D_808059D8) and the fire egg's loop (D_808059EC). The module's `EggShot`, the egg's data block 0 (0x14 bytes: the place in the sprite's animation +4, the age +8, the frame count +0xC, the time to the next puff +0x10; the first word is neither read nor written), has no entry of its own, because first_person::combat has the name."
+
+[[type]]
+name = "PlatformData"
+module = "bt_game::actors::bosses::dragon_brothers::platform"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The platform's ROM content: the sound of its stop (D_80805488_chdragonbrothers) and the point its sounds come from (D_80805A50_chdragonbrothers)."

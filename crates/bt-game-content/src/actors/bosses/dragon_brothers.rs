@@ -1,7 +1,8 @@
 //! The dragon brothers of Hailfire Peaks (TU `ch/dragonbrothers.c`, overlay `chdragonbrothers`, the
-//! 31 functions of the dragon itself; its pods, fireballs, egg shots and platform are the family's
-//! other modules). One kind (actor 0x377) is both brothers: the map makes it Chilly Willy, the ice
-//! dragon, or Chilli Billi, the fire dragon, and `Brother` holds what differs between them.
+//! 31 functions of the dragon itself; its [pods](arena_pod), [fireballs](fireball),
+//! [egg shots](egg_shot) and [`platform`] are the family's other modules). One kind (actor 0x377)
+//! is both brothers: the map makes it Chilly Willy, the ice dragon, or Chilli Billi, the fire
+//! dragon, and `Brother` holds what differs between them.
 //!
 //! The dragon waits until the player enters the arena, talks, and fights in rounds: it spits
 //! volleys of fireballs while its pods throw the player's eggs back at it, and after three volleys,
@@ -97,6 +98,12 @@ use bt_game_core::subsystems::ui::intro_text::IntroPlacement;
 use bt_game_core::world::manager::MapId;
 use bt_input::controller::Button;
 use bt_render::gfx::display_list::DisplayList;
+
+pub mod arena_pod;
+pub mod egg_shot;
+pub mod fireball;
+pub mod platform;
+pub mod shared;
 
 /// The overlay `chdragonbrothers`' place in the overlay table.
 pub const OVERLAY: u16 = 470;
@@ -539,6 +546,12 @@ impl KindState for DragonLocal {}
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DragonBrothersContent {
     pub dragon: DragonData,
+    pub arena_pod: arena_pod::ArenaPodData,
+    pub fireball: fireball::FireballData,
+    pub egg_shot: egg_shot::EggShotData,
+    pub platform: platform::PlatformData,
+    /// The loop of a pod or the platform on its way (`D_808053A0`).
+    pub move_sound: SoundDesc,
 }
 
 /// The dragon's ROM content (`D_808053B0_chdragonbrothers` to `D_80805694_chdragonbrothers`).
@@ -1796,7 +1809,7 @@ pub fn on_message<W: DragonBrothersServices>(
 
 /// The marker a message's argument names.
 fn argument_marker(argument: i32) -> MarkerId {
-    word_marker(argument as u32).expect("the message to the dragon names a marker")
+    word_marker(argument as u32).expect("the message names a marker")
 }
 
 /// The two halves of a dialog message's argument: the text, and the answer or the step.

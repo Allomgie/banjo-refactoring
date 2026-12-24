@@ -347,6 +347,132 @@ mod dragon_brothers_services {
     }
 }
 
+mod dragon_parts_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::actors::bosses::dragon_brothers::DragonBrothersServices;
+    use bt_game_content::actors::bosses::dragon_brothers::shared::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::audio::SoundDesc;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::subsystems::effects::exploder::kind::DustKind;
+    use bt_game_core::subsystems::effects::exploder::kind::ExploderOptions;
+    use bt_game_core::world::spatial::SurfaceFlags;
+    use bt_game_core::world::spatial::TriangleHit;
+    use bt_render::gfx::display_list::DisplayList;
+    use bt_render::particles::manager::EmitterId;
+    impl bt_game_content::actors::bosses::dragon_brothers::shared::DragonPartsServices
+        for crate::world::World
+    {
+        fn next_unit(&mut self) -> f32 {
+            not_ported!("func 800DC0C0", "content_actors_bosses")
+        }
+        fn next_float_in(&mut self, low: f32, high: f32) -> f32 {
+            not_ported!("func 800DC178", "content_actors_bosses")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_actors_bosses")
+        }
+        fn segment_hit(
+            &mut self,
+            from: &Vec3,
+            to: &mut Vec3,
+            normal: &mut Vec3,
+            skip: SurfaceFlags,
+        ) -> Option<TriangleHit> {
+            not_ported!("func 800C6A7C", "content_actors_bosses")
+        }
+        fn sphere_hits_model(
+            &mut self,
+            marker: MarkerId,
+            centre: &Vec3,
+            radius: f32,
+            hit_point: &mut Vec3,
+            filter: u32,
+        ) -> i32 {
+            not_ported!("_subaddiecustomhits_entrypoint_2", "content_actors_bosses")
+        }
+        fn sprite_frame_count(&mut self, marker: MarkerId) -> i32 {
+            not_ported!("func 800AF5A0,func 800EC3E8", "content_actors_bosses")
+        }
+        fn set_keep_small(&mut self, keep: u32) {
+            not_ported!("func 800E24D8", "content_actors_bosses")
+        }
+        fn draw_billboard(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("_subaddiedraw25d_entrypoint_2", "content_actors_bosses")
+        }
+        fn run_particle_script(
+            &mut self,
+            emitter: EmitterId,
+            position: Option<&Vec3>,
+            point: Option<&Vec3>,
+            scale: f32,
+            script: ParticleScriptRef,
+        ) -> EmitterId {
+            not_ported!("func 800BABB8", "content_actors_bosses")
+        }
+        fn set_emitter_flags(&mut self, emitter: EmitterId, flags: u32) {
+            not_ported!("func 800BA5A8", "content_actors_bosses")
+        }
+        fn spawn_egg_burst(&mut self, kind: i32, position: &Vec3, scale: f32) {
+            not_ported!("_fxegg_entrypoint_0", "content_actors_bosses")
+        }
+        fn spawn_egg_trail_slot12(&mut self, position: &Vec3, scale: f32) -> EmitterId {
+            not_ported!("_fxegg_entrypoint_1", "content_actors_bosses")
+        }
+        fn spawn_egg_trail_slot11(&mut self, position: &Vec3, scale: f32) -> EmitterId {
+            not_ported!("_fxegg_entrypoint_2", "content_actors_bosses")
+        }
+        fn spawn_fire_egg_flame(&mut self, position: &Vec3, scale: f32) -> EmitterId {
+            not_ported!("_fxegg_entrypoint_3", "content_actors_bosses")
+        }
+        fn spawn_egg_smoke(
+            &mut self,
+            position: &Vec3,
+            velocity: Option<&Vec3>,
+            scale: f32,
+        ) -> EmitterId {
+            not_ported!("_fxegg_entrypoint_5", "content_actors_bosses")
+        }
+        fn spawn_golden_egg_trail(
+            &mut self,
+            position: &Vec3,
+            scale: f32,
+            velocity: &Vec3,
+        ) -> EmitterId {
+            not_ported!("_fxegg_entrypoint_6", "content_actors_bosses")
+        }
+        fn play_in_channel(
+            &mut self,
+            category: usize,
+            pan_mode: i32,
+            position: &Vec3,
+            script: SoundDesc,
+        ) {
+            not_ported!("func 8010D930", "content_actors_bosses")
+        }
+        fn explode(
+            &mut self,
+            source: ActorIndex,
+            position: Option<&Vec3>,
+            options: ExploderOptions,
+        ) {
+            not_ported!("_chexploder_entrypoint_3", "content_actors_bosses")
+        }
+        fn set_exploder_section(&mut self, exploder: ActorIndex, index: i32, shown: i32) {
+            not_ported!("_chexploder_entrypoint_9", "content_actors_bosses")
+        }
+        fn set_exploder_impact_sound(&mut self, exploder: ActorIndex, sound: i32) {
+            not_ported!("_chexploder_entrypoint_13", "content_actors_bosses")
+        }
+        fn set_exploder_dust(&mut self, exploder: ActorIndex, kind: DustKind, scale: f32) {
+            not_ported!("_chexploder_entrypoint_15", "content_actors_bosses")
+        }
+    }
+}
+
 mod shell_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;

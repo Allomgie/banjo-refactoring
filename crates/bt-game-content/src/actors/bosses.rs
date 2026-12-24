@@ -9,7 +9,8 @@ use crate::actor_ids::{
 };
 use crate::kind::KindEntry;
 use bt_game_core::actors::framework::kind::ActorId;
-use dragon_brothers::{DragonBrothersServices, dragon_kinds};
+use dragon_brothers::dragon_kinds;
+use dragon_brothers::shared::{DragonPartsServices, part_kinds};
 use hag1::shell::{ShellWorld, shell_kinds};
 use klungo::doors::KlungoDoorsServices;
 use klungo::shared::KlungoPartsWorld;
@@ -26,7 +27,7 @@ pub mod terry;
 
 /// The bundle of the family's kinds, with a blanket impl.
 pub trait BossesWorld:
-    DragonBrothersServices
+    DragonPartsServices
     + KlungoDoorsServices
     + KlungoPartsWorld
     + MingyPartsWorld
@@ -36,7 +37,7 @@ pub trait BossesWorld:
 }
 
 impl<W> BossesWorld for W where
-    W: DragonBrothersServices
+    W: DragonPartsServices
         + KlungoDoorsServices
         + KlungoPartsWorld
         + MingyPartsWorld
@@ -49,6 +50,7 @@ impl<W> BossesWorld for W where
 /// original's table of getters, `ge/markersDll.c`).
 pub fn boss_kinds<W: BossesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     let mut kinds = dragon_kinds::<W>();
+    kinds.extend(part_kinds::<W>());
     kinds.extend(terry_kinds::<W>());
     kinds.extend(shell_kinds::<W>());
     kinds.extend([
