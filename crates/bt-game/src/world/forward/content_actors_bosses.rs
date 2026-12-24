@@ -473,6 +473,95 @@ mod dragon_parts_services {
     }
 }
 
+mod ground_minion_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::actors::bosses::hag1::minions::ground::*;
+    use bt_game_content::actors::enemies::ai::walker::common::GroundRingServices;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    impl bt_game_content::actors::bosses::hag1::minions::ground::GroundMinionServices
+        for crate::world::World
+    {
+        fn assign_territory_here(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("_subaddieDll_entrypoint_1", "content_actors_bosses")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_actors_bosses")
+        }
+    }
+}
+
+mod minion_spawner_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::actors::bosses::hag1::minions::spawner::*;
+    use bt_game_content::state::ContentWorld;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::audio::SoundDesc;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::subsystems::effects::DebrisBurst;
+    use bt_game_core::world::spatial::SurfaceFlags;
+    use bt_game_core::world::spatial::TriangleHit;
+    impl bt_game_content::actors::bosses::hag1::minions::spawner::MinionSpawnerServices
+        for crate::world::World
+    {
+        fn next_unit(&mut self) -> f32 {
+            not_ported!("func 800DC0C0", "content_actors_bosses")
+        }
+        fn next_float_in(&mut self, low: f32, high: f32) -> f32 {
+            not_ported!("func 800DC178", "content_actors_bosses")
+        }
+        fn step_timer(&mut self, timer: &mut f32) -> bool {
+            not_ported!("func 800D9078", "content_actors_bosses")
+        }
+        fn territory_volume_at(&mut self, position: &Vec3, group: i32, first_try: i32) -> i32 {
+            not_ported!("func 800CC338", "content_actors_bosses")
+        }
+        fn map_segment_hit(
+            &mut self,
+            from: &Vec3,
+            to: &mut Vec3,
+            normal: &mut Vec3,
+            skip: SurfaceFlags,
+        ) -> Option<TriangleHit> {
+            not_ported!("func 800BEF00", "content_actors_bosses")
+        }
+        fn defer_message(&mut self, actor: ActorIndex, argument: u32) {
+            not_ported!("func 80108B04", "content_actors_bosses")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_actors_bosses")
+        }
+        fn play_one_shot(&mut self, actor: ActorIndex, position: &Vec3, sound: SoundDesc) {
+            not_ported!("_subaddieaudioquick_entrypoint_2", "content_actors_bosses")
+        }
+        fn main_player_push_out_of_cylinder(
+            &mut self,
+            centre: &Vec3,
+            top: f32,
+            bottom: f32,
+            radius: f32,
+        ) -> bool {
+            not_ported!("func 8008FB10", "content_actors_bosses")
+        }
+        fn spawn_debris(&mut self, burst: DebrisBurst<'_>) {
+            not_ported!("func 800B4470", "content_actors_bosses")
+        }
+        fn play_positional_sound_muffled_underwater(
+            &mut self,
+            sound: i32,
+            pitch: f32,
+            volume: i32,
+            position: &Vec3,
+            near: f32,
+            far: f32,
+        ) {
+            not_ported!("func 800C4104", "content_actors_bosses")
+        }
+    }
+}
+
 mod shell_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;

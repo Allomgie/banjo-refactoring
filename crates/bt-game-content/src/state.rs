@@ -232,6 +232,8 @@ pub struct Enemies {
     pub crystal_baddie: crate::actors::enemies::crystal_baddie::CrystalBaddieData,
     /// The fairground workers' ROM content.
     pub fairground_worker: crate::actors::enemies::fairground_worker::FairgroundWorkerData,
+    /// The fire imp's ROM content.
+    pub fire_imp: crate::actors::enemies::fire_imp::FireImpData,
     /// The gargoyle's and its fireball's ROM content.
     pub gargoyle: crate::actors::enemies::gargoyle::GargoyleData,
     /// The goblin's ROM content.
@@ -258,6 +260,8 @@ pub struct Enemies {
     pub walker_hit: crate::actors::enemies::ai::walker::hit::WalkerHitData,
     /// The wall snake's ROM content.
     pub wall_snake: crate::actors::enemies::wall_snake::WallSnakeData,
+    /// The Zubba's ROM content.
+    pub zubba: crate::actors::enemies::zubba::ZubbaData,
 }
 
 /// The state of `actors::bosses`.
@@ -268,6 +272,8 @@ pub struct Bosses {
     pub dragon_brothers: DragonBrothersContent,
     /// The ROM content of Hag 1's mortar shell and its bomblets.
     pub hag1_shell: crate::actors::bosses::hag1::shell::ShellData,
+    /// The ROM content of the minions of Hag 1's arena.
+    pub hag1_minions: crate::actors::bosses::hag1::minions::MinionsData,
     /// The ROM content of Klungo's doors, forcefield, leaving and phial.
     pub klungo_parts: crate::actors::bosses::klungo::KlungoPartsData,
     /// Mingy Jongo's ROM content.

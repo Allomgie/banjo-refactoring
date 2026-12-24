@@ -59,6 +59,8 @@ pub fn bundles_hold() {
     }
     holds!(
         ::bt_game_content::actors::bosses::BossesWorld,
+        ::bt_game_content::actors::bosses::hag1::minions::ground::GroundMinionWorld,
+        ::bt_game_content::actors::bosses::hag1::minions::spawner::MinionSpawnerWorld,
         ::bt_game_content::actors::bosses::hag1::shell::ShellWorld,
         ::bt_game_content::actors::bosses::klungo::shared::KlungoPartsWorld,
         ::bt_game_content::actors::bosses::mingy_jongo::MingyWorld,
@@ -69,6 +71,7 @@ pub fn bundles_hold() {
         ::bt_game_content::actors::enemies::boxing_glove::BoxingGloveWorld,
         ::bt_game_content::actors::enemies::crystal_baddie::CrystalBaddieWorld,
         ::bt_game_content::actors::enemies::fairground_worker::FairgroundWorkerWorld,
+        ::bt_game_content::actors::enemies::fire_imp::FireImpWorld,
         ::bt_game_content::actors::enemies::gargoyle::GargoyleWorld,
         ::bt_game_content::actors::enemies::goblin::GoblinWorld,
         ::bt_game_content::actors::enemies::lava_hand::LavaHandWorld,
@@ -79,6 +82,7 @@ pub fn bundles_hold() {
         ::bt_game_content::actors::enemies::tdl_dinosaur::DinosaurWorld,
         ::bt_game_content::actors::enemies::tnt_box::TntBoxWorld,
         ::bt_game_content::actors::enemies::wall_snake::WallSnakeWorld,
+        ::bt_game_content::actors::enemies::zubba::ZubbaWorld,
         ::bt_game_content::collectibles::CollectiblesKindsWorld,
         ::bt_game_content::collectibles::empty_honeycomb::EmptyHoneycombServices,
         ::bt_game_content::interactables::InteractablesWorld,

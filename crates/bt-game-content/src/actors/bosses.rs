@@ -7,10 +7,14 @@ use crate::actor_ids::{
     KLUNGO_DOOR_LEFT, KLUNGO_DOOR_RIGHT, KLUNGO_FORCEFIELD, KLUNGO_LEAVE, KLUNGO_PHIAL,
     KLUNGO_PHIAL_TRAIL, MINGY_JONGO, MINGY_JONGO_ARENA_PROP, MINGY_JONGO_FLASH, MINGY_JONGO_SPELL,
 };
+use crate::actors::enemies::ai::flyer::FlyerWorld;
 use crate::kind::KindEntry;
 use bt_game_core::actors::framework::kind::ActorId;
 use dragon_brothers::dragon_kinds;
 use dragon_brothers::shared::{DragonPartsServices, part_kinds};
+use hag1::minions::fly::fly_minion_kinds;
+use hag1::minions::ground::{GroundMinionWorld, ground_minion_kinds};
+use hag1::minions::spawner::{MinionSpawnerWorld, minion_spawner_kinds};
 use hag1::shell::{ShellWorld, shell_kinds};
 use klungo::doors::KlungoDoorsServices;
 use klungo::shared::KlungoPartsWorld;
@@ -28,9 +32,12 @@ pub mod terry;
 /// The bundle of the family's kinds, with a blanket impl.
 pub trait BossesWorld:
     DragonPartsServices
+    + FlyerWorld
+    + GroundMinionWorld
     + KlungoDoorsServices
     + KlungoPartsWorld
     + MingyPartsWorld
+    + MinionSpawnerWorld
     + ShellWorld
     + TerryServices
 {
@@ -43,6 +50,9 @@ impl<W> BossesWorld for W where
         + MingyPartsWorld
         + ShellWorld
         + TerryServices
+        + FlyerWorld
+        + GroundMinionWorld
+        + MinionSpawnerWorld
 {
 }
 
@@ -67,5 +77,8 @@ pub fn boss_kinds<W: BossesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
         (KLUNGO_PHIAL, phial::phial_entry::<W>()),
         (KLUNGO_PHIAL_TRAIL, phial::trail_entry::<W>()),
     ]);
+    kinds.extend(fly_minion_kinds::<W>());
+    kinds.extend(ground_minion_kinds::<W>());
+    kinds.extend(minion_spawner_kinds::<W>());
     kinds
 }

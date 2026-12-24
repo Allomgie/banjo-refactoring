@@ -24,12 +24,12 @@ use bt_game_core::actors::framework::animation::playback::AnimationIndex;
 use bt_game_core::actors::framework::array::ActorIndex;
 use bt_game_core::actors::framework::floor::floor_height;
 use bt_game_core::actors::framework::handlers::{HitMatch, MarkerHandlers};
-use bt_game_core::actors::framework::kind::ActorId;
+use bt_game_core::actors::framework::kind::{ActorId, ActorInfo};
 use bt_game_core::actors::framework::kit::joy::StickYawOptions;
 use bt_game_core::actors::framework::kit::route::{
     Headings, SteerBlock, SteerOptions, SteerResult,
 };
-use bt_game_core::actors::framework::markers::{MarkerId, set_collidable};
+use bt_game_core::actors::framework::markers::{HandlersRef, MarkerId, set_collidable};
 use bt_game_core::actors::framework::messages::{Message, ReplyRef};
 use bt_game_core::actors::framework::player_sense::yaw_to_player;
 use bt_game_core::actors::framework::respawn::RespawnState;
@@ -46,9 +46,9 @@ use bt_render::animation::controller::PlaybackType;
 
 use self::params::{FlyerCue, FlyerKind, FlyerKindRow};
 use super::walker::common::{
-    AI_DRIVEN, AiServices, EXPRESSION_SLOT, acquire_expression_with, actor_of, answer_look_angles,
-    drop_reward, hit_counts, hold_gaze, lower_health, marker_of, play_hit_sound,
-    release_expression, settle_counters, show_hit,
+    self, AI_DRIVEN, AiServices, EXPRESSION_SLOT, acquire_expression_with, actor_of,
+    answer_look_angles, drop_reward, hit_counts, hold_gaze, lower_health, marker_of,
+    play_hit_sound, release_expression, settle_counters, show_hit,
 };
 use super::walker::{motion_mut, motion_of, set_alert, state_of, suspended};
 
@@ -493,6 +493,21 @@ pub fn hit_handlers<W: FlyerWorld, S: FlyerHost>() -> MarkerHandlers<W> {
         contact: [None, Some(on_struck::<W, S>), Some(on_shot::<W, S>)],
         hit: Some(on_hit::<W, S>),
         accepts_hit: None,
+    }
+}
+
+/// The hooks the members' descriptors have in common: the flyer's update, draw, remove and message
+/// hooks, and the place of its table of contact handlers over the member's block. A member puts its
+/// own hooks over them. The descriptors' standard slots (the path follower, the spawn) are not
+/// named here.
+pub fn member_info<W: FlyerWorld, S: FlyerHost>(handlers: HandlersRef) -> ActorInfo<W> {
+    ActorInfo {
+        update: Some(update::<W, S>),
+        draw: Some(common::draw::<W>),
+        on_remove: Some(common::on_remove::<W>),
+        handlers: Some(handlers),
+        on_message: Some(on_message::<W, S>),
+        ..ActorInfo::default()
     }
 }
 

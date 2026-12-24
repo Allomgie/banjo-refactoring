@@ -39710,3 +39710,75 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The Terrydactyland dinosaur's ROM content: the pieces of ice D_80800468, the approach dialog D_80800528 and the framing of the dialog's camera D_80800544_chdinocoaster."
+
+# 5b-1 flyers_minions (bt_game_content::actors::{enemies::{zubba, fire_imp}, bosses::hag1::minions})
+
+[[type]]
+name = "ZubbaData"
+module = "bt_game::actors::enemies::zubba"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The Zubba's ROM content: the buzz D_808001C0_chzubba."
+
+[[type]]
+name = "FireImp"
+module = "bt_game::actors::enemies::fire_imp"
+kind = "struct"
+size = "0x20"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Data block 0 of the fire imp: the flyer's part and the seconds until the next chatter (+0x1C)."
+
+[[type]]
+name = "FireImpData"
+module = "bt_game::actors::enemies::fire_imp"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The fire imp's ROM content: the chatter D_80800240_chfireimp."
+
+[[type]]
+name = "MinionsData"
+module = "bt_game::actors::bosses::hag1::minions"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the minions of Hag 1's arena: the ground minion's and the spawner's."
+
+[[type]]
+name = "GroundMinionData"
+module = "bt_game::actors::bosses::hag1::minions::ground"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ground minion's ROM content: the particle script D_80800450_chdiggerground."
+
+[[type]]
+name = "MinionSpawner"
+module = "bt_game::actors::bosses::hag1::minions::spawner"
+kind = "struct"
+size = "0x14"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Data block 0 of the minions' spawner: the minion it threw last (+0x00) and where that one lands (+0x08)."
+
+[[type]]
+name = "MinionSpawnerData"
+module = "bt_game::actors::bosses::hag1::minions::spawner"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The spawner's ROM content: the throw's sound D_80800548 and the colour of the landing's dust D_80800554_chdiggergroundgen."

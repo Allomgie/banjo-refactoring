@@ -51,6 +51,9 @@ pub const KLUNGO_PHIAL: ActorId = ActorId(0x422);
 /// The actor that keeps the sprites of the phials (`ch/klungo/phial.c`; the phial looks for it).
 pub const KLUNGO_PHIAL_TRAIL: ActorId = ActorId(0x423);
 
+/// The walking minion of Hag 1's arena (`ch/digger/ground.c`; the minions' spawner throws it).
+pub const GROUND_MINION: ActorId = ActorId(0x131);
+
 /// The shell of Hag 1's mortars (`ch/digger/bossshell.c`; Gruntilda fires it from the machine).
 pub const HAG1_SHELL: ActorId = ActorId(0x4F3);
 

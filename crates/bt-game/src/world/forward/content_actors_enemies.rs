@@ -775,6 +775,17 @@ mod fairground_worker_services {
     }
 }
 
+mod fire_imp_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::actors::enemies::ai::flyer::FlyerServices;
+    use bt_game_content::actors::enemies::fire_imp::*;
+    impl bt_game_content::actors::enemies::fire_imp::FireImpServices for crate::world::World {
+        fn step_timer_or_expire(&mut self, timer: &mut f32) -> bool {
+            not_ported!("func 800D90A4", "content_actors_enemies")
+        }
+    }
+}
+
 mod gargoyle_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
@@ -1996,6 +2007,27 @@ mod wall_snake_services {
         }
         fn spawn_particles(&mut self, emitter: EmitterId, count: i32) {
             not_ported!("func 800BA22C", "content_actors_enemies")
+        }
+    }
+}
+
+mod zubba_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::actors::enemies::ai::flyer::FlyerServices;
+    use bt_game_content::actors::enemies::zubba::*;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::audio::SoundDesc;
+    impl bt_game_content::actors::enemies::zubba::ZubbaServices for crate::world::World {
+        fn update_loop_sound_in_range(
+            &mut self,
+            actor: ActorIndex,
+            position: &Vec3,
+            enable: bool,
+            range: Option<i32>,
+            sound: SoundDesc,
+        ) {
+            not_ported!("_subaddieaudioloop_entrypoint_5", "content_actors_enemies")
         }
     }
 }

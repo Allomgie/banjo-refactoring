@@ -721,7 +721,11 @@ pub(crate) fn set_alert<W: ActorWorld>(world: &mut W, actor: ActorIndex, on: boo
 }
 
 /// Sets the frames until the walker may notice the target again (nine bits: wrap).
-fn set_notice_delay<W: ActorWorld>(world: &mut W, actor: ActorIndex, frames: i32) {
+pub(in crate::actors) fn set_notice_delay<W: ActorWorld>(
+    world: &mut W,
+    actor: ActorIndex,
+    frames: i32,
+) {
     world
         .actors_mut()
         .get_mut(actor)

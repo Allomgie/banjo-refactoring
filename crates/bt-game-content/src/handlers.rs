@@ -21,10 +21,14 @@ pub const SWITCH_POUND: HandlersRef = HandlersRef(7);
 pub const SWITCH_PRESS: HandlersRef = HandlersRef(8);
 
 /// The walker library's hit table (`sucoasterhit_entrypoint_0`, `D_80800CB0_sucoasterhit`): a
-/// touch, an attack and a shot go to the walker's reactions, a hit is the walker's own. Places 10,
-/// 11 and 13 are for other enemies (5b).
+/// touch, an attack and a shot go to the walker's reactions, a hit is the walker's own. Places 10
+/// and 11 are for other enemies (5b).
 pub const WALKER_HIT: HandlersRef = HandlersRef(9);
 
 /// The flyer library's hit table (`sucoasterfly_entrypoint_0`, `D_80802280_sucoasterfly`): an
 /// attack and a shot go to the flyer's reactions, a hit is the flyer's own.
 pub const FLYER_HIT: HandlersRef = HandlersRef(12);
+
+/// The same table over the fire imp's own block (`sucoasterfly_entrypoint_0` in the fire imp's
+/// descriptor, `D_808001F8_chfireimp`).
+pub const FIRE_IMP_HIT: HandlersRef = HandlersRef(13);

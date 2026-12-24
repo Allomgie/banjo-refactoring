@@ -9,9 +9,11 @@ pub mod bigfoot;
 pub mod boxing_glove;
 pub mod crystal_baddie;
 pub mod fairground_worker;
+pub mod fire_imp;
 pub mod gargoyle;
 pub mod goblin;
 pub mod lava_hand;
+pub mod lil_terry;
 pub mod minjo;
 pub mod piranha;
 pub mod pirate;
@@ -21,15 +23,18 @@ pub mod tdl_dinosaur;
 pub mod tnt_box;
 pub mod wall_snake;
 pub mod warrior;
+pub mod zubba;
 
 use bigfoot::bigfoot_kinds;
 use boxing_glove::{BoxingGloveWorld, boxing_glove_kinds};
 use bt_game_core::actors::framework::{KindEntry, kind::ActorId};
 use crystal_baddie::{CrystalBaddieWorld, crystal_baddie_kinds};
 use fairground_worker::{FairgroundWorkerWorld, fairground_worker_kinds};
+use fire_imp::{FireImpWorld, fire_imp_kinds};
 use gargoyle::{GargoyleWorld, gargoyle_kinds};
 use goblin::{GoblinWorld, goblin_kinds};
 use lava_hand::{LavaHandWorld, lava_hand_kinds};
+use lil_terry::lil_terry_kinds;
 use minjo::{MinjoWorld, minjo_kinds};
 use piranha::{PiranhaWorld, piranha_kinds};
 use pirate::pirate_kinds;
@@ -39,11 +44,13 @@ use tdl_dinosaur::{DinosaurWorld, tdl_dinosaur_kinds};
 use tnt_box::{TntBoxWorld, tnt_box_kinds};
 use wall_snake::{WallSnakeWorld, wall_snake_kinds};
 use warrior::warrior_kinds;
+use zubba::{ZubbaWorld, zubba_kinds};
 
 /// What the kinds of the family need of the world.
 pub trait EnemiesWorld:
     BoxingGloveWorld
     + CrystalBaddieWorld
+    + FireImpWorld
     + GargoyleWorld
     + LavaHandWorld
     + MinjoWorld
@@ -55,12 +62,14 @@ pub trait EnemiesWorld:
     + GoblinWorld
     + DinosaurWorld
     + WallSnakeWorld
+    + ZubbaWorld
 {
 }
 
 impl<W> EnemiesWorld for W where
     W: BoxingGloveWorld
         + CrystalBaddieWorld
+        + FireImpWorld
         + GargoyleWorld
         + LavaHandWorld
         + MinjoWorld
@@ -72,6 +81,7 @@ impl<W> EnemiesWorld for W where
         + GoblinWorld
         + DinosaurWorld
         + WallSnakeWorld
+        + ZubbaWorld
 {
 }
 
@@ -94,5 +104,8 @@ pub fn enemy_kinds<W: EnemiesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     kinds.extend(pirate_kinds::<W>());
     kinds.extend(tdl_dinosaur_kinds::<W>());
     kinds.extend(warrior_kinds::<W>());
+    kinds.extend(lil_terry_kinds::<W>());
+    kinds.extend(zubba_kinds::<W>());
+    kinds.extend(fire_imp_kinds::<W>());
     kinds
 }
