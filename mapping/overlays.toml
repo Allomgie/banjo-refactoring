@@ -5113,16 +5113,14 @@ lines = 191
 functions = 9
 name = "terry_nest_bits"
 world = "terrydactyland"
-summary = "Pieces of Terry's nest arena in Terrydactyland (three ActorInfo kinds): two door/blocker kinds built with ch/doormake that open depending on the Terry boss state and cutscenes, and a breakable piece that explodes when hit by an egg or Bill Drill (sets flag 0x173)."
+summary = "The surroundings of Terry's nest in Terrydactyland (three ActorInfo kinds): the entry door and the exit door, members of the door library (ch/doormake), which depend on the state of the fight, on the replay and on the ending cutscene, and a breakable piece that shakes while the player drills it, breaks when the drill ends or when it is shot, and stays away afterwards (flag 0x173)."
 confidence = "medium"
 evidence = "Flags FLAG_172_RETRY_BOSS_TERRY, 0x173 (set when the breakable piece explodes), 0xE5; func_800D395C (game mode 2 = replay); _glcutDll_entrypoint_20 (cutscene); _chdoormake_entrypoint_3/5/6/8; _chexploder_entrypoint_3 with 0xC; hit messages 0x3F/0x40 via _subaddieDll_entrypoint_5/6. ch/dino/boss.c (the Terry boss) also uses flags 0x172/0x173."
 merge_with = ["overlays/ch/dino/boss.c"]
-rust_notes = "Three small actor kinds; one module with an enum or three tiny types. Door logic reuses the generic door from ch/doormake."
+rust_notes = "Complete, 9 of 9 functions: `bt_game_content::actors::bosses::terry::arena_bits`. The doors share their descriptor's hooks (the library's) and the building of the sliding door; the piece asks the kit's drill helpers as services."
 asm_only = []
-open_questions = "Which ActorInfo uses which of the init/update functions is inferred from their order and callbacks (entrypoint_0: func_80800024/func_80800130, entrypoint_1: func_80800160/func_808001A8/func_8080022C, entrypoint_2: func_8080029C)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::bosses::terry::arena_bits"
@@ -6850,12 +6848,11 @@ summary = "Terry the Terrydactyl, the Terrydactyland boss, in Terry's Nest. Phas
 confidence = "high"
 evidence = "FLAG_0E5_PROGRESS_TDL_TERRY_DEFEATED checked and set (func_800DA544(0xE5) after dialog 0x17B5); dialog ids 0x17B3-0x17B7, 0x17DF, 0x17FB-0x1802 via _subaddiedialog_entrypoint_11; func_800D1000(0x2C / 0x2F, …) spawns collectibles (core2/1EA9160); func_80108528(0x398, …) projectile with velocity 3500 from skeleton bone 5; func_800D2498(0xC8, actor+0x5E) HUD; func_80800E88 counts hits to 3; func_800D395C (game mode 2) + _gcfrontend_entrypoint_10/11 on text 0xCEB = replay exit; second actor: map MAP_112_TDL_TERRYDACTYLAND / MAP_115_TDL_OOGLE_BOOGLE_CAVE, _glcutDll_entrypoint_19/24(0x115, 0x113, 0x33), func_80108528(0x234) + _chappearfx_entrypoint_1; camera via core2/1EE92B0 and _capod_entrypoint_13/14."
 merge_with = []
-rust_notes = "Ported (wave 5, 5b-6): Terry herself, 34 of 39 functions (`bt_game_content::actors::bosses::terry`); the overlay's second kind, the scene after the fight (5 functions), is the unit of the aftermath. The states are named animation indices; the update is cut into the entrance, the volleys, the flight and the defeat. Her way is an `Orbit` (pitch, yaw, distance) around the nest's middle, the camera of the fight a struct of its own. Replay mode goes through the session's services."
+rust_notes = "Complete, 39 of 39 functions. Terry herself is `bt_game_content::actors::bosses::terry` (34): the states are named animation indices; the update is cut into the entrance, the volleys, the flight and the defeat; her way is an `Orbit` (pitch, yaw, distance) around the nest's middle, the camera of the fight a struct of its own; replay mode goes through the session's services. The overlay's second kind, the scene after the fight, is `terry::aftermath` (5): it runs the shots of cutscene 0x33 in the nest and in the cutscene's second map, and leaves the flight pad in the nest of a beaten Terry."
 asm_only = []
 open_questions = "Block +0x168 (cleared with the fixed view) and the health of the round (+0x11C) are written and never read in the TU. Flag 0x6AD, which keeps the risen Terry from starting the fight, is set elsewhere."
-status = "in_progress"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::bosses::terry"
@@ -13538,16 +13535,14 @@ lines = 429
 functions = 16
 name = "terry_phlegm"
 world = "terrydactyland"
-summary = "Terry's phlegm attack in Terrydactyland: a controller actor warns the player (dialogs 0x1800 within 1000 units, 0x17FF when the player enters a flagged state) and then drops a phlegm ball from 2500 units above the player every 3-4 s. The ball (actor 0x398) spins, splats with goo particles on contact and spawns a goo blob (actor 0x399); up to 4 blobs crawl after the player, sliding along the ground, and burst (with a baddie drop) when hit."
+summary = "The goo that Terry spits, in Terrydactyland. The ball (actor 0x398) spins and splats where it lands; a ball of the volley over the nest leaves a goo blob (actor 0x399) there. A blob lies in wait until Terry has flown off, then crawls after the player (or where the player who drives it steers), at most four at once unless it is the nearest; shot, it bursts, and the last one leaves a drop. The third kind (actor 0x3A0) is Terry unseen on the way up to her nest: she hails the player (dialog 0x1800), warns the player on marked ground (dialog 0x17FF) and then drops a ball from above the player every few seconds."
 confidence = "medium"
 evidence = "Dialogs 0x17FF/0x1800 with speaker 0x57 lie between Terry's boss lines in ch/dino/boss.c (0x17FB/0x17FC/0x1801/0x1802, same speaker 0x57). func_80800A58 spawns actor 0x398 2500 units above func_8008FE68 (player position, core2/1E691A0) and aims it with func_800EFB24/func_800EF368. func_8080026C spawns 0x399 on message 0x3D; func_808003B4 counts 0x399 actors with _subaddiefind_entrypoint_4 and stops at 4. Flags 0x1A6/0x170 (unnamed) gate the two warnings. Particles 0x95C/0x95D via func_800BA3FC/func_800BABB8 (core2/1E93440). Death of the blob uses _chexploder_entrypoint_9/10 and _chbaddiesetup_entrypoint_5 (drop type 3)."
 merge_with = ["overlays/ch/dino/boss.c"]
-rust_notes = "Three actor kinds -> three impls; the ball and the blob share particle helpers. The 'max 4 blobs' rule is a query over actors of one kind - in Rust a counter held by the spitter would be cheaper and clearer. Collision masks (0x404007, 0x28) become named bitflags."
+rust_notes = "Complete, 16 of 16 functions: `bt_game_content::actors::bosses::terry::phlegm` (ball and blob, 11) and `terry::phlegm_spitter` (5), with one services trait for both. The lifecycle's kind latches are the ball's: the first (bit 20) means that it hatches, the second (bit 19) that it falls out of the sky and is never lost."
 asm_only = []
-open_questions = "Whether this is the pre-fight nest guard or part of the boss fight: the spitter is a separate actor with its own warning flags, which suggests the area around Terry's nest before the fight. The player condition (bit 27 of func_800F55FC plus func_80090150) is not decoded; flag 0 tested in func_808003B4 looks odd."
-status = "planned"
+status = "ported"
 verification = "snapshot"
-verification_source = "auto"
 
 [[tu.target]]
 module = "bt_game::actors::bosses::terry::phlegm"

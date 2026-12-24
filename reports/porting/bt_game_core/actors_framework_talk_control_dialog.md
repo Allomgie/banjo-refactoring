@@ -33,7 +33,7 @@ All entries: 3000 cases, **0 mismatches** (gate_runner log; 78,000 cases in all)
 | `_10` | `DialogRole::is_for_own_form` | 0 | 0, 1, 2, 3, 4, -1, 0x300 and random |
 | `func_808010C8` | `resolve_dialog` | 0 | dialogs 0, 1, 0x1234, -1, -0x1234, -0x8000, 0x7FFFFFFF, i32::MIN and random; roles 0 to 4 and 255; the real message send (`func_8010108C`) to the kind's hook, with the actor's message flag set and clear |
 | `func_80801394`, `func_808013E4` | `first_dialog_pending`, `mark_first_dialog_held` | 0, 0 | options with and without 0x40 (the actor's latch); flags 0, 1, 0x1234, 0xFFFF |
-| `_11` | `start_dialog` | 0 | the stub `func_800C0534` with its eight arguments (no hooks), the camera target's address and values, the owner's reference; the answer as it is |
+| `_11` | `start_dialog` | 0 | the stub `func_800C0534` with its eight arguments (no hooks), the camera target's address and values (NULL in a quarter of the cases, since unit 5b-6), the owner's reference; the answer as it is |
 | `_12`, `_13`, `_14`, `_15` | `send_dialog_message` | 0 each | four entries, each with its message; the halves' values 0, 1, -1, 0x7FFF, 0x8000, 0xFFFF, 0x10000, -0x8000, -0x8001; the reply is compared |
 
 Unit tests (`kit::talk::tests`, 9): the option bits, the sphere bit added to the range classes, the plain

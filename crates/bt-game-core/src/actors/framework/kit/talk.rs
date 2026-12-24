@@ -630,7 +630,8 @@ fn start_actor_dialog<W: ApproachWorld>(
     options: u32,
 ) -> bool {
     let owner = world.actors().get(actor).marker;
-    start_dialog(world, owner, dialog, options, point, rules.dialog_argument) != 0
+    let argument = rules.dialog_argument;
+    start_dialog(world, owner, dialog, options, Some(point), argument) != 0
 }
 
 /// The data-driven approach dialog: tries up to three cases in a fixed order
@@ -1073,21 +1074,22 @@ pub fn mark_first_dialog_held<W: ActorWorld + ProgressWorld>(
 
 // ---- starting and answering ----
 
-/// Starts a dialog with the camera looking at `camera_target`; the dialog
-/// system's answer as it is (0: refused). The dialog gets no hooks.
+/// Starts a dialog with the camera looking at `camera_target`, or where it
+/// looks without one; the dialog system's answer as it is (0: refused). The
+/// dialog gets no hooks.
 #[doc(alias = "subaddiedialog_entrypoint_11")]
 pub fn start_dialog<W: DialogWorld>(
     world: &mut W,
     owner: Option<MarkerId>,
     dialog: u32,
     options: u32,
-    camera_target: &Vec3,
+    camera_target: Option<&Vec3>,
     argument: i16,
 ) -> u32 {
     world.start_dialog(
         DialogId(dialog),
         options,
-        Some(camera_target),
+        camera_target,
         owner,
         DialogHooks::default(),
         argument,

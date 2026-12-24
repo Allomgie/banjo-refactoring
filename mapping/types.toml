@@ -39844,3 +39844,65 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "Whether a boss holds a camera shot: a byte of the boss' data block 0 (Mr. Patch's +0x49D)."
+
+# 5b-6 terry_parts and phlegm (bt_game_content::actors::bosses::terry::{aftermath, arena_bits, phlegm, phlegm_spitter})
+
+[[type]]
+name = "AftermathData"
+module = "bt_game::actors::bosses::terry::aftermath"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the scene after the fight with Terry: where the flight pad appears (D_80802CA8_chdinoboss)."
+
+[[type]]
+name = "AftermathLocal"
+module = "bt_game::actors::bosses::terry::aftermath"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The scene's typed local state: the camera shot that runs, +0x28 (-1 for none)."
+
+[[type]]
+name = "ArenaBitsData"
+module = "bt_game::actors::bosses::terry::arena_bits"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the nest's surroundings: the sound of the breakable piece (D_80800458_chbigterrysbits)."
+
+[[type]]
+name = "PhlegmData"
+module = "bt_game::actors::bosses::terry::phlegm"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the goo ball and the goo blob: the blob's speed over its animation (D_80800C30_chphlegm), the bones whose pieces fly (D_80800C50), the drops and the sound of a splat (D_80800C5C, D_80800C88) and the ball's trail (D_80800C98)."
+
+[[type]]
+name = "SpitterData"
+module = "bt_game::actors::bosses::terry::phlegm_spitter"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the spitter: the sound of her spitting (D_80800CC4_chphlegm) and the place it comes from (D_80800CD8_chphlegm)."
+
+[[type]]
+name = "SpitterLocal"
+module = "bt_game::actors::bosses::terry::phlegm_spitter"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The spitter's typed local state: where the player is, +0x18 (kept anew in each frame)."

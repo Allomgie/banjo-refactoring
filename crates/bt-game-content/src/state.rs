@@ -282,7 +282,8 @@ pub struct Bosses {
     /// `D_80803008_chinflatableboss`) and the points he offers as targets.
     pub mr_patch: crate::actors::bosses::mr_patch::MrPatchContent,
     /// The ROM content of Terry's family (`chdinoboss`: `D_80802A20_chdinoboss` to
-    /// `D_80802C98_chdinoboss`).
+    /// `D_80802CA8_chdinoboss`; `chbigterrysbits`: `D_80800458_chbigterrysbits`; `chphlegm`:
+    /// `D_80800C30_chphlegm` to `D_80800CD8_chphlegm`).
     pub terry: crate::actors::bosses::terry::TerryContent,
 }
 

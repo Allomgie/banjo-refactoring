@@ -1,0 +1,45 @@
+# Harness specification for bt_game_content::actors::bosses::terry::arena_bits (docs/VERIFICATION.md §4; wave 5, unit 5b-6, plan
+# 5b/g6/terry_parts.md): overlays/ch/bigterrysbits.c, the getters of the three descriptors. They have a file of their own since the
+# test of the other functions builds an actor for every case.
+module = "bt_game_content::actors::bosses::terry::arena_bits"
+tu = "overlays/ch/bigterrysbits.c"
+overlays = ["chbigterrysbits"]
+verification = "snapshot"
+callees = "tu"
+cases = 10
+
+[[rom]]
+name = "entry_door_id"
+global = "D_80800380_chbigterrysbits+2"
+type = "u16"
+
+[[rom]]
+name = "breakable_id"
+global = "D_808003C8_chbigterrysbits+2"
+type = "u16"
+
+[[rom]]
+name = "exit_door_id"
+global = "D_80800410_chbigterrysbits+2"
+type = "u16"
+
+[[function]]
+original = "chbigterrysbits_entrypoint_0"
+rust = "entry_door_info"
+returns = "ptr"
+inputs = []
+notes = "The descriptor and the hooks of the entry door."
+
+[[function]]
+original = "chbigterrysbits_entrypoint_1"
+rust = "breakable_info"
+returns = "ptr"
+inputs = []
+notes = "The descriptor and the hooks of the breakable piece."
+
+[[function]]
+original = "chbigterrysbits_entrypoint_2"
+rust = "exit_door_info"
+returns = "ptr"
+inputs = []
+notes = "The descriptor and the hooks of the exit door."

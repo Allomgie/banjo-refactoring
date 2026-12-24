@@ -1,0 +1,240 @@
+# Harness specification for bt_game_content::actors::bosses::terry::aftermath (docs/VERIFICATION.md §4; wave 5, unit 5b-6, plan
+# 5b/g6/terry_parts.md): the scene after
+# the fight, 5 of the TU's 39 functions; Terry is the family's other unit.
+#
+# The actors lie in the game's array (D_80136EE0), of which the test builds twelve, each with a marker and a cube prop. The functions of
+# the TU run for real, and so do the maths, the lookup of a marker's actor, the search for actors (subaddiefind), the collidable bit,
+# the deletion mark, the fade (subaddiefade), the scale, the timers over the frame's time, what the actors know of the player and the
+# reply register. Of a spawn the conversion of the point runs for real and the spawn itself (func_80108C90) is a stub that hands out an
+# actor of the array. Every other callee is a stub whose calls (callee, arguments, order) are compared. The stubs have no effect on the
+# actor: the animation's stubs do not set the state.
+#
+# Verification kind: snapshot (R-6.5); confirmed.
+module = "bt_game_content::actors::bosses::terry::aftermath"
+tu = "overlays/ch/dino/boss.c"
+overlays = ["chdinoboss", "subaddiefind", "subaddiefade"]
+verification = "snapshot"
+callees = "tu"
+cases = 3000
+
+# ---- layouts ----
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop" },
+]
+
+# A cube prop: a marker's head, its place and its bits.
+[[layout]]
+name = "CubeProp"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "u32", name = "head" },
+  { offset = 0x4, type = "i16[3]", name = "position" },
+  { offset = 0xA, type = "u16", name = "flags" },
+]
+
+[[layout]]
+name = "Cursor"
+size = 4
+fields = [
+  { offset = 0, type = "u32", name = "list" },
+]
+
+[[layout]]
+name = "Replies"
+size = 0x14
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "vector", range = [-100.0, 100.0] },
+  { offset = 0xC, type = "f32", name = "value", range = [-100.0, 100.0] },
+  { offset = 0x10, type = "ptr", name = "pointer" },
+]
+
+# The actor array's cell and its vector, which the test builds (header, twelve actors of 0x9C bytes).
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+[[layout]]
+name = "ActorVector"
+size = 0x760
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker_0" },
+  { offset = 0x4c, type = "ptr", name = "partner_0" },
+  { offset = 0x50, type = "ptr", name = "link_0" },
+  { offset = 0xac, type = "ptr", name = "marker_1" },
+  { offset = 0xe8, type = "ptr", name = "partner_1" },
+  { offset = 0xec, type = "ptr", name = "link_1" },
+  { offset = 0x148, type = "ptr", name = "marker_2" },
+  { offset = 0x184, type = "ptr", name = "partner_2" },
+  { offset = 0x188, type = "ptr", name = "link_2" },
+  { offset = 0x1e4, type = "ptr", name = "marker_3" },
+  { offset = 0x220, type = "ptr", name = "partner_3" },
+  { offset = 0x224, type = "ptr", name = "link_3" },
+  { offset = 0x280, type = "ptr", name = "marker_4" },
+  { offset = 0x2bc, type = "ptr", name = "partner_4" },
+  { offset = 0x2c0, type = "ptr", name = "link_4" },
+  { offset = 0x31c, type = "ptr", name = "marker_5" },
+  { offset = 0x358, type = "ptr", name = "partner_5" },
+  { offset = 0x35c, type = "ptr", name = "link_5" },
+  { offset = 0x3b8, type = "ptr", name = "marker_6" },
+  { offset = 0x3f4, type = "ptr", name = "partner_6" },
+  { offset = 0x3f8, type = "ptr", name = "link_6" },
+  { offset = 0x454, type = "ptr", name = "marker_7" },
+  { offset = 0x490, type = "ptr", name = "partner_7" },
+  { offset = 0x494, type = "ptr", name = "link_7" },
+  { offset = 0x4f0, type = "ptr", name = "marker_8" },
+  { offset = 0x52c, type = "ptr", name = "partner_8" },
+  { offset = 0x530, type = "ptr", name = "link_8" },
+  { offset = 0x58c, type = "ptr", name = "marker_9" },
+  { offset = 0x5c8, type = "ptr", name = "partner_9" },
+  { offset = 0x5cc, type = "ptr", name = "link_9" },
+  { offset = 0x628, type = "ptr", name = "marker_10" },
+  { offset = 0x664, type = "ptr", name = "partner_10" },
+  { offset = 0x668, type = "ptr", name = "link_10" },
+  { offset = 0x6c4, type = "ptr", name = "marker_11" },
+  { offset = 0x700, type = "ptr", name = "partner_11" },
+  { offset = 0x704, type = "ptr", name = "link_11" },
+]
+
+# D_80136F50: what the actors know of the players (func_8010C9B0 and func_8010D254 read the position and whether there is one;
+# func_8010D248 reads whether the actors may notice the player).
+[[layout]]
+name = "PlayerSense"
+size = 0x40
+fields = [
+  { offset = 0x0, type = "f32[3]", name = "position", range = [-3000.0, 3000.0] },
+  { offset = 0xC, type = "i16", name = "present", special = [0, 1] },
+  { offset = 0xE, type = "i16", name = "noticeable", special = [0, 1] },
+]
+
+# ---- state (the adapter reads the words by index) ----
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.0, 0.1]
+special = [0.0, 0.016666668, 0.033333335, 0.05]
+
+[[state]]
+name = "vi_frames"
+global = "D_8012C764"
+type = "i32"
+range = [1.0, 6.0]
+
+[[state]]
+name = "player_sense"
+global = "D_80136F50"
+layout = "PlayerSense"
+
+[[state]]
+name = "replies"
+global = "D_80135A70"
+layout = "Replies"
+
+# ---- ROM, in the order of the adapter ----
+
+[[rom]]
+name = "flight_pad_place_0"
+global = "D_80802CA8_chdinoboss+0"
+type = "f32"
+
+[[rom]]
+name = "flight_pad_place_1"
+global = "D_80802CA8_chdinoboss+4"
+type = "f32"
+
+[[rom]]
+name = "flight_pad_place_2"
+global = "D_80802CA8_chdinoboss+8"
+type = "f32"
+
+[[rom]]
+name = "aftermath_id_0"
+global = "D_80802B88_chdinoboss+2"
+type = "u16"
+
+# ---- functions ----
+
+[[function]]
+original = "chdinoboss_entrypoint_1"
+rust = "aftermath_info"
+returns = "ptr"
+notes = "The address of the descriptor: the adapter returns the address the registration names when the descriptor holds what the original's does."
+
+[[function]]
+original = "func_808025E8_chdinoboss"
+rust = "first_update"
+allow = ["func_800136D0", "func_80013788", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800EE7F8", "func_800EE904", "func_800EEF94", "func_800EEFD4", "func_800EF1B8", "func_800EF334", "func_800EF368", "func_800EFB24", "func_800EFFB4", "func_800F10B4", "func_800F1574", "func_800F1DF4", "func_800F3780", "func_800FFAB0", "func_80101080", "func_80102FDC", "func_80106790", "func_801067C4", "func_8010682C", "func_80108474", "func_801084B0", "func_80108528", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010CD28", "func_8010D248", "func_8010D254", "sqrtf", "vector_at", "vector_size", "_subaddiefade_entrypoint_3", "_subaddiefind_entrypoint_2", "_subaddiefind_entrypoint_4", "_subaddiefind_entrypoint_9", "subaddiefade:*", "subaddiefind:*"]
+stubs = [
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool", per_call = 2 },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+
+[[function]]
+original = "func_80802684_chdinoboss"
+rust = "update"
+allow = ["func_800136D0", "func_80013788", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800EE7F8", "func_800EE904", "func_800EEF94", "func_800EEFD4", "func_800EF1B8", "func_800EF334", "func_800EF368", "func_800EFB24", "func_800EFFB4", "func_800F10B4", "func_800F1574", "func_800F1DF4", "func_800F3780", "func_800FFAB0", "func_80101080", "func_80102FDC", "func_80106790", "func_801067C4", "func_8010682C", "func_80108474", "func_801084B0", "func_80108528", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010CD28", "func_8010D248", "func_8010D254", "sqrtf", "vector_at", "vector_size", "_subaddiefade_entrypoint_3", "_subaddiefind_entrypoint_2", "_subaddiefind_entrypoint_4", "_subaddiefind_entrypoint_9", "subaddiefade:*", "subaddiefind:*"]
+stubs = [
+  { callee = "func_80108B04", args = ["ptr", "i32"] },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+notes = "The original hands the countdown more arguments than it takes (O5)."
+
+[[function]]
+original = "func_808026D0_chdinoboss"
+rust = "on_message"
+returns = "i32"
+allow = ["func_800136D0", "func_80013788", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800EE7F8", "func_800EE904", "func_800EEF94", "func_800EEFD4", "func_800EF1B8", "func_800EF334", "func_800EF368", "func_800EFB24", "func_800EFFB4", "func_800F10B4", "func_800F1574", "func_800F1DF4", "func_800F3780", "func_800FFAB0", "func_80101080", "func_80102FDC", "func_80106790", "func_801067C4", "func_8010682C", "func_80108474", "func_801084B0", "func_80108528", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010CD28", "func_8010D248", "func_8010D254", "sqrtf", "vector_at", "vector_size", "_subaddiefade_entrypoint_3", "_subaddiefind_entrypoint_2", "_subaddiefind_entrypoint_4", "_subaddiefind_entrypoint_9", "subaddiefade:*", "subaddiefind:*"]
+stubs = [
+  { callee = "_capod_entrypoint_13", args = ["ptr", "i32", "i32", "i32"], returns = "i32", value = "random_bool" },
+  { callee = "_capod_entrypoint_14", args = [] },
+  { callee = "_chappearfx_entrypoint_1", args = ["ptr", "i32", "i32", "f32"] },
+  { callee = "_glcutDll_entrypoint_17", args = [] },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "_glcutDll_entrypoint_24", args = ["i32", "i32", "i32"] },
+  { callee = "_subaddiedialog_entrypoint_11", args = ["ptr", "i32", "i32", "f32[3]", "i32"], returns = "u32", value = "random" },
+  { callee = "func_800EA05C", args = [], returns = "i32", value = "random" },
+  { callee = "func_80108C90", args = ["i32", "i32[3]", "i32", "i32"], returns = "ptr" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "message", type = "i32", range = [0.0, 200.0] },
+  { name = "argument", type = "i32", range = [0.0, 200.0] },
+]
+
+[[function]]
+original = "func_80802864_chdinoboss"
+rust = "spawn_reward"
+allow = ["func_800136D0", "func_80013788", "func_800137F4", "func_80013818", "func_80013ABC", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800D90A4", "func_800EE7F8", "func_800EE904", "func_800EEF94", "func_800EEFD4", "func_800EF1B8", "func_800EF334", "func_800EF368", "func_800EFB24", "func_800EFFB4", "func_800F10B4", "func_800F1574", "func_800F1DF4", "func_800F3780", "func_800FFAB0", "func_80101080", "func_80102FDC", "func_80106790", "func_801067C4", "func_8010682C", "func_80108474", "func_801084B0", "func_80108528", "func_8010A570", "func_8010A590", "func_8010A5B0", "func_8010A610", "func_8010CD28", "func_8010D248", "func_8010D254", "sqrtf", "vector_at", "vector_size", "_subaddiefade_entrypoint_3", "_subaddiefind_entrypoint_2", "_subaddiefind_entrypoint_4", "_subaddiefind_entrypoint_9", "subaddiefade:*", "subaddiefind:*"]
+stubs = [
+  { callee = "_chappearfx_entrypoint_1", args = ["ptr", "i32", "i32", "f32"] },
+  { callee = "_glcutDll_entrypoint_19", args = ["i32"], returns = "i32", value = "random_bool" },
+  { callee = "func_80108C90", args = ["i32", "i32[3]", "i32", "i32"], returns = "ptr" },
+]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "argument", type = "i32", range = [0.0, 200.0] },
+]

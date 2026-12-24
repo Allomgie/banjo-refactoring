@@ -22,6 +22,10 @@ use klungo::{doors, forcefield, leave, phial};
 use mingy_jongo::shared::MingyPartsWorld;
 use mingy_jongo::{arena_prop, flash, spell};
 use mr_patch::{MrPatchServices, mr_patch_kinds};
+use terry::aftermath::{AftermathServices, aftermath_kinds};
+use terry::arena_bits::{ArenaBitsServices, arena_bits_kinds};
+use terry::phlegm::{PhlegmServices, phlegm_kinds};
+use terry::phlegm_spitter::spitter_kinds;
 use terry::{TerryServices, terry_kinds};
 
 pub mod dragon_brothers;
@@ -33,7 +37,9 @@ pub mod terry;
 
 /// The bundle of the family's kinds, with a blanket impl.
 pub trait BossesWorld:
-    DragonPartsServices
+    AftermathServices
+    + ArenaBitsServices
+    + DragonPartsServices
     + FlyerWorld
     + GroundMinionWorld
     + KlungoDoorsServices
@@ -41,17 +47,21 @@ pub trait BossesWorld:
     + MingyPartsWorld
     + MinionSpawnerWorld
     + MrPatchServices
+    + PhlegmServices
     + ShellWorld
     + TerryServices
 {
 }
 
 impl<W> BossesWorld for W where
-    W: DragonPartsServices
+    W: AftermathServices
+        + ArenaBitsServices
+        + DragonPartsServices
         + KlungoDoorsServices
         + KlungoPartsWorld
         + MingyPartsWorld
         + MrPatchServices
+        + PhlegmServices
         + ShellWorld
         + TerryServices
         + FlyerWorld
@@ -66,6 +76,10 @@ pub fn boss_kinds<W: BossesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     let mut kinds = dragon_kinds::<W>();
     kinds.extend(part_kinds::<W>());
     kinds.extend(terry_kinds::<W>());
+    kinds.extend(aftermath_kinds::<W>());
+    kinds.extend(arena_bits_kinds::<W>());
+    kinds.extend(phlegm_kinds::<W>());
+    kinds.extend(spitter_kinds::<W>());
     kinds.extend(mr_patch_kinds::<W>());
     kinds.extend(shell_kinds::<W>());
     kinds.extend([

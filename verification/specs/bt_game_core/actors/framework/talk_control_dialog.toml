@@ -582,7 +582,7 @@ inputs = [
 stubs = [
   { callee = "func_800C0534", args = ["u32", "u32", "f32[3]", "ptr", "ptr", "ptr", "ptr", "i16"], returns = "u32", value = "random" },
 ]
-notes = "Starts the dialog through func_800C0534 with no hooks; the answer as it is."
+notes = "Starts the dialog through func_800C0534 with no hooks; the answer as it is. The camera target is handed on untested; the test gives NULL in a quarter of the cases."
 
 [[function]]
 original = "subaddiedialog_entrypoint_12"

@@ -1,6 +1,7 @@
 //! Terry the Terrydactyl, the boss of Terrydactyland (TU `ch/dino/boss.c`, overlay `chdinoboss`, the
-//! 34 functions of Terry; the overlay's second kind, the scene after the fight, is the family's
-//! module of the aftermath).
+//! 34 functions of Terry; the overlay's second kind is the scene of the [`aftermath`]). Her family:
+//! the nest's doors and its breakable piece ([`arena_bits`]), the goo she spits ([`phlegm`]), and
+//! Terry unseen on the way up to her nest ([`phlegm_spitter`]).
 //!
 //! Terry sits on her nest until Banjo and Kazooie come near, blames them for her lost eggs, takes
 //! off and fights in rounds. She hovers over the nest's edge and spits volleys of goo balls at
@@ -105,6 +106,11 @@ use bt_game_core::world::manager::MapId;
 use bt_game_core::world::spatial::{SurfaceFlags, TriangleHit};
 use bt_render::gfx::display_list::DisplayList;
 use std::mem;
+
+pub mod aftermath;
+pub mod arena_bits;
+pub mod phlegm;
+pub mod phlegm_spitter;
 
 /// The overlay `chdinoboss`' place in the overlay table.
 pub const OVERLAY: u16 = 270;
@@ -412,6 +418,10 @@ impl KindState for Terry {}
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TerryContent {
     pub terry: TerryData,
+    pub aftermath: aftermath::AftermathData,
+    pub arena_bits: arena_bits::ArenaBitsData,
+    pub phlegm: phlegm::PhlegmData,
+    pub spitter: phlegm_spitter::SpitterData,
 }
 
 /// Terry's ROM content (`D_80802A20_chdinoboss` to `D_80802C98_chdinoboss`).
