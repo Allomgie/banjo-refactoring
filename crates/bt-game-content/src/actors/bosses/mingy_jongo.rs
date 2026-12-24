@@ -1,5 +1,6 @@
 //! Mingy Jongo, the Cloud Cuckooland boss disguised as Mumbo (`overlays/ch/evilmumbo.c`, overlay
-//! `chevilmumbo`, the boss's 25 functions; the TU's spell, arena prop and flash are other kinds).
+//! `chevilmumbo`, the boss's 25 functions). The kinds he spawns are the TU's other three: his homing
+//! [`spell`], the platform of his arena ([`arena_prop`]) and the [`flash`] at his hand.
 //!
 //! He waits in Mumbo's skull. A player who can talk to him face to face starts the intro: he
 //! greets, his disguise peels off, he unmasks and turns into the robot, and the arena rises. In
@@ -95,6 +96,11 @@ use bt_game_core::world::spatial::{SurfaceFlags, TriangleHit};
 use bt_render::gfx::display_list::DisplayList;
 use bt_render::particles::emitter::VelocityCone;
 use bt_render::particles::manager::EmitterId;
+
+pub mod arena_prop;
+pub mod flash;
+pub mod shared;
+pub mod spell;
 
 #[cfg(test)]
 mod tests;
@@ -276,6 +282,10 @@ pub struct MingyData {
     /// `D_8080440C_chevilmumbo` to `D_80804440_chevilmumbo`: the bones whose pieces fly off
     /// for each lost part (the lists without their terminator -1).
     pub exploder_bones: [Vec<i16>; 9],
+    /// The ROM content of his spell.
+    pub spell: spell::SpellData,
+    /// The ROM content of his arena's platform.
+    pub arena_prop: arena_prop::ArenaPropData,
 }
 
 /// The sound scripts of the boss.

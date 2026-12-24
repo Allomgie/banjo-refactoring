@@ -136,6 +136,459 @@ global = "D_80136F50"
 layout = "PlayerSense"
 
 
+# The overlay's tables that the port's MingyData holds (the points, the times of the cues, the bones of the lost parts, the spell's
+# light and the platform's sounds): read from the build, in the order the adapter's mingy_data takes them (R-1.10). The lists end
+# with -1; the sounds and particle scripts are places only.
+[[rom]]
+name = "ARENA_CENTRE_0"
+global = "D_8080427C_chevilmumbo"
+type = "f32"
+
+[[rom]]
+name = "ARENA_CENTRE_1"
+global = "D_8080427C_chevilmumbo+4"
+type = "f32"
+
+[[rom]]
+name = "ARENA_CENTRE_2"
+global = "D_8080427C_chevilmumbo+8"
+type = "f32"
+
+[[rom]]
+name = "HOME_0"
+global = "D_80804288_chevilmumbo"
+type = "f32"
+
+[[rom]]
+name = "HOME_1"
+global = "D_80804288_chevilmumbo+4"
+type = "f32"
+
+[[rom]]
+name = "HOME_2"
+global = "D_80804288_chevilmumbo+8"
+type = "f32"
+
+[[rom]]
+name = "WALK_TARGET_0"
+global = "D_80804294_chevilmumbo"
+type = "f32"
+
+[[rom]]
+name = "WALK_TARGET_1"
+global = "D_80804294_chevilmumbo+4"
+type = "f32"
+
+[[rom]]
+name = "WALK_TARGET_2"
+global = "D_80804294_chevilmumbo+8"
+type = "f32"
+
+[[rom]]
+name = "TRANSFORM_STEPS_0"
+global = "D_80804388_chevilmumbo"
+type = "f32"
+
+[[rom]]
+name = "TRANSFORM_STEPS_1"
+global = "D_80804388_chevilmumbo+4"
+type = "f32"
+
+[[rom]]
+name = "TRANSFORM_STEPS_2"
+global = "D_80804388_chevilmumbo+8"
+type = "f32"
+
+[[rom]]
+name = "TRANSFORM_STEPS_3"
+global = "D_80804388_chevilmumbo+12"
+type = "f32"
+
+[[rom]]
+name = "INTRO_STEPS_0"
+global = "D_80804398_chevilmumbo"
+type = "f32"
+
+[[rom]]
+name = "INTRO_STEPS_1"
+global = "D_80804398_chevilmumbo+4"
+type = "f32"
+
+[[rom]]
+name = "INTRO_STEPS_2"
+global = "D_80804398_chevilmumbo+8"
+type = "f32"
+
+[[rom]]
+name = "BEATEN_FADES_0"
+global = "D_808043A4_chevilmumbo"
+type = "f32"
+
+[[rom]]
+name = "BEATEN_FADES_1"
+global = "D_808043A4_chevilmumbo+4"
+type = "f32"
+
+[[rom]]
+name = "BEATEN_FADES_2"
+global = "D_808043A4_chevilmumbo+8"
+type = "f32"
+
+[[rom]]
+name = "BEATEN_FADES_3"
+global = "D_808043A4_chevilmumbo+12"
+type = "f32"
+
+[[rom]]
+name = "TURN_STEPS_0"
+global = "D_808043B4_chevilmumbo"
+type = "f32"
+
+[[rom]]
+name = "TURN_STEPS_1"
+global = "D_808043B4_chevilmumbo+4"
+type = "f32"
+
+[[rom]]
+name = "TURN_STEPS_2"
+global = "D_808043B4_chevilmumbo+8"
+type = "f32"
+
+[[rom]]
+name = "TURN_STEPS_3"
+global = "D_808043B4_chevilmumbo+12"
+type = "f32"
+
+[[rom]]
+name = "WALK_STEPS_0"
+global = "D_808043C4_chevilmumbo"
+type = "f32"
+
+[[rom]]
+name = "WALK_STEPS_1"
+global = "D_808043C4_chevilmumbo+4"
+type = "f32"
+
+[[rom]]
+name = "WALK_STEPS_2"
+global = "D_808043C4_chevilmumbo+8"
+type = "f32"
+
+[[rom]]
+name = "WALK_STEPS_3"
+global = "D_808043C4_chevilmumbo+12"
+type = "f32"
+
+[[rom]]
+name = "STOMP_STEPS_0"
+global = "D_808043D4_chevilmumbo"
+type = "f32"
+
+[[rom]]
+name = "STOMP_STEPS_1"
+global = "D_808043D4_chevilmumbo+4"
+type = "f32"
+
+[[rom]]
+name = "STOMP_STEPS_2"
+global = "D_808043D4_chevilmumbo+8"
+type = "f32"
+
+[[rom]]
+name = "STOMP_STEPS_3"
+global = "D_808043D4_chevilmumbo+12"
+type = "f32"
+
+[[rom]]
+name = "DIALOG_FRAMING_0"
+global = "D_808043E4_chevilmumbo"
+type = "f32"
+
+[[rom]]
+name = "DIALOG_FRAMING_1"
+global = "D_808043E4_chevilmumbo+4"
+type = "f32"
+
+[[rom]]
+name = "DIALOG_FRAMING_2"
+global = "D_808043E4_chevilmumbo+8"
+type = "f32"
+
+[[rom]]
+name = "DIALOG_FRAMING_3"
+global = "D_808043E4_chevilmumbo+12"
+type = "f32"
+
+[[rom]]
+name = "DIALOG_POSITION_0"
+global = "D_808043F4_chevilmumbo"
+type = "f32"
+
+[[rom]]
+name = "DIALOG_POSITION_1"
+global = "D_808043F4_chevilmumbo+4"
+type = "f32"
+
+[[rom]]
+name = "DIALOG_POSITION_2"
+global = "D_808043F4_chevilmumbo+8"
+type = "f32"
+
+[[rom]]
+name = "ARENA_PROP_POINT_0"
+global = "D_80804400_chevilmumbo"
+type = "f32"
+
+[[rom]]
+name = "ARENA_PROP_POINT_1"
+global = "D_80804400_chevilmumbo+4"
+type = "f32"
+
+[[rom]]
+name = "ARENA_PROP_POINT_2"
+global = "D_80804400_chevilmumbo+8"
+type = "f32"
+
+[[rom]]
+name = "BONES_0_0"
+global = "D_8080440C_chevilmumbo"
+type = "i16"
+
+[[rom]]
+name = "BONES_0_1"
+global = "D_8080440C_chevilmumbo+2"
+type = "i16"
+
+[[rom]]
+name = "BONES_0_2"
+global = "D_8080440C_chevilmumbo+4"
+type = "i16"
+
+[[rom]]
+name = "BONES_0_3"
+global = "D_8080440C_chevilmumbo+6"
+type = "i16"
+
+[[rom]]
+name = "BONES_1_0"
+global = "D_80804414_chevilmumbo"
+type = "i16"
+
+[[rom]]
+name = "BONES_1_1"
+global = "D_80804414_chevilmumbo+2"
+type = "i16"
+
+[[rom]]
+name = "BONES_1_2"
+global = "D_80804414_chevilmumbo+4"
+type = "i16"
+
+[[rom]]
+name = "BONES_1_3"
+global = "D_80804414_chevilmumbo+6"
+type = "i16"
+
+[[rom]]
+name = "BONES_2_0"
+global = "D_8080441C_chevilmumbo"
+type = "i16"
+
+[[rom]]
+name = "BONES_2_1"
+global = "D_8080441C_chevilmumbo+2"
+type = "i16"
+
+[[rom]]
+name = "BONES_2_2"
+global = "D_8080441C_chevilmumbo+4"
+type = "i16"
+
+[[rom]]
+name = "BONES_2_3"
+global = "D_8080441C_chevilmumbo+6"
+type = "i16"
+
+[[rom]]
+name = "BONES_2_4"
+global = "D_8080441C_chevilmumbo+8"
+type = "i16"
+
+[[rom]]
+name = "BONES_2_5"
+global = "D_8080441C_chevilmumbo+10"
+type = "i16"
+
+[[rom]]
+name = "BONES_3_0"
+global = "D_80804428_chevilmumbo"
+type = "i16"
+
+[[rom]]
+name = "BONES_3_1"
+global = "D_80804428_chevilmumbo+2"
+type = "i16"
+
+[[rom]]
+name = "BONES_3_2"
+global = "D_80804428_chevilmumbo+4"
+type = "i16"
+
+[[rom]]
+name = "BONES_3_3"
+global = "D_80804428_chevilmumbo+6"
+type = "i16"
+
+[[rom]]
+name = "BONES_4_0"
+global = "D_80804430_chevilmumbo"
+type = "i16"
+
+[[rom]]
+name = "BONES_4_1"
+global = "D_80804430_chevilmumbo+2"
+type = "i16"
+
+[[rom]]
+name = "BONES_5_0"
+global = "D_80804434_chevilmumbo"
+type = "i16"
+
+[[rom]]
+name = "BONES_5_1"
+global = "D_80804434_chevilmumbo+2"
+type = "i16"
+
+[[rom]]
+name = "BONES_6_0"
+global = "D_80804438_chevilmumbo"
+type = "i16"
+
+[[rom]]
+name = "BONES_6_1"
+global = "D_80804438_chevilmumbo+2"
+type = "i16"
+
+[[rom]]
+name = "BONES_7_0"
+global = "D_8080443C_chevilmumbo"
+type = "i16"
+
+[[rom]]
+name = "BONES_7_1"
+global = "D_8080443C_chevilmumbo+2"
+type = "i16"
+
+[[rom]]
+name = "BONES_8_0"
+global = "D_80804440_chevilmumbo"
+type = "i16"
+
+[[rom]]
+name = "BONES_8_1"
+global = "D_80804440_chevilmumbo+2"
+type = "i16"
+
+[[rom]]
+name = "BONES_8_2"
+global = "D_80804440_chevilmumbo+4"
+type = "i16"
+
+[[rom]]
+name = "BONES_8_3"
+global = "D_80804440_chevilmumbo+6"
+type = "i16"
+
+[[rom]]
+name = "BONES_8_4"
+global = "D_80804440_chevilmumbo+8"
+type = "i16"
+
+[[rom]]
+name = "BONES_8_5"
+global = "D_80804440_chevilmumbo+10"
+type = "i16"
+
+[[rom]]
+name = "BONES_8_6"
+global = "D_80804440_chevilmumbo+12"
+type = "i16"
+
+[[rom]]
+name = "BONES_8_7"
+global = "D_80804440_chevilmumbo+14"
+type = "i16"
+
+[[rom]]
+name = "BONES_8_8"
+global = "D_80804440_chevilmumbo+16"
+type = "i16"
+
+[[rom]]
+name = "BONES_8_9"
+global = "D_80804440_chevilmumbo+18"
+type = "i16"
+
+[[rom]]
+name = "BONES_8_10"
+global = "D_80804440_chevilmumbo+20"
+type = "i16"
+
+[[rom]]
+name = "BONES_8_11"
+global = "D_80804440_chevilmumbo+22"
+type = "i16"
+
+[[rom]]
+name = "BONES_8_12"
+global = "D_80804440_chevilmumbo+24"
+type = "i16"
+
+[[rom]]
+name = "BONES_8_13"
+global = "D_80804440_chevilmumbo+26"
+type = "i16"
+
+[[rom]]
+name = "BONES_8_14"
+global = "D_80804440_chevilmumbo+28"
+type = "i16"
+
+[[rom]]
+name = "BONES_8_15"
+global = "D_80804440_chevilmumbo+30"
+type = "i16"
+
+[[rom]]
+name = "LIGHT_COLOUR_0"
+global = "D_808044E4_chevilmumbo"
+type = "i32"
+
+[[rom]]
+name = "LIGHT_COLOUR_1"
+global = "D_808044E4_chevilmumbo+4"
+type = "i32"
+
+[[rom]]
+name = "LIGHT_COLOUR_2"
+global = "D_808044E4_chevilmumbo+8"
+type = "i32"
+
+[[rom]]
+name = "SOUND_POINT_0"
+global = "D_80804538_chevilmumbo"
+type = "f32"
+
+[[rom]]
+name = "SOUND_POINT_1"
+global = "D_80804538_chevilmumbo+4"
+type = "f32"
+
+[[rom]]
+name = "SOUND_POINT_2"
+global = "D_80804538_chevilmumbo+8"
+type = "f32"
+
 [[function]]
 original = "chevilmumbo_entrypoint_0"
 rust = "entry"

@@ -30280,16 +30280,6 @@ confidence = "high"
 summary = "The action byte of an option row: resume, show totals, game over, quit, restart; `PauseAction::from_byte` is `None` for any other byte (the original's switch does nothing)."
 
 [[type]]
-name = "Slide"
-module = "bt_game::subsystems::ui::pause_menu"
-kind = "struct"
-size = "unknown"
-origin = []
-source = "porter"
-confidence = "high"
-summary = "A sliding sprite of the pause menu (the header, the arrows): the position and the step per frame; `Slide::step` moves it."
-
-[[type]]
 name = "PauseOptionRow"
 module = "bt_game::subsystems::ui::pause_menu"
 kind = "struct"
@@ -39232,3 +39222,65 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "What the hit table answers for a hit: reward, damage and counter."
+
+# 5b-5 U3 mingy_jongo_parts (bt_game_content::actors::bosses::mingy_jongo::{shared, spell, arena_prop, flash})
+
+[[type]]
+name = "SharedPose"
+module = "bt_game::actors::bosses::mingy_jongo::shared"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The handle of the model pose that a kind may change for its next draw (the answer of func_801040D0)."
+
+[[type]]
+name = "SpellData"
+module = "bt_game::actors::bosses::mingy_jongo::spell"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The spell's ROM content: the flight's loop, the burst's sound and particles, the light's colour (D_80804208_chevilmumbo, D_80804220_chevilmumbo, D_808044A8_chevilmumbo, D_808044E4_chevilmumbo)."
+
+[[type]]
+name = "ArenaPropData"
+module = "bt_game::actors::bosses::mingy_jongo::arena_prop"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The arena platform's ROM content: the loop of a move and the point its sounds come from (D_80804234_chevilmumbo, D_80804538_chevilmumbo)."
+
+[[type]]
+name = "ArenaPropLocal"
+module = "bt_game::actors::bosses::mingy_jongo::arena_prop"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The arena platform's typed local state: the raised place +0x18."
+
+[[type]]
+name = "Slide"
+module = "bt_game::actors::bosses::mingy_jongo::arena_prop"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One of the arena platform's two moves: its duration, the shares of the raised place at both ends, the thud and the state it arrives in; constants of the code."
+
+[[type]]
+name = "FlashLocal"
+module = "bt_game::actors::bosses::mingy_jongo::flash"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The flash's typed local state: the time left of the step +0x28, the brightness +0x2C."

@@ -254,6 +254,9 @@ impl Message {
     /// The large T-Rex's roar, sent to the props near the player with the player's slot as the argument
     /// (`bs/trexlarge.c`). No kind of the port answers it yet.
     pub const LARGE_ROAR: Message = Message(0x1B);
+    /// Asks a kind how it can be seen: 1, or 2 in a state of its own. Mingy Jongo's spell
+    /// (`ch/evilmumbo.c`) answers it; the octopus (`ch/octopus.c`) will too, it is not ported yet.
+    pub const VISIBILITY_QUERY: Message = Message(0x1C);
     /// The small T-Rex's short roar, sent to the props near the player with the player's slot as the
     /// argument (`bs/trexsmall.c`). `ch/smalltrexdoor.c` (the door opens) and `ch/dino/roargrill.c` (the
     /// grill's sequence) answer it; neither is ported yet.

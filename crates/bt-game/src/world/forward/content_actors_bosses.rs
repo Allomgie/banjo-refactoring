@@ -805,3 +805,97 @@ mod mingy_services {
         }
     }
 }
+
+mod mingy_parts_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::quaternion::Quat;
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::actors::bosses::mingy_jongo::MingyServices;
+    use bt_game_content::actors::bosses::mingy_jongo::shared::*;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::world::AssetRef;
+    use bt_game_core::subsystems::physics::steps::Motion;
+    use bt_game_core::subsystems::physics::steps::MoveResult;
+    use bt_game_core::subsystems::physics::steps::MoveSteps;
+    use bt_render::gfx::display_list::DisplayList;
+    use bt_render::lighting::light_list::LightId;
+    impl bt_game_content::actors::bosses::mingy_jongo::shared::MingyPartsServices
+        for crate::world::World
+    {
+        fn fade_out_light(&mut self, light: LightId, duration: f32, flags: i32) -> i32 {
+            not_ported!("_chlightfader_entrypoint_1", "content_actors_bosses")
+        }
+        fn move_actor(
+            &mut self,
+            actor: ActorIndex,
+            motion: &mut Motion,
+            steps: MoveSteps,
+        ) -> MoveResult {
+            not_ported!("func 8010B990", "content_actors_bosses")
+        }
+        fn step_timer(&mut self, timer: &mut f32) -> bool {
+            not_ported!("func 800D9078", "content_actors_bosses")
+        }
+        fn set_draw_distance_of(&mut self, actor: ActorIndex) {
+            not_ported!("func 80101970", "content_actors_bosses")
+        }
+        fn set_standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_actors_bosses")
+        }
+        fn set_pre_draw_by_message(&mut self, actor: ActorIndex) {
+            not_ported!("func 800DF47C,func 801017D0", "content_actors_bosses")
+        }
+        fn model_of(&mut self, marker: MarkerId) -> Option<AssetRef> {
+            not_ported!("func 801039E4", "content_actors_bosses")
+        }
+        fn cached_asset(&mut self, id: u16) -> Option<AssetRef> {
+            not_ported!("func 800D674C", "content_actors_bosses")
+        }
+        fn set_render_mode(&mut self, mode: u32) {
+            not_ported!("func 800DF830", "content_actors_bosses")
+        }
+        fn set_env_alpha(&mut self, alpha: i32) {
+            not_ported!("func 800DF410", "content_actors_bosses")
+        }
+        fn draw_model(
+            &mut self,
+            list: &mut DisplayList,
+            position: Option<&Vec3>,
+            rotation: Option<&Vec3>,
+            scale: f32,
+            offset: Option<[f32; 2]>,
+            model: Option<AssetRef>,
+        ) -> bool {
+            not_ported!("func 800DE448", "content_actors_bosses")
+        }
+        fn identity_pose(&mut self) -> SharedPose {
+            not_ported!("func 801040D0", "content_actors_bosses")
+        }
+        fn set_bone_matrix_variant(&mut self, pose: SharedPose) {
+            not_ported!("func 800DF41C", "content_actors_bosses")
+        }
+        fn set_pose_rotation(&mut self, pose: SharedPose, bone: usize, rotation: &Quat) {
+            not_ported!("func 800DFF2C", "content_actors_bosses")
+        }
+    }
+}
+
+mod spell_motion {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::actors::bosses::mingy_jongo::spell::*;
+    impl bt_game_content::actors::bosses::mingy_jongo::spell::SpellMotion for crate::world::World {
+        fn roll(&mut self) -> &mut f32 {
+            not_ported!("SpellMotion::roll", "content_actors_bosses")
+        }
+        fn turned(&mut self) -> &mut f32 {
+            not_ported!("SpellMotion::turned", "content_actors_bosses")
+        }
+        fn homing_time(&mut self) -> &mut f32 {
+            not_ported!("SpellMotion::homing_time", "content_actors_bosses")
+        }
+        fn turn_share(&mut self) -> &mut f32 {
+            not_ported!("SpellMotion::turn_share", "content_actors_bosses")
+        }
+    }
+}

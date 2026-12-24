@@ -2,20 +2,28 @@
 //! `AFTER_LOOP`, the spawn points of the props, the endless spawn-point draw) and the branches the
 //! mutants found. The world records each service call as a line and answers from queues.
 
+use super::shared::{MingyPartsServices, SharedPose, boss_of};
 use super::*;
+use bt_core::math::color::IntRgb;
+use bt_core::math::float::truncate_to_u32;
+use bt_core::math::quaternion::Quat;
 use bt_core::math::vec3::{IntVec3, ShortVec3};
 use bt_game_core::actors::framework::array::{Actor, Actors};
 use bt_game_core::actors::framework::kind::{ActorId, KindRef, SpawnArgument};
 use bt_game_core::actors::framework::markers::is_collidable;
 use bt_game_core::actors::framework::props::storage::PropRange;
+use bt_game_core::actors::framework::world::AssetRef;
 use bt_game_core::actors::framework::world::Framework;
 use bt_game_core::actors::framework::world::SoundScriptRef;
+use bt_game_core::subsystems::effects::lights::LightServices;
+use bt_game_core::subsystems::physics::steps::{Motion, MoveResult, MoveSteps};
+use bt_render::lighting::light_list::LightId;
 use std::collections::{BTreeMap, VecDeque};
 
-/// The world of the tests.
-struct TestWorld {
-    framework: Framework,
-    content: crate::state::Content,
+/// The world of the tests, also of those of the kinds he spawns.
+pub(super) struct TestWorld {
+    pub(super) framework: Framework,
+    pub(super) content: crate::state::Content,
     info: ActorInfo<TestWorld>,
     /// Every service call, as `name args`.
     calls: Vec<String>,
@@ -26,7 +34,7 @@ struct TestWorld {
     drawn: Option<Vec3>,
 }
 
-const MAIN: ActorIndex = ActorIndex(0);
+pub(super) const MAIN: ActorIndex = ActorIndex(0);
 
 fn spawn_hook(
     world: &mut TestWorld,
@@ -49,7 +57,7 @@ fn spawn_hook(
 }
 
 impl TestWorld {
-    fn new() -> TestWorld {
+    pub(super) fn new() -> TestWorld {
         let mut world = TestWorld {
             framework: Framework {
                 actors: Actors::from_actors(Vec::new()),
@@ -83,7 +91,7 @@ impl TestWorld {
         world
     }
 
-    fn answer(&mut self, name: &'static str, values: &[f32]) {
+    pub(super) fn answer(&mut self, name: &'static str, values: &[f32]) {
         self.answers.entry(name).or_default().extend(values);
     }
 
@@ -102,7 +110,7 @@ impl TestWorld {
         self.calls.push(line);
     }
 
-    fn take(&mut self) -> Vec<String> {
+    pub(super) fn take(&mut self) -> Vec<String> {
         std::mem::take(&mut self.calls)
     }
 
@@ -110,11 +118,11 @@ impl TestWorld {
         mingy(self, MAIN)
     }
 
-    fn block_mut(&mut self) -> &mut MingyJongo {
+    pub(super) fn block_mut(&mut self) -> &mut MingyJongo {
         mingy_mut(self, MAIN)
     }
 
-    fn actor(&mut self) -> &mut Actor {
+    pub(super) fn actor(&mut self) -> &mut Actor {
         self.framework.actors.get_mut(MAIN)
     }
 }
@@ -395,6 +403,138 @@ impl MingyServices for TestWorld {
         fn set_exploder_max_bounces(&mut self, exploder: ActorIndex, bounces: i32);
         fn set_exploder_dust(&mut self, exploder: ActorIndex, kind: DustKind, scale: f32);
         fn set_exploder_model(&mut self, exploder: ActorIndex, model: i32);
+    }
+}
+
+// ------------------------------------------------------------------ the kinds he spawns
+
+/// The place of a part in the world of [`part_world`].
+pub(super) const PART: ActorIndex = ActorIndex(1);
+
+/// The boss and a part of his: its partner is his marker, its local block `state`.
+pub(super) fn part_world<T: KindState>(state: T) -> TestWorld {
+    let mut world = TestWorld::new();
+    let part = world.framework.actors.push();
+    assert_eq!(part, PART);
+    let marker = MarkerId(1);
+    let slot = world.framework.markers.get_mut(marker);
+    slot.set_actor_index(part);
+    *world.framework.actors.get_mut(part) = Actor {
+        marker: Some(marker),
+        partner: Some(MarkerId(0)),
+        ..Actor::default()
+    };
+    world.framework.actors.get_mut(part).local.set(state);
+    world
+}
+
+#[test]
+fn a_part_finds_its_boss_through_his_marker() {
+    let world = part_world(Motion::default());
+    assert_eq!(boss_of(&world, PART), MAIN);
+}
+
+#[test]
+#[should_panic(expected = "a part of mingy jongo has its boss")]
+fn a_part_without_a_boss_panics() {
+    let mut world = part_world(Motion::default());
+    world.framework.actors.get_mut(PART).partner = None;
+    boss_of(&world, PART);
+}
+
+impl Answer for Option<AssetRef> {
+    fn from(value: f32) -> Self {
+        (value != 0.0).then_some(AssetRef(truncate_to_u32(value)))
+    }
+}
+impl Answer for LightId {
+    fn from(value: f32) -> Self {
+        LightId(value as i32)
+    }
+}
+impl Answer for SharedPose {
+    fn from(value: f32) -> Self {
+        SharedPose(value as i32)
+    }
+}
+
+impl MingyPartsServices for TestWorld {
+    fn move_actor(&mut self, _: ActorIndex, motion: &mut Motion, steps: MoveSteps) -> MoveResult {
+        self.log(format!("move_actor {:#x} {:?}", steps.0, motion.velocity));
+        MoveResult(self.next("move_actor") as u32)
+    }
+
+    fn step_timer(&mut self, timer: &mut f32) -> bool {
+        let delta = self.next("frame_delta");
+        bt_core::time::FrameTime::from_parts(delta, 0).step_timer(timer)
+    }
+
+    fn set_standard_draw(&mut self, actor: ActorIndex, _: &mut DisplayList) {
+        self.log(format!("set_standard_draw {actor:?}"));
+    }
+
+    fn draw_model(
+        &mut self,
+        _: &mut DisplayList,
+        position: Option<&Vec3>,
+        rotation: Option<&Vec3>,
+        scale: f32,
+        _: Option<[f32; 2]>,
+        model: Option<AssetRef>,
+    ) -> bool {
+        self.log(format!(
+            "draw_model {position:?} {rotation:?} {scale} {model:?}"
+        ));
+        true
+    }
+
+    asked! {
+        fn fade_out_light(&mut self, light: LightId, duration: f32, flags: i32) -> i32;
+        fn model_of(&mut self, marker: MarkerId) -> Option<AssetRef>;
+        fn cached_asset(&mut self, id: u16) -> Option<AssetRef>;
+        fn identity_pose(&mut self) -> SharedPose;
+    }
+
+    logged! {
+        fn set_draw_distance_of(&mut self, actor: ActorIndex);
+        fn set_pre_draw_by_message(&mut self, actor: ActorIndex);
+        fn set_render_mode(&mut self, mode: u32);
+        fn set_env_alpha(&mut self, alpha: i32);
+        fn set_bone_matrix_variant(&mut self, pose: SharedPose);
+        fn set_pose_rotation(&mut self, pose: SharedPose, bone: usize, rotation: &Quat);
+    }
+}
+
+impl LightServices for TestWorld {
+    asked! {
+        fn allocate_light(&mut self) -> LightId;
+    }
+
+    logged! {
+        fn set_light_position(&mut self, light: LightId, position: &Vec3);
+        fn set_light_radii(&mut self, light: LightId, radii: [f32; 2]);
+        fn set_light_radii_pair(&mut self, light: LightId, inner: f32, outer: f32);
+        fn set_light_colour(&mut self, light: LightId, colour: &IntRgb);
+        fn set_light_channels(&mut self, light: LightId, red: i32, green: i32, blue: i32);
+        fn set_light_flags(&mut self, light: LightId, flags: i32);
+        fn set_light_lit(&mut self, light: LightId, lit: i32);
+        fn free_light(&mut self, light: LightId);
+    }
+
+    fn light_position(&mut self, _: LightId) -> Vec3 {
+        unreachable!("no part asks where a light is")
+    }
+    fn light_flags(&mut self, _: LightId) -> i32 {
+        unreachable!("no part asks for a light's flags")
+    }
+    fn light_colour(&mut self, _: LightId) -> IntRgb {
+        unreachable!("no part asks for a light's colour")
+    }
+    fn nearest_light(&mut self, _: &Vec3) -> Option<LightId> {
+        unreachable!("no part asks for a map light")
+    }
+    fn light_radii(&mut self, _: LightId) -> [f32; 2] {
+        unreachable!("no part asks for a light's radii")
     }
 }
 
