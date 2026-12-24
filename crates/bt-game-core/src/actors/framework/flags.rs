@@ -155,6 +155,14 @@ impl LifecycleFlags {
     );
 
     bit_view!(
+        /// Bit 25: some kinds set or clear it themselves. No code of the framework decides on it,
+        /// so it is named by its storage, as bit 24 is (D-W5-9).
+        lifecycle_bit_25,
+        set_lifecycle_bit_25,
+        25
+    );
+
+    bit_view!(
         /// Bit 23: a hand-over to the actor is pending
         /// (`kit::item_exchange`).
         hand_over_pending,
@@ -939,7 +947,8 @@ mod tests {
         single_bits!(LifecycleFlags:
             blocks_routes, 31; chases, 30; player_driven, 29; hand_over_pending, 23;
             hand_over_started, 22; thrown, 22; pending_delete, 17; visible, 16;
-            shadow_on_floor, 16; remove_hook_run, 26; lifecycle_bit_24, 24; kind_latch, 20;
+            shadow_on_floor, 16; remove_hook_run, 26; lifecycle_bit_25, 25;
+            lifecycle_bit_24, 24; kind_latch, 20;
             kind_latch_2, 19);
         setters!(LifecycleFlags:
             set_blocks_routes, blocks_routes, 31; set_chases, chases, 30;
@@ -948,6 +957,7 @@ mod tests {
             set_pending_delete, pending_delete, 17; set_visible, visible, 16;
             set_shadow_on_floor, shadow_on_floor, 16;
             set_remove_hook_run, remove_hook_run, 26;
+            set_lifecycle_bit_25, lifecycle_bit_25, 25;
             set_lifecycle_bit_24, lifecycle_bit_24, 24; set_kind_latch, kind_latch, 20;
             set_kind_latch_2, kind_latch_2, 19);
         assert_eq!(LifecycleFlags(0b00 << 27).controller(), 0);

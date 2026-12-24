@@ -21188,11 +21188,11 @@ summary = "Shared flying-baddie behaviour ('coaster fly'): a 16-state machine fo
 confidence = "high"
 evidence = "Callers: ch/digger/fly, ch/fire/imp, ch/lilterry, ch/zubba (entrypoint_1 = init, 3 = update, 5 = local-data getter). Uses su/baddie/routeDll (route follow), su/chase (chase target), su/baddie/joy (stick input), su/baddie/fade, su/expression (face), su/egg + su/eggmisc (egg knock-back in func_80800FA8), flydata tables; core2 locomotion func_8010B990 (1EE4270), perception func_8010C500/func_8010C9B0 (1EE5DF0), floor raycast func_800BEF00 (1E97EF0), zone check func_800CC338 (1EA5180). Message ids 1/2/0x29/0x2A/0x38/0x4D/0x8F/0x94/0x95. No map id checks."
 merge_with = ["overlays/su/coaster/flydata.c", "overlays/su/coaster.c", "overlays/su/baddie/routeDll.c"]
-rust_notes = "States in unk70_10 -> enum FlyerState {Idle, Turn, Patrol, Chase, Attack, Swoop, Climb, Return, Land, Hurt, Knocked, Grounded, Dead...}; func_808014AC is the enter() of each state. Implement as a reusable behaviour struct that the four flying actor kinds parameterise (FlyerKind index into flydata). Message handler -> match on the actor Message enum with return values instead of the func_80101074 mailbox (see 4.3). Speed lerps are frame-time scaled (func_80107C00/func_800D8FF8) and must keep that."
+rust_notes = "Ported in `bt_game_content::actors::enemies::ai::flyer` (26 of 26 functions; the remove and draw hooks, the expression's release and the look pause in `walker::common`, shared with the walker). A library: the member kinds embed `Flyer` in their state (`FlyerHost: Embeds<Flyer>`, block 0) and call it with their host type. Compared against the original in the runner (specs verification/specs/bt_game_content/enemies/ai/flyer.toml and flyer_states.toml)."
 asm_only = []
 open_questions = "The joystick branch (actor+0x64 bit 29, su/baddie/joy) - is it debug-only or used by a game mode? Attacker ids 0x26D/0x26E are taken to be the Fire/Ice Egg actors from the ch/flamer and ch/freezy hooks; confirm against ch/egg."
 asm_review_note = "func_80801108 = the flyer's damage handler (health bytes, freeze/burn hooks, reward drop via chbaddiesetup, hurt/die state, egg knock-back chain, hit sound); func_80801CD0 = per-kind sound cue within 3000 units. Both stay in ai::flyer. The damage core is a near copy of the walker's func_80800294 and should be shared."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -21228,10 +21228,10 @@ summary = "Data tables for the shared flying-baddie behaviour: maps the actor id
 confidence = "high"
 evidence = "Only caller is overlays/su/coaster/fly.c (entrypoints 0-5). entrypoint_0 compares the actor id (marker+0x24 >> 22) against D_80800290[5].id; entrypoints 3/4/5 are switch tables with speeds 300/250/250/300/300, 400/300/300/400/400, 800/600/600/1200/1000."
 merge_with = ["overlays/su/coaster/fly.c"]
-rust_notes = "Pure data: one `const FLYER_KINDS: [FlyerKind; 5]` with id, speeds and the record array, in the same Rust file as the flyer behaviour. The default 0 / NULL branches become Option."
+rust_notes = "Ported in `bt_game_content::actors::enemies::ai::flyer::params` (6 of 6 functions: the kind by actor id, its row, the three speeds and the ice chunks). The five rows and the four lists are ROM content (`FlyerData`). Compared against the original in the runner (spec verification/specs/bt_game_content/enemies/ai/flyer_data.toml)."
 asm_only = []
 open_questions = "Which actor ids the five kinds are (zubba, fire imp, lil terry, digger fly x2?) was not checked against D_80800290."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

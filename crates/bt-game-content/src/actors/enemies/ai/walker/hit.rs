@@ -3,6 +3,7 @@
 //! reaction), the frame of the stunned state with its ring of particles and its looped sound, and
 //! the stomp of an attack.
 
+use bt_audio::sfx::SourceId;
 use bt_core::math::angle::{yaw_between_points, yaw_of_xz_vector};
 use bt_core::math::scalar::max_i32;
 use bt_core::math::trig::normalize_degrees;
@@ -324,7 +325,7 @@ fn knock_back_from<W: WalkerWorld>(
 
 /// The looped sound of a cue: on, it is made (with the cue's sound, volume and pitch, varied a
 /// little) and restarted at the walker; off, it is finished. Nothing for a cue the kind has no
-/// sound for, and nothing more in a frame whose script hands out no source.
+/// sound for. A frame whose script hands out no source draws the pitch and starts nothing.
 #[doc(alias = "func_80800870_sucoasterhit")]
 pub fn update_cue_loop<W: WalkerWorld, S: WalkerHost>(
     world: &mut W,
@@ -348,12 +349,12 @@ pub fn update_cue_loop<W: WalkerWorld, S: WalkerHost>(
         let script = world.content().enemies.walker_hit.dizzy_sound;
         let source = world.run_sound_script(None, Some(&position), Some(script));
         world.actors_mut().get_mut(actor).loop_sound = source;
-        if let Some(source) = source {
-            let pitch = world.next_float_in(-0.05, 0.05) + f32::from(sound.pitch) * (1.0 / 256.0);
-            world.set_source_sound(source, i32::from(sound.sound));
-            world.set_source_volume(source, sound.volume as u32);
-            world.set_source_pitch(source, pitch);
-        }
+        // The pitch is drawn without a source too; the setters do nothing for `NONE`.
+        let pitch = world.next_float_in(-0.05, 0.05) + f32::from(sound.pitch) * (1.0 / 256.0);
+        let source = source.unwrap_or(SourceId::NONE);
+        world.set_source_sound(source, i32::from(sound.sound));
+        world.set_source_volume(source, sound.volume as u32);
+        world.set_source_pitch(source, pitch);
     }
     if let Some(source) = world.actors().get(actor).loop_sound {
         world.run_sound_script(Some(source), Some(&position), None);

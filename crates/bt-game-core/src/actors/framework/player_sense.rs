@@ -786,8 +786,9 @@ pub fn player_crossed_by<W: PlayerWorld + PartyWorld>(
 /// so far; the distance is the squared length of the offset from `origin` to
 /// the player's aimed-at point.
 ///
-/// \[G\] The original hands `add_aim_offset` a local point it never wrote
-/// and the callee adds to it; the port hands in the zero vector.
+/// \[G\] The original hands `add_aim_offset` a local point it never wrote;
+/// the callee overwrites it before it adds to it, so its content does not
+/// matter. The port hands in the zero vector.
 #[doc(alias = "func_8010D490")]
 pub fn nearest_player_in_cone<W: PlayerWorld + PartyWorld>(
     world: &mut W,

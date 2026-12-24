@@ -19,6 +19,7 @@ pub mod hit;
 pub mod input_control;
 pub mod params;
 
+use bt_audio::sfx::SourceId;
 use bt_core::math::angle::{is_angle_within, signed_angle_difference, yaw_of_xz_vector};
 use bt_core::math::float::truncate_to_i32;
 use bt_core::math::geometry::is_point_in_sphere;
@@ -34,7 +35,7 @@ use bt_game_core::actors::framework::kit::route::{
     Headings, SteerBlock, SteerOptions, SteerResult,
 };
 use bt_game_core::actors::framework::kit::section::SectionOptions;
-use bt_game_core::actors::framework::markers::set_collidable;
+use bt_game_core::actors::framework::markers::{MarkerId, set_collidable};
 use bt_game_core::actors::framework::messages::{Message, ReplyRef, send_message};
 use bt_game_core::actors::framework::respawn::{RespawnState, record_home};
 use bt_game_core::actors::framework::rotation::yaw_towards;
@@ -643,9 +644,6 @@ pub trait WalkerWorld: WalkerServices {}
 
 impl<W: WalkerServices> WalkerWorld for W {}
 
-use bt_audio::sfx::SourceId;
-use bt_game_core::actors::framework::markers::MarkerId;
-
 // ---- the part and the tables ----
 
 /// The walker's part, to read.
@@ -678,12 +676,12 @@ fn scale_of<W: ActorWorld, S: WalkerHost>(world: &W, actor: ActorIndex) -> f32 {
 }
 
 /// The actor's state number.
-fn state_of<W: ActorWorld>(world: &W, actor: ActorIndex) -> AnimationIndex {
+pub(crate) fn state_of<W: ActorWorld>(world: &W, actor: ActorIndex) -> AnimationIndex {
     AnimationIndex(world.actors().get(actor).territory.kind_state())
 }
 
 /// The local block's motion, as it stands (the zeroed block for a block not made yet).
-fn motion_of<W: ActorWorld>(world: &W, actor: ActorIndex) -> Motion {
+pub(crate) fn motion_of<W: ActorWorld>(world: &W, actor: ActorIndex) -> Motion {
     world
         .actors()
         .get(actor)
@@ -694,7 +692,7 @@ fn motion_of<W: ActorWorld>(world: &W, actor: ActorIndex) -> Motion {
 }
 
 /// The local block's motion, to change it.
-fn motion_mut<W: ActorWorld>(world: &mut W, actor: ActorIndex) -> &mut Motion {
+pub(crate) fn motion_mut<W: ActorWorld>(world: &mut W, actor: ActorIndex) -> &mut Motion {
     world
         .actors_mut()
         .get_mut(actor)
@@ -703,7 +701,7 @@ fn motion_mut<W: ActorWorld>(world: &mut W, actor: ActorIndex) -> &mut Motion {
 }
 
 /// Whether the walker does nothing (presentation bit 2: probably held in an ice block).
-fn suspended<W: ActorWorld>(world: &W, actor: ActorIndex) -> bool {
+pub(crate) fn suspended<W: ActorWorld>(world: &W, actor: ActorIndex) -> bool {
     world.actors().get(actor).presentation.presentation_bit_2()
 }
 
@@ -713,7 +711,7 @@ fn burning<W: ActorWorld>(world: &W, actor: ActorIndex) -> bool {
 }
 
 /// Sets lifecycle bit 24 (the walker is alert).
-fn set_alert<W: ActorWorld>(world: &mut W, actor: ActorIndex, on: bool) {
+pub(crate) fn set_alert<W: ActorWorld>(world: &mut W, actor: ActorIndex, on: bool) {
     world
         .actors_mut()
         .get_mut(actor)

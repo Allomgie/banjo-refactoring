@@ -78,7 +78,7 @@ pub trait PlayerWorld {
     fn main_player_hit_sphere(&mut self) -> (Vec3, f32);
     /// `func_800F5BC4`. The player's aim offset and its reach.
     fn aim_offset(&mut self, player: PlayerSlot) -> (Vec3, f32);
-    /// `func_800F5BF0`. Adds the player's position and aim offset to `point`; returns the reach.
+    /// `func_800F5BF0`. Stores the player's position plus the aim offset in `point`, whatever it held; returns the reach.
     fn add_aim_offset(&mut self, player: PlayerSlot, point: &mut Vec3) -> f32;
     /// `func_800F5B64`. The player's position raised by the collision's first size, and the second size. Group 4 names the pair. \[D\]
     fn collision_point(&mut self, player: PlayerSlot) -> (Vec3, f32);

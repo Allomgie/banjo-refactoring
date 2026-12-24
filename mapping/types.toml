@@ -39500,3 +39500,65 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The trail's data block 0 (0x70C bytes): at most 50 sprites; the original's pointer to the end is the vector's length."
+
+# 5b-1 U3 flyer (bt_game_content::actors::enemies::ai::flyer)
+
+[[type]]
+name = "Flyer"
+module = "bt_game::actors::enemies::ai::flyer"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The flyer's part of a host's block 0 (0x1C bytes): the steering result +0x00, target speed +0x0C, block +0x10, flags +0x11, return point +0x12, clearance +0x18, in offset order."
+
+[[type]]
+name = "FlyerFlags"
+module = "bt_game::actors::enemies::ai::flyer"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The flyer's flag byte (block 0 +0x11): bits 7 to 4 the kind, bit 3 away from home."
+
+[[type]]
+name = "FlyerKind"
+module = "bt_game::actors::enemies::ai::flyer::params"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The flyer's kind, 0 to 4: a row of the kinds' table."
+
+[[type]]
+name = "FlyerCue"
+module = "bt_game::actors::enemies::ai::flyer::params"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One of a kind's four sounds: flap, wind-up, cry, death (0 to 3)."
+
+[[type]]
+name = "FlyerKindRow"
+module = "bt_game::actors::enemies::ai::flyer::params"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A row of the kinds' table D_80800290_sucoasterflydata (0x28 bytes: actor id +0x00, expression model +0x02, four cue sounds from +0x04, hover seconds +0x24, patrol seconds +0x26)."
+
+[[type]]
+name = "FlyerData"
+module = "bt_game::actors::enemies::ai::flyer::params"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The flyer's ROM content: the five kind rows, the four lists of ice chunks and the three sounds D_80802294, D_808022AC and D_808022BC_sucoasterfly."
