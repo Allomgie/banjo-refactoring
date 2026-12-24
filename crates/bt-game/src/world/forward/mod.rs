@@ -70,6 +70,7 @@ pub fn bundles_hold() {
         ::bt_game_content::actors::enemies::ai::walker::WalkerWorld,
         ::bt_game_content::actors::enemies::boxing_glove::BoxingGloveWorld,
         ::bt_game_content::actors::enemies::crystal_baddie::CrystalBaddieWorld,
+        ::bt_game_content::actors::enemies::eyeball_plant::EyeballPlantWorld,
         ::bt_game_content::actors::enemies::fairground_worker::FairgroundWorkerWorld,
         ::bt_game_content::actors::enemies::fire_imp::FireImpWorld,
         ::bt_game_content::actors::enemies::gargoyle::GargoyleWorld,

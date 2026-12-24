@@ -8,6 +8,7 @@ pub mod ai;
 pub mod bigfoot;
 pub mod boxing_glove;
 pub mod crystal_baddie;
+pub mod eyeball_plant;
 pub mod fairground_worker;
 pub mod fire_imp;
 pub mod gargoyle;
@@ -29,6 +30,7 @@ use bigfoot::bigfoot_kinds;
 use boxing_glove::{BoxingGloveWorld, boxing_glove_kinds};
 use bt_game_core::actors::framework::{KindEntry, kind::ActorId};
 use crystal_baddie::{CrystalBaddieWorld, crystal_baddie_kinds};
+use eyeball_plant::{EyeballPlantWorld, eyeball_plant_kinds};
 use fairground_worker::{FairgroundWorkerWorld, fairground_worker_kinds};
 use fire_imp::{FireImpWorld, fire_imp_kinds};
 use gargoyle::{GargoyleWorld, gargoyle_kinds};
@@ -50,6 +52,7 @@ use zubba::{ZubbaWorld, zubba_kinds};
 pub trait EnemiesWorld:
     BoxingGloveWorld
     + CrystalBaddieWorld
+    + EyeballPlantWorld
     + FireImpWorld
     + GargoyleWorld
     + LavaHandWorld
@@ -69,6 +72,7 @@ pub trait EnemiesWorld:
 impl<W> EnemiesWorld for W where
     W: BoxingGloveWorld
         + CrystalBaddieWorld
+        + EyeballPlantWorld
         + FireImpWorld
         + GargoyleWorld
         + LavaHandWorld
@@ -91,6 +95,7 @@ pub fn enemy_kinds<W: EnemiesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     let mut kinds = gargoyle_kinds::<W>();
     kinds.extend(boxing_glove_kinds::<W>());
     kinds.extend(crystal_baddie_kinds::<W>());
+    kinds.extend(eyeball_plant_kinds::<W>());
     kinds.extend(lava_hand_kinds::<W>());
     kinds.extend(minjo_kinds::<W>());
     kinds.extend(piranha_kinds::<W>());

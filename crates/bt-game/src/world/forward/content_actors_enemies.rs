@@ -753,6 +753,229 @@ mod crystal_baddie_services {
     }
 }
 
+mod eyeball_plant_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_core::time::FrameTime;
+    use bt_game_content::actors::enemies::eyeball_plant::*;
+    use bt_game_content::actors::enemies::gargoyle::lob::LobServices;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::world::BoneOverridesRef;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::actors::framework::world::SoundScriptRef;
+    use bt_game_core::actors::player::ControlLock;
+    use bt_game_core::actors::player::InterruptId;
+    use bt_game_core::actors::player::InterruptReply;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::collectibles::CollectibleRef;
+    use bt_game_core::subsystems::camera::controller::ControllerMode;
+    use bt_game_core::subsystems::physics::deflect::KeepOutMask;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_game_core::world::spatial::SurfaceFlags;
+    use bt_game_core::world::spatial::TriangleHit;
+    use bt_render::model::bone_overrides::OverrideKind;
+    use bt_render::particles::manager::EmitterId;
+    impl bt_game_content::actors::enemies::eyeball_plant::EyeballPlantServices for crate::world::World {
+        fn frame_time(&self) -> &FrameTime {
+            not_ported!("EyeballPlantServices::frame_time", "content_actors_enemies")
+        }
+        fn next_unit(&mut self) -> f32 {
+            not_ported!("func 800DC0C0", "content_actors_enemies")
+        }
+        fn next_float_in(&mut self, low: f32, high: f32) -> f32 {
+            not_ported!("func 800DC178", "content_actors_enemies")
+        }
+        fn next_int_in(&mut self, low: i32, high: i32) -> i32 {
+            not_ported!("func 800DC128", "content_actors_enemies")
+        }
+        fn is_stopped(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80101DDC", "content_actors_enemies")
+        }
+        fn has_passed(&mut self, actor: ActorIndex, time: f32) -> bool {
+            not_ported!("func 80101E14", "content_actors_enemies")
+        }
+        fn play_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80102424", "content_actors_enemies")
+        }
+        fn player_position(&mut self, player: PlayerSlot) -> Vec3 {
+            not_ported!("func 800F5A00", "content_actors_enemies")
+        }
+        fn in_first_person_family(&mut self, player: PlayerSlot) -> bool {
+            not_ported!("func 800F6720", "content_actors_enemies")
+        }
+        fn send_interrupt(&mut self, player: PlayerSlot, interrupt: InterruptId) -> InterruptReply {
+            not_ported!("func 800F7B9C", "content_actors_enemies")
+        }
+        fn set_control_lock(&mut self, player: PlayerSlot, lock: ControlLock) {
+            not_ported!("func 800F82D4", "content_actors_enemies")
+        }
+        fn set_main_camera_mode(&mut self, mode: ControllerMode) {
+            not_ported!("func 800A50B0", "content_actors_enemies")
+        }
+        fn set_view_position_and_rotation(&mut self, position: &Vec3, rotation: &Vec3) {
+            not_ported!("func 800E39D8", "content_actors_enemies")
+        }
+        fn progress_flag(&mut self, flag: GameFlag) -> bool {
+            not_ported!("func 800DA298", "content_actors_enemies")
+        }
+        fn set_progress_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA544", "content_actors_enemies")
+        }
+        fn collected_state(&mut self, item: CollectibleRef) -> i32 {
+            not_ported!("func 800D0B68", "content_actors_enemies")
+        }
+        fn is_spawned(&mut self, item: CollectibleRef) -> bool {
+            not_ported!("func 800D0A9C", "content_actors_enemies")
+        }
+        fn spawn_collectible_now(
+            &mut self,
+            item: CollectibleRef,
+            position: Option<&Vec3>,
+            mode: u32,
+            parent: Option<MarkerId>,
+        ) -> Option<MarkerId> {
+            not_ported!("func 800D10D4", "content_actors_enemies")
+        }
+        fn start_dialog(
+            &mut self,
+            owner: Option<MarkerId>,
+            dialog: u32,
+            options: u32,
+            camera_target: &Vec3,
+            argument: i16,
+        ) -> u32 {
+            not_ported!("_subaddiedialog_entrypoint_11", "content_actors_enemies")
+        }
+        fn defer_message(&mut self, actor: ActorIndex, argument: u32) {
+            not_ported!("func 80108B04", "content_actors_enemies")
+        }
+        fn map_segment_hit(
+            &mut self,
+            from: &Vec3,
+            to: &mut Vec3,
+            normal: &mut Vec3,
+            skip: SurfaceFlags,
+        ) -> Option<TriangleHit> {
+            not_ported!("func 800BEF00", "content_actors_enemies")
+        }
+        fn map_ray_hit(
+            &mut self,
+            from: &Vec3,
+            towards: &mut Vec3,
+            normal: &mut Vec3,
+            skip: SurfaceFlags,
+            length: f32,
+        ) -> Option<TriangleHit> {
+            not_ported!("func 800BF340", "content_actors_enemies")
+        }
+        fn keep_out_of_sphere(
+            &mut self,
+            centre: &Vec3,
+            y_offset: f32,
+            radius: f32,
+            mask: KeepOutMask,
+        ) -> KeepOutMask {
+            not_ported!("_sudeflect_entrypoint_0", "content_actors_enemies")
+        }
+        fn push_players_out_of_actor(
+            &mut self,
+            actor: ActorIndex,
+            centre: &Vec3,
+            radius_scale: f32,
+        ) {
+            not_ported!("func 8010C93C", "content_actors_enemies")
+        }
+        fn push_main_player_out_of_actor_sphere(&mut self, actor: ActorIndex) {
+            not_ported!("func 8010C964", "content_actors_enemies")
+        }
+        fn model_point(&mut self, actor: ActorIndex, point: i32) -> Vec3 {
+            not_ported!("_subaddieskeleton_entrypoint_1", "content_actors_enemies")
+        }
+        fn bone_overrides_of(
+            &mut self,
+            marker: MarkerId,
+            capacity: u32,
+        ) -> Option<BoneOverridesRef> {
+            not_ported!("func 8010262C", "content_actors_enemies")
+        }
+        fn reset_bone_overrides(&mut self, overrides: BoneOverridesRef) {
+            not_ported!("func 800E0ACC", "content_actors_enemies")
+        }
+        fn set_bone_override_weight(&mut self, overrides: BoneOverridesRef, weight: f32) {
+            not_ported!("func 800E0AF0", "content_actors_enemies")
+        }
+        fn add_bone_override(
+            &mut self,
+            overrides: Option<BoneOverridesRef>,
+            kind: OverrideKind,
+            bone: u8,
+            weight: f32,
+            value: Vec3,
+        ) {
+            not_ported!("func 800E0AFC,func 800E0B8C", "content_actors_enemies")
+        }
+        fn standard_pre_draw(&mut self, actor: ActorIndex) {
+            not_ported!("func 801015D0", "content_actors_enemies")
+        }
+        fn set_part_selector(&mut self, part: i32, value: i32) {
+            not_ported!("func 800DF744", "content_actors_enemies")
+        }
+        fn explode_skeleton_at(&mut self, actor: ActorIndex, position: &Vec3) {
+            not_ported!("_chskeletonexplode_entrypoint_7", "content_actors_enemies")
+        }
+        fn set_skeleton_section(&mut self, exploder: ActorIndex, index: i32, value: i32) {
+            not_ported!("_chskeletonexplode_entrypoint_3", "content_actors_enemies")
+        }
+        fn set_skeleton_sound_set(&mut self, exploder: ActorIndex, set: i32) {
+            not_ported!("_chskeletonexplode_entrypoint_4", "content_actors_enemies")
+        }
+        fn play_packed_positional_sound(
+            &mut self,
+            packed_sound: i32,
+            position: &Vec3,
+            packed_distances: i32,
+        ) {
+            not_ported!("func 800C4140", "content_actors_enemies")
+        }
+        fn play_packed_sound(&mut self, packed: u32) {
+            not_ported!("func 800C3F48", "content_actors_enemies")
+        }
+        fn update_loop_sound(
+            &mut self,
+            actor: ActorIndex,
+            position: &Vec3,
+            enable: bool,
+            sound: SoundScriptRef,
+        ) -> bool {
+            not_ported!("_subaddieaudioloop_entrypoint_4", "content_actors_enemies")
+        }
+        fn start_track_if_free(&mut self, track: i32) {
+            not_ported!("func 800FC6B0", "content_actors_enemies")
+        }
+        fn add_emitter(&mut self, capacity: i32) -> EmitterId {
+            not_ported!("func 800B53A4", "content_actors_enemies")
+        }
+        fn set_asset(&mut self, emitter: EmitterId, asset: u16) {
+            not_ported!("func 800BA3FC", "content_actors_enemies")
+        }
+        fn run_particle_script(
+            &mut self,
+            emitter: EmitterId,
+            position: Option<&Vec3>,
+            point: Option<&Vec3>,
+            scale: f32,
+            script: ParticleScriptRef,
+        ) -> EmitterId {
+            not_ported!("func 800BABB8", "content_actors_enemies")
+        }
+        fn spawn_particles(&mut self, emitter: EmitterId, count: i32) {
+            not_ported!("func 800BA22C", "content_actors_enemies")
+        }
+    }
+}
+
 mod fairground_worker_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;

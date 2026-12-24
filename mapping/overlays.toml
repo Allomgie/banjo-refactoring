@@ -8895,10 +8895,10 @@ summary = "The Eyeballus Jiggium plants of Cloud Cuckooland. These are eyeball p
 confidence = "high"
 evidence = "Jiggy 0x4C = CCL_EYEBALLUS_JIGGIUM_PLANTS (func_800D0B68/func_800D0A9C/func_800D10D4 with 0x4C). Dialog ids 0x141A-0x141C are in the CCL range, and first-time flags 0x6D4/0x6D5/0x6BD. Plants are found with _subaddiefind_entrypoint_4(0x482). The projectile is spawned with func_80108528(0x483) and aimed with func_8010D12C. Bone transforms go through func_8010262C + func_800E0AFC/E0B8C (core2/1EBA250). The camera is driven by func_800E39D8 / func_800A516C (camera facade 1E7E9A0). Linking uses _subaddielink_*, fading _subaddiefade_entrypoint_1, debris _chskeletonexplode_*. Player control is locked with func_800F82D4/func_800F7B9C."
 merge_with = []
-rust_notes = "There are two actor kinds in one module: EyeballPlant and SpitSeed. The eye tracking is a damped angle follow (func_800F1FF0), which belongs in the shared AngleRotator (§4.4). The linked jiggy should be a typed handle, not su/baddie/link slots."
+rust_notes = "Ported in `bt_game_content::actors::enemies::eyeball_plant` and `eyeball_plant::seed` (20 of 20 functions; the plant's twelve states, its local block `EyeballLocal`, its data block 0 `JiggyLink`; the seed flies on `gargoyle::lob`). A plant spits only at a player that can be noticed (`func_808017B4_chfantasyeyeball` hands on `func_8010D248`). Compared against the original in the runner (spec `verification/specs/bt_game_content/actors/enemies/eyeball_plant.toml`, adapter `content_actors_enemies_eyeball_plant`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

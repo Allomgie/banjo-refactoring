@@ -230,6 +230,8 @@ pub struct Enemies {
     pub boxing_glove: crate::actors::enemies::boxing_glove::BoxingGloveData,
     /// The crystal baddie's ROM content.
     pub crystal_baddie: crate::actors::enemies::crystal_baddie::CrystalBaddieData,
+    /// The eyeball plant's and its seed's ROM content.
+    pub eyeball_plant: crate::actors::enemies::eyeball_plant::EyeballPlantData,
     /// The fairground workers' ROM content.
     pub fairground_worker: crate::actors::enemies::fairground_worker::FairgroundWorkerData,
     /// The fire imp's ROM content.

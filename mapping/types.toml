@@ -39906,3 +39906,45 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The spitter's typed local state: where the player is, +0x18 (kept anew in each frame)."
+
+# --- unit 5b-3 eyeball_plant: overlays/ch/fantasy/eyeball.c ---
+
+[[type]]
+name = "EyeballPlantData"
+module = "bt_game::actors::enemies::eyeball_plant"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the eyeball plant and its seed (overlays/ch/fantasy/eyeball.c): the ice chunks D_80801E98, the bits of a struck plant D_80801EEC, the seed's trail D_80801F70, its hum D_80801FB0 and its bits D_80801FC0 (all _chfantasyeyeball)."
+
+[[type]]
+name = "EyeballLocal"
+module = "bt_game::actors::enemies::eyeball_plant"
+kind = "struct"
+size = 32
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The eyeball plant's local block: the camera's view of it while it takes the jiggy over (+0x00) and otherwise (+0x08 and +0x10), the seconds to its next seed (+0x0C), those the dead plant is still seen (+0x14) and those it still wobbles after a shot (+0x18), and the marker of the plant that gets the jiggy next (+0x1C)."
+
+[[type]]
+name = "ViewAngles"
+module = "bt_game::actors::enemies::eyeball_plant"
+kind = "struct"
+size = 8
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Where the camera looks at an eyeball plant from: the pitch and the yaw of its place seen from the plant."
+
+[[type]]
+name = "JiggyLink"
+module = "bt_game::actors::enemies::eyeball_plant"
+kind = "struct"
+size = 8
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The eyeball plant's data block 0: the kit's TrackedActor of the jiggy on its eye."
