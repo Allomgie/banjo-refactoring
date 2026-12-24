@@ -10,6 +10,7 @@ use crate::actor_ids::{
 use crate::kind::KindEntry;
 use bt_game_core::actors::framework::kind::ActorId;
 use dragon_brothers::{DragonBrothersServices, dragon_kinds};
+use hag1::shell::{ShellWorld, shell_kinds};
 use klungo::doors::KlungoDoorsServices;
 use klungo::shared::KlungoPartsWorld;
 use klungo::{doors, forcefield, leave, phial};
@@ -18,13 +19,19 @@ use mingy_jongo::{arena_prop, flash, spell};
 use terry::{TerryServices, terry_kinds};
 
 pub mod dragon_brothers;
+pub mod hag1;
 pub mod klungo;
 pub mod mingy_jongo;
 pub mod terry;
 
 /// The bundle of the family's kinds, with a blanket impl.
 pub trait BossesWorld:
-    DragonBrothersServices + KlungoDoorsServices + KlungoPartsWorld + MingyPartsWorld + TerryServices
+    DragonBrothersServices
+    + KlungoDoorsServices
+    + KlungoPartsWorld
+    + MingyPartsWorld
+    + ShellWorld
+    + TerryServices
 {
 }
 
@@ -33,6 +40,7 @@ impl<W> BossesWorld for W where
         + KlungoDoorsServices
         + KlungoPartsWorld
         + MingyPartsWorld
+        + ShellWorld
         + TerryServices
 {
 }
@@ -42,6 +50,7 @@ impl<W> BossesWorld for W where
 pub fn boss_kinds<W: BossesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     let mut kinds = dragon_kinds::<W>();
     kinds.extend(terry_kinds::<W>());
+    kinds.extend(shell_kinds::<W>());
     kinds.extend([
         (MINGY_JONGO, mingy_jongo::entry::<W>()),
         (MINGY_JONGO_SPELL, spell::entry::<W>()),

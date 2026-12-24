@@ -50,3 +50,9 @@ pub const KLUNGO_PHIAL: ActorId = ActorId(0x422);
 
 /// The actor that keeps the sprites of the phials (`ch/klungo/phial.c`; the phial looks for it).
 pub const KLUNGO_PHIAL_TRAIL: ActorId = ActorId(0x423);
+
+/// The shell of Hag 1's mortars (`ch/digger/bossshell.c`; Gruntilda fires it from the machine).
+pub const HAG1_SHELL: ActorId = ActorId(0x4F3);
+
+/// The bomblet of Hag 1's mortar shell (`ch/digger/bossshell.c`; the shell splits into four).
+pub const HAG1_BOMBLET: ActorId = ActorId(0x4F4);

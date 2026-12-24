@@ -256,6 +256,8 @@ pub struct Bosses {
     /// The ROM content of the dragon brothers (`chdragonbrothers`: `D_808053B0_chdragonbrothers` to
     /// `D_80805694_chdragonbrothers`).
     pub dragon_brothers: DragonBrothersContent,
+    /// The ROM content of Hag 1's mortar shell and its bomblets.
+    pub hag1_shell: crate::actors::bosses::hag1::shell::ShellData,
     /// The ROM content of Klungo's doors, forcefield, leaving and phial.
     pub klungo_parts: crate::actors::bosses::klungo::KlungoPartsData,
     /// Mingy Jongo's ROM content.

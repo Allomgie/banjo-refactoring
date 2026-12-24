@@ -6722,14 +6722,14 @@ lines = 229
 functions = 12
 name = "hag1_shell"
 world = "cauldron_keep"
-summary = "Hag 1's mortar shell attack, two actor kinds. The shell flies a ballistic arc to a target (gravity 9800, egg-trail particles) and explodes on landing (particles, light flash, camera shake, rumble); on message 0x3D it splits into 4 bomblets (actor 0x4F4, models 0x905-0x908). Each bomblet explodes on player contact or hit (message 0x40) and otherwise fades out after 1.75 s."
+summary = "Hag 1's mortar shell attack, two actor kinds. The shell flies a ballistic arc to a target (gravity 9800, egg-trail particles) and explodes on landing or when it is shot (particles, light flash, camera shake, rumble); on message 0x3D it splits into 4 bomblets (actor 0x4F4, models 0x905-0x908). Each bomblet explodes when it hits a wall or is shot (message 0x40) and otherwise fades out after 1.75 s."
 confidence = "high"
 evidence = "Ballistic launch speed sqrt(d*d*9800/(d+h)) at pitch 45 (func_80800018); _fxegg_entrypoint_5 trail; landing explosion func_808001EC: func_800BBCB8 particles, _fxgenlist_entrypoint_2, func_800E1610 (camera shake), func_80018820 (rumble), func_808002CC light (1EA1DA0 + _chlightfader); func_80800330 spawns 4x actor 0x4F4 with func_80103140(0x905+i) at y >= 7500; bomblet func_8080045C uses func_8010B990(…, 0x400005) & 0x20 and _subaddiefade_entrypoint_3; digger boss waits for 'no 0x4F4 left' (_subaddiefind_entrypoint_2(0x4F4))."
 merge_with = ["overlays/ch/digger/boss.c"]
-rust_notes = "Two actor kinds in one Rust file (Shell, Bomblet). Ballistics are pure maths and easy to unit-test. The light flash uses the light list (bt_render::lighting) through a gameplay-effects helper."
+rust_notes = "Complete, 12 of 12 functions: `bt_game_content::actors::bosses::hag1::shell`, the shell and the bomblet (narrow services `ShellServices`, bundle `ShellWorld`); both kinds are registered through `shell_kinds` in `actors::bosses::boss_kinds`. Compared against the original in the runner (spec `verification/specs/bt_game_content/actors/bosses/hag1/shell.toml`, adapter `content_actors_bosses_hag1_shell`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

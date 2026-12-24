@@ -347,6 +347,90 @@ mod dragon_brothers_services {
     }
 }
 
+mod shell_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_core::time::FrameTime;
+    use bt_game_content::actors::bosses::hag1::shell::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::audio::SoundDesc;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::subsystems::camera::shakes::ShakeAxis;
+    use bt_game_core::subsystems::camera::shakes::ShakeRef;
+    use bt_game_core::subsystems::physics::steps::Motion;
+    use bt_game_core::subsystems::physics::steps::MoveResult;
+    use bt_game_core::subsystems::physics::steps::MoveSteps;
+    use bt_render::gfx::display_list::DisplayList;
+    use bt_render::lighting::light_list::LightId;
+    use bt_render::particles::manager::EmitterId;
+    impl bt_game_content::actors::bosses::hag1::shell::ShellServices for crate::world::World {
+        fn frame_time(&self) -> &FrameTime {
+            not_ported!("func 800D8FF8,func 800D9078", "content_actors_bosses")
+        }
+        fn create_from_script(
+            &mut self,
+            position: &Vec3,
+            point: Option<&Vec3>,
+            scale: f32,
+            count: i32,
+            script: ParticleScriptRef,
+        ) -> EmitterId {
+            not_ported!("func 800BBCB8", "content_actors_bosses")
+        }
+        fn set_standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_actors_bosses")
+        }
+        fn spawn_egg_smoke(
+            &mut self,
+            position: &Vec3,
+            velocity: Option<&Vec3>,
+            scale: f32,
+        ) -> EmitterId {
+            not_ported!("_fxegg_entrypoint_5", "content_actors_bosses")
+        }
+        fn explosion_script(&mut self) -> ParticleScriptRef {
+            not_ported!("_fxgenlist_entrypoint_2", "content_actors_bosses")
+        }
+        fn play_one_shot(&mut self, actor: ActorIndex, position: Option<&Vec3>, sound: SoundDesc) {
+            not_ported!("_subaddieaudioquick_entrypoint_2", "content_actors_bosses")
+        }
+        fn start_shake_at(
+            &mut self,
+            axis: ShakeAxis,
+            amplitude: f32,
+            decay: f32,
+            position: &Vec3,
+        ) -> ShakeRef {
+            not_ported!("func 800E1610", "content_actors_bosses")
+        }
+        fn request_constant(&mut self, channel: usize, intensity: f32, duration: f32) {
+            not_ported!("func 80018820", "content_actors_bosses")
+        }
+        fn fade_out_light(&mut self, light: LightId, duration: f32, flags: i32) -> i32 {
+            not_ported!("_chlightfader_entrypoint_1", "content_actors_bosses")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_actors_bosses")
+        }
+        fn defer_message(&mut self, actor: ActorIndex, argument: u32) {
+            not_ported!("func 80108B04", "content_actors_bosses")
+        }
+        fn set_model(&mut self, actor: ActorIndex, model: u16, animation: u16) -> u16 {
+            not_ported!("func 80103140", "content_actors_bosses")
+        }
+        fn move_actor(
+            &mut self,
+            actor: ActorIndex,
+            motion: &mut Motion,
+            steps: MoveSteps,
+        ) -> MoveResult {
+            not_ported!("func 8010B990", "content_actors_bosses")
+        }
+    }
+}
+
 mod klungo_doors_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;

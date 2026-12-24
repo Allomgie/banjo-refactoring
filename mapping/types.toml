@@ -39562,3 +39562,15 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The flyer's ROM content: the five kind rows, the four lists of ice chunks and the three sounds D_80802294, D_808022AC and D_808022BC_sucoasterfly."
+
+# 5b-4 U1 shell (bt_game_content::actors::bosses::hag1::shell)
+
+[[type]]
+name = "ShellData"
+module = "bt_game::actors::bosses::hag1::shell"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of Hag 1's mortar shell and its bomblets: the explosion's sound, the flash's colour and the bomblets' particles (D_808005F0, D_80800600, D_8080060C, all _chdiggerbossshell)."
