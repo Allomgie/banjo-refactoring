@@ -3,22 +3,39 @@
 //! The TUs this module receives are listed under `bt_game::actors::bosses` in `docs/TU_MAP.md`
 //! and `docs/TU_MAP_OVERLAYS.md`. The family's list of kinds is [`boss_kinds`].
 
-use crate::actor_ids::{MINGY_JONGO, MINGY_JONGO_ARENA_PROP, MINGY_JONGO_FLASH, MINGY_JONGO_SPELL};
+use crate::actor_ids::{
+    KLUNGO_DOOR_LEFT, KLUNGO_DOOR_RIGHT, KLUNGO_FORCEFIELD, KLUNGO_LEAVE, KLUNGO_PHIAL,
+    KLUNGO_PHIAL_TRAIL, MINGY_JONGO, MINGY_JONGO_ARENA_PROP, MINGY_JONGO_FLASH, MINGY_JONGO_SPELL,
+};
 use crate::kind::KindEntry;
 use bt_game_core::actors::framework::kind::ActorId;
 use dragon_brothers::{DragonBrothersServices, dragon_kinds};
+use klungo::doors::KlungoDoorsServices;
+use klungo::shared::KlungoPartsWorld;
+use klungo::{doors, forcefield, leave, phial};
 use mingy_jongo::shared::MingyPartsWorld;
 use mingy_jongo::{arena_prop, flash, spell};
 use terry::{TerryServices, terry_kinds};
 
 pub mod dragon_brothers;
+pub mod klungo;
 pub mod mingy_jongo;
 pub mod terry;
 
 /// The bundle of the family's kinds, with a blanket impl.
-pub trait BossesWorld: DragonBrothersServices + MingyPartsWorld + TerryServices {}
+pub trait BossesWorld:
+    DragonBrothersServices + KlungoDoorsServices + KlungoPartsWorld + MingyPartsWorld + TerryServices
+{
+}
 
-impl<W: DragonBrothersServices + MingyPartsWorld + TerryServices> BossesWorld for W {}
+impl<W> BossesWorld for W where
+    W: DragonBrothersServices
+        + KlungoDoorsServices
+        + KlungoPartsWorld
+        + MingyPartsWorld
+        + TerryServices
+{
+}
 
 /// The kinds of the family, each with the actor id it is registered under (the rows of the
 /// original's table of getters, `ge/markersDll.c`).
@@ -30,6 +47,14 @@ pub fn boss_kinds<W: BossesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
         (MINGY_JONGO_SPELL, spell::entry::<W>()),
         (MINGY_JONGO_ARENA_PROP, arena_prop::entry::<W>()),
         (MINGY_JONGO_FLASH, flash::entry::<W>()),
+    ]);
+    kinds.extend([
+        (KLUNGO_DOOR_LEFT, doors::left_entry::<W>()),
+        (KLUNGO_DOOR_RIGHT, doors::right_entry::<W>()),
+        (KLUNGO_FORCEFIELD, forcefield::entry::<W>()),
+        (KLUNGO_LEAVE, leave::entry::<W>()),
+        (KLUNGO_PHIAL, phial::phial_entry::<W>()),
+        (KLUNGO_PHIAL_TRAIL, phial::trail_entry::<W>()),
     ]);
     kinds
 }

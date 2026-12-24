@@ -1,0 +1,23 @@
+# Harness specification for bt_game_content::actors::bosses::klungo::doors (docs/VERIFICATION.md section 4; wave 5, unit 5b-5 U4, plan
+# 5b/g5/klungo_parts.md): overlays/ch/klungo/doors.c, the getters of the two descriptors. They have a file of their own since the
+# test of the other functions builds an actor for every case.
+module = "bt_game_content::actors::bosses::klungo::doors"
+tu = "overlays/ch/klungo/doors.c"
+overlays = ["chklungodoors"]
+verification = "snapshot"
+callees = "tu"
+cases = 10
+
+[[function]]
+original = "chklungodoors_entrypoint_0"
+rust = "left_entry"
+returns = "ptr"
+inputs = []
+notes = "The descriptor and the hooks of the left door."
+
+[[function]]
+original = "chklungodoors_entrypoint_1"
+rust = "right_entry"
+returns = "ptr"
+inputs = []
+notes = "The descriptor and the hooks of the right door."

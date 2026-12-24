@@ -39388,3 +39388,115 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "Which of the three piranha schools an actor is, by its marker's kind (0x2C1 wide, 0x2C2 aggressive, any other plain)."
+
+# 5b-5 U4 klungo_parts (bt_game_content::actors::bosses::klungo::{doors, forcefield, leave, phial})
+
+[[type]]
+name = "KlungoPartsData"
+module = "bt_game::actors::bosses::klungo"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of Klungo's parts: one record per part."
+
+[[type]]
+name = "KlungoDoorRow"
+module = "bt_game::actors::bosses::klungo::doors"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One arena's row of the doors' table D_80800490_chklungodoors (0x10 bytes)."
+
+[[type]]
+name = "KlungoDoorsData"
+module = "bt_game::actors::bosses::klungo::doors"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The doors' ROM content: the arenas' rows and the hum of a locked door (D_80800490_chklungodoors, D_80800550_chklungodoors)."
+
+[[type]]
+name = "KlungoDoorLocal"
+module = "bt_game::actors::bosses::klungo::doors"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The door's typed local state: the arena's row +0x28 and the time a locked door is off after a spark +0x2C."
+
+[[type]]
+name = "ForcefieldData"
+module = "bt_game::actors::bosses::klungo::forcefield"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The forcefield's ROM content: the curve of the pulse, the light's colour, the hum (D_80800448_chklungoforcefield, D_80800460_chklungoforcefield, D_8080046C_chklungoforcefield)."
+
+[[type]]
+name = "ForcefieldLocal"
+module = "bt_game::actors::bosses::klungo::forcefield"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The forcefield's typed local state: the light +0x18, the spin +0x1C and its speed +0x20, the animator +0x24."
+
+[[type]]
+name = "LeaveData"
+module = "bt_game::actors::bosses::klungo::leave"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The leaving Klungo's ROM content: the times of his footsteps (D_80800178_chklungoleave)."
+
+[[type]]
+name = "PhialData"
+module = "bt_game::actors::bosses::klungo::phial"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The phial's ROM content: the light's colour, the sounds and the particle scripts of the throw, the breaking and the impact (D_80800CC0_chklungophial to D_80800DCC_chklungophial)."
+
+[[type]]
+name = "Phial"
+module = "bt_game::actors::bosses::klungo::phial"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The phial's data block 0 (0x14 bytes): where it was thrown, its light, the time until the throw's sound."
+
+[[type]]
+name = "TrailSprite"
+module = "bt_game::actors::bosses::klungo::phial"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One sprite of the phial's trail (0x24 bytes)."
+
+[[type]]
+name = "PhialTrail"
+module = "bt_game::actors::bosses::klungo::phial"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The trail's data block 0 (0x70C bytes): at most 50 sprites; the original's pointer to the end is the vector's length."

@@ -347,6 +347,277 @@ mod dragon_brothers_services {
     }
 }
 
+mod klungo_doors_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::actors::bosses::klungo::doors::*;
+    use bt_game_content::interactables::door::DoorWorld;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::world::manager::ManagerWorld;
+    use bt_render::gfx::display_list::DisplayList;
+    impl bt_game_content::actors::bosses::klungo::doors::KlungoDoorsServices for crate::world::World {
+        fn electric_zap(&mut self, actor: ActorIndex, position: &Vec3) {
+            not_ported!("_chelectricfence_entrypoint_1", "content_actors_bosses")
+        }
+        fn bounds(&mut self, marker: MarkerId) -> (f32, Vec3) {
+            not_ported!("func 800EC75C", "content_actors_bosses")
+        }
+        fn set_model(&mut self, actor: ActorIndex, model: u16, animation: u16) -> u16 {
+            not_ported!("func 80103140", "content_actors_bosses")
+        }
+        fn follow_path(&mut self, actor: ActorIndex) {
+            not_ported!("func 80105834", "content_actors_bosses")
+        }
+        fn set_standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_actors_bosses")
+        }
+    }
+}
+
+mod phial_motion {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::actors::bosses::klungo::phial::*;
+    impl bt_game_content::actors::bosses::klungo::phial::PhialMotion for crate::world::World {
+        fn flight_time(&mut self) -> &mut f32 {
+            not_ported!("PhialMotion::flight_time", "content_actors_bosses")
+        }
+    }
+}
+
+mod klungo_parts_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_core::time::FrameTime;
+    use bt_game_content::actors::bosses::klungo::shared::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kind::ActorId;
+    use bt_game_core::actors::framework::kit::audio::SoundDesc;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::actors::framework::world::AssetRef;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::subsystems::camera::pod::PodFlags;
+    use bt_game_core::subsystems::physics::steps::Motion;
+    use bt_game_core::subsystems::physics::steps::MoveResult;
+    use bt_game_core::subsystems::physics::steps::MoveSteps;
+    use bt_game_core::world::spatial::SurfaceFlags;
+    use bt_game_core::world::spatial::TriangleHit;
+    use bt_render::gfx::display_list::DisplayList;
+    use bt_render::lighting::light_list::LightId;
+    use bt_render::particles::manager::EmitterId;
+    use bt_render::sprite::frame_animator::AnimationKey;
+    impl bt_game_content::actors::bosses::klungo::shared::KlungoPartsServices for crate::world::World {
+        fn follow_path(&mut self, actor: ActorIndex) {
+            not_ported!("func 80105834", "content_actors_bosses")
+        }
+        fn frame_time(&self) -> &FrameTime {
+            not_ported!(
+                "func 800D8FF8,func 800D9078,func 800D90A4",
+                "content_actors_bosses"
+            )
+        }
+        fn chance(&mut self, probability: f32) -> bool {
+            not_ported!("func 800DC298", "content_actors_bosses")
+        }
+        fn next_float_in(&mut self, low: f32, high: f32) -> f32 {
+            not_ported!("func 800DC178", "content_actors_bosses")
+        }
+        fn fade_out_light(&mut self, light: LightId, duration: f32, flags: i32) -> i32 {
+            not_ported!("_chlightfader_entrypoint_1", "content_actors_bosses")
+        }
+        fn set_standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_actors_bosses")
+        }
+        fn update_loop_sound(
+            &mut self,
+            actor: ActorIndex,
+            position: &Vec3,
+            enable: bool,
+            sound: SoundDesc,
+        ) -> bool {
+            not_ported!("_subaddieaudioloop_entrypoint_4", "content_actors_bosses")
+        }
+        fn set_loop_volume(&mut self, actor: ActorIndex, volume: u32) {
+            not_ported!("_subaddieaudioloop_entrypoint_1", "content_actors_bosses")
+        }
+        fn create_animator(&mut self, sprite: i32) -> u8 {
+            not_ported!("func 800E8B74", "content_actors_bosses")
+        }
+        fn destroy_animator(&mut self, animator: u8) {
+            not_ported!("func 800E8C08", "content_actors_bosses")
+        }
+        fn set_animator_frame_count(&mut self, animator: u8, count: i32) {
+            not_ported!("func 800E8DB0", "content_actors_bosses")
+        }
+        fn set_animator_duration(&mut self, animator: u8, seconds: f32) {
+            not_ported!("func 800E8D28", "content_actors_bosses")
+        }
+        fn set_animator_keys(&mut self, animator: u8, keys: &[AnimationKey]) {
+            not_ported!("func 800E8D5C", "content_actors_bosses")
+        }
+        fn animator_frame(&mut self, animator: u8) -> i32 {
+            not_ported!("func 800E8C58", "content_actors_bosses")
+        }
+        fn camera_rotation(&mut self) -> Vec3 {
+            not_ported!("func 800E3A58", "content_actors_bosses")
+        }
+        fn set_draw_distance_of(&mut self, actor: ActorIndex) {
+            not_ported!("func 80101970", "content_actors_bosses")
+        }
+        fn set_standard_pre_draw(&mut self, actor: ActorIndex) {
+            not_ported!("func 800DF47C,func 801015D0", "content_actors_bosses")
+        }
+        fn prepare_model_override(&mut self, marker: MarkerId) {
+            not_ported!("func 8010347C", "content_actors_bosses")
+        }
+        fn draw_model(
+            &mut self,
+            list: &mut DisplayList,
+            position: Option<&Vec3>,
+            rotation: Option<&Vec3>,
+            scale: f32,
+            offset: Option<[f32; 2]>,
+            model: Option<AssetRef>,
+        ) -> bool {
+            not_ported!("func 800DE448", "content_actors_bosses")
+        }
+        fn play_footsteps(&mut self, actor: ActorIndex, times: &[f32]) {
+            not_ported!("func 80105230", "content_actors_bosses")
+        }
+        fn set_path_speed(&mut self, actor: ActorIndex, speed: f32) {
+            not_ported!("func 80105A9C", "content_actors_bosses")
+        }
+        fn set_snap_to_floor(&mut self, actor: ActorIndex) {
+            not_ported!("func 80105BAC", "content_actors_bosses")
+        }
+        fn cutscene_runs(&mut self, cutscene: i32) -> bool {
+            not_ported!("_glcutDll_entrypoint_19", "content_actors_bosses")
+        }
+        fn start_dialog(
+            &mut self,
+            owner: Option<MarkerId>,
+            dialog: u32,
+            options: u32,
+            camera_target: &Vec3,
+            argument: i16,
+        ) -> u32 {
+            not_ported!("_subaddiedialog_entrypoint_11", "content_actors_bosses")
+        }
+        fn main_enter_pod_with_node_camera(
+            &mut self,
+            track: Option<MarkerId>,
+            target: Option<MarkerId>,
+            node: i32,
+            flags: PodFlags,
+        ) -> bool {
+            not_ported!("_capod_entrypoint_13", "content_actors_bosses")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_actors_bosses")
+        }
+        fn predicted_anchor_position(
+            &mut self,
+            player: PlayerSlot,
+            seconds: f32,
+            anchor: i32,
+        ) -> Vec3 {
+            not_ported!("func 8010D12C", "content_actors_bosses")
+        }
+        fn play_one_shot(&mut self, actor: ActorIndex, position: Option<&Vec3>, sound: SoundDesc) {
+            not_ported!("_subaddieaudioquick_entrypoint_2", "content_actors_bosses")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_actors_bosses")
+        }
+        fn move_actor(
+            &mut self,
+            actor: ActorIndex,
+            motion: &mut Motion,
+            steps: MoveSteps,
+        ) -> MoveResult {
+            not_ported!("func 8010B990", "content_actors_bosses")
+        }
+        fn segment_hit(
+            &mut self,
+            from: &Vec3,
+            to: &mut Vec3,
+            normal: &mut Vec3,
+            skip: SurfaceFlags,
+        ) -> Option<TriangleHit> {
+            not_ported!("func 800C6A7C", "content_actors_bosses")
+        }
+        fn in_map_bounds(&mut self, position: &Vec3) -> bool {
+            not_ported!("func 800BFA1C", "content_actors_bosses")
+        }
+        fn drawn_point_or_position(&mut self, marker: MarkerId, point: i32) -> Vec3 {
+            not_ported!("_subaddieskeleton_entrypoint_3", "content_actors_bosses")
+        }
+        fn model_centre(&mut self, actor: ActorIndex) -> Vec3 {
+            not_ported!("func 80103DFC", "content_actors_bosses")
+        }
+        fn defer_spawn(&mut self, id: ActorId, position: &Vec3, yaw: f32, placement: u32) {
+            not_ported!("func 80108A30", "content_actors_bosses")
+        }
+        fn run_particle_script(
+            &mut self,
+            emitter: EmitterId,
+            position: Option<&Vec3>,
+            point: Option<&Vec3>,
+            scale: f32,
+            script: ParticleScriptRef,
+        ) -> EmitterId {
+            not_ported!("func 800BABB8", "content_actors_bosses")
+        }
+        fn create_from_script(
+            &mut self,
+            position: &Vec3,
+            point: Option<&Vec3>,
+            scale: f32,
+            count: i32,
+            script: ParticleScriptRef,
+        ) {
+            not_ported!("func 800BBCB8", "content_actors_bosses")
+        }
+        fn set_initial_rotation(&mut self, emitter: EmitterId, x: i16, y: i16, z: i16) {
+            not_ported!("func 800BA77C", "content_actors_bosses")
+        }
+        fn spawn_particles(&mut self, emitter: EmitterId, count: i32) {
+            not_ported!("func 800BA22C", "content_actors_bosses")
+        }
+        fn cached_asset(&mut self, id: u16) -> Option<AssetRef> {
+            not_ported!("func 800D674C", "content_actors_bosses")
+        }
+        fn set_sprite_combine_mode(&mut self, mode: u32) {
+            not_ported!("func 800E2588", "content_actors_bosses")
+        }
+        fn begin_sprite_batch(&mut self, list: &mut DisplayList, sprite: Option<AssetRef>) {
+            not_ported!("func 800E2594", "content_actors_bosses")
+        }
+        fn set_keep_small(&mut self, keep: u32) {
+            not_ported!("func 800E24D8", "content_actors_bosses")
+        }
+        fn set_sprite_roll(&mut self, roll: f32) {
+            not_ported!("func 800E2530", "content_actors_bosses")
+        }
+        fn draw_batched_billboard(
+            &mut self,
+            list: &mut DisplayList,
+            frame: i32,
+            position: &Vec3,
+            scale: &Vec3,
+            alpha: i32,
+        ) {
+            not_ported!("func 800E2720", "content_actors_bosses")
+        }
+        fn end_sprite_batch(&mut self, list: &mut DisplayList) {
+            not_ported!("func 800E2A14", "content_actors_bosses")
+        }
+    }
+}
+
 mod mingy_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;

@@ -254,6 +254,8 @@ pub struct Bosses {
     /// The ROM content of the dragon brothers (`chdragonbrothers`: `D_808053B0_chdragonbrothers` to
     /// `D_80805694_chdragonbrothers`).
     pub dragon_brothers: DragonBrothersContent,
+    /// The ROM content of Klungo's doors, forcefield, leaving and phial.
+    pub klungo_parts: crate::actors::bosses::klungo::KlungoPartsData,
     /// Mingy Jongo's ROM content.
     pub mingy_jongo: crate::actors::bosses::mingy_jongo::MingyData,
     /// The ROM content of Terry's family (`chdinoboss`: `D_80802A20_chdinoboss` to

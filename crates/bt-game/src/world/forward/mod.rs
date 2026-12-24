@@ -59,6 +59,7 @@ pub fn bundles_hold() {
     }
     holds!(
         ::bt_game_content::actors::bosses::BossesWorld,
+        ::bt_game_content::actors::bosses::klungo::shared::KlungoPartsWorld,
         ::bt_game_content::actors::bosses::mingy_jongo::MingyWorld,
         ::bt_game_content::actors::bosses::mingy_jongo::shared::MingyPartsWorld,
         ::bt_game_content::actors::enemies::EnemiesWorld,

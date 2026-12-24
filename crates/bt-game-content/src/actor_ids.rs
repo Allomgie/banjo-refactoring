@@ -32,3 +32,21 @@ pub const MINGY_JONGO_ARENA_PROP: ActorId = ActorId(0x37E);
 
 /// The flash at Mingy Jongo's hand when he casts (`ch/evilmumbo.c`).
 pub const MINGY_JONGO_FLASH: ActorId = ActorId(0x380);
+
+/// The left door of Klungo's arenas (`ch/klungo/doors.c`; Klungo opens and closes both).
+pub const KLUNGO_DOOR_LEFT: ActorId = ActorId(0x41F);
+
+/// The right door of Klungo's arenas (`ch/klungo/doors.c`).
+pub const KLUNGO_DOOR_RIGHT: ActorId = ActorId(0x420);
+
+/// The bubble around Klungo (`ch/klungo/forcefield.c`).
+pub const KLUNGO_FORCEFIELD: ActorId = ActorId(0x421);
+
+/// Klungo walking off after his last fight (`ch/klungo/leave.c`).
+pub const KLUNGO_LEAVE: ActorId = ActorId(0x323);
+
+/// The phial Klungo throws (`ch/klungo/phial.c`).
+pub const KLUNGO_PHIAL: ActorId = ActorId(0x422);
+
+/// The actor that keeps the sprites of the phials (`ch/klungo/phial.c`; the phial looks for it).
+pub const KLUNGO_PHIAL_TRAIL: ActorId = ActorId(0x423);

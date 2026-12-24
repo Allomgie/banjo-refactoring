@@ -11201,10 +11201,10 @@ summary = "The arena doors of the three Klungo fights (actor kinds 0x41F and 0x4
 confidence = "high"
 evidence = "func_800EA05C map lookup against D_80800490 (3 entries = 3 fights). chdoormake entrypoints 3/4/5/6/8, chdoor entrypoints 0/1, _chelectricfence_entrypoint_1, func_800EC75C (marker position, core2/1EC4CC0), collision on/off func_8010A570/8010A590/8010A5B0 (core2/1EE27C0), and a subaddieaudioloop hum scaled by fade."
 merge_with = ["overlays/ch/klungo.c", "overlays/ch/klungo/forcefield.c", "overlays/ch/klungo/leave.c", "overlays/ch/klungo/phial.c", "overlays/ch/klungo/spiral.c"]
-rust_notes = "Data-driven door: the per-fight table becomes part of Klungo's FightConfig."
+rust_notes = "Complete, 5 of 5 functions: `bt_game_content::actors::bosses::klungo::doors`, the two doors of Klungo's arenas over the door library `interactables::door` (narrow services `KlungoDoorsServices` over `DoorWorld`); both kinds are registered in `actors::bosses::boss_kinds`. Compared against the original in the runner (specs `doors.toml`, `doors_run.toml`, `doors_info.toml` under `verification/specs/bt_game_content/actors/bosses/klungo/`, adapter `content_actors_bosses_klungo_doors`, MODULES entries `content_actors_bosses_klungo_doors`, `_doors_run`, `_doors_info`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -11224,10 +11224,10 @@ summary = "Klungo's spinning forcefield bubble. It is an animated sprite (sprite
 confidence = "medium"
 evidence = "It uses the sprite-frame animator func_800E8B74/8D28/8D5C/8DB0/8C08/8C58 (core2/1EC2350), the light list core2/1EA1DA0, subaddiefade 0/2/3, subaddieaudioloop 1/4, chlightfader entrypoint 1, RNG core2/1EB5980 and the target class func_8010A828(0x40) (core2/1EE4020). It is in the klungo folder. No callers are recorded (spawned by actor id)."
 merge_with = ["overlays/ch/klungo.c", "overlays/ch/klungo/doors.c", "overlays/ch/klungo/leave.c", "overlays/ch/klungo/phial.c", "overlays/ch/klungo/spiral.c"]
-rust_notes = "An effect with three handles (sprite anim, light, sfx loop) as RAII fields."
+rust_notes = "Complete, 6 of 6 functions: `bt_game_content::actors::bosses::klungo::forcefield`, the bubble Klungo raises around himself (services `klungo::shared::KlungoPartsServices`, bundle `KlungoPartsWorld`); registered in `actors::bosses::boss_kinds`. Compared against the original in the runner (specs `forcefield.toml` under `verification/specs/bt_game_content/actors/bosses/klungo/`, adapter `content_actors_bosses_klungo_parts`, MODULES entries `content_actors_bosses_klungo_forcefield`)."
 asm_only = []
 open_questions = "Is the forcefield Klungo's protective bubble during a potion phase, or the barrier around the arena?"
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -11247,10 +11247,10 @@ summary = "Klungo walking off after his final defeat: in cutscene 0x5B he says t
 confidence = "high"
 evidence = "glcutDll entrypoint 19 with 0x5B, the same cutscene klungo.c starts after the third fight (_glcutDll_entrypoint_6(0x15D, 0x5B), map 0x15D = Cauldron Keep). Path follow func_80105230/80105834/80105A9C/80105BAC (core2/1EDDC40, 1EDED00), capod entrypoint 13, dialog 0x162E."
 merge_with = ["overlays/ch/klungo.c", "overlays/ch/klungo/doors.c", "overlays/ch/klungo/forcefield.c", "overlays/ch/klungo/phial.c", "overlays/ch/klungo/spiral.c"]
-rust_notes = "A cutscene puppet: a path plus one line of dialog. In Rust, data for a generic 'walk path in cutscene' puppet."
+rust_notes = "Complete, 5 of 5 functions: `bt_game_content::actors::bosses::klungo::leave`, Klungo walking off after his last fight (services `klungo::shared::KlungoPartsServices`, bundle `KlungoPartsWorld`); registered in `actors::bosses::boss_kinds`. Compared against the original in the runner (specs `leave.toml` under `verification/specs/bt_game_content/actors/bosses/klungo/`, adapter `content_actors_bosses_klungo_parts`, MODULES entries `content_actors_bosses_klungo_leave`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -11270,10 +11270,10 @@ summary = "Klungo's thrown potion bottle. A phial aimed at the player's predicte
 confidence = "high"
 evidence = "func_8010D12C (player position prediction) and func_8010B990 (actor_locomotion core2/1EE4270, hit bit 0x20), the light list core2/1EA1DA0, particles core2/1E93440 (func_800BABB8, func_800BBCB8), chlightfader 1, the sprite renderer core2/1EBB4F0 (func_800E2588/2594/24D8/2720/2A14) with sprite asset 0x9CF via func_800D674C (core2/1EAF950), and func_80108A30(0x423) to spawn the trail actor. func_800BFA1C (in-map-bounds test) deletes stray phials."
 merge_with = ["overlays/ch/klungo.c", "overlays/ch/klungo/doors.c", "overlays/ch/klungo/forcefield.c", "overlays/ch/klungo/leave.c", "overlays/ch/klungo/spiral.c"]
-rust_notes = "Projectile + a shared particle pool (Vec with capacity 50) instead of a second actor found by id."
+rust_notes = "Complete, 12 of 12 functions: `bt_game_content::actors::bosses::klungo::phial`, the phial Klungo throws and the actor that keeps its trail (services `klungo::shared::KlungoPartsServices`, bundle `KlungoPartsWorld`); both kinds are registered in `actors::bosses::boss_kinds`. Compared against the original in the runner (specs `phial.toml` under `verification/specs/bt_game_content/actors/bosses/klungo/`, adapter `content_actors_bosses_klungo_parts`, MODULES entries `content_actors_bosses_klungo_phial`)."
 asm_only = []
 open_questions = ""
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
