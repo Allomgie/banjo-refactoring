@@ -1,22 +1,25 @@
 //! What the walker and the flyer (`su/coaster.c`, `su/coaster/fly.c`) share word for word: the
 //! remove and draw hooks, the handling of the expression, the answer to the look-angles message
-//! and the health core of their hit handlers (`su/coaster/hit.c`, the flyer's handler).
+//! and the health core of their hit handlers (`su/coaster/hit.c`, the flyer's handler); and the
+//! ring of particles three members of the walker stomp out of the ground ([`emit_ground_ring`]).
 //!
 //! The shared functions reach the rest of the game through [`AiServices`]: one method per callee
 //! whose item lies outside [`ActorWorld`] (rule 19a), with the item's name and signature or those
 //! of the trait that already has it.
 
-use bt_core::math::vec3::{ShortVec3, Vec3};
+use bt_core::math::vec3::{ShortVec3, Vec3, add_assign, add_assign_xz_direction, set_xz_direction};
 use bt_game_core::actors::framework::array::ActorIndex;
 use bt_game_core::actors::framework::expression::ExpressionBlock;
 use bt_game_core::actors::framework::handlers::HitMatch;
 use bt_game_core::actors::framework::markers::{MarkerId, prop_position};
 use bt_game_core::actors::framework::props::NodePropRef;
-use bt_game_core::actors::framework::world::{ActorWorld, SoundScriptRef};
+use bt_game_core::actors::framework::world::{ActorWorld, ParticleScriptRef, SoundScriptRef};
 use bt_game_core::actors::player::PlayerSlot;
 use bt_game_core::world::spatial::nearest_prop::PropFilter;
 use bt_render::gfx::display_list::DisplayList;
+use bt_render::particles::manager::EmitterId;
 
+use super::WalkerServices;
 use crate::state::ContentWorld;
 
 /// The data block the expression lives in (the framework's expression slot).
@@ -332,4 +335,53 @@ pub fn play_hit_sound<W: AiServices>(world: &mut W, actor: ActorIndex, sound: So
 pub(crate) fn actor_of<W: ActorWorld>(world: &W, marker: MarkerId) -> ActorIndex {
     let framework = world.framework();
     framework.actors.of_marker(&framework.markers, marker)
+}
+
+// ---- the ground ring ----
+
+/// What a member that stomps a ring of particles reaches besides the walker's services.
+pub trait GroundRingServices: WalkerServices {
+    /// A new emitter with room for some particles (`func_800B53A4`; `EmitterManager::add`,
+    /// `ParticleWorld`).
+    fn add_emitter(&mut self, capacity: i32) -> EmitterId;
+}
+
+/// T1. Where the ring of a stomp is: how far in front of the actor its centre is (for a scale of
+/// 1), how far below the centre the particles aim, and its radius.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GroundRing {
+    /// The distance of the centre, times the actor's scale.
+    pub distance: f32,
+    /// How far below the centre the particles aim.
+    pub drop: f32,
+    /// The radius, whatever the scale.
+    pub radius: f32,
+}
+
+/// C16. A ring of `count` particles in front of the actor, evenly spaced, each running `script`
+/// towards the ring's centre: the statements the goblin, the fairground worker and the ground
+/// minion each write out (they differ in the numbers only).
+pub fn emit_ground_ring<W: GroundRingServices>(
+    world: &mut W,
+    actor: ActorIndex,
+    count: i32,
+    ring: &GroundRing,
+    particle_scale: f32,
+    script: ParticleScriptRef,
+) {
+    let body = world.actors().get(actor);
+    let mut centre = body.position;
+    add_assign_xz_direction(&mut centre, body.rotation.y, body.scale * ring.distance);
+    let target = Vec3::new(centre.x, centre.y - ring.drop, centre.z);
+    let emitter = world.add_emitter(count);
+    for index in 0..count {
+        let mut point = Vec3::default();
+        set_xz_direction(
+            &mut point,
+            index as f32 * (360.0 / count as f32),
+            ring.radius,
+        );
+        add_assign(&mut point, &centre);
+        world.run_particle_script(emitter, Some(&point), Some(&target), particle_scale, script);
+    }
 }

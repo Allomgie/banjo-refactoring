@@ -592,6 +592,20 @@ mod ai_services {
     }
 }
 
+mod ground_ring_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::actors::enemies::ai::walker::WalkerServices;
+    use bt_game_content::actors::enemies::ai::walker::common::*;
+    use bt_render::particles::manager::EmitterId;
+    impl bt_game_content::actors::enemies::ai::walker::common::GroundRingServices
+        for crate::world::World
+    {
+        fn add_emitter(&mut self, capacity: i32) -> EmitterId {
+            not_ported!("func 800B53A4", "content_actors_enemies")
+        }
+    }
+}
+
 mod boxing_glove_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
@@ -735,6 +749,28 @@ mod crystal_baddie_services {
             script: ParticleScriptRef,
         ) -> EmitterId {
             not_ported!("func 800BBCB8", "content_actors_enemies")
+        }
+    }
+}
+
+mod fairground_worker_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::actors::enemies::ai::walker::common::GroundRingServices;
+    use bt_game_content::actors::enemies::fairground_worker::*;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    impl bt_game_content::actors::enemies::fairground_worker::FairgroundWorkerServices
+        for crate::world::World
+    {
+        fn place_shadow_by_state(
+            &mut self,
+            owner: ActorIndex,
+            position: &Vec3,
+            bone: i32,
+            scale: f32,
+            bone_states: &[i16],
+        ) {
+            not_ported!("_chbadshad_entrypoint_3", "content_actors_enemies")
         }
     }
 }
@@ -926,6 +962,17 @@ mod lob_services {
             anchor: i32,
         ) -> Vec3 {
             not_ported!("func 8010D12C", "content_actors_enemies")
+        }
+    }
+}
+
+mod goblin_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_game_content::actors::enemies::ai::walker::common::GroundRingServices;
+    use bt_game_content::actors::enemies::goblin::*;
+    impl bt_game_content::actors::enemies::goblin::GoblinServices for crate::world::World {
+        fn next_int_in(&mut self, low: i32, high: i32) -> i32 {
+            not_ported!("func 800DC128", "content_actors_enemies")
         }
     }
 }
@@ -1662,6 +1709,39 @@ mod stone_dart_gun_services {
             steps: MoveSteps,
         ) -> MoveResult {
             not_ported!("func 8010B990", "content_actors_enemies")
+        }
+    }
+}
+
+mod dinosaur_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::actors::enemies::ai::walker::WalkerServices;
+    use bt_game_content::actors::enemies::tdl_dinosaur::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::talk::ApproachDialog;
+    use bt_game_core::actors::player::AbilityId;
+    impl bt_game_content::actors::enemies::tdl_dinosaur::DinosaurServices for crate::world::World {
+        fn approach(
+            &mut self,
+            actor: ActorIndex,
+            point: &Vec3,
+            dialog: &ApproachDialog,
+        ) -> Option<u32> {
+            not_ported!("_subaddiedialog_entrypoint_7", "content_actors_enemies")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_actors_enemies")
+        }
+        fn main_player_learn_ability(&mut self, ability: AbilityId) {
+            not_ported!("func 8009032C", "content_actors_enemies")
+        }
+        fn set_shot_scaled(&mut self, framing: &[f32; 4], scale: f32) {
+            not_ported!("_gcdialogcamera_entrypoint_3", "content_actors_enemies")
+        }
+        fn set_shot_direction(&mut self, direction: &Vec3) {
+            not_ported!("_gcdialogcamera_entrypoint_5", "content_actors_enemies")
         }
     }
 }

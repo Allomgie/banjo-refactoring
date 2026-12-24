@@ -167,9 +167,9 @@ The walker library of the ground enemies: all 61 functions of the four overlays 
 - Mutation, scouting rounds w4-0002, w4-0003, w4-0004 (1110 generated mutants and 5 copies): 1009 caught, 2 timeouts (loops), 88 survived, 16 build errors.
   - The survivors led to sharper cases: the notice delay, timers, facing angles at the borders, the senses' answers, the buttons, the hit table, speeds at the borders, the end of the notice.
   - Claimed equivalent:
-    - m0033: the block was just made as zeroes, and `reset` stores the zeroed result again.
     - m0212: at a ratio of exactly 0.4 the branch stores 0.4 again.
     - m0886: only the first `STUN_RING_POINTS` (5) places of the array are handed out and read.
+  - Corrected later, m0033 (the start without `walker.steer.reset()`): it was claimed equivalent for a block just made as zeroes. `func_800FFECC` keeps the words of a block that is there already, so the reset counts. Unit 5b-1 walkers added that case, and the mutant is caught there (`m0033w`, ticket w6-0001, 790 mismatches in `sucoaster_entrypoint_0`). The number of equivalent ones in the final round below still includes it.
   - Unreachable (the table is constant ROM data): m0522 and m1047. No row of the table has an attack range of 0 or 1. The tool's flag for both is `equivalent`.
   - Compiling copies of the build errors: x001 to x016.
 - Mutation, final round: all 1126 mutants on one tree (source hash 11adb01f74ad), in the tickets w4-0010 to w4-0014: 1103 caught, 2 timeouts (endless loops, counted as caught), 5 with the flag `equivalent` (3 equivalent, 2 unreachable), 16 build errors, no other survivor.

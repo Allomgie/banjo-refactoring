@@ -1401,7 +1401,9 @@ stubs = [
   { callee = "func_80016B54", args = ["i32", "i32"], returns = "i32", value = "random" },
   { callee = "func_80018820", args = ["i32", "f32", "f32"] },
   { callee = "func_8001B668", args = ["i32", "i32"], returns = "i16", values = [2, 3] },
+  { callee = "func_8001B710", args = ["i16", "i32"], returns = "i32", value = 1 },
   { callee = "func_8001B754", args = ["i32"] },
+  { callee = "func_8001B7B8", args = ["i16"], returns = "i32", value = 32 },
   { callee = "func_800B5BE4", args = ["i32"], returns = "u32", value = "random" },
   { callee = "func_800BABB8", args = ["u32", "f32[3]", "f32[3]", "f32", "ptr"], returns = "u32", value = "random" },
   { callee = "func_800C2FDC", args = ["u32"] },
@@ -1458,7 +1460,7 @@ stubs = [
   { callee = "kind_a.info", callback = true, returns = "ptr", object = { type = "ActorInfoA*", name = "info_a" } },
   { callee = "a.on_message", callback = true, args = ["ptr", "i32"], returns = "i32", value = "random", per_call = 4 },
 ]
-notes = "The start (C1): the block of the part and the host's 4 bytes."
+notes = "The start (C1): the block of the part and the host's 4 bytes, made and zeroed, or there already and kept with its words (the look at its size and the reallocation are stubs)."
 
 [[function]]
 original = "sucoaster_entrypoint_1"

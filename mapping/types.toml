@@ -39668,3 +39668,45 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The ROM content of the crystal baddie (overlays/ch/crystalbaddie.c): the sounds D_808006AC and D_808006BC and the splinters' script D_808006CC (all _chcrystalbaddie)."
+
+# 5b-1 walkers (bt_game_content::actors::enemies::{goblin, fairground_worker, tdl_dinosaur, ai::walker::common})
+
+[[type]]
+name = "GroundRing"
+module = "bt_game::actors::enemies::ai::walker::common"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The measures of a ring of ground particles: how far in front of the actor its centre lies, how far below it the particles aim, and its radius. The literals of func_8080007C_chfactorygoblin and func_8080013C_chfairgroundworker."
+
+[[type]]
+name = "GoblinData"
+module = "bt_game::actors::enemies::goblin"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The goblin's ROM content: the particle script D_808002E0_chfactorygoblin."
+
+[[type]]
+name = "FairgroundWorkerData"
+module = "bt_game::actors::enemies::fairground_worker"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The fairground workers' ROM content: the shadow's bone states D_80800428_chfairgroundworker and the particle script D_80800430_chfairgroundworker."
+
+[[type]]
+name = "DinosaurData"
+module = "bt_game::actors::enemies::tdl_dinosaur"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The Terrydactyland dinosaur's ROM content: the pieces of ice D_80800468, the approach dialog D_80800528 and the framing of the dialog's camera D_80800544_chdinocoaster."

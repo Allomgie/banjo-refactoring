@@ -5057,10 +5057,10 @@ summary = "Bigfoot enemy of Hailfire Peaks. The TU only holds its ActorInfo and 
 confidence = "medium"
 evidence = "Only call: _sucoaster_entrypoint_0(actor, 0) (overlays/su/coaster.c, which uses su/coaster/data, su/baddie/routeDll and su/chase). Overlay order: chbigfoot sits between chgobihailfire and chbiggafoot/chicestationbits, which are Hailfire Peaks overlays."
 merge_with = ["overlays/su/coaster.c"]
-rust_notes = "In Rust this is a data entry (CoasterBaddieConfig) for the generic coaster behaviour, not its own code module; keep the leaf only if the config needs code."
+rust_notes = "Ported in `bt_game_content::actors::enemies::bigfoot` (2 of 2 functions). A member of the walker (`actors::enemies::ai::walker`): its block 0 is a plain `Walker`, and the walker's hooks stand in its descriptor. Compared against the original in the runner (spec verification/specs/bt_game_content/actors/enemies/bigfoot.toml)."
 asm_only = []
 open_questions = "The world comes from overlay order only. What the coaster behaviour (su/coaster) does exactly is classified elsewhere."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -6878,10 +6878,10 @@ summary = "A Terrydactyland dinosaur baddie on the shared walking-baddie AI (suc
 confidence = "medium"
 evidence = "_sucoaster_entrypoint_0/2/10/21/22; func_808002CC aligns rotation[0]/[2] to the ground normal (func_801051C8 + func_800F1B78, smoothed 30 deg/s); _subaddiedialog_entrypoint_7 approach dialog; message 0x2E with text 0x17B8 -> func_8009032C(0x20) -> func_800C7074(0x20, 1) = set ability flag FLAG_0ED + 0x20 = FLAG_10D_ABILITY_TREX_ROAR; message 0x38 sets the global mailbox func_80101074 and returns 10; message 0x52 dialog camera. No map check; world from the 'dino' group and the Roar ability (T-Rex is the TDL transformation)."
 merge_with = []
-rust_notes = "Specialisation of the shared sucoaster baddie AI (trait impl with config + hooks). The ability grant should call the player abilities API. The global mailbox (func_80101074) becomes a return value (see 4.3)."
+rust_notes = "Ported in `bt_game_content::actors::enemies::tdl_dinosaur` (5 of 5 functions). A member of the walker (`actors::enemies::ai::walker`): its block 0 is a plain `Walker`, and the walker's hooks stand in its descriptor. Its target roll and the yaw it resumes lie in `Motion::velocity`, as in the original. Compared against the original in the runner (spec verification/specs/bt_game_content/actors/enemies/tdl_dinosaur.toml)."
 asm_only = []
 open_questions = "Which dinosaur this is in game terms (and whether it is a baddie or a friendly that only charges) - the code shows chase AI plus a talk mode."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8177,10 +8177,10 @@ summary = "Grunty Industries 'goblin' baddie built on the shared su/coaster walk
 confidence = "medium"
 evidence = "_sucoaster_entrypoint_0/21 (su/coaster is the shared route-walking enemy AI also used by bigfoot, hillbilly, lagoon/pirate, warriorbaddy, fair/groundworker); func_8010A3E8 (1EE27C0 actor interaction); particles 1E93440/1E8DFA0 (func_800B53A4, func_800BABB8); same pattern as overlays/ch/fair/groundworker.c."
 merge_with = []
-rust_notes = "Implement as a CoasterEnemy config (speed, attack effect) instead of code; the 0xB6 hook becomes an on_attack callback."
+rust_notes = "Ported in `bt_game_content::actors::enemies::goblin` (4 of 4 functions). A member of the walker (`actors::enemies::ai::walker`): its block 0 is a plain `Walker`, and the walker's hooks stand in its descriptor. The ring of particles is `ai::walker::common::emit_ground_ring`. Compared against the original in the runner (spec verification/specs/bt_game_content/actors/enemies/goblin.toml)."
 asm_only = []
 open_questions = "Which GI enemy 'goblin' is in-game is not confirmed; no map id is checked."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -8783,10 +8783,10 @@ summary = "Witchyworld fairground worker baddie on the shared su/coaster walking
 confidence = "medium"
 evidence = "_sucoaster_entrypoint_0/2/21 (shared enemy AI, also used by ch/factory/goblin.c, bigfoot, hillbilly, lagoon/pirate); _chbadshad_entrypoint_3 shadow; particles 1E93440/1E8DFA0; four ActorInfo getters; no map id checked, world taken from the 'fair' directory."
 merge_with = []
-rust_notes = "Same as goblin.c: data config of a CoasterEnemy (scale 0.85, speed 0.7, attack effect)."
+rust_notes = "Ported in `bt_game_content::actors::enemies::fairground_worker` (8 of 8 functions; the four getters are one `info`). A member of the walker (`actors::enemies::ai::walker`): its block 0 is a plain `Walker`, and the walker's hooks stand in its descriptor. The ring of particles is `ai::walker::common::emit_ground_ring`. Compared against the original in the runner (spec verification/specs/bt_game_content/actors/enemies/fairground_worker.toml)."
 asm_only = []
 open_questions = "In-game identity of the 'groundworker' not confirmed."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -11430,10 +11430,10 @@ summary = "A small JRL enemy built on the generic walking-baddie engine (su/coas
 confidence = "medium"
 evidence = "_sucoaster_entrypoint_0 (overlays/su/coaster.c, the shared route/attack baddie engine also used by many ch baddies); func_80102FDC (anim speed, core2/1EDC7B0) and func_8010A3E8 (writes s16 at actor+0x92 = 256*f, core2/1EE27C0)."
 merge_with = ["overlays/su/coaster.c"]
-rust_notes = "Pure configuration: in Rust a BaddieConfig row for the shared walking-baddie behaviour."
+rust_notes = "Ported in `bt_game_content::actors::enemies::pirate` (2 of 2 functions). A member of the walker (`actors::enemies::ai::walker`): its block 0 is a plain `Walker`, and the walker's hooks stand in its descriptor. Compared against the original in the runner (spec verification/specs/bt_game_content/actors/enemies/pirate.toml)."
 asm_only = []
 open_questions = "Which in-game enemy this is (probably Seaman Grublin) is not provable from code; name kept from the file."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -15830,10 +15830,10 @@ summary = "A 'warrior' baddie that is only data plus a tiny init: it hands the a
 confidence = "medium"
 evidence = "_sucoaster_entrypoint_0(actor, 0) initialises the shared coaster AI, then func_80102FDC(scale*1.5), func_8010A3E8(0.4), _sucoaster_entrypoint_10(actor, 2) unless bit at +0x78 is set. Same pattern as ch/bigfoot.c and ch/factory/goblin.c (su/coaster users)."
 merge_with = []
-rust_notes = "Pure configuration of the shared CoasterBaddie behaviour: in Rust an entry in a data table of coaster baddie kinds, not its own file if the table is used."
+rust_notes = "Ported in `bt_game_content::actors::enemies::warrior` (2 of 2 functions). A member of the walker (`actors::enemies::ai::walker`): its block 0 is a plain `Walker`, and the walker's hooks stand in its descriptor. Compared against the original in the runner (spec verification/specs/bt_game_content/actors/enemies/warrior.toml)."
 asm_only = []
 open_questions = "Which world the warrior belongs to is not visible (no map ids); the name suggests an MT or TDL tribal warrior."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

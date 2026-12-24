@@ -29,7 +29,7 @@ use bt_core::math::vec3::{ShortVec3, Vec3, distance_squared, distance_squared_xz
 use bt_core::time::seconds_to_frames;
 use bt_game_core::actors::framework::animation::playback::AnimationIndex;
 use bt_game_core::actors::framework::array::ActorIndex;
-use bt_game_core::actors::framework::kind::ActorId;
+use bt_game_core::actors::framework::kind::{ActorId, ActorInfo};
 use bt_game_core::actors::framework::kit::joy::StickYawOptions;
 use bt_game_core::actors::framework::kit::route::{
     Headings, SteerBlock, SteerOptions, SteerResult,
@@ -49,6 +49,7 @@ use bt_render::particles::manager::EmitterId;
 
 use self::common::{AiServices, acquire_expression_with, answer_look_angles, hold_gaze};
 use self::params::{WalkerCue, WalkerKind, WalkerKindRow};
+use crate::handlers::WALKER_HIT;
 
 /// The walker's states: constants of the actor's state number (O5: any number passes; a member's
 /// own states start at [`FIRST_OF_MEMBER`](state::FIRST_OF_MEMBER)).
@@ -757,6 +758,20 @@ fn steer_part<W: WalkerWorld, S: WalkerHost>(
 }
 
 // ---- the hooks ----
+
+/// The hooks the members' descriptors have in common: the walker's update, draw, remove and
+/// message hooks and its table of contact handlers. A member puts its own hooks over them. The
+/// descriptors' standard slots (the path follower, the spawn) are not named here.
+pub fn member_info<W: WalkerWorld, S: WalkerHost>() -> ActorInfo<W> {
+    ActorInfo {
+        update: Some(update::<W, S>),
+        draw: Some(common::draw::<W>),
+        on_remove: Some(common::on_remove::<W>),
+        handlers: Some(WALKER_HIT),
+        on_message: Some(on_message::<W, S>),
+        ..ActorInfo::default()
+    }
+}
 
 /// Makes the walker's block (the host's state, zeroed) and starts the walker: its kind by the
 /// marker's kind, its section, a cleared steering result, its leash, the two flags of the first

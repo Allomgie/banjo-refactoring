@@ -230,8 +230,12 @@ pub struct Enemies {
     pub boxing_glove: crate::actors::enemies::boxing_glove::BoxingGloveData,
     /// The crystal baddie's ROM content.
     pub crystal_baddie: crate::actors::enemies::crystal_baddie::CrystalBaddieData,
+    /// The fairground workers' ROM content.
+    pub fairground_worker: crate::actors::enemies::fairground_worker::FairgroundWorkerData,
     /// The gargoyle's and its fireball's ROM content.
     pub gargoyle: crate::actors::enemies::gargoyle::GargoyleData,
+    /// The goblin's ROM content.
+    pub goblin: crate::actors::enemies::goblin::GoblinData,
     /// The lava hand's ROM content.
     pub lava_hand: crate::actors::enemies::lava_hand::LavaHandData,
     /// The Minjo's ROM content.
@@ -242,6 +246,8 @@ pub struct Enemies {
     pub stomping_plains_foot: crate::actors::enemies::stomping_plains_foot::StompingPlainsFootData,
     /// The stone dart gun's and its dart's ROM content.
     pub stone_dart_gun: crate::actors::enemies::stone_dart_gun::StoneDartGunData,
+    /// The Terrydactyland dinosaur's ROM content.
+    pub tdl_dinosaur: crate::actors::enemies::tdl_dinosaur::DinosaurData,
     /// The TNT box's and its stick's ROM content.
     pub tnt_box: crate::actors::enemies::tnt_box::TntBoxData,
     /// The flyer library's tables: its kinds, their ice chunks and its sounds.
