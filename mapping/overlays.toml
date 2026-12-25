@@ -4249,10 +4249,10 @@ summary = "A generic route-following baddie built on the su/coaster baddie frame
 confidence = "low"
 evidence = "All behaviour goes through _sucoaster_entrypoint_0/2/3/6/7/10/13/19/21 (shared with ch/hillbilly, ch/warriorbaddy, ch/dino/coaster, ch/digger/ground), plus su/baddie routeDll, joy, Dll, audioquick. No map id or flag checks, no callers (spawned by actor id via ch2dbaddy_entrypoint_0). Random sound variant chosen from a 3-entry table (func_800DC128(0,3))."
 merge_with = []
-rust_notes = "Implements the coaster-baddie trait; states 2/3/8/0x13-0x16 become an enum, message ids 1/2/0x38/0x42/0x95 become the actor message enum. _sucoaster_entrypoint_21 (default message handler, unresolved) is the trait's default method."
+rust_notes = "Ported in `bt_game_content::actors::enemies::baddy_2d` (13 of 13 functions; `driver_presses_action` and `retreat_or_leave` are in `hillbilly::burrowing`, once for both kinds). A member of the walker (`actors::enemies::ai::walker`): its descriptor is `walker::member_info` over `Baddy2d` with hooks of its own; its states are the hidden one (19), the emerging (20), the way back (21) and the sinking (22). It picks one of three models each time it hides. Compared against the original in the runner (spec verification/specs/bt_game_content/actors/enemies/baddy_2d.toml)."
 asm_only = []
 open_questions = "What '2D baddy' is in the game and where it appears (no map ids in the TU); _sucoaster_entrypoint_21 is unresolved in the facts. Classification as enemy relies on the hit/chase logic."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -10067,10 +10067,10 @@ summary = "Hillbilly baddie built on the shared su/coaster walker-enemy framewor
 confidence = "medium"
 evidence = "It makes about 20 calls into su/coaster (entrypoints 0,2,3,6,7,10,13,19,20,21) and uses su/baddie/routeDll, joy, skeleton and audioquick. Model swap goes through func_80103140/func_801032B0 to 0x789/0x78A with func_8010A3E8 speed 0.75/1.0. The death state (0xC) spawns particles and is non-solid. No map id or flag is checked, and nothing calls into the TU."
 merge_with = []
-rust_notes = "Write it as a specialisation of the su/coaster enemy behaviour (trait with default handlers, and hillbilly overrides states 19-22 and messages 1/2/0x42/0x8F/0x95/0x38). The bitfields at actor+0x64/0x78 (hidden, ambush) become named bools."
+rust_notes = "Ported in `bt_game_content::actors::enemies::hillbilly` (15 of 15 functions; `driver_presses_action` and `retreat_or_leave` are in `hillbilly::burrowing`, once for both kinds). A member of the walker (`actors::enemies::ai::walker`): its descriptor is `walker::member_info` over `Hillbilly` with hooks of its own; its states are the rise (19), the ducking (20), the way back (21) and the burrowed one (22). Compared against the original in the runner (spec verification/specs/bt_game_content/actors/enemies/hillbilly.toml)."
 asm_only = []
 open_questions = "Which world is it in? Nothing in the code ties it to a level, so 'global' is a placeholder. Check where actor kinds with models 0x789/0x78A are placed. Unresolved call _sucoaster_entrypoint_21 (default message handler) is still undecompiled in su/coaster."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

@@ -606,6 +606,26 @@ mod ground_ring_services {
     }
 }
 
+mod baddy2d_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::actors::enemies::baddy_2d::*;
+    use bt_game_content::actors::enemies::hillbilly::burrowing::BurrowerServices;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::audio::SoundDesc;
+    impl bt_game_content::actors::enemies::baddy_2d::Baddy2dServices for crate::world::World {
+        fn play_one_shot(&mut self, actor: ActorIndex, position: Option<&Vec3>, sound: SoundDesc) {
+            not_ported!("_subaddieaudioquick_entrypoint_2", "content_actors_enemies")
+        }
+        fn animation_timer(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80101F24", "content_actors_enemies")
+        }
+        fn next_int_in(&mut self, low: i32, high: i32) -> i32 {
+            not_ported!("func 800DC128", "content_actors_enemies")
+        }
+    }
+}
+
 mod boxing_glove_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
@@ -1207,6 +1227,82 @@ mod goblin_services {
     impl bt_game_content::actors::enemies::goblin::GoblinServices for crate::world::World {
         fn next_int_in(&mut self, low: i32, high: i32) -> i32 {
             not_ported!("func 800DC128", "content_actors_enemies")
+        }
+    }
+}
+
+mod hillbilly_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::actors::enemies::hillbilly::burrowing::BurrowerServices;
+    use bt_game_content::actors::enemies::hillbilly::*;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    impl bt_game_content::actors::enemies::hillbilly::HillbillyServices for crate::world::World {
+        fn set_model(&mut self, actor: ActorIndex, model: u16, animation: u16) -> u16 {
+            not_ported!("func 80103140", "content_actors_enemies")
+        }
+        fn drawn_point_or_position(&mut self, marker: MarkerId, point: i32) -> (Vec3, bool) {
+            not_ported!("_subaddieskeleton_entrypoint_3", "content_actors_enemies")
+        }
+        fn create_from_script(
+            &mut self,
+            position: &Vec3,
+            point: Option<&Vec3>,
+            scale: f32,
+            count: i32,
+            script: ParticleScriptRef,
+        ) {
+            not_ported!("func 800BBCB8", "content_actors_enemies")
+        }
+        fn set_part_selector(&mut self, index: i32, value: i32) {
+            not_ported!("func 800DF744", "content_actors_enemies")
+        }
+    }
+}
+
+mod burrower_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::actors::enemies::ai::walker::WalkerServices;
+    use bt_game_content::actors::enemies::hillbilly::burrowing::*;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::audio::SoundDesc;
+    impl bt_game_content::actors::enemies::hillbilly::burrowing::BurrowerServices
+        for crate::world::World
+    {
+        fn button_frames(&mut self, actor: ActorIndex, button: i32) -> i32 {
+            not_ported!("_subaddiejoy_entrypoint_6", "content_actors_enemies")
+        }
+        fn set_model_keeping_animation(
+            &mut self,
+            actor: ActorIndex,
+            model: u16,
+            animation: u16,
+        ) -> u16 {
+            not_ported!("func 801032B0", "content_actors_enemies")
+        }
+        fn play_one_shot_at(
+            &mut self,
+            actor: ActorIndex,
+            position: Option<&Vec3>,
+            sound: SoundDesc,
+            time: f32,
+        ) -> bool {
+            not_ported!("_subaddieaudioquick_entrypoint_3", "content_actors_enemies")
+        }
+        fn set_smooth_transition(&mut self, actor: ActorIndex, smooth: bool) {
+            not_ported!("func 801020DC", "content_actors_enemies")
+        }
+        fn set_target_yaw_randomly(
+            &mut self,
+            actor: ActorIndex,
+            yaw: f32,
+            min_offset: f32,
+            max_offset: f32,
+        ) {
+            not_ported!("func 8010297C", "content_actors_enemies")
         }
     }
 }

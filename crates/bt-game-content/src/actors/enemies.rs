@@ -5,6 +5,7 @@
 //! kinds is [`enemy_kinds`].
 
 pub mod ai;
+pub mod baddy_2d;
 pub mod bigfoot;
 pub mod boxing_glove;
 pub mod crystal_baddie;
@@ -13,6 +14,7 @@ pub mod fairground_worker;
 pub mod fire_imp;
 pub mod gargoyle;
 pub mod goblin;
+pub mod hillbilly;
 pub mod lava_hand;
 pub mod lil_terry;
 pub mod minjo;
@@ -26,6 +28,7 @@ pub mod wall_snake;
 pub mod warrior;
 pub mod zubba;
 
+use baddy_2d::{Baddy2dWorld, baddy_2d_kinds};
 use bigfoot::bigfoot_kinds;
 use boxing_glove::{BoxingGloveWorld, boxing_glove_kinds};
 use bt_game_core::actors::framework::{KindEntry, kind::ActorId};
@@ -35,6 +38,7 @@ use fairground_worker::{FairgroundWorkerWorld, fairground_worker_kinds};
 use fire_imp::{FireImpWorld, fire_imp_kinds};
 use gargoyle::{GargoyleWorld, gargoyle_kinds};
 use goblin::{GoblinWorld, goblin_kinds};
+use hillbilly::{HillbillyWorld, hillbilly_kinds};
 use lava_hand::{LavaHandWorld, lava_hand_kinds};
 use lil_terry::lil_terry_kinds;
 use minjo::{MinjoWorld, minjo_kinds};
@@ -63,6 +67,8 @@ pub trait EnemiesWorld:
     + TntBoxWorld
     + FairgroundWorkerWorld
     + GoblinWorld
+    + HillbillyWorld
+    + Baddy2dWorld
     + DinosaurWorld
     + WallSnakeWorld
     + ZubbaWorld
@@ -83,6 +89,8 @@ impl<W> EnemiesWorld for W where
         + TntBoxWorld
         + FairgroundWorkerWorld
         + GoblinWorld
+        + HillbillyWorld
+        + Baddy2dWorld
         + DinosaurWorld
         + WallSnakeWorld
         + ZubbaWorld
@@ -106,6 +114,8 @@ pub fn enemy_kinds<W: EnemiesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     kinds.extend(bigfoot_kinds::<W>());
     kinds.extend(fairground_worker_kinds::<W>());
     kinds.extend(goblin_kinds::<W>());
+    kinds.extend(hillbilly_kinds::<W>());
+    kinds.extend(baddy_2d_kinds::<W>());
     kinds.extend(pirate_kinds::<W>());
     kinds.extend(tdl_dinosaur_kinds::<W>());
     kinds.extend(warrior_kinds::<W>());

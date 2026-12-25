@@ -21,9 +21,16 @@ pub const SWITCH_POUND: HandlersRef = HandlersRef(7);
 pub const SWITCH_PRESS: HandlersRef = HandlersRef(8);
 
 /// The walker library's hit table (`sucoasterhit_entrypoint_0`, `D_80800CB0_sucoasterhit`): a
-/// touch, an attack and a shot go to the walker's reactions, a hit is the walker's own. Places 10
-/// and 11 are for other enemies (5b).
+/// touch, an attack and a shot go to the walker's reactions, a hit is the walker's own.
 pub const WALKER_HIT: HandlersRef = HandlersRef(9);
+
+/// The walker library's hit table over the hillbilly's block 0
+/// (`walker::hit::hit_handlers::<W, Hillbilly>`).
+pub const HILLBILLY_HIT: HandlersRef = HandlersRef(10);
+
+/// The walker library's hit table over the 2D baddy's block 0
+/// (`walker::hit::hit_handlers::<W, Baddy2d>`).
+pub const BADDY_2D_HIT: HandlersRef = HandlersRef(11);
 
 /// The flyer library's hit table (`sucoasterfly_entrypoint_0`, `D_80802280_sucoasterfly`): an
 /// attack and a shot go to the flyer's reactions, a hit is the flyer's own.

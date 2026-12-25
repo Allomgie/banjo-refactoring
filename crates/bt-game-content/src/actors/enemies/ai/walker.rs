@@ -1521,8 +1521,8 @@ fn update_idle<W: WalkerWorld, S: WalkerHost>(world: &mut W, actor: ActorIndex) 
 /// The option word of the wandering steps.
 const WANDER_OPTIONS: SteerOptions =
     SteerOptions(SteerOptions::AVOID_ACTORS.0 | SteerOptions::FIND_OBSTACLE.0);
-/// The option word of the chase and the attack.
-const CHASE_OPTIONS: SteerOptions = SteerOptions(
+/// The option word of the chase and the attack, and of the members' ways back.
+pub(in crate::actors) const CHASE_OPTIONS: SteerOptions = SteerOptions(
     SteerOptions::SWAP_HEADINGS.0
         | LIMIT_TO_ANCHOR.0
         | SteerOptions::FIND_OBSTACLE.0

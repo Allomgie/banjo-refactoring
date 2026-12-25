@@ -226,6 +226,8 @@ pub struct Interactables {
 /// The state of `actors::enemies`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Enemies {
+    /// The 2D baddy's ROM content.
+    pub baddy_2d: crate::actors::enemies::baddy_2d::Baddy2dData,
     /// The boxing glove's and its base's ROM content.
     pub boxing_glove: crate::actors::enemies::boxing_glove::BoxingGloveData,
     /// The crystal baddie's ROM content.
@@ -240,6 +242,8 @@ pub struct Enemies {
     pub gargoyle: crate::actors::enemies::gargoyle::GargoyleData,
     /// The goblin's ROM content.
     pub goblin: crate::actors::enemies::goblin::GoblinData,
+    /// The hillbilly's ROM content.
+    pub hillbilly: crate::actors::enemies::hillbilly::HillbillyData,
     /// The lava hand's ROM content.
     pub lava_hand: crate::actors::enemies::lava_hand::LavaHandData,
     /// The Minjo's ROM content.

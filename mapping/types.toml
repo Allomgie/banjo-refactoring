@@ -40082,3 +40082,45 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The local block of Hag 1's battery (the actor's actorData words): the place its hum and its explosion come from, words 0 to 2."
+
+# 5b-1 hillbilly (bt_game_content::actors::enemies::{hillbilly, baddy_2d})
+
+[[type]]
+name = "Hillbilly"
+module = "bt_game::actors::enemies::hillbilly"
+kind = "struct"
+size = "0x28"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Data block 0 of the hillbilly: the walker's part, where the hand was last drawn (+0x1C) and the hideout (+0x22)."
+
+[[type]]
+name = "HillbillyData"
+module = "bt_game::actors::enemies::hillbilly"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The hillbilly's ROM content: the ice D_80800B54, the sound D_80800CA8 and the particle scripts D_80800CB4 and D_80800CF0_chhillbilly."
+
+[[type]]
+name = "Baddy2d"
+module = "bt_game::actors::enemies::baddy_2d"
+kind = "struct"
+size = "0x26"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Data block 0 of the 2D baddy: the walker's part, the hideout (+0x1C) and the model (+0x22)."
+
+[[type]]
+name = "Baddy2dData"
+module = "bt_game::actors::enemies::baddy_2d"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The 2D baddy's ROM content: the ice D_80800A3C, the sounds D_80800AE4 and D_80800AF4 and the three models D_80800B00_ch2dbaddy."
