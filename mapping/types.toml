@@ -40124,3 +40124,55 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The 2D baddy's ROM content: the ice D_80800A3C, the sounds D_80800AE4 and D_80800AF4 and the three models D_80800B00_ch2dbaddy."
+
+# --- unit 5b-2 armoured_caveman: overlays/ch/armouredcaveman.c, overlays/ch/biggafoot.c ---
+
+[[type]]
+name = "ArmouredCavemanData"
+module = "bt_game::actors::enemies::armoured_caveman"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the armoured caveman (overlays/ch/armouredcaveman.c): the framing of its dialogs D_80800B68, the dust D_80800B78, the sounds of its steps D_80800BA4 with their marks D_80800BBC, D_80800BB0, of its club D_80800C08 and D_80800C14 and of its fall D_80800C20, its voice D_80800BCC, D_80800BDC, D_80800BEC and D_80800BF4 with the script D_80800BFC (all _charmouredcaveman)."
+
+[[type]]
+name = "VoiceSound"
+module = "bt_game::actors::enemies::armoured_caveman"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One sound of the armoured caveman's voice: the mark of the animation it comes at, its pitch, sound and volume. The original has a table for each of the four."
+
+[[type]]
+name = "BiggafootData"
+module = "bt_game::actors::enemies::biggafoot"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the biggafoot and its projectile (overlays/ch/biggafoot.c): the countdown's shots D_80801030, reverbs D_80801038 and sound D_80801224, the curve of the run-off's speed D_80801124, the box behind the biggafoot D_8080113C and D_80801148, the projectile's flight D_80801154 and D_8080115C, the strike D_80801170, the dialogs D_80801188 and D_80801198, the sounds of the animations D_808011B4 to D_80801218 (all _chbiggafoot)."
+
+[[type]]
+name = "ProjectileData"
+module = "bt_game::actors::enemies::biggafoot::projectile"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of what the biggafoot throws: the sound of its explosion D_80801238 and its smoke D_80801244 (_chbiggafoot)."
+
+[[type]]
+name = "Flight"
+module = "bt_game::actors::enemies::biggafoot::projectile"
+kind = "struct"
+size = 32
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of what the biggafoot throws: where it lands (+0x00), the seconds it flies (+0x0C) and where it starts (+0x10); the last word is unused."

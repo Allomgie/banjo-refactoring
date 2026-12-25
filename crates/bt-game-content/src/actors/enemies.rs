@@ -5,8 +5,10 @@
 //! kinds is [`enemy_kinds`].
 
 pub mod ai;
+pub mod armoured_caveman;
 pub mod baddy_2d;
 pub mod bigfoot;
+pub mod biggafoot;
 pub mod boxing_glove;
 pub mod crystal_baddie;
 pub mod eyeball_plant;
@@ -28,8 +30,10 @@ pub mod wall_snake;
 pub mod warrior;
 pub mod zubba;
 
+use armoured_caveman::{ArmouredCavemanWorld, armoured_caveman_kinds};
 use baddy_2d::{Baddy2dWorld, baddy_2d_kinds};
 use bigfoot::bigfoot_kinds;
+use biggafoot::{BiggafootWorld, biggafoot_kinds};
 use boxing_glove::{BoxingGloveWorld, boxing_glove_kinds};
 use bt_game_core::actors::framework::{KindEntry, kind::ActorId};
 use crystal_baddie::{CrystalBaddieWorld, crystal_baddie_kinds};
@@ -54,7 +58,9 @@ use zubba::{ZubbaWorld, zubba_kinds};
 
 /// What the kinds of the family need of the world.
 pub trait EnemiesWorld:
-    BoxingGloveWorld
+    ArmouredCavemanWorld
+    + BiggafootWorld
+    + BoxingGloveWorld
     + CrystalBaddieWorld
     + EyeballPlantWorld
     + FireImpWorld
@@ -76,7 +82,9 @@ pub trait EnemiesWorld:
 }
 
 impl<W> EnemiesWorld for W where
-    W: BoxingGloveWorld
+    W: ArmouredCavemanWorld
+        + BiggafootWorld
+        + BoxingGloveWorld
         + CrystalBaddieWorld
         + EyeballPlantWorld
         + FireImpWorld
@@ -101,6 +109,8 @@ impl<W> EnemiesWorld for W where
 /// original's table of getters, `ge/markersDll.c`).
 pub fn enemy_kinds<W: EnemiesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     let mut kinds = gargoyle_kinds::<W>();
+    kinds.extend(armoured_caveman_kinds::<W>());
+    kinds.extend(biggafoot_kinds::<W>());
     kinds.extend(boxing_glove_kinds::<W>());
     kinds.extend(crystal_baddie_kinds::<W>());
     kinds.extend(eyeball_plant_kinds::<W>());

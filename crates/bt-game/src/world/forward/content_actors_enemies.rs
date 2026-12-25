@@ -606,6 +606,179 @@ mod ground_ring_services {
     }
 }
 
+mod armoured_caveman_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_audio::sfx::SourceId;
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::actors::enemies::armoured_caveman::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::actors::framework::world::SoundScriptRef;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::actors::player::TransformationMask;
+    use bt_game_core::collectibles::CollectibleRef;
+    use bt_game_core::subsystems::camera::shakes::ShakeAxis;
+    use bt_game_core::subsystems::camera::shakes::ShakeRef;
+    use bt_game_core::subsystems::physics::deflect::KeepOutMask;
+    use bt_game_core::subsystems::physics::steps::Motion;
+    use bt_game_core::subsystems::physics::steps::MoveResult;
+    use bt_game_core::subsystems::physics::steps::MoveSteps;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_render::particles::manager::EmitterId;
+    impl bt_game_content::actors::enemies::armoured_caveman::ArmouredCavemanServices
+        for crate::world::World
+    {
+        fn next_float_in(&mut self, low: f32, high: f32) -> f32 {
+            not_ported!("func 800DC178", "content_actors_enemies")
+        }
+        fn request_constant(&mut self, channel: usize, intensity: f32, duration: f32) {
+            not_ported!("func 80018820", "content_actors_enemies")
+        }
+        fn start_shake(&mut self, axis: ShakeAxis, amplitude: f32, decay: f32) -> ShakeRef {
+            not_ported!("func 800E15CC", "content_actors_enemies")
+        }
+        fn ending_cutscene_runs(&mut self) -> bool {
+            not_ported!("_glcutDll_entrypoint_20", "content_actors_enemies")
+        }
+        fn progress_flag(&mut self, flag: GameFlag) -> bool {
+            not_ported!("func 800DA298", "content_actors_enemies")
+        }
+        fn set_progress_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA544", "content_actors_enemies")
+        }
+        fn progress_counter(&mut self, first: GameFlag, bits: i32) -> i32 {
+            not_ported!("func 800DA564", "content_actors_enemies")
+        }
+        fn set_progress_counter(&mut self, first: GameFlag, value: i32, bits: i32) {
+            not_ported!("func 800DA7A8", "content_actors_enemies")
+        }
+        fn count_progress_flags(&mut self, first: GameFlag, count: i32) -> i32 {
+            not_ported!("func 800DA980", "content_actors_enemies")
+        }
+        fn collected_state(&mut self, item: CollectibleRef) -> i32 {
+            not_ported!("func 800D0B68", "content_actors_enemies")
+        }
+        fn spawn_collectible(
+            &mut self,
+            item: CollectibleRef,
+            position: Option<&Vec3>,
+            mode: u32,
+            parent: Option<MarkerId>,
+        ) {
+            not_ported!("func 800D1000", "content_actors_enemies")
+        }
+        fn is_stopped(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80101DDC", "content_actors_enemies")
+        }
+        fn has_passed(&mut self, actor: ActorIndex, time: f32) -> bool {
+            not_ported!("func 80101E14", "content_actors_enemies")
+        }
+        fn play_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80102424", "content_actors_enemies")
+        }
+        fn turn_yaw(&mut self, actor: ActorIndex, factor: f32, dead_zone: f32, max_step: f32) {
+            not_ported!("func 80102BF8", "content_actors_enemies")
+        }
+        fn move_actor(
+            &mut self,
+            actor: ActorIndex,
+            motion: &mut Motion,
+            steps: MoveSteps,
+        ) -> MoveResult {
+            not_ported!("func 8010B990", "content_actors_enemies")
+        }
+        fn keep_out_of_cylinder(
+            &mut self,
+            centre: &Vec3,
+            y_max: f32,
+            y_min: f32,
+            radius: f32,
+            mask: KeepOutMask,
+        ) -> KeepOutMask {
+            not_ported!("_sudeflect_entrypoint_1", "content_actors_enemies")
+        }
+        fn has_transformation_in(&mut self, player: PlayerSlot, forms: TransformationMask) -> bool {
+            not_ported!("func 800F64A4", "content_actors_enemies")
+        }
+        fn spawn_hit_sparks(&mut self, actor: ActorIndex, attacker: Option<MarkerId>) {
+            not_ported!("func 80109600", "content_actors_enemies")
+        }
+        fn model_centre(&mut self, actor: ActorIndex) -> Vec3 {
+            not_ported!("func 80103DFC", "content_actors_enemies")
+        }
+        fn queue_reward_spawn(&mut self, words: [u32; 5]) {
+            not_ported!(
+                "_chbaddiesetup_entrypoint_10,_chbaddiesetup_entrypoint_5",
+                "content_actors_enemies"
+            )
+        }
+        fn start_dialog(
+            &mut self,
+            owner: Option<MarkerId>,
+            dialog: u32,
+            options: u32,
+            camera_target: &Vec3,
+            argument: i16,
+        ) -> u32 {
+            not_ported!("_subaddiedialog_entrypoint_11", "content_actors_enemies")
+        }
+        fn set_shot_scaled(&mut self, framing: &[f32; 4], scale: f32) {
+            not_ported!("_gcdialogcamera_entrypoint_3", "content_actors_enemies")
+        }
+        fn play_one_shot_at(
+            &mut self,
+            actor: ActorIndex,
+            position: Option<&Vec3>,
+            sound: SoundScriptRef,
+            time: f32,
+        ) -> bool {
+            not_ported!("_subaddieaudioquick_entrypoint_3", "content_actors_enemies")
+        }
+        fn play_one_shot_at_any(
+            &mut self,
+            actor: ActorIndex,
+            position: Option<&Vec3>,
+            sound: SoundScriptRef,
+            times: &[f32],
+        ) -> bool {
+            not_ported!("_subaddieaudioquick_entrypoint_4", "content_actors_enemies")
+        }
+        fn run_sound_script(
+            &mut self,
+            source: Option<SourceId>,
+            position: Option<&Vec3>,
+            script: Option<SoundScriptRef>,
+        ) -> Option<SourceId> {
+            not_ported!("func 800C4350", "content_actors_enemies")
+        }
+        fn set_source_sound(&mut self, source: SourceId, sound: i32) {
+            not_ported!("func 800C301C", "content_actors_enemies")
+        }
+        fn set_source_pitch(&mut self, source: SourceId, pitch: f32) {
+            not_ported!("func 800C31DC", "content_actors_enemies")
+        }
+        fn set_source_volume(&mut self, source: SourceId, volume: u32) {
+            not_ported!("func 800C3058", "content_actors_enemies")
+        }
+        fn play_source(&mut self, source: Option<SourceId>) {
+            not_ported!("func 800C3BDC", "content_actors_enemies")
+        }
+        fn create_from_script(
+            &mut self,
+            position: &Vec3,
+            point: Option<&Vec3>,
+            scale: f32,
+            count: i32,
+            script: ParticleScriptRef,
+        ) -> EmitterId {
+            not_ported!("func 800BBCB8", "content_actors_enemies")
+        }
+    }
+}
+
 mod baddy2d_services {
     #![allow(unused_imports, unused_variables)]
     use bt_core::math::vec3::Vec3;
@@ -622,6 +795,271 @@ mod baddy2d_services {
         }
         fn next_int_in(&mut self, low: i32, high: i32) -> i32 {
             not_ported!("func 800DC128", "content_actors_enemies")
+        }
+    }
+}
+
+mod biggafoot_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_audio::sfx::SourceId;
+    use bt_core::math::scalar::approach;
+    use bt_core::math::vec3::Vec3;
+    use bt_core::time::FrameTime;
+    use bt_game_content::actors::enemies::biggafoot::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::marker::FoundProp;
+    use bt_game_core::actors::framework::kit::talk::ApproachDialog;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::actors::framework::world::AssetRef;
+    use bt_game_core::actors::framework::world::ParticleScriptRef;
+    use bt_game_core::actors::framework::world::SoundScriptRef;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::subsystems::camera::pod::PodFlags;
+    use bt_game_core::subsystems::camera::pod::PodOwner;
+    use bt_game_core::subsystems::effects::exploder::kind::ExploderOptions;
+    use bt_game_core::subsystems::physics::deflect::KeepOutMask;
+    use bt_game_core::subsystems::physics::steps::Motion;
+    use bt_game_core::subsystems::physics::steps::MoveResult;
+    use bt_game_core::subsystems::physics::steps::MoveSteps;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_render::particles::manager::EmitterId;
+    impl bt_game_content::actors::enemies::biggafoot::BiggafootServices for crate::world::World {
+        fn frame_time(&self) -> &FrameTime {
+            not_ported!("BiggafootServices::frame_time", "content_actors_enemies")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_actors_enemies")
+        }
+        fn is_present(&mut self, player: PlayerSlot) -> i32 {
+            not_ported!("func 800F6438", "content_actors_enemies")
+        }
+        fn is_noticeable(&mut self, player: PlayerSlot) -> bool {
+            not_ported!("func 800F6478", "content_actors_enemies")
+        }
+        fn player_position(&mut self, player: PlayerSlot) -> Vec3 {
+            not_ported!("func 800F5A00", "content_actors_enemies")
+        }
+        fn add_aim_offset(&mut self, player: PlayerSlot, point: &mut Vec3) -> f32 {
+            not_ported!("func 800F5BF0", "content_actors_enemies")
+        }
+        fn set_input_frozen_of(&mut self, player: PlayerSlot, frozen: bool) {
+            not_ported!("func 800F7F98", "content_actors_enemies")
+        }
+        fn in_special_sequence(&mut self) -> bool {
+            not_ported!("func 800A9C98", "content_actors_enemies")
+        }
+        fn ending_cutscene_runs(&mut self) -> bool {
+            not_ported!("_glcutDll_entrypoint_20", "content_actors_enemies")
+        }
+        fn progress_flag(&mut self, flag: GameFlag) -> bool {
+            not_ported!("func 800DA298", "content_actors_enemies")
+        }
+        fn set_progress_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA544", "content_actors_enemies")
+        }
+        fn clear_progress_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA524", "content_actors_enemies")
+        }
+        fn store_progress_flag(&mut self, flag: GameFlag, value: i32) {
+            not_ported!("func 800DA3B8", "content_actors_enemies")
+        }
+        fn props_of_id_and_selector(&mut self, id: i32, selector: i32) -> Vec<FoundProp> {
+            not_ported!("_subaddiemarker_entrypoint_1", "content_actors_enemies")
+        }
+        fn is_stopped(&mut self, actor: ActorIndex) -> bool {
+            not_ported!("func 80101DDC", "content_actors_enemies")
+        }
+        fn has_passed(&mut self, actor: ActorIndex, time: f32) -> bool {
+            not_ported!("func 80101E14", "content_actors_enemies")
+        }
+        fn animation_timer(&mut self, actor: ActorIndex) -> f32 {
+            not_ported!("func 80101F24", "content_actors_enemies")
+        }
+        fn animation_id(&mut self, actor: ActorIndex) -> i32 {
+            not_ported!("func 801022E4", "content_actors_enemies")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_actors_enemies")
+        }
+        fn play_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80102424", "content_actors_enemies")
+        }
+        fn turn_yaw(&mut self, actor: ActorIndex, factor: f32, dead_zone: f32, max_step: f32) {
+            not_ported!("func 80102BF8", "content_actors_enemies")
+        }
+        fn move_actor(
+            &mut self,
+            actor: ActorIndex,
+            motion: &mut Motion,
+            steps: MoveSteps,
+        ) -> MoveResult {
+            not_ported!("func 8010B990", "content_actors_enemies")
+        }
+        fn defer_message(&mut self, actor: ActorIndex, argument: u32) {
+            not_ported!("func 80108B04", "content_actors_enemies")
+        }
+        fn keep_out_of_sphere(
+            &mut self,
+            centre: &Vec3,
+            y_offset: f32,
+            radius: f32,
+            mask: KeepOutMask,
+        ) -> KeepOutMask {
+            not_ported!("_sudeflect_entrypoint_0", "content_actors_enemies")
+        }
+        fn keep_out_of_turned_box(
+            &mut self,
+            position: &Vec3,
+            rotation: &Vec3,
+            min: &Vec3,
+            max: &Vec3,
+            mask: KeepOutMask,
+        ) -> KeepOutMask {
+            not_ported!("_sudeflect_entrypoint_3", "content_actors_enemies")
+        }
+        fn push_caught_players(&mut self, kind: i32, from: &Vec3) {
+            not_ported!("_sudeflect_entrypoint_4", "content_actors_enemies")
+        }
+        fn approach(
+            &mut self,
+            actor: ActorIndex,
+            point: &Vec3,
+            dialog: &ApproachDialog,
+        ) -> Option<u32> {
+            not_ported!("_subaddiedialog_entrypoint_7", "content_actors_enemies")
+        }
+        fn start_dialog(
+            &mut self,
+            owner: Option<MarkerId>,
+            dialog: u32,
+            options: u32,
+            camera_target: &Vec3,
+            argument: i16,
+        ) -> u32 {
+            not_ported!("_subaddiedialog_entrypoint_11", "content_actors_enemies")
+        }
+        fn set_shot_scaled(&mut self, framing: &[f32; 4], scale: f32) {
+            not_ported!("_gcdialogcamera_entrypoint_3", "content_actors_enemies")
+        }
+        fn main_enter_pod(
+            &mut self,
+            target: Option<MarkerId>,
+            owner: PodOwner,
+            flags: PodFlags,
+        ) -> bool {
+            not_ported!("_capod_entrypoint_2", "content_actors_enemies")
+        }
+        fn main_leave_pod(&mut self, keep_view: bool) -> i32 {
+            not_ported!("_capod_entrypoint_3", "content_actors_enemies")
+        }
+        fn main_start_node_camera(
+            &mut self,
+            track: Option<MarkerId>,
+            node: i32,
+            flags: PodFlags,
+        ) -> i32 {
+            not_ported!("_capod_entrypoint_6", "content_actors_enemies")
+        }
+        fn main_node_camera_passed(&mut self, mark: f32) -> bool {
+            not_ported!("_capod_entrypoint_17", "content_actors_enemies")
+        }
+        fn main_start_fixed_camera(
+            &mut self,
+            track: Option<MarkerId>,
+            node: i32,
+            flags: PodFlags,
+        ) -> i32 {
+            not_ported!("_capod_entrypoint_20", "content_actors_enemies")
+        }
+        fn morph_model(
+            &mut self,
+            actor: ActorIndex,
+            model: Option<AssetRef>,
+            morph: i32,
+            weights: &[f32],
+        ) {
+            not_ported!(
+                "_dbmorph_entrypoint_3,func 800B2768,func 800B2840,func 80103CB8",
+                "content_actors_enemies"
+            )
+        }
+        fn standard_pre_draw(&mut self, actor: ActorIndex) {
+            not_ported!("func 801015D0", "content_actors_enemies")
+        }
+        fn play_in_channel(
+            &mut self,
+            category: usize,
+            pan_mode: i32,
+            position: &Vec3,
+            script: SoundScriptRef,
+        ) {
+            not_ported!("func 8010D930", "content_actors_enemies")
+        }
+        fn play_one_shot(
+            &mut self,
+            actor: ActorIndex,
+            position: Option<&Vec3>,
+            sound: SoundScriptRef,
+        ) {
+            not_ported!("_subaddieaudioquick_entrypoint_2", "content_actors_enemies")
+        }
+        fn play_one_shot_at(
+            &mut self,
+            actor: ActorIndex,
+            position: Option<&Vec3>,
+            sound: SoundScriptRef,
+            time: f32,
+        ) -> bool {
+            not_ported!("_subaddieaudioquick_entrypoint_3", "content_actors_enemies")
+        }
+        fn play_one_shot_at_any(
+            &mut self,
+            actor: ActorIndex,
+            position: Option<&Vec3>,
+            sound: SoundScriptRef,
+            times: &[f32],
+        ) -> bool {
+            not_ported!("_subaddieaudioquick_entrypoint_4", "content_actors_enemies")
+        }
+        fn run_sound_script(
+            &mut self,
+            source: Option<SourceId>,
+            position: Option<&Vec3>,
+            script: Option<SoundScriptRef>,
+        ) -> Option<SourceId> {
+            not_ported!("func 800C4350", "content_actors_enemies")
+        }
+        fn set_source_reverb(&mut self, source: Option<SourceId>, reverb: i32) {
+            not_ported!("func 800C32C4", "content_actors_enemies")
+        }
+        fn play_source(&mut self, source: Option<SourceId>) {
+            not_ported!("func 800C3BDC", "content_actors_enemies")
+        }
+        fn create_from_script(
+            &mut self,
+            position: &Vec3,
+            point: Option<&Vec3>,
+            scale: f32,
+            count: i32,
+            script: ParticleScriptRef,
+        ) -> EmitterId {
+            not_ported!("func 800BBCB8", "content_actors_enemies")
+        }
+        fn explode(
+            &mut self,
+            source: ActorIndex,
+            position: Option<&Vec3>,
+            options: ExploderOptions,
+        ) {
+            not_ported!("_chexploder_entrypoint_3", "content_actors_enemies")
+        }
+        fn set_exploder_speed(&mut self, exploder: ActorIndex, min: f32, max: f32) {
+            not_ported!("_chexploder_entrypoint_6", "content_actors_enemies")
+        }
+        fn set_exploder_section(&mut self, exploder: ActorIndex, index: i32, shown: i32) {
+            not_ported!("_chexploder_entrypoint_9", "content_actors_enemies")
         }
     }
 }

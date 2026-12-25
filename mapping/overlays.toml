@@ -4666,11 +4666,11 @@ summary = "Armoured caveman enemy of Terrydactyland (probably the Rocknut tribe)
 confidence = "high"
 evidence = "Per-instance flag = (marker id - 0x32) + 0x17A, read via func_800DA298 and func_800DA564(0x17A, 5); flag 0x5D plus collectible registry func_800D0B68/func_800D1000(0x31, ...) to respawn a collectible; dialog 0x17E2 once (FLAG2_66C). _sudeflect_entrypoint_1 (deflect projectiles), func_800E15CC camera shake (1EBAA10), func_80018820 rumble (1E2F380), sfx source 1E9A960 for footsteps. Overlay neighbours chnicecavemen, chbonfirecavern, chterryegg place it in Terrydactyland."
 merge_with = []
-rust_notes = "State enum 1..7. The per-instance flag index (0x17A + n) becomes a typed flag range in progress. The sound timing tables (4 anim fractions -> sound id/pitch/volume) become const arrays."
+rust_notes = "Ported in `bt_game_content::actors::enemies::armoured_caveman` (10 of 10 functions; seven states, which are the animations; the caveman's number and its flag are integers in the motion's velocity). Only the blast of a clockwork egg on its body from behind beats a caveman; the flags of the five end as the number of the last beaten one. Compared against the original in the runner (spec `verification/specs/bt_game_content/actors/enemies/armoured_caveman.toml`, adapter `content_actors_enemies_armoured_caveman`)."
 asm_only = []
 open_questions = "Which egg kind marker 0x270 with the kind check is (needs gc/egg ids)."
 asm_review_note = "func_80800370 is the message handler and shows the defeat rule and the reward (jiggy 0x31 = TDL_ROCKNUT_TRIBE), which answers both old open questions."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -5080,11 +5080,11 @@ summary = "Biggafoot, the big-footed brute in Hailfire Peaks. He stands near his
 confidence = "medium"
 evidence = "Flags 0x1C7, 0x1CC, FLAG2_6CD (player near), FLAG3_9FB; marker 0x320/0x32 for the home position; func_8010C9B0(pos, 0x320) player-near check; _sudeflect_entrypoint_0/3/4; dialogs 0x12B1/0x12B2; camera pod _capod_entrypoint_6/20; func_800F7F98 (player lock). Overlay neighbours chgobihailfire, chbigfoot, chicestationbits, chmricecube point to Hailfire Peaks."
 merge_with = []
-rust_notes = "State enum 1..10. The 4-step stomp sequence (D_80801030 table of camera-pod ids and sounds) becomes a const array."
+rust_notes = "Ported in `bt_game_content::actors::enemies::biggafoot` (14 functions) and `biggafoot::projectile` (5; 19 of 19 functions; the biggafoot's ten states, its timers and its wobble in the motion's words, the projectile's local block `Flight`). Compared against the original in the runner (spec `verification/specs/bt_game_content/actors/enemies/biggafoot.toml`, adapter `content_actors_enemies_biggafoot`)."
 asm_only = []
 open_questions = "Whether Biggafoot counts as an enemy or a mini-boss is a naming choice. What actor 0x44E looks like (rock, snowball) is not visible in the code."
 asm_review_note = "func_808004D4 is the message handler. It spawns actor 0x44E (the second ActorInfo) as a thrown projectile, so the second actor's role is now known."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

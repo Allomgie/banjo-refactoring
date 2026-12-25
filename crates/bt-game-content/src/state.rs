@@ -228,6 +228,10 @@ pub struct Interactables {
 pub struct Enemies {
     /// The 2D baddy's ROM content.
     pub baddy_2d: crate::actors::enemies::baddy_2d::Baddy2dData,
+    /// The armoured caveman's ROM content.
+    pub armoured_caveman: crate::actors::enemies::armoured_caveman::ArmouredCavemanData,
+    /// The biggafoot's and its projectile's ROM content.
+    pub biggafoot: crate::actors::enemies::biggafoot::BiggafootData,
     /// The boxing glove's and its base's ROM content.
     pub boxing_glove: crate::actors::enemies::boxing_glove::BoxingGloveData,
     /// The crystal baddie's ROM content.
