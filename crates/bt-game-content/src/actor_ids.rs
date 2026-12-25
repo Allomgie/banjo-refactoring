@@ -96,3 +96,18 @@ pub const HAG1_INTERIOR: ActorId = ActorId(0x4F7);
 
 /// The unseen actor above Hag 1's machine (`ch/digger/bossdeflect.c`; the machine spawns it).
 pub const HAG1_FOLLOWER: ActorId = ActorId(0x4FF);
+
+/// Lord Woo Fak Fak, the anglerfish boss of Jolly Roger's Lagoon (`ch/anglerboss.c`).
+pub const LORD_WOO_FAK_FAK: ActorId = ActorId(0x45D);
+
+/// The light at Lord Woo Fak Fak's lure (`ch/anglerboss.c`; he spawns it and sends to it).
+pub const LORD_WOO_FAK_FAK_LURE: ActorId = ActorId(0x45E);
+
+/// The flare Lord Woo Fak Fak spits (`ch/anglerboss/flare.c`).
+pub const LORD_WOO_FAK_FAK_FLARE: ActorId = ActorId(0x45F);
+
+/// The bubble Lord Woo Fak Fak blows (`ch/anglerboss/bubble.c`; he looks for those that are left).
+pub const LORD_WOO_FAK_FAK_BUBBLE: ActorId = ActorId(0x460);
+
+/// The door of Lord Woo Fak Fak's cave (he sends it the messages that open and close it).
+pub const LORD_WOO_FAK_FAK_DOOR: ActorId = ActorId(0x46C);

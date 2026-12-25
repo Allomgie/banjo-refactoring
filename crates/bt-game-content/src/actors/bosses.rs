@@ -23,6 +23,7 @@ use hag1::shell::{ShellWorld, shell_kinds};
 use klungo::doors::KlungoDoorsServices;
 use klungo::shared::KlungoPartsWorld;
 use klungo::{doors, forcefield, leave, phial};
+use lord_woo_fak_fak::{LordWooFakFakServices, lord_woo_fak_fak_kinds};
 use mingy_jongo::shared::MingyPartsWorld;
 use mingy_jongo::{arena_prop, flash, spell};
 use mr_patch::{MrPatchServices, mr_patch_kinds};
@@ -36,6 +37,7 @@ use terry::{TerryServices, terry_kinds};
 pub mod dragon_brothers;
 pub mod hag1;
 pub mod klungo;
+pub mod lord_woo_fak_fak;
 pub mod mingy_jongo;
 pub mod mr_patch;
 pub mod old_king_coal;
@@ -53,6 +55,7 @@ pub trait BossesWorld:
     + InteriorWorld
     + KlungoDoorsServices
     + KlungoPartsWorld
+    + LordWooFakFakServices
     + MingyPartsWorld
     + MinionSpawnerWorld
     + MrPatchServices
@@ -69,6 +72,7 @@ impl<W> BossesWorld for W where
         + DragonPartsServices
         + KlungoDoorsServices
         + KlungoPartsWorld
+        + LordWooFakFakServices
         + MingyPartsWorld
         + MrPatchServices
         + OldKingCoalServices
@@ -95,6 +99,7 @@ pub fn boss_kinds<W: BossesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     kinds.extend(phlegm_kinds::<W>());
     kinds.extend(spitter_kinds::<W>());
     kinds.extend(mr_patch_kinds::<W>());
+    kinds.extend(lord_woo_fak_fak_kinds::<W>());
     kinds.extend(shell_kinds::<W>());
     kinds.extend(old_king_coal_kinds::<W>());
     kinds.extend([

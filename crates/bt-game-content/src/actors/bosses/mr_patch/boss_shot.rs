@@ -11,8 +11,8 @@
 //!
 //! | Original | Rust |
 //! |---|---|
-//! | `func_80802A2C_chinflatableboss` | [`start`] |
-//! | `func_80802A9C_chinflatableboss` | [`release`] |
+//! | `func_80802A2C_chinflatableboss`, `func_80802210_changlerboss` | [`start`] |
+//! | `func_80802A9C_chinflatableboss`, `func_80802288_changlerboss` | [`release`] |
 
 use crate::kind::{Embeds, block_part_mut};
 use bt_game_core::actors::framework::array::ActorIndex;
@@ -43,6 +43,7 @@ pub trait BossShotServices: ActorWorld {
 /// Starts a shot at a camera node; one that is held is given back first, and the letterbox then
 /// stays closed.
 #[doc(alias = "func_80802A2C_chinflatableboss")]
+#[doc(alias = "func_80802210_changlerboss")]
 pub fn start<W: BossShotServices, S: Embeds<HeldShot>>(
     world: &mut W,
     actor: ActorIndex,
@@ -62,6 +63,7 @@ pub fn start<W: BossShotServices, S: Embeds<HeldShot>>(
 
 /// Gives the held shot back, if there is one.
 #[doc(alias = "func_80802A9C_chinflatableboss")]
+#[doc(alias = "func_80802288_changlerboss")]
 pub fn release<W: BossShotServices, S: Embeds<HeldShot>>(world: &mut W, actor: ActorIndex) {
     if block_part_mut::<W, S, HeldShot>(world, actor, 0).0 {
         world.main_release_pod(false);

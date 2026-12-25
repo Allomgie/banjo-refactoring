@@ -20,7 +20,10 @@ pub(in crate::world) fn target_points(world: &mut World, actor: ActorIndex) -> V
     let bosses = &world.content.bosses;
     let points: &[Vec3] = match world.replies().pointer() {
         Some(ReplyRef::MrPatchTargets) => &bosses.mr_patch.target_points,
-        // Lord Woo Fak Fak and Grunty answer the message too: their arms come with their kinds.
+        Some(ReplyRef::WooFakFakTarget) => {
+            std::slice::from_ref(&bosses.lord_woo_fak_fak.target_point)
+        }
+        // Grunty answers the message too: the arm comes with the kind.
         Some(ReplyRef::Marker(_) | ReplyRef::AnimationTable(_) | ReplyRef::IceChunks(_)) | None => {
             not_ported!("the target points of another kind", "framework_world")
         }

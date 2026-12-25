@@ -324,6 +324,9 @@ pub enum ReplyRef {
     /// The places of Mr. Patch's patches: his reply to [`Message::TARGET_POINTS`]. The list is the
     /// content's, as many points as the reply counts.
     MrPatchTargets,
+    /// The exposed boil or the eye of Lord Woo Fak Fak: his reply to [`Message::TARGET_POINTS`].
+    /// The point is the content's.
+    WooFakFakTarget,
 }
 
 /// The three reply registers (`D_80135A70`, `D_80135A7C`, `D_80135A80`).

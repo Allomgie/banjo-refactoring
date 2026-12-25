@@ -40176,3 +40176,55 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The local block of what the biggafoot throws: where it lands (+0x00), the seconds it flies (+0x0C) and where it starts (+0x10); the last word is unused."
+
+# 5b-8 lord_woo_fak_fak (bt_game_content::actors::bosses::lord_woo_fak_fak)
+
+[[type]]
+name = "WooFakFak"
+module = "bt_game::actors::bosses::lord_woo_fak_fak"
+kind = "struct"
+size = 0x130
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Lord Woo Fak Fak's data block 0 (func_80100094(actor, 0), 0x130 bytes): the shown parts of his model (+0x01), the states of his 6 boils (+0x1B), how long they still bleed (+0x24), the points of the model drawn last (+0x3C the boils, +0x84 the eye), the waypoint he swims to, the phase, the flares left and the hits his eye takes (+0x90 to +0x96), his speed (+0x98), the light and the jiggy at his lure (+0x9C, +0xA0), the 5 waypoints (+0xA4), his first place (+0x11C), the player he aims at (+0x128) and the scene before the fight (+0x12A to +0x12F)."
+
+[[type]]
+name = "BoilState"
+module = "bt_game::actors::bosses::lord_woo_fak_fak"
+kind = "struct"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "One of Lord Woo Fak Fak's 6 boils (block +0x1B on): 0 exposed, 1 hidden, 2 popped."
+
+[[type]]
+name = "WooFakFakPhase"
+module = "bt_game::actors::bosses::lord_woo_fak_fak"
+kind = "struct"
+size = 0x2
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What the player has to hit on Lord Woo Fak Fak (block +0x92): 0 his boils, 1 his eye."
+
+[[type]]
+name = "LordWooFakFakData"
+module = "bt_game::actors::bosses::lord_woo_fak_fak"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Lord Woo Fak Fak's ROM content: his sounds (D_80802DA0, D_80802DAC, D_80802F44 to D_80802F80, D_80802FF8), the parts of the model by boil and state (D_80802F8C), the scripts of his mouth's bubbles and of a bleeding boil (D_80803008, D_80803060) and the points of his boils (D_80803054), all _changlerboss."
+
+[[type]]
+name = "LordWooFakFakContent"
+module = "bt_game::actors::bosses::lord_woo_fak_fak"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The state of the module lord_woo_fak_fak: its ROM content and the point he offers as a target (B_808030B0_changlerboss)."

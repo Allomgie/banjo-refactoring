@@ -292,6 +292,9 @@ pub struct Bosses {
     pub hag1_minions: crate::actors::bosses::hag1::minions::MinionsData,
     /// The ROM content of Klungo's doors, forcefield, leaving and phial.
     pub klungo_parts: crate::actors::bosses::klungo::KlungoPartsData,
+    /// Lord Woo Fak Fak's ROM content (`changlerboss`: `D_80802DA0_changlerboss` to
+    /// `D_80803060_changlerboss`) and the point he offers as a target.
+    pub lord_woo_fak_fak: crate::actors::bosses::lord_woo_fak_fak::LordWooFakFakContent,
     /// Mingy Jongo's ROM content.
     pub mingy_jongo: crate::actors::bosses::mingy_jongo::MingyData,
     /// Mr. Patch's ROM content (`chinflatableboss`: `D_80802D80_chinflatableboss` to
