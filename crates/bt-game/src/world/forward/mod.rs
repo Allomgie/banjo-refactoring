@@ -59,6 +59,9 @@ pub fn bundles_hold() {
     }
     holds!(
         ::bt_game_content::actors::bosses::BossesWorld,
+        ::bt_game_content::actors::bosses::hag1::battery::Hag1BatteryWorld,
+        ::bt_game_content::actors::bosses::hag1::exit_lift::ExitLiftWorld,
+        ::bt_game_content::actors::bosses::hag1::interior::InteriorWorld,
         ::bt_game_content::actors::bosses::hag1::minions::ground::GroundMinionWorld,
         ::bt_game_content::actors::bosses::hag1::minions::spawner::MinionSpawnerWorld,
         ::bt_game_content::actors::bosses::hag1::shell::ShellWorld,

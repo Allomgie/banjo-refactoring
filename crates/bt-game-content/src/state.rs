@@ -272,6 +272,12 @@ pub struct Bosses {
     /// The ROM content of the dragon brothers (`chdragonbrothers`: `D_808053A0_chdragonbrothers` to
     /// `D_80805A50_chdragonbrothers`).
     pub dragon_brothers: DragonBrothersContent,
+    /// The ROM content of the batteries inside Hag 1's machine.
+    pub hag1_battery: crate::actors::bosses::hag1::battery::Hag1BatteryData,
+    /// The ROM content of the lift out of Hag 1's arena.
+    pub hag1_exit_lift: crate::actors::bosses::hag1::exit_lift::ExitLiftData,
+    /// The ROM content of the room inside Hag 1's machine.
+    pub hag1_interior: crate::actors::bosses::hag1::interior::InteriorData,
     /// The ROM content of Hag 1's mortar shell and its bomblets.
     pub hag1_shell: crate::actors::bosses::hag1::shell::ShellData,
     /// The ROM content of the minions of Hag 1's arena.

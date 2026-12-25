@@ -6632,10 +6632,10 @@ summary = "A Hag 1 battery (power cell) that keeps an electric fence crackling a
 confidence = "medium"
 evidence = "Name chdiggerbossbattery; flags func_800DA298/DA544(unk74_7 + 0xA1D) (FLAG3_A1D.. range); _chelectricfence_entrypoint_1 on a random timer (func_800DC178(1.5,3.0)); message 0x40: _chexploder_entrypoint_3, func_800FC660(14), _subaddiefind_entrypoint_1 on linked id unk6C_9 then func_8010A570; message 0x90 drives the exploder of the actor from func_80101080; message 0x95 picks the model per index from a table before the ActorInfo. No map check in the TU; the world comes from the digger boss group."
 merge_with = ["overlays/ch/digger/boss.c"]
-rust_notes = "Small actor kind; index (unk74_7) selects flag and model. Flag 0xA1D+n becomes a typed progress flag array. Exploder/electric fence calls become direct calls to their modules."
+rust_notes = "Ported in `bt_game_content::actors::bosses::hag1::battery` (4 of 4 functions). The flags are the ones of the colosseum portcullis' switches. Compared against the original in the runner (spec `verification/specs/bt_game_content/actors/bosses/hag1/battery.toml`, adapter `content_actors_bosses_hag1_arena`)."
 asm_only = []
 open_questions = "Which map holds the batteries (most likely the Hag 1 arena or the inside-digger map 0x18A) and how many there are (flags 0xA1D.. suggest up to 4). Message 0x40 is assumed to be 'hit by an egg/attack'."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -6649,23 +6649,23 @@ path = "overlays/ch/digger/bossdeflect.c"
 group = "ch"
 lines = 56
 functions = 4
-name = "hag1_deflector"
+name = "hag1_follower"
 world = "cauldron_keep"
-summary = "An inert helper actor for the Hag 1 fight: init sets three s16 collision/size fields (actor+0x62/0x68/0x6A) to 500, update is empty and messages are ignored. Most likely the invisible deflector bodies that Hag 1 places around itself (actor 0x50A)."
+summary = "An inert helper actor for the Hag 1 fight: init sets three s16 collision/size fields (actor+0x62/0x68/0x6A) to 500, update is empty and messages are ignored. It is actor 0x4FF, which Hag 1 keeps above itself (P2-34)."
 confidence = "low"
-evidence = "Only 4 tiny functions: entrypoint_0 returns the ActorInfo, func_8080000C writes 0x1F4 to +0x62/+0x6A/+0x68, func_80800020 empty, func_80800028 returns 0. ch/digger/boss.c func_808089BC spawns 4 actors 0x50A (scale 1.5 and 0.8, the small ones made invisible via _subaddiefade_entrypoint_12) and positions them relative to Hag 1 each frame (func_808088CC -> func_80808BE4), which fits this actor."
+evidence = "Only 4 tiny functions: entrypoint_0 returns the ActorInfo, func_8080000C writes 0x1F4 to +0x62/+0x6A/+0x68, func_80800020 empty, func_80800028 returns 0. It is registered as actor 0x4FF. The deflector bodies around Hag 1 (actor 0x50A, spawned by ch/digger/boss.c func_808089BC) are another kind."
 merge_with = ["overlays/ch/digger/boss.c"]
-rust_notes = "Can be a data-only actor kind (ActorInfo flags + default collision sizes); no behaviour to port."
+rust_notes = "Ported in `bt_game_content::actors::bosses::hag1::follower` (4 of 4 functions). Two of the functions are empty and in no descriptor. Compared against the original in the runner (spec `verification/specs/bt_game_content/actors/bosses/hag1/follower.toml`, adapter `content_actors_bosses_hag1_arena`)."
 asm_only = []
-open_questions = "Confirm that actor id 0x50A maps to this ActorInfo and what fields +0x62/+0x68/+0x6A mean (collision radii?)."
-status = "planned"
+open_questions = ""
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
 [[tu.target]]
-module = "bt_game::actors::bosses::hag1::deflector"
+module = "bt_game::actors::bosses::hag1::follower"
 functions = "all"
-what = "passive collision proxy that deflects attacks"
+what = "unseen helper with a size and no behaviour, kept above the machine"
 
 [[tu]]
 path = "overlays/ch/digger/bossdoor.c"
@@ -6674,14 +6674,14 @@ lines = 161
 functions = 7
 name = "hag1_exit_lift"
 world = "cauldron_keep"
-summary = "The exit lift/trapdoor of the Hag 1 arena. It is part of the map mesh: a glid vertex callback shifts the mesh vertices by an animated height. After Hag 1 is defeated it lowers by 500 units over 6 s; when the player stands on it and confirms, it moves with a camera shot and warps the player to Cauldron Keep (map 0x15D, exit 5)."
+summary = "The exit lift/trapdoor of the Hag 1 arena. It is part of the map mesh: a glid vertex callback shifts the mesh vertices by an animated height. After Hag 1 is defeated it rises by 500 units over 6 s with the player on it; when the player stands on it and presses the button, it sinks with a camera shot and warps the player to Cauldron Keep (map 0x15D, exit 5)."
 confidence = "medium"
-evidence = "FLAG_043_PROGRESS_DEFEATED_HAG_1 checks; func_800EA090()==6 (entry point); _gcgoto_entrypoint_1(0x15D = CK_CAULDRON_KEEP, 5); func_800F12D4 lerp 0 <-> -500 over 6 s; func_800BEA88 + _glid_entrypoint_0 with chdiggerbossdoor_entrypoint_1, which adds the height to Vtx ob[1] (map mesh vertex callback); player tests func_800F55FC/func_80016B30/func_800F4BB8; _capod_entrypoint_21/22 camera shots 0x54/0x55; message 7 (sent by the boss on defeat) starts lowering."
+evidence = "FLAG_043_PROGRESS_DEFEATED_HAG_1 checks; func_800EA090()==6 (entry point); _gcgoto_entrypoint_1(0x15D = CK_CAULDRON_KEEP, 5); func_800F12D4 lerp 0 <-> -500 over 6 s; func_800BEA88 + _glid_entrypoint_0 with chdiggerbossdoor_entrypoint_1, which adds the height to Vtx ob[1] (map mesh vertex callback); player tests func_800F55FC/func_80016B30/func_800F4BB8; _capod_entrypoint_21/22 camera shots 0x54/0x55; message 7 (sent by the boss on defeat) starts the rise."
 merge_with = ["overlays/ch/digger/boss.c"]
-rust_notes = "State machine (1 idle, 2 lowering, 3 waiting for player, 4 riding/warp) -> enum. The glid vertex callback should become a mesh-effect hook in world::mesh_fx/scene (Q-5) that takes a height offset from the actor, not a raw Vtx loop."
+rust_notes = "Ported in `bt_game_content::actors::bosses::hag1::exit_lift` (7 of 7 functions). The lift rises after the fight and sinks with the player on it. Its vertex callback is the mesh kernel `MeshKernel::AddPositionY` (`bt_render::model::mesh_kernels::raise_vertices`). Compared against the original in the runner (spec `verification/specs/bt_game_content/actors/bosses/hag1/exit_lift.toml`, adapter `content_actors_bosses_hag1_arena`)."
 asm_only = []
 open_questions = "Whether this lift is in map 0x19A (arena) and what the player check bits (func_800F55FC << 3, func_80016B30(0,1)) are exactly (on-platform + button press?)."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 
@@ -6701,10 +6701,10 @@ summary = "Controller for the inside-of-the-digger section of the Hag 1 fight. I
 confidence = "medium"
 evidence = "func_800D2498(0x10B, 2 - func_800DA980(0xA4F, 2)) (HUD item binding, core2/1EABAC0) - same call as digger boss func_8080783C right before _gcgoto_entrypoint_1(0x18A = CK_INSIDE_DIGGER); _subaddiemarker_entrypoint_1(…, 0x154, 0x32/0x33) + func_80108528(0x131, …) spawn; _subaddiefind_entrypoint_2/3(0x131) loop calling _sucoaster_entrypoint_5; actor 0x131 is also spawned by ch/digger/groundgen.c, so 0x131 = chdiggerground. func_800FE850 at init (core2/1ED68A0)."
 merge_with = ["overlays/ch/digger/boss.c", "overlays/ch/digger/ground.c"]
-rust_notes = "Could also live as a level script under world::environments::cauldron_keep, but it only serves the Hag 1 fight, so it stays a boss sub-part. Marker lookups become typed spawn points."
+rust_notes = "Ported in `bt_game_content::actors::bosses::hag1::interior` (5 of 5 functions). The minions it spawns are the ground minions of `hag1::minions::ground`. Compared against the original in the runner (spec `verification/specs/bt_game_content/actors/bosses/hag1/interior.toml`, adapter `content_actors_bosses_hag1_arena`)."
 asm_only = []
 open_questions = "What flag3 0xA4F counts (number of times inside / batteries destroyed?) and whether HUD item 0x10B is a battery counter."
-status = "planned"
+status = "ported"
 verification = "snapshot"
 verification_source = "auto"
 

@@ -882,7 +882,7 @@ pub fn member_mut<W: WalkerWorld, S: WalkerHost>(world: &mut W, actor: ActorInde
 
 /// Lets the walker see beyond [`SIGHT_RANGE`]; nothing without the walker's block.
 #[doc(alias = "sucoaster_entrypoint_4")]
-pub fn lift_sight_limit<W: WalkerWorld, S: WalkerHost>(world: &mut W, actor: ActorIndex) {
+pub fn lift_sight_limit<W: ActorWorld, S: WalkerHost>(world: &mut W, actor: ActorIndex) {
     if !world.actors().get(actor).local_data[0].is_empty() {
         part_mut::<W, S>(world, actor)
             .flags
@@ -892,7 +892,7 @@ pub fn lift_sight_limit<W: WalkerWorld, S: WalkerHost>(world: &mut W, actor: Act
 
 /// Makes the main player the walker's target; nothing without the walker's block.
 #[doc(alias = "sucoaster_entrypoint_5")]
-pub fn target_main_player<W: WalkerWorld, S: WalkerHost>(world: &mut W, actor: ActorIndex) {
+pub fn target_main_player<W: ActorWorld, S: WalkerHost>(world: &mut W, actor: ActorIndex) {
     if !world.actors().get(actor).local_data[0].is_empty() {
         part_mut::<W, S>(world, actor)
             .flags

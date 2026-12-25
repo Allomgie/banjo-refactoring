@@ -40030,3 +40030,55 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "A piece Old King Coal can throw: the left arm (0x223, marker bit 13), the right arm (0x224, bit 12) or the head (0x225, bit 11), with its bit among the marker's hit test parts."
+
+# 5b-4 U2 exit_lift (bt_game_content::actors::bosses::hag1::{exit_lift, interior, battery})
+
+[[type]]
+name = "ExitLiftData"
+module = "bt_game::actors::bosses::hag1::exit_lift"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The exit lift's ROM content: the motor's loop sound D_80800478_chdiggerbossdoor."
+
+[[type]]
+name = "ExitLiftLocal"
+module = "bt_game::actors::bosses::hag1::exit_lift"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of the exit lift (the actor's actorData words): the height of its mesh against the map's in word 4."
+
+[[type]]
+name = "InteriorData"
+module = "bt_game::actors::bosses::hag1::interior"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of the room inside Hag 1's machine: the loop sound D_80800278_chdiggerbossinterior."
+
+[[type]]
+name = "Hag1BatteryData"
+module = "bt_game::actors::bosses::hag1::battery"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The ROM content of Hag 1's batteries: the four models D_808002E8 and the hum D_80800338, both _chdiggerbossbattery."
+
+[[type]]
+name = "Hag1BatteryLocal"
+module = "bt_game::actors::bosses::hag1::battery"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "The local block of Hag 1's battery (the actor's actorData words): the place its hum and its explosion come from, words 0 to 2."

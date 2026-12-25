@@ -166,12 +166,13 @@ pub fn stop_source<W: SoundWorld>(world: &mut W, source: Option<SourceId>) -> Op
 
 /// Starts, keeps or stops the actor's loop sound at a position, positional
 /// when the actor's sounds are ([`update_source`]); returns whether the actor
-/// has a sound afterwards (`subaddieaudioloop_entrypoint_4`).
+/// has a sound afterwards (`subaddieaudioloop_entrypoint_4`). Without a
+/// position the source gets none (the original passes a null pointer).
 #[doc(alias = "subaddieaudioloop_entrypoint_4")]
-pub fn update_loop_sound<W: ActorWorld + SoundWorld>(
+pub fn update_loop_sound<'p, W: ActorWorld + SoundWorld>(
     world: &mut W,
     actor: ActorIndex,
-    position: &Vec3,
+    position: impl Into<Option<&'p Vec3>>,
     enable: bool,
     sound: SoundDesc,
 ) -> bool {
@@ -252,27 +253,29 @@ where
 /// on it; enabled with a source: the source's mode is set, its script run
 /// without a script change (a position update) and it is played; disabled
 /// with a source: it is stopped. Returns `None` for a stopped or missing
-/// source (`subaddieaudioloop_entrypoint_7`).
+/// source (`subaddieaudioloop_entrypoint_7`). Without a position the source
+/// gets none (the original passes a null pointer).
 #[doc(alias = "subaddieaudioloop_entrypoint_7")]
-pub fn update_source<W: SoundWorld>(
+pub fn update_source<'p, W: SoundWorld>(
     world: &mut W,
     source: Option<SourceId>,
-    position: &Vec3,
+    position: impl Into<Option<&'p Vec3>>,
     enable: bool,
     sound: SoundDesc,
     positional: bool,
 ) -> Option<SourceId> {
+    let position = position.into();
     if !enable {
         return stop_source(world, source);
     }
     let mut source = source;
     if source.is_none() {
-        source = world.run_sound_script(None, Some(position), Some(KitScripts::LOOP_DEFAULTS));
-        world.run_sound_script(source, Some(position), Some(sound));
+        source = world.run_sound_script(None, position, Some(KitScripts::LOOP_DEFAULTS));
+        world.run_sound_script(source, position, Some(sound));
     }
     if source.is_some() {
         set_source_mode(world, source, positional);
-        world.run_sound_script(source, Some(position), None);
+        world.run_sound_script(source, position, None);
         world.play_source(source);
     }
     source
@@ -383,6 +386,78 @@ mod tests {
 
     fn at(x: f32) -> Vec3 {
         Vec3 { x, y: 0.0, z: 0.0 }
+    }
+
+    /// A sound world that notes the positions its scripts run at.
+    struct Sounds {
+        positions: Vec<Option<Vec3>>,
+    }
+
+    /// Services the loop sounds do not reach.
+    macro_rules! never {
+        ($($name:ident($($ty:ty),*) $(-> $ret:ty)?;)*) => {
+            $(
+                fn $name(&mut self, $(_: $ty),*) $(-> $ret)? {
+                    unreachable!(concat!(stringify!($name), " is not reached by a loop sound"))
+                }
+            )*
+        };
+    }
+
+    impl SoundWorld for Sounds {
+        fn run_sound_script(
+            &mut self,
+            _: Option<SourceId>,
+            position: Option<&Vec3>,
+            _: Option<SoundScriptRef>,
+        ) -> Option<SourceId> {
+            self.positions.push(position.copied());
+            Some(SourceId(7))
+        }
+        fn play_source(&mut self, _: Option<SourceId>) {}
+        fn set_source_reverb(&mut self, _: Option<SourceId>, _: i32) {}
+        fn set_listener_mode(&mut self, _: Option<SourceId>, _: ListenerMode) {}
+        never! {
+            finish_source(SourceId);
+            set_source_volume(SourceId, u32);
+            set_source_pitch(SourceId, f32);
+            free_finished_channels();
+            free_finished_sources();
+            set_reverb_settings(f32, f32);
+            allocate_source() -> SourceId;
+            set_source_sound(SourceId, i32);
+            set_source_release_policy(SourceId, i32);
+            source_volume(SourceId) -> i16;
+            source_pitch(SourceId) -> f32;
+            play_sound_with_value(i32, f32, i32);
+            play_positional_sound(i32, f32, i32, &Vec3, f32, f32);
+            set_default_sound(u32);
+            set_default_volume(i32);
+            set_default_pitch(f32);
+            play_sound_list(i32);
+            play_sound_with_pitch_and_volume(i32, f32, i32);
+            play_packed_sound(u32);
+            play_packed_positional_sound(i32, &Vec3, i32);
+            play_sound_script(Option<&Vec3>, Option<SoundScriptRef>);
+            play_positional_sound_muffled(i32, f32, i32, &Vec3, f32, f32);
+            play_positional_sound_muffled_underwater(i32, f32, i32, &Vec3, f32, f32);
+            set_source_position(SourceId, &Vec3);
+            set_source_audible_range(SourceId, f32, f32);
+            stop_source(SourceId);
+        }
+    }
+
+    #[test]
+    fn a_loop_sound_without_a_position_hands_none_to_its_scripts() {
+        let mut world = Sounds {
+            positions: Vec::new(),
+        };
+        let source = update_source(&mut world, None, None, true, SoundScriptRef(1), true);
+        assert_eq!(source, Some(SourceId(7)));
+        assert_eq!(world.positions, [None; 3]);
+        world.positions.clear();
+        update_source(&mut world, source, &at(5.0), true, SoundScriptRef(1), true);
+        assert_eq!(world.positions, [Some(at(5.0))]);
     }
 
     #[test]

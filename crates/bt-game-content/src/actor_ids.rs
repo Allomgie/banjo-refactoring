@@ -84,3 +84,15 @@ pub const OLD_KING_COAL_RIGHT_ARM: ActorId = ActorId(0x224);
 
 /// The head Old King Coal throws (`ch/boiler/boss.c`).
 pub const OLD_KING_COAL_HEAD: ActorId = ActorId(0x225);
+
+/// The lift out of Hag 1's arena (`ch/digger/bossdoor.c`; Gruntilda has it rise).
+pub const HAG1_EXIT_LIFT: ActorId = ActorId(0x4F1);
+
+/// A battery inside Hag 1's machine (`ch/digger/bossbattery.c`).
+pub const HAG1_BATTERY: ActorId = ActorId(0x4F5);
+
+/// The room inside Hag 1's machine (`ch/digger/bossinterior.c`).
+pub const HAG1_INTERIOR: ActorId = ActorId(0x4F7);
+
+/// The unseen actor above Hag 1's machine (`ch/digger/bossdeflect.c`; the machine spawns it).
+pub const HAG1_FOLLOWER: ActorId = ActorId(0x4FF);

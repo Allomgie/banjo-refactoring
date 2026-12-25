@@ -22,6 +22,7 @@
 //! | `func_800ED424` | [`scale_vertex_colors`] |
 //! | `func_800ED79C` | [`lerp_vertex_alpha`] |
 //! | `func_800ED7F8` | [`rotate_vertices_about_center`] |
+//! | `chdiggerbossdoor_entrypoint_1` | [`raise_vertices`] |
 //!
 //! # The state
 //!
@@ -247,6 +248,21 @@ pub fn offset_vertices(state: &Offset, axis: Axis, src: &[N64Vertex], dst: &mut 
     }
 }
 
+/// Writes `source + height` into the second position component of the
+/// destination vertices, with wrapping: the lift out of the arena of Hag 1
+/// (`overlays/ch/digger/bossdoor.c`), whose callback reads the height from its
+/// actor and truncates it to an `s16`.
+///
+/// # Panics
+///
+/// If `dst` is shorter than `src`.
+#[doc(alias = "chdiggerbossdoor_entrypoint_1")]
+pub fn raise_vertices(height: i16, src: &[N64Vertex], dst: &mut [N64Vertex]) {
+    for (src, dst) in pairs(src, dst) {
+        dst.position[1] = src.position[1].wrapping_add(height);
+    }
+}
+
 /// Writes the colour interpolated from the start to the end by the fraction
 /// of the time into the destination vertices (the source is not read).
 ///
@@ -398,6 +414,18 @@ mod tests {
         assert_eq!(dst[0].position, [7, 7, 18]);
         offset_vertices(&state, Axis::Y, &src, &mut dst);
         assert_eq!(dst[0].position, [7, 17, 18]);
+    }
+
+    #[test]
+    fn raising_vertices_changes_their_height_alone_and_wraps() {
+        let src = [vertex([1, 2, 3], [4; 4]), vertex([1, 32_700, 3], [4; 4])];
+        let mut dst = [vertex([7, 7, 7], [9; 4]); 3];
+        raise_vertices(100, &src, &mut dst);
+        assert_eq!(dst[0], vertex([7, 102, 7], [9; 4]));
+        assert_eq!(dst[1].position, [7, -32_736, 7]);
+        assert_eq!(dst[2].position, [7, 7, 7], "beyond the source");
+        raise_vertices(-100, &src, &mut dst);
+        assert_eq!(dst[0].position[1], -98);
     }
 
     #[test]

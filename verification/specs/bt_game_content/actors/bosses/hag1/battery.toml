@@ -1,0 +1,302 @@
+# Harness specification for bt_game_content::actors::bosses::hag1::battery (docs/VERIFICATION.md section 4; wave 5, unit 5b-4 U2, plan
+# 5b/g4/exit_lift.md): overlays/ch/digger/bossbattery.c.
+# The batteries inside the machine, 4 functions.
+# The actors are the vector the state word actor_array points to (the test builds it), the function's own actor among them. The
+# timers, the searches, the flags of actors and props and all arithmetic run for real; every service of the port (rule 19a) is the
+# case's stub.
+module = "bt_game_content::actors::bosses::hag1::battery"
+tu = "overlays/ch/digger/bossbattery.c"
+overlays = ["chdiggerbossbattery", "subaddiefind"]
+verification = "snapshot"
+callees = "tu"
+cases = 2000
+
+[[layout]]
+name = "Marker"
+size = 0x30
+fields = [
+  { offset = 0x0, type = "ptr", name = "prop", points_to = "CubeProp" },
+  { offset = 0x12, type = "u16", name = "stamp" },
+  { offset = 0x16, type = "u16", name = "animation" },
+  { offset = 0x18, type = "u16", name = "flags" },
+  { offset = 0x1A, type = "u16", name = "actor_slot" },
+  { offset = 0x24, type = "u32", name = "packed_high" },
+  { offset = 0x28, type = "u32", name = "packed_low" },
+]
+
+[[layout]]
+name = "CubeProp"
+size = 0xC
+fields = [
+  { offset = 0x0, type = "u32", name = "head" },
+  { offset = 0x4, type = "i16[3]", name = "position" },
+  { offset = 0xA, type = "u16", name = "flags" },
+]
+
+[[layout]]
+name = "ActorArray"
+size = 0x4
+fields = [
+  { offset = 0x0, type = "ptr", name = "vector" },
+]
+
+# The header, the room for six actors and eight bytes, so that the end pointers stay in the object. The test builds the vector.
+[[layout]]
+name = "ActorVector"
+size = 0x3C0
+fields = [
+  { offset = 0x0, type = "u32", name = "element_size", range = [156.0, 156.0] },
+  { offset = 0x4, type = "ptr", name = "begin" },
+  { offset = 0x8, type = "ptr", name = "end" },
+  { offset = 0xC, type = "ptr", name = "mem_end" },
+  { offset = 0x10, type = "ptr", name = "marker_0" },
+  { offset = 0x14, type = "f32[3]", name = "position_0" },
+  { offset = 0x20, type = "ptr", name = "kind_0" },
+  { offset = 0x24, type = "u32", name = "collision_filter_0" },
+  { offset = 0x28, type = "f32[8]", name = "local_0" },
+  { offset = 0x48, type = "f32", name = "scale_0" },
+  { offset = 0x4C, type = "ptr", name = "partner_0" },
+  { offset = 0x50, type = "ptr", name = "link_0" },
+  { offset = 0x54, type = "f32[3]", name = "rotation_0" },
+  { offset = 0x60, type = "f32", name = "target_pitch_0" },
+  { offset = 0x64, type = "f32", name = "target_yaw_0" },
+  { offset = 0x68, type = "f32", name = "timer_0" },
+  { offset = 0x6F, type = "u8", name = "loop_sound_0" },
+  { offset = 0x74, type = "u32", name = "lifecycle_0" },
+  { offset = 0x7C, type = "u32", name = "ids_0" },
+  { offset = 0x80, type = "u32", name = "territory_0" },
+  { offset = 0x84, type = "u32", name = "behaviour_0" },
+  { offset = 0x88, type = "u32", name = "presentation_0" },
+  { offset = 0x8C, type = "u32", name = "activity_0" },
+  { offset = 0x92, type = "i16", name = "handle_0_0", range = [0.0, 0.0] },
+  { offset = 0x94, type = "i16", name = "handle_1_0", range = [0.0, 0.0] },
+  { offset = 0x96, type = "i16", name = "handle_2_0", range = [0.0, 0.0] },
+  { offset = 0x9C, type = "u16", name = "animation_0", range = [0.0, 0.0] },
+  { offset = 0xA4, type = "u16", name = "components_0" },
+  { offset = 0xAB, type = "u8", name = "alpha_0" },
+  { offset = 0xAC, type = "ptr", name = "marker_1" },
+  { offset = 0xB0, type = "f32[3]", name = "position_1" },
+  { offset = 0xBC, type = "ptr", name = "kind_1" },
+  { offset = 0xC0, type = "u32", name = "collision_filter_1" },
+  { offset = 0xC4, type = "f32[8]", name = "local_1" },
+  { offset = 0xE4, type = "f32", name = "scale_1" },
+  { offset = 0xE8, type = "ptr", name = "partner_1" },
+  { offset = 0xEC, type = "ptr", name = "link_1" },
+  { offset = 0xF0, type = "f32[3]", name = "rotation_1" },
+  { offset = 0xFC, type = "f32", name = "target_pitch_1" },
+  { offset = 0x100, type = "f32", name = "target_yaw_1" },
+  { offset = 0x104, type = "f32", name = "timer_1" },
+  { offset = 0x10B, type = "u8", name = "loop_sound_1" },
+  { offset = 0x110, type = "u32", name = "lifecycle_1" },
+  { offset = 0x118, type = "u32", name = "ids_1" },
+  { offset = 0x11C, type = "u32", name = "territory_1" },
+  { offset = 0x120, type = "u32", name = "behaviour_1" },
+  { offset = 0x124, type = "u32", name = "presentation_1" },
+  { offset = 0x128, type = "u32", name = "activity_1" },
+  { offset = 0x12E, type = "i16", name = "handle_0_1", range = [0.0, 0.0] },
+  { offset = 0x130, type = "i16", name = "handle_1_1", range = [0.0, 0.0] },
+  { offset = 0x132, type = "i16", name = "handle_2_1", range = [0.0, 0.0] },
+  { offset = 0x138, type = "u16", name = "animation_1", range = [0.0, 0.0] },
+  { offset = 0x140, type = "u16", name = "components_1" },
+  { offset = 0x147, type = "u8", name = "alpha_1" },
+  { offset = 0x148, type = "ptr", name = "marker_2" },
+  { offset = 0x14C, type = "f32[3]", name = "position_2" },
+  { offset = 0x158, type = "ptr", name = "kind_2" },
+  { offset = 0x15C, type = "u32", name = "collision_filter_2" },
+  { offset = 0x160, type = "f32[8]", name = "local_2" },
+  { offset = 0x180, type = "f32", name = "scale_2" },
+  { offset = 0x184, type = "ptr", name = "partner_2" },
+  { offset = 0x188, type = "ptr", name = "link_2" },
+  { offset = 0x18C, type = "f32[3]", name = "rotation_2" },
+  { offset = 0x198, type = "f32", name = "target_pitch_2" },
+  { offset = 0x19C, type = "f32", name = "target_yaw_2" },
+  { offset = 0x1A0, type = "f32", name = "timer_2" },
+  { offset = 0x1A7, type = "u8", name = "loop_sound_2" },
+  { offset = 0x1AC, type = "u32", name = "lifecycle_2" },
+  { offset = 0x1B4, type = "u32", name = "ids_2" },
+  { offset = 0x1B8, type = "u32", name = "territory_2" },
+  { offset = 0x1BC, type = "u32", name = "behaviour_2" },
+  { offset = 0x1C0, type = "u32", name = "presentation_2" },
+  { offset = 0x1C4, type = "u32", name = "activity_2" },
+  { offset = 0x1CA, type = "i16", name = "handle_0_2", range = [0.0, 0.0] },
+  { offset = 0x1CC, type = "i16", name = "handle_1_2", range = [0.0, 0.0] },
+  { offset = 0x1CE, type = "i16", name = "handle_2_2", range = [0.0, 0.0] },
+  { offset = 0x1D4, type = "u16", name = "animation_2", range = [0.0, 0.0] },
+  { offset = 0x1DC, type = "u16", name = "components_2" },
+  { offset = 0x1E3, type = "u8", name = "alpha_2" },
+  { offset = 0x1E4, type = "ptr", name = "marker_3" },
+  { offset = 0x1E8, type = "f32[3]", name = "position_3" },
+  { offset = 0x1F4, type = "ptr", name = "kind_3" },
+  { offset = 0x1F8, type = "u32", name = "collision_filter_3" },
+  { offset = 0x1FC, type = "f32[8]", name = "local_3" },
+  { offset = 0x21C, type = "f32", name = "scale_3" },
+  { offset = 0x220, type = "ptr", name = "partner_3" },
+  { offset = 0x224, type = "ptr", name = "link_3" },
+  { offset = 0x228, type = "f32[3]", name = "rotation_3" },
+  { offset = 0x234, type = "f32", name = "target_pitch_3" },
+  { offset = 0x238, type = "f32", name = "target_yaw_3" },
+  { offset = 0x23C, type = "f32", name = "timer_3" },
+  { offset = 0x243, type = "u8", name = "loop_sound_3" },
+  { offset = 0x248, type = "u32", name = "lifecycle_3" },
+  { offset = 0x250, type = "u32", name = "ids_3" },
+  { offset = 0x254, type = "u32", name = "territory_3" },
+  { offset = 0x258, type = "u32", name = "behaviour_3" },
+  { offset = 0x25C, type = "u32", name = "presentation_3" },
+  { offset = 0x260, type = "u32", name = "activity_3" },
+  { offset = 0x266, type = "i16", name = "handle_0_3", range = [0.0, 0.0] },
+  { offset = 0x268, type = "i16", name = "handle_1_3", range = [0.0, 0.0] },
+  { offset = 0x26A, type = "i16", name = "handle_2_3", range = [0.0, 0.0] },
+  { offset = 0x270, type = "u16", name = "animation_3", range = [0.0, 0.0] },
+  { offset = 0x278, type = "u16", name = "components_3" },
+  { offset = 0x27F, type = "u8", name = "alpha_3" },
+  { offset = 0x280, type = "ptr", name = "marker_4" },
+  { offset = 0x284, type = "f32[3]", name = "position_4" },
+  { offset = 0x290, type = "ptr", name = "kind_4" },
+  { offset = 0x294, type = "u32", name = "collision_filter_4" },
+  { offset = 0x298, type = "f32[8]", name = "local_4" },
+  { offset = 0x2B8, type = "f32", name = "scale_4" },
+  { offset = 0x2BC, type = "ptr", name = "partner_4" },
+  { offset = 0x2C0, type = "ptr", name = "link_4" },
+  { offset = 0x2C4, type = "f32[3]", name = "rotation_4" },
+  { offset = 0x2D0, type = "f32", name = "target_pitch_4" },
+  { offset = 0x2D4, type = "f32", name = "target_yaw_4" },
+  { offset = 0x2D8, type = "f32", name = "timer_4" },
+  { offset = 0x2DF, type = "u8", name = "loop_sound_4" },
+  { offset = 0x2E4, type = "u32", name = "lifecycle_4" },
+  { offset = 0x2EC, type = "u32", name = "ids_4" },
+  { offset = 0x2F0, type = "u32", name = "territory_4" },
+  { offset = 0x2F4, type = "u32", name = "behaviour_4" },
+  { offset = 0x2F8, type = "u32", name = "presentation_4" },
+  { offset = 0x2FC, type = "u32", name = "activity_4" },
+  { offset = 0x302, type = "i16", name = "handle_0_4", range = [0.0, 0.0] },
+  { offset = 0x304, type = "i16", name = "handle_1_4", range = [0.0, 0.0] },
+  { offset = 0x306, type = "i16", name = "handle_2_4", range = [0.0, 0.0] },
+  { offset = 0x30C, type = "u16", name = "animation_4", range = [0.0, 0.0] },
+  { offset = 0x314, type = "u16", name = "components_4" },
+  { offset = 0x31B, type = "u8", name = "alpha_4" },
+  { offset = 0x31C, type = "ptr", name = "marker_5" },
+  { offset = 0x320, type = "f32[3]", name = "position_5" },
+  { offset = 0x32C, type = "ptr", name = "kind_5" },
+  { offset = 0x330, type = "u32", name = "collision_filter_5" },
+  { offset = 0x334, type = "f32[8]", name = "local_5" },
+  { offset = 0x354, type = "f32", name = "scale_5" },
+  { offset = 0x358, type = "ptr", name = "partner_5" },
+  { offset = 0x35C, type = "ptr", name = "link_5" },
+  { offset = 0x360, type = "f32[3]", name = "rotation_5" },
+  { offset = 0x36C, type = "f32", name = "target_pitch_5" },
+  { offset = 0x370, type = "f32", name = "target_yaw_5" },
+  { offset = 0x374, type = "f32", name = "timer_5" },
+  { offset = 0x37B, type = "u8", name = "loop_sound_5" },
+  { offset = 0x380, type = "u32", name = "lifecycle_5" },
+  { offset = 0x388, type = "u32", name = "ids_5" },
+  { offset = 0x38C, type = "u32", name = "territory_5" },
+  { offset = 0x390, type = "u32", name = "behaviour_5" },
+  { offset = 0x394, type = "u32", name = "presentation_5" },
+  { offset = 0x398, type = "u32", name = "activity_5" },
+  { offset = 0x39E, type = "i16", name = "handle_0_5", range = [0.0, 0.0] },
+  { offset = 0x3A0, type = "i16", name = "handle_1_5", range = [0.0, 0.0] },
+  { offset = 0x3A2, type = "i16", name = "handle_2_5", range = [0.0, 0.0] },
+  { offset = 0x3A8, type = "u16", name = "animation_5", range = [0.0, 0.0] },
+  { offset = 0x3B0, type = "u16", name = "components_5" },
+  { offset = 0x3B7, type = "u8", name = "alpha_5" },
+]
+
+[[state]]
+name = "actor_array"
+global = "D_80136EE0"
+layout = "ActorArray"
+
+# The time of the last frame (func_800D8FF8 returns it, the timers step by it).
+[[state]]
+name = "frame_delta"
+global = "D_8012C760"
+type = "f32"
+range = [0.001, 0.05]
+special = [0.0, 0.016666668, 0.033333335, 0.05, 0.25, 0.5]
+
+# The number of actors marked for deletion.
+[[state]]
+name = "pending_deletes"
+global = "D_80135A50"
+type = "i32"
+range = [0.0, 100.0]
+
+# The four models (D_808002E8), behind the code of the last function: the build has no symbol for them.
+[[rom]]
+name = "model_0"
+global = "func_80800170_chdiggerbossbattery+376"
+type = "u16"
+
+[[rom]]
+name = "model_1"
+global = "func_80800170_chdiggerbossbattery+378"
+type = "u16"
+
+[[rom]]
+name = "model_2"
+global = "func_80800170_chdiggerbossbattery+380"
+type = "u16"
+
+[[rom]]
+name = "model_3"
+global = "func_80800170_chdiggerbossbattery+382"
+type = "u16"
+
+[[function]]
+original = "chdiggerbossbattery_entrypoint_0"
+rust = "entry"
+returns = "ptr"
+inputs = []
+notes = "The descriptor and the hooks."
+
+[[function]]
+original = "func_8080000C_chdiggerbossbattery"
+rust = "first_update"
+allow = ["chdiggerbossbattery:*", "func_800136D0", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_8001395C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE7F8", "func_800EE904", "func_800EEC30", "func_800EF174", "func_800EF214", "func_800EFB8C", "func_800EFD24", "func_800F1574", "func_800F1A88", "func_800F1DF4", "func_800FFAB0", "func_80102D78", "func_80102FDC", "func_80106790", "func_80108474", "func_80108528", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010CD28", "sqrtf", "mlAbsF", "vector_at", "func_800F12D4", "func_800F1274", "func_800F1434", "func_800F10B4", "func_800EF1B8", "func_800EEAD4", "func_800EEB40", "func_801067C4", "func_8010682C", "func_80100094", "func_8001B798", "func_8010A624", "vector_size", "subaddiefind:*", "_subaddiefind_entrypoint_1"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random" },
+  { callee = "func_800DA298", args = ["i32"], returns = "i32", value = "random_bool" },
+]
+notes = "The start of a battery, or the end of one that is destroyed."
+
+[[function]]
+original = "func_80800090_chdiggerbossbattery"
+rust = "update"
+allow = ["chdiggerbossbattery:*", "func_800136D0", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_8001395C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE7F8", "func_800EE904", "func_800EEC30", "func_800EF174", "func_800EF214", "func_800EFB8C", "func_800EFD24", "func_800F1574", "func_800F1A88", "func_800F1DF4", "func_800FFAB0", "func_80102D78", "func_80102FDC", "func_80106790", "func_80108474", "func_80108528", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010CD28", "sqrtf", "mlAbsF", "vector_at", "func_800F12D4", "func_800F1274", "func_800F1434", "func_800F10B4", "func_800EF1B8", "func_800EEAD4", "func_800EEB40", "func_801067C4", "func_8010682C", "func_80100094", "func_8001B798", "func_8010A624", "vector_size", "subaddiefind:*", "_subaddiefind_entrypoint_1"]
+inputs = [
+  { name = "actor", type = "ptr" },
+]
+stubs = [
+  { callee = "_subaddieaudioloop_entrypoint_4", args = ["ptr", "f32[3]", "i32", "ptr"] },
+  { callee = "func_800DC298", args = ["f32"], returns = "i32", value = "random_bool" },
+  { callee = "_chelectricfence_entrypoint_1", args = ["ptr", "f32[3]"] },
+  { callee = "func_800DC178", args = ["f32", "f32"], returns = "f32", value = "random" },
+]
+notes = "The hum, and a zap to the one side or the other."
+
+[[function]]
+original = "func_80800170_chdiggerbossbattery"
+rust = "on_message"
+returns = "i32"
+allow = ["chdiggerbossbattery:*", "func_800136D0", "func_80013788", "func_800137AC", "func_800137C4", "func_800137F4", "func_80013818", "func_8001395C", "func_80013AAC", "func_80013ABC", "func_80013B70", "func_800D8FF8", "func_800D9078", "func_800EE7F8", "func_800EE904", "func_800EEC30", "func_800EF174", "func_800EF214", "func_800EFB8C", "func_800EFD24", "func_800F1574", "func_800F1A88", "func_800F1DF4", "func_800FFAB0", "func_80102D78", "func_80102FDC", "func_80106790", "func_80108474", "func_80108528", "func_8010A570", "func_8010A5B0", "func_8010A610", "func_8010CD28", "sqrtf", "mlAbsF", "vector_at", "func_800F12D4", "func_800F1274", "func_800F1434", "func_800F10B4", "func_800EF1B8", "func_800EEAD4", "func_800EEB40", "func_801067C4", "func_8010682C", "func_80100094", "func_8001B798", "func_8010A624", "vector_size", "subaddiefind:*", "_subaddiefind_entrypoint_1"]
+inputs = [
+  { name = "actor", type = "ptr" },
+  { name = "message", type = "i32", special = [0x40, 0x90, 0x95, 0x1F, 0x3F, 0x41, 0] },
+  { name = "argument", type = "i32" },
+]
+stubs = [
+  { callee = "func_800DA544", args = ["i32"] },
+  { callee = "_chexploder_entrypoint_3", args = ["ptr", "f32[3]", "i32"] },
+  { callee = "func_800FC660", args = ["i32"] },
+  { callee = "func_80101080", args = [], returns = "ptr" },
+  { callee = "_chexploder_entrypoint_9", args = ["ptr", "i32", "i32"] },
+  { callee = "_chexploder_entrypoint_15", args = ["ptr", "i32", "f32"] },
+  { callee = "_chexploder_entrypoint_13", args = ["ptr", "i32"] },
+  { callee = "func_80103140", args = ["ptr", "i32", "i32"], returns = "u32", value = "random" },
+  { callee = "func_801015D0", args = ["ptr"] },
+  { callee = "func_800DF744", args = ["i32", "i32"] },
+]
+notes = "The shot, the explosion's settings, the model and the draw."

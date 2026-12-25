@@ -473,6 +473,226 @@ mod dragon_parts_services {
     }
 }
 
+mod hag1_battery_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_core::time::FrameTime;
+    use bt_game_content::actors::bosses::hag1::battery::*;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::audio::SoundDesc;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::subsystems::effects::exploder::kind::DustKind;
+    use bt_game_core::subsystems::effects::exploder::kind::ExploderOptions;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_render::gfx::display_list::DisplayList;
+    impl bt_game_content::actors::bosses::hag1::battery::Hag1BatteryServices for crate::world::World {
+        fn frame_time(&self) -> &FrameTime {
+            not_ported!("func 800D9078", "content_actors_bosses")
+        }
+        fn next_float_in(&mut self, low: f32, high: f32) -> f32 {
+            not_ported!("func 800DC178", "content_actors_bosses")
+        }
+        fn chance(&mut self, probability: f32) -> bool {
+            not_ported!("func 800DC298", "content_actors_bosses")
+        }
+        fn progress_flag(&mut self, flag: GameFlag) -> bool {
+            not_ported!("func 800DA298", "content_actors_bosses")
+        }
+        fn set_progress_flag(&mut self, flag: GameFlag) {
+            not_ported!("func 800DA544", "content_actors_bosses")
+        }
+        fn update_loop_sound(
+            &mut self,
+            actor: ActorIndex,
+            position: &Vec3,
+            enable: bool,
+            sound: SoundDesc,
+        ) -> bool {
+            not_ported!("_subaddieaudioloop_entrypoint_4", "content_actors_bosses")
+        }
+        fn electric_zap(&mut self, actor: ActorIndex, position: &Vec3) {
+            not_ported!("_chelectricfence_entrypoint_1", "content_actors_bosses")
+        }
+        fn explode(
+            &mut self,
+            source: ActorIndex,
+            position: Option<&Vec3>,
+            options: ExploderOptions,
+        ) {
+            not_ported!("_chexploder_entrypoint_3", "content_actors_bosses")
+        }
+        fn exploder_of_message(&mut self) -> ActorIndex {
+            not_ported!("func 80101080,func 80106790", "content_actors_bosses")
+        }
+        fn set_exploder_section(&mut self, exploder: ActorIndex, index: i32, shown: i32) {
+            not_ported!("_chexploder_entrypoint_9", "content_actors_bosses")
+        }
+        fn set_exploder_dust(&mut self, exploder: ActorIndex, kind: DustKind, scale: f32) {
+            not_ported!("_chexploder_entrypoint_15", "content_actors_bosses")
+        }
+        fn set_exploder_impact_sound(&mut self, exploder: ActorIndex, sound: i32) {
+            not_ported!("_chexploder_entrypoint_13", "content_actors_bosses")
+        }
+        fn start_track(&mut self, track: i32) {
+            not_ported!("func 800FC660", "content_actors_bosses")
+        }
+        fn set_model(&mut self, actor: ActorIndex, model: u16, animation: u16) -> u16 {
+            not_ported!("func 80103140", "content_actors_bosses")
+        }
+        fn standard_pre_draw(&mut self, actor: ActorIndex) {
+            not_ported!("func 801015D0", "content_actors_bosses")
+        }
+        fn set_part_selector(&mut self, part: i32, value: i32) {
+            not_ported!("func 800DF744", "content_actors_bosses")
+        }
+        fn draw_with_message_setup(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 801018A4", "content_actors_bosses")
+        }
+    }
+}
+
+mod exit_lift_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_core::time::FrameTime;
+    use bt_game_content::actors::bosses::hag1::exit_lift::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kit::audio::SoundDesc;
+    use bt_game_core::actors::framework::markers::MarkerId;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::actors::framework::world::MeshGroupsRef;
+    use bt_game_core::actors::player::PlayerSlot;
+    use bt_game_core::actors::player::TransformationMask;
+    use bt_game_core::subsystems::camera::pod::PodFlags;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_game_core::world::manager::MapId;
+    use bt_game_core::world::mesh_fx::MeshKernel;
+    use bt_game_core::world::scene::MapLayer;
+    use bt_input::controller::Button;
+    use bt_render::gfx::display_list::DisplayList;
+    impl bt_game_content::actors::bosses::hag1::exit_lift::ExitLiftServices for crate::world::World {
+        fn frame_time(&self) -> &FrameTime {
+            not_ported!("func 800D9078", "content_actors_bosses")
+        }
+        fn map_entrance(&mut self) -> i16 {
+            not_ported!("func 800EA090", "content_actors_bosses")
+        }
+        fn progress_flag(&mut self, flag: GameFlag) -> bool {
+            not_ported!("func 800DA298", "content_actors_bosses")
+        }
+        fn main_player(&mut self) -> PlayerSlot {
+            not_ported!("func 800F54E4", "content_actors_bosses")
+        }
+        fn place_player(&mut self, player: PlayerSlot, position: &Vec3) {
+            not_ported!("func 800F8294", "content_actors_bosses")
+        }
+        fn floor_flags_of(&mut self, player: PlayerSlot) -> u32 {
+            not_ported!("func 800F55FC", "content_actors_bosses")
+        }
+        fn hold_frames(&mut self, pad: usize, button: Button) -> i32 {
+            not_ported!("func 80016B30", "content_actors_bosses")
+        }
+        fn can_talk_on_button(
+            &mut self,
+            player: PlayerSlot,
+            forms: TransformationMask,
+            classes: u32,
+        ) -> bool {
+            not_ported!("func 800F4BB8", "content_actors_bosses")
+        }
+        fn main_enter_pod_with_fixed_camera(
+            &mut self,
+            track: Option<MarkerId>,
+            target: Option<MarkerId>,
+            node: i32,
+            flags: PodFlags,
+        ) -> bool {
+            not_ported!("_capod_entrypoint_21", "content_actors_bosses")
+        }
+        fn main_release_pod(&mut self, keep_view: bool) -> i32 {
+            not_ported!("_capod_entrypoint_22", "content_actors_bosses")
+        }
+        fn warp_to(&mut self, map: MapId, exit: i32) {
+            not_ported!("_gcgoto_entrypoint_1", "content_actors_bosses")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_actors_bosses")
+        }
+        fn update_loop_sound(
+            &mut self,
+            actor: ActorIndex,
+            position: &Vec3,
+            enable: bool,
+            sound: SoundDesc,
+        ) -> bool {
+            not_ported!("_subaddieaudioloop_entrypoint_4", "content_actors_bosses")
+        }
+        fn map_layer_mesh_groups(&mut self, layer: MapLayer) -> Option<MeshGroupsRef> {
+            not_ported!("func 800BEA88", "content_actors_bosses")
+        }
+        fn run_mesh_kernel(&mut self, groups: MeshGroupsRef, mesh: i16, kernel: MeshKernel) {
+            not_ported!("_glid_entrypoint_0", "content_actors_bosses")
+        }
+        fn set_standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_actors_bosses")
+        }
+    }
+}
+
+mod interior_services {
+    #![allow(unused_imports, unused_variables)]
+    use bt_core::math::vec3::Vec3;
+    use bt_game_content::actors::bosses::hag1::interior::*;
+    use bt_game_core::actors::framework::animation::playback::AnimationIndex;
+    use bt_game_core::actors::framework::array::ActorIndex;
+    use bt_game_core::actors::framework::kind::KindFlags;
+    use bt_game_core::actors::framework::kit::audio::SoundDesc;
+    use bt_game_core::actors::framework::kit::marker::FoundProp;
+    use bt_game_core::actors::framework::props::NodeProp;
+    use bt_game_core::actors::framework::world::ActorWorld;
+    use bt_game_core::subsystems::progress::GameFlag;
+    use bt_game_core::subsystems::ui::HudItem;
+    use bt_render::gfx::display_list::DisplayList;
+    impl bt_game_content::actors::bosses::hag1::interior::InteriorServices for crate::world::World {
+        fn keep_theme_phase(&mut self) {
+            not_ported!("func 800FE850", "content_actors_bosses")
+        }
+        fn show_counter(&mut self, item: HudItem, value: u32, extra: u32) {
+            not_ported!("func 800D2498", "content_actors_bosses")
+        }
+        fn count_progress_flags(&mut self, first: GameFlag, count: i32) -> i32 {
+            not_ported!("func 800DA980", "content_actors_bosses")
+        }
+        fn update_loop_sound(
+            &mut self,
+            actor: ActorIndex,
+            position: Option<&Vec3>,
+            enable: bool,
+            sound: SoundDesc,
+        ) -> bool {
+            not_ported!("_subaddieaudioloop_entrypoint_4", "content_actors_bosses")
+        }
+        fn start_animation(&mut self, actor: ActorIndex, index: AnimationIndex) {
+            not_ported!("func 80101FDC", "content_actors_bosses")
+        }
+        fn props_of_id_and_selector(&mut self, id: i32, selector: i32) -> Vec<FoundProp> {
+            not_ported!("_subaddiemarker_entrypoint_1", "content_actors_bosses")
+        }
+        fn set_lighting_options(
+            &mut self,
+            actor: ActorIndex,
+            flags: KindFlags,
+            placement: Option<&NodeProp>,
+        ) {
+            not_ported!("func 80108658", "content_actors_bosses")
+        }
+        fn set_standard_draw(&mut self, actor: ActorIndex, list: &mut DisplayList) {
+            not_ported!("func 80101870", "content_actors_bosses")
+        }
+    }
+}
+
 mod ground_minion_services {
     #![allow(unused_imports, unused_variables)]
     use bt_game_content::actors::bosses::hag1::minions::ground::*;

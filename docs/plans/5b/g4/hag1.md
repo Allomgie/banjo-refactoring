@@ -184,7 +184,7 @@ for it).
 
 | Id | Name | Owner | Readers / senders in the group |
 |---|---|---|---|
-| 0x07 | `hag1::messages::LOWER_LIFT` (module constant, P1-03) | this group | Grunty sends, the exit lift reads |
+| 0x07 | `hag1::messages::RAISE_LIFT` (module constant, P1-03) | this group | Grunty sends, the exit lift reads |
 | 0x0A | `hag1::messages::CAST` (module constant; 0x0A has no global name, P1-01, P1-03) | this group (Q-5b4-1) | Grunty sends to her spell and her carried item; the argument layout is checked against 5b-5's reading (P4-03, `attacks.md`) |
 | 0x0B | `SHOT_END` | 5a-1 | Grunty (replies 3 or 4) |
 | 0x1F, 0x9C | `PRE_DRAW`, `POSE` (main's names; the plan's former `POSE_BONES`) | 4a g1 | Grunty, the machine, the battery |
@@ -305,7 +305,7 @@ name or by an older planned name, this table's item is meant.
   rule: 0x57 global `DIALOG_SHOT` (P) (against the planner's
   `CAMERA_REQUEST`, §10); 0x9B `DROP_TO`, 0x9F `PARTY_DEFEATED`, 0xA2
   `TARGET_POINTS`, 0xB5 `PLAYER_LEFT` global as named; 0x0A
-  `hag1::messages::CAST` and 0x07 `hag1::messages::LOWER_LIFT` module
+  `hag1::messages::CAST` and 0x07 `hag1::messages::RAISE_LIFT` module
   constants; 0x90 `EXPLODED` (W4); 0x8D global `ASK_EXPLOSION_CENTRE`
   (round 2's D1 replaces "`ASK_MODEL` with Grunty's meaning a module
   alias"); 0x2F is `DIALOG_STEP`, 0x49 `MAP_LOADED`.
@@ -432,7 +432,7 @@ and the open hatch (`moves.md`), the spell rounds, shell volleys, minion
 jumps and carried item (`attacks.md`). Her message hook dispatches the
 dialog's endings and cues (`dialog_ended`, `dialog_cue`) to the next act.
 The ending: the machine's parts explode in five stages, then the exit
-lift lowers. This plan has her kind, the script and its shared helpers
+lift rises. This plan has her kind, the script and its shared helpers
 (cameras, lines said once, phases, the ending).
 
 ## 2. Contract (ids C…)
@@ -656,7 +656,7 @@ and its half (`QUIZ_1_TALK`, `QUIZ_1`, …) from the C's arms; the C's
 
 Three branches by the map: Cauldron Keep (0x15D) and the arena (0x19A)
 each with its first-visit line (flag 0x44), intro text, music and
-`LOWER_LIFT` to the exit lift; back from inside the digger (phases 0x2D
+`RAISE_LIFT` to the exit lift; back from inside the digger (phases 0x2D
 and 0x37): C20, the hatch's lamps relit (`moves::relight_lamps`),
 `attacks::reset_jump`, C42, C39, the engine and drill modes, the next
 phase.

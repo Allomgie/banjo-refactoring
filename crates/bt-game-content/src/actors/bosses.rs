@@ -12,6 +12,10 @@ use crate::kind::KindEntry;
 use bt_game_core::actors::framework::kind::ActorId;
 use dragon_brothers::dragon_kinds;
 use dragon_brothers::shared::{DragonPartsServices, part_kinds};
+use hag1::battery::{Hag1BatteryWorld, battery_kinds};
+use hag1::exit_lift::{ExitLiftWorld, exit_lift_kinds};
+use hag1::follower::follower_kinds;
+use hag1::interior::{InteriorWorld, interior_kinds};
 use hag1::minions::fly::fly_minion_kinds;
 use hag1::minions::ground::{GroundMinionWorld, ground_minion_kinds};
 use hag1::minions::spawner::{MinionSpawnerWorld, minion_spawner_kinds};
@@ -42,8 +46,11 @@ pub trait BossesWorld:
     AftermathServices
     + ArenaBitsServices
     + DragonPartsServices
+    + ExitLiftWorld
     + FlyerWorld
     + GroundMinionWorld
+    + Hag1BatteryWorld
+    + InteriorWorld
     + KlungoDoorsServices
     + KlungoPartsWorld
     + MingyPartsWorld
@@ -71,6 +78,9 @@ impl<W> BossesWorld for W where
         + FlyerWorld
         + GroundMinionWorld
         + MinionSpawnerWorld
+        + ExitLiftWorld
+        + Hag1BatteryWorld
+        + InteriorWorld
 {
 }
 
@@ -104,5 +114,9 @@ pub fn boss_kinds<W: BossesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     kinds.extend(fly_minion_kinds::<W>());
     kinds.extend(ground_minion_kinds::<W>());
     kinds.extend(minion_spawner_kinds::<W>());
+    kinds.extend(exit_lift_kinds::<W>());
+    kinds.extend(interior_kinds::<W>());
+    kinds.extend(battery_kinds::<W>());
+    kinds.extend(follower_kinds::<W>());
     kinds
 }

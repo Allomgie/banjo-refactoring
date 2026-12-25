@@ -205,8 +205,8 @@ How each TU is to be verified (docs/VERIFICATION.md §5). `auto` kinds were sugg
 | `overlays/ch/grunty/fireballbig.c` | `grunty::fireball` | all | cauldron_keep | big homing fireball variant | medium |
 | `overlays/ch/digger/boss.c` | `hag1` | all | cauldron_keep | Gruntilda + Hag 1 boss: phase script, attacks, quiz questions, vehicle components, lamps, deflector spawns, end-of-fight transitions | high |
 | `overlays/ch/digger/bossbattery.c` | `hag1::battery` | all | cauldron_keep | destructible battery with electric arcs, persistent destroyed flag | medium |
-| `overlays/ch/digger/bossdeflect.c` | `hag1::deflector` | all | cauldron_keep | passive collision proxy that deflects attacks | low |
 | `overlays/ch/digger/bossdoor.c` | `hag1::exit_lift` | all | cauldron_keep | post-fight exit lift driving map-mesh vertices and the warp back to Cauldron Keep | medium |
+| `overlays/ch/digger/bossdeflect.c` | `hag1::follower` | all | cauldron_keep | unseen helper with a size and no behaviour, kept above the machine | low |
 | `overlays/ch/digger/bossinterior.c` | `hag1::interior` | all | cauldron_keep | inside-digger controller: HUD counter, minion spawning | medium |
 | `overlays/ch/digger/fly.c` | `hag1::minions::fly` | all | cauldron_keep | flying minion configuration on top of the shared flying baddie AI | low |
 | `overlays/ch/digger/ground.c` | `hag1::minions::ground` | all | cauldron_keep | ground minion on the shared walking baddie AI | medium |

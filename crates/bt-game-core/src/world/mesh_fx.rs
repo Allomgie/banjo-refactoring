@@ -1130,6 +1130,8 @@ pub enum MeshKernel {
     Offset(Offset, Axis),
     /// `func_800ED7F8`.
     Rotate(Rotation),
+    /// `chdiggerbossdoor_entrypoint_1`: a height of the exit lift of Hag 1's arena.
+    AddPositionY(i16),
 }
 
 /// The time step of a fade or a colour before its kernel runs: the time moves

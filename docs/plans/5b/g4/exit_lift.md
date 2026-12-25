@@ -12,9 +12,10 @@ Four small kinds of the Hag 1 arena, one Rust file each:
 
 - the **exit lift** (`bossdoor.c`): a part of the map's mesh (group 1 of
   scene layer 0) shifted down by its height. Grunty's defeat sends it
-  `LOWER_LIFT`; it lowers in 6 s, carrying the main player; standing on
+  `RAISE_LIFT`; it rises in 6 s, carrying the main player; standing on
   it with the button warps to Cauldron Keep (map 0x15D, exit 5) after
-  rising again. The pod camera runs while it moves;
+  sinking again (the direction corrected by the port, D-W5-113). The pod
+  camera runs while it moves;
 - the **interior** (`bossinterior.c`): the controller inside the digger.
   It shows the targets left (HUD 0x10B), plays the ambience, spawns one
   or two ground minions (5b-1's 0x131) at markers on `MAP_LOADED` and
@@ -36,10 +37,10 @@ constants (`state::…`), set with `start_animation`.
 | Id | Original; callers | Reads / writes | Calls, in order | Stops, draws | Domain; adapter |
 |---|---|---|---|---|---|
 | C1 | `chdiggerbossdoor_entrypoint_0`; registry | – | the descriptor `D_80800430` (§6.1) | – | – |
-| C2 | `func_8080000C` (door); first-update slot | `height`; ids bits 8..0 | `height` 0; the entrance (`func_800EA090`) 6 → `height` −500; and the progress flag 0x43 (Grunty beaten) → C6, `LOWER_LIFT` sent to itself, the main player placed at its position (4c `place`), the pod shot (`_capod_entrypoint_21`, its marker, 0, 0x55, 0x2010), `pod_running` := true | – | entrance 6 and other; the flag both ways |
+| C2 | `func_8080000C` (door); first-update slot | `height`; ids bits 8..0 | `height` 0; the entrance (`func_800EA090`) 6 → `height` −500; and the progress flag 0x43 (Grunty beaten) → C6, `RAISE_LIFT` sent to itself, the main player placed at its position (4c `place`), the pod shot (`_capod_entrypoint_21`, its marker, 0, 0x55, 0x2010), `pod_running` := true | – | entrance 6 and other; the flag both ways |
 | C3 | `func_808000B0` (door); update slot | `height`, state, `timer`, `pod_running` | §6.2 | – | **states 1 to 4 and one other**; the timer's end |
 | C4 | `func_808002A8` (door); on-remove slot | `pod_running` | running → the pod's end (`_capod_entrypoint_22`), false | – | – |
-| C5 | `func_808002E8` (door); message slot | state, `timer` | `LOWER_LIFT` → in UP: LOWERING, `timer` 6; 1 (in any state); `ACTIVATED` → C6, 1; others 0 | – | `LOWER_LIFT` in each state |
+| C5 | `func_808002E8` (door); message slot | state, `timer` | `RAISE_LIFT` → in IDLE: RISING, `timer` 6; 1 (in any state); `ACTIVATED` → C6, 1; others 0 | – | `RAISE_LIFT` in each state |
 | C6 | `func_80800370` (door); C2, C3, C5 | the map mesh | the scene's mesh groups for layer 0 (`SceneWorld::map_layer_mesh_groups`, `func_800BEA88`); present → `run_mesh_kernel(groups, 1, MeshKernel::AddPositionY(height as i16))` (D-W5-27, D-W5-72; this unit adds the variant; `hag1.md` §0.3 G2; Q-5b4-7) | – | no handle; [D] the C passes its marker as the callback's owner |
 | C7 | `chdiggerbossdoor_entrypoint_1`; `_glid_entrypoint_0` from C6 | the vertices | **merged** into C6 as `MeshKernel::AddPositionY` (`hag1.md` §0.3 G2; Q-5b4-7): each vertex's y += the owner's height as `i16` (truncated) | – | – |
 | C8 | `chdiggerbossinterior_entrypoint_0`; registry | – | the descriptor `D_80800230` | – | – |
@@ -85,8 +86,8 @@ follower}.rs` (compiled).
   exploder, the fence's `electric_zap`) with its bundle `Hag1BatteryWorld`
   (D-W5-72); the follower
   none.
-- **T1 `ExitLiftLocal { height }`**; states `UP` 1, `LOWERING` 2,
-  `DOWN` 3, `RISING` 4; `ExitLiftData`.
+- **T1 `ExitLiftLocal { height }`**; states `IDLE` 1, `RISING` 2,
+  `READY` 3, `SINKING` 4; `ExitLiftData`.
 - Interior: 5b-1's `actor_ids::GROUND_MINION` (0x131; `hag1.md` §0.1); states `WAITING` 1, `RELEASING`
   2; `InteriorData`.
 - **T4 `BatteryLocal { home }`**, `FIRST_FLAG` (0xA1D): a re-export of
@@ -141,16 +142,16 @@ other words as the descriptors (5-0's slots). No data block.
 
 ### 6.2 The lift's update (C3)
 
-`moving` false; the main player. LOWERING: `step_timer` out → the flag
-0x43 set → the pod's end, `pod_running` false; `start_animation(DOWN)`;
+`moving` false; the main player. RISING: `step_timer` out → the flag
+0x43 set → the pod's end, `pod_running` false; `start_animation(READY)`;
 else `moving`. `height` := `remap_cosine_eased` (`func_800F12D4`; eased, not linear) of the timer
 over 0..6 onto 0..−500; the main player placed at the position plus
-`height`. RISING: out → the warp (`gcgoto`, 0x15D, exit 5),
-`start_animation(UP)`; else `moving`; `height` := the remap onto
-−500..0. DOWN: the player's status bit 28 (4c `func_800F55FC`), the
+`height`. SINKING: out → the warp (`gcgoto`, 0x15D, exit 5),
+`start_animation(IDLE)`; else `moving`; `height` := the remap onto
+−500..0. READY: the player's status bit 28 (4c `func_800F55FC`), the
 button (`EngineWorld`'s input, `func_80016B30(0, 1)` equal to 1) and
 `func_800F4BB8(player, -1, 0)` (4c) → the pod shot (0x54, 0x10),
-`start_animation(RISING)`, `pod_running`, `timer` 6. Then the motor
+`start_animation(SINKING)`, `pod_running`, `timer` 6. Then the motor
 loop with `moving`, C6.
 
 ### 6.3 The battery's message hook (C16)
@@ -189,7 +190,7 @@ exploder's settings 9 (1, 2), 15 (2, 1.0), 13 (1); 1. `ACTIVATED` →
   mesh's group (4b-4's adapter); the main player's position; the
   minions' fields; the battery's home, flag, linked actor's collision.
 - **Cases:** each lift state with the timer before and at its end; the
-  first update at entrance 6 with the flag both ways; the DOWN test's
+  first update at entrance 6 with the flag both ways; the READY test's
   three conditions; the interior's countdown through 0 and the wrap
   (Q-5b4-13), with one and two minions; the battery's messages, with
   and without a linked actor.
