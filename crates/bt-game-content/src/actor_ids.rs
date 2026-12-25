@@ -72,3 +72,15 @@ pub const MR_PATCH_ARENA_DOOR: ActorId = ActorId(0x46E);
 
 /// The flight pad (Mr. Patch has some appear in his arena).
 pub const FLIGHT_PAD: ActorId = ActorId(0x234);
+
+/// Old King Coal (`ch/boiler/boss.c`; the furnace looks for him).
+pub const OLD_KING_COAL: ActorId = ActorId(0x118);
+
+/// The left arm Old King Coal throws (`ch/boiler/boss.c`).
+pub const OLD_KING_COAL_LEFT_ARM: ActorId = ActorId(0x223);
+
+/// The right arm Old King Coal throws (`ch/boiler/boss.c`).
+pub const OLD_KING_COAL_RIGHT_ARM: ActorId = ActorId(0x224);
+
+/// The head Old King Coal throws (`ch/boiler/boss.c`).
+pub const OLD_KING_COAL_HEAD: ActorId = ActorId(0x225);

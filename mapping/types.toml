@@ -39948,3 +39948,85 @@ origin = []
 source = "decomp"
 confidence = "high"
 summary = "The eyeball plant's data block 0: the kit's TrackedActor of the jiggy on its eye."
+
+# 5b-7 old_king_coal (bt_game_content::actors::bosses::old_king_coal)
+
+[[type]]
+name = "OldKingCoal"
+module = "bt_game::actors::bosses::old_king_coal"
+kind = "struct"
+size = 0x80
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Old King Coal's data block 0 (func_80100094(actor, 0), 0x80 bytes): the points of the model drawn last (+0x00 to +0x47: the three sockets, the two feet, the body), the time to the next stoking (+0x48), the two morph weights (+0x4C), the taunts, the countdown, the pending music, the following camera and the pod's use (+0x54 to +0x59), the time he shrugs off blasts (+0x5C), the stage of the scene (+0x60), the player's arrival and the retry (+0x64, +0x66) and the player's two places (+0x68)."
+
+[[type]]
+name = "OldKingCoalLocal"
+module = "bt_game::actors::bosses::old_king_coal"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Old King Coal's local words: 4 the yaw he was placed with (never read), 5 his health when it was last looked at; the others stay unused."
+
+[[type]]
+name = "FurnaceTender"
+module = "bt_game::actors::bosses::old_king_coal"
+kind = "struct"
+size = 0x20
+origin = []
+source = "decomp"
+confidence = "medium"
+summary = "The furnace's (0x321) local words 0 to 2: the position of the one who tends it, written by Old King Coal's func_8080221C; no reader found."
+
+[[type]]
+name = "OldKingCoalData"
+module = "bt_game::actors::bosses::old_king_coal"
+kind = "struct"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Old King Coal's ROM content: the dialog camera's box (D_80802AA0), the speeds and times by the pieces lost (D_80802B4C, D_80802B5C), the speed of the walking animation (D_80802B58), his sounds, his particle scripts and the times of a flying piece's rattle (D_80802EC4, D_80802ED0), all _chboilerboss."
+
+[[type]]
+name = "Countdown"
+module = "bt_game::actors::bosses::old_king_coal"
+kind = "struct"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "Where the countdown beside Old King Coal's fight stands (block +0x55): 0 off, 1 starting, 2 running, 3 expired."
+
+[[type]]
+name = "PodMode"
+module = "bt_game::actors::bosses::old_king_coal"
+kind = "struct"
+size = 0x1
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "What Old King Coal uses the camera's pod for (block +0x59): 0 nothing, 1 his camera shots, 2 a dialog's shots."
+
+[[type]]
+name = "Stage"
+module = "bt_game::actors::bosses::old_king_coal"
+kind = "struct"
+size = 0x4
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "How far Old King Coal's scene has come (block +0x60): 0 the player walks in, 1 he drops in and talks, 2 the fight."
+
+[[type]]
+name = "Piece"
+module = "bt_game::actors::bosses::old_king_coal::pieces"
+kind = "enum"
+size = "unknown"
+origin = []
+source = "decomp"
+confidence = "high"
+summary = "A piece Old King Coal can throw: the left arm (0x223, marker bit 13), the right arm (0x224, bit 12) or the head (0x225, bit 11), with its bit among the marker's hit test parts."

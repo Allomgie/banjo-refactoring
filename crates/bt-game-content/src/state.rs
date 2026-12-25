@@ -283,6 +283,8 @@ pub struct Bosses {
     /// Mr. Patch's ROM content (`chinflatableboss`: `D_80802D80_chinflatableboss` to
     /// `D_80803008_chinflatableboss`) and the points he offers as targets.
     pub mr_patch: crate::actors::bosses::mr_patch::MrPatchContent,
+    /// Old King Coal's ROM content.
+    pub old_king_coal: crate::actors::bosses::old_king_coal::OldKingCoalData,
     /// The ROM content of Terry's family (`chdinoboss`: `D_80802A20_chdinoboss` to
     /// `D_80802CA8_chdinoboss`; `chbigterrysbits`: `D_80800458_chbigterrysbits`; `chphlegm`:
     /// `D_80800C30_chphlegm` to `D_80800CD8_chphlegm`).

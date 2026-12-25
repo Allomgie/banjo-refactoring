@@ -260,6 +260,18 @@ impl MarkerPacked {
         self.0 = (self.0 & !(1 << 9)) | u64::from(collidable) << 9;
     }
 
+    /// Bit 11 (bit 3 of the byte at +0x2A): a bit of the marker that the kinds use for their
+    /// own purposes. It is named by its storage (D-W5-9, D-W5-74); each kind wraps it in a view
+    /// named by its meaning.
+    pub fn marker_bit_11(self) -> bool {
+        self.0 & 1 << 11 != 0
+    }
+
+    /// Sets or clears [`marker_bit_11`](Self::marker_bit_11); the other bits stay.
+    pub fn set_marker_bit_11(&mut self, on: bool) {
+        self.0 = (self.0 & !(1 << 11)) | u64::from(on) << 11;
+    }
+
     /// Bit 12 (bit 4 of the byte at +0x2A): a bit of the marker that the kinds use for their
     /// own purposes. It is named by its storage (D-W5-9); each kind wraps it in a view named
     /// by its meaning.
@@ -372,6 +384,19 @@ impl Marker {
     /// other bits of the halfword stay. Step R-D.
     pub fn set_slot_flag(&mut self, on: bool) {
         self.actor_slot = (self.actor_slot & !1) | u16::from(on);
+    }
+
+    /// Bits 4 to 1 of the halfword at +0x1A ([`actor_slot`](Self::actor_slot)): the parts a
+    /// custom hit test of the marker is asked with (D-W5-72). A kind that keeps the parts it has
+    /// lost there wraps it in a view of its own (D-W5-74).
+    pub fn hit_test_parts(&self) -> u32 {
+        u32::from((self.actor_slot >> 1) & 0xF)
+    }
+
+    /// Stores the [`hit_test_parts`](Self::hit_test_parts): the low four bits of `parts`; the
+    /// other bits of the halfword stay.
+    pub fn set_hit_test_parts(&mut self, parts: u32) {
+        self.actor_slot = (self.actor_slot & !(0xF << 1)) | ((parts & 0xF) as u16) << 1;
     }
 
     /// Bit 0 of the halfword at +0x1A: the marker's handlers are muted, so
@@ -1294,6 +1319,46 @@ mod tests {
         assert_eq!(packed.0, !(3u64 << 12));
         packed.set_marker_bit_13(true);
         assert_eq!(packed.0, !(1u64 << 12));
+    }
+
+    #[test]
+    fn marker_bit_eleven_is_bit_eleven_of_the_second_word() {
+        assert!(MarkerPacked(1 << 11).marker_bit_11());
+        assert!(!MarkerPacked(!(1u64 << 11)).marker_bit_11());
+        let mut packed = MarkerPacked(0);
+        packed.set_marker_bit_11(true);
+        assert_eq!(packed.0, 1 << 11);
+        packed = MarkerPacked(u64::MAX);
+        packed.set_marker_bit_11(true);
+        assert_eq!(packed.0, u64::MAX);
+        packed.set_marker_bit_11(false);
+        assert_eq!(packed.0, !(1u64 << 11), "the other bits stay");
+    }
+
+    #[test]
+    fn the_hit_test_parts_are_bits_four_to_one_of_the_slot_word() {
+        let mut marker = Marker {
+            actor_slot: 0b1010 << 1,
+            ..Marker::default()
+        };
+        assert_eq!(marker.hit_test_parts(), 0b1010);
+        marker.actor_slot = !(0xF << 1);
+        assert_eq!(marker.hit_test_parts(), 0);
+        marker.set_hit_test_parts(0b0110);
+        assert_eq!(
+            marker.actor_slot,
+            !(0xF << 1) | 0b0110 << 1,
+            "the other bits stay"
+        );
+        marker.actor_slot = 0;
+        marker.set_hit_test_parts(0xFFFF_FFF5);
+        assert_eq!(
+            marker.actor_slot,
+            0b0101 << 1,
+            "the value is cut to four bits"
+        );
+        marker.set_hit_test_parts(0b1000);
+        assert_eq!(marker.actor_slot, 0b1000 << 1, "the old parts go");
     }
 
     #[test]

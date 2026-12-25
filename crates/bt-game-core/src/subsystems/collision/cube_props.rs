@@ -823,7 +823,7 @@ pub fn sphere_path_hits_marker<W: CubePropsEnv>(
 /// The part a marker's custom hit test is asked for: bits 4 to 1 of the
 /// marker's halfword at +0x1A (N9).
 fn hit_test_part<W: ActorWorld>(world: &W, marker: MarkerId) -> u32 {
-    u32::from((world.markers().get(marker).actor_slot >> 1) & 0xF)
+    world.markers().get(marker).hit_test_parts()
 }
 
 /// Stores the part a custom hit test struck: the low four bits of its answer

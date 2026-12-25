@@ -22,6 +22,7 @@ use klungo::{doors, forcefield, leave, phial};
 use mingy_jongo::shared::MingyPartsWorld;
 use mingy_jongo::{arena_prop, flash, spell};
 use mr_patch::{MrPatchServices, mr_patch_kinds};
+use old_king_coal::{OldKingCoalServices, old_king_coal_kinds};
 use terry::aftermath::{AftermathServices, aftermath_kinds};
 use terry::arena_bits::{ArenaBitsServices, arena_bits_kinds};
 use terry::phlegm::{PhlegmServices, phlegm_kinds};
@@ -33,6 +34,7 @@ pub mod hag1;
 pub mod klungo;
 pub mod mingy_jongo;
 pub mod mr_patch;
+pub mod old_king_coal;
 pub mod terry;
 
 /// The bundle of the family's kinds, with a blanket impl.
@@ -47,6 +49,7 @@ pub trait BossesWorld:
     + MingyPartsWorld
     + MinionSpawnerWorld
     + MrPatchServices
+    + OldKingCoalServices
     + PhlegmServices
     + ShellWorld
     + TerryServices
@@ -61,6 +64,7 @@ impl<W> BossesWorld for W where
         + KlungoPartsWorld
         + MingyPartsWorld
         + MrPatchServices
+        + OldKingCoalServices
         + PhlegmServices
         + ShellWorld
         + TerryServices
@@ -82,6 +86,7 @@ pub fn boss_kinds<W: BossesWorld>() -> Vec<(ActorId, KindEntry<W>)> {
     kinds.extend(spitter_kinds::<W>());
     kinds.extend(mr_patch_kinds::<W>());
     kinds.extend(shell_kinds::<W>());
+    kinds.extend(old_king_coal_kinds::<W>());
     kinds.extend([
         (MINGY_JONGO, mingy_jongo::entry::<W>()),
         (MINGY_JONGO_SPELL, spell::entry::<W>()),
